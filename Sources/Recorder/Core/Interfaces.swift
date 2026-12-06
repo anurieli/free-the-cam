@@ -72,6 +72,8 @@ protocol CaptureControlling: AnyObject {
     var activeFormat: FormatInfo? { get }
     /// File-timeline seconds. Frozen while paused. 0 when idle.
     var currentTime: Double { get }
+    /// The same, but nil when nothing is being recorded, also while paused. Any thread.
+    var fileTime: CMTime? { get }
     var isMuted: Bool { get }
     /// Files of the take in progress.
     var currentFiles: TakeFiles? { get }

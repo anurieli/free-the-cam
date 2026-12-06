@@ -94,7 +94,8 @@ final class TakeLibrary: ObservableObject {
             let project = isDate(folder.lastPathComponent) ? nil : folder.lastPathComponent
             if let project { projects.append(project) }
             let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey, .creationDateKey])) ?? []
-            for movie in files where movie.pathExtension == "mov" && !movie.lastPathComponent.contains("_edit_v") {
+            for movie in files where movie.pathExtension == "mov" && !movie.lastPathComponent.contains("_edit_v")
+                && !movie.lastPathComponent.hasSuffix(".screen.mov") {
                 takes.append(await read(movie, files, project))
             }
         }
@@ -113,7 +114,7 @@ final class TakeLibrary: ObservableObject {
         let json = movie.deletingPathExtension().appendingPathExtension("take.json")
         let take = try? JSONDecoder().decode(Take.self, from: Data(contentsOf: json))
         let edit = try? Edit.load(for: movie)
-        let bytes = [movie, wav].compactMap { $0 }.reduce(Int64(0)) {
+        let bytes = [movie, wav, SceneFile.screenURL(for: movie)].compactMap { $0 }.reduce(Int64(0)) {
             $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
         var length = take?.duration ?? 0

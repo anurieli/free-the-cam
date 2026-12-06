@@ -29,6 +29,14 @@ struct ContentView: View {
 
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
     private var recorder: some View {
+        VStack(spacing: 1) {
+            SceneBar(model: model, scene: model.scene)
+            stage
+        }
+        .allowsHitTesting(model.edit == nil)
+    }
+
+    private var stage: some View {
         HStack(spacing: 1) {
             VStack(spacing: 1) {
                 PreviewArea(model: model, prompter: prompter)
@@ -48,7 +56,6 @@ struct ContentView: View {
                 .frame(width: 420)
             }
         }
-        .allowsHitTesting(model.edit == nil)
     }
 }
 

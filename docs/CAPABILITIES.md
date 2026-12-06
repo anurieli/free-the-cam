@@ -54,6 +54,20 @@ Marks are notes saved with the take. They never change the video.
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
 | Set how far a button reaches | Right-click Scrap, Cut in, Cut out or Back line | Logic tested, controls built |
 
+## Screen and frame
+
+The camera and the screen are saved as separate videos at full size (`<take>.mov` and `<take>.screen.mov`). Layout changes go in `<take>.scene.json`. Export puts them together.
+
+| What | How | Status |
+|---|---|---|
+| Pick a screen, window or app to record while you talk | Add screen | Saving tested, picking and capturing built |
+| Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
+| Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
+| Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
+| Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
+
+The recorder's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use a second screen.
+
 ## Edit a take
 
 Edits are saved in a small `.edit.json` file beside the recording. The recording itself is never changed.
@@ -114,6 +128,16 @@ Recording and editing should be simple.
 - **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap.
 - **Stop** (`Cmd .`): Ends the take and saves it.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
+
+### Screen and frame
+
+Record your screen while you talk. The camera and the screen are saved as separate videos, and Export puts them together.
+
+- **Add screen**: Pick a screen, window or app to show.
+- **Layouts** (`1`, `2`, `3`): 1 is just you. 2 floats the screen over you. 3 fills the picture with the screen and floats you on top. Switch any time, also while recording.
+- **Move it**: Drag the floating rectangle to move it. Drag a corner to resize it. Moves made while recording are in the video.
+- **From another app** (`Control Option 1`, `2`, `3`): Switches layouts while you're in the app you're showing. Control Option Space pauses.
+- **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
 
 ### Marking mistakes
 

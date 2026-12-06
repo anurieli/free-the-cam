@@ -34,6 +34,7 @@ Here's how I use it. I record in here and get it to the most ideal raw footage f
 | `Space` | Pause and resume, all in one video |
 | `Cmd+.` | Stop and save |
 | `E` | Go back and edit, right now |
+| `1`, `2`, `3` | Just you, your screen over you, or you over your screen |
 | `M` | Mute the mic |
 | `X` | Scrap: mark the sentence you just flubbed |
 | `I`, `O` | Mark a longer bad part, start and end |

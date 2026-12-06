@@ -86,6 +86,8 @@ struct Timeline: Codable, Equatable {
     var pictureOn = true
     var volume = 1.0
     var clean = false
+    /// nil: as it was recorded.
+    var frame: FrameShape?
 
     init() {}
 

@@ -48,6 +48,7 @@ final class AppModel: ObservableObject {
     let scripts = ScriptLibrary()
     let library = TakeLibrary()
     let markSettings = MarkSettings()
+    let scene = SceneModel()
 
     @Published private(set) var state: EngineState = .idle
     @Published private(set) var cameras: [DeviceInfo] = []
@@ -147,6 +148,9 @@ final class AppModel: ObservableObject {
         engine.delegate = self
         engine.audioBufferTap = { [voice] in voice.append($0) }
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
+        scene.onProblem = { [weak self] in self?.problem = $0 }
+        scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
+        scene.onPauseKey = { [weak self] in self?.togglePause() }
         handoff.onStatus = { [weak self] id, status in self?.handoffChanged(id, status) }
     }
 
@@ -220,6 +224,8 @@ final class AppModel: ObservableObject {
             engine.projectFolder = over?.take.folder ?? library.folder ?? library.root.appendingPathComponent(TakeLibrary.day(Date()))
             let files = try engine.start(codec: codec)
             library.live = files.baseName
+            scene.begin()
+            scene.screen.begin(SceneFile.screenURL(for: files.movie)) { [engine] in engine.fileTime }
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
             let session = TakeSession(
                 info: .init(
@@ -284,7 +290,13 @@ final class AppModel: ObservableObject {
     private func autosave() {
         guard let current = active else { return }
         active?.lastSave = Date()
+        saveScene(current.files.movie)
         current.writer.saveSoon(current.session.take(at: engine.currentTime))
+    }
+
+    private func saveScene(_ movie: URL) {
+        guard !scene.file.isPlain else { return }
+        do { try scene.file.save(for: movie) } catch { problem = "Could not save the layout: \(error.localizedDescription)" }
     }
 
     private func finished(_ result: TakeResult) {
@@ -304,6 +316,7 @@ final class AppModel: ObservableObject {
         clock.take = take
         clock.time = result.durationSeconds
 
+        saveScene(result.files.movie)
         var json: URL?
         do { json = try done.writer.save(take) } catch {
             problem = "Could not write the take file: \(error.localizedDescription)"
@@ -323,7 +336,8 @@ final class AppModel: ObservableObject {
             let folder = result.files.movie.deletingLastPathComponent().lastPathComponent
             let words = afterTake.words(
                 movie: result.files.movie, wav: sound, take: json, project: TakeLibrary.isDate(folder) ? nil : folder,
-                folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool())
+                folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
+                extras: [SceneFile.url(for: result.files.movie), SceneFile.screenURL(for: result.files.movie)].filter { fm.fileExists(atPath: $0.path) })
             if let words {
                 takeAfter[id] = afterTake
                 handoff.enqueue(.init(id: id, movie: result.files.movie, wav: sound, take: json, words: words))
@@ -825,6 +839,9 @@ final class AppModel: ObservableObject {
         case "r": action = record
         case " ": action = togglePause
         case "m": action = toggleMute
+        case "1": action = { self.scene.set(.camera) }
+        case "2": action = { self.scene.set(.overlay) }
+        case "3": action = { self.scene.set(.background) }
         case "x": action = scrap
         case "i": action = markIn
         case "o": action = markOut
@@ -914,7 +931,14 @@ extension AppModel: CaptureEngineDelegate {
     }
 
     nonisolated func engine(didFinishTake result: TakeResult) {
-        MainActor.assumeIsolated { finished(result) }
+        MainActor.assumeIsolated {
+            scene.screen.finish(at: result.durationSeconds) { [self] why in
+                MainActor.assumeIsolated {
+                    finished(result)
+                    if let why { problem = "The screen was not saved: \(why) The camera video is fine." }
+                }
+            }
+        }
     }
 
     nonisolated func engine(didFail error: Error) {

@@ -205,15 +205,16 @@ final class EditorModel: ObservableObject {
         let t = head.time
         pieces = original ? [.init(.init(start: 0, end: media.length))] : media.pieces(timeline)
         do {
-            let (asset, mix) = original
+            let built = original
                 ? try media.build(Timeline(), pieces: pieces, picture: true, voice: true)
                 : try media.build(timeline, pieces: pieces, picture: timeline.pictureOn, voice: timeline.voiceOn)
-            if asset.tracks.isEmpty || pieces.isEmpty {
+            if built.asset.tracks.isEmpty || pieces.isEmpty {
                 player.replaceCurrentItem(with: nil)
                 playing = false
             } else {
-                let item = AVPlayerItem(asset: asset)
-                item.audioMix = mix
+                let item = AVPlayerItem(asset: built.asset)
+                item.audioMix = built.mix
+                item.videoComposition = built.video
                 player.replaceCurrentItem(with: item)
             }
         } catch {
@@ -447,6 +448,8 @@ final class EditorModel: ObservableObject {
     func star() { change { $0.toggleStar(at: head.time) } }
     func toggleVoice() { change { $0.voiceOn.toggle() } }
     func togglePicture() { change { $0.pictureOn.toggle() } }
+    var frame: FrameShape { media?.frame(timeline) ?? .native }
+    func setFrame(_ new: FrameShape) { change { $0.frame = new } }
     func toggleClean() { change { $0.clean.toggle() } }
     func setVolume(_ v: Double) { change { $0.volume = v } }
 

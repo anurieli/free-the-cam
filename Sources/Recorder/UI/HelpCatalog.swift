@@ -28,6 +28,15 @@ enum HelpCatalog {
             .init(name: "Mute", keys: ["M"],
                   text: "The video keeps recording, with silence. It stays muted until you press M again."),
         ]),
+        .init(title: "Screen and frame", note: "Record your screen while you talk. The camera and the screen are saved as separate videos, and Export puts them together.", entries: [
+            .init(name: "Add screen", text: "Pick a screen, window or app to show."),
+            .init(name: "Layouts", keys: ["1", "2", "3"],
+                  text: "1 is just you. 2 floats the screen over you. 3 fills the picture with the screen and floats you on top. Switch any time, also while recording."),
+            .init(name: "Move it", text: "Drag the floating rectangle to move it. Drag a corner to resize it. Moves made while recording are in the video."),
+            .init(name: "From another app", keys: ["Control Option 1", "2", "3"],
+                  text: "Switches layouts while you're in the app you're showing. Control Option Space pauses."),
+            .init(name: "Frame", text: "Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor."),
+        ]),
         .init(title: "Marking mistakes",
               note: "These buttons leave notes for the edit. They never cut or delete any video. They work during a take, paused or not.",
               entries: [

@@ -15,6 +15,10 @@ struct EditMedia {
     fileprivate let voiceRange: CMTimeRange
     fileprivate let transform: CGAffineTransform
     fileprivate let size: CGSize
+    fileprivate let fps: Float
+    fileprivate let scenes: SceneFile?
+    fileprivate let screen: AVAssetTrack?
+    fileprivate let screenRange: CMTimeRange
     // Tracks do not keep their assets alive.
     private let assets: [AVAsset]
     /// The takes recorded over parts of this one, by movie file name.
@@ -53,11 +57,16 @@ struct EditMedia {
         let voiceRange = try await sound?.2.load(.timeRange) ?? .zero
         let length = max(videoRange.end.seconds, video == nil ? voiceRange.end.seconds : 0)
         guard length > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        let screenAsset = AVURLAsset(url: SceneFile.screenURL(for: movie), options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let screen = FileManager.default.fileExists(atPath: screenAsset.url.path)
+            ? try? await screenAsset.loadTracks(withMediaType: .video).first : nil
         return EditMedia(
             movie: movie, voiceURL: sound?.0 ?? movie, ownLength: length, video: video, voice: sound?.2,
             videoRange: videoRange, voiceRange: voiceRange, transform: try await video?.load(.preferredTransform) ?? .identity,
             size: try await video?.load(.naturalSize) ?? .zero,
-            assets: [asset] + (sound.map { [$0.1] } ?? []))
+            fps: try await video?.load(.nominalFrameRate) ?? 30, scenes: SceneFile.load(for: movie), screen: screen,
+            screenRange: try await screen?.load(.timeRange) ?? .zero,
+            assets: [asset, screenAsset] + (sound.map { [$0.1] } ?? []))
     }
 
     /// Which file plays during `r`, in order. Times are in each file.
@@ -85,12 +94,26 @@ struct EditMedia {
         return out
     }
 
+    struct Built {
+        let asset: AVMutableComposition
+        let mix: AVAudioMix?
+        /// nil: the camera as it is.
+        var video: AVVideoComposition?
+    }
+
+    func frame(_ t: Timeline) -> FrameShape { t.frame ?? scenes?.frame ?? .native }
+
     /// The edited take, ready to play or export. `pieces` says what is in it.
-    func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool) throws -> (AVMutableComposition, AVAudioMix?) {
+    func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool) throws -> Built {
         let out = AVMutableComposition()
         let videoOut = picture && video != nil ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         let voiceOut = wantsVoice && voice != nil ? out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         videoOut?.preferredTransform = transform
+        let shape = frame(t)
+        let everything = [self] + Array(fills.values) + more.compactMap(\.media)
+        let hasScreen = everything.contains { $0.screen != nil }
+        let screenOut = videoOut != nil && hasScreen ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
+        var scenes: [SceneFile.Change] = []
         // Placed by running total, so picture and voice cannot drift apart.
         var total = 0.0
         for piece in pieces {
@@ -98,16 +121,32 @@ struct EditMedia {
             for (from, r) in (piece.fill?.parts ?? [piece.span]).flatMap({ from.files(in: $0) }) {
                 let at = Self.time(total)
                 let range = CMTimeRange(start: Self.time(r.start), end: Self.time(r.end))
-                for (track, source, has) in from.map({ [(videoOut, $0.video, $0.videoRange), (voiceOut, $0.voice, $0.voiceRange)] }) ?? [] {
+                for (track, source, has) in from.map({ [(videoOut, $0.video, $0.videoRange), (voiceOut, $0.voice, $0.voiceRange),
+                                                          (screenOut, $0.screen, $0.screenRange)] }) ?? [] {
                     guard let track, let source else { continue }
                     let part = range.intersection(has)
                     guard part.isValid, !part.isEmpty else { continue }
                     try track.insertTimeRange(part, of: source, at: at + (part.start - range.start))
                 }
+                let plan = from?.scenes ?? SceneFile()
+                scenes.append(.init(at: total, scene: plan.scene(at: r.start)))
+                for c in plan.changes where c.at > r.start && c.at < r.end { scenes.append(.init(at: total + c.at - r.start, scene: c.scene)) }
                 total += r.length
             }
         }
-        guard let voiceOut else { return (out, nil) }
+        var video: AVMutableVideoComposition?
+        if let videoOut, hasScreen || shape != .native {
+            let turned = size.applying(transform)
+            let v = AVMutableVideoComposition()
+            v.customVideoCompositorClass = SceneCompositor.self
+            v.renderSize = shape.size(camera: CGSize(width: abs(turned.width), height: abs(turned.height)))
+            v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(min(max(fps.rounded(), 24), 60)))
+            v.instructions = [SceneInstruction(
+                CMTimeRange(start: .zero, end: max(out.duration, Self.time(total))), camera: videoOut.trackID, screen: screenOut?.trackID,
+                transform: transform, scenes: scenes)]
+            video = v
+        }
+        guard let voiceOut else { return Built(asset: out, mix: nil, video: video) }
 
         let volume = Float(t.volume)
         let fade = Self.time(0.008)
@@ -121,7 +160,7 @@ struct EditMedia {
         }
         let mix = AVMutableAudioMix()
         mix.inputParameters = [input]
-        return (out, mix)
+        return Built(asset: out, mix: mix, video: video)
     }
 
     static func time(_ seconds: Double) -> CMTime { CMTime(seconds: seconds, preferredTimescale: 48000) }
@@ -208,11 +247,12 @@ enum ExportKind: CaseIterable {
 
     func session(_ media: EditMedia, _ t: Timeline) throws -> AVAssetExportSession {
         let pieces = media.pieces(t)
-        let (asset, mix) = try media.build(t, pieces: pieces, picture: self != .voice && t.pictureOn, voice: self == .voice || t.voiceOn)
-        guard !pieces.isEmpty, !asset.tracks.isEmpty, let session = AVAssetExportSession(asset: asset, presetName: preset) else {
+        let built = try media.build(t, pieces: pieces, picture: self != .voice && t.pictureOn, voice: self == .voice || t.voiceOn)
+        guard !pieces.isEmpty, !built.asset.tracks.isEmpty, let session = AVAssetExportSession(asset: built.asset, presetName: preset) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "There is nothing left to export."])
         }
-        session.audioMix = mix
+        session.audioMix = built.mix
+        session.videoComposition = built.video
         session.outputURL = target(for: media.movie)
         session.outputFileType = type
         return session

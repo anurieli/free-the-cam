@@ -52,6 +52,7 @@ final class CaptureEngine: NSObject, CaptureControlling {
     }
 
     private var now: CMTime { (session.synchronizationClock ?? CMClockGetHostTimeClock()).time }
+    var fileTime: CMTime? { lock.withLock { liveWriter }?.map(now) }
     var currentTime: Double { writer?.seconds(at: now) ?? 0 }
 
     // MARK: setup

@@ -33,7 +33,7 @@ enum AfterTake: String, CaseIterable, Identifiable {
     }
 
     /// The program and its arguments. nil: nothing to run.
-    func words(movie: URL, wav: URL?, take: URL?, project: String?, folder: URL?, command: String, footage: URL?) -> [String]? {
+    func words(movie: URL, wav: URL?, take: URL?, project: String?, folder: URL?, command: String, footage: URL?, extras: [URL] = []) -> [String]? {
         switch self {
         case .nothing:
             return nil
@@ -44,7 +44,7 @@ enum AfterTake: String, CaseIterable, Identifiable {
         case .copy:
             guard let folder else { return nil }
             let place = movie.deletingLastPathComponent().lastPathComponent  // the project, or the day
-            return ["/bin/sh", "-c", Self.copyScript, "copy", folder.path, place] + [movie, wav, take].compactMap { $0?.path }
+            return ["/bin/sh", "-c", Self.copyScript, "copy", folder.path, place] + [movie, wav, take].compactMap { $0?.path } + extras.map(\.path)
         case .command:
             let text = command.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return nil }

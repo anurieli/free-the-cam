@@ -21,3 +21,5 @@
 - Edit in the middle of recording: E goes back to edit, and E again keeps recording, as one video.
 - Retake records over from any point, for as long as you talk.
 - README and How to card: recording and editing should be simple.
+- Record your screen while you talk: float it over the camera or put it behind you, move it and switch while recording.
+- Horizontal or vertical videos, chosen before recording or later in the editor.

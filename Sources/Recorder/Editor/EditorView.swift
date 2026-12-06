@@ -36,6 +36,11 @@ struct EditorView: View {
                 .focusable(false)
                 .disabled(edit.media == nil)
                 .help(HelpCatalog.tip("Keep recording"))
+            Picker("Frame", selection: Binding(get: { edit.frame }, set: { edit.setFrame($0) })) {
+                ForEach(FrameShape.allCases) { Text($0.label).tag($0) }
+            }
+            .labelsHidden().frame(width: 150).focusable(false)
+            .help(HelpCatalog.tip("Frame"))
             Toggle("Show original", isOn: Binding(get: { edit.original }, set: { _ in edit.toggleOriginal() }))
                 .toggleStyle(.switch).focusable(false)
                 .help(HelpCatalog.tip("Show original"))

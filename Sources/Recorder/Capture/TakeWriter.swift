@@ -125,7 +125,7 @@ final class TakeWriter {
     var hasStarted: Bool { lock.withLock { _t0 != nil } }
 
     /// File time for a capture time, or nil when it falls inside a pause or before the start.
-    private func map(_ t: CMTime) -> CMTime? {
+    func map(_ t: CMTime) -> CMTime? {
         lock.withLock {
             guard let t0 = _t0, t >= t0 else { return nil }
             var out = t - t0

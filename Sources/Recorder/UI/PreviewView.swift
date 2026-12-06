@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import SwiftUI
 
 /// The camera picture. One layer for the life of the window: rebuilding it would disturb the session.
@@ -15,13 +16,97 @@ final class PreviewNSView: NSView {
     init(model: AppModel) {
         self.model = model
         super.init(frame: .zero)
-        let preview = AVCaptureVideoPreviewLayer()
-        preview.videoGravity = .resizeAspect
-        preview.backgroundColor = NSColor.black.cgColor
-        preview.session = model.engine.session
-        layer = preview
+        let back = CALayer()
+        back.backgroundColor = NSColor.black.cgColor
+        layer = back
         wantsLayer = true
+        frameLayer.masksToBounds = true
+        back.addSublayer(frameLayer)
+        preview.videoGravity = .resizeAspectFill
+        preview.session = model.engine.session
+        screen.videoGravity = .resizeAspect
+        for layer in [preview, screen] {
+            layer.masksToBounds = true
+            frameLayer.addSublayer(layer)
+        }
+        model.scene.onLayout = { [weak self] in self?.needsLayout = true }
+        // The camera's size can change at any time.
+        sizes = model.objectWillChange.merge(with: model.clock.$width.removeDuplicates().map { _ in })
+            .receive(on: RunLoop.main).sink { [weak self] _ in self?.needsLayout = true }
     }
+
+    private let frameLayer = CALayer()
+    private let preview = AVCaptureVideoPreviewLayer()
+    private var screen: AVSampleBufferDisplayLayer { model.scene.screen.display }
+    private var sizes: AnyCancellable?
+    /// The floating one, from the top left of the view.
+    private var front: CGRect?
+    private var shown = CGRect.zero
+    private var grab: (start: CGPoint, box: SceneLayout.Box, resize: Bool)?
+
+    override func layout() {
+        super.layout()
+        let clock = model.clock, scene = model.scene.scene
+        var camera = CGSize(width: clock.width, height: clock.height)
+        if camera.width < 1 { camera = model.format.map { CGSize(width: $0.width, height: $0.height) } ?? CGSize(width: 16, height: 9) }
+        let shape = model.scene.frame.size(camera: camera)
+        let k = min(bounds.width / shape.width, bounds.height / shape.height)
+        let size = CGSize(width: shape.width * k, height: shape.height * k)
+        shown = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
+        let place = scene.place(in: size, camera: camera, screen: model.scene.screenSize)
+        // Layers count from the bottom left.
+        func flipped(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: size.height - r.maxY, width: r.width, height: r.height) }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        frameLayer.frame = shown
+        preview.frame = flipped(place.camera)
+        screen.isHidden = place.screen == nil
+        if let r = place.screen { screen.frame = flipped(r) }
+        preview.cornerRadius = scene.mode == .background ? place.radius : 0
+        screen.cornerRadius = scene.mode == .overlay ? place.radius : 0
+        // All of the camera, even if its size is not known yet.
+        preview.videoGravity = model.scene.frame == .native && scene.mode == .camera ? .resizeAspect : .resizeAspectFill
+        preview.zPosition = scene.mode == .background ? 2 : 0
+        screen.zPosition = 1
+        CATransaction.commit()
+        front = place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
+    }
+
+    // MARK: Moving the floating one
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    private func point(_ event: NSEvent) -> CGPoint {
+        let p = convert(event.locationInWindow, from: nil)
+        return CGPoint(x: p.x, y: bounds.height - p.y)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let p = point(event)
+        guard let front, front.insetBy(dx: -8, dy: -8).contains(p) else { return }
+        // Where it really is: it may have been kept inside the frame.
+        let box = SceneLayout.Box(x: Double((front.midX - shown.minX) / shown.width), y: Double((front.midY - shown.minY) / shown.height),
+                            width: Double(front.width / shown.width))
+        let nearX = min(abs(p.x - front.minX), abs(p.x - front.maxX)) < 24, nearY = min(abs(p.y - front.minY), abs(p.y - front.maxY)) < 24
+        grab = (p, box, nearX && nearY)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let grab, shown.width > 0 else { return }
+        let p = point(event)
+        var box = grab.box
+        if grab.resize {  // any corner, around the middle
+            let x = shown.minX + CGFloat(box.x) * shown.width, y = shown.minY + CGFloat(box.y) * shown.height
+            let before = hypot(grab.start.x - x, grab.start.y - y), now = hypot(p.x - x, p.y - y)
+            box.width = min(max(box.width * Double(now / max(before, 1)), 0.1), 1)
+        } else {
+            box.x += Double((p.x - grab.start.x) / shown.width)
+            box.y += Double((p.y - grab.start.y) / shown.height)
+        }
+        model.scene.move(box)
+    }
+
+    override func mouseUp(with event: NSEvent) { grab = nil }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
