@@ -291,7 +291,7 @@ final class EditTests: XCTestCase {
         XCTAssertThrowsError(try library.addProject("course"))
         XCTAssertThrowsError(try library.addProject("Inbox"))
         XCTAssertThrowsError(try library.addProject("2026-01-01"))
-        XCTAssertEqual(library.folder?.lastPathComponent, "Course")
+        XCTAssertEqual(library.folder.path, root.appendingPathComponent("Course.ftc/media").path)
         library.current = nil
         var (takes, _) = await TakeLibrary.scan(root)
         XCTAssertEqual(Set(takes.map(\.name)), ["REC_1", "REC_10"])  // exports are not takes

@@ -32,8 +32,9 @@ struct EditMedia {
     /// Finds a take by file name: beside this one, or in another project if it was moved.
     static func find(_ file: String, near movie: URL) -> URL? {
         let fm = FileManager.default, folder = movie.deletingLastPathComponent()
-        let others = (try? fm.contentsOfDirectory(at: folder.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
-        return ([folder] + others).map { $0.appendingPathComponent(file) }.first { fm.fileExists(atPath: $0.path) }
+        let root = (Package.of(movie) ?? folder).deletingLastPathComponent()
+        let others = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        return ([folder] + others.flatMap { [$0, $0.appendingPathComponent("media")] }).map { $0.appendingPathComponent(file) }.first { fm.fileExists(atPath: $0.path) }
     }
 
     static func wav(of movie: URL) -> URL? {
@@ -231,9 +232,9 @@ enum ExportKind: CaseIterable {
         }
     }
 
-    /// Beside the take. The next number nobody has used.
+    /// In the project's exports, or beside the take. The next number nobody has used.
     func target(for movie: URL) -> URL {
-        let base = movie.deletingPathExtension()
+        let base = (Package.of(movie)?.appendingPathComponent("exports/\(movie.lastPathComponent)") ?? movie).deletingPathExtension()
         var n = 1
         while true {
             let name = "\(base.lastPathComponent)_edit_v\(n)"

@@ -23,7 +23,7 @@ struct TakeItem: Identifiable, Equatable {
     var folder: URL { movie.deletingLastPathComponent() }
 }
 
-/// Every take under the recordings folder. Projects are folders in it; date folders are the Inbox.
+/// Every take under the recordings folder. Projects are `.ftc` folders in it. Ordinary folders hold older takes: by project, or by date for the Inbox.
 @MainActor
 final class TakeLibrary: ObservableObject {
     nonisolated static let inbox = "Inbox"
@@ -72,8 +72,8 @@ final class TakeLibrary: ObservableObject {
         return takes.filter { $0.project == current && $0.name != live && !parts.contains($0.movie.lastPathComponent) }
     }
     var bytes: Int64 { takes.filter { $0.project == current && $0.name != live }.reduce(0) { $0 + $1.bytes } }
-    /// nil puts takes in today's date folder.
-    var folder: URL? { current.map { root.appendingPathComponent($0) } }
+    /// Where new takes go.
+    var folder: URL { Package.url(current ?? Self.inbox, in: root).appendingPathComponent("media") }
 
     func reload() {
         reloads += 1
@@ -98,9 +98,10 @@ final class TakeLibrary: ObservableObject {
         for folder in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? [] {
             guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
                   folder.lastPathComponent != "Scripts" else { continue }
-            let project = isDate(folder.lastPathComponent) ? nil : folder.lastPathComponent
-            if let project { projects.append(project) }
-            let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey, .creationDateKey])) ?? []
+            let media = folder.pathExtension == Package.ext ? folder.appendingPathComponent("media") : folder
+            let project = Self.project(of: media.appendingPathComponent("x.mov"))
+            if let project, !projects.contains(project) { projects.append(project) }
+            let files = (try? fm.contentsOfDirectory(at: media, includingPropertiesForKeys: [.fileSizeKey, .creationDateKey])) ?? []
             for movie in files where movie.pathExtension == "mov" && !movie.lastPathComponent.contains("_edit_v")
                 && !movie.lastPathComponent.hasSuffix(".screen.mov") {
                 takes.append(await read(movie, files, project))
@@ -109,17 +110,23 @@ final class TakeLibrary: ObservableObject {
         return (takes.sorted { $0.date > $1.date }, projects.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
     }
 
+    /// nil is the Inbox.
+    nonisolated static func project(of movie: URL) -> String? {
+        if let name = Package.of(movie)?.deletingPathExtension().lastPathComponent { return name == inbox ? nil : name }
+        let name = movie.deletingLastPathComponent().lastPathComponent
+        return isDate(name) ? nil : name
+    }
+
     nonisolated static func item(_ movie: URL) async -> TakeItem {
-        let folder = movie.deletingLastPathComponent(), name = folder.lastPathComponent
+        let folder = movie.deletingLastPathComponent()
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        return await read(movie, files, isDate(name) ? nil : name)
+        return await read(movie, files, project(of: movie))
     }
 
     private nonisolated static func read(_ movie: URL, _ files: [URL], _ project: String?) async -> TakeItem {
         let name = movie.deletingPathExtension().lastPathComponent
         let wav = files.first { $0.lastPathComponent == name + ".WAV" }
-        let json = movie.deletingPathExtension().appendingPathExtension("take.json")
-        let take = try? JSONDecoder().decode(Take.self, from: Data(contentsOf: json))
+        let take = Take.load(for: movie)
         let edit = try? Edit.load(for: movie)
         let bytes = [movie, wav, SceneFile.screenURL(for: movie)].compactMap { $0 }.reduce(Int64(0)) {
             $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
@@ -168,7 +175,7 @@ final class TakeLibrary: ObservableObject {
         guard ![inbox, "scripts"].map({ $0.lowercased() }).contains(name.lowercased()), !isDate(name) else {
             throw Problem("\(name) is taken. Pick another name.")
         }
-        guard !FileManager.default.fileExists(atPath: root.appendingPathComponent(name).path) else {
+        guard ![root.appendingPathComponent(name), Package.url(name, in: root)].contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
             throw Problem("There is already a project called \(name).")
         }
         return name
@@ -176,7 +183,7 @@ final class TakeLibrary: ObservableObject {
 
     func addProject(_ raw: String) throws {
         let name = try Self.checkName(raw, in: root)
-        try FileManager.default.createDirectory(at: root.appendingPathComponent(name), withIntermediateDirectories: true)
+        try Package.create(Package.url(name, in: root))
         projects = (projects + [name]).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         current = name
         reload()
@@ -184,7 +191,21 @@ final class TakeLibrary: ObservableObject {
 
     func renameProject(_ old: String, to raw: String) throws {
         let name = try Self.checkName(raw, in: root)
-        try FileManager.default.moveItem(at: root.appendingPathComponent(old), to: root.appendingPathComponent(name))
+        // Its project folder, and the ordinary one if it has older takes.
+        let fm = FileManager.default, packed = Package.url(name, in: root)
+        let moves = [(Package.url(old, in: root), packed), (root.appendingPathComponent(old), root.appendingPathComponent(name))]
+            .filter { fm.fileExists(atPath: $0.0.path) }
+        var done: [(URL, URL)] = []
+        do {
+            for (from, to) in moves {
+                try fm.moveItem(at: from, to: to)
+                done.append((from, to))
+            }
+        } catch {
+            for (from, to) in done { try? fm.moveItem(at: to, to: from) }
+            throw error
+        }
+        if fm.fileExists(atPath: packed.path) { try Package.rename(packed, to: name) }
         projects = projects.map { $0 == old ? name : $0 }
         if current == old { current = name }
         reload()
@@ -200,8 +221,12 @@ final class TakeLibrary: ObservableObject {
 
     /// The video and everything made from it.
     nonisolated static func files(of take: TakeItem) throws -> [URL] {
-        try FileManager.default.contentsOfDirectory(at: take.folder, includingPropertiesForKeys: nil).filter {
-            $0.lastPathComponent.hasPrefix(take.name + ".") || $0.lastPathComponent.hasPrefix(take.name + "_edit_v")
+        let folders = Package.of(take.movie).map { p in ["media", "takes", "exports", "cache"].map { p.appendingPathComponent($0) } } ?? [take.folder]
+        return try folders.flatMap { folder in
+            // The cache can be deleted at any time.
+            try FileManager.default.fileExists(atPath: folder.path) ? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter {
+                $0.lastPathComponent.hasPrefix(take.name + ".") || $0.lastPathComponent.hasPrefix(take.name + "_edit_v")
+            } : []
         }
     }
 
@@ -213,21 +238,28 @@ final class TakeLibrary: ObservableObject {
     }
 
     func move(_ take: TakeItem, to project: String?) throws {
-        let target = root.appendingPathComponent(project ?? Self.day(take.date))
-        guard target.path != take.folder.path else { return }
+        guard take.project != project else { return }
+        // Older takes stay in ordinary folders.
+        let package = Package.of(take.movie)
+        let target = package == nil ? root.appendingPathComponent(project ?? Self.day(take.date)) : Package.url(project ?? Self.inbox, in: root)
+        if package != nil { try Package.create(target) }
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        func place(_ file: URL) -> URL {
+            package == nil ? target.appendingPathComponent(file.lastPathComponent)
+                : target.appendingPathComponent(file.deletingLastPathComponent().lastPathComponent).appendingPathComponent(file.lastPathComponent)
+        }
         let files = try Self.files(of: take)
-        for file in files where FileManager.default.fileExists(atPath: target.appendingPathComponent(file.lastPathComponent).path) {
+        for file in files where FileManager.default.fileExists(atPath: place(file).path) {
             throw Problem("\(file.lastPathComponent) is already in that project.")
         }
         var moved: [URL] = []
         do {
             for file in files {
-                try FileManager.default.moveItem(at: file, to: target.appendingPathComponent(file.lastPathComponent))
+                try FileManager.default.moveItem(at: file, to: place(file))
                 moved.append(file)
             }
         } catch {  // all or nothing
-            for file in moved { try? FileManager.default.moveItem(at: target.appendingPathComponent(file.lastPathComponent), to: file) }
+            for file in moved { try? FileManager.default.moveItem(at: place(file), to: file) }
             throw error
         }
         reload()

@@ -253,7 +253,7 @@ final class AppModel: ObservableObject {
 
     private func start() {
         do {
-            engine.projectFolder = over?.take.folder ?? library.folder ?? library.root.appendingPathComponent(TakeLibrary.day(Date()))
+            engine.projectFolder = over?.take.folder ?? library.folder
             let files = try engine.start(codec: codec)
             library.live = files.baseName
             scene.begin()
@@ -267,7 +267,7 @@ final class AppModel: ObservableObject {
                     fps: format?.fps ?? 0, codec: codec.jsonName, droppedFrames: 0,
                     camera: cameraName ?? "Camera", mic: micName ?? "Mic", sampleRate: 48000),
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
-            active = Active(files: files, session: session, writer: TakeFileWriter(url: files.takeJSON))
+            active = Active(files: files, session: session, writer: TakeFileWriter(files))
         } catch {
             over = nil
             problem = error.localizedDescription
@@ -371,11 +371,12 @@ final class AppModel: ObservableObject {
         if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             let wav = result.files.wav
             let sound = fm.fileExists(atPath: wav.path) ? wav : nil
-            let folder = result.files.movie.deletingLastPathComponent().lastPathComponent
+            let saved = result.files.movie
+            if Package.of(saved) != nil { Task.detached(priority: .utility) { try? TakeStore.register(saved) } }
             let words = afterTake.words(
-                movie: result.files.movie, wav: sound, take: json, project: TakeLibrary.isDate(folder) ? nil : folder,
+                movie: result.files.movie, wav: sound, take: json, project: TakeLibrary.project(of: saved),
                 folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
-                extras: [SceneFile.url(for: result.files.movie), SceneFile.screenURL(for: result.files.movie)].filter { fm.fileExists(atPath: $0.path) })
+                extras: [TakeStore.url(for: saved) ?? SceneFile.url(for: saved), SceneFile.screenURL(for: result.files.movie)].filter { fm.fileExists(atPath: $0.path) })
             if dropped {
                 handoffChanged(id, .local)
             } else if let words {
@@ -524,8 +525,7 @@ final class AppModel: ObservableObject {
         guard fitsOver() else { over = nil; return }
         edit.pause()
         // The script goes to where that part was read, if it is still the same script.
-        let json = take.movie.deletingPathExtension().appendingPathExtension("take.json")
-        if let old = try? JSONDecoder().decode(Take.self, from: Data(contentsOf: json)), let lines = old.script?.lines,
+        if let old = Take.load(for: take.movie), let lines = old.script?.lines,
            lines == prompter.script?.lines, let line = old.lineTimes.last(where: { $0.at <= range.start + 0.1 })?.line {
             prompter.jump(to: line, how: .key)
         }

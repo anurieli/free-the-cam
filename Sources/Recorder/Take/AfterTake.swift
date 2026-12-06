@@ -43,7 +43,8 @@ enum AfterTake: String, CaseIterable, Identifiable {
             }
         case .copy:
             guard let folder else { return nil }
-            let place = movie.deletingLastPathComponent().lastPathComponent  // the project, or the day
+            // The project, or the day.
+            let place = Package.of(movie)?.deletingPathExtension().lastPathComponent ?? movie.deletingLastPathComponent().lastPathComponent
             return ["/bin/sh", "-c", Self.copyScript, "copy", folder.path, place] + [movie, wav, take].compactMap { $0?.path } + extras.map(\.path)
         case .command:
             let text = command.trimmingCharacters(in: .whitespacesAndNewlines)

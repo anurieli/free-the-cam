@@ -56,7 +56,7 @@ Marks are notes saved with the take. They never change the video.
 
 ## Screen and frame
 
-The camera and the screen are saved as separate videos at full size (`<take>.mov` and `<take>.screen.mov`). Layout changes go in `<take>.scene.json`. Export puts them together.
+The camera and the screen are saved as separate videos at full size (`<take>.mov` and `<take>.screen.mov`). Layout changes are saved with the edits. Export puts them together.
 
 | What | How | Status |
 |---|---|---|
@@ -70,7 +70,7 @@ The recorder's own window shows up if you record the whole screen it is on. Pick
 
 ## Edit a take
 
-Edits are saved in a small `.edit.json` file beside the recording. The recording itself is never changed.
+Edits are saved in a small file, apart from the recording. The recording itself is never changed.
 
 | What | How | Status |
 |---|---|---|
@@ -89,7 +89,7 @@ Edits are saved in a small `.edit.json` file beside the recording. The recording
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
 
-Exports are saved beside the take as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
+Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
 Retake, Insert and Keep recording happen inside the editor, with a 3-2-1 countdown that plays the 2 seconds before. `Esc` cancels, and keeps what was recorded as its own take. Parts recorded into a take are not listed as takes of their own. All of this is built, not yet tried with a live camera.
 
@@ -206,16 +206,13 @@ Open a take, or press E while recording, and move to the spot you want.
 - **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
 - **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
-- **Export**: Saves the edited video or just the voice, next to the recording.
+- **Export**: Saves the edited video or just the voice, in the project's exports folder. For older takes, it's next to the recording.
 - **Where takes go**: Choose the recordings folder in Settings, under the Free the Cam menu.
 - **After each take**: Also in Settings: copy every take to a second drive, send it to Footage, run your own command, or do nothing.
 
 ## Where a take goes
 
-1. **The Mac, while recording:** `~/Recordings/Recorder/<date>/` (you can pick another folder in Settings), or `~/Recordings/Recorder/<project>/` if a project is picked. Three files share one name:
-   - `REC_<date>_<time>.mov`: picture and sound
-   - `REC_<date>_<time>.WAV`: mic only
-   - `REC_<date>_<time>.take.json`: script, pauses, mutes, cuts and stars
+1. **The Mac, while recording:** `~/Recordings/Recorder/<project>.ftc/`, or `Inbox.ftc` with no project. You can pick another folder in Settings. The videos and sound are in `media`, edits in `takes`, and finished videos in `exports`. See [FORMAT.md](FORMAT.md). Takes made before this stay in the folders they were in.
 2. **After Stop:** by default the take stays in step 1 and the list says "Saved on this Mac". Settings can copy it to another folder, run a command, or send it to Footage. Steps 3 to 5 are only for Footage. With it, Free the Cam runs `footage ingest`. Footage copies the movie and WAV to `~/.footage/inbox/` and checks that the movie copy matches the original.
 3. **Transcript and description:** Footage transcribes the take on the Mac. It then sends the transcript and a few frames to Claude for a title, summary and tags.
 4. **The library drive:** Footage files the take on the library drive, by date and camera, and checks the copy before removing its own inbox copy. If the drive is unplugged, the take waits in the inbox until it is plugged in.
@@ -231,10 +228,10 @@ Good to know:
 
 ## Known limits
 
-- Retaking a part needs the same picture size as the take. The new part is also kept as its own take, and is needed there.
+- Retaking a part needs the same picture size as the take. The new part is a file of its own, and is needed.
 - The Osmo Pocket 3 offered only 1080p and 720p over USB on 2026-12-06. Free the Cam will use 4K if the camera offers it.
 - Clean loads the whole voice file, so very long takes use a lot of memory.
 - The camera and voice share one mic, so there is one sound track to edit.
-- Going back to edit ends that recording file, so one video can be made of several files. Each is also listed as its own take, and goes to Footage separately.
+- Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.
 - An added part can be moved or switched off, but not cut up.
-- Not built: titles and effects, joining old takes, more than one camera, screen recording, streaming, cloud upload.
+- Not built: titles and effects, joining old takes, more than one camera, streaming, cloud upload.

@@ -91,7 +91,7 @@ struct SceneLayout: Codable, Equatable {
     }
 }
 
-/// `<take>.scene.json`: the frame, and every layout change. The screen is in `<take>.screen.mov`.
+/// In the take's document, or `<take>.scene.json`: the frame, and every layout change. The screen is in `<take>.screen.mov`.
 struct SceneFile: Codable, Equatable {
     struct Change: Codable, Equatable { var at: Double, scene: SceneLayout }
 
@@ -103,10 +103,12 @@ struct SceneFile: Codable, Equatable {
     static func screenURL(for movie: URL) -> URL { movie.deletingPathExtension().appendingPathExtension("screen.mov") }
 
     static func load(for movie: URL) -> SceneFile? {
-        (try? Data(contentsOf: url(for: movie))).flatMap { try? JSONDecoder().decode(SceneFile.self, from: $0) }
+        if Package.of(movie) != nil { return (try? TakeStore.read(movie))?.scene }
+        return (try? Data(contentsOf: url(for: movie))).flatMap { try? JSONDecoder().decode(SceneFile.self, from: $0) }
     }
 
     func save(for movie: URL) throws {
+        if Package.of(movie) != nil { return try TakeStore.update(movie) { $0.scene = self } }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(self).write(to: Self.url(for: movie), options: .atomic)

@@ -332,12 +332,15 @@ final class CaptureEngine: NSObject, CaptureControlling {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         let folder = chosen ?? root.appendingPathComponent(f.string(from: date))
+        let package = Package.of(folder.appendingPathComponent("x.mov"))
+        if let package { try Package.create(package) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         f.dateFormat = "yyyyMMdd_HHmmss"
         let base = "REC_" + f.string(from: date)
         var name = base, n = 2
         func taken(_ s: String) -> Bool {
             [".mov", ".WAV", ".take.json"].contains { FileManager.default.fileExists(atPath: folder.appendingPathComponent(s + $0).path) }
+                || package.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("takes/\(s).json").path) } == true
         }
         while taken(name) { name = "\(base)_\(n)"; n += 1 }
         return TakeFiles(movie: folder.appendingPathComponent(name + ".mov"), wav: folder.appendingPathComponent(name + ".WAV"),

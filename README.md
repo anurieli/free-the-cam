@@ -87,7 +87,7 @@ Say yes when macOS asks for the camera and mic. It may ask again after you rebui
 
 ## Where your videos go
 
-`~/Recordings/Recorder/<date>/`, or the project's own folder. Each take is a video, a separate WAV of your mic, and a small file with your marks.
+`~/Recordings/Recorder/`, one folder for each project ([what's in it](docs/FORMAT.md)). Each take is a video, a separate WAV of your mic, and a small file with your marks and edits.
 
 Pick a different folder in Settings. You can also choose what happens after each take:
 

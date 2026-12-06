@@ -273,16 +273,36 @@ final class TakeFileWriter {
     private var owned: URL?
     private let queue = DispatchQueue(label: "recorder.take-json")
 
-    init(url: URL) { wanted = url }
+    private let movie: URL?
+
+    init(url: URL) {
+        wanted = url
+        movie = nil
+    }
+
+    init(_ files: TakeFiles) {
+        movie = Package.of(files.movie) == nil ? nil : files.movie
+        // In a project the take's document is what counts. This copy is for other programs.
+        wanted = Package.of(files.movie)?.appendingPathComponent("cache/\(files.baseName).take.json") ?? files.takeJSON
+    }
 
     /// Autosave; a failure here is retried by the next one.
     func saveSoon(_ take: Take) {
-        queue.async { _ = try? self.write(take) }
+        queue.async {
+            if let movie = self.movie {
+                try? TakeStore.update(movie) { $0.recording = take }
+            } else {
+                _ = try? self.write(take)
+            }
+        }
     }
 
     /// Waits for the write. Returns where it went.
     func save(_ take: Take) throws -> URL {
-        try queue.sync { try write(take) }
+        try queue.sync {
+            if let movie { try TakeStore.update(movie) { $0.recording = take } }
+            return try write(take)
+        }
     }
 
     private func write(_ take: Take) throws -> URL {

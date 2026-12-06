@@ -103,7 +103,7 @@ enum HelpCatalog {
             .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),
             .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),
             .init(name: "More", text: "Right-click a take to rename it, move it to another project or put it in the Trash."),
-            .init(name: "Export", text: "Saves the edited video or just the voice, next to the recording."),
+            .init(name: "Export", text: "Saves the edited video or just the voice, in the project's exports folder. For older takes, it's next to the recording."),
             .init(name: "Where takes go", text: "Choose the recordings folder in Settings, under the Free the Cam menu."),
             .init(name: "After each take", text: "Also in Settings: copy every take to a second drive, send it to Footage, run your own command, or do nothing."),
         ]),

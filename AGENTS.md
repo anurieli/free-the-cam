@@ -6,6 +6,9 @@ Native Mac app for talking-head takes. Called Recorder at first: the code, the b
 
 Hard rules: record at the camera's own size (set `activeFormat`, never a session preset, never scale); never delete or overwrite a recording; cut marks are metadata only; mute writes silence; no em dashes in UI text.
 
+`docs/ARCHITECTURE.md` is how it is built and why. `docs/FORMAT.md` is what is on disk: update it with any change to a saved file.
+
+- `Store/`: projects and take documents.
 - `Sources/Recorder/Core/Interfaces.swift`: contracts between the parts.
 - `Capture/`: `CaptureEngine` (devices, session), `TakeWriter` (movie + WAV on one timeline), `SelfTest`.
 - `UI/HelpCatalog.swift`: the words in the How to card and the tooltips. `docs/CAPABILITIES.md` repeats them, and a test checks that.

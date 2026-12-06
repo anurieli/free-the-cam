@@ -1,8 +1,9 @@
 import Foundation
 
-/// What the editor changed, as `<take>.edit.json` beside the recording. The recording and its take.json are never touched.
+/// What the editor changed: in the take's document, or `<take>.edit.json` beside a recording in an ordinary folder. The recording and its take.json are never touched.
 struct Edit: Codable, Equatable {
-    var schema = "recorder.edit/1"
+    static let schemaName = "recorder.edit/1"
+    var schema = schemaName
     var title: String?
     /// nil until the take is first edited: the marks made while recording are used.
     var timeline: Timeline?
@@ -19,12 +20,17 @@ struct Edit: Codable, Equatable {
 
     /// Throws when the file is there but cannot be read, so it is never replaced by mistake.
     static func load(for movie: URL) throws -> Edit {
+        if Package.of(movie) != nil { return try TakeStore.read(movie).edit ?? Edit() }
         let url = url(for: movie)
         guard FileManager.default.fileExists(atPath: url.path) else { return Edit() }
-        return try JSONDecoder().decode(Edit.self, from: Data(contentsOf: url))
+        let data = try Data(contentsOf: url)
+        struct Header: Decodable { let schema: String }
+        guard try JSONDecoder().decode(Header.self, from: data).schema == schemaName else { throw NewerFile() }
+        return try JSONDecoder().decode(Edit.self, from: data)
     }
 
     func save(for movie: URL) throws {
+        if Package.of(movie) != nil { return try TakeStore.update(movie) { $0.edit = self } }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(self).write(to: Self.url(for: movie), options: .atomic)

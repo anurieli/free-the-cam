@@ -53,13 +53,18 @@ final class SceneTests: XCTestCase {
     }
 
     /// Red camera, blue screen: every layout, across a cut, in the exported video.
-    func testExport() async throws {
+    func testExport() async throws { try await export(in: "Course") }
+
+    func testExportInProject() async throws { try await export(in: "Course.ftc/media") }
+
+    private func export(in folder: String) async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let movie = dir.appendingPathComponent("Course/REC_1.mov")
+        let movie = dir.appendingPathComponent("\(folder)/REC_1.mov")
         try FileManager.default.createDirectory(at: movie.deletingLastPathComponent(), withIntermediateDirectories: true)
         try await write(movie, buffer(1280, 720, .red), times: (0..<180).map { Double($0) / 30 }, end: 6)
+        if let package = Package.of(movie) { try Package.create(package) }
         // Picked a second in, and still for a long time.
         try await write(SceneFile.screenURL(for: movie), buffer(1600, 1000, .blue), times: [1, 1.1, 4], end: 6)
         let file = SceneFile(changes: [
@@ -78,6 +83,7 @@ final class SceneTests: XCTestCase {
             let session = try ExportKind.mp4.session(media, t)
             await session.export()
             XCTAssertEqual(session.status, .completed, String(describing: session.error))
+            XCTAssertEqual(session.outputURL?.deletingLastPathComponent().lastPathComponent, Package.of(movie) == nil ? "Course" : "exports")
             let gen = AVAssetImageGenerator(asset: AVURLAsset(url: session.outputURL!))
             gen.requestedTimeToleranceBefore = .zero
             gen.requestedTimeToleranceAfter = .zero

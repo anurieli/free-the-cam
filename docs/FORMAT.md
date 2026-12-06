@@ -1,0 +1,59 @@
+# File format
+
+Everything is plain files: JSON, QuickTime video and WAV sound. Other programs are welcome to read them.
+
+## A project
+
+```
+Course.ftc/
+  project.json            the project's id and name
+  media/                  recordings, never changed
+    REC_20261206_171430.mov          camera
+    REC_20261206_171430.WAV          mic, 48 kHz, 24-bit
+    REC_20261206_171430.screen.mov   screen, if there was one
+  takes/
+    REC_20261206_171430.json         the take's document
+  exports/                finished videos, numbered, never replaced
+  cache/                  safe to delete
+```
+
+Takes with no project are in `Inbox.ftc`. A project is an ordinary folder that you can copy or back up.
+
+## project.json
+
+`schema` is `freethecam.project/1`. Also `id`, `name` and `created_at`.
+
+## The take document
+
+`schema` is `freethecam.take/1`. All times are seconds from the start of the recording, with pauses left out.
+
+| Key | What it is |
+|---|---|
+| `id` | The name of the take |
+| `media` | Each file: `role` (camera, mic or screen), `file`, `bytes`, `fingerprint` |
+| `recording` | What happened while recording, as it was. `schema` is `recorder.take/1` |
+| `edit` | What was changed later. `schema` is `recorder.edit/1` |
+| `scene` | Frame shape and layout changes. `schema` is `recorder.scene/1` |
+
+Any of them can be missing.
+
+**fingerprint** is the SHA-256, in hex, of three things in a row: the file's size in bytes as text, its first megabyte (1,048,576 bytes) and its last. A file smaller than a megabyte counts twice.
+
+**recording**: `started_at`, `duration_s`, `video`, `audio`, `camera`, `script`, `segments`, `mutes`, `line_times`, and `marks`. A mark is `{"type": "cut", "start", "end", "reason"}` or `{"type": "keeper", "at"}`.
+
+**edit**: `title`, `timeline` and `more`.
+- `timeline.cuts`: each has `id`, `start`, `end`, `why` and `on`. If `fill` is there, `fill.parts` of the recording named `fill.file` plays in place of the cut. When `start` equals `end`, the fill is added there.
+- `timeline.quiet` is where the voice is silenced. `splits` and `stars` are points.
+- `voiceOn`, `pictureOn`, `volume`, `clean` and `frame` apply to the whole take.
+- `more`: recordings that carry on after this one, as `file` and `length`.
+- With no `timeline`, the cuts and stars are the marks in `recording`.
+
+**scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left.
+
+## Versions
+
+The number at the end of `schema` goes up only when older versions could misread the file. New keys that can be missing don't need a new number. A program that finds a number it doesn't know should not write the file.
+
+## Older takes
+
+Before projects, each take was files side by side in an ordinary folder: `.mov`, `.WAV`, `.take.json` (recording), `.edit.json`, `.scene.json` and `.screen.mov`. The folder was the project, or the date. Free the Cam still reads and edits them there.
