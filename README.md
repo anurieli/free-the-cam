@@ -1,12 +1,12 @@
 # Recorder
 
-You sit down, you turn on the camera, you mess up the second sentence. So you want to pause, scrap it and say it again. That's it. That's the whole job.
+You have an iPhone and a mic. You want to record yourself. It makes no sense that you need to pay a recording platform every month to do that.
 
-Somehow that became a monthly subscription. Paid recording platforms charge you every month to press a red button, and expensive editing studios charge you again to fix what you said. For start, pause, resume, scrap a mess-up and undo it.
+And it makes no sense that you need an expensive editing studio for the basics. Start, stop, pause. Scrapping a mess-up. Undoing it.
 
-The basics of getting a good video out should be free and available to everybody. Simple software should be free. So here it is.
+The basics of getting a good video out should be free and available to everybody. This should be standard for anyone recording themselves, or recording anything. It's very simple software, and simple software should be free.
 
-Download it. Change it. Make it yours. It's still being built (you'll find rough edges) and it will keep getting better.
+So here it is. Download it, change it up, do whatever you want with it. I'm going to keep working on it.
 
 ## What it does
 
@@ -36,7 +36,7 @@ Click the question mark at the top left for what every button does. The full lis
 
 - A Mac with Apple Silicon, on macOS 14 or newer
 - Xcode, to build it
-- Any webcam or USB camera, and a mic
+- An iPhone, webcam or USB camera, and a mic
 
 ## Install
 
