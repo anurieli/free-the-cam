@@ -28,7 +28,7 @@ struct RecorderApp: App {
                 UndoMenu(model: model)
             }
             CommandGroup(replacing: .help) {
-                Button("How to Use Free the Cam") { model.showHelp = true }
+                Button("How to Use Free the Cam") { model.showHelp = true }.help("Or press ?")
             }
             CommandMenu("Take") {
                 Button("Stop") { model.stop() }.keyboardShortcut(".")
@@ -115,12 +115,13 @@ struct SettingsView: View {
             Picker("Video codec", selection: $model.codec) {
                 ForEach(VideoCodecChoice.allCases) { Text($0.label).tag($0) }
             }
+            .help("How the video is saved. HEVC is right for nearly everyone.")
             .disabled(model.state != .idle)
             Text("ProRes files are many times larger than HEVC.").font(.callout).foregroundStyle(.secondary)
             LabeledContent("Recordings go in") {
                 HStack {
                     Text(library.root.path).lineLimit(1).truncationMode(.middle).help(library.root.path)
-                    Button("Choose...") { model.chooseRecordings() }.disabled(model.state != .idle)
+                    Button("Choose...") { model.chooseRecordings() }.disabled(model.state != .idle).help("Picks the folder new takes are saved in.")
                 }
             }
             .padding(.top, 12)
@@ -129,6 +130,7 @@ struct SettingsView: View {
             Picker("After each take", selection: $model.afterTake) {
                 ForEach(AfterTake.allCases) { Text($0.label).tag($0) }
             }
+            .help("What happens by itself when a take is saved.")
             .padding(.top, 12)
             afterDetail
             Stepper("Undo steps: \(undoSteps)", value: $undoSteps, in: 1...100)
@@ -137,7 +139,7 @@ struct SettingsView: View {
             LabeledContent("New scripts go in") {
                 HStack {
                     Text(scripts.folder.path).lineLimit(1).truncationMode(.middle)
-                    Button("Choose...") { scripts.chooseFolder() }
+                    Button("Choose...") { scripts.chooseFolder() }.help("Picks the folder new scripts are saved in.")
                 }
             }
             .padding(.top, 12)
@@ -153,7 +155,7 @@ struct SettingsView: View {
             LabeledContent("Copy to") {
                 HStack {
                     Text(model.backupFolder?.path ?? "No folder yet").lineLimit(1).truncationMode(.middle)
-                    Button("Choose...") { model.chooseBackup() }
+                    Button("Choose...") { model.chooseBackup() }.help("Picks the folder takes are copied to.")
                 }
             }
             Text("A second drive, or a Dropbox, iCloud or Google Drive folder. Each copy is checked against the original.")

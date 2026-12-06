@@ -59,7 +59,7 @@ struct ScriptEditorView: View {
                     .keyboardShortcut("s")
                     .buttonStyle(.borderedProminent)
                     .disabled(isEmpty)
-                    .help("Cmd+S")
+                    .help("Saves the script and shows it. Cmd+S")
             }
         }
         .padding(20)

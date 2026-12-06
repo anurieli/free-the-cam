@@ -54,14 +54,14 @@ struct EditorView: View {
             Button { model.recordMore() } label: { Label("Keep recording", systemImage: "record.circle").fixedSize() }
                 .focusable(false)
                 .disabled(edit.media == nil)
-                .help(HelpCatalog.tip("Keep recording"))
+                .howTo("Keep recording")
             Menu {
-                ForEach(Blur.Shape.allCases, id: \.self) { s in Button { edit.startBlur(s) } label: { Label(s.label, systemImage: s.icon) } }
+                ForEach(Blur.Shape.allCases, id: \.self) { s in Button { edit.startBlur(s) } label: { Label(s.label, systemImage: s.icon) }.help(HelpCatalog.tip(s == .drawn ? "Draw it" : "Blur")) }
             } label: {
                 Label("Blur", systemImage: "eye.slash")
             }
             .fixedSize().focusable(false).disabled(edit.frameSize == .zero)
-            .help(HelpCatalog.tip("Blur"))
+            .howTo("Blur")
             Picker("Frame", selection: Binding(get: { edit.frame }, set: { new in
                 let changed = new != edit.frame && !edit.timeline.hidden.isEmpty
                 edit.setFrame(new)
@@ -70,10 +70,10 @@ struct EditorView: View {
                 ForEach(FrameShape.allCases) { Text($0.label).tag($0) }
             }
             .labelsHidden().frame(width: 140).focusable(false)
-            .help(HelpCatalog.tip("Frame"))
+            .howTo("Frame")
             Toggle(isOn: Binding(get: { edit.original }, set: { _ in edit.toggleOriginal() })) { Text("Show original").fixedSize() }
                 .toggleStyle(.switch).focusable(false)
-                .help(HelpCatalog.tip("Show original"))
+                .howTo("Show original")
             if let job = model.export { ExportStatus(job: job, model: model) }
         }
         .padding(.horizontal, 14)
@@ -114,7 +114,7 @@ private struct ExportStatus: View {
                     ProgressView().controlSize(.small)
                     Text("Copying").fixedSize()
                 }
-                Button("Cancel") { job.cancel() }.focusable(false)
+                Button("Cancel") { job.cancel() }.focusable(false).help("Stops the export.")
             }
         }
     }
@@ -175,27 +175,27 @@ struct EditTimeline: View {
     private var labels: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
             HStack(spacing: 4) {
-                Button { edit.setZoom(edit.zoom / 1.6) } label: { Image(systemName: "minus.magnifyingglass") }
-                Button { edit.setZoom(edit.zoom * 1.6) } label: { Image(systemName: "plus.magnifyingglass") }
+                Button { edit.setZoom(edit.zoom / 1.6) } label: { Image(systemName: "minus.magnifyingglass") }.howTo("Move around", "Zoom out. You can also pinch the timeline.")
+                Button { edit.setZoom(edit.zoom * 1.6) } label: { Image(systemName: "plus.magnifyingglass") }.howTo("Move around", "Zoom in. You can also pinch the timeline.")
             }
             .buttonStyle(.plain).focusable(false)
             .frame(height: Self.ruler)
             Toggle("Picture", isOn: Binding(get: { edit.timeline.pictureOn }, set: { _ in edit.togglePicture() }))
                 .frame(height: Self.row)
-                .help("Show or hide the picture, here and in the export.")
+                .howTo("Picture and Voice", "Show or hide the picture, here and in the export.")
             VStack(alignment: .leading, spacing: 4) {
                 Toggle("Voice", isOn: Binding(get: { edit.timeline.voiceOn }, set: { _ in edit.toggleVoice() }))
-                    .help("Turn the voice on or off, here and in the export.")
+                    .howTo("Picture and Voice", "Turn the voice on or off, here and in the export.")
                 HStack(spacing: 6) {
                     Toggle("Clean", isOn: Binding(get: { edit.timeline.clean }, set: { _ in edit.toggleClean() }))
                         .disabled(!edit.canClean || edit.cleaning)
-                        .help(HelpCatalog.tip("Clean"))
+                        .howTo("Clean")
                     if edit.cleaning { ProgressView().controlSize(.mini) }
                 }
-                LetGoSlider(value: edit.timeline.volume) { edit.setVolume($0) }.controlSize(.mini).help("Voice volume")
+                LetGoSlider(value: edit.timeline.volume) { edit.setVolume($0) }.controlSize(.mini).howTo("Picture and Voice", "Voice volume")
             }
             .frame(height: Self.row)
-            if !edit.timeline.hidden.isEmpty { Text("Blur").frame(height: Self.blurRow) }
+            if !edit.timeline.hidden.isEmpty { Text("Blur").frame(height: Self.blurRow).howTo("When it shows") }
             Spacer(minLength: 0)
         }
         .font(.system(size: 13))
@@ -408,18 +408,19 @@ private struct CutsPanel: View {
                 Text("Transcript").tag("transcript")
             }
             .pickerStyle(.segmented).labelsHidden().focusable(false)
+            .howTo("Make transcript", "Edit by cutting parts of the timeline, or by deleting words.")
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
             HStack {
                 Button("Cut long pauses") {
                     let n = edit.cutPauses(atLeast: pause)
                     model.say(n == 0 ? "No long pauses found" : "Cut \(n) \(n == 1 ? "pause" : "pauses")")
                 }
-                .help(HelpCatalog.tip("Cut long pauses"))
+                .howTo("Cut long pauses")
                 .disabled(edit.peaks.isEmpty)
                 Picker("", selection: $pause) {
                     ForEach([0.5, 1, 2, 3], id: \.self) { Text("\($0.formatted()) s").tag($0) }
                 }
-                .labelsHidden().frame(width: 76).help("How long a pause has to be")
+                .labelsHidden().frame(width: 76).howTo("Cut long pauses", "How long a pause has to be.")
             }
             .focusable(false)
             if let blur = edit.selectedBlur { BlurSettings(edit: edit, blur: blur) }
@@ -434,7 +435,7 @@ private struct CutsPanel: View {
     @ViewBuilder private var list: some View {
         Group {
             if edit.timeline.cuts.allSatisfy({ $0.gone == true }) {
-                Text("No cuts yet. Press I where a bad part starts and O where it ends.")
+                Text("No cuts yet. Press I where a bad part starts and O where it ends. Or click Transcript above and delete words.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             ScrollView {
@@ -486,16 +487,16 @@ private struct CutsPanel: View {
             }
             Spacer()
             if cut.fill == nil {
-                Button { edit.restore(cut.id) } label: { Image(systemName: "xmark") }.buttonStyle(.plain).help("Put this part back")
+                Button { edit.restore(cut.id) } label: { Image(systemName: "xmark") }.buttonStyle(.plain).howTo("Delete or Put back", "Put this part back")
             } else {
                 Menu {
                     if !cut.isInsert, cut.settled != true {
-                        Button("Go Back to the Original") { edit.restore(cut.id) }
-                        Button("Delete the Original") { edit.deleteOriginal(of: cut.id) }
+                        Button("Go Back to the Original") { edit.restore(cut.id) }.help("Plays what you recorded first.")
+                        Button("Delete the Original") { edit.deleteOriginal(of: cut.id) }.help("Keeps only the new part. Undo brings the original back.")
                     }
-                    Button("Delete This Part") { edit.deletePart(cut.id) }
+                    Button("Delete This Part") { edit.deletePart(cut.id) }.help(cut.isInsert ? "Takes it out of the video." : "Takes it out of the video, along with what it replaced.")
                 } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(HelpCatalog.tip("Delete a part"))
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().howTo("Delete a part")
             }
         }
         .focusable(false)
@@ -521,7 +522,7 @@ struct CleanUp: View {
         let parts = library.unused(in: takes.map(\.name)), size = sizeText(parts.reduce(0) { $0 + $1.bytes })
         if !parts.isEmpty {
             Button("Clean up unused parts (\(size))") { asking = true }
-                .focusable(false).help(HelpCatalog.tip("Clean up unused parts"))
+                .focusable(false).howTo("Clean up unused parts")
                 .confirmationDialog("Move \(parts.count) unused \(parts.count == 1 ? "part" : "parts") to the Trash?", isPresented: $asking) {
                     Button("Move to Trash", role: .destructive) { model.cleanUp(parts) }
                 } message: {
@@ -586,11 +587,11 @@ struct EditorBar: View {
             }
             Menu {
                 Section("Final video, with your cuts") {
-                    ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) } }
+                    ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
                 }
                 Section("Raw package, for an editor") {
-                    Button("Raw Package") { model.startRaw(elsewhere: false) }
-                    Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }
+                    Button("Raw Package") { model.startRaw(elsewhere: false) }.help(HelpCatalog.tip("Raw package"))
+                    Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
                 }
             } label: {
                 Label("Export", systemImage: "square.and.arrow.up").font(.system(size: 16, weight: .semibold))
@@ -600,7 +601,7 @@ struct EditorBar: View {
             .background(Color.control, in: RoundedRectangle(cornerRadius: 10))
             .disabled(!edit.ready || model.exporting)
             .focusable(false)
-            .help(HelpCatalog.tip("Export"))
+            .howTo("Export")
         }
         .padding(10)
         .background(Color.panel)

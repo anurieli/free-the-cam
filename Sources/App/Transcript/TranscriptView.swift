@@ -22,11 +22,11 @@ struct TranscriptPanel: View {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); hint("Listening to your take...") }
             case .ask:
                 hint("Read your take as text, and cut it by deleting words. It happens on this Mac. The first time, the Mac downloads Apple's English speech model.")
-                Button("Make transcript") { edit.transcribe() }.focusable(false)
+                Button("Make transcript") { edit.transcribe() }.focusable(false).howTo("Make transcript")
             case let .failed(why):
                 hint(why)
-                Button("Try again") { edit.transcribe() }.focusable(false)
-            case .ready(let words) where words.isEmpty: hint("No speech found.")
+                Button("Try again") { edit.transcribe() }.focusable(false).howTo("Make transcript")
+            case .ready(let words) where words.isEmpty: hint("No speech found in this take. Was the right mic picked?")
             case .ready(let words): tools(words)
             }
         }
@@ -37,7 +37,7 @@ struct TranscriptPanel: View {
 
     @ViewBuilder private func tools(_ words: [Word]) -> some View {
         TextField("Search", text: $search)
-            .textFieldStyle(.roundedBorder).focused($searching)
+            .textFieldStyle(.roundedBorder).focused($searching).howTo("Search")
             .onChange(of: search) {
                 matches = Transcript.find(search, in: words)
                 show(0)
@@ -46,7 +46,7 @@ struct TranscriptPanel: View {
             .onExitCommand { search = ""; searching = false }
         if !search.isEmpty { hint(matches.isEmpty ? "Not found" : "\(match + 1) of \(matches.count). Return for the next one.") }
         Button("Remove filler words...") { fillers = true }
-            .focusable(false).help(HelpCatalog.tip("Remove filler words"))
+            .focusable(false).howTo("Remove filler words")
             .popover(isPresented: $fillers, arrowEdge: .leading) { FillerList(edit: edit, words: words) { fillers = false } }
         TranscriptText(edit: edit, words: words)
         Text("Click a word to go there. Select words and press Delete to cut them. Click a cut word to put it back.")

@@ -90,7 +90,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var lowDisk = false
     @Published var problem: String?
     @Published var editor: ScriptEditor?
-    @Published var showHelp = false
+    @Published var showHelp = false {
+        didSet { if !showHelp { helpEntry = nil } }
+    }
+    /// The entry the How to card opens at.
+    @Published var helpEntry: String?
     @Published var helpOnOpen = UserDefaults.standard.object(forKey: "helpOnOpen") as? Bool ?? true {
         didSet { UserDefaults.standard.set(helpOnOpen, forKey: "helpOnOpen") }
     }
@@ -1007,9 +1011,22 @@ final class AppModel: ObservableObject {
         return true
     }
 
+    /// Opens the How to card, at an entry.
+    func explain(_ entry: String?) {
+        if let entry, let section = HelpCatalog.section(of: entry) {
+            UserDefaults.standard.set(section, forKey: "helpSection")
+            helpEntry = entry
+        }
+        showHelp = true
+    }
+
     private func act(_ event: NSEvent) -> Bool {
         if event.keyCode == 53, showHelp {
             showHelp = false
+            return true
+        }
+        if event.characters == "?" {
+            if showHelp { showHelp = false } else { explain(Hovered.help) }
             return true
         }
         if event.keyCode == 53, over != nil {

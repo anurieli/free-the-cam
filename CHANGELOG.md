@@ -37,3 +37,4 @@
 - The transcript includes parts you add or record over.
 - Edits survive a power cut while saving.
 - The code is split into parts the compiler keeps apart.
+- Tooltips on everything. Press `?` to read more about what the mouse is on.

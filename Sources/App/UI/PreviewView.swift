@@ -192,7 +192,10 @@ struct PreviewArea: View {
                 SettingsButton(pane: "Privacy_Camera")
             }
         } else if model.cameras.isEmpty {
-            message("No camera connected")
+            VStack(spacing: 10) {
+                message("No camera found")
+                Text("Plug one in and turn it on. If it has a webcam mode, choose that.").font(.system(size: 17)).foregroundStyle(.white.opacity(0.6))
+            }
         }
     }
 
@@ -212,6 +215,7 @@ struct SettingsButton: View {
             }
         }
         .focusable(false)
+        .help("Turn on Free the Cam there, then open the app again.")
     }
 }
 

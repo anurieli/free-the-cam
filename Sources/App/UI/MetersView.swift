@@ -25,6 +25,7 @@ struct VideoPanel: View {
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.panel)
+        .howTo("Levels", "The picture that's arriving, and how much space is left. Drops are frames the Mac couldn't keep up with: there should be none.")
     }
 
     private func stat(_ name: String, _ value: String, _ color: Color = .white) -> some View {
@@ -73,6 +74,7 @@ struct AudioPanel: View {
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.panel)
+        .howTo("Levels", "How loud you are. If CLIP lights up, turn the mic down or move back.")
     }
 }
 
@@ -127,7 +129,7 @@ struct TimelineStrip: View {
         }
         .frame(height: 36)
         .background(Color.panel)
-        .help(HelpCatalog.tip("Adjust a mark"))
+        .howTo("Adjust a mark")
     }
 
     private var strip: some View {

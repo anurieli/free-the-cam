@@ -28,8 +28,8 @@ struct TakesList: View {
                 } label: {
                     Label(library.current ?? TakeLibrary.inbox, systemImage: "folder")
                 }
-                .help("Pick a project. New takes are saved in it.")
-                Button { ask(.newProject, "") } label: { Image(systemName: "plus") }.help("New project")
+                .howTo("Projects", "Pick a project. New takes are saved in it.")
+                Button { ask(.newProject, "") } label: { Image(systemName: "plus") }.howTo("Projects", "New project")
             }
             .focusable(false)
             .disabled(model.state != .idle)
@@ -40,7 +40,7 @@ struct TakesList: View {
                     if model.state != .idle { live }
                     ForEach(library.shown) { row($0) }
                     if library.shown.isEmpty, model.state == .idle {
-                        Text("Takes you record in \(library.current ?? TakeLibrary.inbox) show up here.")
+                        Text("No takes in \(library.current ?? TakeLibrary.inbox) yet. Press R to record one. It shows up here, and you can click it to edit.")
                             .font(.callout).foregroundStyle(.secondary).padding(.top, 8)
                     }
                 }
@@ -144,7 +144,7 @@ struct TakesList: View {
                 Text(problem).font(.system(size: 12)).foregroundStyle(.yellow)
             }
             status(take)
-            Button("Reveal in Finder") { model.reveal(take) }.controlSize(.small).focusable(false)
+            Button("Reveal in Finder") { model.reveal(take) }.controlSize(.small).focusable(false).help("Shows the video file in Finder.")
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,7 +152,7 @@ struct TakesList: View {
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(open ? Color.accentColor : .clear, lineWidth: 2))
         .contentShape(Rectangle())
         .onTapGesture { model.openEditor(take) }
-        .help("Click to play and edit")
+        .howTo("Open a take", "Click to play and edit. Right-click for more.")
         .contextMenu {
             Button("Edit") { model.openEditor(take) }
             Button("Rename...") { ask(.rename(take), take.title) }
@@ -169,7 +169,7 @@ struct TakesList: View {
                 NSPasteboard.general.setString(take.movie.path, forType: .string)
             }
             Divider()
-            Button("Move to Trash...") { trashing = take }
+            Button("Move to Trash...") { trashing = take }.help("The take and its edits. You can get them back from the Trash.")
         }
     }
 

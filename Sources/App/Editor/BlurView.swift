@@ -174,22 +174,22 @@ struct BlurSettings: View {
             HStack {
                 Text("BLUR").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                 Spacer()
-                Button("Remove") { edit.deleteSelection() }
+                Button("Remove") { edit.deleteSelection() }.howTo("Unblur", "Removes this blur.")
             }
-            row("Strength", blur.strength) { $0.strength = $1 }
-            row("Soft edge", blur.feather) { $0.feather = $1 }
-            Toggle("Squares instead of blur", isOn: set(blur.pixels) { $0.pixels = $1 })
+            row("Strength", blur.strength) { $0.strength = $1 }.howTo("How it looks", "How much it hides.")
+            row("Soft edge", blur.feather) { $0.feather = $1 }.howTo("How it looks", "How gently it fades into the picture.")
+            Toggle("Squares instead of blur", isOn: set(blur.pixels) { $0.pixels = $1 }).howTo("How it looks", "Hides it with big squares, like on the news.")
             Toggle("It moves", isOn: Binding(get: { blur.moves }, set: { on in
                 let t = edit.head.time
                 edit.changeBlur(blur.id) { $0.setMoves(on, at: t) }
             }))
-            .help(HelpCatalog.tip("It moves"))
+            .howTo("It moves")
             if blur.moves { MoveNote(edit: edit, head: edit.head, blur: blur) }
             HStack {
                 Button("Start here") { edit.endBlur(blur.id, start: true) }
                 Button("End here") { edit.endBlur(blur.id, start: false) }
             }
-            .help("Move to the spot first, then click. Or drag its ends on the timeline.")
+            .howTo("When it shows", "Move to the spot first, then click. Or drag its ends on the timeline.")
         }
         .font(.system(size: 13))
         .focusable(false)
@@ -219,7 +219,7 @@ private struct MoveNote: View {
             Text(blur.keys.count == 1 ? "Go to another moment and drag it into place." : "\(blur.keys.count) places. It glides between them.")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
             if blur.keys.count > 1, blur.keys.contains(where: { abs($0.at - head.time) < Blur.sameMoment }) {
-                Button("Remove this one") { let t = head.time; edit.changeBlur(blur.id) { $0.removeKey(at: t) } }.controlSize(.small)
+                Button("Remove this one") { let t = head.time; edit.changeBlur(blur.id) { $0.removeKey(at: t) } }.controlSize(.small).help("The blur no longer stops at this place.")
             }
         }
     }

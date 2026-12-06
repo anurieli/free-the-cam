@@ -71,10 +71,10 @@ private struct TopBar: View {
     var body: some View {
         HStack(spacing: 12) {
             Button { model.showHelp.toggle() } label: { Image(systemName: "questionmark.circle") }
-                .help("How to use Free the Cam")
+                .help("How to use Free the Cam. Or press ? with the mouse on something.")
                 .focusable(false)
             Button { model.showTakes.toggle() } label: { Image(systemName: "sidebar.left") }
-                .help("Show or hide takes")
+                .howTo("Open a take", "Shows or hides your takes.")
                 .focusable(false)
             pickers
             Spacer(minLength: 8)
@@ -91,12 +91,14 @@ private struct TopBar: View {
             .fixedSize()
             .focusable(false)
             .disabled(model.state != .idle)
+            .howTo("New Script", "Write, open or close a script to read from.")
             SettingsLink { Image(systemName: "gearshape") }
-                .help("Settings")
+                .howTo("Where takes go", "Settings: where takes go, what happens after each one, and more.")
                 .focusable(false)
             Text(model.format?.label ?? "No camera")
                 .font(.system(size: 16, weight: .semibold)).monospacedDigit()
                 .fixedSize()
+                .howTo("Camera, mic and format", "The picture your camera sends.")
             TopTime(state: model.state, clock: model.clock)
         }
         .padding(.horizontal, 14)
@@ -115,11 +117,13 @@ private struct TopBar: View {
                 ForEach(model.cameras) { Text($0.name).tag($0.id) }
             }
             .frame(width: 180)
+            .howTo("Camera, mic and format", "The camera to record with.")
             Picker("Mic", selection: Binding(get: { model.micID ?? "" }, set: { model.selectMic($0) })) {
                 if model.micID == nil { Text("No mic").tag("") }
                 ForEach(model.mics) { Text($0.name).tag($0.id) }
             }
             .frame(width: 180)
+            .howTo("Camera, mic and format", "The mic to record with.")
             Picker("Format", selection: Binding(
                 get: { model.formatChoice ?? "" }, set: { model.selectFormat($0.isEmpty ? nil : $0) })
             ) {
@@ -127,6 +131,7 @@ private struct TopBar: View {
                 ForEach(model.formats) { Text($0.label).tag($0.id) }
             }
             .frame(width: 160)
+            .howTo("Camera, mic and format", "The size and speed of the picture. Auto picks the best your camera has.")
         }
         .labelsHidden()
         .focusable(false)
@@ -157,18 +162,21 @@ private struct Notices: View {
         VStack(spacing: 1) {
             if let problem = model.problem {
                 notice(problem, .red, text: .white) {
-                    Button("Dismiss") { model.problem = nil }.focusable(false)
+                    Button("Dismiss") { model.problem = nil }.focusable(false).help("Hides this message.")
                 }
             }
             if model.state == .paused, model.over == nil {
                 notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .orange) {
-                    Button("Edit now (E)") { model.editNow() }.focusable(false)
+                    Button("Edit now (E)") { model.editNow() }.focusable(false).howTo("2. Go back and fix it")
                 }
             }
             if !model.micAllowed {
                 notice("Free the Cam is not allowed to use the microphone", .red, text: .white) {
                     SettingsButton(pane: "Privacy_Microphone")
                 }
+            }
+            if model.prepared, model.micAllowed, model.mics.isEmpty {
+                notice("No mic found. Plug one in, then pick it at the top.", .yellow) { EmptyView() }
             }
             if model.lowDisk {
                 notice("Less than 10 GB free. Recording stops at 2 GB.", .yellow) { EmptyView() }
@@ -294,7 +302,7 @@ struct ControlButton: View {
         .buttonStyle(PressStyle())
         .focusable(false)
         .opacity(enabled ? 1 : 0.35)
-        .help(HelpCatalog.tip(help))
+        .howTo(help)
     }
 }
 
@@ -332,7 +340,7 @@ struct PrompterHeader: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 38)
-        .help(voice.isAvailable ? HelpCatalog.voiceTip
+        .howTo("Turn it on or off", voice.isAvailable ? HelpCatalog.voiceTip
               : "To use Follow Voice, allow Free the Cam under Speech Recognition in System Settings.")
     }
 }

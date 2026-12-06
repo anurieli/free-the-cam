@@ -151,11 +151,11 @@ struct SceneBar: View {
             }
             .labelsHidden().frame(width: 170)
             .disabled(model.state != .idle)
-            .help(HelpCatalog.tip("Frame"))
+            .howTo("Frame")
             Button(scene.screenSize == nil ? "Add screen..." : "Change screen...") { scene.chooseScreen() }
-                .help(HelpCatalog.tip("Add screen"))
+                .howTo("Add screen")
             if scene.screenSize != nil {
-                Button("Remove screen") { scene.screen.stop() }
+                Button("Remove screen") { scene.screen.stop() }.howTo("Remove screen")
                 layout("Just me", "1", .camera)
                 layout("Screen over me", "2", .overlay)
                 layout("Me over screen", "3", .background)
@@ -175,6 +175,6 @@ struct SceneBar: View {
                 .background(scene.mode == mode ? Color.accentColor : .control, in: RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
-        .help(HelpCatalog.tip(title))
+        .howTo(title)
     }
 }

@@ -136,4 +136,21 @@ final class ScriptFileTests: XCTestCase {
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(name).png"))
         }
     }
+
+    /// Every tooltip leads somewhere, and the ? key finds it.
+    @MainActor
+    func testHelpLinks() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/App")
+        var found = 0
+        for case let file as URL in FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)! where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for m in text.matches(of: #/(?:\.howTo\(|HelpCatalog\.tip\(|help: )"([^"]+)"/#) {
+                found += 1
+                XCTAssertNotNil(HelpCatalog.section(of: String(m.1)), "\(file.lastPathComponent): \(m.1)")
+            }
+        }
+        XCTAssertGreaterThan(found, 40)
+        let names = HelpCatalog.sections.flatMap(\.entries).map(\.name)
+        XCTAssertEqual(names.count, Set(names).count, "Two entries with one name")
+    }
 }

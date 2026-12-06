@@ -18,7 +18,7 @@ struct PrompterView: View {
                     scroller(lines, size: geo.size)
                 }
             } else {
-                Text("Press Cmd+N to write a script, or Cmd+O to open one")
+                Text("No script yet. Press Cmd+N to write one, or Cmd+O to open one. Don't need one? Press T to hide this.")
                     .font(.title3)
                     .foregroundStyle(.white.opacity(0.5))
                     .multilineTextAlignment(.center)

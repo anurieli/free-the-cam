@@ -24,7 +24,7 @@ The one list of what the app does today. Updated with every change. Last updated
 
 ## See what is happening
 
-All built: a How to card, tooltips, live preview, picture size and real frame rate, dropped frames, file size, free space, mic level with a clip warning, a red banner while muted, a timeline of pauses, mutes, cuts and stars, and a list of saved takes.
+All built: a How to card, tooltips on everything, `?` to read more about what the mouse is on, live preview, picture size and real frame rate, dropped frames, file size, free space, mic level with a clip warning, a red banner while muted, a timeline of pauses, mutes, cuts and stars, and a list of saved takes.
 
 ## Teleprompter
 
@@ -50,7 +50,7 @@ Marks are notes saved with the take. They never change the video.
 | Cut from here to there | `I`, then `O` | Tested |
 | Go back a line and cut the bad try | `B`, or click an earlier line | Tested |
 | Star a good moment | `K` | Tested |
-| Undo the last mark | `Cmd+Z` | Tested |
+| Undo and redo marks | `Cmd+Z`, `Shift+Cmd+Z` | Tested |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
 | Set how far a button reaches | Right-click Scrap, Cut in, Cut out or Back line | Logic tested, controls built |
 
@@ -129,9 +129,10 @@ The same words as the How to card in the app.
 
 Recording and editing should be simple.
 
-- **1. Record**: Press R to start, Space to pause and Cmd . to stop.
+- **1. Record**: Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop.
 - **2. Go back and fix it** (`E`): Messed up? Press E while recording or paused. Cut a part, record over it, add something you forgot, or clean up your voice. Press E again to keep recording.
 - **3. Send it off**: Export the final video and post it, or export a raw package for your editor.
+- **4. Not sure what something does?** (`?`): Rest the mouse on it to find out. Then press ? to read more about it here.
 - **What it isn't**: This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting.
 
 ### Basic controls
@@ -140,6 +141,8 @@ Recording and editing should be simple.
 - **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap.
 - **Stop** (`Cmd .`): Ends the take and saves it.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
+- **Camera, mic and format**: The menus at the top. Auto picks the best picture your camera has, and it's never scaled. You can't change them during a take.
+- **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
 
 ### Screen sharing
@@ -150,6 +153,7 @@ Record your screen while you talk. There are two ways to show it, and you can sw
 - **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle.
 - **Me over screen** (`3`): Your screen fills the picture, and you move down to the bottom.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
+- **Remove screen**: Stops recording your screen. What you have so far is kept.
 - **Move it**: Drag the floating rectangle to move it, or a corner to resize it. Moves you make while recording are in the video.
 - **From another app** (`Control Option 1`, `2`, `3`): Switches while you're in the app you're showing. Control Option Space pauses.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
@@ -198,6 +202,7 @@ Edits are saved by themselves. Your recording is never changed.
 - **Delete or Put back** (`Delete`): Deletes the part you clicked. If you clicked a red cut, puts it back.
 - **Undo an edit** (`Cmd Z`): Takes back your last change, even a retake, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
+- **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
 - **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
 - **Cut long pauses**: Finds every silence as long as you pick, and cuts it.
 - **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Pinch the timeline to zoom.
@@ -206,6 +211,7 @@ Edits are saved by themselves. Your recording is never changed.
 
 Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.
 
+- **Make transcript**: Turns what you said into text. The first time, the Mac downloads Apple's English speech model. Parts you add or record over are included.
 - **Go to a word**: Click it. The word being said is green.
 - **Cut words** (`Delete`, `X`): Drag over the words first. Cut words are crossed out.
 - **Put words back**: Click a crossed-out word, or select several and press Delete.
@@ -220,10 +226,11 @@ Hide a face, a name or anything else in the picture. It's hidden in the videos y
 - **Draw it**: Draw around the thing, or click its corners and double-click to finish.
 - **Move and resize**: Drag the blur on the picture. Drag its dots to change its shape.
 - **When it shows**: It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that.
+- **How it looks**: Click the blur to see its settings at the right: how strong it is, how soft its edge is, or squares instead.
 - **It moves**: Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two.
 - **Unblur** (`Delete`): Removes the blur you clicked.
 
-### Redo and add
+### Retake and insert
 
 Open a take, or press E while recording, and move to the spot you want.
 

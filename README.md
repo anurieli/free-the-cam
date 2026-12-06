@@ -60,6 +60,7 @@ Click a saved take to edit it:
 | `I`, `O` | Cut from here to there |
 | `S`, `Delete` | Split, then delete the part you clicked |
 | `Cmd+Z`, `Shift+Cmd+Z` | Undo and redo |
+| `?` | Explain what the mouse is on |
 | `M` | Silence the voice and keep the picture |
 | `N` | Retake: record over it from where you are |
 | `A` | Add a new part where you are |

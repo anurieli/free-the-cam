@@ -18,10 +18,11 @@ struct HelpSection {
 enum HelpCatalog {
     static let sections: [HelpSection] = [
         .init(title: "Start here", note: "Recording and editing should be simple.", entries: [
-            .init(name: "1. Record", text: "Press R to start, Space to pause and Cmd . to stop."),
+            .init(name: "1. Record", text: "Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop."),
             .init(name: "2. Go back and fix it", keys: ["E"],
                   text: "Messed up? Press E while recording or paused. Cut a part, record over it, add something you forgot, or clean up your voice. Press E again to keep recording."),
             .init(name: "3. Send it off", text: "Export the final video and post it, or export a raw package for your editor."),
+            .init(name: "4. Not sure what something does?", keys: ["?"], text: "Rest the mouse on it to find out. Then press ? to read more about it here."),
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "Basic controls", entries: [
@@ -31,6 +32,8 @@ enum HelpCatalog {
             .init(name: "Stop", keys: ["Cmd ."], text: "Ends the take and saves it."),
             .init(name: "Mute", keys: ["M"],
                   text: "The video keeps recording, with silence. It stays muted until you press M again."),
+            .init(name: "Camera, mic and format", text: "The menus at the top. Auto picks the best picture your camera has, and it's never scaled. You can't change them during a take."),
+            .init(name: "Levels", text: "The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none."),
             .init(name: "Frame", text: "Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor."),
         ]),
         .init(title: "Screen sharing", note: "Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.", entries: [
@@ -38,6 +41,7 @@ enum HelpCatalog {
             .init(name: "Screen over me", keys: ["2"], text: "You fill the picture, and your screen floats over you in a rounded rectangle."),
             .init(name: "Me over screen", keys: ["3"], text: "Your screen fills the picture, and you move down to the bottom."),
             .init(name: "Just me", keys: ["1"], text: "Hides the screen. Press 2 or 3 to bring it back."),
+            .init(name: "Remove screen", text: "Stops recording your screen. What you have so far is kept."),
             .init(name: "Move it", text: "Drag the floating rectangle to move it, or a corner to resize it. Moves you make while recording are in the video."),
             .init(name: "From another app", keys: ["Control Option 1", "2", "3"],
                   text: "Switches while you're in the app you're showing. Control Option Space pauses."),
@@ -93,11 +97,13 @@ enum HelpCatalog {
             .init(name: "Undo an edit", keys: ["Cmd Z"], text: "Takes back your last change, even a retake, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings."),
             .init(name: "Silence", keys: ["M"],
                   text: "Silences the voice and keeps the picture, for the part you clicked or from Cut in to here."),
+            .init(name: "Picture and Voice", text: "The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is."),
             .init(name: "Clean", text: "Takes out rumble and room noise and evens out your voice. Turn it off to compare."),
             .init(name: "Cut long pauses", text: "Finds every silence as long as you pick, and cuts it."),
             .init(name: "Move around", keys: ["Left", "Right"], text: "One frame at a time. Add Shift for a second. Pinch the timeline to zoom."),
         ]),
         .init(title: "Transcript", note: "Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.", entries: [
+            .init(name: "Make transcript", text: "Turns what you said into text. The first time, the Mac downloads Apple's English speech model. Parts you add or record over are included."),
             .init(name: "Go to a word", text: "Click it. The word being said is green."),
             .init(name: "Cut words", keys: ["Delete", "X"], text: "Drag over the words first. Cut words are crossed out."),
             .init(name: "Put words back", text: "Click a crossed-out word, or select several and press Delete."),
@@ -109,10 +115,11 @@ enum HelpCatalog {
             .init(name: "Draw it", text: "Draw around the thing, or click its corners and double-click to finish."),
             .init(name: "Move and resize", text: "Drag the blur on the picture. Drag its dots to change its shape."),
             .init(name: "When it shows", text: "It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that."),
+            .init(name: "How it looks", text: "Click the blur to see its settings at the right: how strong it is, how soft its edge is, or squares instead."),
             .init(name: "It moves", text: "Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two."),
             .init(name: "Unblur", keys: ["Delete"], text: "Removes the blur you clicked."),
         ]),
-        .init(title: "Redo and add", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
+        .init(title: "Retake and insert", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
             .init(name: "Retake", keys: ["N"],
                   text: "Records over the take from where you are, for as long as you talk. You hear the last 2 seconds, then the camera comes on. "
                       + "Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it."),
@@ -139,6 +146,9 @@ enum HelpCatalog {
         let settings = ["Scrap", "Cut in", "Cut out", "Back line"].contains(name) ? " Right-click for settings." : ""
         return (found?.text ?? "") + settings
     }
+
+    /// The title of the section an entry is in.
+    static func section(of entry: String) -> String? { sections.first { $0.entries.contains { $0.name == entry } }?.title }
 
     static let voiceTip = "Listens to the mic on this Mac, finds your place in the script and scrolls to it. "
         + "It never records or cuts anything. When it's on, it listens all the time: before a take, recording, paused or muted."
