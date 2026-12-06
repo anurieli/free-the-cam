@@ -36,16 +36,6 @@ final class ClockModel: ObservableObject {
     @Published var selected: ClosedRange<Double>?
 }
 
-struct TakeRow: Identifiable {
-    let id: String
-    let movie: URL
-    let folder: URL
-    let duration: Double
-    let cuts: Int
-    let problem: String?
-    var status: FootageHandoff.Status = .waiting
-}
-
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
@@ -56,6 +46,7 @@ final class AppModel: ObservableObject {
     let meter = MeterModel()
     let clock = ClockModel()
     let scripts = ScriptLibrary()
+    let library = TakeLibrary()
     let markSettings = MarkSettings()
 
     @Published private(set) var state: EngineState = .idle
@@ -71,7 +62,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var muted = false
     @Published private(set) var cutting = false
     @Published private(set) var flash: String?
-    @Published private(set) var takes: [TakeRow] = []
+    /// The take open in the editor.
+    @Published private(set) var edit: EditorModel?
+    @Published private(set) var export: ExportJob?
+    /// By take name, for takes recorded since the app opened.
+    @Published private(set) var takeStatus: [String: FootageHandoff.Status] = [:]
+    @Published private(set) var takeProblems: [String: String] = [:]
     @Published private(set) var lowDisk = false
     @Published var problem: String?
     @Published var editor: ScriptEditor?
@@ -123,6 +119,7 @@ final class AppModel: ObservableObject {
     func begin() {
         guard keyMonitor == nil else { return }
         showHelp = helpOnOpen
+        library.reload()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
@@ -176,8 +173,11 @@ final class AppModel: ObservableObject {
             problem = "The disk is almost full. Free some space before recording."
             return
         }
+        closeEditor()
         do {
+            engine.projectFolder = library.folder
             let files = try engine.start(codec: codec)
+            library.live = files.baseName
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
             let session = TakeSession(
                 info: .init(
@@ -260,9 +260,9 @@ final class AppModel: ObservableObject {
             problem = "Could not write the take file: \(error.localizedDescription)"
         }
         let id = result.files.baseName
-        takes.insert(
-            TakeRow(id: id, movie: result.files.movie, folder: result.files.folder, duration: result.durationSeconds,
-                    cuts: take.cutCount, problem: result.problem), at: 0)
+        takeProblems[id] = result.problem
+        library.live = nil
+        library.reload()
         if let why = result.problem {
             problem = "The take ended early: \(why)"
             showTakes = true
@@ -285,17 +285,73 @@ final class AppModel: ObservableObject {
     }
 
     private func handoffChanged(_ id: String, _ status: FootageHandoff.Status) {
-        guard let i = takes.firstIndex(where: { $0.id == id }) else { return }
-        takes[i].status = status
+        takeStatus[id] = status
         if case .failed = status { showTakes = true }
     }
 
-    func reveal(_ row: TakeRow) {
-        if FileManager.default.fileExists(atPath: row.movie.path) {
-            NSWorkspace.shared.activateFileViewerSelecting([row.movie])
-        } else {
-            NSWorkspace.shared.open(row.folder)
+    // MARK: Takes and the editor
+
+    func reveal(_ take: TakeItem) { NSWorkspace.shared.activateFileViewerSelecting([take.movie]) }
+
+    func attempt(_ body: () throws -> Void) {
+        do { try body() } catch { problem = error.localizedDescription }
+    }
+
+    func openEditor(_ take: TakeItem) {
+        guard state == .idle else { return show("Stop the take first") }
+        guard edit?.take.id != take.id else { return }
+        closeEditor()
+        if voice.isOn { voice.toggle() }  // it would follow the playback
+        let new = EditorModel(take)
+        new.onSaved = { [weak self] in self?.library.reload() }
+        edit = new
+    }
+
+    func closeEditor() {
+        edit?.close()
+        edit = nil
+    }
+
+    var exporting: Bool { export?.running == true }
+
+    func startExport(_ kind: ExportKind) {
+        guard let edit, let media = edit.media, edit.ready, !exporting else { return }
+        edit.pause()
+        do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {
+            problem = error.localizedDescription
         }
+        // The job changes by itself; this makes the Export button notice.
+        export?.onEnd = { [weak self] in self?.objectWillChange.send() }
+    }
+
+    func say(_ message: String) { show(message) }
+
+    /// Files must not move under something that is using them.
+    private func release(_ takes: [TakeItem]) throws {
+        guard state == .idle else { throw TakeLibrary.Problem("Stop the take first.") }
+        for take in takes {
+            switch takeStatus[take.name] {
+            case .waiting?, .running?: throw TakeLibrary.Problem("This take is still being saved to Footage. Try again in a moment.")
+            default: break
+            }
+            if exporting, export?.name == take.name { throw TakeLibrary.Problem("This take is being exported. Try again when it is done.") }
+        }
+        if let open = edit?.take, takes.contains(where: { $0.id == open.id }) { closeEditor() }
+    }
+
+    func rename(_ take: TakeItem, to title: String) throws { try library.rename(take, to: title) }
+
+    func renameProject(_ old: String, to name: String) throws {
+        try release(library.takes.filter { $0.project == old })
+        try library.renameProject(old, to: name)
+    }
+
+    func move(_ take: TakeItem, to project: String?) {
+        attempt { try release([take]); try library.move(take, to: project) }
+    }
+
+    func trash(_ take: TakeItem) {
+        attempt { try release([take]); try library.trash(take) }
     }
 
     // MARK: Quitting
@@ -415,8 +471,8 @@ final class AppModel: ObservableObject {
     func keeper() { addMark { s, t in s.keeper(at: t); return "Starred" } }
     /// In the script editor, Cmd+Z is the usual text undo.
     private var typing: NSTextView? { editor == nil ? nil : NSApp.keyWindow?.firstResponder as? NSTextView }
-    func menuUndo() { if editor != nil { typing?.undoManager?.undo() } else { undo() } }
-    func menuRedo() { typing?.undoManager?.redo() }
+    func menuUndo() { if editor != nil { typing?.undoManager?.undo() } else if let edit { edit.undo() } else { undo() } }
+    func menuRedo() { if editor != nil { typing?.undoManager?.redo() } else { edit?.redo() } }
     func undo() { mark { s, _ in select(nil); return s.undo() ? "Removed last mark" : nil } }
     func back() { prompter.back(markSettings.backLines) }
 
@@ -599,6 +655,7 @@ final class AppModel: ObservableObject {
             if !event.isARepeat { stop() }
             return true
         }
+        if let edit { return modifiers.isEmpty && editKey(event, key, edit) }
         if modifiers == .option, event.keyCode == 123 || event.keyCode == 124 {
             return nudge(event.keyCode == 123 ? -0.25 : 0.25, end: event.modifierFlags.contains(.shift))
         }
@@ -623,6 +680,33 @@ final class AppModel: ObservableObject {
         case "k": action = keeper
         case "t": action = nextLayout
         case "v": action = voice.toggle
+        default: return false
+        }
+        if !event.isARepeat { action() }
+        return true
+    }
+}
+
+extension AppModel {
+    private func editKey(_ event: NSEvent, _ key: String, _ edit: EditorModel) -> Bool {
+        let shift = event.modifierFlags.contains(.shift)
+        switch event.keyCode {
+        case 123: edit.step(shift ? -1 : -1.0 / 30); return true
+        case 124: edit.step(shift ? 1 : 1.0 / 30); return true
+        case 51, 117: edit.deleteSelection(); return true
+        case 53: edit.clearSelection(); return true
+        default: break
+        }
+        let action: () -> Void
+        switch key {
+        case "r": action = closeEditor
+        case " ": action = edit.togglePlay
+        case "i": action = edit.markIn
+        case "o": action = edit.markOut
+        case "s": action = edit.split
+        case "m": action = edit.silence
+        case "k": action = edit.star
+        case "c": action = edit.toggleOriginal
         default: return false
         }
         if !event.isARepeat { action() }

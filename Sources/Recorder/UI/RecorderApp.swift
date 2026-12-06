@@ -61,6 +61,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: "Quit Without Saving")
             if alert.runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
+        if AppModel.shared.exporting {
+            let alert = NSAlert()
+            alert.messageText = "A video is still exporting"
+            alert.addButton(withTitle: "Keep Exporting")
+            alert.addButton(withTitle: "Quit and Stop the Export")
+            if alert.runModal() == .alertFirstButtonReturn { return .terminateCancel }
+        }
         guard AppModel.shared.mustFinish else { return .terminateNow }
         AppModel.shared.finishThen { sender.reply(toApplicationShouldTerminate: true) }
         return .terminateLater

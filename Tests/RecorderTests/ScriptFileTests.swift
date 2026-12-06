@@ -73,11 +73,43 @@ final class ScriptFileTests: XCTestCase {
 
     /// Writes pictures of the views when RECORDER_SHOTS names a folder.
     @MainActor
-    func testShots() throws {
+    func testShots() async throws {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
         _ = NSApplication.shared
         let model = AppModel.shared
         let editor = ScriptEditor(file: nil)
+        var extra: [(String, AnyView, NSSize)] = []
+        if let path = ProcessInfo.processInfo.environment["RECORDER_TAKE"] {
+            let (takes, _) = await TakeLibrary.scan(URL(fileURLWithPath: path))
+            let edit = EditorModel(try XCTUnwrap(takes.first))
+            try await Task.sleep(for: .seconds(4))
+            edit.seek(1); edit.markIn(); edit.seek(2.5); edit.markOut()
+            edit.seek(4); edit.split(); edit.seek(5); edit.star(); edit.select(at: 5); edit.silence()
+            XCTAssertNil(edit.problem)
+            XCTAssertEqual(edit.editedLength, edit.length - 1.5, accuracy: 0.05)
+            edit.togglePlay()
+            try await Task.sleep(for: .seconds(1.5))
+            XCTAssertGreaterThan(edit.head.time, 5.5)
+            edit.pause()
+            edit.seek(0.5); edit.togglePlay()
+            try await Task.sleep(for: .seconds(1.5))  // plays over the cut
+            XCTAssertGreaterThan(edit.head.time, 2.5)
+            edit.pause()
+            edit.toggleClean()
+            try await Task.sleep(for: .seconds(3))
+            XCTAssertTrue(edit.ready)
+            XCTAssertNil(edit.problem)
+            let library = TakeLibrary(root: URL(fileURLWithPath: path))
+            library.reload()
+            try await Task.sleep(for: .seconds(2))
+            extra = [("edit", AnyView(VStack(spacing: 1) {
+                HStack(spacing: 1) {
+                    TakesList(model: model, library: library, clock: model.clock).frame(width: 240)
+                    EditorView(model: model, edit: edit)
+                }
+                EditorBar(model: model, edit: edit)
+            }), NSSize(width: 1500, height: 820))]
+        }
         let views: [(String, AnyView, NSSize)] = [
             ("howto", AnyView(HowToOverlay(model: model)), NSSize(width: 1500, height: 920)),
             ("howto-small", AnyView(HowToOverlay(model: model)), NSSize(width: 1180, height: 720)),
@@ -85,14 +117,14 @@ final class ScriptFileTests: XCTestCase {
             ("header", AnyView(PrompterHeader(voice: model.voice)), NSSize(width: 420, height: 38)),
             ("editor", AnyView(ScriptEditorView(editor: editor, model: model)), NSSize(width: 760, height: 600)),
         ]
-        for (name, view, size) in views {
+        for (name, view, size) in views + extra {
             let host = NSHostingView(rootView: view.preferredColorScheme(.dark).background(Color.windowBack))
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: .darkAqua)
             window.contentView = host
             host.frame.size = size
             host.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            try await Task.sleep(for: .seconds(0.5))
             let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: rep)
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(name).png"))

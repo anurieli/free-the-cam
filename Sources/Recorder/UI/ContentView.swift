@@ -9,31 +9,46 @@ struct ContentView: View {
             TopBar(model: model, prompter: prompter)
             Notices(model: model)
             HStack(spacing: 1) {
-                if model.showTakes { TakesList(model: model).frame(width: 240) }
-                VStack(spacing: 1) {
-                    PreviewArea(model: model, prompter: prompter)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    TimelineStrip(model: model, clock: model.clock)
-                    HStack(spacing: 1) {
-                        VideoPanel(clock: model.clock, lowDisk: model.lowDisk)
-                        AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted)
-                    }
-                    .frame(height: 92)
-                }
-                if prompter.layout == .side {
-                    VStack(spacing: 0) {
-                        PrompterHeader(voice: model.voice).background(Color.panel)
-                        PrompterView(model: prompter, overlay: false)
-                    }
-                    .frame(width: 420)
+                if model.showTakes { TakesList(model: model, library: model.library, clock: model.clock).frame(width: 240) }
+                ZStack {
+                    recorder.opacity(model.edit == nil ? 1 : 0)
+                    if let edit = model.edit { EditorView(model: model, edit: edit).id(edit.take.id) }
                 }
             }
-            ControlBar(model: model, prompter: prompter)
+            if let edit = model.edit {
+                EditorBar(model: model, edit: edit)
+            } else {
+                ControlBar(model: model, prompter: prompter)
+            }
         }
         .background(Color.windowBack)
         .overlay { if model.showHelp { HowToOverlay(model: model) } }
         .sheet(item: $model.editor) { ScriptEditorView(editor: $0, model: model).preferredColorScheme(.dark) }
         .onAppear { model.begin() }
+    }
+
+    /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
+    private var recorder: some View {
+        HStack(spacing: 1) {
+            VStack(spacing: 1) {
+                PreviewArea(model: model, prompter: prompter)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                TimelineStrip(model: model, clock: model.clock)
+                HStack(spacing: 1) {
+                    VideoPanel(clock: model.clock, lowDisk: model.lowDisk)
+                    AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted)
+                }
+                .frame(height: 92)
+            }
+            if prompter.layout == .side {
+                VStack(spacing: 0) {
+                    PrompterHeader(voice: model.voice).background(Color.panel)
+                    PrompterView(model: prompter, overlay: false)
+                }
+                .frame(width: 420)
+            }
+        }
+        .allowsHitTesting(model.edit == nil)
     }
 }
 
@@ -162,64 +177,6 @@ private struct Notices: View {
     }
 }
 
-// MARK: Takes
-
-private struct TakesList: View {
-    @ObservedObject var model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("TAKES").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(14)
-            if model.takes.isEmpty {
-                Text("Takes from this session show up here.")
-                    .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 14)
-            }
-            ScrollView {
-                VStack(spacing: 8) { ForEach(model.takes) { row($0) } }.padding(.horizontal, 10)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.panel)
-    }
-
-    private func row(_ take: TakeRow) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(take.id).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
-            Text("\(clockText(take.duration))   \(take.cuts) \(take.cuts == 1 ? "cut" : "cuts")")
-                .font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary)
-            if let problem = take.problem {
-                Text(problem).font(.system(size: 12)).foregroundStyle(.yellow)
-            }
-            status(take)
-            Button("Reveal in Finder") { model.reveal(take) }.controlSize(.small).focusable(false)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.control, in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    @ViewBuilder private func status(_ take: TakeRow) -> some View {
-        switch take.status {
-        case .waiting, .running:
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.mini)
-                Text("Saving to Footage library...")
-            }
-            .font(.system(size: 12)).foregroundStyle(.secondary)
-        case .saved:
-            Label("Saved", systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(.green)
-        case .local:
-            Label("Saved on this Mac", systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(.green)
-        case let .failed(why):
-            VStack(alignment: .leading, spacing: 4) {
-                Text(why).foregroundStyle(.red).lineLimit(8).help(why)
-                Text("The files are in \(take.folder.path)").foregroundStyle(.secondary)
-            }
-            .font(.system(size: 12))
-        }
-    }
-}
-
 // MARK: Controls
 
 private struct ControlBar: View {
@@ -281,7 +238,7 @@ private struct ControlBar: View {
 }
 
 /// A big button with its hotkey. Never takes focus, so Space is always Pause.
-private struct ControlButton: View {
+struct ControlButton: View {
     let title: String, key: String, icon: String
     /// The name of its entry in the help catalog.
     let help: String

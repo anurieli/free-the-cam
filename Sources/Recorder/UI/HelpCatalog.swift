@@ -60,6 +60,26 @@ enum HelpCatalog {
                   text: "It keeps listening. Reading the script aloud still moves it, so turn Follow Voice off if you don't want that."),
             .init(name: "While muted", text: "Same as paused: your sound isn't recorded, but Follow Voice still hears you."),
         ]),
+        .init(title: "Takes", entries: [
+            .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),
+            .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),
+            .init(name: "More", text: "Right-click a take to rename it, move it to another project or put it in the Trash."),
+        ]),
+        .init(title: "Editing", note: "Edits are saved by themselves. Your recording is never changed.", entries: [
+            .init(name: "Back to recording", keys: ["R"], text: "Goes back to the camera. Press it again to start a new take."),
+            .init(name: "Play, Pause", keys: ["Space"], text: "Plays the take with the cuts taken out."),
+            .init(name: "Show original", keys: ["C"], text: "Plays everything you recorded, cuts included."),
+            .init(name: "Cut in and Cut out", keys: ["I", "O"],
+                  text: "Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list."),
+            .init(name: "Split", keys: ["S"], text: "Splits the take where you are, so you can select one side."),
+            .init(name: "Cut or Put back", keys: ["Delete"], text: "Cuts the part you clicked. If it's already cut, puts it back."),
+            .init(name: "Silence", keys: ["M"],
+                  text: "Silences the voice and keeps the picture, for the part you clicked or from Cut in to here."),
+            .init(name: "Clean", text: "Takes out rumble and room noise and evens out your voice. Turn it off to compare."),
+            .init(name: "Cut long pauses", text: "Finds every silence of a second or more and cuts it."),
+            .init(name: "Move around", keys: ["Left", "Right"], text: "One frame at a time. Add Shift for a second. Pinch the timeline to zoom."),
+            .init(name: "Export", text: "Saves the edited video or just the voice, next to the recording."),
+        ]),
     ]
 
     /// The tooltip for a control, by entry name.

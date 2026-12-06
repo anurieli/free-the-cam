@@ -28,7 +28,20 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 | `+`, `-` | Teleprompter text size |
 | `V` | Follow Voice: the script scrolls as you read, on your Mac only |
 
-Marks are notes for your edit. They never delete or change your video.
+Click a saved take to edit it:
+
+| Key | Does |
+|---|---|
+| `Space` | Play and pause, with the cuts skipped |
+| `I`, `O` | Cut from here to there |
+| `S`, `Delete` | Split, then cut the part you clicked |
+| `M` | Silence the voice and keep the picture |
+| `C` | Show the original |
+| `R` | Back to recording |
+
+It can also clean up your voice and cut long pauses. Export saves a new video, or just the voice. Takes can be sorted into projects.
+
+Marks are notes for your edit. Marks and edits never change your recording.
 
 Click the question mark at the top left for what every button does. The full list is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
@@ -51,7 +64,7 @@ Say yes when macOS asks for the camera and mic. It may ask again after you rebui
 
 ## Where your videos go
 
-`~/Recordings/Recorder/<date>/`. Each take is a video, a separate WAV of your mic, and a small file with your marks.
+`~/Recordings/Recorder/<date>/`, or the project's own folder. Each take is a video, a separate WAV of your mic, and a small file with your marks.
 
 If you have a command named `footage` installed, Recorder also runs `footage ingest` on each take to file it in a library. You don't need it. Without it, takes stay in that folder.
 

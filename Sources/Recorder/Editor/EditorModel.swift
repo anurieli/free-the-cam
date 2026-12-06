@@ -1,0 +1,432 @@
+import AppKit
+import AVFoundation
+import SwiftUI
+
+/// Its own object, so only the playhead redraws while playing.
+@MainActor
+final class Playhead: ObservableObject {
+    /// Seconds in the recording.
+    @Published var time = 0.0
+}
+
+/// One take, open in the editor.
+@MainActor
+final class EditorModel: ObservableObject {
+    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID) }
+
+    let take: TakeItem
+    let player = AVPlayer()
+    let head = Playhead()
+
+    @Published private(set) var media: EditMedia?
+    @Published private(set) var timeline = Timeline()
+    @Published private(set) var playing = false
+    @Published private(set) var peaks: [Float] = []
+    @Published private(set) var pictures: [(time: Double, image: CGImage)] = []
+    @Published private(set) var cleaning = false
+    @Published var problem: String?
+    @Published var selection: Selection?
+    @Published private(set) var cutIn: Double?
+    /// Plays the recording as it was, cuts and all.
+    @Published private(set) var original = false
+    @Published private(set) var zoom = 1.0
+    @Published private(set) var left = 0.0
+
+    var onSaved: (() -> Void)?
+
+    private var past: [Timeline] = [], future: [Timeline] = []
+    private var dragStart: Timeline?
+    private var canSave = true
+    private var kept: [Timeline.Range] = []
+    private var seeking = false
+    private var nextSeek: Double?
+    private var observer: Any?
+    private var ended: NSObjectProtocol?
+    private var closed = false
+
+    init(_ take: TakeItem) {
+        self.take = take
+        do {
+            timeline = try Edit.load(for: take.movie).timeline ?? Timeline(marks: take.marks)
+        } catch {
+            timeline = Timeline(marks: take.marks)
+            canSave = false
+            problem = "The saved edits for this take could not be read, so changes here will not be saved."
+        }
+        observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
+            MainActor.assumeIsolated { self?.played(to: time.seconds) }
+        }
+        ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let self, note.object as? AVPlayerItem === self.player.currentItem else { return }
+                self.playing = false
+            }
+        }
+        Task { await load() }
+    }
+
+    func close() {
+        closed = true
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        if let observer { player.removeTimeObserver(observer) }
+        observer = nil
+        if let ended { NotificationCenter.default.removeObserver(ended) }
+        ended = nil
+    }
+
+    var length: Double { media?.length ?? 0 }
+    var editedLength: Double { timeline.kept(in: length).reduce(0) { $0 + $1.length } }
+    var canUndo: Bool { !past.isEmpty }
+    var canClean: Bool { take.wav != nil }
+
+    // MARK: Loading
+
+    private func load() async {
+        do {
+            let media = try await EditMedia.open(movie: take.movie, wav: take.wav)
+            guard !closed else { return }
+            self.media = media
+            rebuild()
+            let voice = media.voiceURL
+            if media.hasVoice, let found = try? await Task.detached(operation: { try EditMedia.peaks(of: voice) }).value { peaks = found }
+            await loadPictures()
+        } catch {
+            problem = "Could not open this take: \(error.localizedDescription)"
+        }
+    }
+
+    private func loadPictures() async {
+        guard !closed, media?.hasPicture == true else { return }
+        let maker = AVAssetImageGenerator(asset: AVURLAsset(url: take.movie))
+        maker.appliesPreferredTrackTransform = true
+        maker.maximumSize = CGSize(width: 200, height: 200)
+        let count = 36
+        let slack = CMTime(seconds: length / Double(count), preferredTimescale: 600)
+        maker.requestedTimeToleranceBefore = slack
+        maker.requestedTimeToleranceAfter = slack
+        let step = length / Double(count)
+        for i in 0..<count where !closed {
+            let t = (Double(i) + 0.5) * step
+            if let image = try? await maker.image(at: EditMedia.time(t)).image { pictures.append((Double(i) * step, image)) }
+        }
+    }
+
+    private nonisolated static func cleanURL(for wav: URL, bytes: Int64) -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Recorder/\(wav.deletingPathExtension().lastPathComponent)-\(bytes)-voice1.wav")
+    }
+
+    /// Loads the cleaned or the plain voice, whichever the edit asks for.
+    private func switchVoice() {
+        guard let wav = take.wav, let media, !cleaning else { return }
+        let target = Self.cleanURL(for: wav, bytes: take.bytes)
+        let wanted = timeline.clean ? target : wav
+        guard media.voiceURL != wanted else { return }
+        cleaning = true
+        let clean = timeline.clean, movie = take.movie
+        Task {
+            do {
+                let new = try await Task.detached(priority: .userInitiated) {
+                    if clean, !FileManager.default.fileExists(atPath: target.path) {
+                        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        try VoiceCleaner.clean(wav, to: target)
+                    }
+                    return try await EditMedia.open(movie: movie, wav: wav, voice: clean ? target : nil)
+                }.value
+                guard new.voiceURL == wanted else { throw CocoaError(.fileReadUnknown) }
+                cleaning = false
+                guard !closed else { return }
+                self.media = new
+                rebuild()
+            } catch {
+                cleaning = false
+                problem = "Could not clean the voice: \(error.localizedDescription)"
+                timeline.clean = false
+                save()
+            }
+        }
+    }
+
+    /// Ready to export: the voice in use is the one the edit asks for.
+    var ready: Bool { media != nil && !cleaning }
+
+    // MARK: Playing
+
+    private func rebuild() {
+        guard let media, !closed else { return }
+        let t = head.time
+        kept = original ? [.init(start: 0, end: media.length)] : timeline.kept(in: media.length)
+        do {
+            let (asset, mix) = original
+                ? try media.build(Timeline(), kept: kept, picture: true, voice: true)
+                : try media.build(timeline, kept: kept, picture: timeline.pictureOn, voice: timeline.voiceOn)
+            if asset.tracks.isEmpty || kept.isEmpty {
+                player.replaceCurrentItem(with: nil)
+                playing = false
+            } else {
+                let item = AVPlayerItem(asset: asset)
+                item.audioMix = mix
+                player.replaceCurrentItem(with: item)
+            }
+        } catch {
+            problem = "Could not play this take: \(error.localizedDescription)"
+        }
+        seeking = false
+        nextSeek = nil
+        seek(t)
+        if playing { player.play() }
+        switchVoice()
+    }
+
+    private func played(to output: Double) {
+        guard playing, !seeking, output.isFinite else { return }
+        head.time = Timeline.source(output, kept)
+        let shown = length / zoom
+        if head.time > left + shown || head.time < left { scroll(to: head.time) }
+    }
+
+    func togglePlay() {
+        guard player.currentItem != nil else { return }
+        if playing {
+            player.pause()
+            playing = false
+        } else {
+            let total = kept.reduce(0) { $0 + $1.length }
+            if Timeline.output(head.time, kept, atEnd: true) >= total - 0.05 { seek(0) }
+            player.play()
+            playing = true
+        }
+    }
+
+    func pause() { if playing { togglePlay() } }
+
+    func seek(_ t: Double) {
+        let output = Timeline.output(min(max(t, 0), length), kept, atEnd: true)
+        head.time = Timeline.source(output, kept)
+        guard player.currentItem != nil else { return }
+        if seeking { nextSeek = output } else { run(output) }
+    }
+
+    private func run(_ output: Double) {
+        seeking = true
+        let item = player.currentItem
+        player.seek(to: EditMedia.time(output), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, item === self.player.currentItem else { return }
+                    self.seeking = false
+                    if let next = self.nextSeek {
+                        self.nextSeek = nil
+                        self.run(next)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Steps in the cut video, so it never gets stuck at a cut.
+    func step(_ seconds: Double) {
+        pause()
+        let total = kept.reduce(0) { $0 + $1.length }
+        let output = min(max(Timeline.output(head.time, kept, atEnd: true) + seconds, 0), total)
+        seek(Timeline.source(output, kept))
+        if head.time < left || head.time > left + length / zoom { scroll(to: head.time) }
+    }
+
+    func toggleOriginal() {
+        original.toggle()
+        rebuild()
+    }
+
+    // MARK: Editing
+
+    private func change(_ body: (inout Timeline) -> Void) {
+        var new = timeline
+        body(&new)
+        guard new != timeline else { return }
+        past.append(timeline)
+        if past.count > 200 { past.removeFirst() }
+        future = []
+        timeline = new
+        changed()
+    }
+
+    private func changed() {
+        if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }) { selection = nil }
+        if case let .clip(r)? = selection, !timeline.clips(in: length).contains(r) { selection = nil }
+        save()
+        rebuild()
+    }
+
+    private func save() {
+        guard canSave else { return }
+        do {
+            var edit = try Edit.load(for: take.movie)  // the title may have changed
+            edit.timeline = timeline
+            try edit.save(for: take.movie)
+            onSaved?()
+        } catch {
+            problem = "Could not save the edit: \(error.localizedDescription)"
+        }
+    }
+
+    func undo() {
+        guard let last = past.popLast() else { return }
+        future.append(timeline)
+        timeline = last
+        changed()
+    }
+
+    func redo() {
+        guard let next = future.popLast() else { return }
+        past.append(timeline)
+        timeline = next
+        changed()
+    }
+
+    func markIn() { cutIn = head.time }
+
+    func markOut() {
+        guard let start = cutIn else { return }
+        cutIn = nil
+        let end = head.time
+        change { t in _ = t.addCut(start, end, why: "Cut", in: length) }
+    }
+
+    func split() {
+        let t = head.time
+        change { if !$0.splits.contains(where: { abs($0 - t) < 0.02 }) { $0.splits.append(t) } }
+        select(at: t)
+    }
+
+    /// A clip is cut out. A cut is put back.
+    func deleteSelection() {
+        switch selection {
+        case let .clip(r)?: change { t in _ = t.addCut(r.start, r.end, why: "Cut", in: length) }
+        case let .cut(id)?: change { $0.cuts.removeAll { $0.id == id } }
+        case nil: break
+        }
+    }
+
+    func restore(_ id: UUID) { change { $0.cuts.removeAll { $0.id == id } } }
+
+    func setCut(_ id: UUID, on: Bool) {
+        change { t in if let i = t.cuts.firstIndex(where: { $0.id == id }) { t.cuts[i].on = on } }
+    }
+
+    /// Cut in to here, or the selected clip.
+    func silence() {
+        if let start = cutIn {
+            cutIn = nil
+            let range = Timeline.Range(start: min(start, head.time), end: max(start, head.time))
+            if range.length > Timeline.shortest { change { $0.toggleQuiet(range, in: length) } }
+        } else if case let .clip(r)? = selection {
+            change { $0.toggleQuiet(r, in: length) }
+        }
+    }
+
+    var canSilence: Bool {
+        if cutIn != nil { return true }
+        if case .clip? = selection { return true }
+        return false
+    }
+
+    func star() { change { $0.toggleStar(at: head.time) } }
+    func toggleVoice() { change { $0.voiceOn.toggle() } }
+    func togglePicture() { change { $0.pictureOn.toggle() } }
+    func toggleClean() { change { $0.clean.toggle() } }
+    func setVolume(_ v: Double) { change { $0.volume = v } }
+
+    func cutPauses() -> Int {
+        let found = Timeline.pauses(in: peaks, rate: EditMedia.peakRate, atLeast: 1)
+        // Only the parts that are still in.
+        let new = found.filter { r in timeline.kept(in: length).contains { $0.start <= r.start && $0.end >= r.end } }
+        change { t in for r in new { _ = t.addCut(r.start, r.end, why: "Pause", in: length) } }
+        return new.count
+    }
+
+    // MARK: The timeline on screen
+
+    func select(at t: Double) {
+        if let cut = timeline.cuts.last(where: { $0.on && t >= $0.start && t < $0.end }) {
+            selection = .cut(cut.id)
+        } else {
+            selection = timeline.clips(in: length).first { $0.contains(t) }.map { .clip($0) }
+        }
+    }
+
+    func edge(near t: Double, tolerance: Double) -> (id: UUID, start: Bool)? {
+        for cut in timeline.cuts.reversed() where cut.on {
+            if abs(cut.start - t) <= tolerance { return (cut.id, true) }
+            if abs(cut.end - t) <= tolerance { return (cut.id, false) }
+        }
+        return nil
+    }
+
+    func dragEdge(_ id: UUID, start: Bool, to t: Double) {
+        if dragStart == nil { dragStart = timeline; pause() }
+        timeline.moveEdge(of: id, start: start, to: t, in: length)
+    }
+
+    func endDrag() {
+        guard let before = dragStart else { return }
+        dragStart = nil
+        guard before != timeline else { return }
+        past.append(before)
+        future = []
+        changed()
+    }
+
+    func setZoom(_ new: Double, around t: Double? = nil) {
+        guard length > 0 else { return }
+        let anchor = t ?? head.time
+        let place = (anchor - left) / (length / zoom)
+        zoom = min(max(new, 1), max(1, length / 2))
+        scroll(to: anchor - min(max(place, 0), 1) * length / zoom)
+    }
+
+    func scroll(to t: Double) { left = min(max(0, t), max(0, length - length / zoom)) }
+
+    func clearSelection() {
+        selection = nil
+        cutIn = nil
+    }
+}
+
+/// One export. Lives in the app, so it carries on after the editor closes.
+@MainActor
+final class ExportJob: ObservableObject {
+    @Published private(set) var progress = 0.0
+    @Published private(set) var done: URL?
+    @Published private(set) var problem: String?
+    let name: String
+    var onEnd: (() -> Void)?
+    private let session: AVAssetExportSession
+    private var timer: Timer?
+
+    var running: Bool { done == nil && problem == nil }
+
+    init(_ session: AVAssetExportSession, name: String) {
+        self.session = session
+        self.name = name
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { if let self { self.progress = Double(self.session.progress) } }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        Task {
+            await session.export()
+            self.timer?.invalidate()
+            if session.status == .completed {
+                done = session.outputURL
+            } else {
+                problem = session.status == .cancelled ? "Export cancelled."
+                    : "Export failed: \(session.error?.localizedDescription ?? "unknown reason")"
+            }
+            onEnd?()
+        }
+    }
+
+    func cancel() { session.cancelExport() }
+}

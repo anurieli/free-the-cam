@@ -75,6 +75,8 @@ protocol CaptureControlling: AnyObject {
     var isMuted: Bool { get }
     /// Files of the take in progress.
     var currentFiles: TakeFiles? { get }
+    /// Where the next take goes. nil is today's date folder.
+    var projectFolder: URL? { get set }
     /// Mic buffers (48 kHz LPCM Float32 interleaved), always flowing, on a background queue. Not muted.
     var audioBufferTap: ((CMSampleBuffer) -> Void)? { get set }
 

@@ -1,0 +1,429 @@
+import AVFoundation
+import SwiftUI
+
+struct EditorView: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var edit: EditorModel
+
+    var body: some View {
+        HStack(spacing: 1) {
+            VStack(spacing: 1) {
+                header
+                ZStack {
+                    PlayerView(player: edit.player)
+                    if let flash = model.flash {
+                        Text(flash).font(.system(size: 22, weight: .bold))
+                            .padding(.horizontal, 20).padding(.vertical, 10)
+                            .background(.black.opacity(0.75), in: Capsule())
+                            .frame(maxHeight: .infinity, alignment: .bottom).padding(20)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { edit.togglePlay() }
+                EditTimeline(edit: edit)
+            }
+            CutsPanel(model: model, edit: edit).frame(width: 260)
+        }
+        .background(Color.windowBack)
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            Text(edit.take.title).font(.system(size: 16, weight: .bold)).lineLimit(1)
+            HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength)
+            Spacer()
+            Toggle("Show original", isOn: Binding(get: { edit.original }, set: { _ in edit.toggleOriginal() }))
+                .toggleStyle(.switch).focusable(false)
+                .help(HelpCatalog.tip("Show original"))
+            if let job = model.export { ExportStatus(job: job, model: model) }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 40)
+        .background(Color.panel)
+    }
+}
+
+private struct HeadClock: View {
+    @ObservedObject var head: Playhead
+    let length: Double, edited: Double
+
+    var body: some View {
+        Text("\(clockText(head.time)) of \(clockText(length))   \(clockText(edited)) after cuts")
+            .font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+    }
+}
+
+private struct ExportStatus: View {
+    @ObservedObject var job: ExportJob
+    let model: AppModel
+
+    var body: some View {
+        if let url = job.done {
+            HStack {
+                Label("Exported", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            }
+            .help(url.path).focusable(false)
+        } else if let problem = job.problem {
+            Text(problem).foregroundStyle(.red).lineLimit(1).help(problem)
+        } else {
+            HStack {
+                ProgressView(value: job.progress).frame(width: 110)
+                Text("\(Int(job.progress * 100))%").monospacedDigit()
+                Button("Cancel") { job.cancel() }.focusable(false)
+            }
+        }
+    }
+}
+
+private struct PlayerView: NSViewRepresentable {
+    let player: AVPlayer
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        let layer = AVPlayerLayer(player: player)
+        layer.videoGravity = .resizeAspect
+        layer.backgroundColor = NSColor.black.cgColor
+        view.layer = layer
+        view.wantsLayer = true
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) { (view.layer as? AVPlayerLayer)?.player = player }
+}
+
+// MARK: Timeline
+
+/// Picture and voice on separate rows, in recording time. Cuts are shaded in place.
+struct EditTimeline: View {
+    @ObservedObject var edit: EditorModel
+    @State private var drag: Drag?
+
+    private enum Drag { case head, edge(UUID, Bool) }
+    private static let ruler = 22.0, row = 62.0, gap = 4.0
+    private static var height: Double { ruler + row * 2 + gap }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            labels.frame(width: 140)
+            GeometryReader { geo in
+                let width = max(Double(geo.size.width), 1)
+                ZStack(alignment: .topLeading) {
+                    Canvas { context, _ in draw(&context, width) }
+                    HeadLine(head: edit.head, left: edit.left, perPoint: perPoint(width))
+                        .allowsHitTesting(false)
+                }
+                .contentShape(Rectangle())
+                .gesture(gesture(width))
+                .overlay(Wheel { x, y, pinch, at in wheel(x, y, pinch, at, width) })
+                .clipped()
+            }
+            .frame(height: Self.height)
+        }
+        .padding(10)
+        .background(Color.panel)
+    }
+
+    private var labels: some View {
+        VStack(alignment: .leading, spacing: Self.gap) {
+            HStack(spacing: 4) {
+                Button { edit.setZoom(edit.zoom / 1.6) } label: { Image(systemName: "minus.magnifyingglass") }
+                Button { edit.setZoom(edit.zoom * 1.6) } label: { Image(systemName: "plus.magnifyingglass") }
+            }
+            .buttonStyle(.plain).focusable(false)
+            .frame(height: Self.ruler)
+            Toggle("Picture", isOn: Binding(get: { edit.timeline.pictureOn }, set: { _ in edit.togglePicture() }))
+                .frame(height: Self.row)
+                .help("Show or hide the picture, here and in the export.")
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Voice", isOn: Binding(get: { edit.timeline.voiceOn }, set: { _ in edit.toggleVoice() }))
+                    .help("Turn the voice on or off, here and in the export.")
+                HStack(spacing: 6) {
+                    Toggle("Clean", isOn: Binding(get: { edit.timeline.clean }, set: { _ in edit.toggleClean() }))
+                        .disabled(!edit.canClean || edit.cleaning)
+                        .help(HelpCatalog.tip("Clean"))
+                    if edit.cleaning { ProgressView().controlSize(.mini) }
+                }
+                VolumeSlider(edit: edit)
+            }
+            .frame(height: Self.row)
+        }
+        .font(.system(size: 13))
+        .focusable(false)
+    }
+
+    private func perPoint(_ width: Double) -> Double { max(edit.length, 0.1) / edit.zoom / width }
+
+    private func gesture(_ width: Double) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { g in
+                let per = perPoint(width)
+                let at = { (x: CGFloat) in edit.left + Double(x) * per }
+                if drag == nil {
+                    if let e = edit.edge(near: at(g.startLocation.x), tolerance: 6 * per) {
+                        drag = .edge(e.id, e.start)
+                        edit.selection = .cut(e.id)
+                    } else {
+                        drag = .head
+                        edit.pause()
+                    }
+                }
+                switch drag {
+                case let .edge(id, start)? where abs(g.translation.width) >= 2: edit.dragEdge(id, start: start, to: at(g.location.x))
+                case .head?: edit.seek(at(g.location.x))
+                default: break
+                }
+            }
+            .onEnded { g in
+                if case .head? = drag, abs(g.translation.width) < 3 { edit.select(at: edit.left + Double(g.location.x) * perPoint(width)) }
+                edit.endDrag()
+                drag = nil
+            }
+    }
+
+    private func wheel(_ x: Double, _ y: Double, _ pinch: Double, _ at: Double, _ width: Double) {
+        if pinch != 0 {
+            edit.setZoom(edit.zoom * (1 + pinch), around: edit.left + at * perPoint(width))
+        } else {
+            edit.scroll(to: edit.left - (abs(x) > abs(y) ? x : y) * perPoint(width))
+        }
+    }
+
+    private func draw(_ c: inout GraphicsContext, _ width: Double) {
+        let length = edit.length
+        guard length > 0 else { return }
+        let per = perPoint(width), left = edit.left, right = left + width * per
+        let t = edit.timeline
+        func x(_ time: Double) -> Double { (time - left) / per }
+        func rect(_ a: Double, _ b: Double, _ y: Double, _ h: Double) -> CGRect {
+            let from = max(-4, x(a)), to = min(width + 4, x(b))
+            return CGRect(x: from, y: y, width: max(1, to - from), height: h)
+        }
+        let top = Self.ruler, voiceTop = Self.ruler + Self.row + Self.gap, both = Self.row * 2 + Self.gap
+
+        // Ruler
+        let step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].first { $0 / per >= 70 } ?? 3600
+        var mark = (left / step).rounded(.down) * step
+        while mark <= right {
+            c.draw(Text(clockText(mark) + (step < 1 && mark != mark.rounded() ? ".5" : "")).font(.system(size: 11)).foregroundColor(.secondary),
+                   at: CGPoint(x: x(mark) + 3, y: 8), anchor: .leading)
+            c.fill(Path(CGRect(x: x(mark), y: 2, width: 1, height: 14)), with: .color(.white.opacity(0.25)))
+            mark += step
+        }
+
+        // Picture
+        c.fill(Path(rect(0, length, top, Self.row)), with: .color(Color.blue.opacity(0.25)))
+        var pictures = c
+        pictures.clip(to: Path(rect(0, length, top, Self.row)))
+        pictures.opacity = t.pictureOn || edit.original ? 1 : 0.2
+        var next = -Double.infinity
+        for (time, image) in edit.pictures {
+            let w = Self.row * Double(image.width) / Double(max(image.height, 1))
+            guard x(time) >= next, x(time) < width, x(time) + w > 0 else { continue }
+            pictures.draw(Image(decorative: image, scale: 1), in: CGRect(x: x(time), y: top, width: w, height: Self.row))
+            next = x(time) + w
+        }
+
+        // Voice
+        c.fill(Path(rect(0, length, voiceTop, Self.row)), with: .color(Color.green.opacity(0.12)))
+        let rate = EditMedia.peakRate, mid = voiceTop + Self.row / 2
+        var wave = Path()
+        if !edit.peaks.isEmpty {
+            let tallest = max(edit.peaks.max() ?? 1, 0.05)
+            for px in 0..<Int(width) {
+                let a = Int((left + Double(px) * per) * rate), b = Int((left + Double(px + 1) * per) * rate)
+                guard a < edit.peaks.count else { break }
+                let peak = edit.peaks[a..<min(max(b, a + 1), edit.peaks.count)].max() ?? 0
+                let h = max(1, Double(peak / tallest) * (Self.row - 6))
+                wave.addRect(CGRect(x: Double(px), y: mid - h / 2, width: 1, height: h))
+            }
+        }
+        c.fill(wave, with: .color(.green.opacity(t.voiceOn || edit.original ? 0.9 : 0.25)))
+        for q in t.quiet {
+            c.fill(Path(rect(q.start, q.end, voiceTop, Self.row)), with: .color(.black.opacity(0.8)))
+            c.draw(Text("silent").font(.system(size: 11)).foregroundColor(.white.opacity(0.7)), at: CGPoint(x: x((q.start + q.end) / 2), y: mid))
+        }
+
+        // Clips, cuts, splits
+        for clip in t.clips(in: length) where clip.end > left && clip.start < right {
+            c.stroke(Path(roundedRect: rect(clip.start, clip.end, top, both).insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3),
+                     with: .color(.white.opacity(0.35)), lineWidth: 1)
+        }
+        for cut in t.cuts where cut.on && cut.end > left && cut.start < right {
+            let r = rect(cut.start, cut.end, top, both)
+            c.fill(Path(r), with: .color(.black.opacity(0.55)))
+            c.fill(Path(r), with: .color(.red.opacity(0.4)))
+            for edge in [r.minX, r.maxX - 3] { c.fill(Path(CGRect(x: edge, y: r.minY, width: 3, height: r.height)), with: .color(.red)) }
+        }
+        var selected: Timeline.Range?
+        switch edit.selection {
+        case let .clip(r)?: selected = r
+        case let .cut(id)?: selected = t.cuts.first { $0.id == id }.map { .init(start: $0.start, end: $0.end) }
+        case nil: break
+        }
+        if let s = selected { c.stroke(Path(roundedRect: rect(s.start, s.end, top, both), cornerRadius: 3), with: .color(.white), lineWidth: 3) }
+        if let start = edit.cutIn { c.fill(Path(CGRect(x: x(start) - 1, y: 0, width: 3, height: Self.height)), with: .color(.orange)) }
+        for s in t.stars {
+            c.draw(Text(Image(systemName: "star.fill")).font(.system(size: 13)).foregroundColor(.yellow), at: CGPoint(x: x(s), y: 12))
+        }
+    }
+}
+
+private struct HeadLine: View {
+    @ObservedObject var head: Playhead
+    let left: Double, perPoint: Double
+
+    var body: some View {
+        Canvas { c, size in
+            c.fill(Path(CGRect(x: (head.time - left) / perPoint - 1, y: 0, width: 2, height: size.height)), with: .color(.white))
+        }
+    }
+}
+
+/// Saves when let go, so one drag is one undo.
+private struct VolumeSlider: View {
+    @ObservedObject var edit: EditorModel
+    @State private var value: Double?
+
+    var body: some View {
+        Slider(value: Binding(get: { value ?? edit.timeline.volume }, set: { value = $0 }), in: 0...1) { editing in
+            if !editing, let new = value { edit.setVolume(new); value = nil }
+        }
+        .controlSize(.mini)
+        .help("Voice volume")
+    }
+}
+
+/// Scrolling and pinching. Every other event goes through.
+private struct Wheel: NSViewRepresentable {
+    let action: (_ x: Double, _ y: Double, _ pinch: Double, _ at: Double) -> Void
+
+    func makeNSView(context: Context) -> Catcher { Catcher() }
+    func updateNSView(_ view: Catcher, context: Context) { view.action = action }
+
+    final class Catcher: NSView {
+        var action: (Double, Double, Double, Double) -> Void = { _, _, _, _ in }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            switch NSApp.currentEvent?.type {
+            case .scrollWheel?, .magnify?: return super.hitTest(point)
+            default: return nil
+            }
+        }
+
+        private func at(_ e: NSEvent) -> Double { Double(convert(e.locationInWindow, from: nil).x) }
+        override func scrollWheel(with e: NSEvent) { action(Double(e.scrollingDeltaX), Double(e.scrollingDeltaY), 0, at(e)) }
+        override func magnify(with e: NSEvent) { action(0, 0, Double(e.magnification), at(e)) }
+    }
+}
+
+// MARK: Cuts
+
+private struct CutsPanel: View {
+    let model: AppModel
+    @ObservedObject var edit: EditorModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("CUTS").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+            if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
+            Button("Cut long pauses") {
+                let n = edit.cutPauses()
+                model.say(n == 0 ? "No long pauses found" : "Cut \(n) \(n == 1 ? "pause" : "pauses")")
+            }
+            .help(HelpCatalog.tip("Cut long pauses"))
+            .disabled(edit.peaks.isEmpty)
+            .focusable(false)
+            if edit.timeline.cuts.isEmpty {
+                Text("No cuts yet. Press I where a bad part starts and O where it ends.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    ForEach(edit.timeline.cuts) { row($0) }
+                    if !edit.timeline.stars.isEmpty {
+                        Text("STARS").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                        ForEach(edit.timeline.stars, id: \.self) { t in
+                            HStack {
+                                Image(systemName: "star.fill").foregroundStyle(.yellow)
+                                Text(clockText(t)).monospacedDigit()
+                                Spacer()
+                            }
+                            .padding(8)
+                            .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+                            .contentShape(Rectangle())
+                            .onTapGesture { edit.seek(t) }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.panel)
+    }
+
+    private func row(_ cut: Timeline.Cut) -> some View {
+        HStack {
+            Toggle("", isOn: Binding(get: { cut.on }, set: { edit.setCut(cut.id, on: $0) })).labelsHidden()
+                .help("Off plays this part again.")
+            VStack(alignment: .leading, spacing: 1) {
+                Text(cut.why).font(.system(size: 13, weight: .semibold))
+                Text("\(clockText(cut.start)), \(String(format: "%.1f s", cut.end - cut.start))")
+                    .font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button { edit.restore(cut.id) } label: { Image(systemName: "xmark") }.buttonStyle(.plain).help("Remove this cut")
+        }
+        .focusable(false)
+        .padding(8)
+        .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(edit.selection == .cut(cut.id) ? Color.white : .clear, lineWidth: 2))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            edit.selection = .cut(cut.id)
+            edit.seek(max(0, cut.start - 1.5))
+        }
+    }
+}
+
+struct EditorBar: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var edit: EditorModel
+
+    var body: some View {
+        HStack(spacing: 20) {
+            ControlButton("Record", "R", "record.circle", help: "Back to recording", tint: .red, filled: true) { model.closeEditor() }
+                .frame(maxWidth: 150)
+            ControlButton(edit.playing ? "Pause" : "Play", "Space", edit.playing ? "pause.fill" : "play.fill", help: "Play, Pause",
+                          tint: .green) { edit.togglePlay() }
+                .frame(maxWidth: 150)
+            HStack(spacing: 8) {
+                ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
+                ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
+                ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
+                ControlButton(isCut ? "Put back" : "Cut", "Delete", isCut ? "plus.rectangle" : "scissors", help: "Cut or Put back") { edit.deleteSelection() }
+                    .disabled(edit.selection == nil)
+                ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
+                ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
+                ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { edit.undo() }.disabled(!edit.canUndo)
+            }
+            Menu {
+                ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) } }
+            } label: {
+                Label("Export", systemImage: "square.and.arrow.up").font(.system(size: 16, weight: .semibold))
+            }
+            .menuStyle(.borderlessButton)
+            .frame(width: 120, height: 64)
+            .background(Color.control, in: RoundedRectangle(cornerRadius: 10))
+            .disabled(!edit.ready || model.exporting)
+            .focusable(false)
+            .help(HelpCatalog.tip("Export"))
+        }
+        .padding(10)
+        .background(Color.panel)
+    }
+
+    private var isCut: Bool { if case .cut? = edit.selection { return true } else { return false } }
+}

@@ -1,0 +1,166 @@
+import AVFoundation
+
+/// The files behind an edit, opened once.
+struct EditMedia {
+    let movie: URL
+    /// The separate mic file when there is one, otherwise the movie.
+    let voiceURL: URL
+    let length: Double
+    fileprivate let video: AVAssetTrack?
+    fileprivate let voice: AVAssetTrack?
+    fileprivate let videoRange: CMTimeRange
+    fileprivate let voiceRange: CMTimeRange
+    fileprivate let transform: CGAffineTransform
+    // Tracks do not keep their assets alive.
+    private let assets: [AVAsset]
+
+    var hasPicture: Bool { video != nil }
+    var hasVoice: Bool { voice != nil }
+
+    static func open(movie: URL, wav: URL?, voice replacement: URL? = nil) async throws -> EditMedia {
+        let asset = AVURLAsset(url: movie, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let video = try await asset.loadTracks(withMediaType: .video).first
+        var sound: (URL, AVAsset, AVAssetTrack)?
+        for url in [replacement, wav].compactMap({ $0 }) where sound == nil {
+            let a = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+            if let track = try? await a.loadTracks(withMediaType: .audio).first { sound = (url, a, track) }
+        }
+        if sound == nil, let track = try await asset.loadTracks(withMediaType: .audio).first { sound = (movie, asset, track) }
+        let videoRange = try await video?.load(.timeRange) ?? .zero
+        let voiceRange = try await sound?.2.load(.timeRange) ?? .zero
+        let length = max(videoRange.end.seconds, video == nil ? voiceRange.end.seconds : 0)
+        guard length > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        return EditMedia(
+            movie: movie, voiceURL: sound?.0 ?? movie, length: length, video: video, voice: sound?.2,
+            videoRange: videoRange, voiceRange: voiceRange, transform: try await video?.load(.preferredTransform) ?? .identity,
+            assets: [asset] + (sound.map { [$0.1] } ?? []))
+    }
+
+    /// The edited take, ready to play or export. `kept` says which parts of the recording are in it.
+    func build(_ t: Timeline, kept: [Timeline.Range], picture: Bool, voice wantsVoice: Bool) throws -> (AVMutableComposition, AVAudioMix?) {
+        let out = AVMutableComposition()
+        let videoOut = picture && video != nil ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
+        let voiceOut = wantsVoice && voice != nil ? out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
+        videoOut?.preferredTransform = transform
+        for r in kept {
+            // Placed by running total, so picture and voice cannot drift apart.
+            let at = Self.time(Timeline.output(r.start, kept))
+            let range = CMTimeRange(start: Self.time(r.start), end: Self.time(r.end))
+            for (track, source, has) in [(videoOut, video, videoRange), (voiceOut, voice, voiceRange)] {
+                guard let track, let source else { continue }
+                let part = range.intersection(has)
+                guard part.isValid, !part.isEmpty else { continue }
+                try track.insertTimeRange(part, of: source, at: at + (part.start - range.start))
+            }
+        }
+        guard let voiceOut else { return (out, nil) }
+
+        let volume = Float(t.volume)
+        let fade = Self.time(0.008)
+        let input = AVMutableAudioMixInputParameters(track: voiceOut)
+        let heard = t.audible(kept: kept, in: length).filter { $0.length > 0.03 }
+        if heard.first.map({ $0.start > 0 }) ?? true { input.setVolume(0, at: .zero) }
+        for r in heard {  // short fades, so a cut does not click
+            let start = Self.time(r.start), end = Self.time(r.end)
+            input.setVolumeRamp(fromStartVolume: 0, toEndVolume: volume, timeRange: CMTimeRange(start: start, duration: fade))
+            input.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0, timeRange: CMTimeRange(start: end - fade, duration: fade))
+        }
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = [input]
+        return (out, mix)
+    }
+
+    static func time(_ seconds: Double) -> CMTime { CMTime(seconds: seconds, preferredTimescale: 48000) }
+
+    static let peakRate = 100.0
+
+    /// The loudest sample in every hundredth of a second, 0 to 1.
+    static func peaks(of url: URL) throws -> [Float] {
+        let asset = AVURLAsset(url: url)
+        guard let track = asset.tracks(withMediaType: .audio).first else { return [] }
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: 48000,
+        ])
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
+        let block = Int(48000 / peakRate)
+        var out: [Float] = [], count = 0, top = 0
+        while let sample = output.copyNextSampleBuffer() {
+            guard let data = CMSampleBufferGetDataBuffer(sample) else { continue }
+            var values = [Int16](repeating: 0, count: CMBlockBufferGetDataLength(data) / 2)
+            values.withUnsafeMutableBytes { bytes in
+                _ = CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: bytes.count, destination: bytes.baseAddress!)
+            }
+            for v in values {
+                top = max(top, abs(Int(v)))
+                count += 1
+                if count == block { out.append(Float(top) / 32768); count = 0; top = 0 }
+            }
+        }
+        return out
+    }
+}
+
+enum ExportKind: CaseIterable {
+    case mp4, hevc, voice
+
+    var label: String {
+        switch self {
+        case .mp4: return "Video for posting (MP4)"
+        case .hevc: return "Best quality video (MOV)"
+        case .voice: return "Voice only (M4A)"
+        }
+    }
+
+    var preset: String {
+        switch self {
+        case .mp4: return AVAssetExportPresetHighestQuality
+        case .hevc: return AVAssetExportPresetHEVCHighestQuality
+        case .voice: return AVAssetExportPresetAppleM4A
+        }
+    }
+
+    var type: AVFileType {
+        switch self {
+        case .mp4: return .mp4
+        case .hevc: return .mov
+        case .voice: return .m4a
+        }
+    }
+
+    var suffix: String {
+        switch self {
+        case .mp4: return "mp4"
+        case .hevc: return "mov"
+        case .voice: return "m4a"
+        }
+    }
+
+    /// Beside the take. The next number nobody has used.
+    func target(for movie: URL) -> URL {
+        let base = movie.deletingPathExtension()
+        var n = 1
+        while true {
+            let name = "\(base.lastPathComponent)_edit_v\(n)"
+            let taken = ExportKind.allCases.contains {
+                FileManager.default.fileExists(atPath: base.deletingLastPathComponent().appendingPathComponent("\(name).\($0.suffix)").path)
+            }
+            if !taken { return base.deletingLastPathComponent().appendingPathComponent("\(name).\(suffix)") }
+            n += 1
+        }
+    }
+
+    func session(_ media: EditMedia, _ t: Timeline) throws -> AVAssetExportSession {
+        let kept = t.kept(in: media.length)
+        let (asset, mix) = try media.build(t, kept: kept, picture: self != .voice && t.pictureOn, voice: self == .voice || t.voiceOn)
+        guard !kept.isEmpty, !asset.tracks.isEmpty, let session = AVAssetExportSession(asset: asset, presetName: preset) else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "There is nothing left to export."])
+        }
+        session.audioMix = mix
+        session.outputURL = target(for: media.movie)
+        session.outputFileType = type
+        return session
+    }
+}

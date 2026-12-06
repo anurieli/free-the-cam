@@ -11,3 +11,6 @@
 - Marks can be moved during a take, by key or by dragging them on the timeline.
 - Voice is now Follow Voice, a switch above the script.
 - Works without Footage: takes stay on the Mac and the list says so.
+- Editor: click a saved take to play it, cut, split, silence, clean the voice, cut long pauses and export. The recording is never changed.
+- Takes list shows every saved take with its length, size and folder, sorted into projects.
+- The How to card has a section list.

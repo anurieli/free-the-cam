@@ -20,6 +20,7 @@ final class CaptureEngine: NSObject, CaptureControlling {
     private(set) var currentFiles: TakeFiles?
 
     /// Where takes go. Tests point this elsewhere.
+    var projectFolder: URL?
     var root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Recordings/Recorder")
 
     private let sessionQueue = DispatchQueue(label: "recorder.session")
@@ -311,7 +312,7 @@ final class CaptureEngine: NSObject, CaptureControlling {
             throw RecorderError("The mic is not sending sound yet. Pick another mic or replug it.")
         }
         let date = Date()
-        let files = try Self.newFiles(root: root, date: date)
+        let files = try Self.newFiles(root: root, date: date, folder: projectFolder)
         let take = TakeWriter(files: files, codec: codec, fps: activeFormat?.fps ?? 30, channels: ch)
         take.onProblem = { [weak self] msg in DispatchQueue.main.async { self?.end(problem: msg) } }
         if isMuted { take.setMuted(true, at: now) }
@@ -325,11 +326,11 @@ final class CaptureEngine: NSObject, CaptureControlling {
         return files
     }
 
-    static func newFiles(root: URL, date: Date) throws -> TakeFiles {
+    static func newFiles(root: URL, date: Date, folder chosen: URL? = nil) throws -> TakeFiles {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
-        let folder = root.appendingPathComponent(f.string(from: date))
+        let folder = chosen ?? root.appendingPathComponent(f.string(from: date))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         f.dateFormat = "yyyyMMdd_HHmmss"
         let base = "REC_" + f.string(from: date)

@@ -24,7 +24,7 @@ The one list of what the app does today. Updated with every change. Last updated
 
 ## See what is happening
 
-All built: a How to card, tooltips, live preview, picture size and real frame rate, dropped frames, file size, free space, mic level with a clip warning, a red banner while muted, a timeline of pauses, mutes, cuts and stars, and a list of this session's takes.
+All built: a How to card, tooltips, live preview, picture size and real frame rate, dropped frames, file size, free space, mic level with a clip warning, a red banner while muted, a timeline of pauses, mutes, cuts and stars, and a list of saved takes.
 
 ## Teleprompter
 
@@ -53,6 +53,34 @@ Marks are notes saved with the take. They never change the video.
 | Undo the last mark | `Cmd+Z` | Tested |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
 | Set how far a button reaches | Right-click Scrap, Cut in, Cut out or Back line | Logic tested, controls built |
+
+## Edit a take
+
+Edits are saved in a small `.edit.json` file beside the recording. The recording itself is never changed.
+
+| What | How | Status |
+|---|---|---|
+| Open a take | Click it in the list | Tested with a copy of a real take, click built |
+| Play with the cuts skipped | `Space` | Tested |
+| Cut, split, undo, show the original | `I` and `O`, `S`, `Delete`, `Cmd+Z`, `C` | Cut, split and put back tested, the rest built |
+| Adjust a cut | Drag its red edges, or turn it off in the list | Logic tested, dragging built |
+| Silence the voice and keep the picture | `M` | Tested |
+| Turn picture or voice off, set the volume | Beside the timeline | Built |
+| Clean the voice | Clean, beside the timeline | Tested with generated sound, not a real voice |
+| Cut long pauses | Button above the cuts list | Finding pauses tested, button built |
+| Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
+| Go back to recording | `R` | Built |
+
+Exports are saved beside the take as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
+
+## Projects and takes
+
+| What | How | Status |
+|---|---|---|
+| Sort takes into projects, each one a folder | Menu and plus button above the list | Tested |
+| See length, size and folder | Takes list | Size tested, the rest built |
+| Rename or move a take | Right-click it | Tested |
+| Put a take in the Trash | Right-click it | Built |
 
 ## How to use it
 
@@ -97,9 +125,31 @@ Follow Voice moves the script for you as you read it aloud. It never starts, sto
 - **While paused**: It keeps listening. Reading the script aloud still moves it, so turn Follow Voice off if you don't want that.
 - **While muted**: Same as paused: your sound isn't recorded, but Follow Voice still hears you.
 
+### Takes
+
+- **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
+- **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
+- **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
+
+### Editing
+
+Edits are saved by themselves. Your recording is never changed.
+
+- **Back to recording** (`R`): Goes back to the camera. Press it again to start a new take.
+- **Play, Pause** (`Space`): Plays the take with the cuts taken out.
+- **Show original** (`C`): Plays everything you recorded, cuts included.
+- **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list.
+- **Split** (`S`): Splits the take where you are, so you can select one side.
+- **Cut or Put back** (`Delete`): Cuts the part you clicked. If it's already cut, puts it back.
+- **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
+- **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
+- **Cut long pauses**: Finds every silence of a second or more and cuts it.
+- **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Pinch the timeline to zoom.
+- **Export**: Saves the edited video or just the voice, next to the recording.
+
 ## Where a take goes
 
-1. **The Mac, while recording:** `~/Recordings/Recorder/<date>/`. Three files share one name:
+1. **The Mac, while recording:** `~/Recordings/Recorder/<date>/`, or `~/Recordings/Recorder/<project>/` if a project is picked. Three files share one name:
    - `REC_<date>_<time>.mov`: picture and sound
    - `REC_<date>_<time>.WAV`: mic only
    - `REC_<date>_<time>.take.json`: script, pauses, mutes, cuts and stars
@@ -110,7 +160,7 @@ Follow Voice moves the script for you as you read it aloud. It never starts, sto
 
 Good to know:
 
-- Recorder and Footage ingest never delete the originals in `~/Recordings/Recorder/`. They stay until you remove them, so they use Mac space.
+- Recorder and Footage ingest never delete the originals in `~/Recordings/Recorder/` by themselves. They stay until you remove them or put them in the Trash, so they use Mac space.
 - There is no cloud backup. Video is not in GitHub.
 - If the hand-off fails, the take stays in step 1 and the Takes list shows why. Logs: `~/Library/Logs/Recorder/`.
 - The cut marks are stored with the clip in Footage, but the library page does not show them yet.
@@ -119,4 +169,6 @@ Good to know:
 ## Known limits
 
 - The Osmo Pocket 3 offered only 1080p and 720p over USB on 2026-12-06. Recorder will use 4K if the camera offers it.
-- Not built: editing, playback, audio cleanup, more than one camera, screen recording, streaming, cloud upload.
+- Clean loads the whole voice file, so very long takes use a lot of memory.
+- The camera and voice share one mic, so there is one sound track to edit.
+- Not built: titles and effects, joining takes, more than one camera, screen recording, streaming, cloud upload.
