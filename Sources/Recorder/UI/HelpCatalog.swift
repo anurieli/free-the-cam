@@ -76,6 +76,7 @@ enum HelpCatalog {
             .init(name: "Retake", keys: ["N"],
                   text: "Records the part you clicked again, or from Cut in to here. "
                       + "Press R to start and Cmd . when done. The original stays, so you can switch back in the list."),
+            .init(name: "Insert", keys: ["A"], text: "Records a new part and adds it where you are. Nothing is cut."),
             .init(name: "Silence", keys: ["M"],
                   text: "Silences the voice and keeps the picture, for the part you clicked or from Cut in to here."),
             .init(name: "Clean", text: "Takes out rumble and room noise and evens out your voice. Turn it off to compare."),

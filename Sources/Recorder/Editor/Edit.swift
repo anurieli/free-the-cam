@@ -31,8 +31,9 @@ struct Timeline: Codable, Equatable {
         var why: String
         /// false: kept in the list, but not cut.
         var on = true
-        /// Plays in place of what was cut.
+        /// Plays in place of what was cut. With nothing cut, it is added at `start`.
         var fill: Fill?
+        var isInsert: Bool { fill != nil && start == end }
     }
 
     /// Part of another take, recorded over this one.
@@ -151,12 +152,23 @@ struct Timeline: Codable, Equatable {
         var end = 0.0
         for cut in cuts.sorted(by: { $0.start < $1.start }) where cut.on {
             guard let fill = cut.fill, files.contains(fill.file), fill.length >= Self.shortest else { continue }
+            if cut.isInsert {
+                let at = min(max(cut.start, 0), length)
+                fills.append(Piece(.init(start: at, end: at), fill: fill))
+                continue
+            }
             let span = Range(start: max(cut.start, end), end: min(cut.end, length))
             guard span.length >= Self.shortest else { continue }
             fills.append(Piece(span, fill: fill))
             end = span.end
         }
-        return (kept(in: length).map { Piece($0) } + fills).sorted { $0.span.start < $1.span.start }
+        // An added part divides what it is added to.
+        let points = fills.filter { $0.span.length == 0 }.map(\.span.start)
+        let main = kept(in: length).flatMap { r -> [Piece] in
+            let at = [r.start] + Set(points).filter { $0 > r.start && $0 < r.end }.sorted() + [r.end]
+            return zip(at, at.dropFirst()).map { Piece(.init(start: $0, end: $1)) }
+        }
+        return (fills + main).sorted { ($0.span.start, $0.span.end) < ($1.span.start, $1.span.end) }
     }
 
     /// Where the voice is heard, as times in the cut video.
@@ -190,6 +202,12 @@ struct Timeline: Codable, Equatable {
         cuts[i].fill = fill
     }
 
+    /// Adds `fill` at a point, cutting nothing.
+    mutating func insert(_ fill: Fill, at t: Double) {
+        cuts.append(Cut(start: t, end: t, why: "Added", fill: fill))
+        cuts.sort { $0.start < $1.start }
+    }
+
     /// What to use of a new recording: without its marked cuts, or the silence before and after the talking.
     static func fillParts(marks: [Mark], peaks: [Float], rate: Double, length: Double) -> [Range] {
         var t = Timeline(marks: marks)
@@ -206,8 +224,9 @@ struct Timeline: Codable, Equatable {
         var before = 0.0
         for p in pieces {
             let r = p.span
-            if t < r.start { return before }
-            if t < r.end || (atEnd && t == r.end) { return before + (t - r.start) * (p.fill == nil ? 1 : p.length / r.length) }
+            // At an added part, its start.
+            if t < r.start || (r.length == 0 && t == r.start) { return before }
+            if r.length > 0, t < r.end || (atEnd && t == r.end) { return before + (t - r.start) * (p.fill == nil ? 1 : p.length / r.length) }
             before += p.length
         }
         return before
@@ -236,7 +255,10 @@ struct Timeline: Codable, Equatable {
 
     mutating func moveEdge(of id: UUID, start: Bool, to t: Double, in length: Double) {
         guard let i = cuts.firstIndex(where: { $0.id == id }) else { return }
-        if start {
+        if cuts[i].isInsert {
+            cuts[i].start = min(max(0, t), length)
+            cuts[i].end = cuts[i].start
+        } else if start {
             cuts[i].start = max(0, min(t, cuts[i].end - Self.shortest))
         } else {
             cuts[i].end = min(length, max(t, cuts[i].start + Self.shortest))

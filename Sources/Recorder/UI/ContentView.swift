@@ -151,7 +151,8 @@ private struct Notices: View {
                 }
             }
             if let over = model.over {
-                notice("Recording over \(clockText(over.range.start)) to \(clockText(over.range.end)) of \(over.take.title). "
+                notice((over.range.length == 0 ? "Adding a part at \(clockText(over.range.start)) of \(over.take.title). "
+                        : "Retaking \(clockText(over.range.start)) to \(clockText(over.range.end)) of \(over.take.title). ")
                     + (model.state == .idle ? "Press R when you're ready." : "Press Cmd . when you're done."), .blue, text: .white) {
                     if model.state == .idle { Button("Cancel (Esc)") { model.cancelOver() }.focusable(false) }
                 }

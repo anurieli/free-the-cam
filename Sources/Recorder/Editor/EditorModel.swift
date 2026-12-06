@@ -38,6 +38,8 @@ final class EditorModel: ObservableObject {
     private var dragStart: Timeline?
     private var canSave = true
     private var pieces: [Timeline.Piece] = []
+    /// Seconds in the edited video. An added part is one point in the recording, so `head` is not enough.
+    private var place = 0.0
     private var seeking = false
     private var nextSeek: Double?
     private var observer: Any?
@@ -210,6 +212,7 @@ final class EditorModel: ObservableObject {
 
     private func played(to output: Double) {
         guard playing, !seeking, output.isFinite else { return }
+        place = output
         head.time = Timeline.source(output, pieces)
         let shown = length / zoom
         if head.time > left + shown || head.time < left { scroll(to: head.time) }
@@ -222,7 +225,7 @@ final class EditorModel: ObservableObject {
             playing = false
         } else {
             let total = pieces.reduce(0) { $0 + $1.length }
-            if Timeline.output(head.time, pieces, atEnd: true) >= total - 0.05 { seek(0) }
+            if place >= total - 0.05 { seek(0) }
             player.play()
             playing = true
         }
@@ -231,7 +234,11 @@ final class EditorModel: ObservableObject {
     func pause() { if playing { togglePlay() } }
 
     func seek(_ t: Double) {
-        let output = Timeline.output(min(max(t, 0), length), pieces, atEnd: true)
+        go(to: Timeline.output(min(max(t, 0), length), pieces, atEnd: true))
+    }
+
+    private func go(to output: Double) {
+        place = output
         head.time = Timeline.source(output, pieces)
         guard player.currentItem != nil else { return }
         if seeking { nextSeek = output } else { run(output) }
@@ -258,8 +265,7 @@ final class EditorModel: ObservableObject {
     func step(_ seconds: Double) {
         pause()
         let total = pieces.reduce(0) { $0 + $1.length }
-        let output = min(max(Timeline.output(head.time, pieces, atEnd: true) + seconds, 0), total)
-        seek(Timeline.source(output, pieces))
+        go(to: min(max(place + seconds, 0), total))
         if head.time < left || head.time > left + length / zoom { scroll(to: head.time) }
     }
 
@@ -373,11 +379,11 @@ final class EditorModel: ObservableObject {
             case nil: break
             }
         }
-        return r.flatMap { $0.length >= Timeline.shortest ? $0 : nil }
+        return r.flatMap { $0.length >= Timeline.shortest || (cutIn == nil && $0.length == 0) ? $0 : nil }
     }
 
     /// Saves a new recording over part of a take. The take must not be open.
-    nonisolated static func recordOver(_ take: TakeItem, _ range: Timeline.Range, with movie: URL, marks: [Mark]) async throws {
+    nonisolated static func recordOver(_ take: TakeItem, _ range: Timeline.Range, with movie: URL, marks: [Mark], adding: Bool = false) async throws {
         let wav = EditMedia.wav(of: movie)
         let old = try await EditMedia.open(movie: take.movie, wav: take.wav)
         let new = try await EditMedia.open(movie: movie, wav: wav)
@@ -389,7 +395,14 @@ final class EditorModel: ObservableObject {
         if parts.isEmpty { parts = [.init(start: 0, end: new.length)] }
         var edit = try Edit.load(for: take.movie)
         var t = edit.timeline ?? Timeline(marks: take.marks)
-        t.recordOver(range, with: .init(file: movie.lastPathComponent, parts: parts), in: old.length)
+        let fill = Timeline.Fill(file: movie.lastPathComponent, parts: parts)
+        if adding {
+            t.insert(fill, at: range.start)
+        } else if range.length == 0 {  // again, for a part that was added
+            if let i = t.cuts.firstIndex(where: { $0.isInsert && $0.start == range.start }) { t.cuts[i].fill = fill }
+        } else {
+            t.recordOver(range, with: fill, in: old.length)
+        }
         edit.timeline = t
         try edit.save(for: take.movie)
     }

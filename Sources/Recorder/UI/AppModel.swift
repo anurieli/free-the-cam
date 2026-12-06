@@ -86,6 +86,8 @@ final class AppModel: ObservableObject {
     struct Over: Equatable {
         let take: TakeItem
         let range: Timeline.Range
+        /// Adds a part at the start of the range, and cuts nothing.
+        var adding = false
     }
     @Published private(set) var over: Over?
 
@@ -292,7 +294,7 @@ final class AppModel: ObservableObject {
             let movie = result.files.movie, marks = take.marks
             Task {
                 do {
-                    try await Task.detached { try await EditorModel.recordOver(over.take, over.range, with: movie, marks: marks) }.value
+                    try await Task.detached { try await EditorModel.recordOver(over.take, over.range, with: movie, marks: marks, adding: over.adding) }.value
                     guard self.over == over else { return library.reload() }
                     self.over = nil
                     library.reload()
@@ -347,9 +349,19 @@ final class AppModel: ObservableObject {
 
     func recordOver() {
         guard let edit, let range = edit.overRange else { return show("Select a part first") }
-        let take = edit.take
+        recordInto(Over(take: edit.take, range: range))
+    }
+
+    func insertHere() {
+        guard let edit, edit.media != nil else { return }
+        let t = edit.head.time
+        recordInto(Over(take: edit.take, range: .init(start: t, end: t), adding: true))
+    }
+
+    private func recordInto(_ new: Over) {
+        let take = new.take, range = new.range
         closeEditor()
-        over = Over(take: take, range: range)
+        over = new
         // The script goes to where that part was read, if it is still the same script.
         let json = take.movie.deletingPathExtension().appendingPathExtension("take.json")
         if let old = try? JSONDecoder().decode(Take.self, from: Data(contentsOf: json)), let lines = old.script?.lines,
@@ -763,6 +775,7 @@ extension AppModel {
         case "s": action = edit.split
         case "m": action = edit.silence
         case "n": action = recordOver
+        case "a": action = insertHere
         case "k": action = edit.star
         case "c": action = edit.toggleOriginal
         default: return false

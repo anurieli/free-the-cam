@@ -56,6 +56,22 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(t.pieces(in: 10, files: ["newer.mov"]).map(\.length), [10])
     }
 
+    func testInsert() {
+        var t = Timeline()
+        t.insert(.init(file: "new.mov", parts: [r(1, 4)]), at: 2)
+        let p = t.pieces(in: 10, files: ["new.mov"])
+        XCTAssertEqual(p.map(\.length), [2, 3, 8])
+        for (source, output) in [(0.0, 0.0), (2, 2), (2.5, 5.5), (10, 13)] { XCTAssertEqual(Timeline.output(source, p), output) }
+        for (output, source) in [(2.0, 2.0), (4.9, 2), (5, 2), (6, 3)] { XCTAssertEqual(Timeline.source(output, p), source) }
+        XCTAssertEqual(t.audible(p, in: 10), [r(0, 2), r(2, 5), r(5, 13)])
+        XCTAssertEqual(t.pieces(in: 10).map(\.length), [10])
+        t.moveEdge(of: t.cuts[0].id, start: true, to: 0, in: 10)
+        XCTAssertEqual(t.pieces(in: 10, files: ["new.mov"]).map(\.length), [3, 10])
+        XCTAssertEqual(Timeline.output(0, t.pieces(in: 10, files: ["new.mov"])), 0)
+        t.moveEdge(of: t.cuts[0].id, start: false, to: 99, in: 10)
+        XCTAssertEqual(t.pieces(in: 10, files: ["new.mov"]).map(\.length), [10, 3])
+    }
+
     func testFillParts() {
         var peaks = [Float](repeating: 0.5, count: 500)
         for i in 0..<100 { peaks[i] = 0.001 }
@@ -108,6 +124,25 @@ final class EditTests: XCTestCase {
         let head = await edit.head.time
         XCTAssert(head > 1 && head < 2, "\(head)")  // one second in, playing the new part
         await edit.close()
+
+        try await EditorModel.recordOver(one, r(5, 5), with: two.movie, marks: [], adding: true)
+        let added = try XCTUnwrap(Edit.load(for: one.movie).timeline)
+        XCTAssertEqual(added.cuts.count, 2)
+        let again = try ExportKind.mp4.session(media, added)
+        await again.export()
+        XCTAssertEqual(again.status, .completed, String(describing: again.error))
+        let longer = try await EditMedia.open(movie: again.outputURL!, wav: nil)
+        XCTAssertEqual(longer.length, media.length - 1 + fill.length + added.cuts[1].fill!.length, accuracy: 0.08)
+        let editor = await EditorModel(one)
+        try await Task.sleep(for: .seconds(3))
+        await editor.seek(4.9)
+        for _ in 0..<4 { await editor.step(1) }  // steps through the added part, not stuck at it
+        let now = await editor.head.time
+        XCTAssertEqual(now, 5, accuracy: 0.01)
+        for _ in 0..<6 { await editor.step(1) }
+        let later = await editor.head.time
+        XCTAssertGreaterThan(later, 6)
+        await editor.close()
     }
 
     func testEdgesStayInOrder() {

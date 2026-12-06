@@ -249,13 +249,15 @@ struct EditTimeline: View {
             c.stroke(Path(roundedRect: rect(clip.start, clip.end, top, both).insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3),
                      with: .color(.white.opacity(0.35)), lineWidth: 1)
         }
-        for cut in t.cuts where cut.on && cut.end > left && cut.start < right {
+        for cut in t.cuts where cut.on && cut.end >= left && cut.start < right {
             let r = rect(cut.start, cut.end, top, both)
             c.fill(Path(r), with: .color(.black.opacity(0.55)))
             let color = cut.fill == nil ? Color.red : .blue
             c.fill(Path(r), with: .color(color.opacity(0.4)))
             for edge in [r.minX, r.maxX - 3] { c.fill(Path(CGRect(x: edge, y: r.minY, width: 3, height: r.height)), with: .color(color)) }
-            if cut.fill != nil, r.width > 70 {
+            if cut.isInsert {
+                c.draw(Text(Image(systemName: "plus.circle.fill")).font(.system(size: 14)).foregroundColor(.blue), at: CGPoint(x: x(cut.start), y: 12))
+            } else if cut.fill != nil, r.width > 70 {
                 c.draw(Text("new take").font(.system(size: 12, weight: .semibold)).foregroundColor(.white), at: CGPoint(x: r.midX, y: top + Self.row / 2))
             }
         }
@@ -371,10 +373,10 @@ private struct CutsPanel: View {
     private func row(_ cut: Timeline.Cut) -> some View {
         HStack {
             Toggle("", isOn: Binding(get: { cut.on }, set: { edit.setCut(cut.id, on: $0) })).labelsHidden()
-                .help(cut.fill == nil ? "Off plays this part again." : "Off plays the original again.")
+                .help(cut.fill == nil ? "Off plays this part again." : cut.isInsert ? "Off leaves this part out." : "Off plays the original again.")
             VStack(alignment: .leading, spacing: 1) {
                 Text(cut.why).font(.system(size: 13, weight: .semibold))
-                Text("\(clockText(cut.start)), \(String(format: "%.1f s", cut.end - cut.start))")
+                Text("\(clockText(cut.start)), \(String(format: "%.1f s", cut.fill?.length ?? cut.end - cut.start))")
                     .font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
             }
             Spacer()
@@ -397,12 +399,12 @@ struct EditorBar: View {
     @ObservedObject var edit: EditorModel
 
     var body: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 12) {
             ControlButton("Record", "R", "record.circle", help: "Back to recording", tint: .red, filled: true) { model.closeEditor() }
-                .frame(maxWidth: 150)
+                .frame(maxWidth: 110)
             ControlButton(edit.playing ? "Pause" : "Play", "Space", edit.playing ? "pause.fill" : "play.fill", help: "Play, Pause",
                           tint: .green) { edit.togglePlay() }
-                .frame(maxWidth: 150)
+                .frame(maxWidth: 110)
             HStack(spacing: 8) {
                 ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                 ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
@@ -410,6 +412,7 @@ struct EditorBar: View {
                 ControlButton(isCut ? "Put back" : "Cut", "Delete", isCut ? "plus.rectangle" : "scissors", help: "Cut or Put back") { edit.deleteSelection() }
                     .disabled(edit.selection == nil)
                 ControlButton("Retake", "N", "record.circle", help: "Retake", tint: .red) { model.recordOver() }.disabled(!canRecordOver)
+                ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
                 ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
                 ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { edit.undo() }.disabled(!edit.canUndo)
@@ -420,7 +423,7 @@ struct EditorBar: View {
                 Label("Export", systemImage: "square.and.arrow.up").font(.system(size: 16, weight: .semibold))
             }
             .menuStyle(.borderlessButton)
-            .frame(width: 120, height: 64)
+            .frame(width: 100, height: 64)
             .background(Color.control, in: RoundedRectangle(cornerRadius: 10))
             .disabled(!edit.ready || model.exporting)
             .focusable(false)
