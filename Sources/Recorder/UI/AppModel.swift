@@ -1,0 +1,683 @@
+import AppKit
+import AVFoundation
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Mic level, about 20 times a second. Its own object so only the meter redraws.
+@MainActor
+final class MeterModel: ObservableObject {
+    @Published private(set) var peak: Float = -100
+    @Published private(set) var rms: Float = -100
+    @Published private(set) var clipping = false
+    private var clipUntil = Date.distantPast
+
+    func update(peak: Float, rms: Float) {
+        if peak >= -0.1 { clipUntil = Date().addingTimeInterval(2) }
+        self.peak = peak
+        self.rms = rms
+        let clip = Date() < clipUntil
+        if clip != clipping { clipping = clip }
+    }
+}
+
+/// Time, video stats and disk, up to 10 times a second.
+@MainActor
+final class ClockModel: ObservableObject {
+    @Published var time = 0.0
+    @Published var fps = 0.0
+    @Published var dropped = 0
+    @Published var width = 0
+    @Published var height = 0
+    @Published var fileSize: Int64 = 0
+    @Published var freeSpace: Int64?
+    /// The take so far, for the timeline strip. Stays up after stop.
+    @Published var take: Take?
+    /// The mark that can be adjusted right now.
+    @Published var selected: ClosedRange<Double>?
+}
+
+struct TakeRow: Identifiable {
+    let id: String
+    let movie: URL
+    let folder: URL
+    let duration: Double
+    let cuts: Int
+    let problem: String?
+    var status: FootageHandoff.Status = .waiting
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    static let shared = AppModel()
+
+    let engine: CaptureControlling = CaptureEngine()
+    let prompter = PrompterModel()
+    let voice: VoiceFollower
+    let meter = MeterModel()
+    let clock = ClockModel()
+    let scripts = ScriptLibrary()
+    let markSettings = MarkSettings()
+
+    @Published private(set) var state: EngineState = .idle
+    @Published private(set) var cameras: [DeviceInfo] = []
+    @Published private(set) var mics: [DeviceInfo] = []
+    @Published private(set) var cameraID: String?
+    @Published private(set) var micID: String?
+    @Published private(set) var formats: [FormatInfo] = []
+    @Published private(set) var format: FormatInfo?
+    @Published private(set) var prepared = false
+    @Published private(set) var cameraAllowed = true
+    @Published private(set) var micAllowed = true
+    @Published private(set) var muted = false
+    @Published private(set) var cutting = false
+    @Published private(set) var flash: String?
+    @Published private(set) var takes: [TakeRow] = []
+    @Published private(set) var lowDisk = false
+    @Published var problem: String?
+    @Published var editor: ScriptEditor?
+    @Published var showHelp = false
+    @Published var helpOnOpen = UserDefaults.standard.object(forKey: "helpOnOpen") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(helpOnOpen, forKey: "helpOnOpen") }
+    }
+    @Published var showTakes = UserDefaults.standard.object(forKey: "showTakes") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showTakes, forKey: "showTakes") }
+    }
+    @Published var codec = VideoCodecChoice(rawValue: UserDefaults.standard.string(forKey: "codec") ?? "") ?? .hevc {
+        didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
+    }
+
+    weak var window: NSWindow?
+
+    /// The take being recorded, from Record until its files are closed.
+    private struct Active {
+        let files: TakeFiles
+        let session: TakeSession
+        let writer: TakeFileWriter
+        var lastSave = Date()
+    }
+
+    private nonisolated static let warnBytes: Int64 = 10_000_000_000
+    private nonisolated static let stopBytes: Int64 = 2_000_000_000
+
+    private let handoff = FootageHandoff()
+    private var active: Active?
+    private var clockTimer: Timer?
+    private var diskTimer: Timer?
+    private var keyMonitor: Any?
+    private var flashCount = 0
+    private var selection: MarkRef?
+    private var selectedUntil = Date.distantPast
+    private var drag: (ref: MarkRef, part: MarkPart, grab: Double, start: Double)?
+    private var awake: NSObjectProtocol?
+    private var whenFinished: (() -> Void)?
+
+    private init() {
+        voice = VoiceFollower(prompter: prompter)
+        engine.delegate = self
+        engine.audioBufferTap = { [voice] in voice.append($0) }
+        prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
+        handoff.onStatus = { [weak self] id, status in self?.handoffChanged(id, status) }
+    }
+
+    /// Called once the window (and its preview layer) exists.
+    func begin() {
+        guard keyMonitor == nil else { return }
+        showHelp = helpOnOpen
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
+        }
+        diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
+        checkDisk()
+        engine.prepare { [weak self] camera, mic in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.cameraAllowed = camera
+                self.micAllowed = mic
+                self.prepared = true
+                self.refreshDevices()
+                self.voice.requestPermission()
+            }
+        }
+    }
+
+    private func repeating(_ seconds: Double, _ body: @escaping @MainActor () -> Void) -> Timer {
+        let timer = Timer(timeInterval: seconds, repeats: true) { _ in MainActor.assumeIsolated { body() } }
+        RunLoop.main.add(timer, forMode: .common)  // keeps going while a menu is open
+        return timer
+    }
+
+    // MARK: Devices
+
+    var isTaking: Bool { state == .recording || state == .paused }
+    var cameraName: String? { cameras.first { $0.id == cameraID }?.name }
+    var micName: String? { mics.first { $0.id == micID }?.name }
+
+    private func refreshDevices() {
+        cameras = engine.videoDevices
+        mics = engine.audioDevices
+        cameraID = engine.selectedVideoID
+        micID = engine.selectedAudioID
+        formats = engine.formats
+        format = engine.activeFormat
+    }
+
+    func selectCamera(_ id: String) { engine.selectVideo(id); refreshDevices() }
+    func selectMic(_ id: String) { engine.selectAudio(id); refreshDevices() }
+    func selectFormat(_ id: String?) { engine.selectFormat(id); refreshDevices() }
+
+    /// nil means Auto. Auto is the best format, which is always first.
+    var formatChoice: String? { format?.id == formats.first?.id ? nil : format?.id }
+
+    // MARK: Transport
+
+    func record() {
+        guard engine.state == .idle, active == nil, editor == nil else { return }
+        if let free = clock.freeSpace, free < Self.stopBytes {
+            problem = "The disk is almost full. Free some space before recording."
+            return
+        }
+        do {
+            let files = try engine.start(codec: codec)
+            let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
+            let session = TakeSession(
+                info: .init(
+                    startedAt: Date(), movieFile: files.movie.lastPathComponent, wavFile: files.wav.lastPathComponent,
+                    width: clock.width > 0 ? clock.width : format?.width ?? 0,
+                    height: clock.height > 0 ? clock.height : format?.height ?? 0,
+                    fps: format?.fps ?? 0, codec: codec.jsonName, droppedFrames: 0,
+                    camera: cameraName ?? "Camera", mic: micName ?? "Mic", sampleRate: 48000),
+                script: script, line: prompter.currentLine, muted: engine.isMuted)
+            active = Active(files: files, session: session, writer: TakeFileWriter(url: files.takeJSON))
+        } catch {
+            problem = error.localizedDescription
+            return
+        }
+        problem = nil
+        showHelp = false
+        clock.time = 0
+        clock.fileSize = 0
+        clock.dropped = 0
+        awake = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "Recording")
+        clockTimer = repeating(0.1) { [weak self] in self?.tick() }
+        marksChanged()
+    }
+
+    func stop() {
+        guard isTaking else { return }
+        engine.stop()
+    }
+
+    func togglePause() {
+        switch engine.state {
+        case .recording: engine.pause()
+        case .paused: engine.resume()
+        default: break
+        }
+    }
+
+    func toggleMute() {
+        engine.setMuted(!engine.isMuted)
+        muted = engine.isMuted
+        active?.session.setMuted(muted, at: engine.currentTime)
+        if isTaking { autosave() }
+    }
+
+    private func tick() {
+        guard let active, isTaking else { return }
+        let t = engine.currentTime
+        clock.time = t
+        clock.take = active.session.take(at: t)
+        showSelection()
+        if state == .recording, Date().timeIntervalSince(active.lastSave) >= 5 { autosave() }
+    }
+
+    private func autosave() {
+        guard let current = active else { return }
+        active?.lastSave = Date()
+        current.writer.saveSoon(current.session.take(at: engine.currentTime))
+    }
+
+    private func finished(_ result: TakeResult) {
+        guard let done = active, done.files == result.files else { return }
+        done.session.info = .init(
+            startedAt: result.startedAt, movieFile: result.files.movie.lastPathComponent,
+            wavFile: result.files.wav.lastPathComponent, width: result.width, height: result.height, fps: result.fps,
+            codec: result.codec.jsonName, droppedFrames: result.droppedFrames, camera: result.cameraName,
+            mic: result.micName, sampleRate: result.sampleRate)
+        let take = done.session.take(at: result.durationSeconds)
+        active = nil
+        drag = nil
+        selection = nil
+        clock.selected = nil
+        stopClock()
+        cutting = false
+        clock.take = take
+        clock.time = result.durationSeconds
+
+        var json: URL?
+        do { json = try done.writer.save(take) } catch {
+            problem = "Could not write the take file: \(error.localizedDescription)"
+        }
+        let id = result.files.baseName
+        takes.insert(
+            TakeRow(id: id, movie: result.files.movie, folder: result.files.folder, duration: result.durationSeconds,
+                    cuts: take.cutCount, problem: result.problem), at: 0)
+        if let why = result.problem {
+            problem = "The take ended early: \(why)"
+            showTakes = true
+        }
+        let fm = FileManager.default
+        if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
+            let wav = result.files.wav
+            handoff.enqueue(.init(id: id, movie: result.files.movie, wav: fm.fileExists(atPath: wav.path) ? wav : nil, take: json))
+        } else {
+            handoffChanged(id, .failed("No video was recorded."))
+        }
+        tellFinished()
+    }
+
+    private func stopClock() {
+        clockTimer?.invalidate()
+        clockTimer = nil
+        if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        awake = nil
+    }
+
+    private func handoffChanged(_ id: String, _ status: FootageHandoff.Status) {
+        guard let i = takes.firstIndex(where: { $0.id == id }) else { return }
+        takes[i].status = status
+        if case .failed = status { showTakes = true }
+    }
+
+    func reveal(_ row: TakeRow) {
+        if FileManager.default.fileExists(atPath: row.movie.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([row.movie])
+        } else {
+            NSWorkspace.shared.open(row.folder)
+        }
+    }
+
+    // MARK: Quitting
+
+    var mustFinish: Bool { active != nil || engine.state != .idle }
+
+    /// Stops and closes the take, then calls back. Gives up waiting after 10 s.
+    func finishThen(_ done: @escaping () -> Void) {
+        whenFinished = done
+        // A timer, not the main queue: it also fires in the loop AppKit runs while quitting.
+        let cap = Timer(timeInterval: 10, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tellFinished() }
+        }
+        RunLoop.main.add(cap, forMode: .common)
+        if let active { _ = try? active.writer.save(active.session.take(at: engine.currentTime)) }
+        engine.stop()  // does nothing if it is already finishing
+    }
+
+    private func tellFinished() {
+        let done = whenFinished
+        whenFinished = nil
+        done?()
+    }
+
+    func willQuit() { handoff.detachPending() }
+
+    // MARK: Marks
+
+    private func mark(_ body: (TakeSession, Double) -> String?) {
+        guard isTaking, let active else { return }
+        guard let message = body(active.session, engine.currentTime) else { return }
+        show(message)
+        marksChanged()
+    }
+
+    /// For marks that add something: it can be adjusted for the next few seconds.
+    private func addMark(_ body: (TakeSession, Double) -> String?) {
+        mark { session, t in
+            guard let message = body(session, t) else { return nil }
+            select(session.marks.isEmpty ? nil : .mark(session.marks.count - 1))
+            return message
+        }
+    }
+
+    private static let selectSeconds = 6.0
+
+    private func select(_ ref: MarkRef?) {
+        selection = ref
+        selectedUntil = Date().addingTimeInterval(Self.selectSeconds)
+        showSelection()
+    }
+
+    private func showSelection() {
+        if drag == nil, Date() > selectedUntil { selection = nil }
+        let now = engine.currentTime
+        let span = selection.flatMap { active?.session.span(of: $0, now: now) }
+        if span == nil { selection = nil }
+        if clock.selected != span { clock.selected = span }
+    }
+
+    /// Option and an arrow. False when no mark is selected.
+    private func nudge(_ seconds: Double, end: Bool) -> Bool {
+        guard isTaking, let session = active?.session, let ref = selection,
+              let span = session.span(of: ref, now: engine.currentTime) else { return false }
+        session.move(ref, end ? .end : .start, to: (end ? span.upperBound : span.lowerBound) + seconds, now: engine.currentTime)
+        select(ref)
+        marksChanged()
+        return true
+    }
+
+    /// Times are seconds on the timeline strip.
+    func dragMark(from grab: Double, to time: Double, tolerance: Double) {
+        guard isTaking, let session = active?.session else { drag = nil; return }
+        let now = engine.currentTime
+        if drag == nil {
+            guard let hit = session.hit(at: grab, tolerance: tolerance, selected: selection, now: now),
+                  let span = session.span(of: hit.ref, now: now) else { return }
+            let edge = hit.part == .end ? span.upperBound : span.lowerBound
+            drag = (hit.ref, hit.part, grab, edge)
+            select(hit.ref)
+        }
+        guard let drag, time != drag.grab else { return }
+        session.move(drag.ref, drag.part, to: drag.start + time - drag.grab, now: now)
+        clock.take = session.take(at: now)
+        showSelection()
+    }
+
+    func endDrag() {
+        guard let ref = drag?.ref else { return }
+        drag = nil
+        select(ref)
+        marksChanged()
+    }
+
+    private func marksChanged() {
+        guard let active else { return }
+        cutting = active.session.cutIn != nil
+        clock.take = active.session.take(at: engine.currentTime)
+        autosave()
+    }
+
+    func scrap() { addMark { s, t in s.scrap(at: t, rule: markSettings.scrap) ? "Cut last sentence" : nil } }
+    func markIn() {
+        mark { s, t in
+            s.markIn(at: max(0, t - markSettings.cutInBack))
+            select(.open)
+            return "Cut starts here"
+        }
+    }
+    func markOut() {
+        addMark { s, t in
+            let end = t - markSettings.cutOutBack
+            // A cut shorter than the trim keeps its full length.
+            return s.markOut(at: end > (s.cutIn ?? 0) ? end : t) ? "Cut marked" : nil
+        }
+    }
+    func keeper() { addMark { s, t in s.keeper(at: t); return "Starred" } }
+    /// In the script editor, Cmd+Z is the usual text undo.
+    private var typing: NSTextView? { editor == nil ? nil : NSApp.keyWindow?.firstResponder as? NSTextView }
+    func menuUndo() { if editor != nil { typing?.undoManager?.undo() } else { undo() } }
+    func menuRedo() { typing?.undoManager?.redo() }
+    func undo() { mark { s, _ in select(nil); return s.undo() ? "Removed last mark" : nil } }
+    func back() { prompter.back(markSettings.backLines) }
+
+    private func prompterMoved(_ from: Int, _ to: Int, _ how: PrompterMove) {
+        guard isTaking, let session = active?.session else { return }
+        let t = engine.currentTime
+        let retake = to < from && (how == .click || how == .back) && session.retake(from: from, to: to, at: t)
+        session.moved(to: to, at: t)
+        if retake {
+            show("Retake from line \(to + 1)")
+            select(.mark(session.marks.count - 1))
+            marksChanged()
+        }
+    }
+
+    private func show(_ message: String) {
+        flashCount += 1
+        let mine = flashCount
+        flash = message
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            MainActor.assumeIsolated {
+                if let self, self.flashCount == mine { self.flash = nil }
+            }
+        }
+    }
+
+    // MARK: Script
+
+    func openScript() {
+        guard state == .idle else { return show("Stop the take first") }
+        guard window?.attachedSheet == nil else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "md"), .plainText].compactMap { $0 }
+        panel.allowsMultipleSelection = false
+        // Where to start looking: set once with `defaults write local.recorder scriptFolder <path>`.
+        if let folder = UserDefaults.standard.string(forKey: "scriptFolder") {
+            let start = URL(fileURLWithPath: (folder as NSString).expandingTildeInPath)
+            if FileManager.default.fileExists(atPath: start.path) { panel.directoryURL = start }
+        } else if FileManager.default.fileExists(atPath: scripts.folder.path) {
+            panel.directoryURL = scripts.folder
+        }
+        let chosen: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            MainActor.assumeIsolated {
+                if response == .OK, let url = panel.url { self?.loadScript(url) }
+            }
+        }
+        if let window {
+            panel.beginSheetModal(for: window, completionHandler: chosen)
+        } else {
+            panel.begin(completionHandler: chosen)
+        }
+    }
+
+    private var canEdit: Bool {
+        guard state == .idle else { show("Stop the take first"); return false }
+        return editor == nil && window?.attachedSheet == nil
+    }
+
+    func newScript() {
+        guard canEdit else { return }
+        editor = ScriptEditor(file: nil)
+    }
+
+    func editScript() {
+        guard canEdit else { return }
+        guard let url = prompter.script?.url else { return show("Open a script first") }
+        do { editor = ScriptEditor(file: try ScriptFile(url)) } catch {
+            problem = "Could not open \(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    func openRecent(_ url: URL) {
+        guard canEdit else { return }
+        loadScript(url)
+    }
+
+    func saveScript(_ editor: ScriptEditor) {
+        // Text that is all formatting would leave nothing to read.
+        guard !PrompterScript(text: editor.text, title: "", url: nil).lines.isEmpty else {
+            editor.problem = "There is no text to read yet."
+            return
+        }
+        do {
+            let url: URL
+            if let file = editor.file, !editor.saveAsNew {
+                if editor.changed { try file.save(editor.text) }
+                url = file.url
+            } else {
+                url = try ScriptFile.create(title: editor.title, text: editor.text, in: scripts.folder)
+            }
+            self.editor = nil
+            loadScript(url, keepPlace: true)
+        } catch {
+            editor.problem = error.localizedDescription
+            editor.saveAsNew = editor.file != nil
+        }
+    }
+
+    private func loadScript(_ url: URL, keepPlace: Bool = false) {
+        do {
+            let script = try PrompterScript.load(url)
+            guard !script.lines.isEmpty else {
+                problem = "\(url.lastPathComponent) has no text to read."
+                return
+            }
+            // An edit of the script on screen keeps the reader's place.
+            let same = prompter.script.flatMap { $0.url?.path == url.path ? $0 : nil }
+            prompter.load(script, line: keepPlace ? same.map {
+                ScriptFile.place(of: prompter.currentLine, from: $0.lines, to: script.lines)
+            } ?? 0 : 0)
+            scripts.used(url)
+            if prompter.layout == .hidden { prompter.layout = .side }
+        } catch {
+            problem = "Could not open \(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    func closeScript() {
+        guard state == .idle else { return show("Stop the take first") }
+        prompter.clear()
+    }
+
+    func nextLayout() { prompter.layout = prompter.layout.next }
+
+    // MARK: Disk
+
+    private func checkDisk() {
+        let movie = active?.files.movie
+        Task { [weak self] in
+            let (free, size) = await Task.detached(priority: .utility) {
+                (Self.freeSpace(), movie.map(Self.fileSize))
+            }.value
+            self?.diskMeasured(free: free, size: size, of: movie)
+        }
+    }
+
+    private func diskMeasured(free: Int64?, size: Int64?, of movie: URL?) {
+        clock.freeSpace = free
+        if let size, movie == active?.files.movie { clock.fileSize = size }
+        let low = free.map { $0 < Self.warnBytes } ?? false
+        if low != lowDisk { lowDisk = low }
+        if let free, free < Self.stopBytes, isTaking {
+            stop()
+            problem = "Stopped: the disk is almost full. The take is safe."
+        }
+    }
+
+    private nonisolated static func fileSize(_ url: URL) -> Int64 {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    /// On the disk that holds ~/Recordings. nil when it cannot be measured.
+    private nonisolated static func freeSpace() -> Int64? {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let recordings = home.appendingPathComponent("Recordings")
+        // A fresh URL each time: URLs cache these values.
+        let url = URL(fileURLWithPath: FileManager.default.fileExists(atPath: recordings.path) ? recordings.path : home.path)
+            .resolvingSymlinksInPath()
+        guard let v = try? url.resourceValues(
+            forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else { return nil }
+        // The first is 0 on disks that are not APFS.
+        if let important = v.volumeAvailableCapacityForImportantUsage, important > 0 { return important }
+        return v.volumeAvailableCapacity.map(Int64.init)
+    }
+
+    // MARK: Hotkeys
+
+    /// True when the key was ours.
+    private func handleKey(_ event: NSEvent) -> Bool {
+        guard let window, event.window === window, window.attachedSheet == nil, NSApp.modalWindow == nil,
+              !(window.firstResponder is NSText) else { return false }
+        if event.keyCode == 53, showHelp {
+            showHelp = false
+            return true
+        }
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option])
+        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        if modifiers == .command, key == ".", isTaking {
+            if !event.isARepeat { stop() }
+            return true
+        }
+        if modifiers == .option, event.keyCode == 123 || event.keyCode == 124 {
+            return nudge(event.keyCode == 123 ? -0.25 : 0.25, end: event.modifierFlags.contains(.shift))
+        }
+        guard modifiers.isEmpty else { return false }
+
+        switch event.keyCode {
+        case 125: prompter.next(); return true
+        case 126: prompter.previous(); return true
+        default: break
+        }
+        let action: () -> Void
+        switch key {
+        case "+", "=": prompter.bigger(); return true
+        case "-", "_": prompter.smaller(); return true
+        case "r": action = record
+        case " ": action = togglePause
+        case "m": action = toggleMute
+        case "x": action = scrap
+        case "i": action = markIn
+        case "o": action = markOut
+        case "b": action = back
+        case "k": action = keeper
+        case "t": action = nextLayout
+        case "v": action = voice.toggle
+        default: return false
+        }
+        if !event.isARepeat { action() }
+        return true
+    }
+}
+
+// The engine calls all of these on the main thread.
+extension AppModel: CaptureEngineDelegate {
+    nonisolated func engine(didUpdateAudioLevel peakDB: Float, rmsDB: Float) {
+        MainActor.assumeIsolated {
+            meter.update(peak: peakDB, rms: rmsDB)
+            if state == .recording { active?.session.addLevel(rmsDB, at: engine.currentTime) }
+        }
+    }
+
+    nonisolated func engine(didUpdateVideoStats fps: Double, dropped: Int, width: Int, height: Int) {
+        MainActor.assumeIsolated {
+            clock.fps = fps
+            clock.width = width
+            clock.height = height
+            guard let session = active?.session else { return }
+            clock.dropped = dropped
+            session.info.droppedFrames = dropped
+            if width > 0 {
+                session.info.width = width
+                session.info.height = height
+            }
+        }
+    }
+
+    nonisolated func engine(didChangeState new: EngineState) {
+        MainActor.assumeIsolated {
+            state = new
+            switch new {
+            case .recording:
+                active?.session.resume(at: engine.currentTime)
+            case .paused:
+                active?.session.pause(at: engine.currentTime)
+                autosave()
+            case .finishing, .idle:
+                break
+            }
+        }
+    }
+
+    nonisolated func engineDevicesChanged() {
+        MainActor.assumeIsolated { refreshDevices() }
+    }
+
+    nonisolated func engine(didFinishTake result: TakeResult) {
+        MainActor.assumeIsolated { finished(result) }
+    }
+
+    nonisolated func engine(didFail error: Error) {
+        MainActor.assumeIsolated { problem = error.localizedDescription }
+    }
+}

@@ -1,0 +1,310 @@
+import XCTest
+@testable import Recorder
+
+final class TakeSessionTests: XCTestCase {
+    private func session(script: Bool = false, line: Int = 0, muted: Bool = false) -> TakeSession {
+        TakeSession(
+            info: .init(
+                startedAt: Date(timeIntervalSince1970: 1_796_000_000), movieFile: "REC_1.mov", wavFile: "REC_1.WAV",
+                width: 3840, height: 2160, fps: 30, codec: "hevc", droppedFrames: 0,
+                camera: "OsmoPocket3", mic: "DJI Mic 2", sampleRate: 48000),
+            script: script ? .init(path: "/tmp/s.md", title: "S", lines: (0..<20).map { "line \($0)" }) : nil,
+            line: line, muted: muted)
+    }
+
+    /// Levels every 50 ms. Quiet inside `quiet`, speech elsewhere.
+    private func feed(_ s: TakeSession, to end: Double, quiet: [ClosedRange<Double>]) {
+        for i in 0..<Int(end * 20) {
+            let t = Double(i) / 20
+            s.addLevel(quiet.contains { $0.contains(t) } ? -60 : -20, at: t)
+        }
+    }
+
+    private func cutStart(_ s: TakeSession) -> Double? {
+        if case let .cut(start, _, _, _)? = s.marks.last { return start }
+        return nil
+    }
+
+    func testSegmentsAcrossPause() {
+        let s = session()
+        s.pause(at: 10); s.pause(at: 10)
+        s.resume(at: 10); s.resume(at: 10)
+        let t = s.take(at: 25)
+        XCTAssertEqual(t.segments.map(\.start), [0, 10])
+        XCTAssertEqual(t.segments.map(\.end), [10, 25])
+        XCTAssertNil(t.segments[0].firstLine)
+        s.pause(at: 25)
+        XCTAssertEqual(s.take(at: 25).segments.count, 2)
+    }
+
+    func testMutes() {
+        let s = session(muted: true)
+        s.setMuted(false, at: 3)
+        s.setMuted(true, at: 5); s.setMuted(false, at: 5)
+        s.setMuted(true, at: 8)
+        XCTAssertEqual(s.take(at: 9).mutes, [.init(start: 0, end: 3), .init(start: 8, end: 9)])
+    }
+
+    func testScrapStartsAtEndOfGap() {
+        let s = session()
+        feed(s, to: 30, quiet: [10...11, 20...20.8])
+        XCTAssertTrue(s.scrap(at: 30))
+        XCTAssertEqual(cutStart(s)!, 20.8, accuracy: 0.06)
+    }
+
+    func testScrapIgnoresOngoingGapAndKeyClick() {
+        let s = session()
+        feed(s, to: 30, quiet: [10...11, 28...29.9])  // the last sample is the click of the key
+        s.scrap(at: 30)
+        XCTAssertEqual(cutStart(s)!, 11, accuracy: 0.06)
+        let s2 = session()
+        feed(s2, to: 30, quiet: [10...11, 28...30])
+        s2.scrap(at: 30)
+        XCTAssertEqual(cutStart(s2)!, 11, accuracy: 0.06)
+    }
+
+    func testScrapIgnoresShortGap() {
+        let s = session()
+        feed(s, to: 30, quiet: [10...11, 20...20.3])
+        s.scrap(at: 30)
+        XCTAssertEqual(cutStart(s)!, 11, accuracy: 0.06)
+    }
+
+    func testScrapFallsBackTenSeconds() {
+        let s = session()
+        feed(s, to: 60, quiet: [10...11])  // too long ago
+        s.scrap(at: 60)
+        XCTAssertEqual(cutStart(s)!, 50, accuracy: 0.001)
+        let early = session()
+        feed(early, to: 4, quiet: [])
+        early.scrap(at: 4)
+        XCTAssertEqual(cutStart(early), 0)
+        XCTAssertFalse(session().scrap(at: 0))
+    }
+
+    func testManualCut() {
+        let s = session()
+        XCTAssertFalse(s.markOut(at: 3))
+        XCTAssertTrue(s.marks.isEmpty)
+        s.markIn(at: 4)
+        XCTAssertTrue(s.markOut(at: 6))
+        s.markIn(at: 8)
+        XCTAssertEqual(s.take(at: 10).marks, [
+            .cut(start: 4, end: 6, reason: .manual, lines: nil), .cut(start: 8, end: 10, reason: .manual, lines: nil),
+        ])
+    }
+
+    func testScrapRule() {
+        let s = session()
+        feed(s, to: 100, quiet: [10...11, 95...95.3])
+        s.scrap(at: 100, rule: .init(window: 30, fallback: 4, gap: 0.5))
+        XCTAssertEqual(cutStart(s)!, 96, accuracy: 0.001)
+        s.scrap(at: 100, rule: .init(window: 30, fallback: 4, gap: 0.2))
+        XCTAssertEqual(cutStart(s)!, 95.3, accuracy: 0.06)
+        s.scrap(at: 100, rule: .init(window: 120, fallback: 4, gap: 0.5))
+        XCTAssertEqual(cutStart(s)!, 11, accuracy: 0.06)
+    }
+
+    func testMovingMarks() {
+        let s = session()
+        s.markIn(at: 4); s.markOut(at: 6)
+        s.keeper(at: 8)
+        let cut = MarkRef.mark(0)
+        s.move(cut, .start, to: 3.75, now: 10)
+        s.move(cut, .end, to: 99, now: 10)
+        XCTAssertEqual(s.span(of: cut, now: 10), 3.75...10)
+        s.move(cut, .start, to: 99, now: 10)  // never past its own end
+        XCTAssertEqual(s.span(of: cut, now: 10)!.lowerBound, 9.9, accuracy: 0.001)
+        s.move(cut, .start, to: 8, now: 10)
+        s.move(cut, .whole, to: -5, now: 10)  // keeps its length
+        XCTAssertEqual(s.span(of: cut, now: 10), 0...2)
+        s.move(.mark(1), .end, to: 9, now: 10)
+        XCTAssertEqual(s.marks[1], .keeper(at: 9))
+        s.markIn(at: 9)
+        s.move(.open, .end, to: 1, now: 10)
+        XCTAssertEqual(s.cutIn, 9)
+        s.move(.open, .start, to: 8.75, now: 10)
+        XCTAssertEqual(s.cutIn, 8.75)
+        s.move(.mark(7), .start, to: 1, now: 10)  // gone: ignored
+    }
+
+    func testHittingMarks() {
+        let s = session()
+        s.markIn(at: 10); s.markOut(at: 20)
+        s.markIn(at: 12); s.markOut(at: 18)
+        func hit(_ t: Double, _ selected: MarkRef? = nil) -> String {
+            s.hit(at: t, tolerance: 0.5, selected: selected, now: 30).map { "\($0.ref) \($0.part)" } ?? "none"
+        }
+        XCTAssertEqual(hit(9.6), "mark(0) start")
+        XCTAssertEqual(hit(20.4), "mark(0) end")
+        XCTAssertEqual(hit(15), "mark(1) whole")  // the newest
+        XCTAssertEqual(hit(15, .mark(0)), "mark(0) whole")
+        XCTAssertEqual(hit(25), "none")
+    }
+
+    func testUndo() {
+        let s = session()
+        s.keeper(at: 1)
+        s.markIn(at: 2)
+        s.keeper(at: 3)
+        XCTAssertTrue(s.undo()); XCTAssertEqual(s.marks, [.keeper(at: 1)]); XCTAssertNotNil(s.cutIn)
+        XCTAssertTrue(s.undo()); XCTAssertNil(s.cutIn)
+        XCTAssertTrue(s.undo()); XCTAssertTrue(s.marks.isEmpty)
+        XCTAssertFalse(s.undo())
+    }
+
+    func testRetakeCutsFromFirstTimeSaid() {
+        let s = session(script: true)
+        s.moved(to: 1, at: 5); s.moved(to: 2, at: 9)
+        XCTAssertTrue(s.retake(from: 2, to: 1, at: 12)); s.moved(to: 1, at: 12)
+        XCTAssertTrue(s.retake(from: 1, to: 0, at: 20)); s.moved(to: 0, at: 20)
+        s.moved(to: 1, at: 22); s.moved(to: 2, at: 24)
+        XCTAssertTrue(s.retake(from: 2, to: 1, at: 30))
+        XCTAssertEqual(s.marks, [
+            .cut(start: 5, end: 12, reason: .retake, lines: [1, 2]),
+            .cut(start: 0, end: 20, reason: .retake, lines: [0, 1]),
+            .cut(start: 5, end: 30, reason: .retake, lines: [1, 2]),
+        ])
+    }
+
+    func testRetakeOfUnsaidLineDoesNothing() {
+        let s = session(script: true)
+        s.moved(to: 10, at: 5)
+        XCTAssertFalse(s.retake(from: 10, to: 7, at: 9))
+        XCTAssertTrue(s.marks.isEmpty)
+    }
+
+    func testLinesAcrossPause() {
+        let s = session(script: true, line: 3)
+        s.moved(to: 4, at: 5)
+        s.pause(at: 8)
+        s.moved(to: 5, at: 8); s.moved(to: 6, at: 8)
+        s.resume(at: 8)
+        s.moved(to: 7, at: 11)
+        let t = s.take(at: 12)
+        XCTAssertEqual(t.lineTimes, [.init(line: 3, at: 0), .init(line: 4, at: 5), .init(line: 6, at: 8), .init(line: 7, at: 11)])
+        XCTAssertEqual(t.segments.map(\.firstLine), [3, 6])
+        XCTAssertEqual(t.segments.map(\.lastLine), [4, 7])
+    }
+
+    func testFinalTakeStaysInsideTheFile() {
+        let s = session()
+        s.keeper(at: 10.2)
+        s.markIn(at: 9); s.markOut(at: 10.2)
+        s.markIn(at: 10.1); s.markOut(at: 10.2)
+        XCTAssertEqual(s.take(at: 10).marks, [.keeper(at: 10), .cut(start: 9, end: 10, reason: .manual, lines: nil)])
+    }
+
+    func testJSONShape() throws {
+        let s = session()
+        s.keeper(at: 2)
+        s.scrap(at: 5)
+        let take = s.take(at: 12.34567)
+        let data = try take.jsonData()
+        let o = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(Set(o.keys), ["schema", "id", "started_at", "duration_s", "video", "audio", "camera", "script",
+                                     "segments", "mutes", "marks", "line_times"])
+        XCTAssertEqual(o["schema"] as? String, "recorder.take/1")
+        XCTAssertTrue(o["id"] is NSNull)
+        XCTAssertTrue(o["script"] is NSNull)
+        XCTAssertEqual(o["duration_s"] as? Double, 12.346)
+        XCTAssertEqual(Set((o["video"] as! [String: Any]).keys), ["file", "width", "height", "fps", "codec", "dropped_frames"])
+        XCTAssertEqual(Set((o["audio"] as! [String: Any]).keys), ["file", "device", "sample_rate"])
+        let seg = try XCTUnwrap((o["segments"] as? [[String: Any]])?.first)
+        XCTAssertTrue(seg["first_line"] is NSNull && seg["last_line"] is NSNull)
+        let marks = try XCTUnwrap(o["marks"] as? [[String: Any]])
+        XCTAssertEqual(Set(marks[0].keys), ["type", "at"])
+        XCTAssertEqual(Set(marks[1].keys), ["type", "start", "end", "reason"])
+        let stamp = try XCTUnwrap(o["started_at"] as? String)
+        XCTAssertNotNil(stamp.range(of: #"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d([+-]\d\d:\d\d|Z)$"#, options: .regularExpression))
+        XCTAssertEqual(try JSONDecoder().decode(Take.self, from: data), take)
+    }
+}
+
+final class TakeFilesTests: XCTestCase {
+    private var dir: URL!
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+    override func tearDown() { try? FileManager.default.removeItem(at: dir) }
+
+    private func take() -> Take {
+        TakeSession(
+            info: .init(startedAt: Date(), movieFile: "a.mov", wavFile: "a.WAV", width: 1, height: 1, fps: 30, codec: "hevc",
+                        droppedFrames: 0, camera: "c", mic: "m", sampleRate: 48000), script: nil).take(at: 1)
+    }
+
+    func testWriterNeverOverwritesAnotherTake() throws {
+        let url = dir.appendingPathComponent("REC_1.take.json")
+        try Data("other".utf8).write(to: url)
+        let w = TakeFileWriter(url: url)
+        let got = try w.save(take())
+        XCTAssertEqual(got.lastPathComponent, "REC_1-2.take.json")
+        XCTAssertEqual(try w.save(take()), got)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "other")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 2)
+    }
+
+    private func fakeTool(_ body: String) throws -> URL {
+        let url = dir.appendingPathComponent("footage")
+        try "#!/bin/sh\n\(body)\n".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return url
+    }
+
+    @MainActor func testHandoffRunsOneAtATimeAndKeepsErrors() throws {
+        // Lots of output (a pipe would fill up), and fails for "bad".
+        let tool = try fakeTool("""
+            mkdir '\(dir.path)/busy' || exit 9
+            yes noise | head -c 300000
+            sleep 0.2
+            rmdir '\(dir.path)/busy'
+            case "$2" in *bad*) echo "drive is full" >&2; exit 3;; esac
+            echo "$@" >> '\(dir.path)/calls'
+            """)
+        let h = FootageHandoff(tool: tool, logFolder: dir.appendingPathComponent("logs"))
+        var last: [String: FootageHandoff.Status] = [:]
+        let done = expectation(description: "done")
+        done.expectedFulfillmentCount = 3
+        h.onStatus = { id, s in
+            last[id] = s
+            switch s { case .saved, .failed: done.fulfill(); default: break }
+        }
+        let f = { (n: String) in URL(fileURLWithPath: "/x/\(n)") }
+        h.enqueue(.init(id: "a", movie: f("a.mov"), wav: f("a.WAV"), take: f("a.take.json")))
+        h.enqueue(.init(id: "bad", movie: f("bad.mov"), wav: nil, take: nil))
+        h.enqueue(.init(id: "c", movie: f("c.mov"), wav: f("c.WAV"), take: nil))
+        wait(for: [done], timeout: 10)
+        XCTAssertEqual(last["a"], .saved)
+        XCTAssertEqual(last["c"], .saved)
+        guard case let .failed(text)? = last["bad"] else { return XCTFail() }
+        XCTAssertTrue(text.hasSuffix("drive is full"), text)
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("calls"), encoding: .utf8),
+                       "ingest /x/a.mov --wav /x/a.WAV --take /x/a.take.json\ningest /x/c.mov --wav /x/c.WAV\n")
+    }
+
+    @MainActor func testWithoutFootageTheTakeStaysLocal() {
+        let h = FootageHandoff(tool: nil, logFolder: dir)
+        var status: FootageHandoff.Status?
+        h.onStatus = { status = $1 }
+        h.enqueue(.init(id: "a", movie: dir, wav: nil, take: nil))
+        XCTAssertEqual(status, .local)
+    }
+
+    @MainActor func testQueuedJobsRunAfterQuit() throws {
+        let tool = try fakeTool("sleep 0.5; echo \"$2\" >> '\(dir.path)/calls'")
+        let h = FootageHandoff(tool: tool, logFolder: dir.appendingPathComponent("lo'gs"))
+        for n in ["one", "it's two", "three"] {
+            h.enqueue(.init(id: n, movie: URL(fileURLWithPath: "/\(n)"), wav: nil, take: nil))
+        }
+        h.detachPending()
+        let end = Date().addingTimeInterval(8)
+        var text = ""
+        while Date() < end, text.split(separator: "\n").count < 3 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            text = (try? String(contentsOf: dir.appendingPathComponent("calls"), encoding: .utf8)) ?? ""
+        }
+        XCTAssertEqual(text, "/one\n/it's two\n/three\n")
+    }
+}

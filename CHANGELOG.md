@@ -1,0 +1,13 @@
+# Changelog
+
+## 2026-12-06
+
+- Recorder v1: native-size camera recording with a separate WAV, pause, mute, teleprompter, voice follow, cut marks, and automatic hand-off to Footage.
+- Auto picture size prefers landscape when a camera offers the same size both ways up.
+- Added `docs/CAPABILITIES.md`.
+- How to card, shown when the app opens and from the question mark at the top left. Tooltips on every control.
+- Write and edit scripts in the app, with a recent list.
+- Right-click Scrap, Cut in, Cut out or Back line for settings.
+- Marks can be moved during a take, by key or by dragging them on the timeline.
+- Voice is now Follow Voice, a switch above the script.
+- Works without Footage: takes stay on the Mac and the list says so.
