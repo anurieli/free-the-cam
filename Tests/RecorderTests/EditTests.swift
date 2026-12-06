@@ -19,7 +19,7 @@ final class EditTests: XCTestCase {
     }
 
     func testTimesMapBothWays() {
-        let kept = [r(0, 2), r(5, 10)]
+        let kept = [r(0, 2), r(5, 10)].map { Timeline.Piece($0) }
         for (source, output) in [(0.0, 0.0), (1, 1), (5, 2), (7, 4), (3, 2)] {
             XCTAssertEqual(Timeline.output(source, kept), output)
         }
@@ -33,10 +33,81 @@ final class EditTests: XCTestCase {
         var t = Timeline()
         _ = t.addCut(2, 5, why: "", in: 10)
         t.toggleQuiet(r(6, 7), in: 10)
-        let kept = t.kept(in: 10)
-        XCTAssertEqual(t.audible(kept: kept, in: 10), [r(0, 2), r(2, 3), r(4, 7)])
+        XCTAssertEqual(t.audible(t.pieces(in: 10), in: 10), [r(0, 2), r(2, 3), r(4, 7)])
         t.toggleQuiet(r(6, 7), in: 10)
         XCTAssertEqual(t.quiet, [])
+    }
+
+    func testRecordOver() {
+        var t = Timeline()
+        t.recordOver(r(2, 4), with: .init(file: "new.mov", parts: [r(1, 2), r(3, 6)]), in: 10)
+        XCTAssertEqual(t.pieces(in: 10).map(\.length), [2, 6])  // no file, just a cut
+        let p = t.pieces(in: 10, files: ["new.mov"])
+        XCTAssertEqual(p.map(\.length), [2, 4, 6])
+        for (source, output) in [(1.0, 1.0), (2, 2), (3, 4), (4, 6), (10, 12)] {
+            XCTAssertEqual(Timeline.output(source, p), output)
+            XCTAssertEqual(Timeline.source(output, p), source)
+        }
+        t.toggleQuiet(r(1, 5), in: 10)  // silences the original, not the new part
+        XCTAssertEqual(t.audible(p, in: 10), [r(0, 1), r(2, 3), r(3, 6), r(7, 12)])
+        t.recordOver(r(2, 4), with: .init(file: "newer.mov", parts: [r(0, 1)]), in: 10)
+        XCTAssertEqual(t.cuts.map { $0.fill?.file }, ["newer.mov"])
+        t.cuts[0].on = false
+        XCTAssertEqual(t.pieces(in: 10, files: ["newer.mov"]).map(\.length), [10])
+    }
+
+    func testFillParts() {
+        var peaks = [Float](repeating: 0.5, count: 500)
+        for i in 0..<100 { peaks[i] = 0.001 }
+        for i in 400..<500 { peaks[i] = 0.001 }
+        let parts = Timeline.fillParts(marks: [.cut(start: 2, end: 3, reason: .scrap, lines: nil)], peaks: peaks, rate: 100, length: 5.1)
+        XCTAssertEqual(parts.count, 2)
+        XCTAssertEqual(parts[0].start, 0.85, accuracy: 0.001)
+        XCTAssertEqual(parts[0].end, 2, accuracy: 0.001)
+        XCTAssertEqual(parts[1].start, 3, accuracy: 0.001)
+        XCTAssertEqual(parts[1].end, 4.15, accuracy: 0.001)
+    }
+
+    /// Records a copy of the take over itself, then exports.
+    func testRecordOverExports() async throws {
+        guard let path = ProcessInfo.processInfo.environment["RECORDER_TAKE"] else { throw XCTSkip("no RECORDER_TAKE") }
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let found = await TakeLibrary.scan(URL(fileURLWithPath: path)).0
+        let source = try XCTUnwrap(found.first)
+        for (folder, name) in [("2026-12-06", "REC_1"), ("Course", "REC_2")] {  // found in another project too
+            let to = root.appendingPathComponent(folder)
+            try fm.createDirectory(at: to, withIntermediateDirectories: true)
+            try fm.copyItem(at: source.movie, to: to.appendingPathComponent(name + ".mov"))
+            try fm.copyItem(at: XCTUnwrap(source.wav), to: to.appendingPathComponent(name + ".WAV"))
+        }
+        let takes = await TakeLibrary.scan(root).0
+        let one = try XCTUnwrap(takes.first { $0.name == "REC_1" }), two = try XCTUnwrap(takes.first { $0.name == "REC_2" })
+        try await EditorModel.recordOver(one, r(1, 2), with: two.movie, marks: [.cut(start: 3, end: 4, reason: .scrap, lines: nil)])
+        let t = try XCTUnwrap(Edit.load(for: one.movie).timeline)
+        let fill = try XCTUnwrap(t.cuts.first?.fill)
+        var media = try await EditMedia.open(movie: one.movie, wav: one.wav)
+        XCTAssertEqual(EditMedia.find(fill.file, near: one.movie)?.path, two.movie.path)
+        media.fills[fill.file] = try await EditMedia.open(movie: two.movie, wav: two.wav)
+        let session = try ExportKind.mp4.session(media, t)
+        await session.export()
+        XCTAssertEqual(session.status, .completed, String(describing: session.error))
+        let out = try await EditMedia.open(movie: session.outputURL!, wav: nil)
+        XCTAssertEqual(out.length, media.length - 1 + fill.length, accuracy: 0.06)
+        XCTAssertGreaterThan(fill.length, 3)
+
+        let edit = await EditorModel(one)
+        try await Task.sleep(for: .seconds(3))
+        let (problem, edited) = await (edit.problem, edit.editedLength)
+        XCTAssertNil(problem)
+        XCTAssertEqual(edited, media.length - 1 + fill.length, accuracy: 0.01)
+        await edit.seek(0.8)
+        await edit.togglePlay()
+        try await Task.sleep(for: .seconds(1.2))
+        let head = await edit.head.time
+        XCTAssert(head > 1 && head < 2, "\(head)")  // one second in, playing the new part
+        await edit.close()
     }
 
     func testEdgesStayInOrder() {

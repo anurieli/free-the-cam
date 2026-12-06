@@ -36,6 +36,7 @@ Click a saved take to edit it:
 | `I`, `O` | Cut from here to there |
 | `S`, `Delete` | Split, then cut the part you clicked |
 | `M` | Silence the voice and keep the picture |
+| `N` | Retake the part you clicked |
 | `C` | Show the original |
 | `R` | Back to recording |
 

@@ -11,8 +11,28 @@ struct EditMedia {
     fileprivate let videoRange: CMTimeRange
     fileprivate let voiceRange: CMTimeRange
     fileprivate let transform: CGAffineTransform
+    fileprivate let size: CGSize
     // Tracks do not keep their assets alive.
     private let assets: [AVAsset]
+    /// The takes recorded over parts of this one, by movie file name.
+    var fills: [String: EditMedia] = [:]
+
+    func pieces(_ t: Timeline) -> [Timeline.Piece] { t.pieces(in: length, files: Set(fills.keys)) }
+
+    /// A part can only be recorded over at the same picture size.
+    func matches(_ other: EditMedia) -> Bool { hasPicture == other.hasPicture && size == other.size && transform == other.transform }
+
+    /// Finds a take by file name: beside this one, or in another project if it was moved.
+    static func find(_ file: String, near movie: URL) -> URL? {
+        let fm = FileManager.default, folder = movie.deletingLastPathComponent()
+        let others = (try? fm.contentsOfDirectory(at: folder.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
+        return ([folder] + others).map { $0.appendingPathComponent(file) }.first { fm.fileExists(atPath: $0.path) }
+    }
+
+    static func wav(of movie: URL) -> URL? {
+        let url = movie.deletingPathExtension().appendingPathExtension("WAV")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
 
     var hasPicture: Bool { video != nil }
     var hasVoice: Bool { voice != nil }
@@ -33,24 +53,30 @@ struct EditMedia {
         return EditMedia(
             movie: movie, voiceURL: sound?.0 ?? movie, length: length, video: video, voice: sound?.2,
             videoRange: videoRange, voiceRange: voiceRange, transform: try await video?.load(.preferredTransform) ?? .identity,
+            size: try await video?.load(.naturalSize) ?? .zero,
             assets: [asset] + (sound.map { [$0.1] } ?? []))
     }
 
-    /// The edited take, ready to play or export. `kept` says which parts of the recording are in it.
-    func build(_ t: Timeline, kept: [Timeline.Range], picture: Bool, voice wantsVoice: Bool) throws -> (AVMutableComposition, AVAudioMix?) {
+    /// The edited take, ready to play or export. `pieces` says what is in it.
+    func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool) throws -> (AVMutableComposition, AVAudioMix?) {
         let out = AVMutableComposition()
         let videoOut = picture && video != nil ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         let voiceOut = wantsVoice && voice != nil ? out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         videoOut?.preferredTransform = transform
-        for r in kept {
-            // Placed by running total, so picture and voice cannot drift apart.
-            let at = Self.time(Timeline.output(r.start, kept))
-            let range = CMTimeRange(start: Self.time(r.start), end: Self.time(r.end))
-            for (track, source, has) in [(videoOut, video, videoRange), (voiceOut, voice, voiceRange)] {
-                guard let track, let source else { continue }
-                let part = range.intersection(has)
-                guard part.isValid, !part.isEmpty else { continue }
-                try track.insertTimeRange(part, of: source, at: at + (part.start - range.start))
+        // Placed by running total, so picture and voice cannot drift apart.
+        var total = 0.0
+        for piece in pieces {
+            let from = piece.fill.flatMap { fills[$0.file] } ?? self
+            for r in piece.fill?.parts ?? [piece.span] {
+                let at = Self.time(total)
+                let range = CMTimeRange(start: Self.time(r.start), end: Self.time(r.end))
+                for (track, source, has) in [(videoOut, from.video, from.videoRange), (voiceOut, from.voice, from.voiceRange)] {
+                    guard let track, let source else { continue }
+                    let part = range.intersection(has)
+                    guard part.isValid, !part.isEmpty else { continue }
+                    try track.insertTimeRange(part, of: source, at: at + (part.start - range.start))
+                }
+                total += r.length
             }
         }
         guard let voiceOut else { return (out, nil) }
@@ -58,7 +84,7 @@ struct EditMedia {
         let volume = Float(t.volume)
         let fade = Self.time(0.008)
         let input = AVMutableAudioMixInputParameters(track: voiceOut)
-        let heard = t.audible(kept: kept, in: length).filter { $0.length > 0.03 }
+        let heard = t.audible(pieces, in: length).filter { $0.length > 0.03 }
         if heard.first.map({ $0.start > 0 }) ?? true { input.setVolume(0, at: .zero) }
         for r in heard {  // short fades, so a cut does not click
             let start = Self.time(r.start), end = Self.time(r.end)
@@ -153,9 +179,9 @@ enum ExportKind: CaseIterable {
     }
 
     func session(_ media: EditMedia, _ t: Timeline) throws -> AVAssetExportSession {
-        let kept = t.kept(in: media.length)
-        let (asset, mix) = try media.build(t, kept: kept, picture: self != .voice && t.pictureOn, voice: self == .voice || t.voiceOn)
-        guard !kept.isEmpty, !asset.tracks.isEmpty, let session = AVAssetExportSession(asset: asset, presetName: preset) else {
+        let pieces = media.pieces(t)
+        let (asset, mix) = try media.build(t, pieces: pieces, picture: self != .voice && t.pictureOn, voice: self == .voice || t.voiceOn)
+        guard !pieces.isEmpty, !asset.tracks.isEmpty, let session = AVAssetExportSession(asset: asset, presetName: preset) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "There is nothing left to export."])
         }
         session.audioMix = mix

@@ -31,6 +31,32 @@ struct Timeline: Codable, Equatable {
         var why: String
         /// false: kept in the list, but not cut.
         var on = true
+        /// Plays in place of what was cut.
+        var fill: Fill?
+    }
+
+    /// Part of another take, recorded over this one.
+    struct Fill: Codable, Equatable {
+        /// The other take's movie file name.
+        var file: String
+        /// What plays, in that take's own time.
+        var parts: [Range]
+        var length: Double { parts.reduce(0) { $0 + $1.length } }
+    }
+
+    /// One stretch of the edited video.
+    struct Piece: Equatable {
+        /// What it stands for in the recording.
+        var span: Range
+        /// How long it plays. The same as the span, unless it is a fill.
+        var length: Double
+        var fill: Fill?
+
+        init(_ span: Range, fill: Fill? = nil) {
+            self.span = span
+            self.fill = fill
+            length = fill?.length ?? span.length
+        }
     }
 
     struct Range: Codable, Equatable, Hashable {
@@ -119,36 +145,82 @@ struct Timeline: Codable, Equatable {
         }
     }
 
+    /// Everything that plays, in order. Fills whose file is not in `files` are left out.
+    func pieces(in length: Double, files: Set<String> = []) -> [Piece] {
+        var fills: [Piece] = []
+        var end = 0.0
+        for cut in cuts.sorted(by: { $0.start < $1.start }) where cut.on {
+            guard let fill = cut.fill, files.contains(fill.file), fill.length >= Self.shortest else { continue }
+            let span = Range(start: max(cut.start, end), end: min(cut.end, length))
+            guard span.length >= Self.shortest else { continue }
+            fills.append(Piece(span, fill: fill))
+            end = span.end
+        }
+        return (kept(in: length).map { Piece($0) } + fills).sorted { $0.span.start < $1.span.start }
+    }
+
     /// Where the voice is heard, as times in the cut video.
-    func audible(kept: [Range], in length: Double) -> [Range] {
+    func audible(_ pieces: [Piece], in length: Double) -> [Range] {
         let quiet = Self.merged(quiet, in: length)
-        return kept.flatMap { r in
-            Self.subtract(quiet, from: [r]).map {
-                Range(start: Self.output($0.start, kept), end: Self.output($0.end, kept, atEnd: true))
+        var at = 0.0
+        return pieces.flatMap { piece -> [Range] in
+            defer { at += piece.length }
+            if let fill = piece.fill {
+                var from = at
+                return fill.parts.map { part in
+                    defer { from += part.length }
+                    return Range(start: from, end: from + part.length)
+                }
+            }
+            return Self.subtract(quiet, from: [piece.span]).map {
+                Range(start: at + $0.start - piece.span.start, end: at + $0.end - piece.span.start)
             }
         }
     }
 
+    /// Puts `fill` over a part. Replaces whatever was recorded over inside it before.
+    mutating func recordOver(_ r: Range, with fill: Fill, in length: Double) {
+        cuts.removeAll { cut in
+            let inside = cut.start >= r.start - 0.001 && cut.end <= r.end + 0.001
+            let same = abs(cut.start - r.start) < 0.001 && abs(cut.end - r.end) < 0.001
+            return inside && (cut.fill != nil || same)
+        }
+        guard let id = addCut(r.start, r.end, why: "Recorded over", in: length),
+              let i = cuts.firstIndex(where: { $0.id == id }) else { return }
+        cuts[i].fill = fill
+    }
+
+    /// What to use of a new recording: without its marked cuts, or the silence before and after the talking.
+    static func fillParts(marks: [Mark], peaks: [Float], rate: Double, length: Double) -> [Range] {
+        var t = Timeline(marks: marks)
+        let heard = Double(peaks.count) / rate
+        for r in pauses(in: peaks, rate: rate, atLeast: 0.3) where r.start == 0 || r.end >= heard {
+            _ = t.addCut(r.start, r.end >= heard ? length : r.end, why: "", in: length)
+        }
+        return t.kept(in: length)
+    }
+
     /// Recording time to cut-video time. Inside a cut it is where the cut closes.
     /// On a seam, `atEnd` picks the end of the part before it; both are the same cut-video time.
-    static func output(_ t: Double, _ kept: [Range], atEnd: Bool = false) -> Double {
+    static func output(_ t: Double, _ pieces: [Piece], atEnd: Bool = false) -> Double {
         var before = 0.0
-        for r in kept {
+        for p in pieces {
+            let r = p.span
             if t < r.start { return before }
-            if t < r.end || (atEnd && t == r.end) { return before + t - r.start }
-            before += r.length
+            if t < r.end || (atEnd && t == r.end) { return before + (t - r.start) * (p.fill == nil ? 1 : p.length / r.length) }
+            before += p.length
         }
         return before
     }
 
     /// Cut-video time to recording time.
-    static func source(_ t: Double, _ kept: [Range]) -> Double {
+    static func source(_ t: Double, _ pieces: [Piece]) -> Double {
         var left = max(0, t)
-        for r in kept {
-            if left < r.length { return r.start + left }
-            left -= r.length
+        for p in pieces {
+            if left < p.length { return p.span.start + left * (p.fill == nil ? 1 : p.span.length / p.length) }
+            left -= p.length
         }
-        return kept.last?.end ?? 0
+        return pieces.last?.span.end ?? 0
     }
 
     // MARK: Edits

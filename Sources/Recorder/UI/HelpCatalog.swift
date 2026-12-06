@@ -73,6 +73,9 @@ enum HelpCatalog {
                   text: "Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list."),
             .init(name: "Split", keys: ["S"], text: "Splits the take where you are, so you can select one side."),
             .init(name: "Cut or Put back", keys: ["Delete"], text: "Cuts the part you clicked. If it's already cut, puts it back."),
+            .init(name: "Retake", keys: ["N"],
+                  text: "Records the part you clicked again, or from Cut in to here. "
+                      + "Press R to start and Cmd . when done. The original stays, so you can switch back in the list."),
             .init(name: "Silence", keys: ["M"],
                   text: "Silences the voice and keeps the picture, for the part you clicked or from Cut in to here."),
             .init(name: "Clean", text: "Takes out rumble and room noise and evens out your voice. Turn it off to compare."),

@@ -150,6 +150,12 @@ private struct Notices: View {
                     Button("Dismiss") { model.problem = nil }.focusable(false)
                 }
             }
+            if let over = model.over {
+                notice("Recording over \(clockText(over.range.start)) to \(clockText(over.range.end)) of \(over.take.title). "
+                    + (model.state == .idle ? "Press R when you're ready." : "Press Cmd . when you're done."), .blue, text: .white) {
+                    if model.state == .idle { Button("Cancel (Esc)") { model.cancelOver() }.focusable(false) }
+                }
+            }
             if !model.micAllowed {
                 notice("Recorder is not allowed to use the microphone", .red, text: .white) {
                     SettingsButton(pane: "Privacy_Microphone")

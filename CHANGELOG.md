@@ -14,3 +14,4 @@
 - Editor: click a saved take to play it, cut, split, silence, clean the voice, cut long pauses and export. The recording is never changed.
 - Takes list shows every saved take with its length, size and folder, sorted into projects.
 - The How to card has a section list.
+- Retake: redo one part of a take. The new part plays in its place and the original is kept.

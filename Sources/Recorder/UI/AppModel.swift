@@ -82,6 +82,13 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
 
+    /// The next recording goes over this part of an earlier take.
+    struct Over: Equatable {
+        let take: TakeItem
+        let range: Timeline.Range
+    }
+    @Published private(set) var over: Over?
+
     weak var window: NSWindow?
 
     /// The take being recorded, from Record until its files are closed.
@@ -173,9 +180,16 @@ final class AppModel: ObservableObject {
             problem = "The disk is almost full. Free some space before recording."
             return
         }
+        if let over {
+            let w = clock.width > 0 ? clock.width : format?.width ?? 0, h = clock.height > 0 ? clock.height : format?.height ?? 0
+            guard over.take.width == 0 || (w == over.take.width && h == over.take.height) else {
+                problem = "That take is \(over.take.width)x\(over.take.height) and the camera is set to \(w)x\(h). Pick the same size to record over it."
+                return
+            }
+        }
         closeEditor()
         do {
-            engine.projectFolder = library.folder
+            engine.projectFolder = over?.take.folder ?? library.folder
             let files = try engine.start(codec: codec)
             library.live = files.baseName
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
@@ -274,6 +288,24 @@ final class AppModel: ObservableObject {
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
+        if let over, result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
+            let movie = result.files.movie, marks = take.marks
+            Task {
+                do {
+                    try await Task.detached { try await EditorModel.recordOver(over.take, over.range, with: movie, marks: marks) }.value
+                    guard self.over == over else { return library.reload() }
+                    self.over = nil
+                    library.reload()
+                    if state == .idle {
+                        openEditor(over.take)
+                        edit?.seek(max(0, over.range.start - 3))
+                    }
+                } catch {
+                    self.over = nil
+                    problem = "Could not record over the take: \(error.localizedDescription) Your new recording is in the Takes list."
+                }
+            }
+        }
         tellFinished()
     }
 
@@ -300,6 +332,7 @@ final class AppModel: ObservableObject {
     func openEditor(_ take: TakeItem) {
         guard state == .idle else { return show("Stop the take first") }
         guard edit?.take.id != take.id else { return }
+        over = nil
         closeEditor()
         if voice.isOn { voice.toggle() }  // it would follow the playback
         let new = EditorModel(take)
@@ -310,6 +343,25 @@ final class AppModel: ObservableObject {
     func closeEditor() {
         edit?.close()
         edit = nil
+    }
+
+    func recordOver() {
+        guard let edit, let range = edit.overRange else { return show("Select a part first") }
+        let take = edit.take
+        closeEditor()
+        over = Over(take: take, range: range)
+        // The script goes to where that part was read, if it is still the same script.
+        let json = take.movie.deletingPathExtension().appendingPathExtension("take.json")
+        if let old = try? JSONDecoder().decode(Take.self, from: Data(contentsOf: json)), let lines = old.script?.lines,
+           lines == prompter.script?.lines, let line = old.lineTimes.last(where: { $0.at <= range.start + 0.1 })?.line {
+            prompter.jump(to: line, how: .key)
+        }
+    }
+
+    /// Back to the take without recording.
+    func cancelOver() {
+        guard let over, state == .idle, active == nil else { return }
+        openEditor(over.take)
     }
 
     var exporting: Bool { export?.running == true }
@@ -336,6 +388,7 @@ final class AppModel: ObservableObject {
             }
             if exporting, export?.name == take.name { throw TakeLibrary.Problem("This take is being exported. Try again when it is done.") }
         }
+        if let waiting = over?.take, takes.contains(where: { $0.id == waiting.id }) { over = nil }
         if let open = edit?.take, takes.contains(where: { $0.id == open.id }) { closeEditor() }
     }
 
@@ -649,6 +702,10 @@ final class AppModel: ObservableObject {
             showHelp = false
             return true
         }
+        if event.keyCode == 53, edit == nil, over != nil, state == .idle {
+            cancelOver()
+            return true
+        }
         let modifiers = event.modifierFlags.intersection([.command, .control, .option])
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         if modifiers == .command, key == ".", isTaking {
@@ -705,6 +762,7 @@ extension AppModel {
         case "o": action = edit.markOut
         case "s": action = edit.split
         case "m": action = edit.silence
+        case "n": action = recordOver
         case "k": action = edit.star
         case "c": action = edit.toggleOriginal
         default: return false

@@ -252,8 +252,12 @@ struct EditTimeline: View {
         for cut in t.cuts where cut.on && cut.end > left && cut.start < right {
             let r = rect(cut.start, cut.end, top, both)
             c.fill(Path(r), with: .color(.black.opacity(0.55)))
-            c.fill(Path(r), with: .color(.red.opacity(0.4)))
-            for edge in [r.minX, r.maxX - 3] { c.fill(Path(CGRect(x: edge, y: r.minY, width: 3, height: r.height)), with: .color(.red)) }
+            let color = cut.fill == nil ? Color.red : .blue
+            c.fill(Path(r), with: .color(color.opacity(0.4)))
+            for edge in [r.minX, r.maxX - 3] { c.fill(Path(CGRect(x: edge, y: r.minY, width: 3, height: r.height)), with: .color(color)) }
+            if cut.fill != nil, r.width > 70 {
+                c.draw(Text("new take").font(.system(size: 12, weight: .semibold)).foregroundColor(.white), at: CGPoint(x: r.midX, y: top + Self.row / 2))
+            }
         }
         var selected: Timeline.Range?
         switch edit.selection {
@@ -367,7 +371,7 @@ private struct CutsPanel: View {
     private func row(_ cut: Timeline.Cut) -> some View {
         HStack {
             Toggle("", isOn: Binding(get: { cut.on }, set: { edit.setCut(cut.id, on: $0) })).labelsHidden()
-                .help("Off plays this part again.")
+                .help(cut.fill == nil ? "Off plays this part again." : "Off plays the original again.")
             VStack(alignment: .leading, spacing: 1) {
                 Text(cut.why).font(.system(size: 13, weight: .semibold))
                 Text("\(clockText(cut.start)), \(String(format: "%.1f s", cut.end - cut.start))")
@@ -405,6 +409,7 @@ struct EditorBar: View {
                 ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
                 ControlButton(isCut ? "Put back" : "Cut", "Delete", isCut ? "plus.rectangle" : "scissors", help: "Cut or Put back") { edit.deleteSelection() }
                     .disabled(edit.selection == nil)
+                ControlButton("Retake", "N", "record.circle", help: "Retake", tint: .red) { model.recordOver() }.disabled(!canRecordOver)
                 ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
                 ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { edit.undo() }.disabled(!edit.canUndo)
@@ -425,5 +430,7 @@ struct EditorBar: View {
         .background(Color.panel)
     }
 
+    // The playhead moves without redrawing this bar, so Cut in alone is enough here.
+    private var canRecordOver: Bool { edit.cutIn != nil || edit.selection != nil }
     private var isCut: Bool { if case .cut? = edit.selection { return true } else { return false } }
 }
