@@ -72,6 +72,42 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(t.pieces(in: 10, files: ["new.mov"]).map(\.length), [10, 3])
     }
 
+    func testAfterTake() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: dir) }
+        let from = dir.appendingPathComponent("My $(touch oops) 'Course'"), to = dir.appendingPathComponent("back up")
+        for d in [from, to] { try fm.createDirectory(at: d, withIntermediateDirectories: true) }
+        let movie = from.appendingPathComponent("REC 1.mov")
+        try Data("movie".utf8).write(to: movie)
+        func run(_ after: AfterTake, folder: URL?, command: String = "") throws -> (Int32, String) {
+            let words = try XCTUnwrap(after.words(movie: movie, wav: nil, take: nil, project: from.lastPathComponent, folder: folder, command: command, footage: nil))
+            let p = Process(), pipe = Pipe()
+            p.executableURL = URL(fileURLWithPath: words[0])
+            p.arguments = Array(words.dropFirst())
+            p.currentDirectoryURL = dir
+            p.standardOutput = pipe
+            try p.run()
+            p.waitUntilExit()
+            return (p.terminationStatus, String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
+        }
+        XCTAssertEqual(try run(.copy, folder: to).0, 0)
+        XCTAssertEqual(try run(.copy, folder: to).0, 0)  // again is fine
+        let copy = to.appendingPathComponent(from.lastPathComponent)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: copy.path), ["REC 1.mov"])
+        try Data("mine".utf8).write(to: copy.appendingPathComponent("REC 1.mov"))
+        XCTAssertEqual(try run(.copy, folder: to).0, 1)  // never replaces
+        XCTAssertEqual(try String(contentsOf: copy.appendingPathComponent("REC 1.mov"), encoding: .utf8), "mine")
+        XCTAssertTrue(try run(.copy, folder: dir.appendingPathComponent("unplugged")).1.contains("plugged in"))
+        XCTAssertFalse(fm.fileExists(atPath: dir.appendingPathComponent("unplugged").path))
+        XCTAssertEqual(try run(.command, folder: nil, command: "printf '%s|%s' {project} {video}").1, "\(from.lastPathComponent)|\(movie.path)")
+        XCTAssertFalse(fm.fileExists(atPath: dir.appendingPathComponent("oops").path))
+        XCTAssertNil(AfterTake.nothing.words(movie: movie, wav: nil, take: nil, project: nil, folder: nil, command: "", footage: nil))
+        XCTAssertNil(AfterTake.footage.words(movie: movie, wav: nil, take: nil, project: nil, folder: nil, command: "", footage: nil))
+        XCTAssertEqual(TakeLibrary.root(in: to).lastPathComponent, "Free the Cam")
+        XCTAssertEqual(TakeLibrary.root(in: dir.appendingPathComponent("new")).lastPathComponent, "new")
+    }
+
     func testFillParts() {
         var peaks = [Float](repeating: 0.5, count: 500)
         for i in 0..<100 { peaks[i] = 0.001 }

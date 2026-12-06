@@ -68,6 +68,19 @@ final class AppModel: ObservableObject {
     /// By take name, for takes recorded since the app opened.
     @Published private(set) var takeStatus: [String: FootageHandoff.Status] = [:]
     @Published private(set) var takeProblems: [String: String] = [:]
+    /// What was started after each of them.
+    private(set) var takeAfter: [String: AfterTake] = [:]
+    /// Footage, for people who have it and have not chosen.
+    @Published var afterTake = AfterTake(rawValue: UserDefaults.standard.string(forKey: "afterTake") ?? "")
+        ?? (FootageHandoff.findTool() == nil ? .nothing : .footage) {
+        didSet { UserDefaults.standard.set(afterTake.rawValue, forKey: "afterTake") }
+    }
+    @Published var backupFolder = UserDefaults.standard.string(forKey: "backupFolder").map { URL(fileURLWithPath: $0) } {
+        didSet { UserDefaults.standard.set(backupFolder?.path, forKey: "backupFolder") }
+    }
+    @Published var afterCommand = UserDefaults.standard.string(forKey: "afterCommand") ?? "" {
+        didSet { UserDefaults.standard.set(afterCommand, forKey: "afterCommand") }
+    }
     @Published private(set) var lowDisk = false
     @Published var problem: String?
     @Published var editor: ScriptEditor?
@@ -191,7 +204,7 @@ final class AppModel: ObservableObject {
         }
         closeEditor()
         do {
-            engine.projectFolder = over?.take.folder ?? library.folder
+            engine.projectFolder = over?.take.folder ?? library.folder ?? library.root.appendingPathComponent(TakeLibrary.day(Date()))
             let files = try engine.start(codec: codec)
             library.live = files.baseName
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
@@ -286,7 +299,19 @@ final class AppModel: ObservableObject {
         let fm = FileManager.default
         if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             let wav = result.files.wav
-            handoff.enqueue(.init(id: id, movie: result.files.movie, wav: fm.fileExists(atPath: wav.path) ? wav : nil, take: json))
+            let sound = fm.fileExists(atPath: wav.path) ? wav : nil
+            let folder = result.files.movie.deletingLastPathComponent().lastPathComponent
+            let words = afterTake.words(
+                movie: result.files.movie, wav: sound, take: json, project: TakeLibrary.isDate(folder) ? nil : folder,
+                folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool())
+            if let words {
+                takeAfter[id] = afterTake
+                handoff.enqueue(.init(id: id, movie: result.files.movie, wav: sound, take: json, words: words))
+            } else if afterTake == .nothing {
+                handoffChanged(id, .local)
+            } else {
+                handoffChanged(id, .failed("Saved on this Mac, but After each take isn't set up. Check Settings."))
+            }
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
@@ -324,6 +349,24 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: Takes and the editor
+
+    private func pickFolder() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    func chooseRecordings() {
+        guard let chosen = pickFolder(), state == .idle else { return }
+        over = nil
+        closeEditor()
+        library.use(TakeLibrary.root(in: chosen))
+        checkDisk()
+    }
+
+    func chooseBackup() { if let chosen = pickFolder() { backupFolder = chosen } }
 
     func reveal(_ take: TakeItem) { NSWorkspace.shared.activateFileViewerSelecting([take.movie]) }
 
@@ -395,7 +438,7 @@ final class AppModel: ObservableObject {
         guard state == .idle else { throw TakeLibrary.Problem("Stop the take first.") }
         for take in takes {
             switch takeStatus[take.name] {
-            case .waiting?, .running?: throw TakeLibrary.Problem("This take is still being saved to Footage. Try again in a moment.")
+            case .waiting?, .running?: throw TakeLibrary.Problem("This take is still being copied or sent. Try again in a moment.")
             default: break
             }
             if exporting, export?.name == take.name { throw TakeLibrary.Problem("This take is being exported. Try again when it is done.") }
@@ -665,10 +708,10 @@ final class AppModel: ObservableObject {
     // MARK: Disk
 
     private func checkDisk() {
-        let movie = active?.files.movie
+        let movie = active?.files.movie, root = library.root
         Task { [weak self] in
             let (free, size) = await Task.detached(priority: .utility) {
-                (Self.freeSpace(), movie.map(Self.fileSize))
+                (Self.freeSpace(root), movie.map(Self.fileSize))
             }.value
             self?.diskMeasured(free: free, size: size, of: movie)
         }
@@ -690,13 +733,12 @@ final class AppModel: ObservableObject {
         return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
     }
 
-    /// On the disk that holds ~/Recordings. nil when it cannot be measured.
-    private nonisolated static func freeSpace() -> Int64? {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let recordings = home.appendingPathComponent("Recordings")
+    /// On the disk that holds the recordings. nil when it cannot be measured.
+    private nonisolated static func freeSpace(_ root: URL) -> Int64? {
+        var path = root.path
+        while path != "/", !FileManager.default.fileExists(atPath: path) { path = (path as NSString).deletingLastPathComponent }
         // A fresh URL each time: URLs cache these values.
-        let url = URL(fileURLWithPath: FileManager.default.fileExists(atPath: recordings.path) ? recordings.path : home.path)
-            .resolvingSymlinksInPath()
+        let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
         guard let v = try? url.resourceValues(
             forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else { return nil }
         // The first is 0 on disks that are not APFS.

@@ -17,3 +17,4 @@
 - Retake: redo one part of a take. The new part plays in its place and the original is kept.
 - Renamed from Recorder to Free the Cam. Takes and settings stay where they were.
 - Insert: record a new part and add it to a take, with nothing cut.
+- Choose the recordings folder, and what happens after each take: nothing, copy to a folder, send to Footage, or run a command.

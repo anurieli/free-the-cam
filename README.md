@@ -72,7 +72,11 @@ Say yes when macOS asks for the camera and mic. It may ask again after you rebui
 
 `~/Recordings/Recorder/<date>/`, or the project's own folder. Each take is a video, a separate WAV of your mic, and a small file with your marks.
 
-If you have a command named `footage` installed, Free the Cam also runs `footage ingest` on each take to file it in a library. You don't need it. Without it, takes stay in that folder.
+Pick a different folder in Settings. You can also choose what happens after each take:
+
+- **Nothing:** it stays in that folder.
+- **Copy to a folder:** a second drive, or a Dropbox, iCloud or Google Drive folder.
+- **Run a command:** for your own storage system.
 
 ## Help build it
 

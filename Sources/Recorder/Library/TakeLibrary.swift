@@ -34,12 +34,31 @@ final class TakeLibrary: ObservableObject {
     }
     @Published private(set) var pictures: [String: NSImage] = [:]
 
-    let root: URL
+    @Published private(set) var root: URL
     private var asked: Set<String> = []
     private var reloads = 0
 
-    init(root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Recordings/Recorder")) {
-        self.root = root
+    init(root: URL = TakeLibrary.savedRoot) { self.root = root }
+
+    nonisolated static var savedRoot: URL {
+        UserDefaults.standard.string(forKey: "recordingsFolder").map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Recordings/Recorder")
+    }
+
+    /// Where takes go when `chosen` is picked. A folder with other things in it gets a folder of ours inside,
+    /// so nothing else in it is mistaken for a take.
+    nonisolated static func root(in chosen: URL, names: Set<String> = ["Free the Cam", "Recorder"]) -> URL {
+        let inside = (try? FileManager.default.contentsOfDirectory(at: chosen, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+        return names.contains(chosen.lastPathComponent) || inside.isEmpty ? chosen : chosen.appendingPathComponent("Free the Cam")
+    }
+
+    func use(_ new: URL) {
+        root = new
+        UserDefaults.standard.set(new.path, forKey: "recordingsFolder")
+        current = nil
+        takes = []
+        projects = []
+        reload()
     }
 
     /// The take being recorded, which has its own row.

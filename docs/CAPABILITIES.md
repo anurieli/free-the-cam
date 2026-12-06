@@ -84,6 +84,15 @@ Exports are saved beside the take as `<take>_edit_v1`, `_v2` and so on. They nev
 | Rename or move a take | Right-click it | Tested |
 | Put a take in the Trash | Right-click it | Built |
 
+## Storage
+
+| What | How | Status |
+|---|---|---|
+| Choose the recordings folder | Settings | Built |
+| Copy each take to a second folder or drive, checked against the original | Settings, After each take | Tested, switch built |
+| Send each take to Footage | Settings, After each take. On by default if Footage is installed | Used for a real take |
+| Run your own command on each take | Settings, After each take | Tested, switch built |
+
 ## How to use it
 
 The same words as the How to card in the app.
@@ -153,11 +162,11 @@ Edits are saved by themselves. Your recording is never changed.
 
 ## Where a take goes
 
-1. **The Mac, while recording:** `~/Recordings/Recorder/<date>/`, or `~/Recordings/Recorder/<project>/` if a project is picked. Three files share one name:
+1. **The Mac, while recording:** `~/Recordings/Recorder/<date>/` (you can pick another folder in Settings), or `~/Recordings/Recorder/<project>/` if a project is picked. Three files share one name:
    - `REC_<date>_<time>.mov`: picture and sound
    - `REC_<date>_<time>.WAV`: mic only
    - `REC_<date>_<time>.take.json`: script, pauses, mutes, cuts and stars
-2. **Footage inbox, after Stop:** Footage is optional. Without it, the take stays in step 1 and the list says "Saved on this Mac". With it, Free the Cam runs `footage ingest`. Footage copies the movie and WAV to `~/.footage/inbox/` and checks that the movie copy matches the original.
+2. **After Stop:** by default the take stays in step 1 and the list says "Saved on this Mac". Settings can copy it to another folder, run a command, or send it to Footage. Steps 3 to 5 are only for Footage. With it, Free the Cam runs `footage ingest`. Footage copies the movie and WAV to `~/.footage/inbox/` and checks that the movie copy matches the original.
 3. **Transcript and description:** Footage transcribes the take on the Mac. It then sends the transcript and a few frames to Claude for a title, summary and tags.
 4. **The library drive:** Footage files the take on the library drive, by date and camera, and checks the copy before removing its own inbox copy. If the drive is unplugged, the take waits in the inbox until it is plugged in.
 5. **Footage library page:** the take can be searched there like any other clip.
@@ -165,7 +174,7 @@ Edits are saved by themselves. Your recording is never changed.
 Good to know:
 
 - Free the Cam and Footage ingest never delete the originals in `~/Recordings/Recorder/` by themselves. They stay until you remove them or put them in the Trash, so they use Mac space.
-- There is no cloud backup. Video is not in GitHub.
+- There is no built-in cloud backup, but After each take can copy to a synced folder. Video is not in GitHub.
 - If the hand-off fails, the take stays in step 1 and the Takes list shows why. Logs: `~/Library/Logs/Recorder/`.
 - The cut marks are stored with the clip in Footage, but the library page does not show them yet.
 - A real take has been through the import and was transcribed and described.

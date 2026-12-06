@@ -166,11 +166,11 @@ struct TakesList: View {
         case .waiting, .running:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("Saving to Footage library...")
+                Text((model.takeAfter[take.name] ?? .nothing).busy)
             }
             .font(.system(size: 12)).foregroundStyle(.secondary)
         case .saved:
-            Label("Also in Footage", systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(.green)
+            Label((model.takeAfter[take.name] ?? .nothing).done, systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(.green)
         case .local:
             Label("Saved on this Mac", systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(.green)
         case let .failed(why):

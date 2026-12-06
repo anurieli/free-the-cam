@@ -32,7 +32,7 @@ struct RecorderApp: App {
             }
         }
 
-        Settings { SettingsView(model: model, scripts: model.scripts).preferredColorScheme(.dark) }
+        Settings { SettingsView(model: model, library: model.library, scripts: model.scripts).preferredColorScheme(.dark) }
     }
 }
 
@@ -78,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var library: TakeLibrary
     @ObservedObject var scripts: ScriptLibrary
 
     var body: some View {
@@ -87,6 +88,20 @@ struct SettingsView: View {
             }
             .disabled(model.state != .idle)
             Text("ProRes files are many times larger than HEVC.").font(.callout).foregroundStyle(.secondary)
+            LabeledContent("Recordings go in") {
+                HStack {
+                    Text(library.root.path).lineLimit(1).truncationMode(.middle).help(library.root.path)
+                    Button("Choose...") { model.chooseRecordings() }.disabled(model.state != .idle)
+                }
+            }
+            .padding(.top, 12)
+            Text("Takes you already have stay where they are. Pick the old folder to see them again.")
+                .font(.callout).foregroundStyle(.secondary)
+            Picker("After each take", selection: $model.afterTake) {
+                ForEach(AfterTake.allCases) { Text($0.label).tag($0) }
+            }
+            .padding(.top, 12)
+            afterDetail
             LabeledContent("New scripts go in") {
                 HStack {
                     Text(scripts.folder.path).lineLimit(1).truncationMode(.middle)
@@ -96,6 +111,28 @@ struct SettingsView: View {
             .padding(.top, 12)
         }
         .padding(24)
-        .frame(width: 480)
+        .frame(width: 560)
+    }
+
+    @ViewBuilder private var afterDetail: some View {
+        switch model.afterTake {
+        case .nothing: Text("The take stays in your recordings folder.").font(.callout).foregroundStyle(.secondary)
+        case .copy:
+            LabeledContent("Copy to") {
+                HStack {
+                    Text(model.backupFolder?.path ?? "No folder yet").lineLimit(1).truncationMode(.middle)
+                    Button("Choose...") { model.chooseBackup() }
+                }
+            }
+            Text("A second drive, or a Dropbox, iCloud or Google Drive folder. Each copy is checked against the original.")
+                .font(.callout).foregroundStyle(.secondary)
+        case .footage:
+            Text(FootageHandoff.findTool() == nil ? "The footage command isn't installed." : "Runs footage ingest on each take.")
+                .font(.callout).foregroundStyle(.secondary)
+        case .command:
+            TextField("Command", text: $model.afterCommand).font(.system(size: 13, design: .monospaced))
+            Text("You can use {video}, {wav}, {take}, {project} and {folder}. No quotes needed around them.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Hands finished takes to Footage OS (`footage ingest`), one at a time, in the background.
+/// Runs what comes after a take (`footage ingest`, unless the job says otherwise), one at a time, in the background.
 /// Output goes to a log file, not a pipe: nothing to drain, and the import survives quitting the app.
 @MainActor
 final class FootageHandoff {
@@ -9,6 +9,8 @@ final class FootageHandoff {
         let movie: URL
         let wav: URL?
         let take: URL?
+        /// What to run instead of Footage.
+        var words: [String]?
     }
 
     enum Status: Equatable {
@@ -38,7 +40,7 @@ final class FootageHandoff {
     private func runNext() {
         guard running == nil, !queue.isEmpty else { return }
         let job = queue.removeFirst()
-        guard let tool else {
+        guard let words = words(job) else {
             onStatus?(job.id, .local)
             return runNext()
         }
@@ -46,7 +48,7 @@ final class FootageHandoff {
         do {
             let out = try openLog(log)
             defer { try? out.close() }
-            let process = makeProcess(tool, Self.arguments(job), out)
+            let process = makeProcess(URL(fileURLWithPath: words[0]), Array(words.dropFirst()), out)
             process.terminationHandler = { [weak self] p in
                 let code = p.terminationStatus
                 DispatchQueue.main.async {
@@ -57,7 +59,7 @@ final class FootageHandoff {
             running = process
             onStatus?(job.id, .running)
         } catch {
-            onStatus?(job.id, .failed("Could not start footage: \(error.localizedDescription)"))
+            onStatus?(job.id, .failed("Could not start: \(error.localizedDescription)"))
             runNext()
         }
     }
@@ -71,13 +73,13 @@ final class FootageHandoff {
     /// Call when quitting. The running import carries on by itself; this starts a shell that
     /// waits for it and then runs the ones still queued.
     func detachPending() {
-        guard let tool, !queue.isEmpty else { return }
+        guard !queue.isEmpty else { return }
         var script = ""
         if let running, running.isRunning {
             script += "while kill -0 \(running.processIdentifier) 2>/dev/null; do sleep 2; done\n"
         }
         for job in queue {
-            let words = [tool.path] + Self.arguments(job)
+            guard let words = words(job) else { continue }
             script += words.map(Self.quoted).joined(separator: " ") + " >> \(Self.quoted(logURL(job).path)) 2>&1\n"
         }
         guard let out = try? openLog(logFolder.appendingPathComponent("queue.log")) else { return }
@@ -86,6 +88,8 @@ final class FootageHandoff {
     }
 
     // MARK: Pieces
+
+    private func words(_ job: Job) -> [String]? { job.words ?? tool.map { [$0.path] + Self.arguments(job) } }
 
     private func makeProcess(_ executable: URL, _ arguments: [String], _ out: FileHandle) -> Process {
         let process = Process()
@@ -120,7 +124,7 @@ final class FootageHandoff {
     static func errorText(log: URL, code: Int32) -> String {
         let data = (try? Data(contentsOf: log)) ?? Data()
         let text = String(decoding: data.suffix(600), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? "footage ingest failed (exit \(code))." : text
+        return text.isEmpty ? "It failed (exit \(code))." : text
     }
 
     static func quoted(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
