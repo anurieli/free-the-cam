@@ -78,10 +78,20 @@ Click the question mark at the top left for what every button does. The full lis
 ## What you need
 
 - A Mac with Apple Silicon, on macOS 14 or newer
-- Xcode, to build it
 - An iPhone, webcam or USB camera, and a mic
 
 ## Install
+
+1. Download the zip from the [latest release](https://github.com/anurieli/free-the-cam/releases/latest) and open it.
+2. Drag Free the Cam into your Applications folder.
+3. Open it. macOS says it can't check the app, because it isn't signed with a paid Apple account. Click Done.
+4. Open System Settings, then Privacy & Security. Scroll down and click Open Anyway. You only do this once for each version.
+
+Say yes when macOS asks for the camera and mic.
+
+### Or build it yourself
+
+You need Xcode.
 
 ```bash
 git clone https://github.com/anurieli/free-the-cam.git
@@ -90,7 +100,7 @@ scripts/bundle.sh
 open ~/Applications/"Free the Cam.app"
 ```
 
-Say yes when macOS asks for the camera and mic. It may ask again after you rebuild.
+macOS may ask for the camera and mic again after you rebuild.
 
 ## Where your videos go
 
