@@ -23,3 +23,4 @@
 - README and How to card: recording and editing should be simple.
 - Record your screen while you talk: float it over the camera or put it behind you, move it and switch while recording.
 - Horizontal or vertical videos, chosen before recording or later in the editor.
+- How to card reorganized: basic controls, screen sharing, marking mistakes, script, Follow Voice, editing, redo and add, takes and saving.

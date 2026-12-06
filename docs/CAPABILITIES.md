@@ -122,22 +122,25 @@ Recording and editing should be simple.
 - **3. Send it off**: Export the video and post it, or give it to your editor.
 - **What it isn't**: This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting.
 
-### Recording
+### Basic controls
 
 - **Record** (`R`): Starts a new take.
 - **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap.
 - **Stop** (`Cmd .`): Ends the take and saves it.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
-
-### Screen and frame
-
-Record your screen while you talk. The camera and the screen are saved as separate videos, and Export puts them together.
-
-- **Add screen**: Pick a screen, window or app to show.
-- **Layouts** (`1`, `2`, `3`): 1 is just you. 2 floats the screen over you. 3 fills the picture with the screen and floats you on top. Switch any time, also while recording.
-- **Move it**: Drag the floating rectangle to move it. Drag a corner to resize it. Moves made while recording are in the video.
-- **From another app** (`Control Option 1`, `2`, `3`): Switches layouts while you're in the app you're showing. Control Option Space pauses.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
+
+### Screen sharing
+
+Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.
+
+- **Add screen**: Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show Free the Cam too.
+- **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle.
+- **Me over screen** (`3`): Your screen fills the picture, and you move down to the bottom.
+- **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
+- **Move it**: Drag the floating rectangle to move it, or a corner to resize it. Moves you make while recording are in the video.
+- **From another app** (`Control Option 1`, `2`, `3`): Switches while you're in the app you're showing. Control Option Space pauses.
+- **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
 ### Marking mistakes
 
@@ -171,30 +174,37 @@ Follow Voice moves the script for you as you read it aloud. It never starts, sto
 - **While paused**: It keeps listening. Reading the script aloud still moves it, so turn Follow Voice off if you don't want that.
 - **While muted**: Same as paused: your sound isn't recorded, but Follow Voice still hears you.
 
-### Takes
-
-- **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
-- **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
-- **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
-
 ### Editing
 
 Edits are saved by themselves. Your recording is never changed.
 
 - **Back to recording** (`R`): Goes back to the camera. Press it again to start a new take.
-- **Keep recording** (`E`): Carries on from the end of this take, as one video.
 - **Play, Pause** (`Space`): Plays the take with the cuts taken out.
 - **Show original** (`C`): Plays everything you recorded, cuts included.
 - **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list.
 - **Split** (`S`): Splits the take where you are, so you can select one side.
 - **Cut or Put back** (`Delete`): Cuts the part you clicked. If it's already cut, puts it back.
-- **Retake** (`N`): Records over the take from where you are, for as long as you talk. To pick the part first, use Cut in, or Split and click it. Press R to start and Cmd . when done. The original stays, so you can switch back in the list.
-- **Insert** (`A`): Records a new part and adds it where you are. Nothing is cut.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
 - **Cut long pauses**: Finds every silence of a second or more and cuts it.
 - **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Pinch the timeline to zoom.
+
+### Redo and add
+
+Open a take, or press E while recording, and move to the spot you want.
+
+- **Retake** (`N`): Records over the take from where you are, for as long as you talk. To pick the part first, use Cut in, or Split and click it. Press R to start and Cmd . when done. The original stays, so you can switch back in the list.
+- **Insert** (`A`): Records a new part and adds it where you are. Nothing is cut.
+- **Keep recording** (`E`): Carries on from the end of this take, as one video.
+
+### Takes and saving
+
+- **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
+- **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
+- **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
 - **Export**: Saves the edited video or just the voice, next to the recording.
+- **Where takes go**: Choose the recordings folder in Settings, under the Free the Cam menu.
+- **After each take**: Also in Settings: copy every take to a second drive, send it to Footage, run your own command, or do nothing.
 
 ## Where a take goes
 

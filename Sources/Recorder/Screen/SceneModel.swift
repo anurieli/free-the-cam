@@ -154,6 +154,6 @@ struct SceneBar: View {
                 .background(scene.mode == mode ? Color.accentColor : .control, in: RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
-        .help(HelpCatalog.tip("Layouts"))
+        .help(HelpCatalog.tip(title))
     }
 }
