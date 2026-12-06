@@ -15,3 +15,4 @@
 - Takes list shows every saved take with its length, size and folder, sorted into projects.
 - The How to card has a section list.
 - Retake: redo one part of a take. The new part plays in its place and the original is kept.
+- Renamed from Recorder to Free the Cam. Takes and settings stay where they were.

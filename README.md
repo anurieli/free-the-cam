@@ -1,4 +1,8 @@
-# Recorder
+# Free the Cam
+
+**Why on earth do we have to spend so much money to record ourselves?**
+
+Free the Cam is a free recording studio for anyone. Plug in your camera of choice and your microphone of choice. Record and edit, all inside your own computer. That's it.
 
 You have an iPhone and a mic. You want to record yourself. It makes no sense that you need to pay a recording platform every month to do that.
 
@@ -55,10 +59,10 @@ Click the question mark at the top left for what every button does. The full lis
 ## Install
 
 ```bash
-git clone https://github.com/anurieli/recording-studio.git
-cd recording-studio
+git clone https://github.com/anurieli/free-the-cam.git
+cd free-the-cam
 scripts/bundle.sh
-open ~/Applications/Recorder.app
+open ~/Applications/"Free the Cam.app"
 ```
 
 Say yes when macOS asks for the camera and mic. It may ask again after you rebuild.
@@ -67,7 +71,7 @@ Say yes when macOS asks for the camera and mic. It may ask again after you rebui
 
 `~/Recordings/Recorder/<date>/`, or the project's own folder. Each take is a video, a separate WAV of your mic, and a small file with your marks.
 
-If you have a command named `footage` installed, Recorder also runs `footage ingest` on each take to file it in a library. You don't need it. Without it, takes stay in that folder.
+If you have a command named `footage` installed, Free the Cam also runs `footage ingest` on each take to file it in a library. You don't need it. Without it, takes stay in that folder.
 
 ## Help build it
 

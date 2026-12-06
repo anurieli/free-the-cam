@@ -11,7 +11,7 @@ struct ScriptFile {
         case changed, encoding
         var errorDescription: String? {
             switch self {
-            case .changed: return "This file was changed outside Recorder. Save your version as a new script instead."
+            case .changed: return "This file was changed outside Free the Cam. Save your version as a new script instead."
             case .encoding: return "This file cannot store some of these characters. Save your version as a new script instead."
             }
         }

@@ -61,7 +61,7 @@ private struct TopBar: View {
     var body: some View {
         HStack(spacing: 12) {
             Button { model.showHelp.toggle() } label: { Image(systemName: "questionmark.circle") }
-                .help("How to use Recorder")
+                .help("How to use Free the Cam")
                 .focusable(false)
             Button { model.showTakes.toggle() } label: { Image(systemName: "sidebar.left") }
                 .help("Show or hide takes")
@@ -157,7 +157,7 @@ private struct Notices: View {
                 }
             }
             if !model.micAllowed {
-                notice("Recorder is not allowed to use the microphone", .red, text: .white) {
+                notice("Free the Cam is not allowed to use the microphone", .red, text: .white) {
                     SettingsButton(pane: "Privacy_Microphone")
                 }
             }
@@ -324,7 +324,7 @@ struct PrompterHeader: View {
         .padding(.horizontal, 14)
         .frame(height: 38)
         .help(voice.isAvailable ? HelpCatalog.voiceTip
-              : "To use Follow Voice, allow Recorder under Speech Recognition in System Settings.")
+              : "To use Follow Voice, allow Free the Cam under Speech Recognition in System Settings.")
     }
 }
 

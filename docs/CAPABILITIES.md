@@ -1,4 +1,4 @@
-# What Recorder can do
+# What Free the Cam can do
 
 The one list of what the app does today. Updated with every change. Last updated 2026-12-06.
 
@@ -155,14 +155,14 @@ Edits are saved by themselves. Your recording is never changed.
    - `REC_<date>_<time>.mov`: picture and sound
    - `REC_<date>_<time>.WAV`: mic only
    - `REC_<date>_<time>.take.json`: script, pauses, mutes, cuts and stars
-2. **Footage inbox, after Stop:** Footage is optional. Without it, the take stays in step 1 and the list says "Saved on this Mac". With it, Recorder runs `footage ingest`. Footage copies the movie and WAV to `~/.footage/inbox/` and checks that the movie copy matches the original.
+2. **Footage inbox, after Stop:** Footage is optional. Without it, the take stays in step 1 and the list says "Saved on this Mac". With it, Free the Cam runs `footage ingest`. Footage copies the movie and WAV to `~/.footage/inbox/` and checks that the movie copy matches the original.
 3. **Transcript and description:** Footage transcribes the take on the Mac. It then sends the transcript and a few frames to Claude for a title, summary and tags.
 4. **The library drive:** Footage files the take on the library drive, by date and camera, and checks the copy before removing its own inbox copy. If the drive is unplugged, the take waits in the inbox until it is plugged in.
 5. **Footage library page:** the take can be searched there like any other clip.
 
 Good to know:
 
-- Recorder and Footage ingest never delete the originals in `~/Recordings/Recorder/` by themselves. They stay until you remove them or put them in the Trash, so they use Mac space.
+- Free the Cam and Footage ingest never delete the originals in `~/Recordings/Recorder/` by themselves. They stay until you remove them or put them in the Trash, so they use Mac space.
 - There is no cloud backup. Video is not in GitHub.
 - If the hand-off fails, the take stays in step 1 and the Takes list shows why. Logs: `~/Library/Logs/Recorder/`.
 - The cut marks are stored with the clip in Footage, but the library page does not show them yet.
@@ -171,7 +171,7 @@ Good to know:
 ## Known limits
 
 - Retaking a part needs the same picture size as the take. The new part is also kept as its own take, and is needed there.
-- The Osmo Pocket 3 offered only 1080p and 720p over USB on 2026-12-06. Recorder will use 4K if the camera offers it.
+- The Osmo Pocket 3 offered only 1080p and 720p over USB on 2026-12-06. Free the Cam will use 4K if the camera offers it.
 - Clean loads the whole voice file, so very long takes use a lot of memory.
 - The camera and voice share one mic, so there is one sound track to edit.
 - Not built: titles and effects, joining takes, more than one camera, screen recording, streaming, cloud upload.

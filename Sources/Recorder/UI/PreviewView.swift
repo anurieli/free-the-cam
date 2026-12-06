@@ -84,7 +84,7 @@ struct PreviewArea: View {
             message("Starting the camera...")
         } else if !model.cameraAllowed {
             VStack(spacing: 16) {
-                message("Recorder is not allowed to use the camera")
+                message("Free the Cam is not allowed to use the camera")
                 SettingsButton(pane: "Privacy_Camera")
             }
         } else if model.cameras.isEmpty {

@@ -1,6 +1,6 @@
-# Recorder
+# Free the Cam
 
-Native Mac app for talking-head takes.
+Native Mac app for talking-head takes. Called Recorder at first: the code, the bundle id and `~/Recordings/Recorder/` keep that name, so saved takes and settings still work.
 
 `docs/CAPABILITIES.md` is the list of what the app does. Update it in the same commit as any change to behavior, and mark things Tested only when they were.
 

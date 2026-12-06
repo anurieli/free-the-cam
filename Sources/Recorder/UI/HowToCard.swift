@@ -12,9 +12,9 @@ struct HowToOverlay: View {
             Color.black.opacity(0.6).contentShape(Rectangle()).onTapGesture { model.showHelp = false }
             VStack(spacing: 0) {
                 HStack {
-                    Text("How to use Recorder").font(.system(size: 24, weight: .bold))
+                    Text("How to use Free the Cam").font(.system(size: 24, weight: .bold))
                     Spacer()
-                    Toggle("Show when Recorder opens", isOn: $model.helpOnOpen).focusable(false)
+                    Toggle("Show when Free the Cam opens", isOn: $model.helpOnOpen).focusable(false)
                     Button { model.showHelp = false } label: {
                         HStack(spacing: 6) { Text("Close"); KeyCap("Esc") }
                     }

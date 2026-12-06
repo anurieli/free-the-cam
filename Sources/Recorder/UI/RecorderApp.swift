@@ -6,7 +6,7 @@ struct RecorderApp: App {
     private let model = AppModel.shared
 
     var body: some Scene {
-        Window("Recorder", id: "main") {
+        Window("Free the Cam", id: "main") {
             ContentView(model: model, prompter: model.prompter)
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 1180, minHeight: 720)
@@ -25,7 +25,7 @@ struct RecorderApp: App {
                 Button("Redo") { model.menuRedo() }.keyboardShortcut("z", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .help) {
-                Button("How to Use Recorder") { model.showHelp = true }
+                Button("How to Use Free the Cam") { model.showHelp = true }
             }
             CommandMenu("Take") {
                 Button("Stop") { model.stop() }.keyboardShortcut(".")

@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>local.recorder</string>
-<key>CFBundleName</key><string>Recorder</string>
-<key>CFBundleDisplayName</key><string>Recorder</string>
+<key>CFBundleName</key><string>Free the Cam</string>
+<key>CFBundleDisplayName</key><string>Free the Cam</string>
 <key>CFBundleExecutable</key><string>Recorder</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -12,7 +12,7 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSCameraUseContinuityCameraDeviceType</key><true/>
-<key>NSCameraUsageDescription</key><string>Recorder shows and records your camera.</string>
-<key>NSMicrophoneUsageDescription</key><string>Recorder records your mic.</string>
-<key>NSSpeechRecognitionUsageDescription</key><string>Recorder listens on this Mac so the teleprompter can follow you.</string>
+<key>NSCameraUsageDescription</key><string>Free the Cam shows and records your camera.</string>
+<key>NSMicrophoneUsageDescription</key><string>Free the Cam records your mic.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Free the Cam listens on this Mac so the teleprompter can follow you.</string>
 </dict></plist>
