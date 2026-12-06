@@ -115,7 +115,25 @@ final class AppModel: ObservableObject {
         /// The cut it replaces.
         var cut: UUID?
     }
-    @Published private(set) var over: Over?
+    @Published private(set) var over: Over? {
+        didSet {
+            if over == nil {
+                countdown?.cancel()
+                countdown = nil
+                count = nil
+                dropOver = false
+            }
+        }
+    }
+    /// 3, 2, 1 before recording into a take.
+    @Published private(set) var count: Int?
+    private var countdown: Task<Void, Never>?
+    /// Esc during a recording into a take.
+    private var dropOver = false
+    /// A new recording is being put into its take.
+    private var placing = false
+    /// The one camera picture. Only its parent view changes, so the camera is never disturbed.
+    lazy var preview = PreviewNSView(model: self)
 
     weak var window: NSWindow?
 
@@ -207,19 +225,33 @@ final class AppModel: ObservableObject {
     // MARK: Transport
 
     func record() {
-        guard engine.state == .idle, active == nil, editor == nil else { return }
+        guard engine.state == .idle, active == nil, editor == nil, !placing else { return }
         if let free = clock.freeSpace, free < Self.stopBytes {
             problem = "The disk is almost full. Free some space before recording."
             return
         }
+        if over != nil, !fitsOver() { over = nil; return }
+        countdown?.cancel()
+        countdown = nil
+        count = nil
+        edit?.pause()
+        if over == nil { closeEditor() }
+        start()
+    }
+
+    /// Whether the camera is set to the size of the take. Says so when it is not.
+    private func fitsOver() -> Bool {
         if let over {
             let w = clock.width > 0 ? clock.width : format?.width ?? 0, h = clock.height > 0 ? clock.height : format?.height ?? 0
             guard over.take.width == 0 || (w == over.take.width && h == over.take.height) else {
                 problem = "That take is \(over.take.width)x\(over.take.height) and the camera is set to \(w)x\(h). Pick the same size to record over it."
-                return
+                return false
             }
         }
-        closeEditor()
+        return true
+    }
+
+    private func start() {
         do {
             engine.projectFolder = over?.take.folder ?? library.folder ?? library.root.appendingPathComponent(TakeLibrary.day(Date()))
             let files = try engine.start(codec: codec)
@@ -237,6 +269,7 @@ final class AppModel: ObservableObject {
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
             active = Active(files: files, session: session, writer: TakeFileWriter(url: files.takeJSON))
         } catch {
+            over = nil
             problem = error.localizedDescription
             return
         }
@@ -282,6 +315,10 @@ final class AppModel: ObservableObject {
         guard let active, isTaking else { return }
         let t = engine.currentTime
         clock.time = t
+        if let over, let edit {
+            let end = over.kind == .part ? over.range.end : over.kind == .from ? edit.length : over.range.start
+            edit.head.time = min(over.range.start + t, end)
+        }
         clock.take = active.session.take(at: t)
         showSelection()
         if state == .recording, Date().timeIntervalSince(active.lastSave) >= 5 { autosave() }
@@ -322,6 +359,7 @@ final class AppModel: ObservableObject {
             problem = "Could not write the take file: \(error.localizedDescription)"
         }
         let id = result.files.baseName
+        let dropped = dropOver && over != nil
         takeProblems[id] = result.problem
         library.live = nil
         library.reload()
@@ -338,7 +376,9 @@ final class AppModel: ObservableObject {
                 movie: result.files.movie, wav: sound, take: json, project: TakeLibrary.isDate(folder) ? nil : folder,
                 folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
                 extras: [SceneFile.url(for: result.files.movie), SceneFile.screenURL(for: result.files.movie)].filter { fm.fileExists(atPath: $0.path) })
-            if let words {
+            if dropped {
+                handoffChanged(id, .local)
+            } else if let words {
                 takeAfter[id] = afterTake
                 handoff.enqueue(.init(id: id, movie: result.files.movie, wav: sound, take: json, words: words))
             } else if afterTake == .nothing {
@@ -349,25 +389,39 @@ final class AppModel: ObservableObject {
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
-        if let over, result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
+        if dropped {
+            let start = over?.range.start ?? 0
+            over = nil
+            edit?.seek(start)
+            show("Cancelled. The recording is in Takes.")
+        } else if let over, result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
             let movie = result.files.movie, marks = take.marks
+            placing = true
             Task {
+                defer { placing = false }
                 do {
                     try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks) }.value
                     guard self.over == over else { return library.reload() }
                     self.over = nil
                     library.reload()
-                    if state == .idle {
-                        openEditor(over.take)
-                        edit?.start(at: max(0, over.range.start - 3))
+                    if state == .idle, let old = edit, old.take.id == over.take.id {
+                        let new = EditorModel(over.take, after: old)
+                        new.start(at: over.range.start, selecting: movie.lastPathComponent)
+                        old.close()
+                        use(new)
                     }
                 } catch {
                     self.over = nil
+                    edit?.seek(over.range.start)
                     problem = "Could not record over the take: \(error.localizedDescription) Your new recording is in the Takes list."
                 }
             }
         }
-        if over == nil, editAfter, result.durationSeconds > 0 {
+        else if over != nil {
+            over = nil
+            edit?.seek(edit?.head.time ?? 0)
+        }
+        else if editAfter, result.durationSeconds > 0 {
             let movie = result.files.movie, end = result.durationSeconds
             Task {
                 let item = await TakeLibrary.item(movie)
@@ -389,7 +443,11 @@ final class AppModel: ObservableObject {
 
     private func handoffChanged(_ id: String, _ status: FootageHandoff.Status) {
         takeStatus[id] = status
-        if case .failed = status { showTakes = true }
+        if case let .failed(why) = status {
+            showTakes = true
+            // Parts of a take have no row to show it in.
+            if library.takes.contains(where: { $0.parts.contains(id + ".mov") }) { problem = why }
+        }
     }
 
     // MARK: Takes and the editor
@@ -424,7 +482,10 @@ final class AppModel: ObservableObject {
         over = nil
         closeEditor()
         if voice.isOn { voice.toggle() }  // it would follow the playback
-        let new = EditorModel(take)
+        use(EditorModel(take))
+    }
+
+    private func use(_ new: EditorModel) {
         new.onSaved = { [weak self] in self?.library.reload() }
         edit = new
     }
@@ -457,21 +518,45 @@ final class AppModel: ObservableObject {
     }
 
     private func recordInto(_ new: Over) {
+        guard over == nil, state == .idle, active == nil, let edit else { return }
         let take = new.take, range = new.range
-        closeEditor()
         over = new
+        guard fitsOver() else { over = nil; return }
+        edit.pause()
         // The script goes to where that part was read, if it is still the same script.
         let json = take.movie.deletingPathExtension().appendingPathExtension("take.json")
         if let old = try? JSONDecoder().decode(Take.self, from: Data(contentsOf: json)), let lines = old.script?.lines,
            lines == prompter.script?.lines, let line = old.lineTimes.last(where: { $0.at <= range.start + 0.1 })?.line {
             prompter.jump(to: line, how: .key)
         }
+        edit.seek(range.start)
+        // Plays the last 2 seconds, so the new part can match how it sounded.
+        countdown = Task { [weak self] in
+            for n in [3, 2, 1] {
+                self?.count = n
+                if n == 2 { edit.lead(to: range.start, seconds: 2) }
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+            }
+            guard let self else { return }
+            edit.pause()
+            edit.head.time = range.start
+            self.record()
+            if self.active == nil { self.over = nil }  // it could not start
+        }
     }
 
-    /// Back to the take without recording.
+    /// Back to the take as it was. What was recorded so far is kept as its own take.
     func cancelOver() {
-        guard let over, state == .idle, active == nil else { return }
-        openEditor(over.take)
+        guard let over, !placing else { return }
+        if isTaking {
+            dropOver = true
+            stop()
+        } else if state == .idle, active == nil {
+            edit?.pause()
+            edit?.seek(over.range.start)
+            self.over = nil
+        }
     }
 
     var exporting: Bool { export?.running == true }
@@ -805,13 +890,28 @@ final class AppModel: ObservableObject {
 
     /// True when the key was ours.
     private func handleKey(_ event: NSEvent) -> Bool {
+        // Nothing else in the window takes plain keys, so macOS would beep at them, into the mic.
+        ours(event) && (act(event) || Self.beeps(event.modifierFlags, event.keyCode))
+    }
+
+    /// Keys macOS would answer with a beep. Tab moves around, and Command and Control belong to the menus.
+    nonisolated static func beeps(_ modifiers: NSEvent.ModifierFlags, _ key: UInt16) -> Bool {
+        modifiers.isDisjoint(with: [.command, .control]) && key != 48
+    }
+
+    /// Typed at the main window, and not into text.
+    private func ours(_ event: NSEvent) -> Bool {
         guard let window, event.window === window, window.attachedSheet == nil, NSApp.modalWindow == nil,
               !(window.firstResponder is NSText) else { return false }
+        return true
+    }
+
+    private func act(_ event: NSEvent) -> Bool {
         if event.keyCode == 53, showHelp {
             showHelp = false
             return true
         }
-        if event.keyCode == 53, edit == nil, over != nil, state == .idle {
+        if event.keyCode == 53, over != nil {
             cancelOver()
             return true
         }
@@ -821,7 +921,7 @@ final class AppModel: ObservableObject {
             if !event.isARepeat { stop() }
             return true
         }
-        if let edit { return modifiers.isEmpty && editKey(event, key, edit) }
+        if let edit, over == nil { return modifiers.isEmpty && editKey(event, key, edit) }
         if modifiers == .option, event.keyCode == 123 || event.keyCode == 124 {
             return nudge(event.keyCode == 123 ? -0.25 : 0.25, end: event.modifierFlags.contains(.shift))
         }
@@ -846,7 +946,7 @@ final class AppModel: ObservableObject {
         case "i": action = markIn
         case "o": action = markOut
         case "b": action = back
-        case "e": action = editNow
+        case "e": action = over == nil ? editNow : stop
         case "k": action = keeper
         case "t": action = nextLayout
         case "v": action = voice.toggle

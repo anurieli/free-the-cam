@@ -5,9 +5,24 @@ import SwiftUI
 /// The camera picture. One layer for the life of the window: rebuilding it would disturb the session.
 struct PreviewView: NSViewRepresentable {
     let model: AppModel
+    /// There are two places for it, the recorder and the editor. This says which one has it.
+    let here: Bool
 
-    func makeNSView(context: Context) -> PreviewNSView { PreviewNSView(model: model) }
-    func updateNSView(_ view: PreviewNSView, context: Context) {}
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        take(view)
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) { take(view) }
+
+    private func take(_ view: NSView) {
+        let preview = model.preview
+        guard here ? preview.superview !== view : preview.superview == nil else { return }
+        preview.frame = view.bounds
+        preview.autoresizingMask = [.width, .height]
+        view.addSubview(preview)
+    }
 }
 
 final class PreviewNSView: NSView {
@@ -119,10 +134,11 @@ final class PreviewNSView: NSView {
 struct PreviewArea: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    var here = true
 
     var body: some View {
         ZStack {
-            PreviewView(model: model)
+            PreviewView(model: model, here: here)
             emptyMessage
             GeometryReader { geo in
                 if prompter.layout == .overlay, prompter.script != nil {

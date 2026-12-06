@@ -4,11 +4,12 @@ import SwiftUI
 struct EditorView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var edit: EditorModel
+    @ObservedObject var prompter = AppModel.shared.prompter
 
     var body: some View {
         HStack(spacing: 1) {
             VStack(spacing: 1) {
-                header
+                header.disabled(model.over != nil)
                 ZStack {
                     PlayerView(player: edit.player)
                     if let flash = model.flash {
@@ -20,9 +21,22 @@ struct EditorView: View {
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { edit.togglePlay() }
-                EditTimeline(edit: edit)
+                .overlay {
+                    if model.over != nil, model.count == nil { PreviewArea(model: model, prompter: prompter, here: true) }
+                }
+                .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
+                .allowsHitTesting(model.count == nil)
+                EditTimeline(edit: edit).allowsHitTesting(model.over == nil)
             }
-            CutsPanel(model: model, edit: edit).frame(width: 260)
+            if model.over != nil, prompter.layout == .side, prompter.script != nil {
+                VStack(spacing: 0) {
+                    PrompterHeader(voice: model.voice).background(Color.panel)
+                    PrompterView(model: prompter, overlay: false)
+                }
+                .frame(width: 420)
+            } else {
+                CutsPanel(model: model, edit: edit).frame(width: 260).disabled(model.over != nil)
+            }
         }
         .background(Color.windowBack)
     }
@@ -399,6 +413,36 @@ private struct CutsPanel: View {
         .onTapGesture {
             edit.selection = .cut(cut.id)
             edit.seek(max(0, cut.start - 1.5))
+        }
+    }
+}
+
+/// What is being recorded into the take, and the countdown to it.
+private struct OverBadge: View {
+    let over: AppModel.Over
+    let count: Int?
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if let count {
+                Text("\(count)").font(.system(size: 120, weight: .black)).monospacedDigit().shadow(radius: 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            Text("\(text)   Esc cancels").font(.system(size: 15, weight: .semibold))
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(.blue.opacity(0.9), in: Capsule()).padding(12)
+        }
+        .foregroundStyle(.white)
+        .allowsHitTesting(false)
+    }
+
+    private var text: String {
+        let start = clockText(over.range.start)
+        switch over.kind {
+        case .part: return over.range.length == 0 ? "Retaking the part at \(start)" : "Recording over \(start) to \(clockText(over.range.end))"
+        case .from: return "Recording over \(start)"
+        case .insert: return "Inserting at \(start)"
+        case .more: return "Carrying on from \(start)"
         }
     }
 }

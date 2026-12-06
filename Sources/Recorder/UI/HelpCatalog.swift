@@ -94,10 +94,10 @@ enum HelpCatalog {
         ]),
         .init(title: "Redo and add", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
             .init(name: "Retake", keys: ["N"],
-                  text: "Records over the take from where you are, for as long as you talk. To pick the part first, use Cut in, or Split and click it. "
-                      + "Press R to start and Cmd . when done. The original stays, so you can switch back in the list."),
-            .init(name: "Insert", keys: ["A"], text: "Records a new part and adds it where you are. Nothing is cut."),
-            .init(name: "Keep recording", keys: ["E"], text: "Carries on from the end of this take, as one video."),
+                  text: "Records over the take from where you are, for as long as you talk. You hear the last 2 seconds, then the camera comes on. "
+                      + "Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it."),
+            .init(name: "Insert", keys: ["A"], text: "The same, but adds a new part where you are. Nothing is cut."),
+            .init(name: "Keep recording", keys: ["E"], text: "Carries on from the end of this take, as one video, after a short countdown."),
         ]),
         .init(title: "Takes and saving", entries: [
             .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),

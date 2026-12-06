@@ -160,6 +160,23 @@ final class EditTests: XCTestCase {
         let head = await edit.head.time
         XCTAssert(head > 1 && head < 2, "\(head)")  // one second in, playing the new part
         await edit.close()
+        let listed = await TakeLibrary.item(one.movie)
+        XCTAssertEqual(listed.parts, ["REC_2.mov"])
+
+        // The editor that takes over selects the new part, and can undo it.
+        let next = await EditorModel(one, after: edit)
+        await next.start(at: 1, selecting: "REC_2.mov")
+        try await Task.sleep(for: .seconds(3))
+        let picked = await next.selectedCut, undoable = await next.canUndo, spot = await next.head.time
+        XCTAssertEqual(picked, t.cuts.first?.id)
+        XCTAssertTrue(undoable)
+        XCTAssertEqual(spot, 1, accuracy: 0.01)
+        await next.seek(3)
+        await next.lead(to: 3, seconds: 2)
+        try await Task.sleep(for: .seconds(1))
+        let leading = await next.playing
+        XCTAssertTrue(leading)
+        await next.close()
 
         try await EditorModel.record(.init(take: one, range: r(5, 5), kind: .insert), with: two.movie, marks: [])
         let added = try XCTUnwrap(Edit.load(for: one.movie).timeline)
@@ -216,6 +233,14 @@ final class EditTests: XCTestCase {
         let from = try XCTUnwrap(Edit.load(for: one.movie).timeline?.cuts.first { $0.fill != nil })
         XCTAssertEqual(from.start, 2)
         XCTAssertEqual(from.end - from.start, from.fill!.length, accuracy: 0.001)
+    }
+
+    func testPlainKeysNeverBeep() {
+        for key in UInt16(0)...127 where key != 48 {
+            for flags: NSEvent.ModifierFlags in [[], .shift, .option, .function] { XCTAssertTrue(AppModel.beeps(flags, key)) }
+            XCTAssertFalse(AppModel.beeps(.command, key))
+        }
+        XCTAssertFalse(AppModel.beeps([], 48))
     }
 
     func testEdgesStayInOrder() {

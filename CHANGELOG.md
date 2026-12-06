@@ -24,3 +24,5 @@
 - Record your screen while you talk: float it over the camera or put it behind you, move it and switch while recording.
 - Horizontal or vertical videos, chosen before recording or later in the editor.
 - How to card reorganized: basic controls, screen sharing, marking mistakes, script, Follow Voice, editing, redo and add, takes and saving.
+- No more beeps from keys the app does not use.
+- Retake, Insert and Keep recording happen inside the editor, after a 3-2-1 countdown. Parts no longer show up as separate takes.

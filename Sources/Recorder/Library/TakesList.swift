@@ -60,7 +60,7 @@ struct TakesList: View {
     }
 
     private var footer: String {
-        let used = sizeText(library.shown.reduce(0) { $0 + $1.bytes })
+        let used = sizeText(library.bytes)
         let free = clock.freeSpace.map { "   \(sizeText($0)) free" } ?? ""
         return "\(used) here\(free)"
     }

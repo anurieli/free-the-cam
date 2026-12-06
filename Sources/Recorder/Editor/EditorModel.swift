@@ -39,6 +39,7 @@ final class EditorModel: ObservableObject {
     private var canSave = true
     private var more: [Edit.More] = []
     private var firstSeek: Double?
+    private var firstPick: String?
     private var pieces: [Timeline.Piece] = []
     /// Seconds in the edited video. An added part is one point in the recording, so `head` is not enough.
     private var place = 0.0
@@ -48,8 +49,16 @@ final class EditorModel: ObservableObject {
     private var ended: NSObjectProtocol?
     private var closed = false
 
-    init(_ take: TakeItem) {
+    /// `after` is the editor it takes over from: the same take, with something new recorded into it.
+    init(_ take: TakeItem, after old: EditorModel? = nil) {
         self.take = take
+        if let old {
+            past = old.past + [old.timeline]
+            zoom = old.zoom
+            left = old.left
+            peaks = old.peaks
+            pictures = old.pictures
+        }
         do {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks)
@@ -100,6 +109,7 @@ final class EditorModel: ObservableObject {
             self.media = media
             rebuild()
             if let t = firstSeek { seek(t) }
+            if let cut = timeline.cuts.first(where: { $0.fill != nil && $0.fill?.file == firstPick }) { selection = .cut(cut.id) }
             let opened = media
             if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
             await loadPictures()
@@ -128,7 +138,8 @@ final class EditorModel: ObservableObject {
 
     private func openFills(clean: Bool) async -> [String: EditMedia] {
         // Undo can bring back any of them, but only within this session, and they are all here from the start.
-        (try? await Self.openFills(Set(timeline.cuts.compactMap { $0.fill?.file }), near: take.movie, clean: clean)) ?? [:]
+        let used = ([timeline] + past).flatMap { $0.cuts.compactMap { $0.fill?.file } }
+        return (try? await Self.openFills(Set(used), near: take.movie, clean: clean)) ?? [:]
     }
 
     private nonisolated static func cleaned(_ wav: URL) throws -> URL {
@@ -143,6 +154,7 @@ final class EditorModel: ObservableObject {
 
     private func loadPictures() async {
         guard !closed, media?.hasPicture == true else { return }
+        pictures = []
         var makers: [URL: AVAssetImageGenerator] = [:]
         let count = 36
         let slack = CMTime(seconds: length / Double(count), preferredTimescale: 600)
@@ -255,7 +267,21 @@ final class EditorModel: ObservableObject {
     }
 
     /// Where to be once it has loaded.
-    func start(at t: Double) { firstSeek = t }
+    func start(at t: Double, selecting file: String? = nil) {
+        firstSeek = t
+        firstPick = file
+        head.time = t
+    }
+
+    /// Plays the last seconds before a point.
+    func lead(to t: Double, seconds: Double) {
+        pause()
+        let end = Timeline.output(min(max(t, 0), length), pieces, atEnd: true)
+        guard player.currentItem != nil, end > 0.1 else { return }
+        go(to: max(0, end - seconds))
+        player.play()
+        playing = true
+    }
 
     private func go(to output: Double) {
         place = output

@@ -91,6 +91,10 @@ Edits are saved in a small `.edit.json` file beside the recording. The recording
 
 Exports are saved beside the take as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
+Retake, Insert and Keep recording happen inside the editor, with a 3-2-1 countdown that plays the 2 seconds before. `Esc` cancels, and keeps what was recorded as its own take. Parts recorded into a take are not listed as takes of their own. All of this is built, not yet tried with a live camera.
+
+**Check by hand: no beeps.** Press every letter, number and arrow, and Delete, Return and Esc, in the recorder and in the editor. None may beep. Then type in the script editor and a rename box: typing must work.
+
 ## Projects and takes
 
 | What | How | Status |
@@ -193,9 +197,9 @@ Edits are saved by themselves. Your recording is never changed.
 
 Open a take, or press E while recording, and move to the spot you want.
 
-- **Retake** (`N`): Records over the take from where you are, for as long as you talk. To pick the part first, use Cut in, or Split and click it. Press R to start and Cmd . when done. The original stays, so you can switch back in the list.
-- **Insert** (`A`): Records a new part and adds it where you are. Nothing is cut.
-- **Keep recording** (`E`): Carries on from the end of this take, as one video.
+- **Retake** (`N`): Records over the take from where you are, for as long as you talk. You hear the last 2 seconds, then the camera comes on. Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it.
+- **Insert** (`A`): The same, but adds a new part where you are. Nothing is cut.
+- **Keep recording** (`E`): Carries on from the end of this take, as one video, after a short countdown.
 
 ### Takes and saving
 

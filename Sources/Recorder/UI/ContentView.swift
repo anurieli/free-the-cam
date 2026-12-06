@@ -12,10 +12,10 @@ struct ContentView: View {
                 if model.showTakes { TakesList(model: model, library: model.library, clock: model.clock).frame(width: 240) }
                 ZStack {
                     recorder.opacity(model.edit == nil ? 1 : 0)
-                    if let edit = model.edit { EditorView(model: model, edit: edit).id(edit.take.id) }
+                    if let edit = model.edit { EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)) }
                 }
             }
-            if let edit = model.edit {
+            if let edit = model.edit, model.over == nil {
                 EditorBar(model: model, edit: edit)
             } else {
                 ControlBar(model: model, prompter: prompter)
@@ -39,7 +39,7 @@ struct ContentView: View {
     private var stage: some View {
         HStack(spacing: 1) {
             VStack(spacing: 1) {
-                PreviewArea(model: model, prompter: prompter)
+                PreviewArea(model: model, prompter: prompter, here: model.edit == nil)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 TimelineStrip(model: model, clock: model.clock)
                 HStack(spacing: 1) {
@@ -157,13 +157,7 @@ private struct Notices: View {
                     Button("Dismiss") { model.problem = nil }.focusable(false)
                 }
             }
-            if let over = model.over {
-                notice(Self.text(over)
-                    + (model.state == .idle ? "Press R when you're ready." : "Press Cmd . when you're done."), .blue, text: .white) {
-                    if model.state == .idle { Button("Cancel (Esc)") { model.cancelOver() }.focusable(false) }
-                }
-            }
-            if model.state == .paused {
+            if model.state == .paused, model.over == nil {
                 notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .orange) {
                     Button("Edit now (E)") { model.editNow() }.focusable(false)
                 }
@@ -179,17 +173,6 @@ private struct Notices: View {
             if let format = model.format, format.width < 3840 {
                 notice("Camera is offering only \(format.width)x\(format.height)", .yellow) { EmptyView() }
             }
-        }
-    }
-
-    private static func text(_ over: AppModel.Over) -> String {
-        let start = clockText(over.range.start), name = over.take.title
-        switch over.kind {
-        case .part: return over.range.length == 0 ? "Retaking the part added at \(start) of \(name). "
-            : "Retaking \(start) to \(clockText(over.range.end)) of \(name). "
-        case .from: return "Recording over \(name) from \(start). "
-        case .insert: return "Adding a part at \(start) of \(name). "
-        case .more: return "Carrying on from the end of \(name). "
         }
     }
 

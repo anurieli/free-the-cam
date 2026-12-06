@@ -17,6 +17,8 @@ struct TakeItem: Identifiable, Equatable {
     let marks: [Mark]
     /// Cuts and stars, after editing.
     let cuts: Int, stars: Int
+    /// Movies recorded into it.
+    var parts: Set<String> = []
 
     var folder: URL { movie.deletingLastPathComponent() }
 }
@@ -64,7 +66,12 @@ final class TakeLibrary: ObservableObject {
     /// The take being recorded, which has its own row.
     var live: String?
 
-    var shown: [TakeItem] { takes.filter { $0.project == current && $0.name != live } }
+    /// Parts recorded into another take belong to that take.
+    var shown: [TakeItem] {
+        let parts = Set(takes.flatMap(\.parts))
+        return takes.filter { $0.project == current && $0.name != live && !parts.contains($0.movie.lastPathComponent) }
+    }
+    var bytes: Int64 { takes.filter { $0.project == current && $0.name != live }.reduce(0) { $0 + $1.bytes } }
     /// nil puts takes in today's date folder.
     var folder: URL? { current.map { root.appendingPathComponent($0) } }
 
@@ -127,7 +134,8 @@ final class TakeLibrary: ObservableObject {
             title: edit?.title ?? date.formatted(date: .abbreviated, time: .shortened),
             date: date, length: length.isFinite ? length : 0, bytes: bytes,
             width: take?.video.width ?? 0, height: take?.video.height ?? 0, marks: take?.marks ?? [],
-            cuts: timeline.cuts.filter(\.on).count, stars: timeline.stars.count)
+            cuts: timeline.cuts.filter(\.on).count, stars: timeline.stars.count,
+            parts: Set((edit?.more ?? []).map(\.file) + timeline.cuts.compactMap { $0.fill?.file }).subtracting([movie.lastPathComponent]))
     }
 
     private func loadPictures() {
