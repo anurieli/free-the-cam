@@ -94,6 +94,8 @@ struct Timeline: Codable, Equatable {
     var clean = false
     /// nil: as it was recorded.
     var frame: FrameShape?
+    /// Parts of the picture that are hidden. See `hidden`.
+    var blurs: [Blur]?
 
     init() {}
 

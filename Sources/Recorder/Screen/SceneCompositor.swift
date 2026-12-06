@@ -11,9 +11,14 @@ final class SceneInstruction: NSObject, AVVideoCompositionInstructionProtocol {
     let camera: CMPersistentTrackID, screen: CMPersistentTrackID?
     let transform: CGAffineTransform
     let scenes: [SceneFile.Change]
+    let blurs: [Blur]
+    let pieces: [Timeline.Piece]
 
     /// `scenes` in time order, in the edited video's time.
-    init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, transform: CGAffineTransform, scenes: [SceneFile.Change]) {
+    init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, transform: CGAffineTransform, scenes: [SceneFile.Change],
+         blurs: [Blur] = [], pieces: [Timeline.Piece] = []) {
+        self.blurs = blurs
+        self.pieces = pieces
         timeRange = range
         self.camera = camera
         self.screen = screen
@@ -50,7 +55,10 @@ final class SceneCompositor: NSObject, AVVideoCompositing {
             let size = request.renderContext.size
             let image = { (id: CMPersistentTrackID?) in id.flatMap { request.sourceFrame(byTrackID: $0) }.map { CIImage(cvPixelBuffer: $0) } }
             let scene = plan.scene(at: request.compositionTime.seconds)
-            let picture = Self.draw(scene, size: size, camera: image(plan.camera).map { Self.upright($0, plan.transform) }, screen: image(plan.screen))
+            var picture = Self.draw(scene, size: size, camera: image(plan.camera).map { Self.upright($0, plan.transform) }, screen: image(plan.screen))
+            if !plan.blurs.isEmpty {
+                picture = Blur.draw(plan.blurs, at: Timeline.source(request.compositionTime.seconds, plan.pieces), on: picture, size: size)
+            }
             context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: CGColorSpace(name: CGColorSpace.itur_709))
             request.finish(withComposedVideoFrame: out)
         }

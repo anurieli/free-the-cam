@@ -12,7 +12,7 @@ final class Playhead: ObservableObject {
 /// One take, open in the editor.
 @MainActor
 final class EditorModel: ObservableObject {
-    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID) }
+    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID) }
 
     let take: TakeItem
     let player = AVPlayer()
@@ -27,6 +27,10 @@ final class EditorModel: ObservableObject {
     @Published var problem: String?
     @Published var selection: Selection?
     @Published private(set) var cutIn: Double?
+    /// The blur being drawn.
+    @Published private(set) var blurTool: Blur.Shape?
+    /// Its corners so far, when they are clicked one by one.
+    @Published var blurCorners: [Blur.Point] = []
 
     enum Words: Equatable { case waiting, ask, working, failed(String), ready([Word]) }
     @Published private(set) var words = Words.waiting
@@ -341,6 +345,7 @@ final class EditorModel: ObservableObject {
 
     private func changed() {
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }) { selection = nil }
+        if case let .blur(id)? = selection, timeline.blur(id) == nil { selection = nil }
         if case let .clip(r)? = selection, !timeline.clips(in: length).contains(r) { selection = nil }
         save()
         rebuild()
@@ -393,6 +398,7 @@ final class EditorModel: ObservableObject {
         switch selection {
         case let .clip(r)?: change { t in _ = t.addCut(r.start, r.end, why: "Cut", in: length) }
         case let .cut(id)?: change { $0.cuts.removeAll { $0.id == id } }
+        case let .blur(id)?: change { $0.removeBlur(id) }
         case nil: break
         }
     }
@@ -437,7 +443,7 @@ final class EditorModel: ObservableObject {
                 && head.time >= clip.start && head.time <= clip.end: r = clip
             case .clip?: break
             case let .cut(id)?: r = timeline.cuts.first { $0.id == id }.map { .init(start: $0.start, end: $0.end) }
-            case nil: break
+            case .blur?, nil: break
             }
         }
         return r.flatMap { $0.length >= Timeline.shortest || (cutIn == nil && $0.length == 0) ? $0 : nil }
@@ -566,6 +572,51 @@ final class EditorModel: ObservableObject {
         return new.count
     }
 
+    // MARK: Blur
+
+    var frameSize: CGSize { media?.hasPicture == true && timeline.pictureOn ? media?.frameSize(timeline) ?? .zero : .zero }
+    var selectedBlur: Blur? { if case let .blur(id)? = selection { return timeline.blur(id) } else { return nil } }
+
+    func startBlur(_ shape: Blur.Shape) {
+        guard frameSize != .zero else { return }
+        pause()
+        if original { toggleOriginal() }
+        clearSelection()
+        blurTool = shape
+    }
+
+    private func stopDrawing() {
+        blurTool = nil
+        blurCorners = []
+    }
+
+    /// From here, for a few seconds.
+    private func newBlur(_ make: (Double, Double) -> Blur) {
+        stopDrawing()
+        let start = max(0, min(head.time, length - 0.5))
+        let blur = make(start, min(length, start + 5))
+        change { $0.blurs = $0.hidden + [blur] }
+        selection = .blur(blur.id)
+    }
+
+    func addBlur(_ shape: Blur.Shape, _ box: Blur.Box) {
+        guard box.width > 0.005, box.height > 0.005 else { return }
+        newBlur { Blur(shape, box: box, from: $0, to: $1) }
+    }
+
+    func finishDrawing() {
+        let corners = blurCorners
+        guard corners.count > 2 else { return stopDrawing() }
+        newBlur { Blur(drawn: corners, from: $0, to: $1) }
+    }
+
+    func changeBlur(_ id: UUID, _ body: (inout Blur) -> Void) { change { $0.changeBlur(id, body) } }
+
+    func endBlur(_ id: UUID, start: Bool) {
+        let t = head.time
+        changeBlur(id) { $0.moveEnd(start: start, to: t, in: length) }
+    }
+
     // MARK: The timeline on screen
 
     func select(at t: Double) {
@@ -586,8 +637,15 @@ final class EditorModel: ObservableObject {
     }
 
     func dragEdge(_ id: UUID, start: Bool, to t: Double) {
+        drag { $0.moveEdge(of: id, start: start, to: t, in: length) }
+    }
+
+    /// Shows a change while the mouse moves. `endDrag` makes it real, as one undo.
+    func drag(_ body: (inout Timeline) -> Void) {
         if dragStart == nil { dragStart = timeline; pause() }
-        timeline.moveEdge(of: id, start: start, to: t, in: length)
+        guard var new = dragStart else { return }
+        body(&new)
+        timeline = new
     }
 
     func endDrag() {
@@ -613,6 +671,7 @@ final class EditorModel: ObservableObject {
         selection = nil
         wordPick = nil
         cutIn = nil
+        stopDrawing()
     }
 }
 

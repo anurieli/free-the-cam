@@ -965,6 +965,7 @@ extension AppModel {
         case 124: edit.step(shift ? 1 : 1.0 / 30); return true
         case 51, 117: edit.deleteSelection(); return true
         case 53: edit.clearSelection(); return true
+        case 36, 76: if edit.blurTool != nil { edit.finishDrawing(); return true }
         default: break
         }
         let action: () -> Void
@@ -980,6 +981,7 @@ extension AppModel {
         case "e": action = recordMore
         case "k": action = edit.star
         case "x": action = edit.cutPick
+        case "b": action = { edit.startBlur(.box) }
         case "c": action = edit.toggleOriginal
         default: return false
         }

@@ -91,6 +91,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Make a transcript on the Mac | Transcript tab, needs macOS 26 | Built, not yet tried with real speech |
 | Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
 | Remove filler words, after showing which | Transcript tab | Finding them tested, list built |
+| Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Blur | Export tested with generated video, drawing on the picture built |
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
@@ -206,6 +207,17 @@ Cut your video by deleting words. Open a take and click Transcript at the top ri
 - **Remove filler words**: Finds every um and uh, and words like "you know". You choose which to cut.
 - **Search**: Type in the box and press Return for the next match. Esc goes back.
 
+### Blur
+
+Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.
+
+- **Blur** (`B`): Press B and drag over what to hide. For an oval or your own shape, use the Blur menu at the top.
+- **Draw it**: Draw around the thing, or click its corners and double-click to finish.
+- **Move and resize**: Drag the blur on the picture. Drag its dots to change its shape.
+- **When it shows**: It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that.
+- **It moves**: Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two.
+- **Unblur** (`Delete`): Removes the blur you clicked.
+
 ### Redo and add
 
 Open a take, or press E while recording, and move to the spot you want.
@@ -247,4 +259,6 @@ Good to know:
 - The camera and voice share one mic, so there is one sound track to edit.
 - Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.
 - An added part can be moved or switched off, but not cut up. Its words are not in the transcript.
+- A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
+- A blur over an added part covers that whole part, if it covers the spot where the part was added.
 - Not built: titles and effects, joining old takes, more than one camera, streaming, cloud upload.

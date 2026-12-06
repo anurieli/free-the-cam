@@ -19,6 +19,7 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 - **Record over it:** say it better, right on top of the old one. The original is always kept.
 - **Edit your audio:** clean it up, silence a part, cut the long pauses.
 - **Edit by reading:** your take becomes text. Delete the words, and they're cut from the video (needs macOS 26).
+- **Blur:** hide a face, a name or anything else on screen.
 - **Read a script:** there's a teleprompter, and it can follow your voice.
 
 ## This is not video editing software
@@ -59,6 +60,7 @@ Click a saved take to edit it:
 | `M` | Silence the voice and keep the picture |
 | `N` | Retake: record over it from where you are |
 | `A` | Add a new part where you are |
+| `B` | Blur part of the picture |
 | `C` | Show the original |
 | `E` | Keep recording this take |
 | `R` | Back to the camera, for a new take |

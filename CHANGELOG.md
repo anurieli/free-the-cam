@@ -30,3 +30,4 @@
 - Added `docs/ARCHITECTURE.md`, `docs/FORMAT.md` and `CONTRIBUTING.md`.
 - Transcript: read a take as text, cut it by deleting words, find filler words, and search. Made on the Mac, needs macOS 26.
 - Choose how long a pause has to be to get cut.
+- Blur part of the picture: a box, an oval or a shape you draw, still or moving.

@@ -45,6 +45,7 @@ Any of them can be missing.
 - `timeline.cuts`: each has `id`, `start`, `end`, `why` and `on`. If `fill` is there, `fill.parts` of the recording named `fill.file` plays in place of the cut. When `start` equals `end`, the fill is added there.
 - `timeline.quiet` is where the voice is silenced. `splits` and `stars` are points.
 - `voiceOn`, `pictureOn`, `volume`, `clean` and `frame` apply to the whole take.
+- `timeline.blurs`: each has `id`, `start`, `end`, `shape` (`box`, `round`, `oval` or `drawn`), `points` (a drawn shape's corners, as fractions of its box), `strength` and `feather` (0 to 1), `pixels` (squares instead of blur), `moves`, and `keys`. A key has a time, `at`, and a `box`: `x`, `y`, `width` and `height` as fractions of the frame from the top left. Between keys the box moves in a straight line.
 - `more`: recordings that carry on after this one, as `file` and `length`.
 - With no `timeline`, the cuts and stars are the marks in `recording`.
 

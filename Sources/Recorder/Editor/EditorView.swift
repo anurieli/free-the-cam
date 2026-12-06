@@ -20,7 +20,8 @@ struct EditorView: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { edit.togglePlay() }
+                .onTapGesture { if case .blur? = edit.selection { edit.clearSelection() } else { edit.togglePlay() } }
+                .overlay { if model.over == nil { BlurLayer(edit: edit, head: edit.head) } }
                 .overlay {
                     if model.over != nil, model.count == nil { PreviewArea(model: model, prompter: prompter, here: true) }
                 }
@@ -46,16 +47,27 @@ struct EditorView: View {
             Text(edit.take.title).font(.system(size: 16, weight: .bold)).lineLimit(1)
             HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength)
             Spacer()
-            Button { model.recordMore() } label: { Label("Keep recording (E)", systemImage: "record.circle") }
+            Button { model.recordMore() } label: { Label("Keep recording", systemImage: "record.circle").fixedSize() }
                 .focusable(false)
                 .disabled(edit.media == nil)
                 .help(HelpCatalog.tip("Keep recording"))
-            Picker("Frame", selection: Binding(get: { edit.frame }, set: { edit.setFrame($0) })) {
+            Menu {
+                ForEach(Blur.Shape.allCases, id: \.self) { s in Button { edit.startBlur(s) } label: { Label(s.label, systemImage: s.icon) } }
+            } label: {
+                Label("Blur", systemImage: "eye.slash")
+            }
+            .fixedSize().focusable(false).disabled(edit.frameSize == .zero)
+            .help(HelpCatalog.tip("Blur"))
+            Picker("Frame", selection: Binding(get: { edit.frame }, set: { new in
+                let changed = new != edit.frame && !edit.timeline.hidden.isEmpty
+                edit.setFrame(new)
+                if changed { model.say("New frame. Check that your blurs still cover things.") }
+            })) {
                 ForEach(FrameShape.allCases) { Text($0.label).tag($0) }
             }
-            .labelsHidden().frame(width: 150).focusable(false)
+            .labelsHidden().frame(width: 140).focusable(false)
             .help(HelpCatalog.tip("Frame"))
-            Toggle("Show original", isOn: Binding(get: { edit.original }, set: { _ in edit.toggleOriginal() }))
+            Toggle(isOn: Binding(get: { edit.original }, set: { _ in edit.toggleOriginal() })) { Text("Show original").fixedSize() }
                 .toggleStyle(.switch).focusable(false)
                 .help(HelpCatalog.tip("Show original"))
             if let job = model.export { ExportStatus(job: job, model: model) }
@@ -122,9 +134,13 @@ struct EditTimeline: View {
     @ObservedObject var edit: EditorModel
     @State private var drag: Drag?
 
-    private enum Drag { case head, edge(UUID, Bool) }
-    private static let ruler = 22.0, row = 62.0, gap = 4.0
-    private static var height: Double { ruler + row * 2 + gap }
+    private enum Drag { case head, edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID) }
+    private static let ruler = 22.0, row = 62.0, gap = 4.0, blurRow = 20.0
+    private static let blurTop = ruler + row * 2 + gap * 2
+    private var height: Double {
+        let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
+        return Self.blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0)
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -141,7 +157,7 @@ struct EditTimeline: View {
                 .overlay(Wheel { x, y, pinch, at in wheel(x, y, pinch, at, width) })
                 .clipped()
             }
-            .frame(height: Self.height)
+            .frame(height: height)
         }
         .padding(10)
         .background(Color.panel)
@@ -167,12 +183,25 @@ struct EditTimeline: View {
                         .help(HelpCatalog.tip("Clean"))
                     if edit.cleaning { ProgressView().controlSize(.mini) }
                 }
-                VolumeSlider(edit: edit)
+                LetGoSlider(value: edit.timeline.volume) { edit.setVolume($0) }.controlSize(.mini).help("Voice volume")
             }
             .frame(height: Self.row)
+            if !edit.timeline.hidden.isEmpty { Text("Blur").frame(height: Self.blurRow) }
+            Spacer(minLength: 0)
         }
         .font(.system(size: 13))
         .focusable(false)
+        .frame(height: height, alignment: .top)
+    }
+
+    /// The blur under the mouse, and which end of it.
+    private func blur(at p: CGPoint, _ per: Double) -> Drag? {
+        guard p.y >= Self.blurTop else { return nil }
+        let t = edit.left + p.x * per, slack = 6 * per
+        guard let b = edit.timeline.blurRows.last(where: { $0.row == Int((p.y - Self.blurTop) / Self.blurRow) && t >= $0.blur.start - slack && t <= $0.blur.end + slack })?.blur
+        else { return nil }
+        if abs(t - b.end) <= slack { return .blurEnd(b.id, false) }
+        return abs(t - b.start) <= slack ? .blurEnd(b.id, true) : .blur(b.id)
     }
 
     private func perPoint(_ width: Double) -> Double { max(edit.length, 0.1) / edit.zoom / width }
@@ -183,7 +212,12 @@ struct EditTimeline: View {
                 let per = perPoint(width)
                 let at = { (x: CGFloat) in edit.left + Double(x) * per }
                 if drag == nil {
-                    if let e = edit.edge(near: at(g.startLocation.x), tolerance: 6 * per) {
+                    if let hit = blur(at: g.startLocation, per) {
+                        drag = hit
+                        edit.pause()
+                        if case let .blur(id) = hit { edit.selection = .blur(id) }
+                        if case let .blurEnd(id, _) = hit { edit.selection = .blur(id) }
+                    } else if g.startLocation.y < Self.blurTop, let e = edit.edge(near: at(g.startLocation.x), tolerance: 6 * per) {
                         drag = .edge(e.id, e.start)
                         edit.selection = .cut(e.id)
                     } else {
@@ -193,6 +227,10 @@ struct EditTimeline: View {
                 }
                 switch drag {
                 case let .edge(id, start)? where abs(g.translation.width) >= 2: edit.dragEdge(id, start: start, to: at(g.location.x))
+                case let .blurEnd(id, start)? where abs(g.translation.width) >= 2:
+                    edit.drag { $0.changeBlur(id) { $0.moveEnd(start: start, to: at(g.location.x), in: edit.length) } }
+                case let .blur(id)? where abs(g.translation.width) >= 2:
+                    edit.drag { $0.changeBlur(id) { $0.shift(Double(g.translation.width) * per, in: edit.length) } }
                 case .head?: edit.seek(at(g.location.x))
                 default: break
                 }
@@ -288,10 +326,20 @@ struct EditTimeline: View {
         switch edit.selection {
         case let .clip(r)?: selected = r
         case let .cut(id)?: selected = t.cuts.first { $0.id == id }.map { .init(start: $0.start, end: $0.end) }
-        case nil: break
+        case .blur?, nil: break
+        }
+        for (b, row) in t.blurRows where b.end > left && b.start < right {
+            let r = rect(b.start, b.end, Self.blurTop + Double(row) * Self.blurRow, Self.blurRow - 2), on = edit.selection == .blur(b.id)
+            c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(.purple.opacity(on ? 1 : 0.7)))
+            if on { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
+            if b.moves {
+                for k in b.keys where b.covers(k.at) {
+                    c.draw(Text(Image(systemName: "diamond.fill")).font(.system(size: 8)).foregroundColor(.white), at: CGPoint(x: x(k.at), y: r.midY))
+                }
+            }
         }
         if let s = selected { c.stroke(Path(roundedRect: rect(s.start, s.end, top, both), cornerRadius: 3), with: .color(.white), lineWidth: 3) }
-        if let start = edit.cutIn { c.fill(Path(CGRect(x: x(start) - 1, y: 0, width: 3, height: Self.height)), with: .color(.orange)) }
+        if let start = edit.cutIn { c.fill(Path(CGRect(x: x(start) - 1, y: 0, width: 3, height: height)), with: .color(.orange)) }
         for s in t.stars {
             c.draw(Text(Image(systemName: "star.fill")).font(.system(size: 13)).foregroundColor(.yellow), at: CGPoint(x: x(s), y: 12))
         }
@@ -306,20 +354,6 @@ private struct HeadLine: View {
         Canvas { c, size in
             c.fill(Path(CGRect(x: (head.time - left) / perPoint - 1, y: 0, width: 2, height: size.height)), with: .color(.white))
         }
-    }
-}
-
-/// Saves when let go, so one drag is one undo.
-private struct VolumeSlider: View {
-    @ObservedObject var edit: EditorModel
-    @State private var value: Double?
-
-    var body: some View {
-        Slider(value: Binding(get: { value ?? edit.timeline.volume }, set: { value = $0 }), in: 0...1) { editing in
-            if !editing, let new = value { edit.setVolume(new); value = nil }
-        }
-        .controlSize(.mini)
-        .help("Voice volume")
     }
 }
 
@@ -375,6 +409,7 @@ private struct CutsPanel: View {
                 .labelsHidden().frame(width: 76).help("How long a pause has to be")
             }
             .focusable(false)
+            if let blur = edit.selectedBlur { BlurSettings(edit: edit, blur: blur) }
             if panel == "transcript" { TranscriptPanel(model: model, edit: edit) } else { list }
         }
         .padding(12)
@@ -391,6 +426,21 @@ private struct CutsPanel: View {
             ScrollView {
                 LazyVStack(spacing: 6) {
                     ForEach(edit.timeline.cuts) { row($0) }
+                    if !edit.timeline.hidden.isEmpty {
+                        Text("BLURS").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                        ForEach(edit.timeline.hidden) { b in
+                            HStack {
+                                Image(systemName: "eye.slash").foregroundStyle(.purple)
+                                Text("\(clockText(b.start)) to \(clockText(b.end))").monospacedDigit()
+                                Spacer()
+                            }
+                            .padding(8)
+                            .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+                            .contentShape(Rectangle())
+                            .onTapGesture { edit.pause(); edit.seek(b.start); edit.selection = .blur(b.id) }
+                        }
+                    }
                     if !edit.timeline.stars.isEmpty {
                         Text("STARS").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
@@ -480,7 +530,7 @@ struct EditorBar: View {
                 ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                 ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
                 ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
-                ControlButton(isCut ? "Put back" : "Cut", "Delete", isCut ? "plus.rectangle" : "scissors", help: "Cut or Put back") { edit.deleteSelection() }
+                ControlButton(isCut ? "Put back" : edit.selectedBlur != nil ? "Unblur" : "Cut", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : "scissors", help: "Cut or Put back") { edit.deleteSelection() }
                     .disabled(edit.selection == nil)
                 ControlButton("Retake", "N", "record.circle", help: "Retake", tint: .red) { model.recordOver() }
                 ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }

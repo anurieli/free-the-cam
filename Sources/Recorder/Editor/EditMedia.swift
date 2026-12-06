@@ -102,6 +102,12 @@ struct EditMedia {
         var video: AVVideoComposition?
     }
 
+    /// The finished picture, in pixels.
+    func frameSize(_ t: Timeline) -> CGSize {
+        let turned = size.applying(transform)
+        return frame(t).size(camera: CGSize(width: abs(turned.width), height: abs(turned.height)))
+    }
+
     func frame(_ t: Timeline) -> FrameShape { t.frame ?? scenes?.frame ?? .native }
 
     /// The edited take, ready to play or export. `pieces` says what is in it.
@@ -136,15 +142,14 @@ struct EditMedia {
             }
         }
         var video: AVMutableVideoComposition?
-        if let videoOut, hasScreen || shape != .native {
-            let turned = size.applying(transform)
+        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
-            v.renderSize = shape.size(camera: CGSize(width: abs(turned.width), height: abs(turned.height)))
+            v.renderSize = frameSize(t)
             v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(min(max(fps.rounded(), 24), 60)))
             v.instructions = [SceneInstruction(
                 CMTimeRange(start: .zero, end: max(out.duration, Self.time(total))), camera: videoOut.trackID, screen: screenOut?.trackID,
-                transform: transform, scenes: scenes)]
+                transform: transform, scenes: scenes, blurs: t.hidden, pieces: pieces)]
             video = v
         }
         guard let voiceOut else { return Built(asset: out, mix: nil, video: video) }

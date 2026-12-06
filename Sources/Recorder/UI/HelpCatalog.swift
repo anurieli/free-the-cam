@@ -99,6 +99,14 @@ enum HelpCatalog {
             .init(name: "Remove filler words", text: "Finds every um and uh, and words like \"you know\". You choose which to cut."),
             .init(name: "Search", text: "Type in the box and press Return for the next match. Esc goes back."),
         ]),
+        .init(title: "Blur", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
+            .init(name: "Blur", keys: ["B"], text: "Press B and drag over what to hide. For an oval or your own shape, use the Blur menu at the top."),
+            .init(name: "Draw it", text: "Draw around the thing, or click its corners and double-click to finish."),
+            .init(name: "Move and resize", text: "Drag the blur on the picture. Drag its dots to change its shape."),
+            .init(name: "When it shows", text: "It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that."),
+            .init(name: "It moves", text: "Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two."),
+            .init(name: "Unblur", keys: ["Delete"], text: "Removes the blur you clicked."),
+        ]),
         .init(title: "Redo and add", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
             .init(name: "Retake", keys: ["N"],
                   text: "Records over the take from where you are, for as long as you talk. You hear the last 2 seconds, then the camera comes on. "
