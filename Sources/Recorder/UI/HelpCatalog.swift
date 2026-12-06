@@ -13,6 +13,13 @@ struct HelpSection {
 
 enum HelpCatalog {
     static let sections: [HelpSection] = [
+        .init(title: "Start here", note: "Recording and editing should be simple.", entries: [
+            .init(name: "1. Record", text: "Press R to start, Space to pause and Cmd . to stop."),
+            .init(name: "2. Go back and fix it", keys: ["E"],
+                  text: "Messed up? Press E while recording or paused. Cut a part, record over it, add something you forgot, or clean up your voice. Press E again to keep recording."),
+            .init(name: "3. Send it off", text: "Export the video and post it, or give it to your editor."),
+            .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
+        ]),
         .init(title: "Recording", entries: [
             .init(name: "Record", keys: ["R"], text: "Starts a new take."),
             .init(name: "Pause, Resume", keys: ["Space"],
@@ -67,6 +74,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Editing", note: "Edits are saved by themselves. Your recording is never changed.", entries: [
             .init(name: "Back to recording", keys: ["R"], text: "Goes back to the camera. Press it again to start a new take."),
+            .init(name: "Keep recording", keys: ["E"], text: "Carries on from the end of this take, as one video."),
             .init(name: "Play, Pause", keys: ["Space"], text: "Plays the take with the cuts taken out."),
             .init(name: "Show original", keys: ["C"], text: "Plays everything you recorded, cuts included."),
             .init(name: "Cut in and Cut out", keys: ["I", "O"],
@@ -74,7 +82,7 @@ enum HelpCatalog {
             .init(name: "Split", keys: ["S"], text: "Splits the take where you are, so you can select one side."),
             .init(name: "Cut or Put back", keys: ["Delete"], text: "Cuts the part you clicked. If it's already cut, puts it back."),
             .init(name: "Retake", keys: ["N"],
-                  text: "Records the part you clicked again, or from Cut in to here. "
+                  text: "Records over the take from where you are, for as long as you talk. To pick the part first, use Cut in, or Split and click it. "
                       + "Press R to start and Cmd . when done. The original stays, so you can switch back in the list."),
             .init(name: "Insert", keys: ["A"], text: "Records a new part and adds it where you are. Nothing is cut."),
             .init(name: "Silence", keys: ["M"],

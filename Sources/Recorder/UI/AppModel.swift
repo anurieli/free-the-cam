@@ -97,10 +97,22 @@ final class AppModel: ObservableObject {
 
     /// The next recording goes over this part of an earlier take.
     struct Over: Equatable {
+        enum Kind {
+            /// In place of the range.
+            case part
+            /// In place of as much as was recorded, from the start of the range.
+            case from
+            /// Added at the start of the range.
+            case insert
+            /// Added at the end.
+            case more
+        }
+
         let take: TakeItem
         let range: Timeline.Range
-        /// Adds a part at the start of the range, and cuts nothing.
-        var adding = false
+        var kind = Kind.part
+        /// The cut it replaces.
+        var cut: UUID?
     }
     @Published private(set) var over: Over?
 
@@ -127,6 +139,7 @@ final class AppModel: ObservableObject {
     private var selectedUntil = Date.distantPast
     private var drag: (ref: MarkRef, part: MarkPart, grab: Double, start: Double)?
     private var awake: NSObjectProtocol?
+    private var editAfter = false
     private var whenFinished: (() -> Void)?
 
     private init() {
@@ -237,6 +250,13 @@ final class AppModel: ObservableObject {
         engine.stop()
     }
 
+    /// Ends the take and opens it. Keep recording carries on from there.
+    func editNow() {
+        guard isTaking else { return }
+        editAfter = true
+        stop()
+    }
+
     func togglePause() {
         switch engine.state {
         case .recording: engine.pause()
@@ -319,13 +339,13 @@ final class AppModel: ObservableObject {
             let movie = result.files.movie, marks = take.marks
             Task {
                 do {
-                    try await Task.detached { try await EditorModel.recordOver(over.take, over.range, with: movie, marks: marks, adding: over.adding) }.value
+                    try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks) }.value
                     guard self.over == over else { return library.reload() }
                     self.over = nil
                     library.reload()
                     if state == .idle {
                         openEditor(over.take)
-                        edit?.seek(max(0, over.range.start - 3))
+                        edit?.start(at: max(0, over.range.start - 3))
                     }
                 } catch {
                     self.over = nil
@@ -333,6 +353,16 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+        if over == nil, editAfter, result.durationSeconds > 0 {
+            let movie = result.files.movie, end = result.durationSeconds
+            Task {
+                let item = await TakeLibrary.item(movie)
+                guard state == .idle, active == nil, edit == nil else { return }
+                openEditor(item)
+                edit?.start(at: max(0, end - 5))
+            }
+        }
+        editAfter = false
         tellFinished()
     }
 
@@ -391,14 +421,25 @@ final class AppModel: ObservableObject {
     }
 
     func recordOver() {
-        guard let edit, let range = edit.overRange else { return show("Select a part first") }
-        recordInto(Over(take: edit.take, range: range))
+        guard let edit, edit.media != nil else { return }
+        if let range = edit.overRange {
+            recordInto(Over(take: edit.take, range: range, cut: edit.selectedCut))
+        } else {
+            let t = edit.head.time
+            guard t < edit.length - 0.1 else { return recordMore() }
+            recordInto(Over(take: edit.take, range: .init(start: t, end: t), kind: .from))
+        }
+    }
+
+    func recordMore() {
+        guard let edit, edit.media != nil else { return }
+        recordInto(Over(take: edit.take, range: .init(start: edit.length, end: edit.length), kind: .more))
     }
 
     func insertHere() {
         guard let edit, edit.media != nil else { return }
         let t = edit.head.time
-        recordInto(Over(take: edit.take, range: .init(start: t, end: t), adding: true))
+        recordInto(Over(take: edit.take, range: .init(start: t, end: t), kind: .insert))
     }
 
     private func recordInto(_ new: Over) {
@@ -788,6 +829,7 @@ final class AppModel: ObservableObject {
         case "i": action = markIn
         case "o": action = markOut
         case "b": action = back
+        case "e": action = editNow
         case "k": action = keeper
         case "t": action = nextLayout
         case "v": action = voice.toggle
@@ -818,6 +860,7 @@ extension AppModel {
         case "m": action = edit.silence
         case "n": action = recordOver
         case "a": action = insertHere
+        case "e": action = recordMore
         case "k": action = edit.star
         case "c": action = edit.toggleOriginal
         default: return false

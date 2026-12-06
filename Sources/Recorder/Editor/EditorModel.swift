@@ -37,6 +37,8 @@ final class EditorModel: ObservableObject {
     private var past: [Timeline] = [], future: [Timeline] = []
     private var dragStart: Timeline?
     private var canSave = true
+    private var more: [Edit.More] = []
+    private var firstSeek: Double?
     private var pieces: [Timeline.Piece] = []
     /// Seconds in the edited video. An added part is one point in the recording, so `head` is not enough.
     private var place = 0.0
@@ -49,7 +51,9 @@ final class EditorModel: ObservableObject {
     init(_ take: TakeItem) {
         self.take = take
         do {
-            timeline = try Edit.load(for: take.movie).timeline ?? Timeline(marks: take.marks)
+            let edit = try Edit.load(for: take.movie)
+            timeline = edit.timeline ?? Timeline(marks: take.marks)
+            more = edit.more ?? []
         } catch {
             timeline = Timeline(marks: take.marks)
             canSave = false
@@ -88,13 +92,16 @@ final class EditorModel: ObservableObject {
         do {
             var media = try await EditMedia.open(movie: take.movie, wav: take.wav)
             media.fills = await openFills(clean: false)
-            let missing = Set(timeline.cuts.compactMap { $0.fill?.file }).subtracting(media.fills.keys)
-            if !missing.isEmpty { problem = "A part recorded over this take can't be found, so it won't play: \(missing.sorted().joined(separator: ", "))" }
+            media.more = try await Self.openMore(more, near: take.movie, clean: false)
+            var missing = Set(timeline.cuts.compactMap { $0.fill?.file }).subtracting(media.fills.keys)
+            for (part, open) in zip(more, media.more) where open.media == nil { missing.insert(part.file) }
+            if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(missing.sorted().joined(separator: ", "))" }
             guard !closed else { return }
             self.media = media
             rebuild()
-            let voice = media.voiceURL
-            if media.hasVoice, let found = try? await Task.detached(operation: { try EditMedia.peaks(of: voice) }).value { peaks = found }
+            if let t = firstSeek { seek(t) }
+            let opened = media
+            if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
             await loadPictures()
         } catch {
             problem = "Could not open this take: \(error.localizedDescription)"
@@ -114,6 +121,11 @@ final class EditorModel: ObservableObject {
         return out
     }
 
+    private nonisolated static func openMore(_ more: [Edit.More], near movie: URL, clean: Bool) async throws -> [(length: Double, media: EditMedia?)] {
+        let open = try await openFills(Set(more.map(\.file)), near: movie, clean: clean)
+        return more.map { ($0.length, open[$0.file]) }
+    }
+
     private func openFills(clean: Bool) async -> [String: EditMedia] {
         // Undo can bring back any of them, but only within this session, and they are all here from the start.
         (try? await Self.openFills(Set(timeline.cuts.compactMap { $0.fill?.file }), near: take.movie, clean: clean)) ?? [:]
@@ -131,17 +143,20 @@ final class EditorModel: ObservableObject {
 
     private func loadPictures() async {
         guard !closed, media?.hasPicture == true else { return }
-        let maker = AVAssetImageGenerator(asset: AVURLAsset(url: take.movie))
-        maker.appliesPreferredTrackTransform = true
-        maker.maximumSize = CGSize(width: 200, height: 200)
+        var makers: [URL: AVAssetImageGenerator] = [:]
         let count = 36
         let slack = CMTime(seconds: length / Double(count), preferredTimescale: 600)
-        maker.requestedTimeToleranceBefore = slack
-        maker.requestedTimeToleranceAfter = slack
         let step = length / Double(count)
         for i in 0..<count where !closed {
             let t = (Double(i) + 0.5) * step
-            if let image = try? await maker.image(at: EditMedia.time(t)).image { pictures.append((Double(i) * step, image)) }
+            guard let place = media?.files(in: .init(start: t, end: t + 0.01)).first, let url = place.media?.movie else { continue }
+            let maker = makers[url] ?? AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            makers[url] = maker
+            maker.appliesPreferredTrackTransform = true
+            maker.maximumSize = CGSize(width: 200, height: 200)
+            maker.requestedTimeToleranceBefore = slack
+            maker.requestedTimeToleranceAfter = slack
+            if let image = try? await maker.image(at: EditMedia.time(place.range.start)).image { pictures.append((Double(i) * step, image)) }
         }
     }
 
@@ -157,12 +172,13 @@ final class EditorModel: ObservableObject {
         let wanted = timeline.clean ? Self.cleanURL(for: wav, bytes: bytes) : wav
         guard media.voiceURL != wanted else { return }
         cleaning = true
-        let clean = timeline.clean, movie = take.movie, files = Set(media.fills.keys)
+        let clean = timeline.clean, movie = take.movie, files = Set(media.fills.keys), more = more
         Task {
             do {
                 let new = try await Task.detached(priority: .userInitiated) {
                     var new = try await EditMedia.open(movie: movie, wav: wav, voice: clean ? try Self.cleaned(wav) : nil)
                     new.fills = try await Self.openFills(files, near: movie, clean: clean)
+                    new.more = try await Self.openMore(more, near: movie, clean: clean)
                     return new
                 }.value
                 guard new.voiceURL == wanted else { throw CocoaError(.fileReadUnknown) }
@@ -236,6 +252,9 @@ final class EditorModel: ObservableObject {
     func seek(_ t: Double) {
         go(to: Timeline.output(min(max(t, 0), length), pieces, atEnd: true))
     }
+
+    /// Where to be once it has loaded.
+    func start(at t: Double) { firstSeek = t }
 
     private func go(to output: Double) {
         place = output
@@ -367,14 +386,22 @@ final class EditorModel: ObservableObject {
         return false
     }
 
-    /// The part to record over: Cut in to here, or what is selected.
+    var selectedCut: UUID? {
+        if cutIn == nil, case let .cut(id)? = selection { return id }
+        return nil
+    }
+
+    /// The part to record over: Cut in to here, or what is selected. nil: from here.
     var overRange: Timeline.Range? {
         var r: Timeline.Range?
         if let start = cutIn {
             r = .init(start: min(start, head.time), end: max(start, head.time))
         } else {
             switch selection {
-            case let .clip(clip)?: r = clip
+            // Clicking anywhere selects what is between two cuts. Only one that was split off was chosen on purpose.
+            case let .clip(clip)? where (timeline.splits.contains(clip.start) || timeline.splits.contains(clip.end))
+                && head.time >= clip.start && head.time <= clip.end: r = clip
+            case .clip?: break
             case let .cut(id)?: r = timeline.cuts.first { $0.id == id }.map { .init(start: $0.start, end: $0.end) }
             case nil: break
             }
@@ -382,26 +409,36 @@ final class EditorModel: ObservableObject {
         return r.flatMap { $0.length >= Timeline.shortest || (cutIn == nil && $0.length == 0) ? $0 : nil }
     }
 
-    /// Saves a new recording over part of a take. The take must not be open.
-    nonisolated static func recordOver(_ take: TakeItem, _ range: Timeline.Range, with movie: URL, marks: [Mark], adding: Bool = false) async throws {
-        let wav = EditMedia.wav(of: movie)
+    /// Saves a new recording into a take. The take must not be open.
+    nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark]) async throws {
+        let take = over.take
         let old = try await EditMedia.open(movie: take.movie, wav: take.wav)
-        let new = try await EditMedia.open(movie: movie, wav: wav)
+        let new = try await EditMedia.open(movie: movie, wav: EditMedia.wav(of: movie))
         guard old.matches(new) else {
             throw TakeLibrary.Problem("The new recording is a different picture size, so it was saved as its own take.")
         }
-        let peaks = try EditMedia.peaks(of: new.voiceURL)
-        var parts = Timeline.fillParts(marks: marks, peaks: peaks, rate: EditMedia.peakRate, length: new.length)
-        if parts.isEmpty { parts = [.init(start: 0, end: new.length)] }
         var edit = try Edit.load(for: take.movie)
         var t = edit.timeline ?? Timeline(marks: take.marks)
-        let fill = Timeline.Fill(file: movie.lastPathComponent, parts: parts)
-        if adding {
-            t.insert(fill, at: range.start)
-        } else if range.length == 0 {  // again, for a part that was added
-            if let i = t.cuts.firstIndex(where: { $0.isInsert && $0.start == range.start }) { t.cuts[i].fill = fill }
+        let length = (edit.more ?? []).reduce(old.length) { $0 + $1.length }
+        if over.kind == .more {
+            t.append(marks, at: length)
+            edit.more = (edit.more ?? []) + [.init(file: movie.lastPathComponent, length: new.length)]
         } else {
-            t.recordOver(range, with: fill, in: old.length)
+            let peaks = try EditMedia.peaks(of: new.voiceURL)
+            var parts = Timeline.fillParts(marks: marks, peaks: peaks, rate: EditMedia.peakRate, length: new.length)
+            if parts.isEmpty { parts = [.init(start: 0, end: new.length)] }
+            let fill = Timeline.Fill(file: movie.lastPathComponent, parts: parts)
+            let start = over.range.start
+            switch over.kind {
+            case .insert: t.insert(fill, at: start)
+            case .from: t.recordOver(.init(start: start, end: min(length, start + fill.length)), with: fill, in: length)
+            case .part, .more:
+                if let i = t.cuts.firstIndex(where: { $0.id == over.cut && $0.isInsert }) {
+                    t.cuts[i].fill = fill
+                } else {
+                    t.recordOver(over.range, with: fill, in: length)
+                }
+            }
         }
         edit.timeline = t
         try edit.save(for: take.movie)

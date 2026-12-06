@@ -18,3 +18,6 @@
 - Renamed from Recorder to Free the Cam. Takes and settings stay where they were.
 - Insert: record a new part and add it to a take, with nothing cut.
 - Choose the recordings folder, and what happens after each take: nothing, copy to a folder, send to Footage, or run a command.
+- Edit in the middle of recording: E goes back to edit, and E again keeps recording, as one video.
+- Retake records over from any point, for as long as you talk.
+- README and How to card: recording and editing should be simple.

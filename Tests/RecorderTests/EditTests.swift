@@ -136,7 +136,7 @@ final class EditTests: XCTestCase {
         }
         let takes = await TakeLibrary.scan(root).0
         let one = try XCTUnwrap(takes.first { $0.name == "REC_1" }), two = try XCTUnwrap(takes.first { $0.name == "REC_2" })
-        try await EditorModel.recordOver(one, r(1, 2), with: two.movie, marks: [.cut(start: 3, end: 4, reason: .scrap, lines: nil)])
+        try await EditorModel.record(.init(take: one, range: r(1, 2)), with: two.movie, marks: [.cut(start: 3, end: 4, reason: .scrap, lines: nil)])
         let t = try XCTUnwrap(Edit.load(for: one.movie).timeline)
         let fill = try XCTUnwrap(t.cuts.first?.fill)
         var media = try await EditMedia.open(movie: one.movie, wav: one.wav)
@@ -161,7 +161,7 @@ final class EditTests: XCTestCase {
         XCTAssert(head > 1 && head < 2, "\(head)")  // one second in, playing the new part
         await edit.close()
 
-        try await EditorModel.recordOver(one, r(5, 5), with: two.movie, marks: [], adding: true)
+        try await EditorModel.record(.init(take: one, range: r(5, 5), kind: .insert), with: two.movie, marks: [])
         let added = try XCTUnwrap(Edit.load(for: one.movie).timeline)
         XCTAssertEqual(added.cuts.count, 2)
         let again = try ExportKind.mp4.session(media, added)
@@ -179,6 +179,43 @@ final class EditTests: XCTestCase {
         let later = await editor.head.time
         XCTAssertGreaterThan(later, 6)
         await editor.close()
+
+        // Keep recording: one video, cut across the join like any other.
+        try fm.removeItem(at: Edit.url(for: one.movie))
+        try await EditorModel.record(.init(take: one, range: r(0, 0), kind: .more), with: two.movie, marks: [.cut(start: 1, end: 2, reason: .scrap, lines: nil)])
+        let whole = try Edit.load(for: one.movie)
+        XCTAssertEqual(whole.timeline?.cuts.first?.start ?? 0, media.length + 1, accuracy: 0.001)
+        let item = await TakeLibrary.item(one.movie)
+        XCTAssertEqual(item.length, media.length * 2, accuracy: 0.1)
+        let long = await EditorModel(item)
+        try await Task.sleep(for: .seconds(4))
+        let total = await long.length, wave = await long.peaks.count, trouble = await long.problem
+        XCTAssertNil(trouble)
+        XCTAssertEqual(total, media.length * 2, accuracy: 0.001)
+        XCTAssertEqual(Double(wave) / EditMedia.peakRate, total, accuracy: 0.1)
+        await long.seek(media.length - 0.5)
+        await long.markIn()
+        await long.seek(media.length + 0.5)
+        await long.markOut()
+        await long.seek(media.length + 2.5)
+        await long.togglePlay()
+        try await Task.sleep(for: .seconds(1))
+        let playing = await long.head.time
+        XCTAssertGreaterThan(playing, media.length + 2.8)
+        let joined = await long.media!
+        let cut = await long.timeline
+        let out2 = try ExportKind.mp4.session(joined, cut)
+        await out2.export()
+        XCTAssertEqual(out2.status, .completed, String(describing: out2.error))
+        let result = try await EditMedia.open(movie: out2.outputURL!, wav: nil)
+        XCTAssertEqual(result.length, total - 2, accuracy: 0.08)
+        await long.close()
+
+        // From here: replaces as much as was said.
+        try await EditorModel.record(.init(take: one, range: r(2, 2), kind: .from), with: two.movie, marks: [.cut(start: 2, end: 99, reason: .scrap, lines: nil)])
+        let from = try XCTUnwrap(Edit.load(for: one.movie).timeline?.cuts.first { $0.fill != nil })
+        XCTAssertEqual(from.start, 2)
+        XCTAssertEqual(from.end - from.start, from.fill!.length, accuracy: 0.001)
     }
 
     func testEdgesStayInOrder() {

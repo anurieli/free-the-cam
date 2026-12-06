@@ -6,6 +6,14 @@ struct Edit: Codable, Equatable {
     var title: String?
     /// nil until the take is first edited: the marks made while recording are used.
     var timeline: Timeline?
+    /// Recorded after it, and played as if it were one recording.
+    var more: [More]?
+
+    struct More: Codable, Equatable {
+        /// The movie file name.
+        var file: String
+        var length: Double
+    }
 
     static func url(for movie: URL) -> URL { movie.deletingPathExtension().appendingPathExtension("edit.json") }
 
@@ -200,6 +208,18 @@ struct Timeline: Codable, Equatable {
         guard let id = addCut(r.start, r.end, why: "Recorded over", in: length),
               let i = cuts.firstIndex(where: { $0.id == id }) else { return }
         cuts[i].fill = fill
+    }
+
+    /// The marks made in a recording that starts at `offset`.
+    mutating func append(_ marks: [Mark], at offset: Double) {
+        let new = Timeline(marks: marks)
+        for var cut in new.cuts {
+            cut.start += offset
+            cut.end += offset
+            cuts.append(cut)
+        }
+        cuts.sort { $0.start < $1.start }
+        stars += new.stars.map { $0 + offset }
     }
 
     /// Adds `fill` at a point, cutting nothing.

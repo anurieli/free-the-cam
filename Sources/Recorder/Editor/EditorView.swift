@@ -32,6 +32,10 @@ struct EditorView: View {
             Text(edit.take.title).font(.system(size: 16, weight: .bold)).lineLimit(1)
             HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength)
             Spacer()
+            Button { model.recordMore() } label: { Label("Keep recording (E)", systemImage: "record.circle") }
+                .focusable(false)
+                .disabled(edit.media == nil)
+                .help(HelpCatalog.tip("Keep recording"))
             Toggle("Show original", isOn: Binding(get: { edit.original }, set: { _ in edit.toggleOriginal() }))
                 .toggleStyle(.switch).focusable(false)
                 .help(HelpCatalog.tip("Show original"))
@@ -411,7 +415,7 @@ struct EditorBar: View {
                 ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
                 ControlButton(isCut ? "Put back" : "Cut", "Delete", isCut ? "plus.rectangle" : "scissors", help: "Cut or Put back") { edit.deleteSelection() }
                     .disabled(edit.selection == nil)
-                ControlButton("Retake", "N", "record.circle", help: "Retake", tint: .red) { model.recordOver() }.disabled(!canRecordOver)
+                ControlButton("Retake", "N", "record.circle", help: "Retake", tint: .red) { model.recordOver() }
                 ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
                 ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
@@ -433,7 +437,5 @@ struct EditorBar: View {
         .background(Color.panel)
     }
 
-    // The playhead moves without redrawing this bar, so Cut in alone is enough here.
-    private var canRecordOver: Bool { edit.cutIn != nil || edit.selection != nil }
     private var isCut: Bool { if case .cut? = edit.selection { return true } else { return false } }
 }

@@ -101,6 +101,12 @@ final class TakeLibrary: ObservableObject {
         return (takes.sorted { $0.date > $1.date }, projects.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
     }
 
+    nonisolated static func item(_ movie: URL) async -> TakeItem {
+        let folder = movie.deletingLastPathComponent(), name = folder.lastPathComponent
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return await read(movie, files, isDate(name) ? nil : name)
+    }
+
     private nonisolated static func read(_ movie: URL, _ files: [URL], _ project: String?) async -> TakeItem {
         let name = movie.deletingPathExtension().lastPathComponent
         let wav = files.first { $0.lastPathComponent == name + ".WAV" }
@@ -112,6 +118,7 @@ final class TakeLibrary: ObservableObject {
         }
         var length = take?.duration ?? 0
         if length <= 0 { length = (try? await AVURLAsset(url: movie).load(.duration).seconds) ?? 0 }
+        length += (edit?.more ?? []).reduce(0) { $0 + $1.length }
         let date = take?.startedAt ?? (try? movie.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
         let timeline = edit?.timeline ?? Timeline(marks: take?.marks ?? [])
         return TakeItem(

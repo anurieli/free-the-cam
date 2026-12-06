@@ -64,7 +64,9 @@ Edits are saved in a small `.edit.json` file beside the recording. The recording
 | Play with the cuts skipped | `Space` | Tested |
 | Cut, split, undo, show the original | `I` and `O`, `S`, `Delete`, `Cmd+Z`, `C` | Cut, split and put back tested, the rest built |
 | Adjust a cut | Drag its red edges, or turn it off in the list | Logic tested, dragging built |
-| Retake a part, and switch back to the original | `N` | Saving, playing and exporting tested, recording it in the app built |
+| Record over from any point, or a picked part, and switch back to the original | `N` | Saving, playing and exporting tested, recording it in the app built |
+| Go back and edit in the middle of recording | `E` | Built |
+| Keep recording, as one video | `E` in the editor | Saving, playing and exporting tested, recording it in the app built |
 | Add a new part, and drag it to move it | `A` | Saving, playing and exporting tested, recording and dragging built |
 | Silence the voice and keep the picture | `M` | Tested |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
@@ -96,6 +98,15 @@ Exports are saved beside the take as `<take>_edit_v1`, `_v2` and so on. They nev
 ## How to use it
 
 The same words as the How to card in the app.
+
+### Start here
+
+Recording and editing should be simple.
+
+- **1. Record**: Press R to start, Space to pause and Cmd . to stop.
+- **2. Go back and fix it** (`E`): Messed up? Press E while recording or paused. Cut a part, record over it, add something you forgot, or clean up your voice. Press E again to keep recording.
+- **3. Send it off**: Export the video and post it, or give it to your editor.
+- **What it isn't**: This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting.
 
 ### Recording
 
@@ -147,12 +158,13 @@ Follow Voice moves the script for you as you read it aloud. It never starts, sto
 Edits are saved by themselves. Your recording is never changed.
 
 - **Back to recording** (`R`): Goes back to the camera. Press it again to start a new take.
+- **Keep recording** (`E`): Carries on from the end of this take, as one video.
 - **Play, Pause** (`Space`): Plays the take with the cuts taken out.
 - **Show original** (`C`): Plays everything you recorded, cuts included.
 - **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list.
 - **Split** (`S`): Splits the take where you are, so you can select one side.
 - **Cut or Put back** (`Delete`): Cuts the part you clicked. If it's already cut, puts it back.
-- **Retake** (`N`): Records the part you clicked again, or from Cut in to here. Press R to start and Cmd . when done. The original stays, so you can switch back in the list.
+- **Retake** (`N`): Records over the take from where you are, for as long as you talk. To pick the part first, use Cut in, or Split and click it. Press R to start and Cmd . when done. The original stays, so you can switch back in the list.
 - **Insert** (`A`): Records a new part and adds it where you are. Nothing is cut.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
@@ -185,4 +197,6 @@ Good to know:
 - The Osmo Pocket 3 offered only 1080p and 720p over USB on 2026-12-06. Free the Cam will use 4K if the camera offers it.
 - Clean loads the whole voice file, so very long takes use a lot of memory.
 - The camera and voice share one mic, so there is one sound track to edit.
-- Not built: titles and effects, joining takes, more than one camera, screen recording, streaming, cloud upload.
+- Going back to edit ends that recording file, so one video can be made of several files. Each is also listed as its own take, and goes to Footage separately.
+- An added part can be moved or switched off, but not cut up.
+- Not built: titles and effects, joining old takes, more than one camera, screen recording, streaming, cloud upload.

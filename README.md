@@ -1,24 +1,39 @@
 # Free the Cam
 
-**Why on earth do we have to spend so much money to record ourselves?**
+**Recording and editing should be simple.**
+
+Why on earth do we have to spend so much money to record ourselves?
 
 Free the Cam is a free recording studio for anyone. Plug in your camera of choice and your microphone of choice. Record and edit, all inside your own computer. That's it.
 
-You have an iPhone and a mic. You want to record yourself. It makes no sense that you need to pay a recording platform every month to do that.
-
-And it makes no sense that you need an expensive editing studio for the basics. Start, stop, pause. Scrapping a mess-up. Undoing it.
-
-The basics of getting a good video out should be free and available to everybody. This should be standard for anyone recording themselves, or recording anything. It's very simple software, and simple software should be free.
+You have an iPhone and a mic. You want to record yourself. It makes no sense that you need to pay a recording platform every month to do that. The basics of getting a good video out should be free and available to everybody. It's very simple software, and simple software should be free.
 
 So here it is. Download it, change it up, do whatever you want with it. I'm going to keep working on it.
 
-## What it does
+## All the things you need
+
+- **Record:** start, pause, continue, whatever you want.
+- **Track back while you're recording:** messed up? Go back, fix it and keep going.
+- **Cut:** take out the bad parts.
+- **Add:** forgot to say something? Record it and drop it in the middle.
+- **Record over it:** say it better, right on top of the old one. The original is always kept.
+- **Edit your audio:** clean it up, silence a part, cut the long pauses.
+- **Read a script:** there's a teleprompter, and it can follow your voice.
+
+## This is not video editing software
+
+Not in the slightest bit. It's recording software.
+
+Here's how I use it. I record in here and get it to the most ideal raw footage for my editor. Then I send it out to them, and they handle it. It just makes recording a breeze, without having to fidget.
+
+## The keys
 
 | Key | Does |
 |---|---|
 | `R` | Record at your camera's own size |
 | `Space` | Pause and resume, all in one video |
 | `Cmd+.` | Stop and save |
+| `E` | Go back and edit, right now |
 | `M` | Mute the mic |
 | `X` | Scrap: mark the sentence you just flubbed |
 | `I`, `O` | Mark a longer bad part, start and end |
@@ -40,10 +55,11 @@ Click a saved take to edit it:
 | `I`, `O` | Cut from here to there |
 | `S`, `Delete` | Split, then cut the part you clicked |
 | `M` | Silence the voice and keep the picture |
-| `N` | Retake the part you clicked |
+| `N` | Retake: record over it from where you are |
 | `A` | Add a new part where you are |
 | `C` | Show the original |
-| `R` | Back to recording |
+| `E` | Keep recording this take |
+| `R` | Back to the camera, for a new take |
 
 It can also clean up your voice and cut long pauses. Export saves a new video, or just the voice. Takes can be sorted into projects.
 

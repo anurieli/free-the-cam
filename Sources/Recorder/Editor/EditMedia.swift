@@ -5,7 +5,10 @@ struct EditMedia {
     let movie: URL
     /// The separate mic file when there is one, otherwise the movie.
     let voiceURL: URL
-    let length: Double
+    private let ownLength: Double
+    /// What was recorded after it. nil media: the file is missing, and its time stays empty.
+    var more: [(length: Double, media: EditMedia?)] = []
+    var length: Double { more.reduce(ownLength) { $0 + $1.length } }
     fileprivate let video: AVAssetTrack?
     fileprivate let voice: AVAssetTrack?
     fileprivate let videoRange: CMTimeRange
@@ -51,10 +54,35 @@ struct EditMedia {
         let length = max(videoRange.end.seconds, video == nil ? voiceRange.end.seconds : 0)
         guard length > 0 else { throw CocoaError(.fileReadCorruptFile) }
         return EditMedia(
-            movie: movie, voiceURL: sound?.0 ?? movie, length: length, video: video, voice: sound?.2,
+            movie: movie, voiceURL: sound?.0 ?? movie, ownLength: length, video: video, voice: sound?.2,
             videoRange: videoRange, voiceRange: voiceRange, transform: try await video?.load(.preferredTransform) ?? .identity,
             size: try await video?.load(.naturalSize) ?? .zero,
             assets: [asset] + (sound.map { [$0.1] } ?? []))
+    }
+
+    /// Which file plays during `r`, in order. Times are in each file.
+    func files(in r: Timeline.Range) -> [(media: EditMedia?, range: Timeline.Range)] {
+        var out: [(EditMedia?, Timeline.Range)] = []
+        var start = 0.0
+        for (length, media) in [(ownLength, Optional(self))] + more.map({ ($0.length, $0.media) }) {
+            let from = max(r.start, start), to = min(r.end, start + length)
+            if to > from { out.append((media, .init(start: from - start, end: to - start))) }
+            start += length
+        }
+        return out
+    }
+
+    /// The voice of everything, for the timeline.
+    func allPeaks() throws -> [Float] {
+        guard !more.isEmpty else { return hasVoice ? try Self.peaks(of: voiceURL) : [] }
+        var out: [Float] = [], end = 0.0
+        for (length, media) in [(ownLength, Optional(self))] + more.map({ ($0.length, $0.media) }) {
+            if let media, media.hasVoice { out += try Self.peaks(of: media.voiceURL) }
+            end += length
+            let count = Int(end * Self.peakRate)
+            out = Array(out.prefix(count)) + [Float](repeating: 0, count: max(0, count - out.count))
+        }
+        return out
     }
 
     /// The edited take, ready to play or export. `pieces` says what is in it.
@@ -67,10 +95,10 @@ struct EditMedia {
         var total = 0.0
         for piece in pieces {
             let from = piece.fill.flatMap { fills[$0.file] } ?? self
-            for r in piece.fill?.parts ?? [piece.span] {
+            for (from, r) in (piece.fill?.parts ?? [piece.span]).flatMap({ from.files(in: $0) }) {
                 let at = Self.time(total)
                 let range = CMTimeRange(start: Self.time(r.start), end: Self.time(r.end))
-                for (track, source, has) in [(videoOut, from.video, from.videoRange), (voiceOut, from.voice, from.voiceRange)] {
+                for (track, source, has) in from.map({ [(videoOut, $0.video, $0.videoRange), (voiceOut, $0.voice, $0.voiceRange)] }) ?? [] {
                     guard let track, let source else { continue }
                     let part = range.intersection(has)
                     guard part.isValid, !part.isEmpty else { continue }

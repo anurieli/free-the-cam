@@ -151,10 +151,14 @@ private struct Notices: View {
                 }
             }
             if let over = model.over {
-                notice((over.range.length == 0 ? "Adding a part at \(clockText(over.range.start)) of \(over.take.title). "
-                        : "Retaking \(clockText(over.range.start)) to \(clockText(over.range.end)) of \(over.take.title). ")
+                notice(Self.text(over)
                     + (model.state == .idle ? "Press R when you're ready." : "Press Cmd . when you're done."), .blue, text: .white) {
                     if model.state == .idle { Button("Cancel (Esc)") { model.cancelOver() }.focusable(false) }
+                }
+            }
+            if model.state == .paused {
+                notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .orange) {
+                    Button("Edit now (E)") { model.editNow() }.focusable(false)
                 }
             }
             if !model.micAllowed {
@@ -168,6 +172,17 @@ private struct Notices: View {
             if let format = model.format, format.width < 3840 {
                 notice("Camera is offering only \(format.width)x\(format.height)", .yellow) { EmptyView() }
             }
+        }
+    }
+
+    private static func text(_ over: AppModel.Over) -> String {
+        let start = clockText(over.range.start), name = over.take.title
+        switch over.kind {
+        case .part: return over.range.length == 0 ? "Retaking the part added at \(start) of \(name). "
+            : "Retaking \(start) to \(clockText(over.range.end)) of \(name). "
+        case .from: return "Recording over \(name) from \(start). "
+        case .insert: return "Adding a part at \(start) of \(name). "
+        case .more: return "Carrying on from the end of \(name). "
         }
     }
 
