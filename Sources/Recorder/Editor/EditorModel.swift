@@ -43,7 +43,7 @@ final class EditorModel: ObservableObject {
 
     var onSaved: (() -> Void)?
 
-    private var past: [Timeline] = [], future: [Timeline] = []
+    @Published private(set) var history = History()
     private var dragStart: Timeline?
     private var canSave = true
     private var more: [Edit.More] = []
@@ -62,7 +62,6 @@ final class EditorModel: ObservableObject {
     init(_ take: TakeItem, after old: EditorModel? = nil) {
         self.take = take
         if let old {
-            past = old.past + [old.timeline]
             zoom = old.zoom
             left = old.left
             peaks = old.peaks
@@ -72,6 +71,7 @@ final class EditorModel: ObservableObject {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks)
             more = edit.more ?? []
+            history = edit.history ?? History()
         } catch {
             timeline = Timeline(marks: take.marks)
             canSave = false
@@ -101,7 +101,11 @@ final class EditorModel: ObservableObject {
 
     var length: Double { media?.length ?? 0 }
     var editedLength: Double { (media?.pieces(timeline) ?? []).reduce(0) { $0 + $1.length } }
-    var canUndo: Bool { !past.isEmpty }
+    /// What undo would take back.
+    var undoName: String? { history.past.last?.name }
+    var redoName: String? { history.future.last?.name }
+    var canUndo: Bool { undoName != nil }
+    var axis: Timeline.Axis { .init(gone: timeline.gone(in: length), length: length) }
     var canClean: Bool { take.wav != nil }
 
     // MARK: Loading
@@ -147,8 +151,9 @@ final class EditorModel: ObservableObject {
     }
 
     private func openFills(clean: Bool) async -> [String: EditMedia] {
-        // Undo can bring back any of them, but only within this session, and they are all here from the start.
-        let used = ([timeline] + past).flatMap { $0.cuts.compactMap { $0.fill?.file } }
+        // Undo can bring back any of them.
+        let states = [timeline] + (history.past + history.future).compactMap(\.state.timeline)
+        let used = states.flatMap { $0.cuts.compactMap { $0.fill?.file } }
         return (try? await Self.openFills(Set(used), near: take.movie, clean: clean)) ?? [:]
     }
 
@@ -253,8 +258,7 @@ final class EditorModel: ObservableObject {
         guard playing, !seeking, output.isFinite else { return }
         place = output
         head.time = Timeline.source(output, pieces)
-        let shown = length / zoom
-        if head.time > left + shown || head.time < left { scroll(to: head.time) }
+        follow()
     }
 
     func togglePlay() {
@@ -322,7 +326,7 @@ final class EditorModel: ObservableObject {
         pause()
         let total = pieces.reduce(0) { $0 + $1.length }
         go(to: min(max(place + seconds, 0), total))
-        if head.time < left || head.time > left + length / zoom { scroll(to: head.time) }
+        follow()
     }
 
     func toggleOriginal() {
@@ -332,13 +336,18 @@ final class EditorModel: ObservableObject {
 
     // MARK: Editing
 
-    private func change(_ body: (inout Timeline) -> Void) {
+    /// Every edit comes through here. `name` is what undo calls it.
+    private func change(_ name: String, _ body: (inout Timeline) -> Void) {
         var new = timeline
         body(&new)
-        guard new != timeline else { return }
-        past.append(timeline)
-        if past.count > 200 { past.removeFirst() }
-        future = []
+        commit(name, from: timeline, to: new)
+    }
+
+    private func commit(_ name: String, from old: Timeline, to new: Timeline) {
+        guard new != old else { return }
+        var edit = Edit(timeline: old, more: more, history: history)
+        edit.step(name)
+        history = edit.history ?? history
         timeline = new
         changed()
     }
@@ -347,8 +356,10 @@ final class EditorModel: ObservableObject {
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }) { selection = nil }
         if case let .blur(id)? = selection, timeline.blur(id) == nil { selection = nil }
         if case let .clip(r)? = selection, !timeline.clips(in: length).contains(r) { selection = nil }
+        refreshWords()
         save()
         rebuild()
+        scroll(to: left)
     }
 
     private func save() {
@@ -356,6 +367,8 @@ final class EditorModel: ObservableObject {
         do {
             var edit = try Edit.load(for: take.movie)  // the title may have changed
             edit.timeline = timeline
+            edit.more = more.isEmpty ? nil : more
+            edit.history = history
             try edit.save(for: take.movie)
             onSaved?()
         } catch {
@@ -363,18 +376,25 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    func undo() {
-        guard let last = past.popLast() else { return }
-        future.append(timeline)
-        timeline = last
-        changed()
-    }
+    /// What was undone.
+    @discardableResult func undo() -> String? { travel { $0.undo() } }
+    @discardableResult func redo() -> String? { travel { $0.redo() } }
 
-    func redo() {
-        guard let next = future.popLast() else { return }
-        past.append(timeline)
-        timeline = next
+    private func travel(_ body: (inout Edit) -> String?) -> String? {
+        guard dragStart == nil else { return nil }
+        var edit = Edit(timeline: timeline, more: more.isEmpty ? nil : more, history: history)
+        guard let name = body(&edit) else { return nil }
+        history = edit.history ?? History()
+        timeline = edit.timeline ?? Timeline(marks: take.marks)
+        let other = edit.more ?? []
+        if other != more {  // the take is longer or shorter now
+            more = other
+            firstSeek = nil
+            firstPick = nil
+            Task { await load() }
+        }
         changed()
+        return name
     }
 
     func markIn() { cutIn = head.time }
@@ -383,30 +403,43 @@ final class EditorModel: ObservableObject {
         guard let start = cutIn else { return }
         cutIn = nil
         let end = head.time
-        change { t in _ = t.addCut(start, end, why: "Cut", in: length) }
+        change("Cut") { t in _ = t.addCut(start, end, why: "Cut", in: length) }
     }
 
     func split() {
         let t = head.time
-        change { if !$0.splits.contains(where: { abs($0 - t) < 0.02 }) { $0.splits.append(t) } }
+        change("Split") { if !$0.splits.contains(where: { abs($0 - t) < 0.02 }) { $0.splits.append(t) } }
         select(at: t)
     }
 
-    /// A clip is cut out. A cut is put back.
+    /// Parts are deleted. A cut is put back.
     func deleteSelection() {
         if wordPick != nil { return cutPick() }
         switch selection {
-        case let .clip(r)?: change { t in _ = t.addCut(r.start, r.end, why: "Cut", in: length) }
-        case let .cut(id)?: change { $0.cuts.removeAll { $0.id == id } }
-        case let .blur(id)?: change { $0.removeBlur(id) }
+        case let .clip(r)?: change("Delete Part") { $0.delete(r, in: length) }
+        case let .cut(id)? where timeline.cuts.first { $0.id == id }?.fill != nil: deletePart(id)
+        case let .cut(id)?: restore(id)
+        case let .blur(id)?: change("Remove Blur") { $0.removeBlur(id) }
         case nil: break
         }
     }
 
-    func restore(_ id: UUID) { change { $0.cuts.removeAll { $0.id == id } } }
+    /// Deletes a part that was recorded in.
+    func deletePart(_ id: UUID) { change("Delete Part") { $0.deletePart(id, in: length) } }
+
+    /// Keeps the new part, and deletes what it replaced.
+    func deleteOriginal(of id: UUID) {
+        change("Delete Original") { t in
+            guard let i = t.cuts.firstIndex(where: { $0.id == id }) else { return }
+            t.cuts[i].settled = true
+            t.cuts[i].on = true
+        }
+    }
+
+    func restore(_ id: UUID) { change("Put Back") { $0.cuts.removeAll { $0.id == id } } }
 
     func setCut(_ id: UUID, on: Bool) {
-        change { t in if let i = t.cuts.firstIndex(where: { $0.id == id }) { t.cuts[i].on = on } }
+        change(on ? "Cut" : "Put Back") { t in if let i = t.cuts.firstIndex(where: { $0.id == id }) { t.cuts[i].on = on } }
     }
 
     /// Cut in to here, or the selected clip.
@@ -414,9 +447,9 @@ final class EditorModel: ObservableObject {
         if let start = cutIn {
             cutIn = nil
             let range = Timeline.Range(start: min(start, head.time), end: max(start, head.time))
-            if range.length > Timeline.shortest { change { $0.toggleQuiet(range, in: length) } }
+            if range.length > Timeline.shortest { change("Silence") { $0.toggleQuiet(range, in: length) } }
         } else if case let .clip(r)? = selection {
-            change { $0.toggleQuiet(r, in: length) }
+            change("Silence") { $0.toggleQuiet(r, in: length) }
         }
     }
 
@@ -459,10 +492,11 @@ final class EditorModel: ObservableObject {
         }
         var edit = try Edit.load(for: take.movie)
         var t = edit.timeline ?? Timeline(marks: take.marks)
+        var after = edit.more
         let length = (edit.more ?? []).reduce(old.length) { $0 + $1.length }
         if over.kind == .more {
             t.append(marks, at: length)
-            edit.more = (edit.more ?? []) + [.init(file: movie.lastPathComponent, length: new.length)]
+            after = (edit.more ?? []) + [.init(file: movie.lastPathComponent, length: new.length)]
         } else {
             let peaks = try EditMedia.peaks(of: new.voiceURL)
             var parts = Timeline.fillParts(marks: marks, peaks: peaks, rate: EditMedia.peakRate, length: new.length)
@@ -480,12 +514,18 @@ final class EditorModel: ObservableObject {
                 }
             }
         }
+        edit.step(over.kind.name)
         edit.timeline = t
+        edit.more = after
         try edit.save(for: take.movie)
+        var part = (try? Edit.load(for: movie)) ?? Edit()
+        part.partOf = take.name
+        try part.save(for: movie)
     }
 
     // MARK: Transcript
 
+    private var mainWords: [Word] = [], partWords: [String: [Word]] = [:]
     private var said: [Word] { if case let .ready(words) = words { return words } else { return [] } }
 
     /// Each mic recording in this take, where it starts, and how much of it counts.
@@ -498,9 +538,14 @@ final class EditorModel: ObservableObject {
         }
     }
 
+    private var wavs: [URL] {
+        let files = Set(timeline.cuts.compactMap { $0.fill?.file })
+        return voices.compactMap(\.wav) + (media?.fills.filter { files.contains($0.key) }.values.compactMap { EditMedia.wav(of: $0.movie) } ?? [])
+    }
+
     /// Uses what is saved. Listens only if nothing has to be downloaded.
     private func loadWords() async {
-        let wavs = voices.compactMap(\.wav)
+        let wavs = wavs
         guard !wavs.isEmpty else { words = .failed("This take has no separate mic file to listen to."); return }
         if wavs.allSatisfy({ Transcript.saved(for: $0) != nil }) { return useSavedWords() }
         switch await Transcriber.ready() {
@@ -511,17 +556,39 @@ final class EditorModel: ObservableObject {
     }
 
     private func useSavedWords() {
-        words = .ready(voices.flatMap { voice -> [Word] in
+        mainWords = voices.flatMap { voice -> [Word] in
             (voice.wav.flatMap(Transcript.saved) ?? []).filter { $0.start < voice.length }.map {
                 Word(text: $0.text, start: $0.start + voice.start, end: min($0.end, voice.length) + voice.start)
             }
-        })
+        }
+        partWords = media?.fills.compactMapValues { EditMedia.wav(of: $0.movie).flatMap(Transcript.saved) } ?? [:]
+        words = .ready(timeline.transcript(mainWords, parts: partWords))
     }
+
+    /// Parts come and go with edits.
+    private func refreshWords() {
+        guard case let .ready(old) = words else { return }
+        let new = timeline.transcript(mainWords, parts: partWords)
+        guard new != old else { return }
+        wordPick = nil
+        words = .ready(new)
+    }
+
+    /// Everything recorded, and the cuts, for another editing program.
+    var raw: RawPackage? {
+        var words: [Word]?
+        if case let .ready(all) = self.words { words = all }
+        return media?.raw(timeline, name: take.name, title: take.title, words: words)
+    }
+
+    var currentWord: Int? { timeline.word(at: place, pieces, in: said) }
+
+    func go(to word: Word) { go(to: timeline.output(of: word, pieces)) }
 
     func transcribe() {
         guard words != .working else { return }
         words = .working
-        let wavs = voices.compactMap(\.wav)
+        let wavs = wavs
         Task {
             do {
                 for wav in wavs where Transcript.saved(for: wav) == nil {
@@ -538,37 +605,37 @@ final class EditorModel: ObservableObject {
     }
 
     func cut(_ picked: [Range<Int>], why: String) {
-        change { t in for r in picked { t.cutWords(r, of: said, why: why, in: length) } }
+        change(why == "Filler" ? "Remove Filler Words" : "Cut Words") { t in for r in picked { t.cutWords(r, of: said, why: why, in: length) } }
     }
 
     /// Cuts the selected words. If they are all cut already, puts them back.
     func cutPick() {
         guard let pick = wordPick, pick.upperBound <= said.count else { return }
         if pick.allSatisfy({ timeline.isCut(said[$0]) }) {
-            change { $0.restoreWords(pick, of: said) }
+            change("Put Words Back") { $0.restoreWords(pick, of: said) }
         } else {
             cut([pick], why: "Words")
         }
         wordPick = nil
     }
 
-    func restoreWord(_ i: Int) { change { $0.restoreWords(i..<i + 1, of: said) } }
+    func restoreWord(_ i: Int) { change("Put Words Back") { $0.restoreWords(i..<i + 1, of: said) } }
 
-    func goToPick() { if let pick = wordPick, pick.lowerBound < said.count { seek(said[pick.lowerBound].start) } }
+    func goToPick() { if let pick = wordPick, pick.lowerBound < said.count { go(to: said[pick.lowerBound]) } }
 
-    func star() { change { $0.toggleStar(at: head.time) } }
-    func toggleVoice() { change { $0.voiceOn.toggle() } }
-    func togglePicture() { change { $0.pictureOn.toggle() } }
+    func star() { change("Star") { $0.toggleStar(at: head.time) } }
+    func toggleVoice() { change("Voice") { $0.voiceOn.toggle() } }
+    func togglePicture() { change("Picture") { $0.pictureOn.toggle() } }
     var frame: FrameShape { media?.frame(timeline) ?? .native }
-    func setFrame(_ new: FrameShape) { change { $0.frame = new } }
-    func toggleClean() { change { $0.clean.toggle() } }
-    func setVolume(_ v: Double) { change { $0.volume = v } }
+    func setFrame(_ new: FrameShape) { change("Frame") { $0.frame = new } }
+    func toggleClean() { change("Clean") { $0.clean.toggle() } }
+    func setVolume(_ v: Double) { change("Volume") { $0.volume = v } }
 
     func cutPauses(atLeast seconds: Double = 1) -> Int {
         let found = Timeline.pauses(in: peaks, rate: EditMedia.peakRate, atLeast: seconds)
         // Only the parts that are still in.
         let new = found.filter { r in timeline.kept(in: length).contains { $0.start <= r.start && $0.end >= r.end } }
-        change { t in for r in new { _ = t.addCut(r.start, r.end, why: "Pause", in: length) } }
+        change("Cut Pauses") { t in for r in new { _ = t.addCut(r.start, r.end, why: "Pause", in: length) } }
         return new.count
     }
 
@@ -595,7 +662,7 @@ final class EditorModel: ObservableObject {
         stopDrawing()
         let start = max(0, min(head.time, length - 0.5))
         let blur = make(start, min(length, start + 5))
-        change { $0.blurs = $0.hidden + [blur] }
+        change("Blur") { $0.blurs = $0.hidden + [blur] }
         selection = .blur(blur.id)
     }
 
@@ -610,7 +677,7 @@ final class EditorModel: ObservableObject {
         newBlur { Blur(drawn: corners, from: $0, to: $1) }
     }
 
-    func changeBlur(_ id: UUID, _ body: (inout Blur) -> Void) { change { $0.changeBlur(id, body) } }
+    func changeBlur(_ id: UUID, _ body: (inout Blur) -> Void) { change("Change Blur") { $0.changeBlur(id, body) } }
 
     func endBlur(_ id: UUID, start: Bool) {
         let t = head.time
@@ -621,7 +688,7 @@ final class EditorModel: ObservableObject {
 
     func select(at t: Double) {
         wordPick = nil
-        if let cut = timeline.cuts.last(where: { $0.on && t >= $0.start && t < $0.end }) {
+        if let cut = timeline.cuts.last(where: { $0.on && $0.gone != true && t >= $0.start && t < $0.end }) {
             selection = .cut(cut.id)
         } else {
             selection = timeline.clips(in: length).first { $0.contains(t) }.map { .clip($0) }
@@ -629,7 +696,7 @@ final class EditorModel: ObservableObject {
     }
 
     func edge(near t: Double, tolerance: Double) -> (id: UUID, start: Bool)? {
-        for cut in timeline.cuts.reversed() where cut.on {
+        for cut in timeline.cuts.reversed() where cut.on && cut.gone != true {
             if abs(cut.start - t) <= tolerance { return (cut.id, true) }
             if abs(cut.end - t) <= tolerance { return (cut.id, false) }
         }
@@ -648,24 +715,33 @@ final class EditorModel: ObservableObject {
         timeline = new
     }
 
-    func endDrag() {
+    func endDrag(_ name: String) {
         guard let before = dragStart else { return }
         dragStart = nil
         guard before != timeline else { return }
-        past.append(before)
-        future = []
-        changed()
+        commit(name, from: before, to: timeline)
     }
 
     func setZoom(_ new: Double, around t: Double? = nil) {
-        guard length > 0 else { return }
-        let anchor = t ?? head.time
-        let place = (anchor - left) / (length / zoom)
-        zoom = min(max(new, 1), max(1, length / 2))
-        scroll(to: anchor - min(max(place, 0), 1) * length / zoom)
+        let axis = axis, total = axis.total
+        guard total > 0 else { return }
+        let anchor = t ?? axis.view(head.time)
+        let place = (anchor - left) / (total / zoom)
+        zoom = min(max(new, 1), max(1, total / 2))
+        scroll(to: anchor - min(max(place, 0), 1) * total / zoom)
     }
 
-    func scroll(to t: Double) { left = min(max(0, t), max(0, length - length / zoom)) }
+    /// `left` and these are in the timeline's time, where what was deleted takes none.
+    func scroll(to v: Double) {
+        let total = axis.total
+        let new = min(max(0, v), max(0, total - total / zoom))
+        if new != left { left = new }
+    }
+
+    private func follow() {
+        let v = axis.view(head.time)
+        if v < left || v > left + axis.total / zoom { scroll(to: v) }
+    }
 
     func clearSelection() {
         selection = nil
@@ -683,8 +759,29 @@ final class ExportJob: ObservableObject {
     @Published private(set) var problem: String?
     let name: String
     var onEnd: (() -> Void)?
-    private let session: AVAssetExportSession
+    private let session: AVAssetExportSession?
+    private var copying: Task<Void, Never>?
     private var timer: Timer?
+
+    /// A raw package.
+    init(_ raw: RawPackage, in folder: URL) {
+        session = nil
+        name = raw.name
+        copying = Task {
+            let work = Task.detached(priority: .userInitiated) { try raw.write(in: folder) }
+            do {
+                done = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            } catch is CancellationError {
+                problem = "Export cancelled."
+            } catch {
+                problem = "Could not make the raw package: \(error.localizedDescription)"
+            }
+            onEnd?()
+        }
+    }
+
+    /// nil: no telling how far along it is.
+    var part: Double? { session == nil ? nil : progress }
 
     var running: Bool { done == nil && problem == nil }
 
@@ -692,7 +789,7 @@ final class ExportJob: ObservableObject {
         self.session = session
         self.name = name
         let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { if let self { self.progress = Double(self.session.progress) } }
+            MainActor.assumeIsolated { if let self, let s = self.session { self.progress = Double(s.progress) } }
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
@@ -709,5 +806,8 @@ final class ExportJob: ObservableObject {
         }
     }
 
-    func cancel() { session.cancelExport() }
+    func cancel() {
+        session?.cancelExport()
+        copying?.cancel()
+    }
 }

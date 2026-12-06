@@ -7,6 +7,10 @@ struct TakesList: View {
     @State private var asking: Ask?
     @State private var text = ""
     @State private var trashing: TakeItem?
+    /// The project to go to, after being asked about unused parts in this one.
+    @State private var leaving: Destination?
+
+    private struct Destination { let project: String?, unused: [TakeItem] }
 
     private enum Ask: Equatable { case newProject, renameProject(String), rename(TakeItem) }
 
@@ -14,8 +18,8 @@ struct TakesList: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Menu {
-                    Button(TakeLibrary.inbox) { library.current = nil }
-                    ForEach(library.projects, id: \.self) { name in Button(name) { library.current = name } }
+                    Button(TakeLibrary.inbox) { go(nil) }
+                    ForEach(library.projects, id: \.self) { name in Button(name) { go(name) } }
                     Divider()
                     Button("New Project...") { ask(.newProject, "") }
                     if let name = library.current { Button("Rename Project...") { ask(.renameProject(name), name) } }
@@ -57,6 +61,21 @@ struct TakesList: View {
         } message: { take in
             Text("\(take.title), \(sizeText(take.bytes)). You can get it back from the Trash.")
         }
+        .confirmationDialog(
+            "Clean up unused parts before you go?",
+            isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving
+        ) { to in
+            Button("Move to Trash", role: .destructive) { model.cleanUp(to.unused); library.current = to.project }
+            Button("Keep Them") { library.current = to.project }
+            Button("Cancel", role: .cancel) {}
+        } message: { to in
+            Text("\(to.unused.count) \(to.unused.count == 1 ? "part" : "parts") you deleted or undid, \(sizeText(to.unused.reduce(0) { $0 + $1.bytes })). Nothing uses them.")
+        }
+    }
+
+    private func go(_ project: String?) {
+        let unused = library.unusedInProject()
+        if unused.isEmpty || project == library.current { library.current = project } else { leaving = .init(project: project, unused: unused) }
     }
 
     private var footer: String {

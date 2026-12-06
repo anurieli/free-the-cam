@@ -142,7 +142,7 @@ struct BlurLayer: View {
                 guard hypot(g.translation.width, g.translation.height) >= 2 else { return }
                 edit.drag { $0.changeBlur(blur.id) { $0.place($0.box(at: t).moved(g.translation.width / v.width, g.translation.height / v.height), at: t) } }
             }
-            .onEnded { _ in edit.endDrag() })
+            .onEnded { _ in edit.endDrag("Move Blur") })
     }
 
     /// Handles stick out of the shape, and still have to catch the mouse.
@@ -157,7 +157,7 @@ struct BlurLayer: View {
             .frame(width: 18, height: 18).contentShape(Rectangle())
             .highPriorityGesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("blur"))
                 .onChanged { move($0.location) }
-                .onEnded { _ in edit.endDrag() })
+                .onEnded { _ in edit.endDrag("Move Blur") })
             .position(at)
     }
 }

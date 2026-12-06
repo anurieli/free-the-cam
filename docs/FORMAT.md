@@ -45,11 +45,18 @@ Any of them can be missing.
 - `timeline.cuts`: each has `id`, `start`, `end`, `why` and `on`. If `fill` is there, `fill.parts` of the recording named `fill.file` plays in place of the cut. When `start` equals `end`, the fill is added there.
 - `timeline.quiet` is where the voice is silenced. `splits` and `stars` are points.
 - `voiceOn`, `pictureOn`, `volume`, `clean` and `frame` apply to the whole take.
+- A cut with `gone` was deleted: it isn't shown any more. With `settled`, what the fill replaced was deleted.
 - `timeline.blurs`: each has `id`, `start`, `end`, `shape` (`box`, `round`, `oval` or `drawn`), `points` (a drawn shape's corners, as fractions of its box), `strength` and `feather` (0 to 1), `pixels` (squares instead of blur), `moves`, and `keys`. A key has a time, `at`, and a `box`: `x`, `y`, `width` and `height` as fractions of the frame from the top left. Between keys the box moves in a straight line.
+- `history`: `past` and `future`, the steps that can be undone and redone. Each has a `name` and the `state` (`timeline` and `more`) on the other side of it.
+- `partOf`: the name of the take this was recorded into.
 - `more`: recordings that carry on after this one, as `file` and `length`.
 - With no `timeline`, the cuts and stars are the marks in `recording`.
 
 **scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left.
+
+## A raw package
+
+A folder named `<take>_raw_v1`, then `_v2` and so on: `Video/`, `Screen/`, `Audio/`, `edit.fcpxml`, `edit-premiere.xml`, `edit.edl`, `transcript.txt`, `README.txt`, and `cuts.json`. Its `schema` is `freethecam.cuts/1`. Each of `parts` is one stretch of the edited video: the files, `start` and `end` in them, `at` in the edited video, and where the voice is `heard`.
 
 ## Versions
 

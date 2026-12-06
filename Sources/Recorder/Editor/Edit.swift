@@ -9,6 +9,9 @@ struct Edit: Codable, Equatable {
     var timeline: Timeline?
     /// Recorded after it, and played as if it were one recording.
     var more: [More]?
+    var history: History?
+    /// The take this was recorded into, by name.
+    var partOf: String?
 
     struct More: Codable, Equatable {
         /// The movie file name.
@@ -17,6 +20,44 @@ struct Edit: Codable, Equatable {
     }
 
     static func url(for movie: URL) -> URL { movie.deletingPathExtension().appendingPathExtension("edit.json") }
+
+    /// Every recording it needs, now or after an undo.
+    var files: Set<String> {
+        let steps = (history?.past ?? []) + (history?.future ?? [])
+        return Set(([state] + steps.map(\.state)).flatMap(\.files))
+    }
+
+    // MARK: Undo
+
+    var state: History.State {
+        get { .init(timeline: timeline, more: more) }
+        set { timeline = newValue.timeline; more = newValue.more }
+    }
+
+    /// Call before each change. Saved with the edit, so it lasts until the next 10 changes, not until the app quits.
+    mutating func step(_ name: String) {
+        var h = history ?? History()
+        h.past = (h.past + [.init(name: name, state: state)]).suffix(History.depth)
+        h.future = []
+        history = h
+    }
+
+    /// What was undone.
+    mutating func undo() -> String? {
+        guard var h = history, let last = h.past.popLast() else { return nil }
+        h.future.append(.init(name: last.name, state: state))
+        history = h
+        state = last.state
+        return last.name
+    }
+
+    mutating func redo() -> String? {
+        guard var h = history, let next = h.future.popLast() else { return nil }
+        h.past.append(.init(name: next.name, state: state))
+        history = h
+        state = next.state
+        return next.name
+    }
 
     /// Throws when the file is there but cannot be read, so it is never replaced by mistake.
     static func load(for movie: URL) throws -> Edit {
@@ -37,6 +78,22 @@ struct Edit: Codable, Equatable {
     }
 }
 
+/// The steps that can be undone and redone. A step keeps the edit as it was on the other side of it.
+struct History: Codable, Equatable {
+    struct State: Codable, Equatable {
+        var timeline: Timeline?
+        var more: [Edit.More]?
+        var files: [String] { (more ?? []).map(\.file) + (timeline?.cuts ?? []).compactMap { $0.fill?.file } }
+    }
+
+    struct Step: Codable, Equatable { var name: String, state: State }
+
+    var past: [Step] = []
+    var future: [Step] = []
+
+    static var depth: Int { max(1, UserDefaults.standard.object(forKey: "undoSteps") as? Int ?? 10) }
+}
+
 /// The edit of one take. Every time is seconds in the recording.
 struct Timeline: Codable, Equatable {
     struct Cut: Codable, Equatable, Identifiable {
@@ -47,6 +104,10 @@ struct Timeline: Codable, Equatable {
         var on = true
         /// Plays in place of what was cut. With nothing cut, it is added at `start`.
         var fill: Fill?
+        /// Deleted: not on the timeline or in the list any more. Only undo brings it back.
+        var gone: Bool?
+        /// With a fill: what it replaced is deleted.
+        var settled: Bool?
         var isInsert: Bool { fill != nil && start == end }
     }
 
@@ -115,6 +176,37 @@ struct Timeline: Codable, Equatable {
         }
         cuts.sort { $0.start < $1.start }
         stars.sort()
+    }
+
+    // MARK: Deleting
+
+    func gone(in length: Double) -> [Range] { Self.merged(cuts.filter { $0.gone == true && $0.on }.map { .init(start: $0.start, end: $0.end) }, in: length) }
+
+    mutating func delete(_ r: Range, in length: Double) {
+        // Marks inside it mean nothing now. Added parts go with it.
+        cuts.removeAll { $0.start >= r.start - 0.001 && $0.end <= r.end + 0.001 && (!$0.isInsert || ($0.start > r.start + 0.001 && $0.start < r.end - 0.001)) }
+        stars.removeAll { r.contains($0) }
+        guard let id = addCut(r.start, r.end, why: "Deleted", in: length), let i = cuts.firstIndex(where: { $0.id == id }) else { return }
+        cuts[i].gone = true
+    }
+
+    /// A part that was recorded in, and what it replaced.
+    mutating func deletePart(_ id: UUID, in length: Double) {
+        guard let cut = cuts.first(where: { $0.id == id }) else { return }
+        cuts.removeAll { $0.id == id }
+        if !cut.isInsert { delete(.init(start: cut.start, end: cut.end), in: length) }
+    }
+
+    /// The recording's time, with what was deleted taken out.
+    struct Axis: Equatable {
+        let gone: [Range]
+        let length: Double
+        var total: Double { gone.reduce(length) { $0 - $1.length } }
+
+        func view(_ t: Double) -> Double { gone.reduce(t) { $0 - min(max(t - $1.start, 0), $1.length) } }
+
+        /// At a seam, after it.
+        func time(_ v: Double) -> Double { gone.reduce(v) { $0 >= $1.start ? $0 + $1.length : $0 } }
     }
 
     // MARK: What is left

@@ -31,3 +31,7 @@
 - Transcript: read a take as text, cut it by deleting words, find filler words, and search. Made on the Mac, needs macOS 26.
 - Choose how long a pause has to be to get cut.
 - Blur part of the picture: a box, an oval or a shape you draw, still or moving.
+- Undo and redo for everything: edits, retakes, inserted parts, and marks and layouts while recording. 10 steps for each take, kept after you quit.
+- Delete removes a part outright. Clean up unused parts moves recordings nothing uses to the Trash.
+- Export a raw package: every recording, the transcript, and the cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro.
+- The transcript includes parts you add or record over.

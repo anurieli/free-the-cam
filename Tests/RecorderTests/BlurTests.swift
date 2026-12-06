@@ -152,7 +152,7 @@ final class BlurTests: XCTestCase {
         let id = try XCTUnwrap(edit.selectedBlur?.id)
         XCTAssertEqual(edit.selectedBlur?.start, 2)
         for x in [0.1, 0.2, 0.3] { edit.drag { $0.changeBlur(id) { $0.place($0.box(at: 2).moved(x, 0), at: 2) } } }
-        edit.endDrag()
+        edit.endDrag("Move Blur")
         XCTAssertEqual(edit.selectedBlur!.box(at: 2).x, 0.5, accuracy: 0.001)
         XCTAssertEqual(try TakeStore.read(url).edit?.timeline?.hidden.count, 1)
         edit.undo()

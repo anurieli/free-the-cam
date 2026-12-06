@@ -160,14 +160,14 @@ struct TranscriptText: NSViewRepresentable {
             if self.edit !== edit {
                 self.edit = edit
                 timeline = nil
-                follow = edit.head.$time.sink { [weak self] t in MainActor.assumeIsolated { self?.moved(to: t) } }
+                follow = edit.head.$time.sink { [weak self] _ in MainActor.assumeIsolated { self?.moved() } }
                 view.onClick = { [weak self] in self?.clicked($0) }
             }
             if self.words != words {
                 self.words = words
                 let all = NSMutableString()
                 places = words.enumerated().map { i, word in
-                    if i > 0 { all.append(word.start - words[i - 1].end > 0.8 ? "\n\n" : " ") }
+                    if i > 0 { all.append(word.start - words[i - 1].end > 0.8 || word.cut != words[i - 1].cut ? "\n\n" : " ") }
                     let at = all.length
                     all.append(word.text)
                     return NSRange(location: at, length: all.length - at)
@@ -211,9 +211,9 @@ struct TranscriptText: NSViewRepresentable {
             }
         }
 
-        private func moved(to t: Double) {
-            let new = Transcript.index(at: t, in: words)
-            guard new != current else { return }
+        private func moved() {
+            let new = edit?.currentWord
+            guard new != current, new ?? 0 < places.count else { return }
             current = new
             mark(new)
             if let new, edit?.playing == true { view?.scrollRangeToVisible(places[new]) }
@@ -221,8 +221,9 @@ struct TranscriptText: NSViewRepresentable {
 
         private func clicked(_ character: Int) {
             guard let edit, let i = places.firstIndex(where: { NSLocationInRange(character, $0) }) else { return }
-            if edit.timeline.isCut(words[i]) { edit.restoreWord(i) }
-            edit.seek(words[i].start)
+            let word = words[i]
+            if edit.timeline.isCut(word) { edit.restoreWord(i) }
+            edit.go(to: word)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {

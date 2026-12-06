@@ -19,6 +19,7 @@ struct EditMedia {
     fileprivate let scenes: SceneFile?
     fileprivate let screen: AVAssetTrack?
     fileprivate let screenRange: CMTimeRange
+    fileprivate let screenSize: CGSize
     // Tracks do not keep their assets alive.
     private let assets: [AVAsset]
     /// The takes recorded over parts of this one, by movie file name.
@@ -67,6 +68,7 @@ struct EditMedia {
             size: try await video?.load(.naturalSize) ?? .zero,
             fps: try await video?.load(.nominalFrameRate) ?? 30, scenes: SceneFile.load(for: movie), screen: screen,
             screenRange: try await screen?.load(.timeRange) ?? .zero,
+            screenSize: try await screen?.load(.naturalSize) ?? .zero,
             assets: [asset, screenAsset] + (sound.map { [$0.1] } ?? []))
     }
 
@@ -93,6 +95,43 @@ struct EditMedia {
             out = Array(out.prefix(count)) + [Float](repeating: 0, count: max(0, count - out.count))
         }
         return out
+    }
+
+    /// Every recording, and how they are cut together.
+    func raw(_ t: Timeline, name: String, title: String, words: [Word]?) -> RawPackage {
+        // Parts that are switched off too.
+        var all = [self] + more.compactMap(\.media), missing: [String] = []
+        for file in Set(t.cuts.compactMap { $0.fill?.file }).sorted() {
+            if let m = fills[file] { all.append(m) } else { missing.append(file) }
+        }
+        var seen: Set<URL> = []
+        all = all.filter { seen.insert($0.movie).inserted }
+        func source(_ url: URL, _ length: Double, _ size: CGSize = .zero, sound: Bool = false) -> RawPackage.Source {
+            .init(file: url.lastPathComponent, url: url, length: length, width: Int(abs(size.width)), height: Int(abs(size.height)), hasSound: sound)
+        }
+        func audio(_ m: EditMedia) -> String? { Self.wav(of: m.movie)?.lastPathComponent }
+        let pieces = pieces(t), audible = t.audible(pieces, in: length)
+        var parts: [RawPackage.Part] = [], at = 0.0
+        for piece in pieces {
+            let from = piece.fill.flatMap { fills[$0.file] } ?? self
+            for (m, r) in (piece.fill?.parts ?? [piece.span]).flatMap({ from.files(in: $0) }) {
+                let shift = r.start - at
+                parts.append(.init(
+                    video: m?.movie.lastPathComponent ?? "", audio: m.flatMap(audio), screen: m?.screen == nil ? nil : m.map { SceneFile.screenURL(for: $0.movie).lastPathComponent },
+                    start: r.start, end: r.end, at: at,
+                    heard: audible.compactMap { h in
+                        let a = max(h.start, at), b = min(h.end, at + r.length)
+                        return b > a ? .init(start: a + shift, end: b + shift) : nil
+                    }))
+                at += r.length
+            }
+        }
+        return RawPackage(
+            name: name, title: title, fps: Double(fps), size: frameSize(t),
+            videos: all.map { source($0.movie, $0.ownLength, $0.size.applying($0.transform), sound: $0.hasVoice) },
+            audios: all.compactMap { m in Self.wav(of: m.movie).map { source($0, m.ownLength) } },
+            screens: all.filter { $0.screen != nil }.map { source(SceneFile.screenURL(for: $0.movie), $0.screenRange.end.seconds, $0.screenSize) },
+            parts: parts, edit: t, transcript: words.map { RawPackage.transcript($0, t, pieces) }, missing: missing)
     }
 
     struct Built {

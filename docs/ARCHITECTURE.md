@@ -13,6 +13,7 @@ How Free the Cam is built, and why. The file format is in [FORMAT.md](FORMAT.md)
 | `Editor/Edit.swift` | The edit itself, as plain values, and every rule about cuts | No |
 | `Editor/EditMedia.swift` | Turns an edit into something that plays or exports | No |
 | `Editor/Blur.swift` | What a blur is, and drawing it | No |
+| `Interop/` | Files for other editing programs | No |
 | `Transcript/` | Speech to words, and cutting by word | Only `TranscriptView` |
 | `Editor/`, `Library/`, `Prompter/`, `UI/` | Windows, and the models behind them | Yes |
 
@@ -36,7 +37,7 @@ Takes recorded before projects existed are read from their ordinary folders. The
 *Instead of:* converting them when the app opens. Moving someone's only copy of their footage is not worth a tidier folder.
 
 ### 4. Edits are values, and undo keeps old ones
-`Timeline` is a plain value. `EditorModel.change` is the only way to edit it: it keeps the old value for undo, saves, and rebuilds the player.
+`Timeline` is a plain value. `EditorModel.change` is the only way to edit it: it adds a named step with the old value to the take's history, saves, and rebuilds the player. The history is saved with the take.
 
 *Instead of:* a command object for each kind of edit, with code to undo it. Timelines are tiny, so keeping whole copies is simpler, and undo cannot be wrong.
 

@@ -23,9 +23,9 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(Transcript.find("the thi", in: w), [7..<9])
         XCTAssertEqual(Transcript.find("you", in: w).count, 2)
         XCTAssertEqual(Transcript.find("  ", in: w), [])
-        XCTAssertNil(Transcript.index(at: -1, in: w))
-        XCTAssertEqual(Transcript.index(at: 1.2, in: w), 2)
-        XCTAssertEqual(Transcript.index(at: 99, in: w), w.count - 1)
+        let t = Timeline(), p = t.pieces(in: 10)
+        XCTAssertEqual(t.word(at: 1.2, p, in: w), 2)
+        XCTAssertEqual(t.word(at: 9, p, in: w), w.count - 1)
     }
 
     func testCutAndPutBack() {
@@ -44,6 +44,34 @@ final class TranscriptTests: XCTestCase {
         t.insert(.init(file: "y", parts: [.init(start: 0, end: 1)]), at: 1.5)
         t.restoreWords(2..<3, of: w)
         XCTAssertEqual(t.cuts.map(\.on), [false, true])
+    }
+
+    /// A retake, an added part and a deleted part.
+    func testParts() {
+        let main = words("a b c d e f g h"), one = words("x y z"), two = words("p q")
+        var t = Timeline()
+        t.recordOver(.init(start: 1, end: 2), with: .init(file: "1", parts: [.init(start: 0, end: 1.5)]), in: 4)
+        t.insert(.init(file: "2", parts: [.init(start: 0, end: 1)]), at: 3)
+        t.delete(.init(start: 0, end: 0.5), in: 4)
+        func all() -> [Word] { t.transcript(main, parts: ["1": one, "2": two]) }
+        var w = all()
+        XCTAssertEqual(w.map(\.text).joined(), "bcdxyzefpqgh")
+        XCTAssertEqual(w.filter { !t.isCut($0) }.map(\.text).joined(), "bxyzefpqgh")
+        func pieces() -> [Timeline.Piece] { t.pieces(in: 4, files: ["1", "2"]) }
+        // The cut video: b 0 to 0.5, xyz to 2, ef to 3, pq to 4, gh to 5.
+        for (i, at) in [(0, 0), (3, 0.5), (5, 1.5), (6, 2), (8, 3), (9, 3.5), (10, 4)] as [(Int, Double)] {
+            XCTAssertEqual(t.output(of: w[i], pieces()), at, accuracy: 0.001)
+            XCTAssertEqual(t.word(at: at + 0.01, pieces(), in: w), i)
+        }
+        // Across both: the end of the retake and the start of what follows.
+        t.cutWords(5..<7, of: w, why: "Words", in: 4)
+        XCTAssertEqual(w.filter { !t.isCut($0) }.map(\.text).joined(), "bxyfpqgh")
+        XCTAssertEqual(all().map(\.text), w.map(\.text))
+        t.restoreWords(5..<7, of: w)
+        XCTAssertEqual(w.filter { !t.isCut($0) }.map(\.text).joined(), "bxyzefpqgh")
+        t.cuts[t.cuts.firstIndex { $0.fill?.file == "1" }!].settled = true
+        w = all()
+        XCTAssertEqual(w.map(\.text).joined(), "bxyzefpqgh")
     }
 
     @MainActor

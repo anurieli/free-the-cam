@@ -21,8 +21,7 @@ struct RecorderApp: App {
                 Button("Close Script") { model.closeScript() }
             }
             CommandGroup(replacing: .undoRedo) {
-                Button("Undo") { model.menuUndo() }.keyboardShortcut("z")
-                Button("Redo") { model.menuRedo() }.keyboardShortcut("z", modifiers: [.command, .shift])
+                UndoMenu(model: model)
             }
             CommandGroup(replacing: .help) {
                 Button("How to Use Free the Cam") { model.showHelp = true }
@@ -76,10 +75,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) { AppModel.shared.willQuit() }
 }
 
+/// Says what it would undo.
+private struct UndoMenu: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        if let edit = model.edit, !model.isTaking {
+            Names(model: model, edit: edit)
+        } else {
+            Names.items(model, model.livePast.last?.name, model.liveFuture.last?.name)
+        }
+    }
+
+    struct Names: View {
+        let model: AppModel
+        @ObservedObject var edit: EditorModel
+
+        var body: some View { Self.items(model, edit.undoName, edit.redoName) }
+
+        @ViewBuilder @MainActor static func items(_ model: AppModel, _ undo: String?, _ redo: String?) -> some View {
+            Button(undo.map { "Undo \($0)" } ?? "Undo") { model.menuUndo() }.keyboardShortcut("z")
+            Button(redo.map { "Redo \($0)" } ?? "Redo") { model.menuRedo() }.keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
     @ObservedObject var scripts: ScriptLibrary
+    @AppStorage("undoSteps") private var undoSteps = 10
 
     var body: some View {
         Form {
@@ -102,6 +127,9 @@ struct SettingsView: View {
             }
             .padding(.top, 12)
             afterDetail
+            Stepper("Undo steps: \(undoSteps)", value: $undoSteps, in: 1...100)
+                .help("How many changes you can take back in each take. They're kept after you quit.")
+                .padding(.top, 12)
             LabeledContent("New scripts go in") {
                 HStack {
                     Text(scripts.folder.path).lineLimit(1).truncationMode(.middle)

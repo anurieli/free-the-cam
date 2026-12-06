@@ -91,6 +91,10 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Make a transcript on the Mac | Transcript tab, needs macOS 26 | Built, not yet tried with real speech |
 | Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
 | Remove filler words, after showing which | Transcript tab | Finding them tested, list built |
+| Undo and redo everything, 10 steps or as many as you set, after quitting too | `Cmd+Z`, `Shift+Cmd+Z` | Tested with a copy of a real take |
+| Delete a part outright | `Delete` | Tested |
+| Move unused parts to the Trash | Clean up unused parts | Finding them tested, button built |
+| Export a raw package for an editor | Export | Files tested, not yet opened in other editing programs |
 | Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Blur | Export tested with generated video, drawing on the picture built |
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
@@ -127,7 +131,7 @@ Recording and editing should be simple.
 
 - **1. Record**: Press R to start, Space to pause and Cmd . to stop.
 - **2. Go back and fix it** (`E`): Messed up? Press E while recording or paused. Cut a part, record over it, add something you forgot, or clean up your voice. Press E again to keep recording.
-- **3. Send it off**: Export the video and post it, or give it to your editor.
+- **3. Send it off**: Export the final video and post it, or export a raw package for your editor.
 - **What it isn't**: This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting.
 
 ### Basic controls
@@ -159,7 +163,7 @@ These buttons leave notes for the edit. They never cut or delete any video. They
 - **Cut out** (`O`): Marks where the bad part ends. Press Cut in first.
 - **Back line** (`B`): Redo a line of your script. The script goes back one line, and your last try at that line is marked to cut. To go back further, click an earlier line.
 - **Star** (`K`): Marks a moment you liked.
-- **Undo** (`Cmd Z`): Removes the last mark.
+- **Undo** (`Cmd Z`): Takes back your last mark or layout change. Shift Cmd Z does it again.
 - **Adjust a mark** (`Option Left`, `Option Right`): A new mark has a white outline for 6 seconds. These keys move its start, and adding Shift moves its end. You can also drag marks on the timeline during a take.
 - **Change what a button does**: Right-click Scrap, Cut in, Cut out or Back line to set how far it goes.
 
@@ -191,7 +195,8 @@ Edits are saved by themselves. Your recording is never changed.
 - **Show original** (`C`): Plays everything you recorded, cuts included.
 - **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list.
 - **Split** (`S`): Splits the take where you are, so you can select one side.
-- **Cut or Put back** (`Delete`): Cuts the part you clicked. If it's already cut, puts it back.
+- **Delete or Put back** (`Delete`): Deletes the part you clicked. If you clicked a red cut, puts it back.
+- **Undo an edit** (`Cmd Z`): Takes back your last change, even a retake, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
 - **Cut long pauses**: Finds every silence as long as you pick, and cuts it.
@@ -224,6 +229,8 @@ Open a take, or press E while recording, and move to the spot you want.
 
 - **Retake** (`N`): Records over the take from where you are, for as long as you talk. You hear the last 2 seconds, then the camera comes on. Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it.
 - **Insert** (`A`): The same, but adds a new part where you are. Nothing is cut.
+- **Delete a part** (`Delete`): Click a part and press Delete. It's gone from the video. For a new part, the button beside it in the Cuts list can also go back to the original, or delete the original and keep the new one.
+- **Clean up unused parts**: Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back.
 - **Keep recording** (`E`): Carries on from the end of this take, as one video, after a short countdown.
 
 ### Takes and saving
@@ -231,7 +238,8 @@ Open a take, or press E while recording, and move to the spot you want.
 - **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
 - **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
-- **Export**: Saves the edited video or just the voice, in the project's exports folder. For older takes, it's next to the recording.
+- **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording.
+- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it.
 - **Where takes go**: Choose the recordings folder in Settings, under the Free the Cam menu.
 - **After each take**: Also in Settings: copy every take to a second drive, send it to Footage, run your own command, or do nothing.
 
@@ -258,7 +266,7 @@ Good to know:
 - Clean loads the whole voice file, so very long takes use a lot of memory.
 - The camera and voice share one mic, so there is one sound track to edit.
 - Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.
-- An added part can be moved or switched off, but not cut up. Its words are not in the transcript.
+- An added part can be moved or switched off, but not cut up.
 - A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
 - A blur over an added part covers that whole part, if it covers the spot where the part was added.
 - Not built: titles and effects, joining old takes, more than one camera, streaming, cloud upload.

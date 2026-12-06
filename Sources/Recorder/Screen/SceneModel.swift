@@ -19,6 +19,21 @@ final class SceneModel: ObservableObject {
     private var boxes: [SceneLayout.Mode: SceneLayout.Box] = [:]
     private(set) var file = SceneFile()
 
+    /// Before something changes. true: something is being dragged.
+    var willChange: ((Bool) -> Void)?
+
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], file: SceneFile }
+    var saved: Saved { .init(mode: mode, boxes: boxes, file: file) }
+
+    /// Back to how it was, as if it never changed.
+    func restore(_ old: Saved) {
+        guard old.mode == .camera || screenSize != nil else { return }
+        mode = old.mode
+        boxes = old.boxes
+        file = old.file
+        onLayout?()
+    }
+
     var onProblem: ((String) -> Void)?
     /// For the preview.
     var onLayout: (() -> Void)?
@@ -38,6 +53,7 @@ final class SceneModel: ObservableObject {
 
     func move(_ new: SceneLayout.Box) {
         guard mode != .camera else { return }
+        willChange?(true)
         boxes[mode] = new
         changed()
     }
@@ -48,6 +64,8 @@ final class SceneModel: ObservableObject {
             screen.choose()
             return
         }
+        guard mode != new else { return }
+        willChange?(false)
         mode = new
         changed()
     }

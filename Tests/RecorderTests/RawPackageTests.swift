@@ -1,0 +1,68 @@
+import XCTest
+@testable import Recorder
+
+final class RawPackageTests: XCTestCase {
+    private func sample(fps: Double = 30) -> RawPackage {
+        func source(_ f: String, _ w: Int = 0) -> RawPackage.Source { .init(file: f, url: URL(fileURLWithPath: "/x/\(f)"), length: 10, width: w, height: w * 9 / 16) }
+        return RawPackage(
+            name: "REC_1", title: "Me & <you>", fps: fps, size: CGSize(width: 1920, height: 1080),
+            videos: [source("a 1.mov", 1920), source("b.mov", 1920)], audios: [source("a 1.WAV")], screens: [source("a 1.screen.mov", 1600)],
+            parts: [
+                .init(video: "a 1.mov", audio: "a 1.WAV", screen: "a 1.screen.mov", start: 1, end: 3, at: 0, heard: [.init(start: 1, end: 1.5), .init(start: 2, end: 3)]),
+                .init(video: "b.mov", audio: nil, screen: nil, start: 0, end: 1, at: 2, heard: [.init(start: 0, end: 1)]),
+            ], edit: Timeline(), transcript: nil)
+    }
+
+    func testFormats() throws {
+        for fps in [30, 29.97, 23.976, 25, 59.94, 60] as [Double] {
+            let p = sample(fps: fps)
+            for text in [p.fcpxml(), p.premiere(in: URL(fileURLWithPath: "/tmp/x y"))] { XCTAssertNoThrow(try XMLDocument(xmlString: text)) }
+        }
+        XCTAssertTrue(sample(fps: 29.97).ntsc)
+        XCTAssertFalse(sample(fps: 30.0003).ntsc)
+        let doc = try XMLDocument(xmlString: sample().fcpxml())
+        func all(_ path: String) throws -> [String] { try doc.nodes(forXPath: path).map { $0.stringValue ?? "" } }
+        XCTAssertEqual(try all("//spine/asset-clip/@offset"), ["0s", "6000/3000s"])
+        XCTAssertEqual(try all("//spine/asset-clip/@start"), ["3000/3000s", "0s"])
+        XCTAssertEqual(try all("//spine/asset-clip[1]/asset-clip[@lane='-1']/@duration"), ["1500/3000s", "3000/3000s"])
+        XCTAssertEqual(try all("//media-rep/@src").first, "./Video/a%201.mov")
+        XCTAssertEqual(Set(try all("//asset-clip/@ref")).subtracting(try all("//asset/@id")), [])
+        let edl = sample().edl()
+        XCTAssertTrue(edl.contains("001  AX       V     C        00:00:01:00 00:00:03:00 01:00:00:00 01:00:02:00\n* FROM CLIP NAME: a 1.mov"), edl)
+        XCTAssertTrue(edl.contains("A     C        00:00:02:00 00:00:03:00 01:00:01:00 01:00:02:00"), edl)
+        let x = try XMLDocument(xmlString: sample().premiere(in: URL(fileURLWithPath: "/tmp/x y")))
+        XCTAssertEqual(try x.nodes(forXPath: "//audio/track/clipitem/start").map(\.stringValue), ["0", "30"])
+        XCTAssertEqual(try x.nodes(forXPath: "//file/pathurl").first?.stringValue, "file:///tmp/x%20y/Video/a%201.mov")
+    }
+
+    func testTranscript() {
+        let w = "a b c d e".split(separator: " ").enumerated().map { Word(text: String($1), start: Double($0) / 2, end: Double($0) / 2 + 0.4) }
+            + [Word(text: "f", start: 70, end: 70.4), Word(text: "g", start: 70.5, end: 70.9)]
+        var t = Timeline()
+        t.cutWords(1..<3, of: w, why: "", in: 80)
+        t.cutWords(6..<7, of: w, why: "", in: 80)
+        XCTAssertEqual(RawPackage.transcript(w, t, t.pieces(in: 80)), "00:00  a [b c] d e\n\n01:09  f [g]\n")
+    }
+
+    func testFolder() async throws {
+        guard let path = ProcessInfo.processInfo.environment["RECORDER_TAKE"] else { throw XCTSkip("no RECORDER_TAKE") }
+        let all = await TakeLibrary.scan(URL(fileURLWithPath: path)).0
+        let take = try XCTUnwrap(all.first)
+        let media = try await EditMedia.open(movie: take.movie, wav: take.wav)
+        var t = Timeline()
+        _ = t.addCut(1, 2, why: "Cut", in: media.length)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let raw = media.raw(t, name: take.name, title: "Test", words: [Word(text: "hi", start: 0, end: 1)])
+        XCTAssertEqual(raw.parts.map(\.start), [0, 2])
+        XCTAssertEqual(raw.parts.map(\.at), [0, 1])
+        let one = try raw.write(in: dir), two = try raw.write(in: dir)
+        XCTAssertEqual(one.lastPathComponent, "\(take.name)_raw_v1")
+        XCTAssertEqual(two.lastPathComponent, "\(take.name)_raw_v2")
+        let files = FileManager.default.enumerator(atPath: one.path)!.compactMap { $0 as? String }
+        XCTAssertEqual(Set(files), ["Video", "Video/\(take.name).mov", "Audio", "Audio/\(take.name).WAV", "cuts.json", "edit.fcpxml", "edit-premiere.xml", "edit.edl", "transcript.txt", "README.txt"])
+        XCTAssertTrue(FileManager.default.contentsEqual(atPath: take.movie.path, andPath: one.appendingPathComponent("Video/\(take.name).mov").path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 2)
+        _ = try JSONDecoder().decode(RawPackage.CutList.self, from: Data(contentsOf: one.appendingPathComponent("cuts.json")))
+    }
+}

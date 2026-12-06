@@ -107,6 +107,15 @@ final class AppModel: ObservableObject {
             case insert
             /// Added at the end.
             case more
+
+            /// What undo calls it.
+            var name: String {
+                switch self {
+                case .part, .from: return "Retake"
+                case .insert: return "Insert"
+                case .more: return "Keep Recording"
+                }
+            }
         }
 
         let take: TakeItem
@@ -159,6 +168,7 @@ final class AppModel: ObservableObject {
     private var drag: (ref: MarkRef, part: MarkPart, grab: Double, start: Double)?
     private var awake: NSObjectProtocol?
     private var editAfter = false
+    private var lastMove = Date.distantPast
     private var whenFinished: (() -> Void)?
 
     private init() {
@@ -168,6 +178,7 @@ final class AppModel: ObservableObject {
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
         scene.onProblem = { [weak self] in self?.problem = $0 }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
+        scene.willChange = { [weak self] in self?.sceneWillChange($0) }
         scene.onPauseKey = { [weak self] in self?.togglePause() }
         handoff.onStatus = { [weak self] id, status in self?.handoffChanged(id, status) }
     }
@@ -267,6 +278,8 @@ final class AppModel: ObservableObject {
                     fps: format?.fps ?? 0, codec: codec.jsonName, droppedFrames: 0,
                     camera: cameraName ?? "Camera", mic: micName ?? "Mic", sampleRate: 48000),
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
+            livePast = []
+            liveFuture = []
             active = Active(files: files, session: session, writer: TakeFileWriter(files))
         } catch {
             over = nil
@@ -571,6 +584,19 @@ final class AppModel: ObservableObject {
         export?.onEnd = { [weak self] in self?.objectWillChange.send() }
     }
 
+    /// In the project's exports or beside the take, unless `elsewhere`.
+    func startRaw(elsewhere: Bool) {
+        guard let edit, let raw = edit.raw, !exporting else { return }
+        var place = Package.of(edit.take.movie)?.appendingPathComponent("exports") ?? edit.take.folder
+        if elsewhere {
+            guard let chosen = pickFolder() else { return }
+            place = chosen
+        }
+        edit.pause()
+        export = ExportJob(raw, in: place)
+        export?.onEnd = { [weak self] in self?.objectWillChange.send() }
+    }
+
     func say(_ message: String) { show(message) }
 
     /// Files must not move under something that is using them.
@@ -602,6 +628,20 @@ final class AppModel: ObservableObject {
         attempt { try release([take]); try library.trash(take) }
     }
 
+    /// Parts nothing uses. They can be got back from the Trash.
+    func cleanUp(_ parts: [TakeItem]) {
+        // What is on disk decides, not what the window shows.
+        Task {
+            let now = await TakeLibrary.scan(library.root).0
+            let safe = Set(TakeLibrary.unused(in: now.map(\.name), of: now).map(\.id))
+            attempt {
+                let parts = parts.filter { safe.contains($0.id) }
+                try release(parts)
+                for part in parts { try library.trash(part) }
+            }
+        }
+    }
+
     // MARK: Quitting
 
     var mustFinish: Bool { active != nil || engine.state != .idle }
@@ -630,7 +670,9 @@ final class AppModel: ObservableObject {
 
     private func mark(_ body: (TakeSession, Double) -> String?) {
         guard isTaking, let active else { return }
+        let before = liveStep("")
         guard let message = body(active.session, engine.currentTime) else { return }
+        if let before { push(.init(name: message, marks: before.marks, scene: before.scene)) }
         show(message)
         marksChanged()
     }
@@ -664,6 +706,7 @@ final class AppModel: ObservableObject {
     private func nudge(_ seconds: Double, end: Bool) -> Bool {
         guard isTaking, let session = active?.session, let ref = selection,
               let span = session.span(of: ref, now: engine.currentTime) else { return false }
+        if let step = liveStep("Move Mark") { push(step) }
         session.move(ref, end ? .end : .start, to: (end ? span.upperBound : span.lowerBound) + seconds, now: engine.currentTime)
         select(ref)
         marksChanged()
@@ -677,6 +720,7 @@ final class AppModel: ObservableObject {
         if drag == nil {
             guard let hit = session.hit(at: grab, tolerance: tolerance, selected: selection, now: now),
                   let span = session.span(of: hit.ref, now: now) else { return }
+            if let step = liveStep("Move Mark") { push(step) }
             let edge = hit.part == .end ? span.upperBound : span.lowerBound
             drag = (hit.ref, hit.part, grab, edge)
             select(hit.ref)
@@ -719,17 +763,69 @@ final class AppModel: ObservableObject {
     func keeper() { addMark { s, t in s.keeper(at: t); return "Starred" } }
     /// In the script editor, Cmd+Z is the usual text undo.
     private var typing: NSTextView? { editor == nil ? nil : NSApp.keyWindow?.firstResponder as? NSTextView }
-    func menuUndo() { if editor != nil { typing?.undoManager?.undo() } else if let edit { edit.undo() } else { undo() } }
-    func menuRedo() { if editor != nil { typing?.undoManager?.redo() } else { edit?.redo() } }
-    func undo() { mark { s, _ in select(nil); return s.undo() ? "Removed last mark" : nil } }
+    private var text: NSTextView? { window?.firstResponder as? NSTextView }
+    func menuUndo() { undoOrRedo(undo: true) }
+    func menuRedo() { undoOrRedo(undo: false) }
+
+    private func undoOrRedo(undo: Bool) {
+        if editor != nil || (text != nil && !(text is WordsView)) {
+            let m = (typing ?? text)?.undoManager
+            if undo { m?.undo() } else { m?.redo() }
+        } else if isTaking {
+            undo ? self.undo() : redo()
+        } else if let edit, over == nil, !placing, let name = undo ? edit.undo() : edit.redo() {
+            show("\(undo ? "Undid" : "Redid"): \(name)")
+        }
+    }
+
+    // MARK: Undo while recording
+
+    /// Marks and layouts, as they were before something was done.
+    struct LiveStep {
+        let name: String
+        let marks: TakeSession.Marks, scene: SceneModel.Saved
+    }
+    @Published private(set) var livePast: [LiveStep] = []
+    @Published private(set) var liveFuture: [LiveStep] = []
+
+    private func liveStep(_ name: String) -> LiveStep? { active.map { .init(name: name, marks: $0.session.saved, scene: scene.saved) } }
+
+    private func push(_ step: LiveStep) {
+        livePast = Array((livePast + [step]).suffix(History.depth))
+        liveFuture = []
+    }
+
+    private func sceneWillChange(_ moving: Bool) {
+        guard isTaking, let step = liveStep(moving ? "Move" : "Layout") else { return }
+        // One drag is one step.
+        defer { lastMove = moving ? Date() : .distantPast }
+        if moving, Date().timeIntervalSince(lastMove) < 1 { return }
+        push(step)
+    }
+
+    func undo() { live(&livePast, &liveFuture, "Undid") }
+    func redo() { live(&liveFuture, &livePast, "Redid") }
+
+    private func live(_ from: inout [LiveStep], _ to: inout [LiveStep], _ word: String) {
+        guard isTaking, let active, let step = from.last, let now = liveStep(step.name) else { return }
+        from.removeLast()
+        to.append(now)
+        active.session.saved = step.marks
+        scene.restore(step.scene)
+        select(nil)
+        show("\(word): \(step.name)")
+        marksChanged()
+    }
     func back() { prompter.back(markSettings.backLines) }
 
     private func prompterMoved(_ from: Int, _ to: Int, _ how: PrompterMove) {
         guard isTaking, let session = active?.session else { return }
         let t = engine.currentTime
+        let before = liveStep("Retake Line")
         let retake = to < from && (how == .click || how == .back) && session.retake(from: from, to: to, at: t)
         session.moved(to: to, at: t)
         if retake {
+            if let before { push(before) }
             show("Retake from line \(to + 1)")
             select(.mark(session.marks.count - 1))
             marksChanged()

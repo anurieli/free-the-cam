@@ -133,6 +133,14 @@ final class TakeSession {
 
     func keeper(at t: Double) { marks.append(.keeper(at: t)) }
 
+    /// Everything undo can change.
+    struct Marks: Equatable { var marks: [Mark], cutIn: Double?, count: Int }
+
+    var saved: Marks {
+        get { .init(marks: marks, cutIn: cutIn, count: marksWhenCutOpened) }
+        set { marks = newValue.marks; cutIn = newValue.cutIn; marksWhenCutOpened = newValue.count }
+    }
+
     /// Removes the latest mark, or cancels an open In if that came last.
     @discardableResult
     func undo() -> Bool {

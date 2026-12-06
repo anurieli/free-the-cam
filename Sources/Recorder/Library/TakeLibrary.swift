@@ -19,6 +19,10 @@ struct TakeItem: Identifiable, Equatable {
     let cuts: Int, stars: Int
     /// Movies recorded into it.
     var parts: Set<String> = []
+    /// Movies it needs, now or after an undo. nil: unknown, so nothing may be thrown away.
+    var needs: Set<String>?
+    /// The take it was recorded into.
+    var partOf: String?
 
     var folder: URL { movie.deletingLastPathComponent() }
 }
@@ -68,9 +72,27 @@ final class TakeLibrary: ObservableObject {
 
     /// Parts recorded into another take belong to that take.
     var shown: [TakeItem] {
-        let parts = Set(takes.flatMap(\.parts))
-        return takes.filter { $0.project == current && $0.name != live && !parts.contains($0.movie.lastPathComponent) }
+        let parts = Set(takes.flatMap(\.parts)), names = Set(takes.map(\.name))
+        return takes.filter { take in
+            take.project == current && take.name != live && !parts.contains(take.movie.lastPathComponent)
+                && !(take.partOf.map { $0 != take.name && names.contains($0) } ?? false)
+        }
     }
+
+    /// Parts recorded into these takes that nothing plays and no undo brings back.
+    func unused(in hosts: [String]) -> [TakeItem] { Self.unused(in: hosts, of: takes).filter { $0.name != live } }
+
+    nonisolated static func unused(in hosts: [String], of takes: [TakeItem]) -> [TakeItem] {
+        guard takes.allSatisfy({ $0.needs != nil }) else { return [] }
+        let needed = takes.reduce(into: Set<String>()) { $0.formUnion($1.needs ?? []) }
+        let names = Set(takes.map(\.name))
+        return takes.filter { t in
+            guard let host = t.partOf, host != t.name, names.contains(host), hosts.contains(host) else { return false }
+            return !needed.contains(t.movie.lastPathComponent)
+        }
+    }
+
+    func unusedInProject() -> [TakeItem] { unused(in: takes.filter { $0.project == current }.map(\.name)) }
     var bytes: Int64 { takes.filter { $0.project == current && $0.name != live }.reduce(0) { $0 + $1.bytes } }
     /// Where new takes go.
     var folder: URL { Package.url(current ?? Self.inbox, in: root).appendingPathComponent("media") }
@@ -141,8 +163,9 @@ final class TakeLibrary: ObservableObject {
             title: edit?.title ?? date.formatted(date: .abbreviated, time: .shortened),
             date: date, length: length.isFinite ? length : 0, bytes: bytes,
             width: take?.video.width ?? 0, height: take?.video.height ?? 0, marks: take?.marks ?? [],
-            cuts: timeline.cuts.filter(\.on).count, stars: timeline.stars.count,
-            parts: Set((edit?.more ?? []).map(\.file) + timeline.cuts.compactMap { $0.fill?.file }).subtracting([movie.lastPathComponent]))
+            cuts: timeline.cuts.filter { $0.on && $0.gone != true }.count, stars: timeline.stars.count,
+            parts: Set((edit?.more ?? []).map(\.file) + timeline.cuts.compactMap { $0.fill?.file }).subtracting([movie.lastPathComponent]),
+            needs: edit?.files, partOf: edit?.partOf)
     }
 
     private func loadPictures() {
@@ -225,7 +248,7 @@ final class TakeLibrary: ObservableObject {
         return try folders.flatMap { folder in
             // The cache can be deleted at any time.
             try FileManager.default.fileExists(atPath: folder.path) ? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter {
-                $0.lastPathComponent.hasPrefix(take.name + ".") || $0.lastPathComponent.hasPrefix(take.name + "_edit_v")
+                $0.lastPathComponent.hasPrefix(take.name + ".") || $0.lastPathComponent.hasPrefix(take.name + "_edit_v") || $0.lastPathComponent.hasPrefix(take.name + "_raw_v")
             } : []
         }
     }
