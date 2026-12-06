@@ -18,6 +18,7 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 - **Add:** forgot to say something? Record it and drop it in the middle.
 - **Record over it:** say it better, right on top of the old one. The original is always kept.
 - **Edit your audio:** clean it up, silence a part, cut the long pauses.
+- **Edit by reading:** your take becomes text. Delete the words, and they're cut from the video (needs macOS 26).
 - **Read a script:** there's a teleprompter, and it can follow your voice.
 
 ## This is not video editing software

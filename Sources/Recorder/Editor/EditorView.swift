@@ -35,7 +35,7 @@ struct EditorView: View {
                 }
                 .frame(width: 420)
             } else {
-                CutsPanel(model: model, edit: edit).frame(width: 260).disabled(model.over != nil)
+                CutsPanel(model: model, edit: edit).frame(width: 300).disabled(model.over != nil)
             }
         }
         .background(Color.windowBack)
@@ -351,18 +351,39 @@ private struct Wheel: NSViewRepresentable {
 private struct CutsPanel: View {
     let model: AppModel
     @ObservedObject var edit: EditorModel
+    @AppStorage("editPanel") private var panel = "cuts"
+    @AppStorage("pauseLength") private var pause = 1.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("CUTS").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
-            if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
-            Button("Cut long pauses") {
-                let n = edit.cutPauses()
-                model.say(n == 0 ? "No long pauses found" : "Cut \(n) \(n == 1 ? "pause" : "pauses")")
+            Picker("", selection: $panel) {
+                Text("Cuts").tag("cuts")
+                Text("Transcript").tag("transcript")
             }
-            .help(HelpCatalog.tip("Cut long pauses"))
-            .disabled(edit.peaks.isEmpty)
+            .pickerStyle(.segmented).labelsHidden().focusable(false)
+            if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
+            HStack {
+                Button("Cut long pauses") {
+                    let n = edit.cutPauses(atLeast: pause)
+                    model.say(n == 0 ? "No long pauses found" : "Cut \(n) \(n == 1 ? "pause" : "pauses")")
+                }
+                .help(HelpCatalog.tip("Cut long pauses"))
+                .disabled(edit.peaks.isEmpty)
+                Picker("", selection: $pause) {
+                    ForEach([0.5, 1, 2, 3], id: \.self) { Text("\($0.formatted()) s").tag($0) }
+                }
+                .labelsHidden().frame(width: 76).help("How long a pause has to be")
+            }
             .focusable(false)
+            if panel == "transcript" { TranscriptPanel(model: model, edit: edit) } else { list }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.panel)
+    }
+
+    @ViewBuilder private var list: some View {
+        Group {
             if edit.timeline.cuts.isEmpty {
                 Text("No cuts yet. Press I where a bad part starts and O where it ends.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -388,9 +409,6 @@ private struct CutsPanel: View {
                 }
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.panel)
     }
 
     private func row(_ cut: Timeline.Cut) -> some View {

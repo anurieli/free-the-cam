@@ -27,6 +27,11 @@ final class EditorModel: ObservableObject {
     @Published var problem: String?
     @Published var selection: Selection?
     @Published private(set) var cutIn: Double?
+
+    enum Words: Equatable { case waiting, ask, working, failed(String), ready([Word]) }
+    @Published private(set) var words = Words.waiting
+    /// Words selected in the transcript.
+    @Published var wordPick: Range<Int>?
     /// Plays the recording as it was, cuts and all.
     @Published private(set) var original = false
     @Published private(set) var zoom = 1.0
@@ -112,6 +117,7 @@ final class EditorModel: ObservableObject {
             if let cut = timeline.cuts.first(where: { $0.fill != nil && $0.fill?.file == firstPick }) { selection = .cut(cut.id) }
             let opened = media
             if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
+            await loadWords()
             await loadPictures()
         } catch {
             problem = "Could not open this take: \(error.localizedDescription)"
@@ -383,6 +389,7 @@ final class EditorModel: ObservableObject {
 
     /// A clip is cut out. A cut is put back.
     func deleteSelection() {
+        if wordPick != nil { return cutPick() }
         switch selection {
         case let .clip(r)?: change { t in _ = t.addCut(r.start, r.end, why: "Cut", in: length) }
         case let .cut(id)?: change { $0.cuts.removeAll { $0.id == id } }
@@ -471,6 +478,78 @@ final class EditorModel: ObservableObject {
         try edit.save(for: take.movie)
     }
 
+    // MARK: Transcript
+
+    private var said: [Word] { if case let .ready(words) = words { return words } else { return [] } }
+
+    /// Each mic recording in this take, where it starts, and how much of it counts.
+    private var voices: [(wav: URL?, start: Double, length: Double)] {
+        guard let media else { return [] }
+        var at = 0.0
+        return media.files(in: .init(start: 0, end: length)).map { part in
+            defer { at += part.range.length }
+            return (part.media.flatMap { EditMedia.wav(of: $0.movie) }, at, part.range.length)
+        }
+    }
+
+    /// Uses what is saved. Listens only if nothing has to be downloaded.
+    private func loadWords() async {
+        let wavs = voices.compactMap(\.wav)
+        guard !wavs.isEmpty else { words = .failed("This take has no separate mic file to listen to."); return }
+        if wavs.allSatisfy({ Transcript.saved(for: $0) != nil }) { return useSavedWords() }
+        switch await Transcriber.ready() {
+        case .yes: transcribe()
+        case .needsDownload: words = .ask
+        case .no: words = .failed("Transcripts need macOS 26 and a Mac that supports them.")
+        }
+    }
+
+    private func useSavedWords() {
+        words = .ready(voices.flatMap { voice -> [Word] in
+            (voice.wav.flatMap(Transcript.saved) ?? []).filter { $0.start < voice.length }.map {
+                Word(text: $0.text, start: $0.start + voice.start, end: min($0.end, voice.length) + voice.start)
+            }
+        })
+    }
+
+    func transcribe() {
+        guard words != .working else { return }
+        words = .working
+        let wavs = voices.compactMap(\.wav)
+        Task {
+            do {
+                for wav in wavs where Transcript.saved(for: wav) == nil {
+                    guard !closed else { return }
+                    let found = try await Task.detached(priority: .utility) { try await Transcriber.words(of: wav) }.value
+                    Transcript.save(found, for: wav)
+                }
+                guard !closed else { return }
+                useSavedWords()
+            } catch {
+                words = .failed("Could not make the transcript: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    func cut(_ picked: [Range<Int>], why: String) {
+        change { t in for r in picked { t.cutWords(r, of: said, why: why, in: length) } }
+    }
+
+    /// Cuts the selected words. If they are all cut already, puts them back.
+    func cutPick() {
+        guard let pick = wordPick, pick.upperBound <= said.count else { return }
+        if pick.allSatisfy({ timeline.isCut(said[$0]) }) {
+            change { $0.restoreWords(pick, of: said) }
+        } else {
+            cut([pick], why: "Words")
+        }
+        wordPick = nil
+    }
+
+    func restoreWord(_ i: Int) { change { $0.restoreWords(i..<i + 1, of: said) } }
+
+    func goToPick() { if let pick = wordPick, pick.lowerBound < said.count { seek(said[pick.lowerBound].start) } }
+
     func star() { change { $0.toggleStar(at: head.time) } }
     func toggleVoice() { change { $0.voiceOn.toggle() } }
     func togglePicture() { change { $0.pictureOn.toggle() } }
@@ -479,8 +558,8 @@ final class EditorModel: ObservableObject {
     func toggleClean() { change { $0.clean.toggle() } }
     func setVolume(_ v: Double) { change { $0.volume = v } }
 
-    func cutPauses() -> Int {
-        let found = Timeline.pauses(in: peaks, rate: EditMedia.peakRate, atLeast: 1)
+    func cutPauses(atLeast seconds: Double = 1) -> Int {
+        let found = Timeline.pauses(in: peaks, rate: EditMedia.peakRate, atLeast: seconds)
         // Only the parts that are still in.
         let new = found.filter { r in timeline.kept(in: length).contains { $0.start <= r.start && $0.end >= r.end } }
         change { t in for r in new { _ = t.addCut(r.start, r.end, why: "Pause", in: length) } }
@@ -490,6 +569,7 @@ final class EditorModel: ObservableObject {
     // MARK: The timeline on screen
 
     func select(at t: Double) {
+        wordPick = nil
         if let cut = timeline.cuts.last(where: { $0.on && t >= $0.start && t < $0.end }) {
             selection = .cut(cut.id)
         } else {
@@ -531,6 +611,7 @@ final class EditorModel: ObservableObject {
 
     func clearSelection() {
         selection = nil
+        wordPick = nil
         cutIn = nil
     }
 }

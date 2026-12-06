@@ -88,6 +88,9 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Cut long pauses | Button above the cuts list | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
+| Make a transcript on the Mac | Transcript tab, needs macOS 26 | Built, not yet tried with real speech |
+| Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
+| Remove filler words, after showing which | Transcript tab | Finding them tested, list built |
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
@@ -190,8 +193,18 @@ Edits are saved by themselves. Your recording is never changed.
 - **Cut or Put back** (`Delete`): Cuts the part you clicked. If it's already cut, puts it back.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
-- **Cut long pauses**: Finds every silence of a second or more and cuts it.
+- **Cut long pauses**: Finds every silence as long as you pick, and cuts it.
 - **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Pinch the timeline to zoom.
+
+### Transcript
+
+Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.
+
+- **Go to a word**: Click it. The word being said is green.
+- **Cut words** (`Delete`, `X`): Drag over the words first. Cut words are crossed out.
+- **Put words back**: Click a crossed-out word, or select several and press Delete.
+- **Remove filler words**: Finds every um and uh, and words like "you know". You choose which to cut.
+- **Search**: Type in the box and press Return for the next match. Esc goes back.
 
 ### Redo and add
 
@@ -233,5 +246,5 @@ Good to know:
 - Clean loads the whole voice file, so very long takes use a lot of memory.
 - The camera and voice share one mic, so there is one sound track to edit.
 - Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.
-- An added part can be moved or switched off, but not cut up.
+- An added part can be moved or switched off, but not cut up. Its words are not in the transcript.
 - Not built: titles and effects, joining old takes, more than one camera, streaming, cloud upload.

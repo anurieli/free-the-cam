@@ -12,6 +12,7 @@ How Free the Cam is built, and why. The file format is in [FORMAT.md](FORMAT.md)
 | `Store/` | Projects and take documents on disk | No |
 | `Editor/Edit.swift` | The edit itself, as plain values, and every rule about cuts | No |
 | `Editor/EditMedia.swift` | Turns an edit into something that plays or exports | No |
+| `Transcript/` | Speech to words, and cutting by word | Only `TranscriptView` |
 | `Editor/`, `Library/`, `Prompter/`, `UI/` | Windows, and the models behind them | Yes |
 
 `testNoInterfaceInTheCore` fails if a part marked No starts using the interface.

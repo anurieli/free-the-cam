@@ -89,8 +89,15 @@ enum HelpCatalog {
             .init(name: "Silence", keys: ["M"],
                   text: "Silences the voice and keeps the picture, for the part you clicked or from Cut in to here."),
             .init(name: "Clean", text: "Takes out rumble and room noise and evens out your voice. Turn it off to compare."),
-            .init(name: "Cut long pauses", text: "Finds every silence of a second or more and cuts it."),
+            .init(name: "Cut long pauses", text: "Finds every silence as long as you pick, and cuts it."),
             .init(name: "Move around", keys: ["Left", "Right"], text: "One frame at a time. Add Shift for a second. Pinch the timeline to zoom."),
+        ]),
+        .init(title: "Transcript", note: "Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.", entries: [
+            .init(name: "Go to a word", text: "Click it. The word being said is green."),
+            .init(name: "Cut words", keys: ["Delete", "X"], text: "Drag over the words first. Cut words are crossed out."),
+            .init(name: "Put words back", text: "Click a crossed-out word, or select several and press Delete."),
+            .init(name: "Remove filler words", text: "Finds every um and uh, and words like \"you know\". You choose which to cut."),
+            .init(name: "Search", text: "Type in the box and press Return for the next match. Esc goes back."),
         ]),
         .init(title: "Redo and add", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
             .init(name: "Retake", keys: ["N"],

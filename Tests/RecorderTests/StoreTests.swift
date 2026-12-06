@@ -152,7 +152,7 @@ final class StoreTests: XCTestCase {
     func testNoInterfaceInTheCore() throws {
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/Recorder")
-        let core = ["Core", "Capture", "Take", "Store", "Editor/Edit.swift", "Editor/EditMedia.swift", "Editor/VoiceCleaner.swift",
+        let core = ["Core", "Capture", "Take", "Store", "Editor/Edit.swift", "Editor/EditMedia.swift", "Editor/VoiceCleaner.swift", "Transcript/Transcript.swift", "Transcript/Transcriber.swift",
                     "Screen/Scene.swift", "Screen/SceneCompositor.swift", "Screen/ScreenCapture.swift",
                     "Prompter/LineMatcher.swift", "Prompter/PrompterScript.swift", "Prompter/ScriptFile.swift"]
         for path in core {

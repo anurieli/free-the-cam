@@ -28,3 +28,5 @@
 - Retake, Insert and Keep recording happen inside the editor, after a 3-2-1 countdown. Parts no longer show up as separate takes.
 - New takes are saved in project folders (`.ftc`), with one document for each take. Older takes stay where they are and work as before.
 - Added `docs/ARCHITECTURE.md`, `docs/FORMAT.md` and `CONTRIBUTING.md`.
+- Transcript: read a take as text, cut it by deleting words, find filler words, and search. Made on the Mac, needs macOS 26.
+- Choose how long a pause has to be to get cut.

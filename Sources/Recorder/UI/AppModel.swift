@@ -902,7 +902,7 @@ final class AppModel: ObservableObject {
     /// Typed at the main window, and not into text.
     private func ours(_ event: NSEvent) -> Bool {
         guard let window, event.window === window, window.attachedSheet == nil, NSApp.modalWindow == nil,
-              !(window.firstResponder is NSText) else { return false }
+              !(window.firstResponder is NSText) || window.firstResponder is WordsView else { return false }
         return true
     }
 
@@ -979,6 +979,7 @@ extension AppModel {
         case "a": action = insertHere
         case "e": action = recordMore
         case "k": action = edit.star
+        case "x": action = edit.cutPick
         case "c": action = edit.toggleOriginal
         default: return false
         }
