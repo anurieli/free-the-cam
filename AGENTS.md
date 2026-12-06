@@ -8,10 +8,7 @@ Hard rules: record at the camera's own size (set `activeFormat`, never a session
 
 `docs/ARCHITECTURE.md` is how it is built and why. `docs/FORMAT.md` is what is on disk: update it with any change to a saved file.
 
-- `Store/`: projects and take documents.
-- `Sources/Recorder/Core/Interfaces.swift`: contracts between the parts.
-- `Capture/`: `CaptureEngine` (devices, session), `TakeWriter` (movie + WAV on one timeline), `SelfTest`.
-- `UI/HelpCatalog.swift`: the words in the How to card and the tooltips. `docs/CAPABILITIES.md` repeats them, and a test checks that.
-- `Prompter/`, `Take/` (marks, take.json, hand-off to `footage ingest`), `UI/`.
+- `Sources/`: one folder for each part. The table in `docs/ARCHITECTURE.md` says what each does and may use.
+- `Sources/App/UI/HelpCatalog.swift`: the words in the How to card and the tooltips. After a change, run `scripts/sync-help.sh`, which copies them into `docs/CAPABILITIES.md`.
 
 Check: `swift test`, then `swift run Recorder --selftest synthetic /tmp/x` (no camera needed). Install: `scripts/bundle.sh`.

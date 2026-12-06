@@ -1,5 +1,11 @@
-@testable import Recorder
 import XCTest
+@testable import Capture
+@testable import Document
+@testable import Editing
+@testable import Interop
+@testable import Recorder
+@testable import Render
+@testable import Transcription
 
 final class PrompterScriptTests: XCTestCase {
     private func lines(_ text: String) -> [String] { PrompterScript(text: text, title: "t", url: nil).lines }

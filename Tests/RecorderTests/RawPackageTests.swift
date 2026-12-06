@@ -1,5 +1,11 @@
 import XCTest
+@testable import Capture
+@testable import Document
+@testable import Editing
+@testable import Interop
 @testable import Recorder
+@testable import Render
+@testable import Transcription
 
 final class RawPackageTests: XCTestCase {
     private func sample(fps: Double = 30) -> RawPackage {

@@ -1,0 +1,125 @@
+import Foundation
+
+/// What the editor changed: in the take's document, or `<take>.edit.json` beside a recording in an ordinary folder. The recording and its take.json are never touched.
+package struct Edit: Codable, Equatable {
+    package static let schemaName = "recorder.edit/1"
+    package var schema = schemaName
+    package var title: String?
+    /// nil until the take is first edited: the marks made while recording are used.
+    package var timeline: Timeline?
+    /// Recorded after it, and played as if it were one recording.
+    package var more: [More]?
+    package var history: History?
+    /// The take this was recorded into, by name.
+    package var partOf: String?
+
+    package struct More: Codable, Equatable {
+        /// The movie file name.
+        package var file: String
+        package var length: Double
+
+        package init(file: String, length: Double) {
+            self.file = file
+            self.length = length
+        }
+    }
+
+    package static func url(for movie: URL) -> URL { movie.deletingPathExtension().appendingPathExtension("edit.json") }
+
+    /// Every recording it needs, now or after an undo.
+    package var files: Set<String> {
+        let steps = (history?.past ?? []) + (history?.future ?? [])
+        return Set(([state] + steps.map(\.state)).flatMap(\.files))
+    }
+
+    // MARK: Undo
+
+    package var state: History.State {
+        get { .init(timeline: timeline, more: more) }
+        set { timeline = newValue.timeline; more = newValue.more }
+    }
+
+    /// Call before each change. Saved with the edit, so it lasts until the next 10 changes, not until the app quits.
+    package mutating func step(_ name: String) {
+        var h = history ?? History()
+        h.past = (h.past + [.init(name: name, state: state)]).suffix(History.depth)
+        h.future = []
+        history = h
+    }
+
+    /// What was undone.
+    package mutating func undo() -> String? {
+        guard var h = history, let last = h.past.popLast() else { return nil }
+        h.future.append(.init(name: last.name, state: state))
+        history = h
+        state = last.state
+        return last.name
+    }
+
+    package mutating func redo() -> String? {
+        guard var h = history, let next = h.future.popLast() else { return nil }
+        h.past.append(.init(name: next.name, state: state))
+        history = h
+        state = next.state
+        return next.name
+    }
+
+    /// Throws when the file is there but cannot be read, so it is never replaced by mistake.
+    package static func load(for movie: URL) throws -> Edit {
+        if Package.of(movie) != nil { return try TakeStore.read(movie).edit ?? Edit() }
+        let url = url(for: movie)
+        guard let data = try SafeFile.read(url, works: { (try? JSONDecoder().decode(Edit.self, from: $0))?.schema == schemaName }) else { return Edit() }
+        struct Header: Decodable { let schema: String }
+        guard try JSONDecoder().decode(Header.self, from: data).schema == schemaName else { throw NewerFile() }
+        return try JSONDecoder().decode(Edit.self, from: data)
+    }
+
+    package func save(for movie: URL) throws {
+        if Package.of(movie) != nil { return try TakeStore.update(movie) { $0.edit = self } }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try SafeFile.write(encoder.encode(self), to: Self.url(for: movie))
+    }
+
+    package init(schema: String = schemaName, title: String? = nil, timeline: Timeline? = nil, more: [More]? = nil, history: History? = nil, partOf: String? = nil) {
+        self.schema = schema
+        self.title = title
+        self.timeline = timeline
+        self.more = more
+        self.history = history
+        self.partOf = partOf
+    }
+}
+
+/// The steps that can be undone and redone. A step keeps the edit as it was on the other side of it.
+package struct History: Codable, Equatable {
+    package struct State: Codable, Equatable {
+        package var timeline: Timeline?
+        var more: [Edit.More]?
+        var files: [String] { (more ?? []).map(\.file) + (timeline?.cuts ?? []).compactMap { $0.fill?.file } }
+
+        package init(timeline: Timeline? = nil, more: [Edit.More]? = nil) {
+            self.timeline = timeline
+            self.more = more
+        }
+    }
+
+    package struct Step: Codable, Equatable {
+        package var name: String, state: State
+
+        package init(name: String, state: State) {
+            self.name = name
+            self.state = state
+        }
+    }
+
+    package var past: [Step] = []
+    package var future: [Step] = []
+
+    package static var depth: Int { max(1, UserDefaults.standard.object(forKey: "undoSteps") as? Int ?? 10) }
+
+    package init(past: [Step] = [], future: [Step] = []) {
+        self.past = past
+        self.future = future
+    }
+}

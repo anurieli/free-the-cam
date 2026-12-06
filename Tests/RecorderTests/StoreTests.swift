@@ -1,5 +1,11 @@
-@testable import Recorder
 import XCTest
+@testable import Capture
+@testable import Document
+@testable import Editing
+@testable import Interop
+@testable import Recorder
+@testable import Render
+@testable import Transcription
 
 final class StoreTests: XCTestCase {
     private var root: URL!
@@ -148,20 +154,58 @@ final class StoreTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: "project")
     }
 
-    /// The parts that must work without a window.
+    /// What a crash can leave behind.
+    func testJournal() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let package = dir.appendingPathComponent("P.ftc")
+        try Package.create(package)
+        let movie = package.appendingPathComponent("media/a.mov"), file = package.appendingPathComponent("takes/a.json")
+        let journal = SafeFile.journal(file)
+        func title() throws -> String? { try TakeStore.read(movie).edit?.title }
+        func set(_ t: String) throws { try TakeStore.update(movie) { $0.edit = Edit(title: t) } }
+        try set("one")
+        let one = try Data(contentsOf: file)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        try set("two")
+        let two = try Data(contentsOf: file)
+
+        // Half a journal: the old one.
+        try one.write(to: file)
+        try two.prefix(two.count / 2).write(to: journal)
+        XCTAssertEqual(try title(), "one")
+        // A whole one, not yet in place: the new one, and the next save tidies up.
+        try two.write(to: journal)
+        XCTAssertEqual(try title(), "two")
+        try TakeStore.update(movie) { _ in }
+        XCTAssertEqual(try Data(contentsOf: file), two)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        // Half a file, with a journal and without.
+        try two.write(to: journal)
+        try one.prefix(20).write(to: file)
+        XCTAssertEqual(try title(), "two")
+        try FileManager.default.removeItem(at: journal)
+        XCTAssertThrowsError(try title())
+        XCTAssertThrowsError(try set("three"))
+        XCTAssertEqual(try Data(contentsOf: file), one.prefix(20))
+        // An old one that was left behind does not win.
+        try one.write(to: journal)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -60)], ofItemAtPath: journal.path)
+        try two.write(to: file)
+        XCTAssertEqual(try title(), "two")
+    }
+
+    /// The parts that must work without a window. The compiler keeps them from using the app; this keeps them from using Apple's interface.
     func testNoInterfaceInTheCore() throws {
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/Recorder")
-        let core = ["Core", "Capture", "Take", "Store", "Editor/Edit.swift", "Editor/EditMedia.swift", "Editor/VoiceCleaner.swift", "Transcript/Transcript.swift", "Editor/Blur.swift", "Interop/RawPackage.swift", "Transcript/Transcriber.swift",
-                    "Screen/Scene.swift", "Screen/SceneCompositor.swift", "Screen/ScreenCapture.swift",
-                    "Prompter/LineMatcher.swift", "Prompter/PrompterScript.swift", "Prompter/ScriptFile.swift"]
-        for path in core {
+            .appendingPathComponent("Sources")
+        for path in ["Document", "Editing", "Capture", "Transcription", "Render", "Interop", "App/Prompter/LineMatcher.swift", "App/Prompter/PrompterScript.swift", "App/Prompter/ScriptFile.swift"] {
             let url = source.appendingPathComponent(path)
             let files = path.hasSuffix(".swift") ? [url] : try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
             XCTAssertFalse(files.isEmpty)
             for file in files {
                 let text = try String(contentsOf: file, encoding: .utf8)
-                for banned in ["import SwiftUI", "import AppKit", "AppModel", "EditorModel"] {
+                for banned in ["import SwiftUI", "import AppKit"] {
                     XCTAssertFalse(text.contains(banned), "\(file.lastPathComponent) uses \(banned)")
                 }
             }

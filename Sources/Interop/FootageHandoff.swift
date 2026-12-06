@@ -1,0 +1,154 @@
+import Foundation
+
+/// Runs what comes after a take (`footage ingest`, unless the job says otherwise), one at a time, in the background.
+/// Output goes to a log file, not a pipe: nothing to drain, and the import survives quitting the app.
+@MainActor
+package final class FootageHandoff {
+    package struct Job {
+        let id: String
+        let movie: URL
+        let wav: URL?
+        let take: URL?
+        /// What to run instead of Footage.
+        var words: [String]?
+
+        package init(id: String, movie: URL, wav: URL?, take: URL?, words: [String]? = nil) {
+            self.id = id
+            self.movie = movie
+            self.wav = wav
+            self.take = take
+            self.words = words
+        }
+    }
+
+    package enum Status: Equatable {
+        case waiting, running, saved, failed(String)
+        /// Footage is not installed, so the take stays where it was recorded.
+        case local
+    }
+
+    package var onStatus: ((_ id: String, _ status: Status) -> Void)?
+
+    private let tool: URL?
+    private let logFolder: URL
+    private var queue: [Job] = []
+    private var running: Process?
+
+    package init(tool: URL? = FootageHandoff.findTool(), logFolder: URL = FootageHandoff.defaultLogFolder) {
+        self.tool = tool
+        self.logFolder = logFolder
+    }
+
+    package func enqueue(_ job: Job) {
+        queue.append(job)
+        onStatus?(job.id, .waiting)
+        runNext()
+    }
+
+    private func runNext() {
+        guard running == nil, !queue.isEmpty else { return }
+        let job = queue.removeFirst()
+        guard let words = words(job) else {
+            onStatus?(job.id, .local)
+            return runNext()
+        }
+        let log = logURL(job)
+        do {
+            let out = try openLog(log)
+            defer { try? out.close() }
+            let process = makeProcess(URL(fileURLWithPath: words[0]), Array(words.dropFirst()), out)
+            process.terminationHandler = { [weak self] p in
+                let code = p.terminationStatus
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self?.ended(job, code: code, log: log) }
+                }
+            }
+            try process.run()
+            running = process
+            onStatus?(job.id, .running)
+        } catch {
+            onStatus?(job.id, .failed("Could not start: \(error.localizedDescription)"))
+            runNext()
+        }
+    }
+
+    private func ended(_ job: Job, code: Int32, log: URL) {
+        running = nil
+        onStatus?(job.id, code == 0 ? .saved : .failed(Self.errorText(log: log, code: code)))
+        runNext()
+    }
+
+    /// Call when quitting. The running import carries on by itself; this starts a shell that
+    /// waits for it and then runs the ones still queued.
+    package func detachPending() {
+        guard !queue.isEmpty else { return }
+        var script = ""
+        if let running, running.isRunning {
+            script += "while kill -0 \(running.processIdentifier) 2>/dev/null; do sleep 2; done\n"
+        }
+        for job in queue {
+            guard let words = words(job) else { continue }
+            script += words.map(Self.quoted).joined(separator: " ") + " >> \(Self.quoted(logURL(job).path)) 2>&1\n"
+        }
+        guard let out = try? openLog(logFolder.appendingPathComponent("queue.log")) else { return }
+        let shell = makeProcess(URL(fileURLWithPath: "/bin/sh"), ["-c", script], out)
+        if (try? shell.run()) != nil { queue.removeAll() }
+    }
+
+    // MARK: Pieces
+
+    private func words(_ job: Job) -> [String]? { job.words ?? tool.map { [$0.path] + Self.arguments(job) } }
+
+    private func makeProcess(_ executable: URL, _ arguments: [String], _ out: FileHandle) -> Process {
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = Self.searchPath.joined(separator: ":")
+        env["PYTHONUNBUFFERED"] = "1"
+        process.environment = env
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = out
+        process.standardError = out
+        process.qualityOfService = .utility  // do not compete with a recording
+        return process
+    }
+
+    private func logURL(_ job: Job) -> URL { logFolder.appendingPathComponent(job.id + ".ingest.log") }
+
+    private func openLog(_ url: URL) throws -> FileHandle {
+        try FileManager.default.createDirectory(at: logFolder, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        return try FileHandle(forWritingTo: url)
+    }
+
+    static func arguments(_ job: Job) -> [String] {
+        var args = ["ingest", job.movie.path]
+        if let wav = job.wav { args += ["--wav", wav.path] }
+        if let take = job.take { args += ["--take", take.path] }
+        return args
+    }
+
+    static func errorText(log: URL, code: Int32) -> String {
+        let data = (try? Data(contentsOf: log)) ?? Data()
+        let text = String(decoding: data.suffix(600), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? "It failed (exit \(code))." : text
+    }
+
+    static func quoted(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+
+    nonisolated static var defaultLogFolder: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Recorder")
+    }
+
+    nonisolated static var searchPath: [String] {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let path = (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin").split(separator: ":").map(String.init)
+        return path + ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"].filter { !path.contains($0) }
+    }
+
+    package nonisolated static func findTool() -> URL? {
+        searchPath.map { URL(fileURLWithPath: $0).appendingPathComponent("footage") }
+            .first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    }
+}

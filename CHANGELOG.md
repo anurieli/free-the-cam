@@ -35,3 +35,5 @@
 - Delete removes a part outright. Clean up unused parts moves recordings nothing uses to the Trash.
 - Export a raw package: every recording, the transcript, and the cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro.
 - The transcript includes parts you add or record over.
+- Edits survive a power cut while saving.
+- The code is split into parts the compiler keeps apart.

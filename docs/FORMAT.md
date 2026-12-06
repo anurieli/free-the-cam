@@ -54,6 +54,10 @@ Any of them can be missing.
 
 **scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left.
 
+## Journals
+
+A `.journal` file beside a take's document or `.edit.json` is a save that did not finish. If it is whole, and the file itself is broken or older, it is used instead. The next save removes it.
+
 ## A raw package
 
 A folder named `<take>_raw_v1`, then `_v2` and so on: `Video/`, `Screen/`, `Audio/`, `edit.fcpxml`, `edit-premiere.xml`, `edit.edl`, `transcript.txt`, `README.txt`, and `cuts.json`. Its `schema` is `freethecam.cuts/1`. Each of `parts` is one stretch of the edited video: the files, `start` and `end` in them, `at` in the edited video, and where the voice is `heard`.

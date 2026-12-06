@@ -4,20 +4,19 @@ How Free the Cam is built, and why. The file format is in [FORMAT.md](FORMAT.md)
 
 ## The parts
 
-| Folder | Job | Knows about the interface? |
-|---|---|---|
-| `Capture/` | Camera, mic and writing files on one timeline | No |
-| `Screen/` | Screen capture, layouts, drawing camera and screen into one picture | Only `SceneModel` |
-| `Take/` | Marks made while recording, and what happens after a take | No |
-| `Store/` | Projects and take documents on disk | No |
-| `Editor/Edit.swift` | The edit itself, as plain values, and every rule about cuts | No |
-| `Editor/EditMedia.swift` | Turns an edit into something that plays or exports | No |
-| `Editor/Blur.swift` | What a blur is, and drawing it | No |
-| `Interop/` | Files for other editing programs | No |
-| `Transcript/` | Speech to words, and cutting by word | Only `TranscriptView` |
-| `Editor/`, `Library/`, `Prompter/`, `UI/` | Windows, and the models behind them | Yes |
+Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` says what each may use, and the compiler holds it to that.
 
-`testNoInterfaceInTheCore` fails if a part marked No starts using the interface.
+| Part | Job | Uses |
+|---|---|---|
+| `Document` | What is saved: projects, takes, the edit and its undo history | Nothing |
+| `Editing` | Every way to change an edit: cuts, words, blurs | `Document` |
+| `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
+| `Transcription` | Speech to words | `Document` |
+| `Render` | Turns an edit into something that plays or exports | `Document` |
+| `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
+| `App` | Windows, the models behind them, and the prompter | All of them |
+
+Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 
 ## Decisions
 
@@ -25,7 +24,7 @@ How Free the Cam is built, and why. The file format is in [FORMAT.md](FORMAT.md)
 Every edit is data about a recording. Nothing rewrites, scales or deletes one. Undoing is always possible, and a bug in the editor cannot cost anyone footage. The price is disk space: every retake is kept.
 
 ### 2. One document per take
-A take in a project has one JSON file with what was recorded, the edit and the layouts. `TakeStore.update` is the only way to change it: one writer at a time, read, change, replace the file in one step. A crash leaves the old file or the new one, never half of one. While recording it is saved every 5 seconds, and the video is written in fragments that survive a crash, so there is no separate journal.
+A take in a project has one JSON file with what was recorded, the edit and the layouts. `TakeStore.update` is the only way to change it: one writer at a time, read, change, replace the file in one step. A crash leaves the old file or the new one, never half of one. Each save is first forced onto the disk in a journal beside it, in case the power goes: `SafeFile` reads that when the file itself is broken or older. While recording it is saved every 5 seconds, and the video is written in fragments that survive a crash.
 
 A file that cannot be read, or was saved by a newer version, is never replaced.
 
@@ -44,7 +43,7 @@ Takes recorded before projects existed are read from their ordinary folders. The
 ### 5. One way to build the video
 `EditMedia.build` makes what plays in the editor and what is exported. `SceneCompositor` draws both. What you see is what you get.
 
-### 6. One build target, with checked borders
-The parts are folders in one Swift target, and a test checks the border between core and interface.
+### 6. A target for each part
+Names other parts may use are marked `package`. Everything else stays inside.
 
-*Instead of:* a Swift package target for each part. That means marking nearly everything `public`, for an app nobody links against. Split a part out when something else needs to use it.
+*Instead of:* folders in one target, which is what came before. A test had to guard the borders, and it could only guess.

@@ -1,6 +1,12 @@
-@testable import Recorder
 import AVFoundation
 import XCTest
+@testable import Capture
+@testable import Document
+@testable import Editing
+@testable import Interop
+@testable import Recorder
+@testable import Render
+@testable import Transcription
 
 final class EditTests: XCTestCase {
     private func r(_ a: Double, _ b: Double) -> Timeline.Range { .init(start: a, end: b) }

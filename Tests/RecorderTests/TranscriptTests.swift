@@ -1,6 +1,12 @@
-@testable import Recorder
 import SwiftUI
 import XCTest
+@testable import Capture
+@testable import Document
+@testable import Editing
+@testable import Interop
+@testable import Recorder
+@testable import Render
+@testable import Transcription
 
 final class TranscriptTests: XCTestCase {
     /// Half a second a word, the first four fifths of it spoken.

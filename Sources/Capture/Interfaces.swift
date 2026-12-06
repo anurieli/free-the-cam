@@ -1,0 +1,116 @@
+import AVFoundation
+import Foundation
+
+// Shared contracts between workstreams. Swift 5 language mode.
+// All times are seconds on the FILE timeline (pauses removed) unless noted.
+
+package struct DeviceInfo: Identifiable, Hashable { package let id: String; package let name: String }
+
+package struct FormatInfo: Identifiable, Hashable {
+    package let id: String
+    package let width: Int, height: Int
+    package let fps: Double
+    package var label: String { "\(width)x\(height) @ \(Int(fps.rounded())) fps" }
+}
+
+package enum VideoCodecChoice: String, CaseIterable, Identifiable {
+    case hevc, proRes422HQ
+    package var id: String { rawValue }
+    package var label: String { self == .hevc ? "HEVC" : "ProRes 422 HQ" }
+    /// Value written to take.json.
+    package var jsonName: String { self == .hevc ? "hevc" : "prores422hq" }
+}
+
+package struct TakeFiles: Equatable {
+    package let movie: URL, wav: URL, folder: URL, baseName: String
+    var takeJSON: URL { folder.appendingPathComponent(baseName + ".take.json") }
+}
+
+/// Facts about a finished take, measured by the engine.
+package struct TakeResult {
+    package let files: TakeFiles
+    package let startedAt: Date
+    package let durationSeconds: Double
+    package let width: Int, height: Int
+    package let fps: Double
+    package let droppedFrames: Int
+    package let codec: VideoCodecChoice
+    package let cameraName: String
+    package let micName: String
+    package let sampleRate: Int
+    /// nil when clean. Otherwise why the take ended early (camera unplugged, writer error).
+    package let problem: String?
+}
+
+package enum EngineState: Equatable { case idle, recording, paused, finishing }
+
+/// Every call arrives on the main thread.
+package protocol CaptureEngineDelegate: AnyObject {
+    /// About 20 times a second, also when idle. Real mic level even while muted. dBFS, floor -100.
+    func engine(didUpdateAudioLevel peakDB: Float, rmsDB: Float)
+    /// Twice a second. fps is measured. dropped counts this take. width/height are what arrives (0 when no camera).
+    func engine(didUpdateVideoStats fps: Double, dropped: Int, width: Int, height: Int)
+    func engine(didChangeState state: EngineState)
+    /// Cameras or mics were plugged or unplugged, or the selected device/format changed.
+    func engineDevicesChanged()
+    func engine(didFinishTake result: TakeResult)
+    func engine(didFail error: Error)
+}
+
+/// Call from the main thread. Implemented by `CaptureEngine` (NSObject, init() takes no arguments).
+package protocol CaptureControlling: AnyObject {
+    var delegate: CaptureEngineDelegate? { get set }
+    var session: AVCaptureSession { get }
+    var state: EngineState { get }
+    var videoDevices: [DeviceInfo] { get }
+    var audioDevices: [DeviceInfo] { get }
+    var selectedVideoID: String? { get }
+    var selectedAudioID: String? { get }
+    /// Formats of the selected camera, best first.
+    var formats: [FormatInfo] { get }
+    /// The format in use; nil when no camera.
+    var activeFormat: FormatInfo? { get }
+    /// File-timeline seconds. Frozen while paused. 0 when idle.
+    var currentTime: Double { get }
+    /// The same, but nil when nothing is being recorded, also while paused. Any thread.
+    var fileTime: CMTime? { get }
+    var isMuted: Bool { get }
+    /// Files of the take in progress.
+    var currentFiles: TakeFiles? { get }
+    /// Where the next take goes. nil is today's date folder.
+    var projectFolder: URL? { get set }
+    /// Mic buffers (48 kHz LPCM Float32 interleaved), always flowing, on a background queue. Not muted.
+    var audioBufferTap: ((CMSampleBuffer) -> Void)? { get set }
+
+    /// Asks for camera and mic access, restores saved device choices (UserDefaults), starts preview and meters.
+    func prepare(completion: @escaping (_ cameraOK: Bool, _ micOK: Bool) -> Void)
+    func selectVideo(_ id: String)
+    /// nil = automatic best format.
+    func selectFormat(_ id: String?)
+    func selectAudio(_ id: String)
+    /// Throws with a readable message when there is no camera or mic. Creates the files and folder.
+    @discardableResult func start(codec: VideoCodecChoice) throws -> TakeFiles
+    func pause()
+    func resume()
+    func setMuted(_ muted: Bool)
+    /// Finalizes; `didFinishTake` follows.
+    func stop()
+}
+
+// Prompter contract (Prompter/). UI owns one PrompterModel and one VoiceFollower.
+//
+// struct PrompterScript { let url: URL?; let title: String; let lines: [String]
+//     init(text: String, title: String, url: URL?); static func load(_ url: URL) throws -> PrompterScript }
+// enum PrompterLayout: String, CaseIterable { case side, overlay, hidden; var next: PrompterLayout }
+// enum PrompterMove { case key, click, back, voice }
+// @MainActor final class PrompterModel: ObservableObject {
+//     @Published private(set) var script: PrompterScript?; @Published private(set) var currentLine: Int
+//     @Published var layout: PrompterLayout; @Published var fontSize: Double   // both persisted in UserDefaults
+//     var onMove: ((_ from: Int, _ to: Int, _ how: PrompterMove) -> Void)?   // fires only on a real change
+//     func load(_ script: PrompterScript); func clear()
+//     func next(); func previous(); func back()  // back = one line, how .back
+//     func jump(to: Int, how: PrompterMove); func bigger(); func smaller() }
+// struct PrompterView: View { init(model: PrompterModel, overlay: Bool) }
+// @MainActor final class VoiceFollower: ObservableObject {
+//     init(prompter: PrompterModel); @Published private(set) var isAvailable: Bool; @Published private(set) var isOn: Bool
+//     func requestPermission(); func toggle(); nonisolated func append(_ buffer: CMSampleBuffer) }

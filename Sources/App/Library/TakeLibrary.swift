@@ -1,0 +1,297 @@
+import AVFoundation
+import Document
+import Editing
+import SwiftUI
+
+/// One recording on disk.
+struct TakeItem: Identifiable, Equatable {
+    var id: String { movie.path }
+    let name: String  // REC_...
+    let movie: URL
+    let wav: URL?
+    /// nil is the Inbox.
+    let project: String?
+    let title: String
+    let date: Date
+    let length: Double
+    let bytes: Int64
+    let width: Int, height: Int
+    let marks: [Mark]
+    /// Cuts and stars, after editing.
+    let cuts: Int, stars: Int
+    /// Movies recorded into it.
+    var parts: Set<String> = []
+    /// Movies it needs, now or after an undo. nil: unknown, so nothing may be thrown away.
+    var needs: Set<String>?
+    /// The take it was recorded into.
+    var partOf: String?
+
+    var folder: URL { movie.deletingLastPathComponent() }
+}
+
+/// Every take under the recordings folder. Projects are `.ftc` folders in it. Ordinary folders hold older takes: by project, or by date for the Inbox.
+@MainActor
+final class TakeLibrary: ObservableObject {
+    nonisolated static let inbox = "Inbox"
+
+    @Published private(set) var takes: [TakeItem] = []
+    @Published private(set) var projects: [String] = []
+    /// Where new takes go, and which takes are listed. nil is the Inbox.
+    @Published var current: String? = UserDefaults.standard.string(forKey: "project") {
+        didSet { UserDefaults.standard.set(current, forKey: "project") }
+    }
+    @Published private(set) var pictures: [String: NSImage] = [:]
+
+    @Published private(set) var root: URL
+    private var asked: Set<String> = []
+    private var reloads = 0
+
+    init(root: URL = TakeLibrary.savedRoot) { self.root = root }
+
+    nonisolated static var savedRoot: URL {
+        UserDefaults.standard.string(forKey: "recordingsFolder").map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Recordings/Recorder")
+    }
+
+    /// Where takes go when `chosen` is picked. A folder with other things in it gets a folder of ours inside,
+    /// so nothing else in it is mistaken for a take.
+    nonisolated static func root(in chosen: URL, names: Set<String> = ["Free the Cam", "Recorder"]) -> URL {
+        let inside = (try? FileManager.default.contentsOfDirectory(at: chosen, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+        return names.contains(chosen.lastPathComponent) || inside.isEmpty ? chosen : chosen.appendingPathComponent("Free the Cam")
+    }
+
+    func use(_ new: URL) {
+        root = new
+        UserDefaults.standard.set(new.path, forKey: "recordingsFolder")
+        current = nil
+        takes = []
+        projects = []
+        reload()
+    }
+
+    /// The take being recorded, which has its own row.
+    var live: String?
+
+    /// Parts recorded into another take belong to that take.
+    var shown: [TakeItem] {
+        let parts = Set(takes.flatMap(\.parts)), names = Set(takes.map(\.name))
+        return takes.filter { take in
+            take.project == current && take.name != live && !parts.contains(take.movie.lastPathComponent)
+                && !(take.partOf.map { $0 != take.name && names.contains($0) } ?? false)
+        }
+    }
+
+    /// Parts recorded into these takes that nothing plays and no undo brings back.
+    func unused(in hosts: [String]) -> [TakeItem] { Self.unused(in: hosts, of: takes).filter { $0.name != live } }
+
+    nonisolated static func unused(in hosts: [String], of takes: [TakeItem]) -> [TakeItem] {
+        guard takes.allSatisfy({ $0.needs != nil }) else { return [] }
+        let needed = takes.reduce(into: Set<String>()) { $0.formUnion($1.needs ?? []) }
+        let names = Set(takes.map(\.name))
+        return takes.filter { t in
+            guard let host = t.partOf, host != t.name, names.contains(host), hosts.contains(host) else { return false }
+            return !needed.contains(t.movie.lastPathComponent)
+        }
+    }
+
+    func unusedInProject() -> [TakeItem] { unused(in: takes.filter { $0.project == current }.map(\.name)) }
+    var bytes: Int64 { takes.filter { $0.project == current && $0.name != live }.reduce(0) { $0 + $1.bytes } }
+    /// Where new takes go.
+    var folder: URL { Package.url(current ?? Self.inbox, in: root).appendingPathComponent("media") }
+
+    func reload() {
+        reloads += 1
+        let mine = reloads, root = root
+        Task {
+            let (takes, projects) = await Task.detached { await Self.scan(root) }.value
+            guard mine == reloads else { return }
+            self.takes = takes
+            self.projects = projects
+            if let current, !projects.contains(current) { self.current = nil }
+            loadPictures()
+        }
+    }
+
+    nonisolated static func isDate(_ name: String) -> Bool {
+        name.range(of: #"^\d{4}-\d\d-\d\d$"#, options: .regularExpression) != nil
+    }
+
+    nonisolated static func scan(_ root: URL) async -> ([TakeItem], [String]) {
+        let fm = FileManager.default
+        var takes: [TakeItem] = [], projects: [String] = []
+        for folder in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? [] {
+            guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
+                  folder.lastPathComponent != "Scripts" else { continue }
+            let media = folder.pathExtension == Package.ext ? folder.appendingPathComponent("media") : folder
+            let project = Self.project(of: media.appendingPathComponent("x.mov"))
+            if let project, !projects.contains(project) { projects.append(project) }
+            let files = (try? fm.contentsOfDirectory(at: media, includingPropertiesForKeys: [.fileSizeKey, .creationDateKey])) ?? []
+            for movie in files where movie.pathExtension == "mov" && !movie.lastPathComponent.contains("_edit_v")
+                && !movie.lastPathComponent.hasSuffix(".screen.mov") {
+                takes.append(await read(movie, files, project))
+            }
+        }
+        return (takes.sorted { $0.date > $1.date }, projects.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+    }
+
+    /// nil is the Inbox.
+    nonisolated static func project(of movie: URL) -> String? {
+        if let name = Package.of(movie)?.deletingPathExtension().lastPathComponent { return name == inbox ? nil : name }
+        let name = movie.deletingLastPathComponent().lastPathComponent
+        return isDate(name) ? nil : name
+    }
+
+    nonisolated static func item(_ movie: URL) async -> TakeItem {
+        let folder = movie.deletingLastPathComponent()
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return await read(movie, files, project(of: movie))
+    }
+
+    private nonisolated static func read(_ movie: URL, _ files: [URL], _ project: String?) async -> TakeItem {
+        let name = movie.deletingPathExtension().lastPathComponent
+        let wav = files.first { $0.lastPathComponent == name + ".WAV" }
+        let take = Take.load(for: movie)
+        let edit = try? Edit.load(for: movie)
+        let bytes = [movie, wav, SceneFile.screenURL(for: movie)].compactMap { $0 }.reduce(Int64(0)) {
+            $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        var length = take?.duration ?? 0
+        if length <= 0 { length = (try? await AVURLAsset(url: movie).load(.duration).seconds) ?? 0 }
+        length += (edit?.more ?? []).reduce(0) { $0 + $1.length }
+        let date = take?.startedAt ?? (try? movie.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+        let timeline = edit?.timeline ?? Timeline(marks: take?.marks ?? [])
+        return TakeItem(
+            name: name, movie: movie, wav: wav, project: project,
+            title: edit?.title ?? date.formatted(date: .abbreviated, time: .shortened),
+            date: date, length: length.isFinite ? length : 0, bytes: bytes,
+            width: take?.video.width ?? 0, height: take?.video.height ?? 0, marks: take?.marks ?? [],
+            cuts: timeline.cuts.filter { $0.on && $0.gone != true }.count, stars: timeline.stars.count,
+            parts: Set((edit?.more ?? []).map(\.file) + timeline.cuts.compactMap { $0.fill?.file }).subtracting([movie.lastPathComponent]),
+            needs: edit?.files, partOf: edit?.partOf)
+    }
+
+    private func loadPictures() {
+        for take in takes where asked.insert(take.id).inserted {
+            Task {
+                let maker = AVAssetImageGenerator(asset: AVURLAsset(url: take.movie))
+                maker.appliesPreferredTrackTransform = true
+                maker.maximumSize = CGSize(width: 320, height: 320)
+                maker.requestedTimeToleranceBefore = .positiveInfinity
+                maker.requestedTimeToleranceAfter = .positiveInfinity
+                if let image = try? await maker.image(at: CMTime(seconds: min(1, take.length / 2), preferredTimescale: 600)).image {
+                    pictures[take.id] = NSImage(cgImage: image, size: .zero)
+                } else {
+                    asked.remove(take.id)
+                }
+            }
+        }
+    }
+
+    // MARK: Changes. All throw a message for people.
+
+    struct Problem: LocalizedError {
+        let errorDescription: String?
+        init(_ text: String) { errorDescription = text }
+    }
+
+    static func checkName(_ raw: String, in root: URL) throws -> String {
+        let name = ScriptFile.fileName(raw)
+        guard !raw.trimmingCharacters(in: .whitespaces).isEmpty else { throw Problem("Type a name first.") }
+        guard ![inbox, "scripts"].map({ $0.lowercased() }).contains(name.lowercased()), !isDate(name) else {
+            throw Problem("\(name) is taken. Pick another name.")
+        }
+        guard ![root.appendingPathComponent(name), Package.url(name, in: root)].contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
+            throw Problem("There is already a project called \(name).")
+        }
+        return name
+    }
+
+    func addProject(_ raw: String) throws {
+        let name = try Self.checkName(raw, in: root)
+        try Package.create(Package.url(name, in: root))
+        projects = (projects + [name]).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        current = name
+        reload()
+    }
+
+    func renameProject(_ old: String, to raw: String) throws {
+        let name = try Self.checkName(raw, in: root)
+        // Its project folder, and the ordinary one if it has older takes.
+        let fm = FileManager.default, packed = Package.url(name, in: root)
+        let moves = [(Package.url(old, in: root), packed), (root.appendingPathComponent(old), root.appendingPathComponent(name))]
+            .filter { fm.fileExists(atPath: $0.0.path) }
+        var done: [(URL, URL)] = []
+        do {
+            for (from, to) in moves {
+                try fm.moveItem(at: from, to: to)
+                done.append((from, to))
+            }
+        } catch {
+            for (from, to) in done { try? fm.moveItem(at: to, to: from) }
+            throw error
+        }
+        if fm.fileExists(atPath: packed.path) { try Package.rename(packed, to: name) }
+        projects = projects.map { $0 == old ? name : $0 }
+        if current == old { current = name }
+        reload()
+    }
+
+    func rename(_ take: TakeItem, to raw: String) throws {
+        var edit = try Edit.load(for: take.movie)
+        let title = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        edit.title = title.isEmpty ? nil : title
+        try edit.save(for: take.movie)
+        reload()
+    }
+
+    /// The video and everything made from it.
+    nonisolated static func files(of take: TakeItem) throws -> [URL] {
+        let folders = Package.of(take.movie).map { p in ["media", "takes", "exports", "cache"].map { p.appendingPathComponent($0) } } ?? [take.folder]
+        return try folders.flatMap { folder in
+            // The cache can be deleted at any time.
+            try FileManager.default.fileExists(atPath: folder.path) ? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter {
+                $0.lastPathComponent.hasPrefix(take.name + ".") || $0.lastPathComponent.hasPrefix(take.name + "_edit_v") || $0.lastPathComponent.hasPrefix(take.name + "_raw_v")
+            } : []
+        }
+    }
+
+    nonisolated static func day(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    func move(_ take: TakeItem, to project: String?) throws {
+        guard take.project != project else { return }
+        // Older takes stay in ordinary folders.
+        let package = Package.of(take.movie)
+        let target = package == nil ? root.appendingPathComponent(project ?? Self.day(take.date)) : Package.url(project ?? Self.inbox, in: root)
+        if package != nil { try Package.create(target) }
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        func place(_ file: URL) -> URL {
+            package == nil ? target.appendingPathComponent(file.lastPathComponent)
+                : target.appendingPathComponent(file.deletingLastPathComponent().lastPathComponent).appendingPathComponent(file.lastPathComponent)
+        }
+        let files = try Self.files(of: take)
+        for file in files where FileManager.default.fileExists(atPath: place(file).path) {
+            throw Problem("\(file.lastPathComponent) is already in that project.")
+        }
+        var moved: [URL] = []
+        do {
+            for file in files {
+                try FileManager.default.moveItem(at: file, to: place(file))
+                moved.append(file)
+            }
+        } catch {  // all or nothing
+            for file in moved { try? FileManager.default.moveItem(at: place(file), to: file) }
+            throw error
+        }
+        reload()
+    }
+
+    func trash(_ take: TakeItem) throws {
+        for file in try Self.files(of: take) { try FileManager.default.trashItem(at: file, resultingItemURL: nil) }
+        reload()
+    }
+}

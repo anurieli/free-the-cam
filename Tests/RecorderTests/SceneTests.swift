@@ -1,7 +1,13 @@
 import AVFoundation
 import SwiftUI
 import XCTest
+@testable import Capture
+@testable import Document
+@testable import Editing
+@testable import Interop
 @testable import Recorder
+@testable import Render
+@testable import Transcription
 
 final class SceneTests: XCTestCase {
     private func buffer(_ w: Int, _ h: Int, _ color: CIColor) -> CVPixelBuffer {

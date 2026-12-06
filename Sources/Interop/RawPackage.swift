@@ -1,0 +1,280 @@
+import CoreMedia
+import Document
+import Editing
+import Foundation
+
+/// A folder with everything recorded for a take, and its edit in formats other editing programs open.
+package struct RawPackage {
+    /// One stretch of the edited video. Seconds.
+    package struct Part: Codable, Equatable {
+        var video: String, audio: String?, screen: String?
+        /// In those files.
+        var start: Double, end: Double
+        /// In the edited video.
+        var at: Double
+        /// Where the voice plays, in the files. The rest is silenced.
+        var heard: [Timeline.Range]
+    }
+
+    package struct CutList: Codable {
+        var schema = "freethecam.cuts/1"
+        var take: String
+        var fps: Double
+        var width: Int, height: Int
+        var parts: [Part]
+        var edit: Timeline
+    }
+
+    package struct Source: Equatable {
+        var file: String
+        var url: URL
+        var length: Double
+        var width = 0, height = 0
+        var hasSound = false
+    }
+
+    package var name: String, title: String
+    var fps: Double
+    var size: CGSize
+    var videos: [Source], audios: [Source], screens: [Source]
+    var parts: [Part]
+    var edit: Timeline
+    /// With cut words in brackets. nil: not made yet.
+    var transcript: String?
+    var missing: [String] = []
+
+    // MARK: Writing
+
+    /// The next name nobody has used.
+    static func folder(_ name: String, in place: URL) -> URL {
+        var n = 1
+        while true {
+            let url = place.appendingPathComponent("\(name)_raw_v\(n)", isDirectory: true)
+            if !FileManager.default.fileExists(atPath: url.path) { return url }
+            n += 1
+        }
+    }
+
+    package func write(in place: URL) throws -> URL {
+        let fm = FileManager.default
+        try fm.createDirectory(at: place, withIntermediateDirectories: true)
+        let work = place.appendingPathComponent(".\(UUID().uuidString)", isDirectory: true)
+        do {
+            for (folder, files) in [("Video", videos), ("Screen", screens), ("Audio", audios)] where !files.isEmpty {
+                let to = work.appendingPathComponent(folder)
+                try fm.createDirectory(at: to, withIntermediateDirectories: true)
+                for f in files {  // takes no space on the same disk, until one of them changes
+                    try Task.checkCancellation()
+                    try fm.copyItem(at: f.url, to: to.appendingPathComponent(f.file))
+                }
+            }
+            let target = Self.folder(name, in: place)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            let list = CutList(take: name, fps: fps, width: Int(size.width), height: Int(size.height), parts: parts, edit: edit)
+            try encoder.encode(list).write(to: work.appendingPathComponent("cuts.json"))
+            for (file, text) in [("edit.fcpxml", fcpxml()), ("edit-premiere.xml", premiere(in: target)), ("edit.edl", edl()), ("README.txt", readme())] {
+                try Data(text.utf8).write(to: work.appendingPathComponent(file))
+            }
+            if let transcript { try Data(transcript.utf8).write(to: work.appendingPathComponent("transcript.txt")) }
+            try fm.moveItem(at: work, to: target)  // refuses a name that is taken
+            return target
+        } catch {
+            try? fm.removeItem(at: work)
+            throw error
+        }
+    }
+
+    // MARK: Frames
+
+    /// Whole frames a second, as editing programs count them.
+    var base: Int { max(1, Int(fps.rounded())) }
+    /// 29.97 and the like.
+    var ntsc: Bool { abs(fps - Double(base) * 1000 / 1001) < abs(fps - Double(base)) }
+    private var rate: Double { ntsc ? Double(base) * 1000 / 1001 : Double(base) }
+    private func frames(_ seconds: Double) -> Int { Int((seconds * rate).rounded()) }
+
+    private struct Clip {
+        let part: Part
+        /// Frames: in the edited video, and in the file.
+        let at: Int, length: Int, from: Int
+        /// In the file.
+        let heard: [(from: Int, length: Int)]
+    }
+
+    private var clips: [Clip] {
+        parts.compactMap { p in
+            let at = frames(p.at), length = frames(p.at + p.end - p.start) - at, from = frames(p.start)
+            guard length > 0 else { return nil }
+            let heard = p.heard.compactMap { r -> (from: Int, length: Int)? in
+                let a = max(from, frames(r.start)), b = min(from + length, r.end >= p.end - 0.001 ? from + length : frames(r.end))
+                return b > a ? (a, b - a) : nil
+            }
+            return Clip(part: p, at: at, length: length, from: from, heard: heard)
+        }
+    }
+
+    private var total: Int { clips.last.map { $0.at + $0.length } ?? 0 }
+
+    private static func xml(_ s: String) -> String {
+        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+    }
+
+    // MARK: Final Cut Pro and DaVinci Resolve
+
+    func fcpxml() -> String {
+        let one = ntsc ? 1001 : 100, per = ntsc ? base * 1000 : base * 100
+        func t(_ f: Int) -> String { f == 0 ? "0s" : "\(f * one)/\(per)s" }
+        func path(_ folder: String, _ f: String) -> String {
+            "./\(folder)/" + Self.xml(f.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? f)
+        }
+        var out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE fcpxml>\n<fcpxml version=\"1.9\">\n  <resources>\n"
+        out += "    <format id=\"frame\" frameDuration=\"\(one)/\(per)s\" width=\"\(Int(size.width))\" height=\"\(Int(size.height))\"/>\n"
+        var ids: [String: String] = [:]
+        for (folder, list, kind) in [("Video", videos, "v"), ("Screen", screens, "s"), ("Audio", audios, "a")] {
+            for (i, f) in list.enumerated() {
+                let id = "\(kind)\(i + 1)"
+                ids["\(folder)/\(f.file)"] = id
+                var about = "id=\"\(id)\" name=\"\(Self.xml(f.file))\" start=\"0s\" duration=\"\(t(max(1, frames(f.length))))\""
+                if kind != "a" {
+                    out += "    <format id=\"f\(id)\" frameDuration=\"\(one)/\(per)s\" width=\"\(f.width)\" height=\"\(f.height)\"/>\n"
+                    about += " hasVideo=\"1\" format=\"f\(id)\""
+                }
+                if kind == "a" || f.hasSound { about += " hasAudio=\"1\" audioSources=\"1\" audioChannels=\"1\" audioRate=\"48000\"" }
+                out += "    <asset \(about)>\n      <media-rep kind=\"original-media\" src=\"\(path(folder, f.file))\"/>\n    </asset>\n"
+            }
+        }
+        out += "  </resources>\n  <library>\n    <event name=\"\(Self.xml(title))\">\n      <project name=\"\(Self.xml(title))\">\n"
+        out += "        <sequence format=\"frame\" duration=\"\(t(total))\" tcStart=\"0s\" tcFormat=\"NDF\" audioLayout=\"stereo\" audioRate=\"48k\">\n          <spine>\n"
+        for c in clips {
+            guard let id = ids["Video/\(c.part.video)"] else {
+                out += "            <gap name=\"Missing\" offset=\"\(t(c.at))\" start=\"0s\" duration=\"\(t(c.length))\"/>\n"
+                continue
+            }
+            let own = c.part.audio == nil ? "" : " srcEnable=\"video\""
+            out += "            <asset-clip ref=\"\(id)\" name=\"\(Self.xml(c.part.video))\" offset=\"\(t(c.at))\" start=\"\(t(c.from))\" duration=\"\(t(c.length))\" tcFormat=\"NDF\"\(own)>\n"
+            func over(_ key: String, _ name: String, _ lane: Int, _ from: Int, _ length: Int) {
+                guard let id = ids[key] else { return }
+                out += "              <asset-clip ref=\"\(id)\" lane=\"\(lane)\" name=\"\(Self.xml(name))\" offset=\"\(t(from))\" start=\"\(t(from))\" duration=\"\(t(length))\"/>\n"
+            }
+            if let s = c.part.screen { over("Screen/\(s)", s, 1, c.from, c.length) }
+            if let a = c.part.audio { for h in c.heard { over("Audio/\(a)", a, -1, h.from, h.length) } }
+            out += "            </asset-clip>\n"
+        }
+        return out + "          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n"
+    }
+
+    // MARK: Premiere Pro
+
+    func premiere(in folder: URL) -> String {
+        let rate = "<rate><timebase>\(base)</timebase><ntsc>\(ntsc ? "TRUE" : "FALSE")</ntsc></rate>"
+        var seen: Set<String> = [], count = 0
+        func file(_ place: String, _ f: Source, picture: Bool) -> String {
+            let id = Self.xml("\(place)-\(f.file)")
+            guard seen.insert(id).inserted else { return "<file id=\"\(id)\"/>" }
+            let url = folder.appendingPathComponent(place).appendingPathComponent(f.file).absoluteString
+            let media = picture ? "<video><samplecharacteristics><width>\(f.width)</width><height>\(f.height)</height></samplecharacteristics></video>"
+                : "<audio><samplecharacteristics><samplerate>48000</samplerate></samplecharacteristics><channelcount>1</channelcount></audio>"
+            return "<file id=\"\(id)\"><name>\(Self.xml(f.file))</name><pathurl>\(Self.xml(url))</pathurl>\(rate)<duration>\(frames(f.length))</duration><media>\(media)</media></file>"
+        }
+        func item(_ place: String, _ list: [Source], _ name: String?, at: Int, from: Int, length: Int, picture: Bool) -> String {
+            guard let name, let f = list.first(where: { $0.file == name }) else { return "" }
+            count += 1
+            let track = picture ? "" : "<sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack>"
+            return "          <clipitem id=\"c\(count)\"><name>\(Self.xml(name))</name><duration>\(frames(f.length))</duration>\(rate)"
+                + "<start>\(at)</start><end>\(at + length)</end><in>\(from)</in><out>\(from + length)</out>\(file(place, f, picture: picture))\(track)</clipitem>\n"
+        }
+        var camera = "", screen = "", voice = ""
+        for c in clips {
+            camera += item("Video", videos, c.part.video, at: c.at, from: c.from, length: c.length, picture: true)
+            screen += item("Screen", screens, c.part.screen, at: c.at, from: c.from, length: c.length, picture: true)
+            for h in c.heard { voice += item("Audio", audios, c.part.audio, at: c.at + h.from - c.from, from: h.from, length: h.length, picture: false) }
+        }
+        let frame = "<format><samplecharacteristics>\(rate)<width>\(Int(size.width))</width><height>\(Int(size.height))</height></samplecharacteristics></format>"
+        return """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE xmeml>
+        <xmeml version="4">
+          <sequence id="s1">
+            <name>\(Self.xml(title))</name><duration>\(total)</duration>\(rate)
+            <media>
+              <video>\(frame)
+                <track>
+        \(camera)        </track>
+                <track>
+        \(screen)        </track>
+              </video>
+              <audio>
+                <track>
+        \(voice)        </track>
+              </audio>
+            </media>
+          </sequence>
+        </xmeml>
+
+        """
+    }
+
+    // MARK: Everything else
+
+    func edl() -> String {
+        func code(_ f: Int) -> String { String(format: "%02d:%02d:%02d:%02d", f / base / 3600, f / base / 60 % 60, f / base % 60, f % base) }
+        let hour = base * 3600
+        var out = "TITLE: \(title)\nFCM: NON-DROP FRAME\n\n", n = 0
+        func event(_ kind: String, _ file: String, at: Int, from: Int, length: Int) {
+            n += 1
+            out += String(format: "%03d", n) + "  AX       \(kind.padding(toLength: 6, withPad: " ", startingAt: 0))C        "
+                + [from, from + length, hour + at, hour + at + length].map(code).joined(separator: " ") + "\n* FROM CLIP NAME: \(file)\n\n"
+        }
+        for c in clips where videos.contains(where: { $0.file == c.part.video }) {
+            event("V", c.part.video, at: c.at, from: c.from, length: c.length)
+            if let a = c.part.audio { for h in c.heard { event("A", a, at: c.at + h.from - c.from, from: h.from, length: h.length) } }
+        }
+        return out
+    }
+
+    func readme() -> String {
+        var lines = ["\(title)", "", "Everything recorded for this video, uncut. The cuts are in separate files.", ""]
+        func list(_ name: String, _ files: [Source], _ what: String) {
+            if !files.isEmpty { lines.append("\(name)/  \(what)"); lines += files.map { "    \($0.file)" } }
+        }
+        list("Video", videos, "the camera")
+        list("Screen", screens, "the screen")
+        list("Audio", audios, "the mic, 48 kHz")
+        lines += [
+            "", "To open it with the cuts already made, import one of these:", "",
+            "  Final Cut Pro or DaVinci Resolve   edit.fcpxml",
+            "  Premiere Pro                       edit-premiere.xml",
+            "  Anything else                      edit.edl", "",
+            "If it asks where the files are, point it at this folder.", "",
+            "cuts.json has the same cuts for other software. Times are in seconds.",
+        ]
+        if transcript != nil { lines.append("transcript.txt is what was said. Words in [brackets] were cut.") }
+        if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
+        if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
+        if !missing.isEmpty { lines += ["", "Could not be found, and is not in here:"] + missing.map { "    \($0)" } }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    static func transcript(_ words: [Word], _ t: Timeline, _ pieces: [Timeline.Piece]) -> String {
+        var out = "", cut = false, last: Word?
+        for w in words {
+            let isCut = t.isCut(w)
+            if let l = last {
+                if cut, !isCut { out += "]" }
+                out += l.cut != w.cut || w.start - l.end > 0.8 ? "\n\n" : " "
+            }
+            if last == nil || out.hasSuffix("\n\n") {
+                let s = Int(t.output(of: w, pieces))
+                if cut, isCut { out.insert("]", at: out.index(out.endIndex, offsetBy: -2)); cut = false }
+                out += String(format: "%02d:%02d  ", s / 60, s % 60)
+            }
+            if isCut, !cut { out += "[" }
+            out += w.text
+            cut = isCut
+            last = w
+        }
+        return out + (cut ? "]" : "") + "\n"
+    }
+}

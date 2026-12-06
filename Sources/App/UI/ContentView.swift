@@ -1,0 +1,357 @@
+import Capture
+import Document
+import Editing
+import SwiftUI
+
+struct ContentView: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var prompter: PrompterModel
+
+    var body: some View {
+        VStack(spacing: 1) {
+            TopBar(model: model, prompter: prompter)
+            Notices(model: model)
+            HStack(spacing: 1) {
+                if model.showTakes { TakesList(model: model, library: model.library, clock: model.clock).frame(width: 240) }
+                ZStack {
+                    recorder.opacity(model.edit == nil ? 1 : 0)
+                    if let edit = model.edit { EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)) }
+                }
+            }
+            if let edit = model.edit, model.over == nil {
+                EditorBar(model: model, edit: edit)
+            } else {
+                ControlBar(model: model, prompter: prompter)
+            }
+        }
+        .background(Color.windowBack)
+        .overlay { if model.showHelp { HowToOverlay(model: model) } }
+        .sheet(item: $model.editor) { ScriptEditorView(editor: $0, model: model).preferredColorScheme(.dark) }
+        .onAppear { model.begin() }
+    }
+
+    /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
+    private var recorder: some View {
+        VStack(spacing: 1) {
+            SceneBar(model: model, scene: model.scene)
+            stage
+        }
+        .allowsHitTesting(model.edit == nil)
+    }
+
+    private var stage: some View {
+        HStack(spacing: 1) {
+            VStack(spacing: 1) {
+                PreviewArea(model: model, prompter: prompter, here: model.edit == nil)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                TimelineStrip(model: model, clock: model.clock)
+                HStack(spacing: 1) {
+                    VideoPanel(clock: model.clock, lowDisk: model.lowDisk)
+                    AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted)
+                }
+                .frame(height: 92)
+            }
+            if prompter.layout == .side {
+                VStack(spacing: 0) {
+                    PrompterHeader(voice: model.voice).background(Color.panel)
+                    PrompterView(model: prompter, overlay: false)
+                }
+                .frame(width: 420)
+            }
+        }
+    }
+}
+
+// MARK: Top bar
+
+private struct TopBar: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var prompter: PrompterModel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { model.showHelp.toggle() } label: { Image(systemName: "questionmark.circle") }
+                .help("How to use Free the Cam")
+                .focusable(false)
+            Button { model.showTakes.toggle() } label: { Image(systemName: "sidebar.left") }
+                .help("Show or hide takes")
+                .focusable(false)
+            pickers
+            Spacer(minLength: 8)
+            Menu {
+                Button("New Script...") { model.newScript() }
+                Button("Edit Script...") { model.editScript() }.disabled(prompter.script?.url == nil)
+                Button("Open Script...") { model.openScript() }
+                RecentScriptsMenu(model: model, scripts: model.scripts)
+                Divider()
+                Button("Close Script") { model.closeScript() }.disabled(prompter.script == nil)
+            } label: {
+                Text(Self.short(prompter.script?.title ?? "Script"))
+            }
+            .fixedSize()
+            .focusable(false)
+            .disabled(model.state != .idle)
+            SettingsLink { Image(systemName: "gearshape") }
+                .help("Settings")
+                .focusable(false)
+            Text(model.format?.label ?? "No camera")
+                .font(.system(size: 16, weight: .semibold)).monospacedDigit()
+                .fixedSize()
+            TopTime(state: model.state, clock: model.clock)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 48)
+        .background(Color.panel)
+    }
+
+    private static func short(_ title: String) -> String {
+        title.count > 24 ? title.prefix(23) + "\u{2026}" : title
+    }
+
+    private var pickers: some View {
+        HStack(spacing: 12) {
+            Picker("Camera", selection: Binding(get: { model.cameraID ?? "" }, set: { model.selectCamera($0) })) {
+                if model.cameraID == nil { Text("No camera").tag("") }
+                ForEach(model.cameras) { Text($0.name).tag($0.id) }
+            }
+            .frame(width: 180)
+            Picker("Mic", selection: Binding(get: { model.micID ?? "" }, set: { model.selectMic($0) })) {
+                if model.micID == nil { Text("No mic").tag("") }
+                ForEach(model.mics) { Text($0.name).tag($0.id) }
+            }
+            .frame(width: 180)
+            Picker("Format", selection: Binding(
+                get: { model.formatChoice ?? "" }, set: { model.selectFormat($0.isEmpty ? nil : $0) })
+            ) {
+                Text("Auto").tag("")
+                ForEach(model.formats) { Text($0.label).tag($0.id) }
+            }
+            .frame(width: 160)
+        }
+        .labelsHidden()
+        .focusable(false)
+        .disabled(model.state != .idle)
+    }
+}
+
+private struct TopTime: View {
+    let state: EngineState
+    @ObservedObject var clock: ClockModel
+
+    var body: some View {
+        if state == .recording || state == .paused {
+            Text("\(state == .recording ? "REC" : "PAUSED") \(clockText(clock.time))")
+                .font(.system(size: 16, weight: .bold)).monospacedDigit()
+                .foregroundStyle(state == .recording ? Color.red : .yellow)
+                .fixedSize()
+        }
+    }
+}
+
+// MARK: Notices
+
+private struct Notices: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        VStack(spacing: 1) {
+            if let problem = model.problem {
+                notice(problem, .red, text: .white) {
+                    Button("Dismiss") { model.problem = nil }.focusable(false)
+                }
+            }
+            if model.state == .paused, model.over == nil {
+                notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .orange) {
+                    Button("Edit now (E)") { model.editNow() }.focusable(false)
+                }
+            }
+            if !model.micAllowed {
+                notice("Free the Cam is not allowed to use the microphone", .red, text: .white) {
+                    SettingsButton(pane: "Privacy_Microphone")
+                }
+            }
+            if model.lowDisk {
+                notice("Less than 10 GB free. Recording stops at 2 GB.", .yellow) { EmptyView() }
+            }
+            if let format = model.format, format.width < 3840 {
+                notice("Camera is offering only \(format.width)x\(format.height)", .yellow) { EmptyView() }
+            }
+        }
+    }
+
+    private func notice<Extra: View>(
+        _ message: String, _ color: Color, text: Color = .black, @ViewBuilder extra: () -> Extra
+    ) -> some View {
+        HStack {
+            Text(message).font(.system(size: 15, weight: .semibold)).foregroundStyle(text).lineLimit(3)
+            Spacer()
+            extra()
+        }
+        .padding(.horizontal, 14).padding(.vertical, 6)
+        .background(color.opacity(0.9))
+    }
+}
+
+// MARK: Controls
+
+private struct ControlBar: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var prompter: PrompterModel
+
+    var body: some View {
+        HStack(spacing: 20) {
+            HStack(spacing: 8) { transport }
+            HStack(spacing: 8) { marks }.disabled(!model.isTaking)
+            HStack(spacing: 8) { script }
+        }
+        .padding(10)
+        .background(Color.panel)
+    }
+
+    @ViewBuilder private var transport: some View {
+        let paused = model.state == .paused
+        if model.isTaking {
+            ControlButton("Stop", "Cmd .", "stop.fill", help: "Stop", tint: .red, filled: true) { model.stop() }
+        } else {
+            ControlButton(model.state == .finishing ? "Saving" : "Record", "R", "record.circle", help: "Record",
+                          tint: .red, filled: true) { model.record() }
+            .disabled(model.state != .idle || !model.prepared)
+        }
+        ControlButton(paused ? "Resume" : "Pause", "Space", paused ? "play.fill" : "pause.fill", help: "Pause, Resume",
+                      tint: .yellow, filled: paused) { model.togglePause() }
+        .disabled(!model.isTaking)
+        ControlButton(model.muted ? "Unmute" : "Mute", "M", model.muted ? "mic.slash.fill" : "mic.fill", help: "Mute",
+                      tint: model.muted ? .red : .white, filled: model.muted) { model.toggleMute() }
+    }
+
+    @ViewBuilder private var marks: some View {
+        ControlButton("Scrap", "X", "scissors", help: "Scrap") { model.scrap() }
+            .settings(.scrap, model.markSettings)
+        ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in", tint: .orange, filled: model.cutting) { model.markIn() }
+            .settings(.cutIn, model.markSettings)
+        ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut out") { model.markOut() }
+            .disabled(!model.cutting)
+            .settings(.cutOut, model.markSettings)
+        ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { model.keeper() }
+        ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { model.undo() }
+    }
+
+    @ViewBuilder private var script: some View {
+        ControlButton("Back line", "B", "backward.end.fill", help: "Back line") { model.back() }
+            .disabled(prompter.script == nil)
+            .settings(.back, model.markSettings)
+        ControlButton(layoutName, "T", "text.alignleft", help: "Script: side, top, off") { model.nextLayout() }
+    }
+
+    private var layoutName: String {
+        switch prompter.layout {
+        case .side: return "Script: side"
+        case .overlay: return "Script: top"
+        case .hidden: return "Script: off"
+        }
+    }
+}
+
+/// A big button with its hotkey. Never takes focus, so Space is always Pause.
+struct ControlButton: View {
+    let title: String, key: String, icon: String
+    /// The name of its entry in the help catalog.
+    let help: String
+    let tint: Color
+    let filled: Bool
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+
+    init(_ title: String, _ key: String, _ icon: String, help: String, tint: Color = .white, filled: Bool = false,
+         action: @escaping () -> Void) {
+        self.title = title
+        self.key = key
+        self.icon = icon
+        self.help = help
+        self.tint = tint
+        self.filled = filled
+        self.action = action
+    }
+
+    private var textColor: Color { filled && tint != .red ? .black : .white }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                HStack(spacing: 6) {
+                    Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
+                    Text(title).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                KeyCap(key)
+            }
+            .foregroundStyle(textColor)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity)
+            .frame(height: 64)
+            .background(filled ? tint : Color.control, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .focusable(false)
+        .opacity(enabled ? 1 : 0.35)
+        .help(HelpCatalog.tip(help))
+    }
+}
+
+private struct SettingsOnRightClick: ViewModifier {
+    let panel: MarkSettings.Panel
+    let settings: MarkSettings
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(RightClick { shown = true })
+            .popover(isPresented: $shown, arrowEdge: .top) { MarkSettingsView(settings: settings, panel: panel) }
+    }
+}
+
+private extension View {
+    func settings(_ panel: MarkSettings.Panel, _ settings: MarkSettings) -> some View {
+        modifier(SettingsOnRightClick(panel: panel, settings: settings))
+    }
+}
+
+/// Above the script, at the side or over the picture.
+struct PrompterHeader: View {
+    @ObservedObject var voice: VoiceFollower
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Spacer()
+            KeyCap("V")
+            Toggle("Follow Voice", isOn: Binding(get: { voice.isOn }, set: { if $0 != voice.isOn { voice.toggle() } }))
+                .toggleStyle(.switch)
+                .font(.system(size: 14, weight: .semibold))
+                .focusable(false)
+                .disabled(!voice.isAvailable)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+        .help(voice.isAvailable ? HelpCatalog.voiceTip
+              : "To use Follow Voice, allow Free the Cam under Speech Recognition in System Settings.")
+    }
+}
+
+private struct PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+struct KeyCap: View {
+    let key: String
+    init(_ key: String) { self.key = key }
+
+    var body: some View {
+        Text(key)
+            .font(.system(size: 12, weight: .bold, design: .rounded))
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
+            .fixedSize()
+    }
+}

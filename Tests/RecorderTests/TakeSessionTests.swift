@@ -1,5 +1,11 @@
 import XCTest
+@testable import Capture
+@testable import Document
+@testable import Editing
+@testable import Interop
 @testable import Recorder
+@testable import Render
+@testable import Transcription
 
 final class TakeSessionTests: XCTestCase {
     private func session(script: Bool = false, line: Int = 0, muted: Bool = false) -> TakeSession {
