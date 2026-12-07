@@ -12,7 +12,10 @@ Find, name, sort and trash what you recorded.
 - Delete trashes the selected takes, unless something is selected in the editor. Put it back brings all of them back.
 - Trash means the macOS Trash. Put it back works.
 - Trashing a take takes everything the app made for it: video, sound, screens, parts, exports, edits and saved transcripts. A part another take plays stays.
-- The message says how much space emptying the Trash frees. If Footage has a copy on this Mac, it says so and shows it in Finder. The app never touches that copy.
+- The message says how much space emptying the Trash frees. If Footage has a copy on this Mac, it says so and shows it in Finder.
+- If Footage has copies of takes that are being deleted, the person picks: only from Free the Cam, which is the default, or everywhere. The question lists what goes and how much space it takes, with a warning in red.
+- Everywhere runs Footage's own `footage trash`, which checks that each copy is byte for byte the same, and moves it to the Trash. Footage's copies go first. If one can't, nothing is deleted. Put it back brings back both.
+- Nothing on a camera's card is touched. Only the person's click does this, never an agent. A Footage that can't do it isn't asked, and then this isn't offered.
 - Parts recorded into a take are not takes of their own.
 - Right-clicking a take and its "..." button show the same menu. With several selected, it applies to all of them. A project has one too.
 - Moving takes to another project moves their parts, edits and exports. Files are renamed, never copied, all or nothing. If the Mac stops halfway, the next start puts them back. Move back undoes it.
@@ -30,6 +33,7 @@ Find, name, sort and trash what you recorded.
 | 2026-12-07 | One click deleted a take, and only one at a time. | It asks first, and several can be selected. |
 | 2026-12-07 | Every take was copied to Footage by itself, which filled the disk. | Sending is by hand. The old automatic setting no longer counts, and a new switch is off. |
 | 2026-12-07 | Takes could only be moved one at a time, with no way back, and their parts stayed behind. | Several at once, with their parts, and Move back. |
+| 2026-12-07 | Deleting a take left Footage's copy, which had to be found and deleted there. | Delete Everywhere, through Footage, so its list stays right. |
 | 2026-12-07 | Nobody knew what Inbox.ftc was. | It is shown as Unsorted, and How to explains it. |
 
 ## Code

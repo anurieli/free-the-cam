@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.17", text: "When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere."),
             .init(name: "Version 1.16", text: "Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in Settings."),
             .init(name: "Version 1.15", text: "Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click."),
             .init(name: "Version 1.14", text: "The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture."),
@@ -201,7 +202,8 @@ enum HelpCatalog {
             .init(name: "Project menu", text: "Click the three dots beside the project's name, or right-click it. Show it in Finder, save or move all its takes, or move the project to the Trash."),
             .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),
             .init(name: "Rename a take", text: "Click its name above the picture, or double-click it in the list. Return saves it."),
-            .init(name: "Trash a take", keys: ["Delete"], text: "Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies in Footage or on another drive stay, and the message says so for Footage."),
+            .init(name: "Trash a take", keys: ["Delete"], text: "Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere."),
+            .init(name: "Delete everywhere", text: "If Footage has copies of what you delete, you can pick Only from Free the Cam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, on its drive or this Mac. You see what goes, and Put it back brings back both. Nothing on a camera's card is touched."),
             .init(name: "Select several takes", keys: ["Cmd A"], text: "Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together."),
             .init(name: "Take menu", text: "Right-click a take, or click its three dots. Show it in Finder, save the video, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them."),
             .init(name: "Move to a project", text: "Right-click a take and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it."),

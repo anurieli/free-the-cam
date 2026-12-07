@@ -147,6 +147,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Show, save, send or trash takes and projects from a menu | Right-click, or the three dots | Built |
 | Put a whole project in the Trash, and back | The project's three dots. Asks first | Built |
 | Put a take and its parts in the Trash, and back | The trash can on it, or `Delete`. Asks first | Files and text tested, dialog built |
+| Trash Footage's copies of takes too, and put them back | Delete Everywhere, when Footage has copies | Talking to Footage tested with a stand-in, question built. Needs a Footage with `footage trash` |
 | Select several takes and trash them together | `Cmd`-click, `Shift`-click, `Cmd+A` | Selecting tested, clicks built |
 | Cancel a recording, or start it over, with the script back at the top | `Cmd+Delete`, `Cmd+R` | Built |
 | Record or trash while takes are still being copied or sent | `R`, or the trash can | Stopping a copy tested, the rest built |
@@ -187,6 +188,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.17**: When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere.
 - **Version 1.16**: Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in Settings.
 - **Version 1.15**: Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click.
 - **Version 1.14**: The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture.
@@ -382,7 +384,8 @@ Let an AI program on your Mac, like Claude, help you edit. It can read your tran
 - **Project menu**: Click the three dots beside the project's name, or right-click it. Show it in Finder, save or move all its takes, or move the project to the Trash.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
 - **Rename a take**: Click its name above the picture, or double-click it in the list. Return saves it.
-- **Trash a take** (`Delete`): Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies in Footage or on another drive stay, and the message says so for Footage.
+- **Trash a take** (`Delete`): Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere.
+- **Delete everywhere**: If Footage has copies of what you delete, you can pick Only from Free the Cam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, on its drive or this Mac. You see what goes, and Put it back brings back both. Nothing on a camera's card is touched.
 - **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
 - **Take menu**: Right-click a take, or click its three dots. Show it in Finder, save the video, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
 - **Move to a project**: Right-click a take and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it.

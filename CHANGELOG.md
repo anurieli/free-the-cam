@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.17 (2026-12-07)
+
+- When you delete takes that Footage has too, you pick: Only from Free the Cam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, and Put it back brings back both. It needs a Footage with `footage trash`.
+
 ## 1.16 (2026-12-07)
 
 - Clean up and Find fillers can use your ChatGPT plan, through Codex, with no API key. Pick it in Settings.

@@ -272,6 +272,8 @@ final class AppModel: ObservableObject {
         let moved: [TakeLibrary.Moved]
         /// What Footage still has.
         var copies: [URL] = []
+        /// What Footage puts its own copies back with.
+        var receipt: String?
         /// Moved to another project, and not to the Trash.
         var elsewhere = false
     }
@@ -281,12 +283,17 @@ final class AppModel: ObservableObject {
     private var pickedFrom: String?
     /// About to go to the Trash, when the person says yes.
     @Published var trashing: Trashing?
+    /// Footage is checking copies that go to the Trash.
+    var erasing = false
 
     struct Trashing {
         let takes: [TakeItem]
         let question: String, details: String
         /// The whole project goes.
         var project: String?
+        /// What Footage has of them.
+        var copies: [Everywhere.Copy] = []
+        var bytes: Int64 = 0
     }
     private var lastMove = Date.distantPast
     private var whenFinished: (() -> Void)?
@@ -780,7 +787,7 @@ final class AppModel: ObservableObject {
     }
 
     /// To the Trash, with the parts recorded into it, and a way back.
-    private func throwOut(_ movies: [URL], _ message: String) {
+    private func throwOut(_ movies: [URL], _ message: String, receipt: String? = nil) {
         var moved: [TakeLibrary.Moved] = [], copies: [URL] = [], bytes: Int64 = 0
         for movie in movies {
             let name = movie.deletingPathExtension().lastPathComponent
@@ -798,14 +805,14 @@ final class AppModel: ObservableObject {
         library.reload()
         clock.take = nil
         clock.time = 0
-        guard !moved.isEmpty else { return }
-        offerBack(Trashed(message: message, moved: moved, copies: copies))
+        guard !moved.isEmpty || receipt != nil else { return }
+        offerBack(Trashed(message: message, moved: moved, copies: copies, receipt: receipt))
     }
 
     /// Says what happened, with a way back, for a while.
     func offerBack(_ new: Trashed) {
         trashed = new
-        DispatchQueue.main.asyncAfter(deadline: .now() + (new.copies.isEmpty ? 15 : 45)) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (new.copies.isEmpty && new.receipt == nil ? 15 : 45)) { [weak self] in
             MainActor.assumeIsolated { if self?.trashed?.id == new.id { self?.trashed = nil } }
         }
     }
@@ -820,6 +827,12 @@ final class AppModel: ObservableObject {
         do { try release(library.takes.filter { there.contains($0.movie) }) } catch { return problem = error.localizedDescription }
         trashed = nil
         attempt { try old.elsewhere ? library.undo(old.moved) : TakeLibrary.putBack(old.moved) }
+        if let receipt = old.receipt, let tool = FootageHandoff.findTool() {
+            Task {
+                do { try await Everywhere.putBack(receipt, tool: tool) } catch { problem = "Footage's copy wasn't put back. \(error.localizedDescription)" }
+                library.reload()
+            }
+        }
         pickNone()
         library.reload()
     }
@@ -1075,20 +1088,26 @@ final class AppModel: ObservableObject {
         let all = allOf(takes)
         if let why = busy(all) { return show(why) }
         let bytes = all.reduce(Int64(0)) { $0 + TakeLibrary.size((try? TakeLibrary.files(of: $1.movie)) ?? []) }
-        trashing = .init(takes: takes, question: TakeLibrary.trashQuestion(takes), details: TakeLibrary.trashDetails(takes, size: sizeText(bytes)) + footageNote(all))
+        var ask = Trashing(takes: takes, question: TakeLibrary.trashQuestion(takes), details: TakeLibrary.trashDetails(takes, size: sizeText(bytes)) + footageNote(all), bytes: bytes)
+        guard hasFootage, !erasing else { return trashing = ask }
+        Task {
+            ask.copies = await Everywhere.copies(of: all.map(\.movie), tool: FootageHandoff.findTool())
+            trashing = ask
+        }
     }
 
     /// The person said yes.
-    func trash(_ takes: [TakeItem]) {
+    @discardableResult func trash(_ takes: [TakeItem], receipt: String? = nil) -> Bool {
         let all = allOf(takes)
-        guard !all.isEmpty else { return }
-        if let why = busy(all) { return show(why) }
+        guard !all.isEmpty else { return false }
+        if let why = busy(all) { show(why); return false }
         if let edit, all.contains(where: { $0.id == edit.take.id }) { closeEditor() }
         pickNone()
         // What was already copied or sent stays there.
         let copied = takes.contains { takeStatus[$0.name] == .saved && takeAfter[$0.name] == .copy }
         let what = takes.count == 1 ? "\(takes[0].title) is" : "\(takes.count) takes are"
-        throwOut(all.map(\.movie), "\(what) in the Trash.\(copied ? " The copy in your other folder stays." : "")")
+        throwOut(all.map(\.movie), "\(what) in the Trash\(receipt == nil ? "" : ", with Footage's copy").\(copied ? " The copy in your other folder stays." : "")", receipt: receipt)
+        return true
     }
 
     /// Parts nothing uses. They can be got back from the Trash.

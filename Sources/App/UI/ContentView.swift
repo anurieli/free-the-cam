@@ -208,11 +208,16 @@ private struct TrashQuestion: View {
 
     var body: some View {
         Color.clear.confirmationDialog(
-            model.trashing?.question ?? "", isPresented: Binding(get: { model.trashing != nil }, set: { if !$0 { model.trashing = nil } }), presenting: model.trashing
+            model.trashing?.question ?? "", isPresented: Binding(get: { model.trashing?.copies.isEmpty == true }, set: { if !$0 { model.trashing = nil } }), presenting: model.trashing
         ) { what in
             Button("Move to Trash", role: .destructive) { if let project = what.project { model.trash(project: project) } else { model.trash(what.takes) } }
             Button("Cancel", role: .cancel) {}
         } message: { Text($0.details) }
+            .background {
+                Color.clear.sheet(isPresented: Binding(get: { model.trashing?.copies.isEmpty == false }, set: { if !$0 { model.trashing = nil } })) {
+                    if let what = model.trashing { EverywhereSheet(model: model, what: what) }
+                }
+            }
     }
 }
 

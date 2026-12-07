@@ -1,4 +1,6 @@
+import SwiftUI
 import XCTest
+@testable import Assist
 @testable import Capture
 @testable import Document
 @testable import Editing
@@ -330,6 +332,49 @@ final class TakeFilesTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
         try TakeLibrary.putBack(moved)
         XCTAssertTrue(mine.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    }
+
+    /// A stand-in for Footage.
+    @MainActor func testDeleteEverywhere() async throws {
+        let tool = dir.appendingPathComponent("footage"), log = dir.appendingPathComponent("calls")
+        func answer(_ json: String) throws {
+            try "#!/bin/sh\necho \"$@\" >> '\(log.path)'\ncat <<'END'\n\(json)\nEND\n".write(to: tool, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+        }
+        let movie = URL(fileURLWithPath: "/x/a.mov")
+        try answer(#"{"copies":[{"name":"a.mov","size":5,"drive":"Vault","plugged":false,"path":"/v/a.mov"},{"name":"a.mov","size":5,"drive":null,"plugged":true,"path":"/i"}]}"#)
+        let copies = await Everywhere.copies(of: [movie], tool: tool)
+        XCTAssertEqual(copies.map(\.drive), ["Vault", nil])
+        let gone = await Everywhere.copies(of: [movie], tool: nil)
+        XCTAssertEqual(gone, [])
+        try answer(#"{"receipt":"/r.json","copies":[]}"#)
+        let receipt = try await Everywhere.trash([movie], tool: tool)
+        XCTAssertEqual(receipt, "/r.json")
+        try await Everywhere.putBack("/r.json", tool: tool)
+        XCTAssertEqual(try String(contentsOf: log, encoding: .utf8), "copies /x/a.mov\ntrash --confirmed /x/a.mov\nuntrash /r.json\n")
+        // An older Footage, and one that says no.
+        try answer("usage: footage")
+        let none = await Everywhere.copies(of: [movie], tool: tool)
+        XCTAssertEqual(none, [])
+        for bad in ["usage: footage", #"{"error":"Vault is not plugged in."}"#] {
+            try answer(bad)
+            do { _ = try await Everywhere.trash([movie], tool: tool); XCTFail() } catch { XCTAssertTrue(error is Trouble) }
+        }
+        if let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
+            _ = NSApplication.shared
+            let take = TakeItem(name: "a", movie: movie, wav: nil, project: nil, title: "Morning talk", date: Date(), length: 1, bytes: 12_000_000_000, width: 1, height: 1, marks: [], cuts: 0, stars: 0)
+            for (n, c) in [copies, [copies[1]]].enumerated() {
+                let host = NSHostingView(rootView: EverywhereSheet(model: .shared, what: .init(takes: [take], question: TakeLibrary.trashQuestion([take]), details: "", copies: c, bytes: 12_000_000_000)).background(Color.windowBack).environment(\.colorScheme, .dark))
+                host.frame = NSRect(origin: .zero, size: host.fittingSize)
+                let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                try await Task.sleep(for: .milliseconds(500))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("everywhere\(n).png"))
+            }
+        }
     }
 
     func testPartsGoWithTheirTake() {
