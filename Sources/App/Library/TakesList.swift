@@ -5,7 +5,6 @@ import SwiftUI
 struct TakesList: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
-    @ObservedObject var clock: ClockModel
     @Environment(\.fit) private var fit
     @State private var asking: Ask?
     @State private var text = ""
@@ -47,7 +46,7 @@ struct TakesList: View {
                 }
                 .padding(.horizontal, 10)
             }
-            Text(footer).font(.system(size: 12)).foregroundStyle(.secondary).padding([.horizontal, .bottom], 12)
+            Footer(clock: model.clock, used: sizeText(library.bytes)).font(.system(size: 12)).foregroundStyle(.secondary).padding([.horizontal, .bottom], 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.panel)
@@ -73,10 +72,17 @@ struct TakesList: View {
         if unused.isEmpty || project == library.current { library.current = project } else { leaving = .init(project: project, unused: unused) }
     }
 
-    private var footer: String {
-        let used = sizeText(library.bytes)
-        let free = clock.freeSpace.map { "   \(sizeText($0)) free" } ?? ""
-        return "\(used) here\(free)"
+    private struct Footer: View {
+        @ObservedObject var clock: ClockModel
+        let used: String
+
+        var body: some View { Text("\(used) here" + (clock.freeSpace.map { "   \(sizeText($0)) free" } ?? "")) }
+    }
+
+    private struct LiveTime: View {
+        @ObservedObject var clock: ClockModel
+
+        var body: some View { SteadyText(text: clockText(clock.time), widest: clockText(0)).monospacedDigit() }
     }
 
     private var question: String {
@@ -108,7 +114,7 @@ struct TakesList: View {
             Circle().fill(model.state == .paused ? Color.yellow : .red).frame(width: 12, height: 12)
             Text(model.state == .paused ? "Paused" : model.state == .finishing ? "Saving" : "Recording")
             Spacer()
-            Text(clockText(clock.time)).monospacedDigit()
+            LiveTime(clock: model.clock)
         }
         .font(.system(size: 14, weight: .semibold))
         .padding(12)

@@ -299,11 +299,36 @@ final class TakeLibrary: ObservableObject {
         reload()
     }
 
+    nonisolated static var cache: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Recorder") }
+
+    /// The cleaned voice and the transcript, kept so they are only made once.
+    nonisolated static func cached(_ movie: URL, in cache: URL) -> [URL] {
+        let name = movie.deletingPathExtension().lastPathComponent
+        return ((try? FileManager.default.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil)) ?? []).filter { $0.lastPathComponent.hasPrefix(name + "-") }
+    }
+
+    /// Parts that were recorded into a take and that no other take plays. They go when it goes.
+    nonisolated static func parts(of take: TakeItem, in takes: [TakeItem]) -> [TakeItem] {
+        let others = takes.filter { $0.id != take.id }
+        let parts = others.filter { $0.partOf == take.name }
+        let staying = others.filter { o in !parts.contains { $0.id == o.id } }
+        guard staying.allSatisfy({ $0.needs != nil }) else { return [] }
+        let needed = staying.reduce(into: Set<String>()) { $0.formUnion($1.needs ?? []) }
+        return parts.filter { !needed.contains($0.movie.lastPathComponent) }
+    }
+
+    nonisolated static func size(_ files: [URL]) -> Int64 {
+        files.reduce(0) { sum, file in
+            let inside = FileManager.default.enumerator(at: file, includingPropertiesForKeys: [.fileSizeKey])?.compactMap { $0 as? URL } ?? []
+            return sum + ([file] + inside).reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        }
+    }
+
     struct Moved { let from: URL, to: URL }
 
     /// A video and everything made from it.
-    nonisolated static func trash(_ movie: URL, _ moved: inout [Moved]) throws {
-        for file in try files(of: movie) {
+    nonisolated static func trash(_ movie: URL, _ moved: inout [Moved], cache: URL = cache) throws {
+        for file in try files(of: movie) + cached(movie, in: cache) {
             var to: NSURL?
             try FileManager.default.trashItem(at: file, resultingItemURL: &to)
             if let to { moved.append(.init(from: file, to: to as URL)) }

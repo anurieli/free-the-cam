@@ -25,7 +25,7 @@ struct MainView: View {
             TopBar(model: model, prompter: prompter)
             Notices(model: model)
             HStack(spacing: 1) {
-                if model.showTakes { TakesList(model: model, library: model.library, clock: model.clock).frame(width: max(150, 240 * fit)) }
+                if model.showTakes { TakesList(model: model, library: model.library).frame(width: max(150, 240 * fit)) }
                 ZStack {
                     recorder.opacity(model.recording ? 1 : 0)
                     if let edit = model.edit {
@@ -68,8 +68,8 @@ struct MainView: View {
                 TimelineStrip(model: model, clock: model.clock)
                 let small = fit < 0.8, panels = small ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 1))
                 panels {
-                    VideoPanel(clock: model.clock, lowDisk: model.lowDisk)
-                    AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted)
+                    VideoPanel(clock: model.clock, lowDisk: model.lowDisk).apart()
+                    AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted).apart()
                 }
                 .frame(height: small ? 130 : 92)
             }
@@ -175,7 +175,8 @@ private struct TopTime: View {
 
     var body: some View {
         if state == .recording || state == .paused {
-            Text("\(state == .recording ? "REC" : "PAUSED") \(clockText(base + clock.time))")
+            let name = state == .recording ? "REC" : "PAUSED"
+            SteadyText(text: "\(name) \(clockText(base + clock.time))", widest: "\(name) \(clockText(0))")
                 .font(.system(size: 16, weight: .bold)).monospacedDigit()
                 .foregroundStyle(state == .recording ? Color.red : .yellow)
                 .fixedSize()
@@ -197,6 +198,10 @@ private struct Notices: View {
             }
             if let trashed = model.trashed {
                 notice(trashed.message, .gray, text: .white) {
+                    if !trashed.copies.isEmpty {
+                        Button("Show Footage's copy") { NSWorkspace.shared.activateFileViewerSelecting(trashed.copies) }
+                            .focusable(false).help("Opens it in Finder. To free its space, move it to the Trash there.")
+                    }
                     Button("Put it back") { model.putBack() }.focusable(false).howTo("Trash a take", "Takes it out of the Trash again.")
                 }
             }

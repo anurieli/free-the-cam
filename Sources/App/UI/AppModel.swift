@@ -221,6 +221,8 @@ final class AppModel: ObservableObject {
         let id = UUID()
         let message: String
         let moved: [TakeLibrary.Moved]
+        /// What Footage still has.
+        var copies: [URL] = []
     }
     private var lastMove = Date.distantPast
     private var whenFinished: (() -> Void)?
@@ -536,23 +538,29 @@ final class AppModel: ObservableObject {
         if again { DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.record() } } }
     }
 
-    /// To the Trash, and a way back.
-    private func throwOut(_ movie: URL, _ message: String) {
-        let name = movie.deletingPathExtension().lastPathComponent
-        handoff.cancel(name)
-        takeStatus[name] = nil
-        takeProblems[name] = nil
-        var moved: [TakeLibrary.Moved] = []
-        do { try TakeLibrary.trash(movie, &moved) } catch {
-            problem = "Not everything could be moved to the Trash: \(error.localizedDescription)"
+    /// To the Trash, with the parts recorded into it, and a way back.
+    private func throwOut(_ movie: URL, _ message: String, parts: [URL] = []) {
+        var moved: [TakeLibrary.Moved] = [], copies: [URL] = [], bytes: Int64 = 0
+        for movie in [movie] + parts {
+            let name = movie.deletingPathExtension().lastPathComponent
+            handoff.cancel(name)
+            takeStatus[name] = nil
+            takeProblems[name] = nil
+            copies += FootageHandoff.copies(of: name)
+            let size = TakeLibrary.size((try? TakeLibrary.files(of: movie)) ?? [])
+            do { try TakeLibrary.trash(movie, &moved); bytes += size } catch {
+                problem = "Not everything could be moved to the Trash: \(error.localizedDescription)"
+            }
         }
+        var message = message + " Empty the Trash to free \(sizeText(bytes))."
+        if !copies.isEmpty { message += " Footage still has its own copy, \(sizeText(TakeLibrary.size(copies)))." }
         library.reload()
         clock.take = nil
         clock.time = 0
         guard !moved.isEmpty else { return }
-        let new = Trashed(message: message, moved: moved)
+        let new = Trashed(message: message, moved: moved, copies: copies)
         trashed = new
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (copies.isEmpty ? 15 : 45)) { [weak self] in
             MainActor.assumeIsolated { if self?.trashed?.id == new.id { self?.trashed = nil } }
         }
     }
@@ -763,8 +771,13 @@ final class AppModel: ObservableObject {
         if edit?.take.id == take.id { closeEditor() }
         // What was already copied or sent stays there.
         let sent = takeStatus[take.name] == .saved ? takeAfter[take.name] : nil
-        let copy = sent == .footage ? " The copy in Footage stays." : sent == .copy ? " The copy in your other folder stays." : ""
-        throwOut(take.movie, "\(take.title) is in the Trash.\(copy)")
+        let copy = sent == .copy ? " The copy in your other folder stays." : ""
+        let parts = TakeLibrary.parts(of: take, in: library.takes)
+        if let part = parts.first(where: { exporting && export?.name == $0.name || over?.take.id == $0.id }) {
+            return show("\(part.title) is being used. Try again when it's done.")
+        }
+        if let edit, parts.contains(where: { $0.id == edit.take.id }) { closeEditor() }
+        throwOut(take.movie, "\(take.title) is in the Trash.\(copy)", parts: parts.map(\.movie))
     }
 
     /// Parts nothing uses. They can be got back from the Trash.
@@ -1188,7 +1201,7 @@ final class AppModel: ObservableObject {
     }
 
     private func diskMeasured(free: Int64?, size: Int64?, of movie: URL?) {
-        clock.freeSpace = free
+        if clock.freeSpace != free { clock.freeSpace = free }
         if let size, movie == active?.files.movie { clock.fileSize = size }
         let low = free.map { $0 < Self.warnBytes } ?? false
         if low != lowDisk { lowDisk = low }
@@ -1344,21 +1357,22 @@ extension AppModel {
 extension AppModel: CaptureEngineDelegate {
     nonisolated func engine(didUpdateAudioLevel peakDB: Float, rmsDB: Float) {
         MainActor.assumeIsolated {
-            meter.update(peak: peakDB, rms: rmsDB)
+            // Nothing shows the level while the editor is up.
+            if recording { meter.update(peak: peakDB, rms: rmsDB) }
             if state == .recording { active?.session.addLevel(rmsDB, at: engine.currentTime) }
         }
     }
 
     nonisolated func engine(didUpdateVideoStats fps: Double, dropped: Int, width: Int, height: Int) {
         MainActor.assumeIsolated {
-            clock.fps = fps
-            clock.width = width
-            clock.height = height
+            if clock.fps != fps { clock.fps = fps }
+            if clock.width != width { clock.width = width }
+            if clock.height != height { clock.height = height }
             if width > 0 || format == nil { lastFrame = Date() }
             let none = Date().timeIntervalSince(lastFrame) > 4
             if none != noPicture { noPicture = none }
             guard let session = active?.session else { return }
-            clock.dropped = dropped
+            if clock.dropped != dropped { clock.dropped = dropped }
             session.info.droppedFrames = dropped
             if width > 0 {
                 session.info.width = width

@@ -161,6 +161,15 @@ package final class FootageHandoff {
         return path + ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"].filter { !path.contains($0) }
     }
 
+    /// Copies of a take that Footage has on this Mac, waiting for its drive. Footage's own: they are only ever looked at.
+    package nonisolated static func copies(
+        of name: String, in inbox: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".footage/inbox")
+    ) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil)) ?? [])
+            .map { $0.appendingPathComponent(name + ".mov") }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     package nonisolated static func findTool() -> URL? {
         searchPath.map { URL(fileURLWithPath: $0).appendingPathComponent("footage") }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }

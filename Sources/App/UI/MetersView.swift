@@ -6,6 +6,19 @@ extension Color {
     static let control = Color(red: 0.17, green: 0.18, blue: 0.20)
 }
 
+extension View {
+    /// Takes the space it is given, and whatever changes inside never makes the window measure itself again.
+    /// For anything that changes many times a second.
+    func apart(_ alignment: Alignment = .topLeading) -> some View { Color.clear.overlay(alignment: alignment) { self } }
+}
+
+/// Text that changes all the time, in the space `widest` takes.
+struct SteadyText: View {
+    let text: String, widest: String
+
+    var body: some View { Text(widest).hidden().overlay(alignment: .leading) { Text(text).fixedSize() } }
+}
+
 struct VideoPanel: View {
     @ObservedObject var clock: ClockModel
     let lowDisk: Bool

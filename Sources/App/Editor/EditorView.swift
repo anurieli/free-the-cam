@@ -27,7 +27,7 @@ struct EditorView: View {
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { if case .blur? = edit.selection { edit.clearSelection() } else { edit.togglePlay() } }
-                .overlay { BlurLayer(edit: edit, head: edit.head) }
+                .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
                 EditTimeline(edit: edit) { model.recordMore() }
             }
             ItemsPanel(model: model, edit: edit).frame(width: max(220, 300 * fit))
@@ -106,8 +106,10 @@ private struct HeadClock: View {
     let length: Double, edited: Double
 
     var body: some View {
-        Text("\(clockText(head.time)) of \(clockText(length))   \(clockText(edited)) after cuts")
-            .font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
+        let rest = " of \(clockText(length))   \(clockText(edited)) after cuts"
+        Text(clockText(length) + rest).lineLimit(1).minimumScaleFactor(0.6).hidden()
+            .overlay(alignment: .leading) { Text(clockText(head.time) + rest).lineLimit(1).minimumScaleFactor(0.6) }
+            .font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary)
     }
 }
 
@@ -740,9 +742,11 @@ private struct HeadLine: View {
     let left: Double, perPoint: Double
 
     var body: some View {
-        Canvas { c, size in
-            c.fill(Path(CGRect(x: (axis.view(head.time) + head.inside - left) / perPoint - 1, y: 0, width: 2, height: size.height)), with: .color(.white))
-        }
+        // Only moved, never measured or drawn again.
+        Rectangle().fill(.white).frame(width: 2)
+            .offset(x: (axis.view(head.time) + head.inside - left) / perPoint - 1)
+            .apart()
+            .clipped()
     }
 }
 

@@ -51,6 +51,8 @@ struct TimelineStrip: View {
             caption.frame(height: 17)
         }
         .padding(.bottom, 3)
+        .apart()
+        .frame(height: large + 4 + whole + 3 + 17 + 3)
         .background(Color.panel)
         .howTo("The recording bar")
     }

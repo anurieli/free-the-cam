@@ -25,7 +25,9 @@ extension Blur.Shape {
 /// Over the picture: draws new blurs, and moves and reshapes the ones there.
 struct BlurLayer: View {
     @ObservedObject var edit: EditorModel
-    @ObservedObject var head: Playhead
+    /// Not the real playhead while playing: nothing here moves with it then.
+    @ObservedObject var watched: Playhead
+    private var head: Playhead { edit.head }
     @State private var from: CGPoint?
     @State private var to: CGPoint?
     @State private var stroke: [CGPoint] = []

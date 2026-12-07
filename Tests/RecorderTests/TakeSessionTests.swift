@@ -319,12 +319,37 @@ final class TakeFilesTests: XCTestCase {
             try Data("x".utf8).write(to: f)
         }
         var moved: [TakeLibrary.Moved] = []
-        try TakeLibrary.trash(movie, &moved)
-        XCTAssertEqual(moved.count, 3)
+        let cache = dir.appendingPathComponent("cache")
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        for n in [name, name + "2"] { try Data("x".utf8).write(to: cache.appendingPathComponent(n + "-1-words2.json")) }
+        XCTAssertEqual(TakeLibrary.size(mine), 3)
+        try TakeLibrary.trash(movie, &moved, cache: cache)
+        XCTAssertEqual(moved.count, 4)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cache.path), [name + "2-1-words2.json"])
         XCTAssertTrue(mine.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
         XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
         try TakeLibrary.putBack(moved)
         XCTAssertTrue(mine.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    }
+
+    func testPartsGoWithTheirTake() {
+        func take(_ name: String, partOf: String? = nil, needs: Set<String>? = []) -> TakeItem {
+            var t = TakeItem(name: name, movie: URL(fileURLWithPath: "/x/\(name).mov"), wav: nil, project: nil, title: name, date: Date(), length: 1, bytes: 1, width: 1, height: 1, marks: [], cuts: 0, stars: 0)
+            (t.partOf, t.needs) = (partOf, needs)
+            return t
+        }
+        let a = take("a", needs: ["p.mov"]), p = take("p", partOf: "a"), q = take("q", partOf: "a"), other = take("o", needs: ["q.mov"])
+        XCTAssertEqual(TakeLibrary.parts(of: a, in: [a, p, q, other]).map(\.name), ["p"])
+        XCTAssertEqual(TakeLibrary.parts(of: a, in: [a, p, take("u", needs: nil)]).map(\.name), [])
+        XCTAssertEqual(TakeLibrary.parts(of: p, in: [a, p]).map(\.name), [])
+    }
+
+    func testFindsFootageCopies() throws {
+        let file = dir.appendingPathComponent("inbox/abc/REC_1.mov")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: file)
+        XCTAssertEqual(FootageHandoff.copies(of: "REC_1", in: dir.appendingPathComponent("inbox")).map(\.lastPathComponent), ["REC_1.mov"])
+        XCTAssertEqual(FootageHandoff.copies(of: "REC_2", in: dir.appendingPathComponent("inbox")), [])
     }
 
     @MainActor func testWithoutFootageTheTakeStaysLocal() {

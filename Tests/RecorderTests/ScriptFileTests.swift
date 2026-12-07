@@ -210,7 +210,7 @@ final class ScriptFileTests: XCTestCase {
             try await Task.sleep(for: .seconds(2))
             extra = [("edit", AnyView(VStack(spacing: 1) {
                 HStack(spacing: 1) {
-                    TakesList(model: model, library: library, clock: model.clock).frame(width: 240)
+                    TakesList(model: model, library: library).frame(width: 240)
                     EditorView(model: model, edit: edit)
                 }
                 EditorBar(model: model, edit: edit)
@@ -238,7 +238,7 @@ final class ScriptFileTests: XCTestCase {
                 }
             }
             model.edit = nil
-            extra.append(("takes-small", AnyView(TakesList(model: model, library: library, clock: model.clock).environment(\.fit, 0.6)), NSSize(width: 150, height: 400)))
+            extra.append(("takes-small", AnyView(TakesList(model: model, library: library).environment(\.fit, 0.6)), NSSize(width: 150, height: 400)))
         }
         let views: [(String, AnyView, NSSize)] = [
             ("howto", AnyView(HowToOverlay(model: model)), NSSize(width: 1500, height: 920)),

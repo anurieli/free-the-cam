@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.4.1 (2026-12-07)
+
+- Playing a take in the editor no longer makes the window lag. Drawing it takes about a third of the work it did, and nothing while the video is still.
+- Trashing a take also trashes the parts recorded into it, and its saved transcript. The message says how much space that frees.
+- If Footage still has a copy on this Mac, the message says so and can show it in Finder.
+
 ## 1.4 (2026-12-07)
 
 - Your words show on the recording bar as you talk, on macOS 26.

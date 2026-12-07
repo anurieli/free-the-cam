@@ -134,7 +134,7 @@ Record over, Insert and Continue recording switch to the recorder, with a 3-2-1 
 | See length, size and folder | Takes list | Size tested, the rest built |
 | Rename a take | Click its name in the editor, or double-click it in the list | Saving tested, typing built |
 | Move a take | Right-click it | Tested |
-| Put a take in the Trash, and back | The trash can on it | Files tested, button built |
+| Put a take and its parts in the Trash, and back | The trash can on it | Files tested, button built |
 | Cancel a recording, or start it over | `Cmd+Delete`, `Cmd+R` | Built |
 | Record or trash while takes are still being copied or sent | `R`, or the trash can | Stopping a copy tested, the rest built |
 
@@ -323,7 +323,7 @@ Write it here and fix it as you go, even while recording.
 - **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
 - **Rename a take**: Click its name above the picture, or double-click it in the list. Return saves it.
-- **Trash a take**: Click the trash can on it. You can put it back, and you don't have to wait for copying to finish. A copy that was already made stays.
+- **Trash a take**: Click the trash can on it. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies in Footage or on another drive stay, and the message says so for Footage.
 - **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
 
 #### Export

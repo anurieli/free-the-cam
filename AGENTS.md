@@ -4,7 +4,7 @@ Native Mac app for talking-head takes. Called Recorder at first: the code, the b
 
 `docs/CAPABILITIES.md` is the list of what the app does. Update it in the same commit as any change to behavior, and mark things Tested only when they were.
 
-Hard rules: record at the camera's own size (set `activeFormat`, never a session preset, never scale); never delete or overwrite a recording; cut marks are metadata only; mute writes silence; no em dashes in UI text.
+Hard rules: record at the camera's own size (set `activeFormat`, never a session preset, never scale); never overwrite a recording, and never delete one unless the person does (then to the macOS Trash, with a way back); cut marks are metadata only; mute writes silence; no em dashes in UI text.
 
 `docs/ARCHITECTURE.md` is how it is built and why. `docs/FORMAT.md` is what is on disk: update it with any change to a saved file.
 

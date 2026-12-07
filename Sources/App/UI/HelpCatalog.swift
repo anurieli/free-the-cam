@@ -167,7 +167,7 @@ enum HelpCatalog {
             .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),
             .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),
             .init(name: "Rename a take", text: "Click its name above the picture, or double-click it in the list. Return saves it."),
-            .init(name: "Trash a take", text: "Click the trash can on it. You can put it back, and you don't have to wait for copying to finish. A copy that was already made stays."),
+            .init(name: "Trash a take", text: "Click the trash can on it. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies in Footage or on another drive stay, and the message says so for Footage."),
             .init(name: "More", text: "Right-click a take to rename it, move it to another project or put it in the Trash."),
         ]),
         .init(title: "Export", group: "Saving", entries: [

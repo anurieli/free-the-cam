@@ -18,6 +18,9 @@ final class Playhead: ObservableObject {
     @Published var moved: Double?
     /// When what is on screen was recorded.
     var recorded: Double { moved ?? time }
+
+    /// One that never moves.
+    static let still = Playhead()
 }
 
 /// One take, open in the editor.
@@ -1202,7 +1205,7 @@ final class EditorModel: ObservableObject {
     }
 
     private func follow() {
-        let v = axis.view(head.time) + head.inside
+        let axis = axis, v = axis.view(head.time) + head.inside
         if v < left || v > left + axis.total / zoom { scroll(to: v) }
     }
 
