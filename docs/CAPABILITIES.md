@@ -109,6 +109,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | List cuts, words, fillers, pauses, blurs, stars or added parts, and change several at once | Items panel | Selecting and changing tested, panel built |
 | Suggest cuts from the transcript, or what you ask for, with Apple's AI on this Mac | Items panel, under Suggested | Tested |
 | The same with Claude, with your own API key | Settings, then Items panel under Suggested | Tested without calling Claude |
+| Let an AI program on this Mac read transcripts and suggest cuts | Settings, under Agents | Tested without an AI program |
 | Find sentences said more than once, and suggest which to cut | Items panel, under Repeats | Tested |
 | Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
@@ -181,6 +182,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.13**: Let Claude on your Mac read your transcripts and suggest cuts. Set it up in Settings, under Agents.
 - **Version 1.12**: Clean up reads your transcript and suggests what to cut. Find repeats spots what you said twice. Both are in Items.
 - **Version 1.9**: While recording or paused, scroll back on the recording bar, zoom, or click Whole take to see everything. Click an older sentence and cut it.
 - **Version 1.8**: Filming on your camera's own card? Pick Camera records to its own card in the camera menu. Your takes wait for the camera's file, and Free the Cam offers to attach it when it turns up.
@@ -345,6 +347,16 @@ Write it here and fix it as you go, even while recording.
 - **New Script** (`Cmd N`): An empty script, ready to type or paste into. It saves itself when you click away.
 - **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
 - **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.
+
+#### Agents
+
+Let an AI program on your Mac, like Claude, help you edit. It can read your transcripts and suggest cuts. It never touches your recordings.
+
+- **Copy setup for Claude Code**: In Settings, under Agents. Copies a command. Paste it in Terminal and press Return. You do this once.
+- **Copy setup for the Claude app**: In Settings, under Agents. In Claude, open Settings, then Developer, then Edit Config. Add what you copied to that file, then quit and open Claude.
+- **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in Free the Cam and suggest what to cut”. The transcript goes to Claude. Your video and sound don't.
+- **Check what Claude suggests**: It shows up by itself in Items, under Suggested, with a reason. Nothing is cut until you click Cut it. If Free the Cam is closed, the suggestions wait until you open it.
+- **Let agents apply cuts directly**: In Settings. It's off, so agents can only suggest. Turn it on and Claude can cut by itself when you ask. Undo takes it back.
 
 ### Saving
 

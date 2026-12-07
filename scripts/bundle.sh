@@ -7,7 +7,7 @@ swift build -c release
 APP="dist/Free the Cam.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/Recorder "$APP/Contents/MacOS/Recorder"
+cp .build/release/Recorder .build/release/free-the-cam-mcp "$APP/Contents/MacOS/"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIcon.iconset
 codesign --force --deep -s "${SIGN_IDENTITY:--}" "$APP"

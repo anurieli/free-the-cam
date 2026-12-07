@@ -15,6 +15,8 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Render` | Turns an edit into something that plays or exports | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut: Apple's on this Mac, or Claude | `Document`, `Editing` |
+| `Agents` | What an AI program on this Mac may read, and the notes it leaves | `Document`, `Editing`, `Render`, `Transcription` |
+| `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
 
 Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.

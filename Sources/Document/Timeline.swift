@@ -38,8 +38,11 @@ package struct Timeline: Codable, Equatable {
         /// The try that stays, if this is one of several. They share a group.
         package var keep: Range?
         package var group: UUID?
+        /// The program outside the app that suggested it.
+        package var by: String?
 
-        package init(reason: String, keep: Range? = nil, group: UUID? = nil) {
+        package init(reason: String, keep: Range? = nil, group: UUID? = nil, by: String? = nil) {
+            self.by = by
             self.reason = reason
             self.keep = keep
             self.group = group

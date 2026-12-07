@@ -1,4 +1,5 @@
 import AVFoundation
+import Agents
 import AppKit
 import Document
 import Editing
@@ -1136,6 +1137,15 @@ final class EditorModel: ObservableObject {
     func suggest(_ all: [Timeline.Suggestion], why: String) -> Int {
         var n = 0
         change(why == ItemKind.repeats.why ? "Find Repeats" : "Clean Up") { n = $0.suggest(all, why: why, in: length) }
+        return n
+    }
+
+    /// It can take in what another program suggests: it's open, and nothing is being dragged.
+    var isSettled: Bool { length > 0 && dragStart == nil && canSave }
+
+    func take(_ note: AgentNote, cut: Bool) -> Int {
+        var n = 0
+        change(note.step(cut: cut)) { n = note.put(in: &$0, length: length, cut: cut) }
         return n
     }
 

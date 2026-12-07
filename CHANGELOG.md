@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.13 (2026-12-07)
+
+- Agents, in Settings: let Claude on your Mac read your transcripts and suggest cuts. They show up in Items, under Suggested, and nothing is cut until you say so.
+- Let agents apply cuts directly, also in Settings, is off. Turn it on and Claude can cut too. Undo takes it back.
+
 ## 1.12 (2026-12-07)
 
 - Clean up, in Items under Suggested: reads your transcript and suggests what to cut, with a reason for each. Play it, then cut it or keep it.

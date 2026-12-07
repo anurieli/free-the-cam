@@ -232,7 +232,7 @@ struct ItemsPanel: View {
                 play(.init(start: cut.start, end: cut.end), "Plays what would be cut.")
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).font(.system(size: 13, weight: .semibold)).lineLimit(5).fixedSize(horizontal: false, vertical: true)
-                    Text("\(item.detail). \(cut.hint?.reason ?? "")").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text("\(item.detail). \(cut.hint?.by.map { "\($0): " } ?? "")\(cut.hint?.reason ?? "")").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let keep = cut.hint?.keep {

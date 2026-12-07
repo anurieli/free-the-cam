@@ -10,7 +10,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Recording:** [Basic controls](recording/basics.md) · [Camera records to its own card](recording/own-card.md) · [Screen sharing](recording/screen-sharing.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md)
 
-**Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Items](editing/items.md) · [Transcript](editing/transcript.md) · [Blur](editing/blur.md) · [Script](editing/script.md)
+**Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Items](editing/items.md) · [Transcript](editing/transcript.md) · [Blur](editing/blur.md) · [Script](editing/script.md) · [Agents](editing/agents.md)
 
 **Saving:** [Takes and projects](saving/takes.md) · [Import](saving/import.md) · [Export](saving/export.md)
 
@@ -34,6 +34,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Transcript | One real take, cutting and finding words | Selecting words with a mouse |
 | Blur | Export, live picture, changing several | Drawing by hand |
 | Script | Editing and saving | Editing during a live recording |
+| Agents | Reading, suggesting, cutting, undo | Real use with Claude |
 | Takes and projects | Renaming, moving, projects, Trash | Typing a new name in the editor |
 | Import | Copying, sound, reading Footage's list, one real 4K camera file | Dragging files in with a mouse |
 | Replace the picture | Matching made-up sound, playing, undo, raw package | A real take filmed by two cameras |

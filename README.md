@@ -81,7 +81,7 @@ Click a saved take to edit it:
 
 Click a take's name to rename it. The Items panel at the right lists your cuts, blurs, stars and more, one type at a time, and you can change several at once.
 
-It can also clean up your voice and cut long pauses. Export saves a new video, or just the voice. Takes can be sorted into projects.
+It can also clean up your voice, cut long pauses, and let Claude on your Mac suggest cuts (Settings, under Agents). Export saves a new video, or just the voice. Takes can be sorted into projects.
 
 Marks are notes for your edit. Marks and edits never change your recording.
 

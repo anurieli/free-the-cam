@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.13", text: "Let Claude on your Mac read your transcripts and suggest cuts. Set it up in Settings, under Agents."),
             .init(name: "Version 1.12", text: "Clean up reads your transcript and suggests what to cut. Find repeats spots what you said twice. Both are in Items."),
             .init(name: "Version 1.9", text: "While recording or paused, scroll back on the recording bar, zoom, or click Whole take to see everything. Click an older sentence and cut it."),
             .init(name: "Version 1.8", text: "Filming on your camera's own card? Pick Camera records to its own card in the camera menu. Your takes wait for the camera's file, and Free the Cam offers to attach it when it turns up."),
@@ -176,6 +177,13 @@ enum HelpCatalog {
             .init(name: "New Script", keys: ["Cmd N"], text: "An empty script, ready to type or paste into. It saves itself when you click away."),
             .init(name: "Edit Script", keys: ["Cmd E"], text: "Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done."),
             .init(name: "Name a script", text: "Click its name, above the script. Files you keep in other folders can't be renamed here."),
+        ]),
+        .init(title: "Agents", group: "Editing", note: "Let an AI program on your Mac, like Claude, help you edit. It can read your transcripts and suggest cuts. It never touches your recordings.", entries: [
+            .init(name: "Copy setup for Claude Code", text: "In Settings, under Agents. Copies a command. Paste it in Terminal and press Return. You do this once."),
+            .init(name: "Copy setup for the Claude app", text: "In Settings, under Agents. In Claude, open Settings, then Developer, then Edit Config. Add what you copied to that file, then quit and open Claude."),
+            .init(name: "Ask Claude", text: "Make a transcript of your take first. Then ask Claude something like \u{201C}read my newest take in Free the Cam and suggest what to cut\u{201D}. The transcript goes to Claude. Your video and sound don't."),
+            .init(name: "Check what Claude suggests", text: "It shows up by itself in Items, under Suggested, with a reason. Nothing is cut until you click Cut it. If Free the Cam is closed, the suggestions wait until you open it."),
+            .init(name: "Let agents apply cuts directly", text: "In Settings. It's off, so agents can only suggest. Turn it on and Claude can cut by itself when you ask. Undo takes it back."),
         ]),
         .init(title: "Takes and projects", group: "Saving", entries: [
             .init(name: "What a take is", text: "One recording, with its edits. The video file is never changed, so you can always go back."),

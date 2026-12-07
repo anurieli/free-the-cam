@@ -9,6 +9,7 @@ let core: [String: [String]] = [
     "Transcription": ["Document"],
     "Render": ["Document"],
     "Assist": ["Document", "Editing"],
+    "Agents": ["Document", "Editing", "Render", "Transcription"],
     "Interop": ["Document", "Editing", "Render"],
 ]
 let parts = core.keys.sorted().map { Target.Dependency(stringLiteral: $0) }
@@ -20,6 +21,7 @@ let package = Package(
         .target(name: name, dependencies: core[name]!.map { .init(stringLiteral: $0) })
     } + [
         .executableTarget(name: "Recorder", dependencies: parts, path: "Sources/App"),
+        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents"], path: "Sources/MCP"),
         .testTarget(name: "RecorderTests", dependencies: ["Recorder"] + parts),
     ]
 )

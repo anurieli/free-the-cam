@@ -12,14 +12,16 @@ package extension Timeline {
         }
     }
 
-    /// Takes the place of earlier suggestions of this kind. What is cut already isn't suggested. Returns how many there are.
-    @discardableResult mutating func suggest(_ all: [Suggestion], why: String, in length: Double) -> Int {
-        cuts.removeAll { $0.isSuggestion && $0.why == why }
+    /// Takes the place of earlier suggestions of this kind, from the same program. What is cut already isn't suggested. Returns how many there are.
+    @discardableResult mutating func suggest(_ all: [Suggestion], why: String, in length: Double, by: String? = nil, replace: Bool = true, on: Bool = false) -> Int {
+        if replace { cuts.removeAll { $0.isSuggestion && $0.why == why && $0.hint?.by == by } }
+        let there = cuts.filter(\.isSuggestion)
         let made = Self.merged(cuts.filter(\.on).map { .init(start: $0.start, end: $0.end) }, in: length)
         let new = all.compactMap { s -> Cut? in
             let start = max(0, s.range.start), end = min(length, s.range.end)
             guard end - start >= Self.shortest, Self.subtract(made, from: [.init(start: start, end: end)]).reduce(0, { $0 + $1.length }) > (end - start) * 0.2 else { return nil }
-            return Cut(start: start, end: end, why: why, on: false, hint: s.hint)
+            if !on, !replace, there.contains(where: { abs($0.start - start) < 0.05 && abs($0.end - end) < 0.05 }) { return nil }
+            return Cut(start: start, end: end, why: why, on: on, hint: s.hint)
         }
         cuts += new
         cuts.sort { $0.start < $1.start }

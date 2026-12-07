@@ -1,4 +1,5 @@
 import AVFoundation
+import Agents
 import AppKit
 import Capture
 import Combine
@@ -240,6 +241,7 @@ final class AppModel: ObservableObject {
     private var active: Active?
     private var clockTimer: Timer?
     private var diskTimer: Timer?
+    private var noteTimer: Timer?
     private var keyMonitor: Any?
     private var flashCount = 0
     private var selection: MarkRef?
@@ -312,6 +314,7 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
+        noteTimer = repeating(2) { [weak self] in self?.takeNotes() }
         checkDisk()
         engine.prepare { [weak self] camera, mic in
             MainActor.assumeIsolated {
@@ -323,6 +326,51 @@ final class AppModel: ObservableObject {
                 self.voice.requestPermission()
             }
         }
+    }
+
+    // MARK: Notes from AI programs
+
+    private func takeNotes() {
+        guard active == nil else { return }
+        let said = Self.takeNotes(in: AgentNote.folder, for: library.takes, open: edit, mayCut: UserDefaults.standard.bool(forKey: "agentsCanCut"))
+        guard let last = said.last else { return }
+        library.reload()
+        say(last)
+    }
+
+    /// Only here, and never by the program that left it, is a take changed. Returns what to tell the person.
+    static func takeNotes(in folder: URL, for takes: [TakeItem], open: EditorModel?, mayCut: Bool) -> [String] {
+        var said: [String] = []
+        for (url, note) in AgentNote.waiting(in: folder) {
+            guard let note else { try? FileManager.default.removeItem(at: url); continue }
+            guard let take = takes.first(where: { AgentLibrary.id($0.movie) == note.take }) else {
+                // Its drive may be away, or the list isn't read yet.
+                let left = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
+                if left.timeIntervalSinceNow < -7 * 86400 { try? FileManager.default.removeItem(at: url) }
+                continue
+            }
+            let cut = note.apply && mayCut
+            var n = 0
+            if let open, open.take.movie == take.movie {
+                guard open.isSettled else { continue }
+                n = open.take(note, cut: cut)
+            } else {
+                do {
+                    var edit = try Edit.load(for: take.movie)
+                    let was = edit.timeline ?? Timeline(marks: take.marks)
+                    var new = was
+                    n = note.put(in: &new, length: take.length, cut: cut)
+                    if new != was {
+                        edit.step(note.step(cut: cut))
+                        edit.timeline = new
+                        try edit.save(for: take.movie)
+                    }
+                } catch { continue }
+            }
+            try? FileManager.default.removeItem(at: url)
+            if n > 0 { said.append(cut ? "\(note.from) cut \(n) \(n == 1 ? "part" : "parts") of \(take.title). Undo brings them back." : "\(note.from) suggested \(n) \(n == 1 ? "cut" : "cuts") for \(take.title). See Items.") }
+        }
+        return said
     }
 
     private func repeating(_ seconds: Double, _ body: @escaping @MainActor () -> Void) -> Timer {
