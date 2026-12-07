@@ -88,7 +88,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Cut long pauses | Button above the cuts list | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
-| Make a transcript on the Mac | Transcript tab, needs macOS 26 | Built, not yet tried with real speech |
+| Make a transcript on the Mac | Transcript tab, needs macOS 26 | Tested with one real take |
 | Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
 | Remove filler words, after showing which | Transcript tab | Finding them tested, list built |
 | Undo and redo everything, 10 steps or as many as you set, after quitting too | `Cmd+Z`, `Shift+Cmd+Z` | Tested with a copy of a real take |
@@ -96,6 +96,9 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Move unused parts to the Trash | Clean up unused parts | Finding them tested, button built |
 | Export a raw package for an editor | Export | Files tested, not yet opened in other editing programs |
 | Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Blur | Export tested with generated video, drawing on the picture built |
+| Drag a blur and see it change in the picture | Drag it, or a dot | Tested with generated video |
+| Duplicate or delete a blur | Right-click it | Duplicating tested, menu built |
+| Show which edges can be dragged, and the time while dragging | Mouse over a cut's edge or a blur | Built |
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
@@ -224,11 +227,12 @@ Hide a face, a name or anything else in the picture. It's hidden in the videos y
 
 - **Blur** (`B`): Press B and drag over what to hide. For an oval or your own shape, use the Blur menu at the top.
 - **Draw it**: Draw around the thing, or click its corners and double-click to finish.
-- **Move and resize**: Drag the blur on the picture. Drag its dots to change its shape.
+- **Move and resize**: Drag the blur on the picture. Drag its dots to change its shape. The picture changes as you drag.
 - **When it shows**: It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that.
 - **How it looks**: Click the blur to see its settings at the right: how strong it is, how soft its edge is, or squares instead.
 - **It moves**: Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two.
-- **Unblur** (`Delete`): Removes the blur you clicked.
+- **Duplicate a blur**: Right-click the blur, on the picture or on its purple bar, and choose Duplicate.
+- **Unblur** (`Delete`): Removes the blur you clicked. Or right-click it and choose Delete.
 
 ### Retake and insert
 

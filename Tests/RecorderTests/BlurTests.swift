@@ -117,6 +117,20 @@ final class BlurTests: XCTestCase {
         try await look(1.2, 0.15, 0.7, hidden: false)
     }
 
+    func testDuplicate() throws {
+        var t = Timeline()
+        let b = Blur(.oval, box: .init(x: 0.2, y: 0.7, width: 0.3, height: 0.28), from: 1, to: 5)
+        t.blurs = [b]
+        let id = try XCTUnwrap(t.duplicateBlur(b.id))
+        let copy = try XCTUnwrap(t.blur(id))
+        XCTAssertEqual(t.hidden.count, 2)
+        XCTAssertNotEqual(copy.id, b.id)
+        XCTAssertEqual([copy.start, copy.end], [1, 5])
+        XCTAssertEqual(copy.box(at: 2).x, 0.24, accuracy: 0.001)
+        XCTAssertEqual(copy.box(at: 2).y, 0.66, accuracy: 0.001)
+        XCTAssertNil(t.duplicateBlur(UUID()))
+    }
+
     func testEveryLook() {
         let stripes = CIFilter(name: "CIStripesGenerator", parameters: ["inputWidth": 8])!.outputImage!.cropped(to: CGRect(x: 0, y: 0, width: 640, height: 360))
         let size = CGSize(width: 640, height: 360), context = CIContext()
@@ -157,7 +171,18 @@ final class BlurTests: XCTestCase {
         XCTAssertNil(edit.blurTool)
         let id = try XCTUnwrap(edit.selectedBlur?.id)
         XCTAssertEqual(edit.selectedBlur?.start, 2)
-        for x in [0.1, 0.2, 0.3] { edit.drag { $0.changeBlur(id) { $0.place($0.box(at: 2).moved(x, 0), at: 2) } } }
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertNil(edit.live.image)  // the video shows it now
+        // The picture keeps up with the mouse.
+        edit.prepareLive()
+        try await Task.sleep(for: .seconds(1))
+        for x in [0.1, 0.2, 0.3] {
+            edit.drag { $0.changeBlur(id) { $0.place($0.box(at: 2).moved(x, 0), at: 2) } }
+            try await Task.sleep(for: .milliseconds(150))
+            let image = try XCTUnwrap(edit.live.image)
+            XCTAssertLessThan(contrast(image, 0.35 + x, 0.4), 60)
+            XCTAssertGreaterThan(contrast(image, 0.2 + x - 0.12, 0.4), 150)
+        }
         edit.endDrag("Move Blur")
         XCTAssertEqual(edit.selectedBlur!.box(at: 2).x, 0.5, accuracy: 0.001)
         XCTAssertEqual(try TakeStore.read(url).edit?.timeline?.hidden.count, 1)

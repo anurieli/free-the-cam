@@ -113,11 +113,12 @@ enum HelpCatalog {
         .init(title: "Blur", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
             .init(name: "Blur", keys: ["B"], text: "Press B and drag over what to hide. For an oval or your own shape, use the Blur menu at the top."),
             .init(name: "Draw it", text: "Draw around the thing, or click its corners and double-click to finish."),
-            .init(name: "Move and resize", text: "Drag the blur on the picture. Drag its dots to change its shape."),
+            .init(name: "Move and resize", text: "Drag the blur on the picture. Drag its dots to change its shape. The picture changes as you drag."),
             .init(name: "When it shows", text: "It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that."),
             .init(name: "How it looks", text: "Click the blur to see its settings at the right: how strong it is, how soft its edge is, or squares instead."),
             .init(name: "It moves", text: "Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two."),
-            .init(name: "Unblur", keys: ["Delete"], text: "Removes the blur you clicked."),
+            .init(name: "Duplicate a blur", text: "Right-click the blur, on the picture or on its purple bar, and choose Duplicate."),
+            .init(name: "Unblur", keys: ["Delete"], text: "Removes the blur you clicked. Or right-click it and choose Delete."),
         ]),
         .init(title: "Retake and insert", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
             .init(name: "Retake", keys: ["N"],

@@ -22,6 +22,7 @@ final class EditorModel: ObservableObject {
     let take: TakeItem
     let player = AVPlayer()
     let head = Playhead()
+    let live = LiveBlur()
 
     @Published private(set) var media: EditMedia?
     @Published private(set) var timeline = Timeline()
@@ -257,6 +258,7 @@ final class EditorModel: ObservableObject {
         seek(t)
         if playing { player.play() }
         switchVoice()
+        if live.image != nil { hideLive() }
     }
 
     private func played(to output: Double) {
@@ -268,6 +270,7 @@ final class EditorModel: ObservableObject {
 
     func togglePlay() {
         guard player.currentItem != nil else { return }
+        live.hide()
         if playing {
             player.pause()
             playing = false
@@ -303,9 +306,10 @@ final class EditorModel: ObservableObject {
     }
 
     private func go(to output: Double) {
+        if abs(output - place) > 0.001 { live.hide() }
         place = output
         head.time = Timeline.source(output, pieces)
-        guard player.currentItem != nil else { return }
+        guard player.currentItem != nil else { return live.hide() }
         if seeking { nextSeek = output } else { run(output) }
     }
 
@@ -335,6 +339,7 @@ final class EditorModel: ObservableObject {
     }
 
     func toggleOriginal() {
+        live.hide()
         original.toggle()
         rebuild()
     }
@@ -660,6 +665,7 @@ final class EditorModel: ObservableObject {
     private func stopDrawing() {
         blurTool = nil
         blurCorners = []
+        live.hide()
     }
 
     /// From here, for a few seconds.
@@ -668,6 +674,8 @@ final class EditorModel: ObservableObject {
         let start = max(0, min(head.time, length - 0.5))
         let blur = make(start, min(length, start + 5))
         change("Blur") { $0.blurs = $0.hidden + [blur] }
+        showLive()
+        hideLive()
         selection = .blur(blur.id)
     }
 
@@ -680,6 +688,44 @@ final class EditorModel: ObservableObject {
         let corners = blurCorners
         guard corners.count > 2 else { return stopDrawing() }
         newBlur { Blur(drawn: corners, from: $0, to: $1) }
+    }
+
+    /// Shows a new blur while it is being drawn.
+    func tryBlur(_ blur: Blur) { showLive(with: [blur]) }
+
+    func duplicateBlur(_ id: UUID) {
+        pause()
+        var new: UUID?
+        change("Duplicate Blur") { new = $0.duplicateBlur(id) }
+        if let new { selection = .blur(new) }
+    }
+
+    func deleteBlur(_ id: UUID) {
+        selection = .blur(id)
+        deleteSelection()
+    }
+
+    /// The mouse is over a blur, so it may be dragged soon.
+    func prepareLive() {
+        guard let media, !playing, !original, frameSize != .zero, !pieces.isEmpty else { return }
+        live.prepare(media, timeline, pieces, at: place)
+    }
+
+    private func showLive(with more: [Blur] = []) {
+        guard !original, frameSize != .zero else { return }
+        prepareLive()
+        live.show(timeline.hidden + more, at: head.time)
+    }
+
+    /// Once the video shows the same thing.
+    private func hideLive() {
+        guard let item = player.currentItem else { return live.hide() }
+        Task { [weak self] in
+            for _ in 0..<40 where item.status == .unknown || self?.seeking == true { try? await Task.sleep(for: .milliseconds(50)) }
+            try? await Task.sleep(for: .milliseconds(200))
+            guard let self, self.dragStart == nil, self.player.currentItem === item else { return }
+            self.live.hide()
+        }
     }
 
     func changeBlur(_ id: UUID, _ body: (inout Blur) -> Void) { change("Change Blur") { $0.changeBlur(id, body) } }
@@ -718,13 +764,15 @@ final class EditorModel: ObservableObject {
         guard var new = dragStart else { return }
         body(&new)
         timeline = new
+        if new.blurs != dragStart?.blurs { showLive() }
     }
 
     func endDrag(_ name: String) {
         guard let before = dragStart else { return }
         dragStart = nil
-        guard before != timeline else { return }
+        guard before != timeline else { return live.hide() }
         commit(name, from: before, to: timeline)
+        hideLive()
     }
 
     func setZoom(_ new: Double, around t: Double? = nil) {

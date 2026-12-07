@@ -142,8 +142,11 @@ private struct PlayerView: NSViewRepresentable {
 struct EditTimeline: View {
     @ObservedObject var edit: EditorModel
     @State private var drag: Drag?
+    /// What a press would grab, and where the mouse is.
+    @State private var over: Drag?
+    @State private var mouse = CGPoint.zero
 
-    private enum Drag { case head, edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID) }
+    private enum Drag: Equatable { case head, edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID) }
     private static let ruler = 22.0, row = 62.0, gap = 4.0, blurRow = 20.0
     private static let blurTop = ruler + row * 2 + gap * 2
     private var height: Double {
@@ -163,6 +166,22 @@ struct EditTimeline: View {
                 }
                 .contentShape(Rectangle())
                 .gesture(gesture(width))
+                .onContinuousHover { phase in
+                    if case let .active(p) = phase {
+                        mouse = p
+                        let new = grab(p, perPoint(width))
+                        if new != over { over = new }
+                        if case .blur? = new { edit.prepareLive() }
+                        if case .blurEnd? = new { edit.prepareLive() }
+                    } else {
+                        over = nil
+                    }
+                }
+                .pointer(pointer)
+                .contextMenu { if let id = overBlur { BlurMenu(edit: edit, id: id) } }
+                .overlay(alignment: .topLeading) {
+                    if let text = hint { DragHint(text: text).position(x: min(max(mouse.x, 120), max(width - 120, 120)), y: 11) }
+                }
                 .overlay(Wheel { x, y, pinch, at in wheel(x, y, pinch, at, width) })
                 .clipped()
             }
@@ -203,6 +222,47 @@ struct EditTimeline: View {
         .frame(height: height, alignment: .top)
     }
 
+    private func grab(_ p: CGPoint, _ per: Double) -> Drag? {
+        if let hit = blur(at: p, per) { return hit }
+        guard p.y < Self.blurTop else { return nil }
+        return edit.edge(near: edit.axis.time(edit.left + p.x * per), tolerance: 6 * per).map { .edge($0.id, $0.start) }
+    }
+
+    private var held: Drag? { drag ?? over }
+
+    private var pointer: Pointer? {
+        switch held {
+        case .edge?, .blurEnd?: return .sideways
+        case .blur?: return .move
+        case .head?, nil: return nil
+        }
+    }
+
+    private var overBlur: UUID? {
+        switch over {
+        case let .blur(id)?, let .blurEnd(id, _)?: return id
+        default: return nil
+        }
+    }
+
+    /// While dragging, the time it is at.
+    private var hint: String? {
+        func time(_ t: Double?) -> String { t.map { String(format: "%d:%05.2f", Int($0) / 60, $0.truncatingRemainder(dividingBy: 60)) } ?? "" }
+        switch held {
+        case let .edge(id, start)?:
+            let cut = edit.timeline.cuts.first { $0.id == id }
+            if drag != nil { return time(start ? cut?.start : cut?.end) }
+            return start ? "Drag to change where the cut starts" : "Drag to change where the cut ends"
+        case let .blurEnd(id, start)?:
+            let b = edit.timeline.blur(id)
+            if drag != nil { return time(start ? b?.start : b?.end) }
+            return start ? "Drag to change when the blur starts" : "Drag to change when the blur ends"
+        case let .blur(id)?:
+            return drag != nil ? time(edit.timeline.blur(id)?.start) : "Drag to move. Right-click for more."
+        case .head?, nil: return nil
+        }
+    }
+
     /// The blur under the mouse, and which end of it.
     private func blur(at p: CGPoint, _ per: Double) -> Drag? {
         guard p.y >= Self.blurTop else { return nil }
@@ -220,11 +280,13 @@ struct EditTimeline: View {
             .onChanged { g in
                 let per = perPoint(width)
                 let axis = edit.axis
+                mouse = g.location
                 let at = { (x: CGFloat) in axis.time(edit.left + Double(x) * per) }
                 if drag == nil {
                     if let hit = blur(at: g.startLocation, per) {
                         drag = hit
                         edit.pause()
+                        edit.prepareLive()
                         if case let .blur(id) = hit { edit.selection = .blur(id) }
                         if case let .blurEnd(id, _) = hit { edit.selection = .blur(id) }
                     } else if g.startLocation.y < Self.blurTop, let e = edit.edge(near: at(g.startLocation.x), tolerance: 6 * per) {
@@ -349,6 +411,17 @@ struct EditTimeline: View {
                     c.draw(Text(Image(systemName: "diamond.fill")).font(.system(size: 8)).foregroundColor(.white), at: CGPoint(x: x(k.at), y: r.midY))
                 }
             }
+        }
+        switch held {  // the edge that would move
+        case let .edge(id, start)?:
+            if let cut = t.cuts.first(where: { $0.id == id }) {
+                c.fill(Path(roundedRect: CGRect(x: x(start ? cut.start : cut.end) - 3, y: top, width: 6, height: both), cornerRadius: 3), with: .color(.yellow))
+            }
+        case let .blurEnd(id, start)?:
+            if let (b, row) = t.blurRows.first(where: { $0.blur.id == id }) {
+                c.fill(Path(roundedRect: CGRect(x: x(start ? b.start : b.end) - 3, y: Self.blurTop + Double(row) * Self.blurRow, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
+            }
+        default: break
         }
         if let s = selected { c.stroke(Path(roundedRect: rect(s.start, s.end, top, both), cornerRadius: 3), with: .color(.white), lineWidth: 3) }
         if let start = edit.cutIn { c.fill(Path(CGRect(x: x(start) - 1, y: 0, width: 3, height: height)), with: .color(.orange)) }

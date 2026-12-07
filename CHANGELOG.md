@@ -38,3 +38,11 @@
 - Edits survive a power cut while saving.
 - The code is split into parts the compiler keeps apart.
 - Tooltips on everything. Press `?` to read more about what the mouse is on.
+
+## 2026-12-07
+
+- An app icon.
+- Blurs follow the mouse while you drag, resize or draw them, and while you change how they look.
+- Right-click a blur to duplicate or delete it. Blurs can be resized from their sides too.
+- The edges of cuts and blurs light up when they can be dragged, and show the time while you drag.
+- Transcript: a word no longer includes the silence before it, so cutting one cuts only that word.

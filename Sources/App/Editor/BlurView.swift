@@ -29,16 +29,24 @@ struct BlurLayer: View {
     @State private var from: CGPoint?
     @State private var to: CGPoint?
     @State private var stroke: [CGPoint] = []
+    /// The blur the mouse is over, and whether it is on one of its dots.
+    @State private var over: UUID?
+    @State private var onDot = false
+
+    /// The dots, from the top left.
+    private static let grips: [(Double, Double)] = [(0, 0), (0.5, 0), (1, 0), (0, 0.5), (1, 0.5), (0, 1), (0.5, 1), (1, 1)]
 
     var body: some View {
         GeometryReader { geo in
             let v = video(in: geo.size)
             if v.width > 1, !edit.original {
                 ZStack(alignment: .topLeading) {
+                    LiveBlurView(live: edit.live).frame(width: v.width, height: v.height).offset(x: v.minX, y: v.minY)
                     if let tool = edit.blurTool {
                         drawing(tool, v)
                     } else if !edit.playing {
                         ForEach(edit.timeline.hidden.filter { $0.covers(head.time) }) { shape($0, v) }
+                        if let id = over, let b = edit.timeline.blur(id), b.covers(head.time) { hint(b.box(at: head.time), v) }
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -62,6 +70,17 @@ struct BlurLayer: View {
 
     private func spot(_ p: Blur.Point, _ v: CGRect) -> CGPoint { CGPoint(x: v.minX + p.x * v.width, y: v.minY + p.y * v.height) }
 
+    private func box(_ from: CGPoint, _ to: CGPoint, _ v: CGRect) -> Blur.Box {
+        let a = place(from, v), b = place(to, v)
+        return .init(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+    }
+
+    private func hint(_ b: Blur.Box, _ v: CGRect) -> some View {
+        DragHint(text: onDot ? "Drag to resize" : "Drag to move. Right-click for more.")
+            .position(x: min(max(v.minX + (b.x + b.width / 2) * v.width, v.minX + 110), max(v.maxX - 110, v.minX + 110)),
+                      y: min(max(v.minY + b.y * v.height - 22, v.minY + 14), v.maxY - 14))
+    }
+
     // MARK: A new one
 
     @ViewBuilder private func drawing(_ tool: Blur.Shape, _ v: CGRect) -> some View {
@@ -71,10 +90,12 @@ struct BlurLayer: View {
                     if from == nil { from = g.startLocation; stroke = [g.startLocation] }
                     to = g.location
                     if let last = stroke.last, hypot(g.location.x - last.x, g.location.y - last.y) > 6 { stroke.append(g.location) }
+                    if tool != .drawn { edit.tryBlur(Blur(tool, box: box(g.startLocation, g.location, v), from: head.time, to: head.time + 1)) }
                 }
                 .onEnded { g in
                     let dragged = hypot(g.translation.width, g.translation.height) > 8 || stroke.count > 3
                     defer { from = nil; to = nil; stroke = [] }
+                    if !dragged, tool != .drawn { edit.live.hide() }
                     if tool == .drawn {
                         if dragged, edit.blurCorners.isEmpty {
                             edit.blurCorners = stroke.map { place($0, v) }
@@ -85,8 +106,7 @@ struct BlurLayer: View {
                             edit.blurCorners.append(place(g.location, v))
                         }
                     } else if dragged {
-                        let a = place(g.startLocation, v), b = place(g.location, v)
-                        edit.addBlur(tool, .init(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y)))
+                        edit.addBlur(tool, box(g.startLocation, g.location, v))
                     }
                 })
         Path { p in
@@ -119,18 +139,18 @@ struct BlurLayer: View {
             if on {
                 if blur.shape == .drawn {
                     ForEach(blur.points.indices, id: \.self) { i in
-                        handle(spot(.init(x: b.x + blur.points[i].x * b.width, y: b.y + blur.points[i].y * b.height), v)) { to in
+                        handle(spot(.init(x: b.x + blur.points[i].x * b.width, y: b.y + blur.points[i].y * b.height), v), .move) { to in
                             let p = place(to, v)
                             edit.drag { $0.changeBlur(blur.id) { if i < $0.points.count { $0.points[i] = .init(x: (p.x - b.x) / b.width, y: (p.y - b.y) / b.height) } } }
                         }
                     }
                 } else {
-                    ForEach(0..<4, id: \.self) { i in
-                        let right = i % 2 == 1, low = i > 1
-                        handle(spot(.init(x: b.x + (right ? b.width : 0), y: b.y + (low ? b.height : 0)), v)) { to in
+                    ForEach(Self.grips.indices, id: \.self) { i in
+                        let (gx, gy) = Self.grips[i]
+                        handle(spot(.init(x: b.x + gx * b.width, y: b.y + gy * b.height), v), .resize(gx, gy)) { to in
                             let p = place(to, v), x2 = b.x + b.width, y2 = b.y + b.height
-                            let x = right ? b.x : min(p.x, x2 - 0.01), y = low ? b.y : min(p.y, y2 - 0.01)
-                            let new = Blur.Box(x: x, y: y, width: right ? max(p.x - x, 0.01) : x2 - x, height: low ? max(p.y - y, 0.01) : y2 - y)
+                            let x = gx == 0 ? min(p.x, x2 - 0.01) : b.x, y = gy == 0 ? min(p.y, y2 - 0.01) : b.y
+                            let new = Blur.Box(x: x, y: y, width: gx == 1 ? max(p.x - x, 0.01) : x2 - x, height: gy == 1 ? max(p.y - y, 0.01) : y2 - y)
                             edit.drag { $0.changeBlur(blur.id) { $0.place(new, at: t) } }
                         }
                     }
@@ -145,22 +165,39 @@ struct BlurLayer: View {
                 edit.drag { $0.changeBlur(blur.id) { $0.place($0.box(at: t).moved(g.translation.width / v.width, g.translation.height / v.height), at: t) } }
             }
             .onEnded { _ in edit.endDrag("Move Blur") })
+        .pointer(.move)
+        .onHover { inside in
+            if inside { over = blur.id; edit.prepareLive() } else if over == blur.id { over = nil }
+        }
+        .contextMenu { BlurMenu(edit: edit, id: blur.id) }
     }
 
     /// Handles stick out of the shape, and still have to catch the mouse.
     private func handles(_ blur: Blur, _ b: Blur.Box, _ v: CGRect) -> Path {
         let all = blur.shape == .drawn ? blur.points.map { Blur.Point(x: b.x + $0.x * b.width, y: b.y + $0.y * b.height) }
-            : [(0.0, 0.0), (1, 0), (0, 1), (1, 1)].map { Blur.Point(x: b.x + $0.0 * b.width, y: b.y + $0.1 * b.height) }
+            : Self.grips.map { Blur.Point(x: b.x + $0.0 * b.width, y: b.y + $0.1 * b.height) }
         return Path { p in for c in all.map({ spot($0, v) }) { p.addEllipse(in: CGRect(x: c.x - 8, y: c.y - 8, width: 16, height: 16)) } }
     }
 
-    private func handle(_ at: CGPoint, move: @escaping (CGPoint) -> Void) -> some View {
+    private func handle(_ at: CGPoint, _ pointer: Pointer, move: @escaping (CGPoint) -> Void) -> some View {
         Circle().fill(.white).frame(width: 10, height: 10).shadow(radius: 2)
             .frame(width: 18, height: 18).contentShape(Rectangle())
+            .pointer(pointer)
+            .onHover { onDot = $0 }
             .highPriorityGesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("blur"))
                 .onChanged { move($0.location) }
                 .onEnded { _ in edit.endDrag("Move Blur") })
             .position(at)
+    }
+}
+
+struct BlurMenu: View {
+    let edit: EditorModel
+    let id: UUID
+
+    var body: some View {
+        Button("Duplicate") { edit.duplicateBlur(id) }
+        Button("Delete") { edit.deleteBlur(id) }
     }
 }
 
@@ -204,7 +241,11 @@ struct BlurSettings: View {
     private func row(_ name: String, _ value: Double, _ change: @escaping (inout Blur, Double) -> Void) -> some View {
         HStack {
             Text(name).frame(width: 70, alignment: .leading)
-            LetGoSlider(value: value) { new in edit.changeBlur(blur.id) { change(&$0, new) } }.controlSize(.small)
+            LetGoSlider(value: value, moving: { new in edit.drag { $0.changeBlur(blur.id) { change(&$0, new) } } }) { new in
+                edit.drag { $0.changeBlur(blur.id) { change(&$0, new) } }
+                edit.endDrag("Change Blur")
+            }
+            .controlSize(.small)
         }
     }
 }
@@ -228,11 +269,12 @@ private struct MoveNote: View {
 /// Saves when let go, so one drag is one undo.
 struct LetGoSlider: View {
     let value: Double
+    var moving: (Double) -> Void = { _ in }
     let set: (Double) -> Void
     @State private var now: Double?
 
     var body: some View {
-        Slider(value: Binding(get: { now ?? value }, set: { now = $0 }), in: 0...1) { editing in
+        Slider(value: Binding(get: { now ?? value }, set: { now = $0; moving($0) }), in: 0...1) { editing in
             if !editing, let new = now { set(new); now = nil }
         }
     }

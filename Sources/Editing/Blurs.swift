@@ -9,6 +9,18 @@ package extension Timeline {
         body(&blurs![i])
     }
 
+    /// A copy just beside it, for the same time.
+    mutating func duplicateBlur(_ id: UUID) -> UUID? {
+        guard var copy = blur(id) else { return nil }
+        copy.id = UUID()
+        for i in copy.keys.indices {
+            let b = copy.keys[i].box
+            copy.keys[i].box = b.moved(b.x + b.width > 0.95 ? -0.04 : 0.04, b.y + b.height > 0.95 ? -0.04 : 0.04)
+        }
+        blurs = hidden + [copy]
+        return copy.id
+    }
+
     mutating func removeBlur(_ id: UUID) {
         blurs?.removeAll { $0.id == id }
         if hidden.isEmpty { blurs = nil }

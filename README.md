@@ -1,3 +1,5 @@
+<img src="Resources/Icon/AppIcon-1024.png" width="128" alt="">
+
 # Free the Cam
 
 **Recording and editing should be simple.**

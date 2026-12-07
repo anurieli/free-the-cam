@@ -23,6 +23,28 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(Transcript.tidy([Word(text: ",", start: 1, end: 1.1), Word(text: "So", start: 0, end: 1)]).map(\.text), ["So,"])
     }
 
+    func testSilenceIsNotPartOfAWord() {
+        // Voice from 2 to 2.4 and from 5 to 5.5, a click at 4, a quiet room.
+        let loud = Loudness(levels: (0..<700).map { i in (200..<240).contains(i) || (500..<550).contains(i) || (400..<403).contains(i) ? 0.2 : 0.002 })
+        let out = loud.tighten([Word(text: "Um,", start: 0, end: 2.5), Word(text: "so", start: 2.5, end: 5.52), Word(text: "quiet", start: 5.7, end: 6.4)])
+        XCTAssertEqual(out[0].start, 1.94, accuracy: 0.02)
+        XCTAssertEqual(out[0].end, 2.48, accuracy: 0.02)
+        XCTAssertEqual(out[1].start, 4.94, accuracy: 0.02)
+        XCTAssertEqual(out[1].end, 5.52, accuracy: 0.001)
+        XCTAssertEqual(out[2], Word(text: "quiet", start: 5.7, end: 6.4))
+        let silent = [Word(text: "a", start: 0, end: 1)]
+        XCTAssertEqual(Loudness(levels: [Float](repeating: 0, count: 100)).tighten(silent), silent)
+    }
+
+    /// Listens to a real recording. RECORDER_WAV names it.
+    func testListen() async throws {
+        guard let path = ProcessInfo.processInfo.environment["RECORDER_WAV"] else { throw XCTSkip("no RECORDER_WAV") }
+        let start = Date()
+        let words = try await Transcriber.words(of: URL(fileURLWithPath: path))
+        print("LISTENED", Date().timeIntervalSince(start), words.map { "\($0.text)[\(String(format: "%.2f-%.2f", $0.start, $0.end))]" }.joined(separator: " "))
+        XCTAssertFalse(words.isEmpty)
+    }
+
     func testFind() {
         let w = words("Um, I like this. You know, uh the THING is, you knew")
         XCTAssertEqual(Transcript.fillers(in: w), [.init(words: 0..<1, sure: true), .init(words: 2..<3, sure: false), .init(words: 4..<6, sure: false), .init(words: 6..<7, sure: true)])

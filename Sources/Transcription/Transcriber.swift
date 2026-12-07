@@ -48,6 +48,7 @@ package enum Transcriber {
             await analyzer.cancelAndFinishNow()
             throw error
         }
-        return Transcript.tidy(try await heard.value)
+        let words = Transcript.tidy(try await heard.value)
+        return (try? Loudness(of: wav).tighten(words)) ?? words
     }
 }
