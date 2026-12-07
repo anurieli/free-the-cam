@@ -27,6 +27,12 @@ enum HelpCatalog {
             .init(name: "4. Not sure what something does?", keys: ["?"], text: "Rest the mouse on it to find out. Then press ? to read more about it here."),
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
+        .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.2", text: "Everything fits in the window, whatever its size. Click a take's name to rename it. The panel at the right is now Items: pick a type and change one or many at once."),
+            .init(name: "Version 1.1.4", text: "Continue recording always adds to the end. Insert adds a part without removing anything. Record over replaces one, and used to be called Retake. You see the new part grow while you record it."),
+            .init(name: "Version 1.1.3", text: "Switch screens or resize a window while recording, and each one stays sharp."),
+            .init(name: "Version 1.1", text: "Restart and cancel a recording, edit your script while you record, add or remove a shared screen at any time, and blurs that follow the mouse."),
+        ]),
         .init(title: "Basic controls", group: "Recording", entries: [
             .init(name: "Record", keys: ["R"], text: "Starts a new take. You don't have to wait for the last one to be copied or sent."),
             .init(name: "Pause, Resume", keys: ["Space"],
@@ -144,16 +150,23 @@ enum HelpCatalog {
             .init(name: "Edit Script", keys: ["Cmd E"], text: "Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done."),
             .init(name: "Name a script", text: "Click its name, above the script. Files you keep in other folders can't be renamed here."),
         ]),
-        .init(title: "Takes and saving", group: "Saving", entries: [
+        .init(title: "Takes and projects", group: "Saving", entries: [
             .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),
             .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),
             .init(name: "Rename a take", text: "Click its name above the picture, or double-click it in the list. Return saves it."),
             .init(name: "Trash a take", text: "Click the trash can on it. You can put it back, and you don't have to wait for copying to finish. A copy that was already made stays."),
             .init(name: "More", text: "Right-click a take to rename it, move it to another project or put it in the Trash."),
+        ]),
+        .init(title: "Export", group: "Saving", entries: [
             .init(name: "Export", text: "Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording."),
             .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it."),
-            .init(name: "Where takes go", text: "Choose the recordings folder in Settings, under the Free the Cam menu."),
-            .init(name: "After each take", text: "Also in Settings: copy every take to a second drive, send it to Footage, run your own command, or do nothing."),
+        ]),
+        .init(title: "Settings", group: "Saving", note: "Click the gear at the top, or press Cmd comma.", entries: [
+            .init(name: "Where takes go", text: "The folder your recordings are saved in. Takes you already have stay where they are."),
+            .init(name: "After each take", text: "Copy every take to a second drive, send it to Footage, run your own command, or do nothing."),
+            .init(name: "Video codec", text: "How the video is saved. HEVC is right for nearly everyone. ProRes files are many times larger."),
+            .init(name: "Undo steps", text: "How many changes you can take back in each take. They're kept after you quit."),
+            .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
     ]
 

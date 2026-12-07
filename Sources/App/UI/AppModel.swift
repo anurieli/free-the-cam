@@ -341,7 +341,7 @@ final class AppModel: ObservableObject {
         stop()
     }
 
-    /// Ends the take and opens it. Keep recording carries on from there.
+    /// Ends the take and opens it. Continue recording carries on from there.
     func editNow() {
         guard isTaking else { return }
         editAfter = true
@@ -919,12 +919,12 @@ final class AppModel: ObservableObject {
     private func prompterMoved(_ from: Int, _ to: Int, _ how: PrompterMove) {
         guard isTaking, let session = active?.session else { return }
         let t = engine.currentTime
-        let before = liveStep("Retake Line")
+        let before = liveStep("Back Line")
         let retake = to < from && (how == .click || how == .back) && session.retake(from: from, to: to, at: t)
         session.moved(to: to, at: t)
         if retake {
             if let before { push(before) }
-            show("Retake from line \(to + 1)")
+            show("Back to line \(to + 1). The last try is marked to cut.")
             select(.mark(session.marks.count - 1))
             marksChanged()
         }

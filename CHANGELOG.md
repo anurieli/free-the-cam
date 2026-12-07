@@ -1,6 +1,53 @@
 # Changelog
 
-## 2026-12-06
+Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
+
+## 1.2.1 (2026-12-07)
+
+- What's new, Settings and Export have their own sections in the How to card.
+- This changelog is sorted by version, newest first.
+- Back line no longer says Retake.
+
+## 1.2 (2026-12-07)
+
+- Everything fits at any window size, down to 800 by 600.
+- Rename a take by clicking its name in the editor.
+- The panel at the right is called Items. Pick a type, such as cuts, blurs or stars, and change one or many at once.
+- The How to card is grouped into Recording, Editing and Saving. `docs/features` says how each feature must behave, and why.
+
+## 1.1.4 (2026-12-07)
+
+- Continue recording always carries on from the end. To change the middle, use Insert or Record over.
+- While you record into a take, you see the new part grow inside it.
+
+## 1.1.3 (2026-12-07)
+
+- Switch to another screen or resize a window while recording, and each one is recorded at its own full size.
+
+## 1.1.2 (2026-12-07)
+
+- Continue recording from the middle of a take asks: add to the end, or record over from there.
+
+## 1.1.1 (2026-12-07)
+
+- Parts you add show their picture and sound on the timeline.
+
+## 1.1 (2026-12-07)
+
+- An app icon.
+- Blurs follow the mouse while you drag, resize or draw them, and while you change how they look.
+- Right-click a blur to duplicate or delete it. Blurs can be resized from their sides too.
+- The edges of cuts and blurs light up when they can be dragged, and show the time while you drag.
+- Transcript: a word no longer includes the silence before it, so cutting one cuts only that word.
+- Restart and Cancel recording, above the record button. What you throw away goes to the Trash, and Put it back undoes it.
+- Trash a take with one click, even while it is being copied or sent. Press R while the last take is being saved, and the next one starts as soon as it can.
+- A shared window's box takes the window's own shape, with no black bars. Screens are recorded at every pixel and shrunk more sharply. Fill lets the screen cover the picture.
+- Edit the script right where you read it, even while recording. The pop-up window is gone.
+- Recording into a take now switches fully to the recorder. Retake is called Record over, and the + at the end of the timeline continues the take.
+- Every part of a take is its own block on the timeline, and parts you add take up room there.
+- Remove a shared screen with the X on it, or right-click it for more. In the editor, the Screen row changes when and how it shows.
+
+## 1.0 (2026-12-06)
 
 - Recorder v1: native-size camera recording with a separate WAV, pause, mute, teleprompter, voice follow, cut marks, and automatic hand-off to Footage.
 - Auto picture size prefers landscape when a camera offers the same size both ways up.
@@ -38,33 +85,3 @@
 - Edits survive a power cut while saving.
 - The code is split into parts the compiler keeps apart.
 - Tooltips on everything. Press `?` to read more about what the mouse is on.
-
-## 2026-12-07
-
-- An app icon.
-- Blurs follow the mouse while you drag, resize or draw them, and while you change how they look.
-- Right-click a blur to duplicate or delete it. Blurs can be resized from their sides too.
-- The edges of cuts and blurs light up when they can be dragged, and show the time while you drag.
-- Transcript: a word no longer includes the silence before it, so cutting one cuts only that word.
-- Restart and Cancel recording, above the record button. What you throw away goes to the Trash, and Put it back undoes it.
-- Trash a take with one click, even while it is being copied or sent. Press R while the last take is being saved, and the next one starts as soon as it can.
-- A shared window's box takes the window's own shape, with no black bars. Screens are recorded at every pixel and shrunk more sharply. Fill lets the screen cover the picture.
-- Edit the script right where you read it, even while recording. The pop-up window is gone.
-- Recording into a take now switches fully to the recorder. Retake is called Record over, and the + at the end of the timeline continues the take.
-- Every part of a take is its own block on the timeline, and parts you add take up room there.
-- Remove a shared screen with the X on it, or right-click it for more. In the editor, the Screen row changes when and how it shows.
-- Version 1.1.
-- Parts you add show their picture and sound on the timeline.
-- Version 1.1.1.
-- Continue recording from the middle of a take asks: add to the end, or record over from there.
-- Version 1.1.2.
-- Switch to another screen or resize a window while recording, and each one is recorded at its own full size.
-- Version 1.1.3.
-- Continue recording always carries on from the end. To change the middle, use Insert or Record over.
-- While you record into a take, you see the new part grow inside it.
-- Version 1.1.4.
-- Everything fits at any window size, down to 800 by 600.
-- Rename a take by clicking its name in the editor.
-- The panel at the right is called Items. Pick a type, such as cuts, blurs or stars, and change one or many at once.
-- The How to card is grouped into Recording, Editing and Saving. `docs/features` says how each feature must behave, and why.
-- Version 1.2.

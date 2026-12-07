@@ -10,6 +10,8 @@ Hard rules: record at the camera's own size (set `activeFormat`, never a session
 
 `docs/features/` is how each feature must feel, and what was tried before. Read its page before changing one. Every change people can see updates that page and adds a line to its Decisions, in the same commit.
 
+`CHANGELOG.md` is the rolling log: every change adds a line under its version, newest version first. Bigger versions also get a line in What's new, in the help catalog.
+
 - `Sources/`: one folder for each part. The table in `docs/ARCHITECTURE.md` says what each does and may use.
 - `Sources/App/UI/HelpCatalog.swift`: the words in the How to card and the tooltips. After a change, run `scripts/sync-help.sh`, which copies them into `docs/CAPABILITIES.md`.
 

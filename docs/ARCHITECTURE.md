@@ -51,7 +51,7 @@ A part that was recorded later is a file of its own, with its own recording time
 ## Decisions
 
 ### 1. Recordings are never changed
-Every edit is data about a recording. Nothing rewrites, scales or deletes one. Undoing is always possible, and a bug in the editor cannot cost anyone footage. The price is disk space: every retake is kept.
+Every edit is data about a recording. Nothing rewrites, scales or deletes one. Undoing is always possible, and a bug in the editor cannot cost anyone footage. The price is disk space: everything recorded over is kept.
 
 ### 2. One document per take
 A take in a project has one JSON file with what was recorded, the edit and the layouts. `TakeStore.update` is the only way to change it: one writer at a time, read, change, replace the file in one step. A crash leaves the old file or the new one, never half of one. Each save is first forced onto the disk in a journal beside it, in case the power goes: `SafeFile` reads that when the file itself is broken or older. While recording it is saved every 5 seconds, and the video is written in fragments that survive a crash.
@@ -92,5 +92,13 @@ Continue, Insert and Record over use the same screen, keys and code as a new tak
 
 *Instead of:* recording inside the editor, which is what came before. Two ways to record meant that each one was missing things.
 
-### 9. Throwing away means the Trash
+### 9. One selection, seen from three places
+`EditorModel.selection` is the one thing that is selected on the timeline and the picture. `picked` is what is selected in the Items panel, which can be several. Setting one sets the other, so they never disagree. The panel itself holds nothing: `items(_:)` lists one kind from the `Timeline`, so undo and redo need no extra code.
+
+### 10. The window shrinks by one number
+`ContentView` works out `fit` from the size of the window, and every view reads it from the environment. `Flow` wraps rows of controls. A view that needs a fixed width takes it from `fit`. `testShots` lays out the whole window at six sizes and fails if it needs more room than there is.
+
+*Instead of:* hiding buttons in a menu when there's no room. People look for a button where they last saw it.
+
+### 11. Throwing away means the Trash
 Restart, Cancel and Trash move files to the macOS Trash. The app never erases a recording.

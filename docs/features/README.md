@@ -16,6 +16,28 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Everywhere:** [The window](window.md)
 
+## Where they stand
+
+"Tested" here means automated tests and generated video. Line by line: [CAPABILITIES.md](../CAPABILITIES.md). What changed, by version: [CHANGELOG.md](../../CHANGELOG.md).
+
+| Feature | Tested | Not checked yet |
+|---|---|---|
+| Basic controls | Recording, pausing, muting, crash recovery. Used for real takes | Restart and Cancel with a live camera |
+| Screen sharing | Files, layouts and export | Capturing a live screen, the Screen row with a mouse |
+| Reading a script, Follow Voice | Finding your place | Real speech |
+| Marking mistakes | All marks | Dragging marks with a mouse |
+| Editing basics | Cuts, undo, playing, clean voice | Dragging with a mouse |
+| Add to a take | Saving, playing, export, where the new part goes | Recording with a live camera |
+| Items | Selecting, changing and deleting several | Clicking through it by hand |
+| Transcript | One real take, cutting and finding words | Selecting words with a mouse |
+| Blur | Export, live picture, changing several | Drawing by hand |
+| Script | Editing and saving | Editing during a live recording |
+| Takes and projects | Renaming, moving, projects, Trash | Typing a new name in the editor |
+| Export | Video, voice and raw package files | Opening a raw package in other programs |
+| The window | Six sizes, editor and recorder | Long camera names and a live take in the smallest window |
+
+Not built yet: a second mic, more than one camera, titles and effects, joining old takes, streaming, cloud upload.
+
 ## When you change something
 
 Change its page in the same commit. Fix the rules, and add a line to Decisions with the date, what was wrong and what changed. Leave old decisions there: they say what was already tried.

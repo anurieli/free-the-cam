@@ -107,7 +107,7 @@ package struct Timeline: Codable, Equatable {
                 switch reason {
                 case .scrap: why = "Scrap"
                 case .manual: why = "Cut"
-                case .retake: why = "Retake"
+                case .retake: why = "Redone line"
                 }
                 cuts.append(.init(start: start, end: end, why: why))
             case let .keeper(at): stars.append(at)

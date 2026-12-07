@@ -151,6 +151,15 @@ Recording and editing should be simple.
 - **4. Not sure what something does?** (`?`): Rest the mouse on it to find out. Then press ? to read more about it here.
 - **What it isn't**: This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting.
 
+#### What's new
+
+The last few versions. The full list is in the changelog on GitHub.
+
+- **Version 1.2**: Everything fits in the window, whatever its size. Click a take's name to rename it. The panel at the right is now Items: pick a type and change one or many at once.
+- **Version 1.1.4**: Continue recording always adds to the end. Insert adds a part without removing anything. Record over replaces one, and used to be called Retake. You see the new part grow while you record it.
+- **Version 1.1.3**: Switch screens or resize a window while recording, and each one stays sharp.
+- **Version 1.1**: Restart and cancel a recording, edit your script while you record, add or remove a shared screen at any time, and blurs that follow the mouse.
+
 ### Recording
 
 #### Basic controls
@@ -284,17 +293,28 @@ Write it here and fix it as you go, even while recording.
 
 ### Saving
 
-#### Takes and saving
+#### Takes and projects
 
 - **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
 - **Rename a take**: Click its name above the picture, or double-click it in the list. Return saves it.
 - **Trash a take**: Click the trash can on it. You can put it back, and you don't have to wait for copying to finish. A copy that was already made stays.
 - **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
+
+#### Export
+
 - **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording.
 - **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it.
-- **Where takes go**: Choose the recordings folder in Settings, under the Free the Cam menu.
-- **After each take**: Also in Settings: copy every take to a second drive, send it to Footage, run your own command, or do nothing.
+
+#### Settings
+
+Click the gear at the top, or press Cmd comma.
+
+- **Where takes go**: The folder your recordings are saved in. Takes you already have stay where they are.
+- **After each take**: Copy every take to a second drive, send it to Footage, run your own command, or do nothing.
+- **Video codec**: How the video is saved. HEVC is right for nearly everyone. ProRes files are many times larger.
+- **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
+- **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.
 
 ## Where a take goes
 
@@ -314,7 +334,7 @@ Good to know:
 
 ## Known limits
 
-- Retaking a part needs the same picture size as the take. The new part is a file of its own, and is needed.
+- Recording over a part needs the same picture size as the take. The new part is a file of its own, and is needed.
 - The Osmo Pocket 3 offered only 1080p and 720p over USB on 2026-12-06. Free the Cam will use 4K if the camera offers it.
 - Clean loads the whole voice file, so very long takes use a lot of memory.
 - The camera and voice share one mic, so there is one sound track to edit.
