@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.5 (2026-12-07)
+
+- Record over, Insert and Continue recording stay in the editor. The new part grows on the timeline while you record, and goes in when you stop.
+- Record over and Insert ask first. You can turn that off.
+- Record over starts at the playhead and replaces only as much as you record, whatever is selected.
+- Parts you recorded over are drawn at their real length, and the New tags are gone.
+- Cancelling moves what you recorded to the Trash, instead of adding a take to the list.
+
 ## 1.4.3 (2026-12-07)
 
 - Restart and Cancel recording take your script back to the top.

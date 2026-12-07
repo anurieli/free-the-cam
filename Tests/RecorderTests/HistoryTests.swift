@@ -99,8 +99,8 @@ final class HistoryTests: XCTestCase {
             movies.append(m)
         }
         let take = await TakeLibrary.item(movies[0])
-        try await EditorModel.record(.init(take: take, range: .init(start: 1, end: 2)), with: movies[1], marks: [])
-        try await EditorModel.record(.init(take: take, range: .init(start: 0, end: 0), kind: .more), with: movies[2], marks: [])
+        try await EditorModel.record(.init(take: take, start: 1), with: movies[1], marks: [])
+        try await EditorModel.record(.init(take: take, start: 0, kind: .more), with: movies[2], marks: [])
         // A part that was added has its own place on the timeline, and the playhead moves through it.
         do {
             let other = root.appendingPathComponent("Other.ftc/media")
@@ -112,10 +112,8 @@ final class HistoryTests: XCTestCase {
             let movies = ["REC_1", "REC_2", "REC_3"].map { other.appendingPathComponent("\($0).mov") }
             let item = await TakeLibrary.item(movies[0])
             defer { try? fm.removeItem(at: root.appendingPathComponent("Other.ftc")) }
-            try await EditorModel.record(.init(take: item, range: .init(start: 3, end: 3), kind: .insert), with: movies[1], marks: [])
-            try await EditorModel.record(.init(take: item, range: .init(start: 0, end: 0), kind: .more), with: movies[2], marks: [])
-            EditorModel.fresh = ["REC_2.mov", "REC_3.mov"]
-            defer { EditorModel.fresh = [] }
+            try await EditorModel.record(.init(take: item, start: 3, kind: .insert), with: movies[1], marks: [])
+            try await EditorModel.record(.init(take: item, start: 0, kind: .more), with: movies[2], marks: [])
             let e = EditorModel(item)
             defer { e.close() }
             try await Task.sleep(for: .seconds(3))
@@ -125,24 +123,36 @@ final class HistoryTests: XCTestCase {
             XCTAssertEqual(Double(e.partPeaks["REC_2.mov"]?.count ?? 0) / 100, part.length, accuracy: 1)
             let fill = Timeline.Fill(file: "a", parts: [.init(start: 1, end: 2), .init(start: 5, end: 8)])
             XCTAssertEqual([0, 0.5, 1, 3, 9].map(fill.time), [1, 1.5, 5, 7, 8])
-            // Afterwards, the editor is at the start of the new part.
-            let back = EditorModel(item, after: e)
-            back.start(at: 3, selecting: "REC_2.mov")
-            try await Task.sleep(for: .seconds(2))
-            XCTAssertEqual(back.selection, .cut(part.id))
-            XCTAssertEqual(back.axis.view(back.head.time) + back.head.inside, part.view, accuracy: 0.05)
-            back.close()
-            // The new part, in the strip shown while recording.
-            let plain = Timeline.Axis(gone: [], length: 30)
-            func sides(_ kind: AppModel.Over.Kind, _ a: Double, _ b: Double) -> [Double] {
-                let s = OverStrip.sides(.init(take: item, range: .init(start: a, end: b), kind: kind), plain, recorded: 5)
-                return [s.before, s.after]
+            // While a part is recorded, what is after it waits at its end.
+            e.seek(1)
+            e.grow(.insert)
+            var g = try XCTUnwrap(e.growing)
+            XCTAssertEqual(g.start, 1, accuracy: 0.01)
+            XCTAssertEqual(e.rest(after: 2, g), 1, accuracy: 0.01)
+            XCTAssertGreaterThan(g.left(100), g.left(50))
+            e.grow(.from)
+            g = try XCTUnwrap(e.growing)
+            XCTAssertEqual(e.rest(after: 1.5, g), 2.5, accuracy: 0.01)
+            if let out = env["RECORDER_SHOTS"] {
+                let model = AppModel.shared
+                model.clock.time = 4
+                model.clock.bar.pictures = e.pictures.prefix(2).enumerated().map { .init(image: $1.image, t: Double($0) * 2) }
+                model.clock.bar.sound = (0..<80).map { .init(t: Double($0) * 0.05, db: Float(-50 + ($0 * 7) % 45)) }
+                for kind in [AppModel.Over.Kind.from, .insert] {
+                    e.grow(kind)
+                    let host = NSHostingView(rootView: EditTimeline(edit: e, recorder: model).preferredColorScheme(.dark))
+                    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+                    window.appearance = NSAppearance(named: .darkAqua)
+                    window.contentView = host
+                    try await Task.sleep(for: .seconds(1))
+                    let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("growing-\(kind).png"))
+                }
+                model.clock.time = 0
+                model.clock.bar = RecordingBar()
             }
-            XCTAssertEqual(sides(.insert, 10, 10), [10, 20])
-            XCTAssertEqual(sides(.from, 10, 10), [10, 15])
-            XCTAssertEqual(sides(.from, 28, 28), [28, 0])
-            XCTAssertEqual(sides(.part, 10, 20), [10, 10])
-            XCTAssertEqual(sides(.more, 30, 30), [30, 0])
+            e.stopGrowing()
             e.scrub(to: 3 + part.length / 2)
             XCTAssertEqual(e.head.time, 3, accuracy: 0.01)
             XCTAssertEqual(e.head.inside, part.length / 2, accuracy: 0.01)
@@ -151,7 +161,6 @@ final class HistoryTests: XCTestCase {
             e.scrub(to: 3 + part.length + 1)
             XCTAssertEqual(e.head.time, 4, accuracy: 0.01)
             XCTAssertEqual(e.head.inside, 0)
-            XCTAssertEqual(e.freshParts.count, 1)
             XCTAssertEqual(e.blocks.count, 3)
             if let out = env["RECORDER_SHOTS"] {
                 let host = NSHostingView(rootView: EditTimeline(edit: e).preferredColorScheme(.dark))

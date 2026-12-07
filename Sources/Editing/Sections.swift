@@ -27,8 +27,7 @@ package extension Timeline {
             let from = axis.view(r.start) + axis.added(at: r.start)
             return .init(section: s, view: from, length: max(0, axis.view(r.end) - from))
         }
-        let over = cuts.filter { $0.on && $0.gone != true && $0.fill != nil && !$0.isInsert }.map { span(.part($0.id), .init(start: max(0, $0.start), end: min(length, $0.end))) }
-        let all = clips(in: length, axis).map { span(.clip($0), $0) } + over + axis.inserts.map { Block(section: .part($0.id), view: $0.view, length: $0.length) }
+        let all = clips(in: length, axis).map { span(.clip($0), $0) } + axis.inserts.map { Block(section: .part($0.id), view: $0.view, length: $0.length) }
         return all.filter { $0.length > 0 }.sorted { $0.view < $1.view }
     }
 
@@ -113,10 +112,11 @@ package extension Timeline {
     // MARK: Inside something that was put in
 
     @discardableResult mutating func splitPart(_ id: UUID, at seconds: Double) -> UUID? {
-        guard let i = cuts.firstIndex(where: { $0.id == id }), cuts[i].isInsert, let fill = cuts[i].fill,
+        guard let i = cuts.firstIndex(where: { $0.id == id }), let fill = cuts[i].fill,
               seconds >= Self.shortest, fill.length - seconds >= Self.shortest else { return nil }
         var second = cuts[i]
         second.id = UUID()
+        second.start = second.end
         (cuts[i].fill, second.fill) = fill.split(at: seconds)
         cuts.insert(second, at: i + 1)
         return second.id
@@ -138,11 +138,7 @@ package extension Timeline {
         switch s {
         case let .part(id):
             guard let i = cuts.firstIndex(where: { $0.id == id }), let fill = cuts[i].fill else { return }
-            if cuts[i].isInsert {
-                cuts[i].fill = fill.trimmed(start: start, by: seconds, least: least, room: room)
-            } else {
-                moveEdge(of: id, start: start, to: (start ? cuts[i].start : cuts[i].end) + seconds, in: length)
-            }
+            cuts[i].fill = fill.trimmed(start: start, by: seconds, least: least, room: room)
         case let .clip(r):
             guard r.length > least else { return }
             let edge = start ? r.start : r.end

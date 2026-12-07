@@ -96,8 +96,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var muted = false
     @Published private(set) var cutting = false
     @Published private(set) var flash: String?
-    /// Waiting for an answer: here, or at the end?
-    @Published var atEnd: Over?
+    /// Waiting for a yes to record into the take.
+    @Published var asking: Over?
+    @Published var askFirst = UserDefaults.standard.object(forKey: "askFirst") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(askFirst, forKey: "askFirst") }
+    }
     /// The take open in the editor.
     @Published var edit: EditorModel?
     @Published private(set) var export: ExportJob?
@@ -134,14 +137,12 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
 
-    /// The next recording goes over this part of an earlier take.
+    /// The next recording goes into an earlier take.
     struct Over: Equatable {
         enum Kind {
-            /// In place of the range.
-            case part
-            /// In place of as much as was recorded, from the start of the range.
+            /// In place of as much as was recorded.
             case from
-            /// Added at the start of the range.
+            /// Added, with nothing removed.
             case insert
             /// Added at the end.
             case more
@@ -149,7 +150,7 @@ final class AppModel: ObservableObject {
             /// What undo calls it.
             var name: String {
                 switch self {
-                case .part, .from: return "Record Over"
+                case .from: return "Record Over"
                 case .insert: return "Insert"
                 case .more: return "Continue Recording"
                 }
@@ -157,12 +158,22 @@ final class AppModel: ObservableObject {
         }
 
         let take: TakeItem
-        let range: Timeline.Range
-        var kind = Kind.part
-        /// The cut it replaces. For an insert, the part it goes into.
+        /// Where it starts, in the recording.
+        let start: Double
+        var kind = Kind.from
+        /// For an insert, the part it goes into.
         var cut: UUID?
         /// How far into that part.
         var inside = 0.0
+        /// Where it starts, in the cut video and on the timeline.
+        var place: Double?
+        var shown = 0.0
+
+        var question: String { kind == .insert ? "Do you want to insert a new part here?" : "Do you want to record over this point in the video?" }
+        var details: String {
+            kind == .insert ? "It goes in at \(clockText(shown)). Nothing is removed."
+                : "It starts at \(clockText(shown)) and replaces the video for as long as you record. Undo brings the old part back."
+        }
     }
     @Published private(set) var over: Over? {
         didSet {
@@ -171,6 +182,7 @@ final class AppModel: ObservableObject {
                 countdown = nil
                 count = nil
                 dropOver = false
+                edit?.stopGrowing()
             }
         }
     }
@@ -180,7 +192,7 @@ final class AppModel: ObservableObject {
     /// Esc during a recording into a take.
     private var dropOver = false
     /// A new recording is being put into its take.
-    private var placing = false
+    @Published private(set) var placing = false
     /// The one camera picture. Only its parent view changes, so the camera is never disturbed.
     lazy var preview = PreviewNSView(model: self)
 
@@ -414,10 +426,6 @@ final class AppModel: ObservableObject {
         guard let active, isTaking else { return }
         let t = engine.currentTime
         clock.time = t
-        if let over, let edit {
-            let end = over.kind == .part ? over.range.end : over.kind == .from ? edit.length : over.range.start
-            edit.head.time = min(over.range.start + t, end)
-        }
         clock.take = active.session.take(at: t)
         updateBar()
         showSelection()
@@ -467,7 +475,8 @@ final class AppModel: ObservableObject {
         throwAway = false
         recordAfter = false
         takeProblems[id] = result.problem
-        library.live = nil
+        // What goes into a take never shows in the list.
+        if over == nil || thrown || result.durationSeconds <= 0 { library.live = nil }
         library.reload()
         if let why = result.problem, !thrown {
             problem = "The take ended early: \(why)"
@@ -476,7 +485,7 @@ final class AppModel: ObservableObject {
         let fm = FileManager.default
         if thrown {
             throwOut([result.files.movie], again ? "Started over. The last try is in the Trash." : "Recording cancelled. It's in the Trash.")
-            prompter.rewind()
+            if over == nil { prompter.rewind() }
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             let wav = result.files.wav
             let sound = fm.fileExists(atPath: wav.path) ? wav : nil
@@ -486,9 +495,7 @@ final class AppModel: ObservableObject {
                 movie: result.files.movie, wav: sound, take: json, project: TakeLibrary.project(of: saved),
                 folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
                 extras: ([TakeStore.url(for: saved) ?? SceneFile.url(for: saved)] + SceneFile.screenURLs(for: result.files.movie)).filter { fm.fileExists(atPath: $0.path) })
-            if dropped {
-                handoffChanged(id, .local)
-            } else if let words {
+            if let words {
                 takeAfter[id] = afterTake
                 handoff.enqueue(.init(id: id, movie: result.files.movie, wav: sound, take: json, words: words))
             } else if afterTake == .nothing {
@@ -500,37 +507,29 @@ final class AppModel: ObservableObject {
             handoffChanged(id, .failed("No video was recorded."))
         }
         if dropped {
-            let start = over?.range.start ?? 0
             over = nil
-            edit?.seek(start)
-            show("Cancelled. The recording is in Takes.")
         } else if let over, result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
-            let movie = result.files.movie, marks = take.marks
+            let movie = result.files.movie, marks = take.marks, length = result.durationSeconds
             placing = true
             Task {
-                defer { placing = false }
+                defer {
+                    placing = false
+                    library.live = nil
+                    library.reload()
+                }
                 do {
                     try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks) }.value
-                    guard self.over == over else { return library.reload() }
-                    self.over = nil
-                    EditorModel.fresh.insert(movie.lastPathComponent)
-                    library.reload()
-                    if state == .idle, let old = edit, old.take.id == over.take.id {
-                        let new = EditorModel(over.take, after: old)
-                        new.start(at: over.range.start, selecting: movie.lastPathComponent)
-                        old.close()
-                        use(new)
-                    }
+                    guard self.over == over else { return }
+                    if let edit, edit.take.id == over.take.id { await edit.landed(movie.lastPathComponent, after: length) { if self.over == over { self.over = nil } } }
+                    if self.over == over { self.over = nil }
                 } catch {
                     self.over = nil
-                    edit?.seek(over.range.start)
                     problem = "Could not record over the take: \(error.localizedDescription) Your new recording is in the Takes list."
                 }
             }
         }
         else if over != nil {
             over = nil
-            edit?.seek(edit?.head.time ?? 0)
         }
         else if editAfter, !thrown, !again, result.durationSeconds > 0 {
             let movie = result.files.movie, end = result.durationSeconds
@@ -648,75 +647,74 @@ final class AppModel: ObservableObject {
 
     func recordOver() {
         guard let edit, edit.media != nil else { return }
-        if let range = edit.overRange {
-            recordInto(Over(take: edit.take, range: range, cut: edit.selectedCut))
-        } else {
-            let t = edit.head.time
-            ask(Over(take: edit.take, range: .init(start: t, end: t), kind: .from))
-        }
+        ask(Over(take: edit.take, start: edit.head.time, place: edit.here, shown: edit.shownHere))
     }
 
     func recordMore() {
         guard let edit, edit.media != nil else { return }
-        recordInto(Over(take: edit.take, range: .init(start: edit.length, end: edit.length), kind: .more))
+        recordInto(Over(take: edit.take, start: edit.length, kind: .more))
     }
 
     func insertHere() {
         guard let edit, edit.media != nil else { return }
-        let t = edit.head.time, spot = edit.insertSpot
-        ask(Over(take: edit.take, range: .init(start: t, end: t), kind: .insert, cut: spot?.id, inside: spot?.seconds ?? 0))
+        let spot = edit.insertSpot
+        ask(Over(take: edit.take, start: edit.head.time, kind: .insert, cut: spot?.id, inside: spot?.seconds ?? 0, place: edit.here, shown: edit.shownHere))
     }
 
     /// Near the end, adding to the end may be what was meant.
+    func isAtEnd(_ new: Over) -> Bool { (new.place ?? 0) > (edit?.editedLength ?? 0) - 0.5 }
+
     private func ask(_ new: Over) {
-        guard let edit else { return }
-        if new.range.start > edit.length - 0.5, new.kind == .from || new.cut == nil { atEnd = new } else { recordInto(new) }
+        guard over == nil, state == .idle, active == nil, !placing else { return }
+        edit?.pause()
+        if askFirst || isAtEnd(new) { asking = new } else { recordInto(new) }
     }
 
     /// The recorder is on screen, also when it records into the take that is open.
     var recording: Bool { edit == nil || over != nil }
     /// How much of the take there is already, when recording more of it.
-    var before: Double { over?.kind == .more ? over?.range.start ?? 0 : 0 }
+    var before: Double { over?.kind == .more ? over?.start ?? 0 : 0 }
 
     func recordInto(_ new: Over) {
-        atEnd = nil
+        asking = nil
         guard over == nil, state == .idle, active == nil, let edit else { return }
-        let take = new.take, range = new.range
+        let take = new.take, place = new.kind == .more ? edit.editedLength : edit.here
         over = new
         guard fitsOver() else { over = nil; return }
         edit.pause()
         // The script goes to where that part was read, if it is still the same script.
         if let old = Take.load(for: take.movie), let lines = old.script?.lines,
-           let said = old.lineTimes.last(where: { $0.at <= range.start + 0.1 })?.line, lines.indices.contains(said), old.script?.path == prompter.script?.url?.path,
+           let said = old.lineTimes.last(where: { $0.at <= new.start + 0.1 })?.line, lines.indices.contains(said), old.script?.path == prompter.script?.url?.path,
            let line = prompter.script?.lines.indices.filter({ prompter.script?.lines[$0] == lines[said] }).min(by: { abs($0 - said) < abs($1 - said) }) {
             prompter.jump(to: line, how: .key)
         }
-        edit.seek(range.start)
+        edit.grow(new.kind)
         // Plays the last 2 seconds, so the new part can match how it sounded.
         countdown = Task { [weak self] in
             for n in [3, 2, 1] {
                 self?.count = n
-                if n == 2 { edit.lead(to: range.start, seconds: 2) }
+                if n == 2 { edit.lead(to: place, seconds: 2) }
                 try? await Task.sleep(for: .seconds(1))
                 if Task.isCancelled { return }
             }
             guard let self else { return }
             edit.pause()
-            edit.head.time = range.start
+            edit.go(to: place)
             self.record()
             if self.active == nil { self.over = nil }  // it could not start
         }
     }
 
-    /// Back to the take as it was. What was recorded so far is kept as its own take.
+    /// Back to the take as it was. What was recorded so far goes to the Trash.
     func cancelOver() {
         guard let over, !placing else { return }
         if isTaking {
             dropOver = true
+            throwAway = true
             stop()
         } else if state == .idle, active == nil {
             edit?.pause()
-            edit?.seek(over.range.start)
+            if let place = over.place { edit?.go(to: place) }
             self.over = nil
         }
     }
@@ -968,7 +966,7 @@ final class AppModel: ObservableObject {
         let rule = markSettings.scrap, words = clock.bar.said
         var bar = clock.bar
         bar.sentences = session.sentences(from: from, to: now, rule: rule, words: words)
-        bar.sound = words.isEmpty ? session.sound(since: from).map { .init(t: $0.t, db: $0.db) } : []
+        bar.sound = words.isEmpty || over != nil ? session.sound(since: from).map { .init(t: $0.t, db: $0.db) } : []
         let span = session.scrapSpan(at: now, rule: rule, words: words)
         bar.next = span.end - span.start > 0.2 ? span.start...(span.again.flatMap { session.span(of: .mark($0), now: now)?.lowerBound } ?? span.end) : nil
         bar.done = span.again.flatMap { session.span(of: .mark($0), now: now) }

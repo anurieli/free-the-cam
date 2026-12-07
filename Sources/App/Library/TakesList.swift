@@ -38,7 +38,7 @@ struct TakesList: View {
             if !model.pickedTakes.isEmpty { pickedBar }
             ScrollView {
                 VStack(spacing: 8) {
-                    if model.state != .idle { live }
+                    if model.state != .idle, model.over == nil { live }
                     ForEach(library.shown) { row($0) }
                     if library.shown.isEmpty, model.state == .idle {
                         Text("No takes in \(library.current ?? TakeLibrary.inbox) yet. Press R to record one. It shows up here, and you can click it to edit.")

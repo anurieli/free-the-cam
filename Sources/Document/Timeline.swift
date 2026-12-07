@@ -142,18 +142,14 @@ package struct Timeline: Codable, Equatable {
         return fill.length >= Self.shortest ? fill : nil
     }
 
-    /// With `hide`, cuts take no room either. What was recorded over always does.
+    /// With `hide`, cuts take no room either. What was recorded over takes none: the new part is there in its place, as long as it is.
     package func axis(in length: Double, files: Set<String> = [], hide: Bool = false) -> Axis {
-        var none = gone(in: length)
-        if hide {
-            let filled = cuts.filter { $0.on && $0.fill != nil && $0.gone != true }.map { Range(start: $0.start, end: $0.end) }
-            let plain = cuts.filter { $0.on && $0.fill == nil }.map { Range(start: $0.start, end: $0.end) }
-            none = Self.merged(none + Self.subtract(Self.merged(filled, in: length), from: Self.merged(plain, in: length)), in: length)
-        }
-        return .init(gone: none, length: length, inserts: cuts.compactMap { c in
-            guard c.isInsert, c.gone != true, let fill = fill(c, in: length, files: files) else { return nil }
-            return (c.id, min(max(c.start, 0), length), fill.length)
-        })
+        let filled = cuts.compactMap { c in c.gone == true ? nil : fill(c, in: length, files: files).map { (cut: c, length: $0.length) } }
+        var none = gone(in: length) + filled.map { .init(start: $0.cut.start, end: $0.cut.end) }
+        if hide { none += cuts.filter { $0.on && $0.fill == nil }.map { .init(start: $0.start, end: $0.end) } }
+        // What was added at a point plays before what was recorded over from there.
+        let order = filled.filter(\.cut.isInsert) + filled.filter { !$0.cut.isInsert }
+        return .init(gone: Self.merged(none, in: length), length: length, inserts: order.map { ($0.cut.id, min(max($0.cut.start, 0), length), $0.length) })
     }
 
     /// The recording's time, with what was deleted taken out.

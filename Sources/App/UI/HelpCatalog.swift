@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.5", text: "Record over and Insert stay in the editor. They ask first, then you watch the new part grow on the timeline. Stop, and it's in."),
             .init(name: "Version 1.4", text: "Your words show on the recording bar as you talk, and Scrap shows which ones it will cut before you press it. Press it again to go back another sentence."),
             .init(name: "Version 1.3", text: "Drag parts of your take into another order, or duplicate them. Drag a part's edges to make it shorter. Hide your cuts with H, and zoom with the slider beside the timeline."),
             .init(name: "Version 1.2", text: "Everything fits in the window, whatever its size. Click a take's name to rename it. The panel at the right is now Items: pick a type and change one or many at once."),
@@ -126,12 +127,12 @@ enum HelpCatalog {
         ]),
         .init(title: "Add to a take", group: "Editing", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
             .init(name: "Record over", keys: ["N"],
-                  text: "Replaces the take from where you are, until you stop. The original is kept, so you can undo. You hear the last 2 seconds, then the camera comes on. "
-                      + "Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it."),
-            .init(name: "Insert", keys: ["A"], text: "Splits the take where you are and adds a new part there. Nothing is removed."),
+                  text: "Replaces the take from where you are, for as long as you record. It asks first. You stay in the editor, hear the last 2 seconds, and see the new part grow on the timeline. "
+                      + "Press Cmd . when done, or Esc to cancel. The original is kept, so you can undo."),
+            .init(name: "Insert", keys: ["A"], text: "Splits the take where you are and adds a new part there, right on the timeline. It asks first, and nothing is removed."),
             .init(name: "Delete a part", keys: ["Delete"], text: "Click a part and press Delete. It's gone from the video. For a part you recorded over, click it: the Items panel can go back to the original, or delete the original and keep the new one."),
             .init(name: "Clean up unused parts", text: "Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back."),
-            .init(name: "Continue recording", keys: ["E"], text: "Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline. New parts are tagged until you quit."),
+            .init(name: "Continue recording", keys: ["E"], text: "Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline."),
         ]),
         .init(title: "Items", group: "Editing", note: "Everything you did to a take is listed at the right: cuts, blurs, stars and more. Click something on the timeline and it's selected here too.", entries: [
             .init(name: "Pick a type", text: "Click Cuts, Fillers, Blurs or another one at the top. You see one type at a time, with its own buttons and settings."),

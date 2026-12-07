@@ -41,12 +41,13 @@ struct MainView: View {
         }
         .background(Color.windowBack)
         .overlay { if model.showHelp { HowToOverlay(model: model) } }
-        .confirmationDialog("You're at the end of the take", isPresented: Binding(get: { model.atEnd != nil }, set: { if !$0 { model.atEnd = nil } }),
-                            presenting: model.atEnd) { over in
-            Button("Add to the End") { model.recordMore() }
-            Button(over.kind == .insert ? "Insert Here" : "Record Over From Here") { model.recordInto(over) }
+        .confirmationDialog(model.asking?.question ?? "", isPresented: Binding(get: { model.asking != nil }, set: { if !$0 { model.asking = nil } }),
+                            presenting: model.asking) { over in
+            Button(over.kind.name) { model.recordInto(over) }
+            if model.isAtEnd(over) { Button("Add to the End") { model.recordMore() } }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in Text("Add to the end instead?") }
+        } message: { Text($0.details) }
+        .dialogSuppressionToggle("Don't ask again", isSuppressed: Binding(get: { !model.askFirst }, set: { model.askFirst = !$0 }))
         .background {
             // Its own view: two dialogs on one don't always both show.
             Color.clear.confirmationDialog(model.trashing?.question ?? "", isPresented: Binding(get: { model.trashing != nil }, set: { if !$0 { model.trashing = nil } }),
@@ -60,7 +61,7 @@ struct MainView: View {
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
     private var recorder: some View {
         VStack(spacing: 1) {
-            SceneBar(model: model, scene: model.scene)
+            if model.over == nil { SceneBar(model: model, scene: model.scene) }
             stage
         }
         .allowsHitTesting(model.recording)
@@ -69,10 +70,26 @@ struct MainView: View {
     private var stage: some View {
         HStack(spacing: 1) {
             VStack(spacing: 1) {
+                // Recording into a take looks like the editor, with the camera where the video was.
+                if model.over != nil, let edit = model.edit { EditorHeader(model: model, edit: edit).disabled(true) }
                 PreviewArea(model: model, prompter: prompter)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
-                if let over = model.over, let edit = model.edit { OverStrip(model: model, edit: edit, clock: model.clock, over: over) }
+                if model.over != nil, let edit = model.edit { EditTimeline(edit: edit, recorder: model).allowsHitTesting(false) } else { panels }
+            }
+            if prompter.layout == .side, model.over == nil || prompter.script != nil {
+                VStack(spacing: 0) {
+                    PrompterHeader(model: model).background(Color.panel)
+                    PrompterView(model: prompter, overlay: false)
+                }
+                .frame(width: model.over == nil ? max(230, 420 * fit) : EditorView.side(fit))
+            } else if model.over != nil, let edit = model.edit {
+                ItemsPanel(model: model, edit: edit).frame(width: EditorView.side(fit)).disabled(true)
+            }
+        }
+    }
+
+    @ViewBuilder private var panels: some View {
                 TimelineStrip(model: model, clock: model.clock)
                 let small = fit < 0.8, panels = small ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 1))
                 panels {
@@ -80,15 +97,6 @@ struct MainView: View {
                     AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted).apart()
                 }
                 .frame(height: small ? 130 : 92)
-            }
-            if prompter.layout == .side {
-                VStack(spacing: 0) {
-                    PrompterHeader(model: model).background(Color.panel)
-                    PrompterView(model: prompter, overlay: false)
-                }
-                .frame(width: max(230, 420 * fit))
-            }
-        }
     }
 }
 
@@ -272,7 +280,9 @@ struct ControlBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.isTaking, model.over == nil {
+            if model.over != nil {
+                small("Cancel", "Esc", "xmark", help: "Record over") { model.cancelOver() }.disabled(model.placing)
+            } else if model.isTaking {
                 HStack(spacing: 8) {
                     small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
                     small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
@@ -308,9 +318,9 @@ struct ControlBar: View {
         if model.isTaking {
             ControlButton("Stop", "Cmd .", "stop.fill", help: "Stop", tint: .red, filled: true) { model.stop() }
         } else {
-            ControlButton(model.state == .finishing ? "Saving" : "Record", "R", "record.circle", help: "Record",
+            ControlButton(model.state == .finishing || model.placing ? "Saving" : "Record", "R", "record.circle", help: "Record",
                           tint: .red, filled: true) { model.record() }
-            .disabled(!model.prepared)
+            .disabled(!model.prepared || model.placing)
         }
         ControlButton(paused ? "Resume" : "Pause", "Space", paused ? "play.fill" : "pause.fill", help: "Pause, Resume",
                       tint: .yellow, filled: paused) { model.togglePause() }

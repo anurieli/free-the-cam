@@ -221,8 +221,14 @@ final class ScriptFileTests: XCTestCase {
             edit.renamed("A take with quite a long name for a small window")
             model.edit = edit
             for size in [Fit.smallest, NSSize(width: 900, height: 600), NSSize(width: 1180, height: 920), NSSize(width: 1280, height: 800), NSSize(width: 1512, height: 982), NSSize(width: 2560, height: 1440)] {
-                for editing in [true, false] {
-                    model.edit = editing ? edit : nil
+                for editing in ["edit", "over", "record"] {
+                    model.edit = editing == "record" ? nil : edit
+                    if editing == "over" {  // only the countdown: the camera never starts
+                        (model.clock.width, model.clock.height) = (edit.take.width, edit.take.height)
+                        model.recordInto(.init(take: edit.take, start: edit.head.time, place: edit.here))
+                        XCTAssertNotNil(model.over)
+                        XCTAssertNotNil(edit.growing)
+                    }
                     let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
                     let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
                     XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size) \(editing)")
@@ -235,7 +241,9 @@ final class ScriptFileTests: XCTestCase {
                     try await Task.sleep(for: .seconds(0.7))
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: rep)
-                    try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("fit-\(Int(size.width))-\(editing ? "edit" : "record").png"))
+                    try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("fit-\(Int(size.width))-\(editing).png"))
+                    model.cancelOver()
+                    XCTAssertNil(edit.growing)
                 }
             }
             model.edit = nil

@@ -222,7 +222,7 @@ final class BlurTests: XCTestCase {
         let cuts = edit.items(.cuts).map(\.id)
         XCTAssertEqual(cuts.count, 2)
         edit.pick(cuts[0])
-        XCTAssertNotNil(edit.selectedCut)
+        XCTAssertEqual(edit.selectedSection, nil)
         edit.pick(cuts[1], through: true)
         XCTAssertEqual(edit.picked, Set(cuts))
         edit.setPicked(on: false)

@@ -7,12 +7,13 @@ Three ways to record more. It must be obvious whether something gets replaced.
 - **Continue recording** (`E`, or the + at the far right) always adds to the end. It never asks.
 - **Insert** (`A`) splits the take where you are and adds a part there. It never replaces anything.
 - **Record over** (`N`) replaces. The original is kept, and undo brings it back.
-- Near the very end, Insert and Record over ask whether you meant to add to the end.
-- All three switch fully to the recorder, with the same buttons and keys as a new take.
-- A banner says what is happening: "Inserting at 00:40, nothing removed".
-- While recording, the take is shown split, with the new part growing inside it.
-- Afterwards the editor opens at the start of the new part, with it selected.
-- Every part is a block with its own picture and sound. New ones are tagged until you quit.
+- Record over always starts at the playhead. It replaces only as much as you record, and the rest stays.
+- Insert and Record over ask first. "Don't ask again" turns that off, and Settings turns it back on. Near the very end, they also offer to add to the end.
+- You stay in the editor. The camera shows where the video was, and the bottom bar becomes the recording controls.
+- While recording, the new part grows in red on the take's own timeline. Once it reaches the middle, the timeline slides left.
+- Stopping puts the part in right there. No take is added to the list, and the editor is not reopened.
+- `Esc` cancels. The take stays as it was, what was recorded goes to the Trash, and Put it back undoes that.
+- A recorded part is as wide as it is long, however much it replaced. It looks like any other part.
 
 ## Decisions
 
@@ -23,7 +24,9 @@ Three ways to record more. It must be obvious whether something gets replaced.
 | 2026-12-07 | Retake did not say whether it replaces anything. | It is called Record over. |
 | 2026-12-07 | A new part was a thin blue line. | Full blocks, tagged New. |
 | 2026-12-07 | You could not see where the recording was going. | The strip with the growing red block. |
+| 2026-12-07 | Record over opened another screen, added a take to the list, then merged it. The part was tagged New, and drawn as wide as what it replaced. | It all happens on the editor's timeline, after one question. This reverses the 2026-12-06 decision. The tags are gone. |
+| 2026-12-07 | A long part that happened to be selected was replaced whole. | Record over starts at the playhead and replaces only what you record. |
 
 ## Code
 
-`AppModel.over` says where the recording goes. `EditorModel.record` saves it. `OverBadge` and `OverStrip` show it.
+`AppModel.over` says where the recording goes. `EditorModel.record` saves it. `AppModel.asking` is the question. `EditorModel.growing` and `EditTimeline` show the part while it is recorded, and `EditorModel.landed` puts it in.

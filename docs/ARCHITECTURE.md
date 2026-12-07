@@ -88,9 +88,9 @@ A screen can come and go during a take. A video file has one size, so when the s
 *Instead of:* drawing the finished picture while recording. It is simpler, but a layout picked by mistake would be permanent.
 
 ### 8. One recorder
-Continue, Insert and Record over use the same screen, keys and code as a new take. `AppModel.over` says where the recording goes when it's done. If it is cancelled, the take is as it was, and what was recorded is kept as its own take.
+Continue, Insert and Record over use the same keys and code as a new take, with the editor's timeline left on screen. `AppModel.over` says where the recording goes when it's done. If it is cancelled, the take is as it was, and what was recorded goes to the Trash.
 
-*Instead of:* recording inside the editor, which is what came before. Two ways to record meant that each one was missing things.
+*Instead of:* a second recorder for the editor, which is what came before. Two ways to record meant that each one was missing things.
 
 ### 9. One selection, seen from three places
 `EditorModel.selection` is the one thing that is selected on the timeline and the picture. `picked` is what is selected in the Items panel, which can be several. Setting one sets the other, so they never disagree. The panel itself holds nothing: `items(_:)` lists one kind from the `Timeline`, so undo and redo need no extra code.

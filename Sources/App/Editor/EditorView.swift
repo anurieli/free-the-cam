@@ -9,13 +9,11 @@ struct EditorView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var edit: EditorModel
     @Environment(\.fit) private var fit
-    /// The new name, while it is typed.
-    @State private var naming: String?
 
     var body: some View {
         HStack(spacing: 1) {
             VStack(spacing: 1) {
-                header
+                EditorHeader(model: model, edit: edit)
                 ZStack {
                     PlayerView(player: edit.player)
                     if let flash = model.flash {
@@ -30,13 +28,24 @@ struct EditorView: View {
                 .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
                 EditTimeline(edit: edit) { model.recordMore() }
             }
-            ItemsPanel(model: model, edit: edit).frame(width: max(220, 300 * fit))
+            ItemsPanel(model: model, edit: edit).frame(width: Self.side(fit))
         }
         .background(Color.windowBack)
     }
 
+    /// How wide the right side is.
+    static func side(_ fit: Double) -> Double { max(220, 300 * fit) }
+}
+
+struct EditorHeader: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var edit: EditorModel
+    @Environment(\.fit) private var fit
+    /// The new name, while it is typed.
+    @State private var naming: String?
+
     /// On one line if there is room.
-    private var header: some View {
+    var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) { title; HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength); Spacer(minLength: 8); tools }.fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
@@ -162,11 +171,14 @@ private struct PlayerView: NSViewRepresentable {
 /// Picture and voice on separate rows, in recording time. Cuts are shaded in place.
 struct EditTimeline: View {
     @ObservedObject var edit: EditorModel
+    /// Records into the take, with the new part on the timeline.
+    var recorder: AppModel?
     var more: () -> Void = {}
     @ObservedObject private var grip: Grip
 
-    init(edit: EditorModel, more: @escaping () -> Void = {}) {
+    init(edit: EditorModel, recorder: AppModel? = nil, more: @escaping () -> Void = {}) {
         self.edit = edit
+        self.recorder = recorder
         self.more = more
         grip = edit.grip
     }
@@ -225,9 +237,16 @@ struct EditTimeline: View {
             GeometryReader { geo in
                 let width = max(Double(geo.size.width), 1)
                 ZStack(alignment: .topLeading) {
-                    Canvas { context, _ in draw(&context, width) }
-                    HeadLine(head: edit.head, axis: edit.axis, left: edit.left, perPoint: perPoint(width))
-                        .allowsHitTesting(false)
+                    if let recorder, let g = edit.growing {
+                        GrowingPart(model: recorder, clock: recorder.clock) { c, seconds in drawGrowing(&c, width, g, seconds, recorder.clock) }
+                    } else {
+                        Canvas { context, _ in
+                            drawRuler(context, width, edit.left, perPoint(width))
+                            draw(&context, width, edit.left, perPoint(width))
+                        }
+                        HeadLine(head: edit.head, axis: edit.axis, left: edit.left, perPoint: perPoint(width))
+                            .allowsHitTesting(false)
+                    }
                 }
                 .contentShape(Rectangle())
                 .gesture(gesture(width))
@@ -347,12 +366,9 @@ struct EditTimeline: View {
         guard p.y >= Self.ruler, p.y < blurTop else { return nil }
         let v = edit.left + p.x * per, axis = edit.axis
         if let b = edit.section(at: v) {
-            var isOver = false
-            if case let .part(id) = b.section { isOver = edit.timeline.cuts.contains { $0.id == id && !$0.isInsert } }
             let slack = min(6 * per, b.length / 4)
-            if !isOver, v - b.view <= slack { return .trim(b.section, true) }
-            if !isOver, b.end - v <= slack { return .trim(b.section, false) }
-            if isOver, let e = edit.edge(near: axis.time(v), tolerance: 6 * per) { return .edge(e.id, e.start) }
+            if v - b.view <= slack { return .trim(b.section, true) }
+            if b.end - v <= slack { return .trim(b.section, false) }
             // The playhead can be dragged here too.
             return abs(v - axis.view(edit.head.time) - edit.head.inside) <= 4 * per ? .head : .section(b.section)
         }
@@ -489,10 +505,73 @@ struct EditTimeline: View {
         }
     }
 
-    private func draw(_ c: inout GraphicsContext, _ width: Double) {
+    /// The part being recorded, between what is before and after it.
+    private func drawGrowing(_ c: inout GraphicsContext, _ width: Double, _ g: EditorModel.Growing, _ seconds: Double, _ clock: ClockModel) {
+        let per = g.shown / width, left = g.left(seconds), from = (g.start - left) / per, to = from + seconds / per
+        drawRuler(c, width, left, per)
+        if from > 0 {
+            var before = c
+            before.clip(to: Path(CGRect(x: 0, y: 0, width: from, height: height)))
+            draw(&before, width, left, per)
+        }
+        if to < width {
+            var after = c
+            after.clip(to: Path(CGRect(x: to, y: 0, width: width - to, height: height)))
+            draw(&after, width, edit.rest(after: seconds, g) - g.start - seconds + left, per)
+        }
+        let voiceTop = Self.ruler + tall + Self.gap
+        let rows = [Self.ruler, voiceTop].map { CGRect(x: from + 1, y: $0, width: max(2, to - from - 2), height: tall) }
+        let shapes = rows.map { Path(roundedRect: $0, cornerRadius: min(6, $0.width / 2)) }
+        for p in shapes { c.fill(p, with: .color(.red.opacity(0.45))) }
+        if seconds > 0 {
+            var pictures = c, voice = c
+            pictures.clip(to: shapes[0])
+            voice.clip(to: shapes[1])
+            let shots = clock.bar.pictures
+            if let first = shots.first?.image {
+                let w = max(8, tall * Double(first.width) / Double(max(first.height, 1)))
+                var at = from + max(0, (-from / w).rounded(.down)) * w
+                while at < min(to, width) {
+                    let time = (at + w / 2 - from) * per
+                    if let near = shots.min(by: { abs($0.t - time) < abs($1.t - time) }) { pictures.draw(Image(decorative: near.image, scale: 1), in: CGRect(x: at, y: Self.ruler, width: w, height: tall)) }
+                    at += w
+                }
+            }
+            var wave = Path()
+            for level in clock.bar.sound where level.t <= seconds {
+                let h = max(1, Double(min(1, max(0, (level.db + 60) / 55))) * (tall - 6))
+                wave.addRect(CGRect(x: from + level.t / per, y: voiceTop + (tall - h) / 2, width: max(1, 0.05 / per - 0.5), height: h))
+            }
+            voice.fill(wave, with: .color(.green.opacity(0.9)))
+            for case let .cut(a, b, _, _) in clock.take?.marks ?? [] {
+                let cut = Path(CGRect(x: from + a / per, y: 0, width: max(1, (min(b, seconds) - a) / per), height: height))
+                pictures.fill(cut, with: .color(.black.opacity(0.6)))
+                voice.fill(cut, with: .color(.black.opacity(0.6)))
+            }
+        }
+        for p in shapes { c.stroke(p, with: .color(.red), lineWidth: 2) }
+        c.fill(Path(CGRect(x: to - 1, y: 0, width: 2, height: height)), with: .color(.white))
+    }
+
+    private func drawRuler(_ c: GraphicsContext, _ width: Double, _ shownLeft: Double, _ per: Double) {
+        guard edit.length > 0 else { return }
+        let shownRight = shownLeft + width * per
+        let step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].first { $0 / per >= 70 } ?? 3600
+        var mark = (shownLeft / step).rounded(.down) * step
+        while mark <= shownRight {
+            let at = (mark - shownLeft) / per
+            if mark < 0 { mark += step; continue }
+            c.draw(Text(clockText(mark) + (step < 1 && mark != mark.rounded() ? ".5" : "")).font(.system(size: 11)).foregroundColor(.secondary),
+                   at: CGPoint(x: at + 3, y: 8), anchor: .leading)
+            c.fill(Path(CGRect(x: at, y: 2, width: 1, height: 14)), with: .color(.white.opacity(0.25)))
+            mark += step
+        }
+    }
+
+    private func draw(_ c: inout GraphicsContext, _ width: Double, _ shownLeft: Double, _ per: Double) {
         let length = edit.length
         guard length > 0 else { return }
-        let per = perPoint(width), axis = edit.axis, shownLeft = edit.left, shownRight = shownLeft + width * per
+        let axis = edit.axis, shownRight = shownLeft + width * per
         let left = axis.time(shownLeft), right = axis.time(shownRight)
         let t = edit.timeline
         func x(_ time: Double) -> Double { (axis.view(time) - shownLeft) / per }
@@ -508,18 +587,6 @@ struct EditTimeline: View {
             }
         }
         let top = Self.ruler, voiceTop = Self.ruler + tall + Self.gap, both = tall * 2 + Self.gap
-
-        // Ruler
-        let step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].first { $0 / per >= 70 } ?? 3600
-        var mark = (shownLeft / step).rounded(.down) * step
-        while mark <= shownRight {
-            let at = (mark - shownLeft) / per
-            if mark < 0 { mark += step; continue }
-            c.draw(Text(clockText(mark) + (step < 1 && mark != mark.rounded() ? ".5" : "")).font(.system(size: 11)).foregroundColor(.secondary),
-                   at: CGPoint(x: at + 3, y: 8), anchor: .leading)
-            c.fill(Path(CGRect(x: at, y: 2, width: 1, height: 14)), with: .color(.white.opacity(0.25)))
-            mark += step
-        }
 
         // Every part is a block of its own, with a gap between.
         var blocks: [CGRect] = [], starts: [Double] = []
@@ -590,25 +657,15 @@ struct EditTimeline: View {
         // Clips, cuts, splits
         c.stroke(shape(top), with: .color(.white.opacity(0.35)), lineWidth: 1)
         c.stroke(shape(voiceTop), with: .color(.white.opacity(0.35)), lineWidth: 1)
-        func tag(_ text: String, _ r: CGRect) {
-            let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
-            guard seen.width > 34 else { return }
-            c.draw(Text(text).font(.system(size: 11, weight: .bold)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: top + 10))
-        }
-        for part in edit.freshParts where part.end > left && part.start < right {
-            let r = rect(part.start, part.end, top, both)
-            c.fill(Path(r), with: .color(.mint.opacity(0.22)))
-            tag("New", r)
-        }
         for part in axis.inserts {
             let from = (part.view - shownLeft) / per, to = from + part.length / per
             guard to > 0, from < width, let cut = t.cuts.first(where: { $0.id == part.id }) else { continue }
-            let isNew = EditorModel.fresh.contains(cut.fill?.file ?? ""), on = edit.picked.contains(.cut(part.id))
+            let on = edit.picked.contains(.cut(part.id))
             for y in [top, voiceTop] {
                 let r = CGRect(x: from + 2.5, y: y, width: max(1, to - from - 5), height: tall)
                 let p = Path(roundedRect: r, cornerRadius: min(6, r.width / 2))
                 c.fill(Path(CGRect(x: from, y: y, width: to - from, height: tall)), with: .color(.panel))
-                c.fill(p, with: .color((isNew ? Color.mint : cut.fill?.isHere == true ? .cyan : .blue).opacity(0.5)))
+                c.fill(p, with: .color((cut.fill?.isHere == true ? Color.cyan : .blue).opacity(0.5)))
                 c.stroke(p, with: .color(.white.opacity(on ? 1 : 0.5)), lineWidth: on ? 3 : 1)
             }
             if let fill = cut.fill {
@@ -619,7 +676,7 @@ struct EditTimeline: View {
                     return g
                 }
                 if let images = edit.pictures(of: fill), let first = images.first?.image {
-                    let g = clipped(top, t.pictureOn || edit.original ? 0.6 : 0.15)
+                    let g = clipped(top, t.pictureOn || edit.original ? 1 : 0.2)
                     let w = max(8, tall * Double(first.width) / Double(max(first.height, 1)))
                     var at = from + max(0, (-from / w).rounded(.down)) * w
                     while at < min(to, width) {
@@ -643,20 +700,14 @@ struct EditTimeline: View {
                     clipped(voiceTop, 1).fill(wave, with: .color(.green.opacity(t.voiceOn || edit.original ? 0.9 : 0.25)))
                 }
             }
-            let r = CGRect(x: from, y: top, width: to - from, height: both)
-            tag(isNew ? "New" : cut.why, r)
-            if r.width > 60 { c.draw(Text(clockText(part.length)).font(.system(size: 11)).foregroundColor(.white.opacity(0.8)), at: CGPoint(x: r.midX, y: mid)) }
         }
         silence()
-        for cut in t.cuts where cut.on && cut.gone != true && !cut.isInsert && cut.end >= left && cut.start < right && (!edit.hidesCuts || cut.fill != nil) {
+        // Not the ones inside something that was recorded over.
+        for cut in t.cuts where cut.on && cut.gone != true && cut.fill == nil && cut.end >= left && cut.start < right && !edit.hidesCuts && axis.view(cut.end) - axis.view(cut.start) - axis.added(at: cut.start) > 0.001 {
             let r = rect(cut.start, cut.end, top, both)
-            c.fill(Path(r), with: .color(.black.opacity(cut.settled == true ? 1 : 0.55)))
-            let color = cut.fill == nil ? Color.red : .blue
-            c.fill(Path(r), with: .color(color.opacity(0.4)))
-            for edge in [r.minX, r.maxX - 3] { c.fill(Path(CGRect(x: edge, y: r.minY, width: 3, height: r.height)), with: .color(color)) }
-            if let file = cut.fill?.file, r.width > 70 {
-                c.draw(Text(EditorModel.fresh.contains(file) ? "New" : "recorded over").font(.system(size: 12, weight: .semibold)).foregroundColor(.white), at: CGPoint(x: r.midX, y: top + tall / 2))
-            }
+            c.fill(Path(r), with: .color(.black.opacity(0.55)))
+            c.fill(Path(r), with: .color(.red.opacity(0.4)))
+            for edge in [r.minX, r.maxX - 3] { c.fill(Path(CGRect(x: edge, y: r.minY, width: 3, height: r.height)), with: .color(.red)) }
         }
         var selected: Timeline.Range?
         switch edit.selection {
@@ -736,6 +787,22 @@ struct EditTimeline: View {
     }
 }
 
+/// Draws again and again while it is recording.
+private struct GrowingPart: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var clock: ClockModel
+    let draw: (inout GraphicsContext, Double) -> Void
+
+    var body: some View {
+        SwiftUI.TimelineView(.animation(minimumInterval: 0.05, paused: model.state != .recording)) { _ in
+            // Until it starts, the clock still has the last take's time.
+            let seconds = model.count != nil ? 0 : model.state == .recording ? model.engine.currentTime : clock.time
+            Canvas { c, _ in draw(&c, seconds) }
+        }
+        .accessibilityLabel("The new part in your take")
+    }
+}
+
 private struct HeadLine: View {
     @ObservedObject var head: Playhead
     let axis: Timeline.Axis
@@ -805,67 +872,21 @@ struct OverBadge: View {
                 Text("\(count)").font(.system(size: 120, weight: .black)).monospacedDigit().shadow(radius: 12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Text("\(over.take.title): \(text)   Esc cancels").lineLimit(1).font(.system(size: 15, weight: .semibold))
+            Text("\(text)   Esc cancels").lineLimit(1).font(.system(size: 15, weight: .semibold))
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(.blue.opacity(0.9), in: Capsule()).padding(12)
+                .background(.red.opacity(0.85), in: Capsule()).padding(12)
         }
         .foregroundStyle(.white)
         .allowsHitTesting(false)
     }
 
     private var text: String {
-        let start = clockText(over.range.start)
         switch over.kind {
-        case .part: return over.range.length == 0 ? "Recording over the part at \(start)" : "Recording over \(start) to \(clockText(over.range.end))"
-        case .from: return "Recording over from \(start)"
-        case .insert: return "Inserting at \(start), nothing removed"
-        case .more: return "Continuing from \(start)"
+        case .from: return "Recording over from \(clockText(over.shown))"
+        case .insert: return "Inserting at \(clockText(over.shown)), nothing removed"
+        case .more: return "Adding to the end"
         }
     }
-}
-
-/// The take, and the new part growing in it.
-struct OverStrip: View {
-    @ObservedObject var model: AppModel
-    let edit: EditorModel
-    @ObservedObject var clock: ClockModel
-    let over: AppModel.Over
-
-    /// How long the take is before and after the new part.
-    static func sides(_ over: AppModel.Over, _ axis: Timeline.Axis, recorded: Double) -> (before: Double, after: Double) {
-        let start = min(axis.view(over.range.start) + over.inside, axis.total)
-        switch over.kind {
-        case .more: return (axis.total, 0)
-        case .insert: return (start, axis.total - start)
-        case .from: return (start, max(0, axis.total - start - recorded))
-        case .part:
-            let old = axis.inserts.first { $0.id == over.cut }
-            return (old?.view ?? start, max(0, axis.total - (old.map { $0.view + $0.length } ?? axis.view(over.range.end))))
-        }
-    }
-
-    var body: some View {
-        // Until it starts, the clock still has the last take's time.
-        let recorded = model.count == nil ? clock.take?.duration ?? 0 : 0
-        let (before, after) = Self.sides(over, edit.axis, recorded: recorded)
-        GeometryReader { geo in
-            let new = max(90, geo.size.width * recorded / max(before + recorded + after, 1))
-            let room = max(0, geo.size.width - new - 8), k = room / max(before + after, 0.01)
-            HStack(spacing: 4) {
-                if before > 0 { block(Color.blue.opacity(0.35)).frame(width: before * k) }
-                block(.red).frame(width: new)
-                    .overlay { Text("Recording \(clockText(recorded))").font(.system(size: 11, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4) }
-                if after > 0 { block(Color.blue.opacity(0.35)).frame(width: after * k) }
-            }
-        }
-        .padding(.horizontal, 8).padding(.vertical, 5)
-        .frame(height: 36)
-        .background(Color.panel)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("The new part in your take")
-    }
-
-    private func block(_ color: Color) -> some View { RoundedRectangle(cornerRadius: 5).fill(color) }
 }
 
 struct EditorBar: View {

@@ -155,6 +155,9 @@ struct SettingsView: View {
             .help("What happens by itself when a take is saved.")
             .padding(.top, 12)
             afterDetail
+            Toggle("Ask before Record over and Insert", isOn: $model.askFirst)
+                .help("Off: they start right away, after the countdown.")
+                .padding(.top, 12)
             Stepper("Undo steps: \(undoSteps)", value: $undoSteps, in: 1...100)
                 .help("How many changes you can take back in each take. They're kept after you quit.")
                 .padding(.top, 12)

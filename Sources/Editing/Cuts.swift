@@ -84,6 +84,52 @@ package extension Timeline {
         cuts[i].fill = fill
     }
 
+    /// Puts `fill` in place of as much as it is long, from `place` seconds into the cut video. Also over parts that were put in.
+    @discardableResult mutating func recordOver(at place: Double, with fill: Fill, in length: Double, files: Set<String>) -> UUID {
+        let pieces = pieces(in: length, files: files)
+        var new = Cut(start: length, end: length, why: "Recorded over", fill: fill), at = 0.0
+        var before: UUID?, after: (id: UUID, seconds: Double)?
+        for p in pieces {
+            let into = max(0, place - at)
+            at += p.length
+            guard place < at - 0.0005 else { continue }
+            if let id = p.cut, into < Self.shortest { before = id; new.start = p.span.start }
+            else if let id = p.cut { after = (id, into); new.start = p.span.end }
+            else { new.start = p.span.start + into }
+            break
+        }
+        // What it replaces: a stretch of the recording, and parts that were put in.
+        new.end = new.start
+        var eaten: [(id: UUID, seconds: Double)] = []
+        at = 0
+        for p in pieces {
+            let from = max(0, place - at), to = min(p.length, place + fill.length - at)
+            at += p.length
+            guard to - from > 0.0005 else { continue }
+            guard let id = p.cut else { new.end = max(new.end, p.span.start + to); continue }
+            eaten.append((id, to - from))
+            if to > p.length - Self.shortest { new.end = max(new.end, p.span.end) }
+        }
+        if new.end - new.start < Self.shortest { new.end = new.start }
+
+        if let after, let i = cuts.firstIndex(where: { $0.id == after.id }) {
+            let second = splitPart(after.id, at: after.seconds)
+            cuts.insert(new, at: i + 1)
+            // Its end is what is replaced, if there is any.
+            eaten = eaten.compactMap { $0.id != after.id ? $0 : second.map { ($0, eaten.first { $0.id == after.id }?.seconds ?? 0) } }
+        } else if let i = cuts.firstIndex(where: { $0.id == before }) {
+            cuts.insert(new, at: i)
+        } else {
+            cuts.append(new)
+        }
+        for (id, seconds) in eaten {
+            guard let i = cuts.firstIndex(where: { $0.id == id }), let old = cuts[i].fill else { continue }
+            if seconds > old.length - Self.shortest { cuts.remove(at: i) } else { cuts[i].fill = old.trimmed(start: true, by: seconds, least: Self.shortest, room: .infinity) }
+        }
+        cuts = cuts.enumerated().sorted { ($0.element.start, $0.offset) < ($1.element.start, $1.offset) }.map(\.element)
+        return new.id
+    }
+
     /// The marks made in a recording that starts at `offset`.
     mutating func append(_ marks: [Mark], at offset: Double) {
         let new = Timeline(marks: marks)

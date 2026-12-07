@@ -156,9 +156,48 @@ final class SectionTests: XCTestCase {
         XCTAssertEqual(a.view(4), 2)
         XCTAssertEqual(a.time(2), 4)
         XCTAssertEqual(t.sections(in: 10, a).map(\.view), [0, 2])
-        // What was recorded over a part stays on the timeline.
+        // What was recorded over a part is on the timeline in its place, as long as it is.
         t.recordOver(r(6, 8), with: .init(file: "x", parts: [r(0, 1)]), in: 10)
-        XCTAssertEqual(t.axis(in: 10, files: ["x"], hide: true).total, 8)
+        let over = t.axis(in: 10, files: ["x"], hide: true)
+        XCTAssertEqual(over.total, 7)
+        XCTAssertEqual(over.inserts.map(\.view), [4])
+        XCTAssertEqual(t.sections(in: 10, over).map(\.length), [2, 2, 1, 2])
+        XCTAssertEqual(t.axis(in: 10).total, 10)  // its file is missing
+    }
+
+    /// Recording over from a place in the cut video replaces as much as was recorded, also parts that were put in.
+    func testRecordOverFrom() {
+        let files: Set<String> = ["x", "y"]
+        func x(_ n: Double) -> Timeline.Fill { .init(file: "x", parts: [r(0, n)]) }
+        func shape(_ t: Timeline) -> [String] { t.pieces(in: 10, files: files).map { p in
+            (p.fill.map { f in f.file + f.parts.map { "\($0.start)-\($0.end)" }.joined(separator: ",") } ?? "\(p.span.start)-\(p.span.end)") } }
+        var plain = Timeline()
+        _ = plain.addCut(3, 4, why: "Pause", in: 10)
+        plain.recordOver(at: 2, with: x(2), in: 10, files: files)
+        XCTAssertEqual(shape(plain), ["0.0-2.0", "x0.0-2.0", "5.0-10.0"])  // the cut in it does not count
+        XCTAssertEqual(plain.axis(in: 10, files: files).total, 9)
+        plain.recordOver(at: 8, with: x(5), in: 10, files: files)  // past the end
+        XCTAssertEqual(shape(plain), ["0.0-2.0", "x0.0-2.0", "5.0-9.0", "x0.0-5.0"])
+
+        var part = Timeline()
+        part.insert(.init(file: "y", parts: [r(0, 4)]), at: 5)
+        var t = part
+        t.recordOver(at: 6, with: x(2), in: 10, files: files)
+        XCTAssertEqual(shape(t), ["0.0-5.0", "y0.0-1.0", "x0.0-2.0", "y3.0-4.0", "5.0-10.0"])
+        t = part
+        t.recordOver(at: 6, with: x(4), in: 10, files: files)
+        XCTAssertEqual(shape(t), ["0.0-5.0", "y0.0-1.0", "x0.0-4.0", "6.0-10.0"])
+        t = part
+        t.recordOver(at: 5, with: x(1), in: 10, files: files)
+        XCTAssertEqual(shape(t), ["0.0-5.0", "x0.0-1.0", "y1.0-4.0", "5.0-10.0"])
+        t = part
+        t.recordOver(at: 4, with: x(6), in: 10, files: files)
+        XCTAssertEqual(shape(t), ["0.0-4.0", "x0.0-6.0", "6.0-10.0"])
+        // Over something that was recorded over before.
+        t.recordOver(at: 5, with: .init(file: "y", parts: [r(0, 2)]), in: 10, files: files)
+        XCTAssertEqual(shape(t), ["0.0-4.0", "x0.0-1.0", "y0.0-2.0", "x3.0-6.0", "6.0-10.0"])
+        t.recordOver(at: 5, with: .init(file: "y", parts: [r(0, 6)]), in: 10, files: files)
+        XCTAssertEqual(shape(t), ["0.0-4.0", "x0.0-1.0", "y0.0-6.0", "7.0-10.0"])
     }
 
     @MainActor
