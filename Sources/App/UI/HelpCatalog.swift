@@ -98,7 +98,7 @@ enum HelpCatalog {
                   text: "Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list."),
             .init(name: "Split", keys: ["S"], text: "Splits the take where you are, so you can select one side."),
             .init(name: "Delete or Put back", keys: ["Delete"], text: "Deletes the part you clicked. If you clicked a red cut, puts it back."),
-            .init(name: "Undo an edit", keys: ["Cmd Z"], text: "Takes back your last change, even a retake, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings."),
+            .init(name: "Undo an edit", keys: ["Cmd Z"], text: "Takes back your last change, even one you recorded over, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings."),
             .init(name: "Silence", keys: ["M"],
                   text: "Silences the voice and keeps the picture, for the part you clicked or from Cut in to here."),
             .init(name: "Picture and Voice", text: "The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is."),
@@ -124,14 +124,14 @@ enum HelpCatalog {
             .init(name: "Duplicate a blur", text: "Right-click the blur, on the picture or on its purple bar, and choose Duplicate."),
             .init(name: "Unblur", keys: ["Delete"], text: "Removes the blur you clicked. Or right-click it and choose Delete."),
         ]),
-        .init(title: "Retake and insert", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
-            .init(name: "Retake", keys: ["N"],
-                  text: "Records over the take from where you are, for as long as you talk. You hear the last 2 seconds, then the camera comes on. "
+        .init(title: "Record more into a take", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
+            .init(name: "Record over", keys: ["N"],
+                  text: "Replaces the take from where you are, until you stop. The original is kept, so you can undo. You hear the last 2 seconds, then the camera comes on. "
                       + "Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it."),
-            .init(name: "Insert", keys: ["A"], text: "The same, but adds a new part where you are. Nothing is cut."),
+            .init(name: "Insert", keys: ["A"], text: "Adds a new part where you are. Nothing is removed."),
             .init(name: "Delete a part", keys: ["Delete"], text: "Click a part and press Delete. It's gone from the video. For a new part, the button beside it in the Cuts list can also go back to the original, or delete the original and keep the new one."),
             .init(name: "Clean up unused parts", text: "Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back."),
-            .init(name: "Keep recording", keys: ["E"], text: "Carries on from the end of this take, as one video, after a short countdown."),
+            .init(name: "Continue recording", keys: ["E"], text: "The + at the end of the timeline. Carries on from the end of this take, as one video, after a short countdown. New parts are tagged until you quit."),
         ]),
         .init(title: "Takes and saving", entries: [
             .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),

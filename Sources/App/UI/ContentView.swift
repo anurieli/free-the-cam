@@ -14,8 +14,10 @@ struct ContentView: View {
             HStack(spacing: 1) {
                 if model.showTakes { TakesList(model: model, library: model.library, clock: model.clock).frame(width: 240) }
                 ZStack {
-                    recorder.opacity(model.edit == nil ? 1 : 0)
-                    if let edit = model.edit { EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)) }
+                    recorder.opacity(model.recording ? 1 : 0)
+                    if let edit = model.edit {
+                        EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)).opacity(model.recording ? 0 : 1).allowsHitTesting(!model.recording)
+                    }
                 }
             }
             if let edit = model.edit, model.over == nil {
@@ -26,6 +28,12 @@ struct ContentView: View {
         }
         .background(Color.windowBack)
         .overlay { if model.showHelp { HowToOverlay(model: model) } }
+        .confirmationDialog("You're at the end of the take", isPresented: Binding(get: { model.atEnd != nil }, set: { if !$0 { model.atEnd = nil } }),
+                            presenting: model.atEnd) { over in
+            Button("Add to the End") { model.recordMore() }
+            Button(over.kind == .insert ? "Insert Here" : "Record Over From Here") { model.recordInto(over) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("Add to the end instead?") }
         .onAppear { model.begin() }
     }
 
@@ -35,14 +43,15 @@ struct ContentView: View {
             SceneBar(model: model, scene: model.scene)
             stage
         }
-        .allowsHitTesting(model.edit == nil)
+        .allowsHitTesting(model.recording)
     }
 
     private var stage: some View {
         HStack(spacing: 1) {
             VStack(spacing: 1) {
-                PreviewArea(model: model, prompter: prompter, here: model.edit == nil)
+                PreviewArea(model: model, prompter: prompter)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
                 TimelineStrip(model: model, clock: model.clock)
                 HStack(spacing: 1) {
                     VideoPanel(clock: model.clock, lowDisk: model.lowDisk)
@@ -53,7 +62,7 @@ struct ContentView: View {
             if prompter.layout == .side {
                 VStack(spacing: 0) {
                     PrompterHeader(model: model).background(Color.panel)
-                    PrompterView(model: prompter, overlay: false, here: model.edit == nil)
+                    PrompterView(model: prompter, overlay: false)
                 }
                 .frame(width: 420)
             }
@@ -100,7 +109,7 @@ private struct TopBar: View {
                 .font(.system(size: 16, weight: .semibold)).monospacedDigit()
                 .fixedSize()
                 .howTo("Camera, mic and format", "The picture your camera sends.")
-            TopTime(state: model.state, clock: model.clock)
+            TopTime(state: model.state, clock: model.clock, base: model.before)
         }
         .padding(.horizontal, 14)
         .frame(height: 48)
@@ -143,10 +152,11 @@ private struct TopBar: View {
 private struct TopTime: View {
     let state: EngineState
     @ObservedObject var clock: ClockModel
+    let base: Double
 
     var body: some View {
         if state == .recording || state == .paused {
-            Text("\(state == .recording ? "REC" : "PAUSED") \(clockText(clock.time))")
+            Text("\(state == .recording ? "REC" : "PAUSED") \(clockText(base + clock.time))")
                 .font(.system(size: 16, weight: .bold)).monospacedDigit()
                 .foregroundStyle(state == .recording ? Color.red : .yellow)
                 .fixedSize()

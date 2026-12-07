@@ -66,11 +66,11 @@ Click a saved take to edit it:
 | `Cmd+Z`, `Shift+Cmd+Z` | Undo and redo |
 | `?` | Explain what the mouse is on |
 | `M` | Silence the voice and keep the picture |
-| `N` | Retake: record over it from where you are |
+| `N` | Record over it from where you are |
 | `A` | Add a new part where you are |
 | `B` | Blur part of the picture |
 | `C` | Show the original |
-| `E` | Keep recording this take |
+| `E` | Continue recording this take, or click the + at the end of the timeline |
 | `R` | Back to the camera, for a new take |
 
 It can also clean up your voice and cut long pauses. Export saves a new video, or just the voice. Takes can be sorted into projects.

@@ -8,8 +8,6 @@ import SwiftUI
 /// The camera picture. One layer for the life of the window: rebuilding it would disturb the session.
 struct PreviewView: NSViewRepresentable {
     let model: AppModel
-    /// There are two places for it, the recorder and the editor. This says which one has it.
-    let here: Bool
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
@@ -21,7 +19,7 @@ struct PreviewView: NSViewRepresentable {
 
     private func take(_ view: NSView) {
         let preview = model.preview
-        guard here ? preview.superview !== view : preview.superview == nil else { return }
+        guard preview.superview !== view else { return }
         preview.frame = view.bounds
         preview.autoresizingMask = [.width, .height]
         view.addSubview(preview)
@@ -144,17 +142,16 @@ final class PreviewNSView: NSView {
 struct PreviewArea: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
-    var here = true
 
     var body: some View {
         ZStack {
-            PreviewView(model: model, here: here)
+            PreviewView(model: model)
             emptyMessage
             GeometryReader { geo in
                 if prompter.layout == .overlay, prompter.script != nil {
                     VStack(spacing: 0) {
                         PrompterHeader(model: model)
-                        PrompterView(model: prompter, overlay: true, here: here)
+                        PrompterView(model: prompter, overlay: true)
                     }
                         .frame(width: geo.size.width, height: geo.size.height / 3)
                         .background(Color.black.opacity(0.6))
@@ -169,7 +166,7 @@ struct PreviewArea: View {
                         .background(.black.opacity(0.75), in: Capsule())
                 }
                 HStack(spacing: 12) {
-                    RecBadge(state: model.state, clock: model.clock)
+                    RecBadge(state: model.state, clock: model.clock, base: model.before)
                     if model.cutting { Badge("Cutting...", color: .orange) }
                     Spacer()
                 }
@@ -247,6 +244,8 @@ struct Badge: View {
 struct RecBadge: View {
     let state: EngineState
     @ObservedObject var clock: ClockModel
+    /// How much of the take there already was.
+    var base = 0.0
 
     var body: some View {
         switch state {
@@ -256,7 +255,7 @@ struct RecBadge: View {
             HStack(spacing: 10) {
                 Circle().fill(state == .recording ? Color.red : .yellow).frame(width: 16, height: 16)
                 Text(state == .recording ? "REC" : "PAUSED")
-                Text(clockText(clock.time)).monospacedDigit()
+                Text(clockText(base + clock.time)).monospacedDigit()
             }
             .font(.system(size: 22, weight: .bold))
             .foregroundStyle(.white)

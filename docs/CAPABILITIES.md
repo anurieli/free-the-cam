@@ -82,7 +82,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Adjust a cut | Drag its red edges, or turn it off in the list | Logic tested, dragging built |
 | Record over from any point, or a picked part, and switch back to the original | `N` | Saving, playing and exporting tested, recording it in the app built |
 | Go back and edit in the middle of recording | `E` | Built |
-| Keep recording, as one video | `E` in the editor | Saving, playing and exporting tested, recording it in the app built |
+| Continue recording, as one video | `E` in the editor, or the + at the end of the timeline | Saving, playing and exporting tested, recording it in the app built |
 | Add a new part, and drag it to move it | `A` | Saving, playing and exporting tested, recording and dragging built |
 | Silence the voice and keep the picture | `M` | Tested |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
@@ -104,7 +104,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
-Retake, Insert and Keep recording happen inside the editor, with a 3-2-1 countdown that plays the 2 seconds before. `Esc` cancels, and keeps what was recorded as its own take. Parts recorded into a take are not listed as takes of their own. All of this is built, not yet tried with a live camera.
+Record over, Insert and Continue recording switch to the recorder, with a 3-2-1 countdown that plays the 2 seconds before. `Esc` cancels, and keeps what was recorded as its own take. Parts recorded into a take are not listed as takes of their own. All of this is built, not yet tried with a live camera.
 
 **Check by hand: no beeps.** Press every letter, number and arrow, and Delete, Return and Esc, in the recorder and in the editor. None may beep. Then type in the script panel and a rename box: typing must work.
 
@@ -211,7 +211,7 @@ Edits are saved by themselves. Your recording is never changed.
 - **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list.
 - **Split** (`S`): Splits the take where you are, so you can select one side.
 - **Delete or Put back** (`Delete`): Deletes the part you clicked. If you clicked a red cut, puts it back.
-- **Undo an edit** (`Cmd Z`): Takes back your last change, even a retake, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings.
+- **Undo an edit** (`Cmd Z`): Takes back your last change, even one you recorded over, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
 - **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
@@ -242,15 +242,15 @@ Hide a face, a name or anything else in the picture. It's hidden in the videos y
 - **Duplicate a blur**: Right-click the blur, on the picture or on its purple bar, and choose Duplicate.
 - **Unblur** (`Delete`): Removes the blur you clicked. Or right-click it and choose Delete.
 
-### Retake and insert
+### Record more into a take
 
 Open a take, or press E while recording, and move to the spot you want.
 
-- **Retake** (`N`): Records over the take from where you are, for as long as you talk. You hear the last 2 seconds, then the camera comes on. Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it.
-- **Insert** (`A`): The same, but adds a new part where you are. Nothing is cut.
+- **Record over** (`N`): Replaces the take from where you are, until you stop. The original is kept, so you can undo. You hear the last 2 seconds, then the camera comes on. Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it.
+- **Insert** (`A`): Adds a new part where you are. Nothing is removed.
 - **Delete a part** (`Delete`): Click a part and press Delete. It's gone from the video. For a new part, the button beside it in the Cuts list can also go back to the original, or delete the original and keep the new one.
 - **Clean up unused parts**: Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back.
-- **Keep recording** (`E`): Carries on from the end of this take, as one video, after a short countdown.
+- **Continue recording** (`E`): The + at the end of the timeline. Carries on from the end of this take, as one video, after a short countdown. New parts are tagged until you quit.
 
 ### Takes and saving
 

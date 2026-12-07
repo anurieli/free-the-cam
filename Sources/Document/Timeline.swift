@@ -113,16 +113,54 @@ package struct Timeline: Codable, Equatable {
     package struct Axis: Equatable {
         package let gone: [Range]
         let length: Double
-        package var total: Double { gone.reduce(length) { $0 - $1.length } }
+        package var total: Double { gone.reduce(length) { $0 - $1.length } + inserts.reduce(0) { $0 + $1.length } }
 
-        package func view(_ t: Double) -> Double { gone.reduce(t) { $0 - min(max(t - $1.start, 0), $1.length) } }
+        /// A part that was added: one point in the recording, but it takes up room.
+        package struct Insert: Equatable {
+            package let id: UUID
+            package let at: Double, length: Double
+            /// Where it starts.
+            package let view: Double
+        }
 
-        /// At a seam, after it.
-        package func time(_ v: Double) -> Double { gone.reduce(v) { $0 >= $1.start ? $0 + $1.length : $0 } }
+        /// In order.
+        package let inserts: [Insert]
 
-        package init(gone: [Range], length: Double) {
+        private func plain(_ t: Double) -> Double { gone.reduce(t) { $0 - min(max(t - $1.start, 0), $1.length) } }
+
+        /// At an added part, its start.
+        package func view(_ t: Double) -> Double { inserts.reduce(plain(t)) { $1.at < t ? $0 + $1.length : $0 } }
+
+        /// How much was added at exactly this point.
+        package func added(at t: Double) -> Double { inserts.reduce(0) { $1.at == t ? $0 + $1.length : $0 } }
+
+        /// At a seam, after it. In an added part, where that was added.
+        package func time(_ v: Double) -> Double {
+            var v = v, extra = 0.0
+            for i in inserts {
+                if v < i.view { break }
+                if v < i.view + i.length { return i.at }
+                extra += i.length
+            }
+            v -= extra
+            return gone.reduce(v) { $0 >= $1.start ? $0 + $1.length : $0 }
+        }
+
+        /// The added part there, and how far into what was added at that point.
+        package func inside(_ v: Double) -> (part: Insert, seconds: Double)? {
+            guard let part = inserts.first(where: { v >= $0.view && v < $0.view + $0.length }) else { return nil }
+            return (part, v - view(part.at))
+        }
+
+        package init(gone: [Range], length: Double, inserts: [(id: UUID, at: Double, length: Double)] = []) {
             self.gone = gone
             self.length = length
+            var out: [Insert] = [], extra = 0.0
+            for i in inserts.enumerated().sorted(by: { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }).map(\.element) {
+                out.append(.init(id: i.id, at: i.at, length: i.length, view: gone.reduce(i.at) { $0 - min(max(i.at - $1.start, 0), $1.length) } + extra))
+                extra += i.length
+            }
+            self.inserts = out
         }
     }
 

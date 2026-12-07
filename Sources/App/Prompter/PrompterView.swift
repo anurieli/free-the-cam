@@ -5,12 +5,10 @@ import SwiftUI
 struct PrompterView: View {
     @ObservedObject var model: PrompterModel
     let overlay: Bool
-    /// The recorder and the editor can both have one. This says which one is in use.
-    var here = true
 
     var body: some View {
         Group {
-            if let draft = model.draft, here {
+            if let draft = model.draft {
                 ScriptTextBox(draft: draft, size: model.fontSize) { [weak draft] keep in
                     if let draft, draft === AppModel.shared.prompter.draft { AppModel.shared.endScriptEdit(keep: keep) }
                 }

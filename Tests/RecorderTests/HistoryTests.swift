@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Capture
 @testable import Document
@@ -41,6 +42,15 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(t.cuts.count, 2)
         XCTAssertEqual(t.stars, [6])
         XCTAssertEqual(t.kept(in: 10).map(\.length), [1, 2, 4])
+        // An added part takes up room, and everything after it moves over.
+        let id = UUID()
+        let b = Timeline.Axis(gone: [.init(start: 2, end: 4)], length: 10, inserts: [(id, 6, 3), (UUID(), 8, 1)])
+        XCTAssertEqual(b.total, 12)
+        XCTAssertEqual([b.view(6), b.view(6.5), b.view(9)], [4, 7.5, 11])
+        XCTAssertEqual([b.time(3.5), b.time(5), b.time(7.5), b.time(11)], [5.5, 6, 6.5, 9])
+        XCTAssertEqual(b.inside(5)?.part.id, id)
+        XCTAssertEqual(b.inside(5)?.seconds, 1)
+        XCTAssertNil(b.inside(7.5))
         let a = Timeline.Axis(gone: t.gone(in: 10), length: 10)
         XCTAssertEqual(a.total, 7)
         for (time, view) in [(0.5, 0.5), (1, 1), (2, 1), (3, 1), (4, 2), (5.5, 3), (6, 3), (10, 7)] as [(Double, Double)] { XCTAssertEqual(a.view(time), view) }
@@ -91,16 +101,58 @@ final class HistoryTests: XCTestCase {
         let take = await TakeLibrary.item(movies[0])
         try await EditorModel.record(.init(take: take, range: .init(start: 1, end: 2)), with: movies[1], marks: [])
         try await EditorModel.record(.init(take: take, range: .init(start: 0, end: 0), kind: .more), with: movies[2], marks: [])
+        // A part that was added has its own place on the timeline, and the playhead moves through it.
+        do {
+            let other = root.appendingPathComponent("Other.ftc/media")
+            try Package.create(root.appendingPathComponent("Other.ftc"))
+            for name in ["REC_1", "REC_2", "REC_3"] {
+                try fm.copyItem(at: source.movie, to: other.appendingPathComponent("\(name).mov"))
+                try fm.copyItem(at: XCTUnwrap(source.wav), to: other.appendingPathComponent("\(name).WAV"))
+            }
+            let movies = ["REC_1", "REC_2", "REC_3"].map { other.appendingPathComponent("\($0).mov") }
+            let item = await TakeLibrary.item(movies[0])
+            defer { try? fm.removeItem(at: root.appendingPathComponent("Other.ftc")) }
+            try await EditorModel.record(.init(take: item, range: .init(start: 3, end: 3), kind: .insert), with: movies[1], marks: [])
+            try await EditorModel.record(.init(take: item, range: .init(start: 0, end: 0), kind: .more), with: movies[2], marks: [])
+            EditorModel.fresh = ["REC_2.mov", "REC_3.mov"]
+            defer { EditorModel.fresh = [] }
+            let e = EditorModel(item)
+            defer { e.close() }
+            try await Task.sleep(for: .seconds(3))
+            let part = try XCTUnwrap(e.axis.inserts.first)
+            XCTAssertEqual(part.view, 3, accuracy: 0.01)
+            XCTAssertEqual(e.axis.total, e.length + part.length, accuracy: 0.01)
+            e.scrub(to: 3 + part.length / 2)
+            XCTAssertEqual(e.head.time, 3, accuracy: 0.01)
+            XCTAssertEqual(e.head.inside, part.length / 2, accuracy: 0.01)
+            e.select(view: 3 + part.length / 2)
+            XCTAssertEqual(e.selection, .cut(part.id))
+            e.scrub(to: 3 + part.length + 1)
+            XCTAssertEqual(e.head.time, 4, accuracy: 0.01)
+            XCTAssertEqual(e.head.inside, 0)
+            XCTAssertEqual(e.freshParts.count, 1)
+            XCTAssertEqual(e.blocks.count, 3)
+            if let out = env["RECORDER_SHOTS"] {
+                let host = NSHostingView(rootView: EditTimeline(edit: e).preferredColorScheme(.dark))
+                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                try await Task.sleep(for: .seconds(1))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("parts.png"))
+            }
+        }
         let edit = EditorModel(await TakeLibrary.item(movies[0]))
         defer { edit.close() }
         try await Task.sleep(for: .seconds(2))
         let both = edit.length
-        XCTAssertEqual(edit.undoName, "Keep Recording")
+        XCTAssertEqual(edit.undoName, "Continue Recording")
         XCTAssertEqual(edit.timeline.cuts.filter { $0.fill != nil }.count, 1)
         edit.undo()
         try await Task.sleep(for: .seconds(2))
         XCTAssertEqual(edit.length, both / 2, accuracy: 0.2)
-        XCTAssertEqual(edit.undo(), "Retake")
+        XCTAssertEqual(edit.undo(), "Record Over")
         XCTAssertTrue(edit.timeline.cuts.allSatisfy { $0.fill == nil })
         let gone = await TakeLibrary.scan(root).0
         XCTAssertEqual(TakeLibrary.unused(in: ["REC_1"], of: gone).count, 0)  // redo could bring them back

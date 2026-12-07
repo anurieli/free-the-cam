@@ -12,6 +12,8 @@ import Transcription
 final class Playhead: ObservableObject {
     /// Seconds in the recording.
     @Published var time = 0.0
+    /// Seconds into a part that was added there.
+    @Published var inside = 0.0
 }
 
 /// One take, open in the editor.
@@ -46,6 +48,9 @@ final class EditorModel: ObservableObject {
     @Published private(set) var original = false
     @Published private(set) var zoom = 1.0
     @Published private(set) var left = 0.0
+
+    /// Recordings made into takes since the app opened.
+    static var fresh = Set<String>()
 
     var onSaved: (() -> Void)?
 
@@ -111,7 +116,32 @@ final class EditorModel: ObservableObject {
     var undoName: String? { history.past.last?.name }
     var redoName: String? { history.future.last?.name }
     var canUndo: Bool { undoName != nil }
-    var axis: Timeline.Axis { .init(gone: timeline.gone(in: length), length: length) }
+    var axis: Timeline.Axis {
+        let inserts = timeline.cuts.compactMap { c -> (id: UUID, at: Double, length: Double)? in
+            guard c.on, c.isInsert, c.gone != true, let fill = c.fill, media?.fills[fill.file] != nil, fill.length >= Timeline.shortest else { return nil }
+            return (c.id, min(max(c.start, 0), length), fill.length)
+        }
+        return .init(gone: timeline.gone(in: length), length: length, inserts: inserts)
+    }
+
+    /// What to draw as one block: each kept part and each cut, also divided where something was added.
+    var blocks: [Timeline.Range] {
+        let points = Set(axis.inserts.map(\.at)).sorted()
+        let cuts = timeline.cuts.filter { $0.on && $0.gone != true && $0.end > $0.start }.map { Timeline.Range(start: $0.start, end: $0.end) }
+        return (timeline.clips(in: length) + Timeline.merged(cuts, in: length)).flatMap { r -> [Timeline.Range] in
+            let at = [r.start] + points.filter { $0 > r.start && $0 < r.end } + [r.end]
+            return zip(at, at.dropFirst()).map { .init(start: $0, end: $1) }
+        }
+    }
+
+    /// What was recorded at the end since the app opened.
+    var freshParts: [Timeline.Range] {
+        var at = length - more.reduce(0) { $0 + $1.length }
+        return more.compactMap { part in
+            defer { at += part.length }
+            return Self.fresh.contains(part.file) ? .init(start: at, end: at + part.length) : nil
+        }
+    }
     var canClean: Bool { take.wav != nil }
 
     // MARK: Loading
@@ -128,7 +158,9 @@ final class EditorModel: ObservableObject {
             self.media = media
             rebuild()
             if let t = firstSeek { seek(t) }
-            if let cut = timeline.cuts.first(where: { $0.fill != nil && $0.fill?.file == firstPick }) { selection = .cut(cut.id) }
+            if let cut = timeline.cuts.first(where: { $0.fill != nil && $0.fill?.file == firstPick }) { selection = .cut(cut.id) } else if firstPick != nil, let t = firstSeek {
+                selection = timeline.clips(in: length).first { abs($0.start - t) < 0.05 }.map { .clip($0) }
+            }
             let opened = media
             if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
             await loadWords()
@@ -264,8 +296,27 @@ final class EditorModel: ObservableObject {
     private func played(to output: Double) {
         guard playing, !seeking, output.isFinite else { return }
         place = output
-        head.time = Timeline.source(output, pieces)
+        showPlace()
         follow()
+    }
+
+    private func showPlace() {
+        let t = Timeline.source(place, pieces)
+        head.time = t
+        var before = 0.0, inside = 0.0
+        for p in pieces {
+            if place < before + p.length {
+                if p.fill != nil, p.span.length == 0 { inside = place - Timeline.output(t, pieces) }
+                break
+            }
+            before += p.length
+        }
+        if inside != head.inside { head.inside = inside }
+    }
+
+    /// Like `seek`, in the timeline's time. An added part can be moved around in.
+    func scrub(to v: Double) {
+        if !original, let at = axis.inside(v) { go(to: Timeline.output(at.part.at, pieces) + at.seconds) } else { seek(axis.time(v)) }
     }
 
     func togglePlay() {
@@ -308,7 +359,7 @@ final class EditorModel: ObservableObject {
     private func go(to output: Double) {
         if abs(output - place) > 0.001 { live.hide() }
         place = output
-        head.time = Timeline.source(output, pieces)
+        showPlace()
         guard player.currentItem != nil else { return live.hide() }
         if seeking { nextSeek = output } else { run(output) }
     }
@@ -506,6 +557,7 @@ final class EditorModel: ObservableObject {
         let length = (edit.more ?? []).reduce(old.length) { $0 + $1.length }
         if over.kind == .more {
             t.append(marks, at: length)
+            t.splits.append(length)  // a part of its own
             after = (edit.more ?? []) + [.init(file: movie.lastPathComponent, length: new.length)]
         } else {
             let peaks = try EditMedia.peaks(of: new.voiceURL)
@@ -737,6 +789,16 @@ final class EditorModel: ObservableObject {
 
     // MARK: The timeline on screen
 
+    /// In the timeline's time.
+    func select(view v: Double) {
+        if let part = axis.inside(v)?.part {
+            wordPick = nil
+            selection = .cut(part.id)
+        } else {
+            select(at: axis.time(v))
+        }
+    }
+
     func select(at t: Double) {
         wordPick = nil
         if let cut = timeline.cuts.last(where: { $0.on && $0.gone != true && t >= $0.start && t < $0.end }) {
@@ -778,7 +840,7 @@ final class EditorModel: ObservableObject {
     func setZoom(_ new: Double, around t: Double? = nil) {
         let axis = axis, total = axis.total
         guard total > 0 else { return }
-        let anchor = t ?? axis.view(head.time)
+        let anchor = t ?? axis.view(head.time) + head.inside
         let place = (anchor - left) / (total / zoom)
         zoom = min(max(new, 1), max(1, total / 2))
         scroll(to: anchor - min(max(place, 0), 1) * total / zoom)
@@ -792,7 +854,7 @@ final class EditorModel: ObservableObject {
     }
 
     private func follow() {
-        let v = axis.view(head.time)
+        let v = axis.view(head.time) + head.inside
         if v < left || v > left + axis.total / zoom { scroll(to: v) }
     }
 

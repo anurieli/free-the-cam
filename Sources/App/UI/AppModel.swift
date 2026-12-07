@@ -70,6 +70,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var muted = false
     @Published private(set) var cutting = false
     @Published private(set) var flash: String?
+    /// Waiting for an answer: here, or at the end?
+    @Published var atEnd: Over?
     /// The take open in the editor.
     @Published private(set) var edit: EditorModel?
     @Published private(set) var export: ExportJob?
@@ -121,9 +123,9 @@ final class AppModel: ObservableObject {
             /// What undo calls it.
             var name: String {
                 switch self {
-                case .part, .from: return "Retake"
+                case .part, .from: return "Record Over"
                 case .insert: return "Insert"
-                case .more: return "Keep Recording"
+                case .more: return "Continue Recording"
                 }
             }
         }
@@ -460,6 +462,7 @@ final class AppModel: ObservableObject {
                     try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks) }.value
                     guard self.over == over else { return library.reload() }
                     self.over = nil
+                    EditorModel.fresh.insert(movie.lastPathComponent)
                     library.reload()
                     if state == .idle, let old = edit, old.take.id == over.take.id {
                         let new = EditorModel(over.take, after: old)
@@ -588,8 +591,7 @@ final class AppModel: ObservableObject {
             recordInto(Over(take: edit.take, range: range, cut: edit.selectedCut))
         } else {
             let t = edit.head.time
-            guard t < edit.length - 0.1 else { return recordMore() }
-            recordInto(Over(take: edit.take, range: .init(start: t, end: t), kind: .from))
+            ask(Over(take: edit.take, range: .init(start: t, end: t), kind: .from))
         }
     }
 
@@ -601,10 +603,22 @@ final class AppModel: ObservableObject {
     func insertHere() {
         guard let edit, edit.media != nil else { return }
         let t = edit.head.time
-        recordInto(Over(take: edit.take, range: .init(start: t, end: t), kind: .insert))
+        ask(Over(take: edit.take, range: .init(start: t, end: t), kind: .insert))
     }
 
-    private func recordInto(_ new: Over) {
+    /// Near the end, adding to the end may be what was meant.
+    private func ask(_ new: Over) {
+        guard let edit else { return }
+        if new.range.start > edit.length - 0.5 { atEnd = new } else { recordInto(new) }
+    }
+
+    /// The recorder is on screen, also when it records into the take that is open.
+    var recording: Bool { edit == nil || over != nil }
+    /// How much of the take there is already, when recording more of it.
+    var before: Double { over?.kind == .more ? over?.range.start ?? 0 : 0 }
+
+    func recordInto(_ new: Over) {
+        atEnd = nil
         guard over == nil, state == .idle, active == nil, let edit else { return }
         let take = new.take, range = new.range
         over = new

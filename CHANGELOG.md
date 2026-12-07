@@ -50,3 +50,5 @@
 - Trash a take with one click, even while it is being copied or sent. Press R while the last take is being saved, and the next one starts as soon as it can.
 - A shared window's box takes the window's own shape, with no black bars. Screens are recorded at every pixel and shrunk more sharply. Fill lets the screen cover the picture.
 - Edit the script right where you read it, even while recording. The pop-up window is gone.
+- Recording into a take now switches fully to the recorder. Retake is called Record over, and the + at the end of the timeline continues the take.
+- Every part of a take is its own block on the timeline, and parts you add take up room there.
