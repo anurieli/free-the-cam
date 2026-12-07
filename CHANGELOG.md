@@ -54,3 +54,5 @@
 - Every part of a take is its own block on the timeline, and parts you add take up room there.
 - Remove a shared screen with the X on it, or right-click it for more. In the editor, the Screen row changes when and how it shows.
 - Version 1.1.
+- Parts you add show their picture and sound on the timeline.
+- Version 1.1.1.

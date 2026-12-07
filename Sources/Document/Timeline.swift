@@ -36,6 +36,16 @@ package struct Timeline: Codable, Equatable {
         package var parts: [Range]
         package var length: Double { parts.reduce(0) { $0 + $1.length } }
 
+        /// In that take, what plays this many seconds in.
+        package func time(_ seconds: Double) -> Double {
+            var left = seconds
+            for p in parts {
+                if left < p.length { return p.start + left }
+                left -= p.length
+            }
+            return parts.last?.end ?? 0
+        }
+
         package init(file: String, parts: [Range]) {
             self.file = file
             self.parts = parts

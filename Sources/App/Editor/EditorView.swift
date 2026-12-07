@@ -446,6 +446,38 @@ struct EditTimeline: View {
                 c.fill(p, with: .color((isNew ? Color.mint : .blue).opacity(0.5)))
                 c.stroke(p, with: .color(.white.opacity(on ? 1 : 0.5)), lineWidth: on ? 3 : 1)
             }
+            if let fill = cut.fill {
+                func clipped(_ y: Double, _ opacity: Double) -> GraphicsContext {
+                    var g = c
+                    g.clip(to: Path(roundedRect: CGRect(x: from + 1.5, y: y, width: max(1, to - from - 3), height: Self.row), cornerRadius: min(6, max(1, to - from - 3) / 2)))
+                    g.opacity = opacity
+                    return g
+                }
+                if let images = edit.partPictures[fill.file], let first = images.first?.image {
+                    let g = clipped(top, t.pictureOn || edit.original ? 0.6 : 0.15)
+                    let w = max(8, Self.row * Double(first.width) / Double(max(first.height, 1)))
+                    var at = from + max(0, (-from / w).rounded(.down)) * w
+                    while at < min(to, width) {
+                        let time = fill.time((at + w / 2 - from) * per)
+                        if let near = images.min(by: { abs($0.time - time) < abs($1.time - time) }) {
+                            g.draw(Image(decorative: near.image, scale: 1), in: CGRect(x: at, y: top, width: w, height: Self.row))
+                        }
+                        at += w
+                    }
+                }
+                if let peaks = edit.partPeaks[fill.file], !peaks.isEmpty {
+                    // As tall as the rest, so a quiet part looks quiet.
+                    let tallest = max(edit.peaks.max() ?? 0, peaks.max() ?? 0, 0.05)
+                    var wave = Path()
+                    for px in Int(max(0, from))..<max(Int(max(0, from)), Int(min(width, to))) {
+                        let a = Int(fill.time((Double(px) - from) * per) * rate)
+                        guard a >= 0, a < peaks.count else { continue }
+                        let h = max(1, Double((peaks[a..<min(a + max(1, Int(per * rate)), peaks.count)].max() ?? 0) / tallest) * (Self.row - 6))
+                        wave.addRect(CGRect(x: Double(px), y: mid - h / 2, width: 1, height: h))
+                    }
+                    clipped(voiceTop, 1).fill(wave, with: .color(.green.opacity(t.voiceOn || edit.original ? 0.9 : 0.25)))
+                }
+            }
             let r = CGRect(x: from, y: top, width: to - from, height: both)
             tag(isNew ? "New" : "Added", r)
             if r.width > 60 { c.draw(Text(clockText(part.length)).font(.system(size: 11)).foregroundColor(.white.opacity(0.8)), at: CGPoint(x: r.midX, y: mid)) }

@@ -87,6 +87,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Continue recording, as one video | `E` in the editor, or the + at the end of the timeline | Saving, playing and exporting tested, recording it in the app built |
 | Add a new part, and drag it to move it | `A` | Saving, playing and exporting tested, recording and dragging built |
 | Silence the voice and keep the picture | `M` | Tested |
+| See the picture and sound of every part, also added ones | Editor timeline | Tested with generated video |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Clean the voice | Clean, beside the timeline | Tested with generated sound, not a real voice |
 | Cut long pauses | Button above the cuts list | Finding pauses tested, button built |

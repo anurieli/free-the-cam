@@ -31,6 +31,9 @@ final class EditorModel: ObservableObject {
     @Published private(set) var playing = false
     @Published private(set) var peaks: [Float] = []
     @Published private(set) var pictures: [(time: Double, image: CGImage)] = []
+    /// The same for the parts that were added, by file, in their own time.
+    @Published private(set) var partPeaks: [String: [Float]] = [:]
+    @Published private(set) var partPictures: [String: [(time: Double, image: CGImage)]] = [:]
     @Published private(set) var cleaning = false
     @Published var problem: String?
     @Published var selection: Selection?
@@ -77,6 +80,8 @@ final class EditorModel: ObservableObject {
             left = old.left
             peaks = old.peaks
             pictures = old.pictures
+            partPeaks = old.partPeaks
+            partPictures = old.partPictures
         }
         do {
             let edit = try Edit.load(for: take.movie)
@@ -219,8 +224,12 @@ final class EditorModel: ObservableObject {
             }
             let opened = media
             if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
+            for (file, part) in media.fills where part.hasVoice && !closed {
+                if let found = try? await Task.detached(operation: { try EditMedia.peaks(of: part.voiceURL) }).value { partPeaks[file] = found }
+            }
             await loadWords()
             await loadPictures()
+            await loadPartPictures()
         } catch {
             problem = "Could not open this take: \(error.localizedDescription)"
         }
@@ -278,6 +287,24 @@ final class EditorModel: ObservableObject {
             maker.requestedTimeToleranceBefore = slack
             maker.requestedTimeToleranceAfter = slack
             if let image = try? await maker.image(at: EditMedia.time(place.range.start)).image { pictures.append((Double(i) * step, image)) }
+        }
+    }
+
+    private func loadPartPictures() async {
+        for (file, part) in media?.fills ?? [:] where part.hasPicture && partPictures[file] == nil {
+            let maker = AVAssetImageGenerator(asset: AVURLAsset(url: part.movie))
+            maker.appliesPreferredTrackTransform = true
+            maker.maximumSize = CGSize(width: 200, height: 200)
+            let step = part.length / 8
+            maker.requestedTimeToleranceBefore = EditMedia.time(step)
+            maker.requestedTimeToleranceAfter = EditMedia.time(step)
+            var found: [(time: Double, image: CGImage)] = []
+            for i in 0..<8 where !closed {
+                let t = (Double(i) + 0.5) * step
+                if let image = try? await maker.image(at: EditMedia.time(t)).image { found.append((t, image)) }
+            }
+            if closed { return }
+            partPictures[file] = found
         }
     }
 
