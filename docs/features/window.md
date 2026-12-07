@@ -14,6 +14,7 @@ Everything fits, at any size.
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-07 | In a window of 1180 points, the side panels were cut off, and the take's name disappeared. | `Fit` and `Flow`, and a test of the whole window at six sizes. |
+| 2026-12-07 | An old version was open, and nothing showed that. | The title bar shows the version. |
 
 ## Code
 

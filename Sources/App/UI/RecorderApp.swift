@@ -10,7 +10,7 @@ struct RecorderApp: App {
     private let model = AppModel.shared
 
     var body: some Scene {
-        Window("Free the Cam", id: "main") {
+        Window("Free the Cam \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")", id: "main") {
             ContentView(model: model, prompter: model.prompter)
                 .preferredColorScheme(.dark)
                 .frame(minWidth: Fit.smallest.width, minHeight: Fit.smallest.height)

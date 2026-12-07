@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## Next version
+
+- The title bar shows which version is open.
+
 ## 1.3 (2026-12-07)
 
 - Drag a part of a take to move it: to the start, the end, or between two others. Right-click for more.
