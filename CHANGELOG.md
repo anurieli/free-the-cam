@@ -49,3 +49,4 @@
 - Restart and Cancel recording, above the record button. What you throw away goes to the Trash, and Put it back undoes it.
 - Trash a take with one click, even while it is being copied or sent. Press R while the last take is being saved, and the next one starts as soon as it can.
 - A shared window's box takes the window's own shape, with no black bars. Screens are recorded at every pixel and shrunk more sharply. Fill lets the screen cover the picture.
+- Edit the script right where you read it, even while recording. The pop-up window is gone.

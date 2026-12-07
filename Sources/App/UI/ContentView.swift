@@ -26,7 +26,6 @@ struct ContentView: View {
         }
         .background(Color.windowBack)
         .overlay { if model.showHelp { HowToOverlay(model: model) } }
-        .sheet(item: $model.editor) { ScriptEditorView(editor: $0, model: model).preferredColorScheme(.dark) }
         .onAppear { model.begin() }
     }
 
@@ -53,8 +52,8 @@ struct ContentView: View {
             }
             if prompter.layout == .side {
                 VStack(spacing: 0) {
-                    PrompterHeader(voice: model.voice).background(Color.panel)
-                    PrompterView(model: prompter, overlay: false)
+                    PrompterHeader(model: model).background(Color.panel)
+                    PrompterView(model: prompter, overlay: false, here: model.edit == nil)
                 }
                 .frame(width: 420)
             }
@@ -79,18 +78,20 @@ private struct TopBar: View {
             pickers
             Spacer(minLength: 8)
             Menu {
-                Button("New Script...") { model.newScript() }
-                Button("Edit Script...") { model.editScript() }.disabled(prompter.script?.url == nil)
-                Button("Open Script...") { model.openScript() }
-                RecentScriptsMenu(model: model, scripts: model.scripts)
-                Divider()
-                Button("Close Script") { model.closeScript() }.disabled(prompter.script == nil)
+                Button("New Script") { model.newScript() }
+                Button("Edit Script") { model.editScript() }
+                Group {
+                    Button("Open Script...") { model.openScript() }
+                    RecentScriptsMenu(model: model, scripts: model.scripts)
+                    Divider()
+                    Button("Close Script") { model.closeScript() }.disabled(prompter.script == nil)
+                }
+                .disabled(model.state != .idle)
             } label: {
                 Text(Self.short(prompter.script?.title ?? "Script"))
             }
             .fixedSize()
             .focusable(false)
-            .disabled(model.state != .idle)
             .howTo("New Script", "Write, open or close a script to read from.")
             SettingsLink { Image(systemName: "gearshape") }
                 .howTo("Where takes go", "Settings: where takes go, what happens after each one, and more.")
@@ -349,27 +350,6 @@ private struct SettingsOnRightClick: ViewModifier {
 private extension View {
     func settings(_ panel: MarkSettings.Panel, _ settings: MarkSettings) -> some View {
         modifier(SettingsOnRightClick(panel: panel, settings: settings))
-    }
-}
-
-/// Above the script, at the side or over the picture.
-struct PrompterHeader: View {
-    @ObservedObject var voice: VoiceFollower
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Spacer()
-            KeyCap("V")
-            Toggle("Follow Voice", isOn: Binding(get: { voice.isOn }, set: { if $0 != voice.isOn { voice.toggle() } }))
-                .toggleStyle(.switch)
-                .font(.system(size: 14, weight: .semibold))
-                .focusable(false)
-                .disabled(!voice.isAvailable)
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 38)
-        .howTo("Turn it on or off", voice.isAvailable ? HelpCatalog.voiceTip
-              : "To use Follow Voice, allow Free the Cam under Speech Recognition in System Settings.")
     }
 }
 

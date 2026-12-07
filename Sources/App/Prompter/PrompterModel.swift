@@ -24,6 +24,10 @@ final class PrompterModel: ObservableObject {
 
     @Published private(set) var script: PrompterScript?
     @Published private(set) var currentLine = 0
+    /// The script being edited, in place of the lines. The script stays put meanwhile.
+    @Published var draft: ScriptDraft? {
+        didSet { if draft == nil, oldValue != nil { changes.send(.key) } }  // what was heard meanwhile does not count
+    }
     @Published var layout: PrompterLayout { didSet { defaults.set(layout.rawValue, forKey: Self.layoutKey) } }
     @Published var fontSize: Double {
         didSet {
@@ -65,7 +69,7 @@ final class PrompterModel: ObservableObject {
     func back(_ lines: Int = 1) { jump(to: currentLine - lines, how: .back) }
 
     func jump(to line: Int, how: PrompterMove) {
-        guard let count = script?.lines.count, count > 0 else { return }
+        guard draft == nil || how != .voice, let count = script?.lines.count, count > 0 else { return }
         let target = min(max(line, 0), count - 1)
         guard target != currentLine else { return }
         let old = currentLine

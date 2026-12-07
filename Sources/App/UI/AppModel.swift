@@ -51,6 +51,8 @@ final class AppModel: ObservableObject {
     let meter = MeterModel()
     let clock = ClockModel()
     let scripts = ScriptLibrary()
+    /// Watches for a click away from the script being edited.
+    private var clicks: Any?
     let library = TakeLibrary()
     let markSettings = MarkSettings()
     let scene = SceneModel()
@@ -89,7 +91,6 @@ final class AppModel: ObservableObject {
     }
     @Published private(set) var lowDisk = false
     @Published var problem: String?
-    @Published var editor: ScriptEditor?
     @Published var showHelp = false {
         didSet { if !showHelp { helpEntry = nil } }
     }
@@ -259,9 +260,9 @@ final class AppModel: ObservableObject {
     // MARK: Transport
 
     func record() {
-        guard engine.state == .idle, active == nil, editor == nil, !placing else {
+        guard engine.state == .idle, active == nil, !placing else {
             // Still closing the last one.
-            if !isTaking, over == nil, editor == nil, !placing, active != nil || engine.state == .finishing { recordAfter = true }
+            if !isTaking, over == nil, !placing, active != nil || engine.state == .finishing { recordAfter = true }
             return
         }
         if let free = clock.freeSpace, free < Self.stopBytes {
@@ -611,7 +612,8 @@ final class AppModel: ObservableObject {
         edit.pause()
         // The script goes to where that part was read, if it is still the same script.
         if let old = Take.load(for: take.movie), let lines = old.script?.lines,
-           lines == prompter.script?.lines, let line = old.lineTimes.last(where: { $0.at <= range.start + 0.1 })?.line {
+           let said = old.lineTimes.last(where: { $0.at <= range.start + 0.1 })?.line, lines.indices.contains(said), old.script?.path == prompter.script?.url?.path,
+           let line = prompter.script?.lines.indices.filter({ prompter.script?.lines[$0] == lines[said] }).min(by: { abs($0 - said) < abs($1 - said) }) {
             prompter.jump(to: line, how: .key)
         }
         edit.seek(range.start)
@@ -840,15 +842,14 @@ final class AppModel: ObservableObject {
         }
     }
     func keeper() { addMark { s, t in s.keeper(at: t); return "Starred" } }
-    /// In the script editor, Cmd+Z is the usual text undo.
-    private var typing: NSTextView? { editor == nil ? nil : NSApp.keyWindow?.firstResponder as? NSTextView }
+    /// While typing, Cmd+Z is the usual text undo.
     private var text: NSTextView? { window?.firstResponder as? NSTextView }
     func menuUndo() { undoOrRedo(undo: true) }
     func menuRedo() { undoOrRedo(undo: false) }
 
     private func undoOrRedo(undo: Bool) {
-        if editor != nil || (text != nil && !(text is WordsView)) {
-            let m = (typing ?? text)?.undoManager
+        if text != nil, !(text is WordsView) {
+            let m = text?.undoManager
             if undo { m?.undo() } else { m?.redo() }
         } else if isTaking {
             undo ? self.undo() : redo()
@@ -949,63 +950,134 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private var canEdit: Bool {
+    private var canSwitch: Bool {
         guard state == .idle else { show("Stop the take first"); return false }
-        return editor == nil && window?.attachedSheet == nil
+        return window?.attachedSheet == nil
     }
 
+    // MARK: Editing the script, also while recording
+
+    /// An empty one, with the cursor in it.
     func newScript() {
-        guard canEdit else { return }
-        editor = ScriptEditor(file: nil)
+        guard window?.attachedSheet == nil, endScriptEdit(keep: true) else { return }
+        prompter.load(PrompterScript(text: "", title: "", url: nil))
+        edit(ScriptDraft(file: nil))
     }
 
-    func editScript() {
-        guard canEdit else { return }
-        guard let url = prompter.script?.url else { return show("Open a script first") }
-        do { editor = ScriptEditor(file: try ScriptFile(url)) } catch {
+    /// Puts the cursor in the script, at a line.
+    func editScript(at line: Int? = nil) {
+        guard window?.attachedSheet == nil, prompter.draft == nil else { return }
+        guard let script = prompter.script else { return newScript() }
+        guard let url = script.url else { return edit(ScriptDraft(file: nil)) }
+        do { edit(ScriptDraft(file: try ScriptFile(url), lines: script.lines, line: line ?? prompter.currentLine)) } catch {
             problem = "Could not open \(url.lastPathComponent): \(error.localizedDescription)"
         }
     }
 
-    func openRecent(_ url: URL) {
-        guard canEdit else { return }
-        loadScript(url)
+    private func edit(_ draft: ScriptDraft) {
+        showHelp = false
+        if prompter.layout == .hidden { prompter.layout = .side }
+        if UserDefaults.standard.bool(forKey: "pauseToEdit"), state == .recording {
+            togglePause()
+            draft.paused = true
+        }
+        prompter.draft = draft
+        clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            MainActor.assumeIsolated { self?.clicked(event) }
+            return event
+        }
     }
 
-    func saveScript(_ editor: ScriptEditor) {
+    /// A click anywhere else keeps the edit. Most of the window takes no focus, so nothing else would end it.
+    private func clicked(_ event: NSEvent) {
+        guard prompter.draft != nil, let window, event.window === window, let text = window.firstResponder as? ScriptTextView else { return }
+        let hit = window.contentView.flatMap { $0.hitTest($0.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) }
+        if let hit, let box = text.enclosingScrollView, hit.isDescendant(of: box) { return }
+        endScriptEdit(keep: true)
+    }
+
+    /// false: it could not be saved, and is still open.
+    @discardableResult
+    func endScriptEdit(keep: Bool) -> Bool {
+        guard let draft = prompter.draft else { return true }
+        if keep, draft.changed, !save(draft) { return false }
+        if let clicks { NSEvent.removeMonitor(clicks) }
+        clicks = nil
+        prompter.draft = nil
+        if window?.firstResponder is ScriptTextView { window?.makeFirstResponder(nil) }
+        if draft.paused, state == .paused { togglePause() }
+        return true
+    }
+
+    private func save(_ draft: ScriptDraft) -> Bool {
+        let old = prompter.script?.lines ?? [], title = prompter.script?.title ?? ""
         // Text that is all formatting would leave nothing to read.
-        guard !PrompterScript(text: editor.text, title: "", url: nil).lines.isEmpty else {
-            editor.problem = "There is no text to read yet."
-            return
+        guard !PrompterScript(text: draft.text, title: "", url: nil).lines.isEmpty else {
+            if draft.file != nil { problem = "The script was empty, so your change was not saved." }
+            return true
         }
         do {
             let url: URL
-            if let file = editor.file, !editor.saveAsNew {
-                if editor.changed { try file.save(editor.text) }
-                url = file.url
+            if let file = draft.file {
+                do {
+                    try file.save(draft.text)
+                    url = file.url
+                } catch {
+                    url = try ScriptFile.create(title: title, text: draft.text, in: scripts.folder)
+                    problem = "\(file.url.lastPathComponent) could not be changed, so your version is saved as a new script, \(url.lastPathComponent)."
+                }
             } else {
-                url = try ScriptFile.create(title: editor.title, text: editor.text, in: scripts.folder)
+                url = try ScriptFile.create(title: title, text: draft.text, in: scripts.folder)
             }
-            self.editor = nil
-            loadScript(url, keepPlace: true)
+            let script = PrompterScript(text: draft.text, title: url.deletingPathExtension().lastPathComponent, url: url)
+            use(script, line: ScriptFile.place(of: prompter.currentLine, from: old, to: script.lines))
+            scripts.used(url)
+            return true
         } catch {
-            editor.problem = error.localizedDescription
-            editor.saveAsNew = editor.file != nil
+            problem = "Could not save the script: \(error.localizedDescription)"
+            return false
         }
     }
 
-    private func loadScript(_ url: URL, keepPlace: Bool = false) {
+    private func use(_ script: PrompterScript, line: Int) {
+        prompter.load(script, line: line)
+        active?.session.edited(.init(path: script.url?.path, title: script.title, lines: script.lines), line: prompter.currentLine, at: engine.currentTime)
+    }
+
+    /// Only ones written here: other files may be linked to by their name.
+    var canRenameScript: Bool {
+        guard let script = prompter.script else { return false }
+        return script.url.map { $0.deletingLastPathComponent().standardizedFileURL.path == scripts.folder.standardizedFileURL.path } ?? true
+    }
+
+    func renameScript(_ title: String) {
+        guard canRenameScript, let script = prompter.script, title != script.title, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        guard let url = script.url else { return prompter.load(PrompterScript(text: "", title: title, url: nil)) }
+        let new = url.deletingLastPathComponent().appendingPathComponent(ScriptFile.fileName(title)).appendingPathExtension(url.pathExtension)
+        guard new != url else { return }
+        do {
+            try FileManager.default.moveItem(at: url, to: new)
+            use(try PrompterScript.load(new), line: prompter.currentLine)
+            scripts.used(new)
+        } catch {
+            problem = "Could not rename the script: \(error.localizedDescription)"
+        }
+    }
+
+    func openRecent(_ url: URL) {
+        guard canSwitch else { return }
+        loadScript(url)
+    }
+
+    private func loadScript(_ url: URL) {
+        guard endScriptEdit(keep: true) else { return }
         do {
             let script = try PrompterScript.load(url)
             guard !script.lines.isEmpty else {
                 problem = "\(url.lastPathComponent) has no text to read."
                 return
             }
-            // An edit of the script on screen keeps the reader's place.
-            let same = prompter.script.flatMap { $0.url?.path == url.path ? $0 : nil }
-            prompter.load(script, line: keepPlace ? same.map {
-                ScriptFile.place(of: prompter.currentLine, from: $0.lines, to: script.lines)
-            } ?? 0 : 0)
+            prompter.load(script)
             scripts.used(url)
             if prompter.layout == .hidden { prompter.layout = .side }
         } catch {
@@ -1014,11 +1086,11 @@ final class AppModel: ObservableObject {
     }
 
     func closeScript() {
-        guard state == .idle else { return show("Stop the take first") }
+        guard canSwitch, endScriptEdit(keep: true) else { return }
         prompter.clear()
     }
 
-    func nextLayout() { prompter.layout = prompter.layout.next }
+    func nextLayout() { guard endScriptEdit(keep: true) else { return }; prompter.layout = prompter.layout.next }
 
     // MARK: Disk
 
@@ -1066,7 +1138,9 @@ final class AppModel: ObservableObject {
     /// True when the key was ours.
     private func handleKey(_ event: NSEvent) -> Bool {
         // Nothing else in the window takes plain keys, so macOS would beep at them, into the mic.
-        ours(event) && (act(event) || Self.beeps(event.modifierFlags, event.keyCode))
+        if prompter.draft != nil, event.window === window, event.modifierFlags.intersection([.command, .control, .option]) == .command, isTaking,
+           [".", "r"].contains(event.charactersIgnoringModifiers ?? "") { return act(event) }
+        return ours(event) && (act(event) || Self.beeps(event.modifierFlags, event.keyCode))
     }
 
     /// Keys macOS would answer with a beep. Tab moves around, and Command and Control belong to the menus.

@@ -68,8 +68,9 @@ enum HelpCatalog {
                   text: "Right-click Scrap, Cut in, Cut out or Back line to set how far it goes."),
         ]),
         .init(title: "Script", entries: [
-            .init(name: "New Script", keys: ["Cmd N"], text: "Type or paste a script."),
-            .init(name: "Edit Script", keys: ["Cmd E"], text: "Change the script on screen. Stop the take first."),
+            .init(name: "New Script", keys: ["Cmd N"], text: "An empty script, ready to type or paste into. It saves itself when you click away."),
+            .init(name: "Edit Script", keys: ["Cmd E"], text: "Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done."),
+            .init(name: "Name a script", text: "Click its name, above the script. Files you keep in other folders can't be renamed here."),
             .init(name: "Open Script", keys: ["Cmd O"],
                   text: "Opens a text or Markdown file. Recent ones are in the Script menu."),
             .init(name: "Script: side, top, off", keys: ["T"],

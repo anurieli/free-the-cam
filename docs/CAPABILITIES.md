@@ -30,7 +30,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 
 | What | How | Status |
 |---|---|---|
-| Write or edit a script in the app, keeping your place | `Cmd+N`, `Cmd+E` | Saving tested, window built |
+| Write or edit a script right in the panel, also while recording, keeping your place | `Cmd+N`, `Cmd+E`, or double-click a line | Tested without a camera |
 | Reopen a recent script | Script menu | Built |
 | Choose where new scripts are saved | Settings | Built |
 | Open a `.md` or `.txt` script, with formatting removed | `Cmd+O` | Tested |
@@ -106,7 +106,7 @@ Exports are saved in the project's `exports` folder (beside the take, for older 
 
 Retake, Insert and Keep recording happen inside the editor, with a 3-2-1 countdown that plays the 2 seconds before. `Esc` cancels, and keeps what was recorded as its own take. Parts recorded into a take are not listed as takes of their own. All of this is built, not yet tried with a live camera.
 
-**Check by hand: no beeps.** Press every letter, number and arrow, and Delete, Return and Esc, in the recorder and in the editor. None may beep. Then type in the script editor and a rename box: typing must work.
+**Check by hand: no beeps.** Press every letter, number and arrow, and Delete, Return and Esc, in the recorder and in the editor. None may beep. Then type in the script panel and a rename box: typing must work.
 
 ## Projects and takes
 
@@ -183,8 +183,9 @@ These buttons leave notes for the edit. They never cut or delete any video. They
 
 ### Script
 
-- **New Script** (`Cmd N`): Type or paste a script.
-- **Edit Script** (`Cmd E`): Change the script on screen. Stop the take first.
+- **New Script** (`Cmd N`): An empty script, ready to type or paste into. It saves itself when you click away.
+- **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
+- **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.
 - **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
 - **Script: side, top, off** (`T`): Shows the script beside the picture, over the top of it, or not at all.
 - **Move a line** (`Up`, `Down`): Moves without marking a cut. You can also click a line.

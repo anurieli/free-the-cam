@@ -1,0 +1,185 @@
+import AppKit
+import SwiftUI
+
+/// A script being edited in the panel.
+@MainActor
+final class ScriptDraft {
+    /// nil for a new script.
+    let file: ScriptFile?
+    var text: String
+    /// Where the cursor starts.
+    let cursor: Int
+    /// Recording was paused for this.
+    var paused = false
+
+    init(file: ScriptFile?, lines: [String] = [], line: Int = 0) {
+        self.file = file
+        text = file?.text ?? ""
+        cursor = Self.find(line, of: lines, in: text)
+    }
+
+    var changed: Bool { text != (file?.text ?? "") }
+
+    /// Where a line on screen starts in the file, which can have formatting in it.
+    nonisolated static func find(_ line: Int, of lines: [String], in text: String) -> Int {
+        let all = text as NSString
+        var from = 0, place = 0
+        for (i, one) in lines.enumerated() where i <= line {
+            let rest = NSRange(location: from, length: all.length - from), words = one.split(separator: " ")
+            for part in [one, words.prefix(3).joined(separator: " "), String(words.first ?? "")] where !part.isEmpty {
+                let r = all.range(of: part, range: rest)
+                guard r.location != NSNotFound else { continue }
+                place = r.location
+                from = NSMaxRange(r)
+                break
+            }
+        }
+        return place
+    }
+}
+
+/// The text box in the script panel.
+struct ScriptTextBox: NSViewRepresentable {
+    let draft: ScriptDraft
+    let size: CGFloat
+    let done: (_ keep: Bool) -> Void
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let view = ScriptTextView()
+        view.done = done
+        view.isRichText = false
+        view.allowsUndo = true
+        view.drawsBackground = false
+        view.textColor = .white
+        view.insertionPointColor = .white
+        view.isAutomaticQuoteSubstitutionEnabled = false
+        view.isAutomaticDashSubstitutionEnabled = false
+        view.isAutomaticTextReplacementEnabled = false
+        view.textContainerInset = NSSize(width: 18, height: 16)
+        view.isVerticallyResizable = true
+        view.autoresizingMask = [.width]
+        view.textContainer?.widthTracksTextView = true
+        view.delegate = context.coordinator
+        view.string = draft.text
+        view.setAccessibilityLabel("Script")
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.documentView = view
+        view.frame.size = scroll.contentSize
+        style(view)
+        let at = min(draft.cursor, (draft.text as NSString).length)
+        view.setSelectedRange(NSRange(location: at, length: 0))
+        DispatchQueue.main.async {
+            view.window?.makeFirstResponder(view)
+            view.scrollRangeToVisible(NSRange(location: at, length: 0))
+        }
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        if let view = scroll.documentView as? NSTextView { style(view) }
+    }
+
+    private func style(_ view: NSTextView) {
+        let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+        if view.font != font { view.font = font }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(draft) }
+
+    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
+        let draft: ScriptDraft
+        init(_ draft: ScriptDraft) { self.draft = draft }
+        func textDidChange(_ note: Notification) { if let view = note.object as? NSTextView { draft.text = view.string } }
+    }
+}
+
+/// Esc goes back to how it was. Command Return, or clicking away, keeps it.
+final class ScriptTextView: NSTextView {
+    var done: ((Bool) -> Void)?
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53, !hasMarkedText() { done?(false) } else { super.keyDown(with: event) }
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if window?.firstResponder === self, event.keyCode == 36 || event.keyCode == 76, event.modifierFlags.contains(.command) {
+            done?(true)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
+        if ok { DispatchQueue.main.async { [done] in done?(true) } }
+        return ok
+    }
+}
+
+/// Above the script, at the side or over the picture: its name, and Follow Voice.
+struct PrompterHeader: View {
+    let model: AppModel
+    @ObservedObject var prompter: PrompterModel
+    @ObservedObject var voice: VoiceFollower
+    @State private var title: String?
+    @FocusState private var inTitle: Bool
+
+    init(model: AppModel) {
+        self.model = model
+        prompter = model.prompter
+        voice = model.voice
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if prompter.draft != nil {
+                Button("Done") { model.endScriptEdit(keep: true) }.focusable(false).howTo("Edit Script", "Saves the script. Cmd Return. Esc goes back to how it was.")
+                Text(voice.isOn ? "Editing script, Follow Voice paused" : "Editing script")
+                    .font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Color.accentColor, in: Capsule())
+                Spacer(minLength: 0)
+            } else {
+                if let shown = prompter.script?.title { name(shown) }
+                Spacer(minLength: 0)
+                Button { model.editScript() } label: { Image(systemName: "pencil") }.focusable(false).howTo("Edit Script")
+                KeyCap("V")
+                Toggle("Follow Voice", isOn: Binding(get: { voice.isOn }, set: { if $0 != voice.isOn { voice.toggle() } }))
+                    .toggleStyle(.switch)
+                    .font(.system(size: 14, weight: .semibold))
+                    .fixedSize()
+                    .focusable(false)
+                    .disabled(!voice.isAvailable)
+                    .howTo("Turn it on or off", voice.isAvailable ? HelpCatalog.voiceTip
+                          : "To use Follow Voice, allow Free the Cam under Speech Recognition in System Settings.")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+    }
+
+    @ViewBuilder private func name(_ shown: String) -> some View {
+        if title != nil {
+            TextField("Title", text: Binding(get: { title ?? "" }, set: { title = $0 }))
+                .textFieldStyle(.roundedBorder).focused($inTitle)
+                .onSubmit { finish() }
+                .onExitCommand { title = nil }
+                .onChange(of: inTitle) { _, now in if !now { finish() } }
+                .onAppear { inTitle = true }
+        } else {
+            Text(shown.isEmpty ? "Untitled script" : shown)
+                .font(.system(size: 14, weight: .semibold)).lineLimit(1).foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+                .onTapGesture { if model.canRenameScript { title = shown } }
+                .howTo("Name a script")
+        }
+    }
+
+    private func finish() {
+        guard let new = title else { return }
+        title = nil
+        model.renameScript(new)
+    }
+}

@@ -44,7 +44,7 @@ package struct Take: Codable, Equatable {
 
     package struct Script: Codable, Equatable {
         /// null for a script that did not come from a file.
-        var path: String?
+        package var path: String?
         var title: String
         package var lines: [String]
 

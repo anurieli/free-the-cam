@@ -50,7 +50,7 @@ Here's how I use it. I record in here and get it to the most ideal raw footage f
 | `B` | Go back a line in your script and mark the bad try |
 | `Cmd+Z` | Undo the last mark |
 | `Option+Left`, `Option+Right` | Move the mark you just made (add `Shift` for its end) |
-| `Cmd+N`, `Cmd+E`, `Cmd+O` | Write, edit or open a script |
+| `Cmd+N`, `Cmd+E`, `Cmd+O` | Write, edit or open a script. Double-click a line to edit it, even while recording |
 | `T` | Teleprompter at the side, on top, or off |
 | `Up`, `Down` | Move the script a line |
 | `+`, `-` | Teleprompter text size |

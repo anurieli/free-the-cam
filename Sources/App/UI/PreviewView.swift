@@ -153,8 +153,8 @@ struct PreviewArea: View {
             GeometryReader { geo in
                 if prompter.layout == .overlay, prompter.script != nil {
                     VStack(spacing: 0) {
-                        PrompterHeader(voice: model.voice)
-                        PrompterView(model: prompter, overlay: true)
+                        PrompterHeader(model: model)
+                        PrompterView(model: prompter, overlay: true, here: here)
                     }
                         .frame(width: geo.size.width, height: geo.size.height / 3)
                         .background(Color.black.opacity(0.6))

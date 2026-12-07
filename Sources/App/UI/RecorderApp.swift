@@ -18,8 +18,8 @@ struct RecorderApp: App {
         .defaultSize(width: 1500, height: 920)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Script...") { model.newScript() }.keyboardShortcut("n")
-                Button("Edit Script...") { model.editScript() }.keyboardShortcut("e")
+                Button("New Script") { model.newScript() }.keyboardShortcut("n")
+                Button("Edit Script") { model.editScript() }.keyboardShortcut("e")
                 Button("Open Script...") { model.openScript() }.keyboardShortcut("o")
                 RecentScriptsMenu(model: model, scripts: model.scripts)
                 Button("Close Script") { model.closeScript() }
@@ -57,7 +57,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if AppModel.shared.editor?.changed == true {
+        AppModel.shared.endScriptEdit(keep: true)
+        if AppModel.shared.prompter.draft?.changed == true {
             let alert = NSAlert()
             alert.messageText = "Your script has unsaved changes"
             alert.addButton(withTitle: "Keep Editing")
@@ -109,6 +110,7 @@ struct SettingsView: View {
     @ObservedObject var library: TakeLibrary
     @ObservedObject var scripts: ScriptLibrary
     @AppStorage("undoSteps") private var undoSteps = 10
+    @AppStorage("pauseToEdit") private var pauseToEdit = false
 
     var body: some View {
         Form {
@@ -143,6 +145,8 @@ struct SettingsView: View {
                 }
             }
             .padding(.top, 12)
+            Toggle("Pause recording while I edit the script", isOn: $pauseToEdit)
+                .help("Off: the recording keeps going while you type.")
         }
         .padding(24)
         .frame(width: 560)

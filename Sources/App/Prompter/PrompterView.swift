@@ -1,29 +1,36 @@
 import SwiftUI
 
 /// The script. With `overlay` the background is clear, and the caller draws the dark band.
-/// Nothing here takes keyboard focus: the window's key monitor owns the hotkeys.
+/// Only the text box for editing takes keyboard focus: the window's key monitor owns the hotkeys.
 struct PrompterView: View {
     @ObservedObject var model: PrompterModel
     let overlay: Bool
-
-    init(model: PrompterModel, overlay: Bool) {
-        self.model = model
-        self.overlay = overlay
-    }
+    /// The recorder and the editor can both have one. This says which one is in use.
+    var here = true
 
     var body: some View {
         Group {
-            if let lines = model.script?.lines, !lines.isEmpty {
+            if let draft = model.draft, here {
+                ScriptTextBox(draft: draft, size: model.fontSize) { [weak draft] keep in
+                    if let draft, draft === AppModel.shared.prompter.draft { AppModel.shared.endScriptEdit(keep: keep) }
+                }
+                .id(ObjectIdentifier(draft))
+            } else if let lines = model.script?.lines, !lines.isEmpty {
                 GeometryReader { geo in
                     scroller(lines, size: geo.size)
                 }
             } else {
-                Text("No script yet. Press Cmd+N to write one, or Cmd+O to open one. Don't need one? Press T to hide this.")
-                    .font(.title3)
-                    .foregroundStyle(.white.opacity(0.5))
-                    .multilineTextAlignment(.center)
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 14) {
+                    Text("Type or paste your script here, or open a file.").font(.title3)
+                    Button("Open a file...") { AppModel.shared.openScript() }.howTo("Open Script")
+                    Text("Don't need one? Press T to hide this.").font(.callout)
+                }
+                .foregroundStyle(.white.opacity(0.5))
+                .multilineTextAlignment(.center)
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture { AppModel.shared.editScript() }
             }
         }
         .background(overlay ? Color.clear : Color(white: 0.06))
@@ -67,6 +74,7 @@ struct PrompterView: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
+            .onTapGesture(count: 2) { AppModel.shared.editScript(at: index) }
             .onTapGesture { model.jump(to: index, how: .click) }
             .accessibilityAddTraits(index == model.currentLine ? [.isButton, .isSelected] : .isButton)
             .animation(.easeInOut(duration: 0.2), value: model.currentLine)

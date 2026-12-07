@@ -35,7 +35,7 @@ struct EditorView: View {
             }
             if model.over != nil, prompter.layout == .side, prompter.script != nil {
                 VStack(spacing: 0) {
-                    PrompterHeader(voice: model.voice).background(Color.panel)
+                    PrompterHeader(model: model).background(Color.panel)
                     PrompterView(model: prompter, overlay: false)
                 }
                 .frame(width: 420)

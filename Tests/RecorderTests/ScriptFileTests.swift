@@ -55,6 +55,107 @@ final class ScriptFileTests: XCTestCase {
         XCTAssertEqual(ScriptFile.place(of: 3, from: old, to: ["a"]), 0)
     }
 
+    /// Typing in the panel itself: new, saved by clicking away, reverted by Esc, and the reader's place kept.
+    @MainActor
+    func testEditInThePanel() async throws {
+        _ = NSApplication.shared
+        let model = AppModel.shared, before = model.scripts.folder, oldWindow = model.window
+        model.scripts.folder = folder
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: PrompterView(model: model.prompter, overlay: false))
+        model.window = window
+        defer {
+            model.endScriptEdit(keep: false)
+            model.prompter.clear()
+            model.scripts.folder = before
+            model.window = oldWindow
+            window.close()
+        }
+        func box() async throws -> ScriptTextView {
+            for _ in 0..<40 {
+                window.contentView?.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(50))
+                if let view = window.firstResponder as? ScriptTextView { return view }
+            }
+            return try XCTUnwrap(nil, "The cursor is not in the script")
+        }
+        func key(_ code: UInt16, _ chars: String, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
+            NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                             characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)!
+        }
+        model.newScript()
+        var view = try await box()
+        view.insertText("First line.\nSecond line.\nThird line.", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(view.performKeyEquivalent(with: key(36, "\r", .command)))
+        XCTAssertNil(model.prompter.draft)
+        XCTAssertEqual(model.prompter.script?.lines, ["First line.", "Second line.", "Third line."])
+        let url = try XCTUnwrap(model.prompter.script?.url)
+        XCTAssertEqual(url.deletingLastPathComponent().lastPathComponent, folder.lastPathComponent)
+
+        model.prompter.jump(to: 2, how: .key)
+        model.editScript(at: 1)
+        view = try await box()
+        XCTAssertEqual(view.selectedRange().location, 12)
+        // What is heard while typing moves nothing.
+        model.prompter.jump(to: 0, how: .voice)
+        XCTAssertEqual(model.prompter.currentLine, 2)
+        view.insertText("New line.\n", replacementRange: NSRange(location: NSNotFound, length: 0))
+        window.makeFirstResponder(nil)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertNil(model.prompter.draft)
+        XCTAssertEqual(try ScriptFile(url).text, "First line.\nNew line.\nSecond line.\nThird line.")
+        XCTAssertEqual(model.prompter.currentLine, 3)
+
+        model.editScript()
+        view = try await box()
+        view.insertText("Oops", replacementRange: NSRange(location: NSNotFound, length: 0))
+        view.keyDown(with: key(53, "\u{1b}"))
+        XCTAssertNil(model.prompter.draft)
+        XCTAssertEqual(model.prompter.script?.lines.count, 4)
+
+        // Someone else changed the file: both versions are kept.
+        model.editScript()
+        view = try await box()
+        try Data("Theirs.".utf8).write(to: url)
+        view.insertText("Mine. ", replacementRange: NSRange(location: 0, length: 0))
+        XCTAssertTrue(model.endScriptEdit(keep: true))
+        XCTAssertEqual(try ScriptFile(url).text, "Theirs.")
+        XCTAssertNotEqual(model.prompter.script?.url, url)
+        XCTAssertEqual(model.prompter.script?.lines.first, "Mine.")
+        model.renameScript("Better name")
+        XCTAssertEqual(model.prompter.script?.url?.lastPathComponent, "Better name.md")
+        model.problem = nil
+    }
+
+    func testFindsTheLineInTheFile() {
+        let text = "---\ntitle: x\n---\n# Hello there\nSome **bold** words. And more words here.\nHello there again."
+        let lines = PrompterScript(text: text, title: "", url: nil).lines
+        func after(_ i: Int) -> String { (text as NSString).substring(from: ScriptDraft.find(i, of: lines, in: text)) }
+        XCTAssertTrue(after(0).hasPrefix("Hello there\n"), after(0))
+        XCTAssertTrue(after(2).hasPrefix("And more"), after(2))
+        XCTAssertTrue(after(3).hasPrefix("Hello there again"), after(3))
+    }
+
+    func testEditsDuringATakeKeepWhatWasSaid() {
+        let info = TakeSession.Info(startedAt: Date(), movieFile: "", wavFile: "", width: 0, height: 0, fps: 30, codec: "", droppedFrames: 0, camera: "", mic: "", sampleRate: 48000)
+        let s = TakeSession(info: info, script: .init(path: nil, title: "", lines: ["a", "b", "c"]))
+        s.moved(to: 1, at: 2)
+        s.edited(.init(path: nil, title: "", lines: ["new", "a", "B!", "c"]), line: 2, at: 4)
+        s.moved(to: 3, at: 5)
+        XCTAssertEqual(s.lineTimes.map { s.script!.lines[$0.line] }, ["a", "b", "B!", "c"])
+        // Back to the reworded line: from when it was first said.
+        XCTAssertTrue(s.retake(from: 3, to: 2, at: 6))
+        XCTAssertEqual(s.span(of: .mark(0), now: 6), 2...6)
+        XCTAssertFalse(s.retake(from: 3, to: 0, at: 6))
+        s.edited(.init(path: nil, title: "", lines: []), line: 0, at: 7)
+        s.moved(to: 0, at: 8)
+        XCTAssertEqual(s.lineTimes.count, 4)
+        let late = TakeSession(info: info, script: nil)
+        late.edited(.init(path: nil, title: "t", lines: ["x"]), line: 0, at: 1)
+        XCTAssertEqual(late.lineTimes, [.init(line: 0, at: 1)])
+    }
+
     func testDocsCarryTheHelpText() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let docs = try String(contentsOf: root.appendingPathComponent("docs/CAPABILITIES.md"), encoding: .utf8)
@@ -83,7 +184,6 @@ final class ScriptFileTests: XCTestCase {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
         _ = NSApplication.shared
         let model = AppModel.shared
-        let editor = ScriptEditor(file: nil)
         var extra: [(String, AnyView, NSSize)] = []
         if let path = ProcessInfo.processInfo.environment["RECORDER_TAKE"] {
             let (takes, _) = await TakeLibrary.scan(URL(fileURLWithPath: path))
@@ -120,8 +220,8 @@ final class ScriptFileTests: XCTestCase {
             ("howto", AnyView(HowToOverlay(model: model)), NSSize(width: 1500, height: 920)),
             ("howto-small", AnyView(HowToOverlay(model: model)), NSSize(width: 1180, height: 720)),
             ("scrap", AnyView(MarkSettingsView(settings: model.markSettings, panel: .scrap)), NSSize(width: 330, height: 200)),
-            ("header", AnyView(PrompterHeader(voice: model.voice)), NSSize(width: 420, height: 38)),
-            ("editor", AnyView(ScriptEditorView(editor: editor, model: model)), NSSize(width: 760, height: 600)),
+            ("header", AnyView(PrompterHeader(model: model)), NSSize(width: 420, height: 38)),
+            ("script-empty", AnyView(PrompterView(model: model.prompter, overlay: false)), NSSize(width: 420, height: 500)),
         ]
         for (name, view, size) in views + extra {
             let host = NSHostingView(rootView: view.preferredColorScheme(.dark).background(Color.windowBack))

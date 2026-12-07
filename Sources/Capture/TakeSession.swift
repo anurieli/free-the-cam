@@ -57,7 +57,11 @@ package final class TakeSession {
     static let minSpeech = 0.2
 
     package var info: Info
-    let script: Take.Script?
+    /// Every line the script has had in this take. An edited line is added at the end, so what was said stays as it was.
+    package private(set) var script: Take.Script?
+    /// The script on screen now, and each line's numbers in `script`, newest last.
+    private var shown: [String] = []
+    private var numbers: [[Int]] = []
     package private(set) var marks: [Mark] = []
     private(set) var lineTimes: [Take.LineTime] = []
     package private(set) var cutIn: Double?
@@ -74,7 +78,9 @@ package final class TakeSession {
     package init(info: Info, script: Take.Script?, line: Int = 0, muted: Bool = false) {
         self.info = info
         self.script = script
-        currentLine = script == nil ? nil : line
+        shown = script?.lines ?? []
+        numbers = shown.indices.map { [$0] }
+        currentLine = numbers.indices.contains(line) ? line : nil
         segmentStart = 0
         segmentFirstLine = currentLine
         if let currentLine { lineTimes.append(.init(line: currentLine, at: 0)) }
@@ -114,9 +120,45 @@ package final class TakeSession {
 
     /// The prompter moved. Moves while paused only change which line the next segment starts on.
     package func moved(to line: Int, at t: Double) {
-        guard script != nil else { return }
-        currentLine = line
-        if segmentStart != nil { lineTimes.append(.init(line: line, at: t)) }
+        guard numbers.indices.contains(line), let number = numbers[line].last else { return }
+        currentLine = number
+        if segmentStart != nil { lineTimes.append(.init(line: number, at: t)) }
+    }
+
+    /// The script was edited. `line` is where the reader is now.
+    package func edited(_ new: Take.Script, line: Int, at t: Double) {
+        var removed = Set<Int>(), inserted = Set<Int>()
+        for change in new.lines.difference(from: shown) {
+            switch change {
+            case let .remove(offset, _, _): removed.insert(offset)
+            case let .insert(offset, _, _): inserted.insert(offset)
+            }
+        }
+        var all = script?.lines ?? [], next: [[Int]] = [], i = 0, j = 0
+        while j < new.lines.count || i < shown.count {
+            var was: [[Int]] = []
+            while removed.contains(i) { was.append(numbers[i]); i += 1 }
+            var k = 0
+            while inserted.contains(j) {
+                // A reworded line is still the same line to go back to.
+                all.append(new.lines[j])
+                next.append((k < was.count ? was[k] : []) + [all.count - 1])
+                j += 1
+                k += 1
+            }
+            guard i < shown.count, j < new.lines.count else { break }
+            next.append(numbers[i])
+            i += 1
+            j += 1
+        }
+        shown = new.lines
+        numbers = next
+        var kept = new
+        kept.lines = all
+        script = kept
+        let now = numbers.indices.contains(line) ? numbers[line].last : nil
+        if let now, now != currentLine, segmentStart != nil { lineTimes.append(.init(line: now, at: t)) }
+        currentLine = now
     }
 
     // MARK: Marks
@@ -148,8 +190,9 @@ package final class TakeSession {
     /// Going back to say `target` again: cuts everything since it was first said.
     @discardableResult
     package func retake(from line: Int, to target: Int, at now: Double) -> Bool {
-        guard target < line, let first = lineTimes.first(where: { $0.line == target }) else { return false }
-        return addCut(from: first.at, to: now, .retake, lines: [target, line])
+        guard target < line, numbers.indices.contains(target), numbers.indices.contains(line),
+              let first = lineTimes.first(where: { numbers[target].contains($0.line) }) else { return false }
+        return addCut(from: first.at, to: now, .retake, lines: [first.line, numbers[line].last ?? line])
     }
 
     package func keeper(at t: Double) { marks.append(.keeper(at: t)) }
