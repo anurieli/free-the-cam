@@ -1,8 +1,8 @@
 # What Free the Cam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-06.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-07.
 
-**Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on this date.
+**Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
 ## Record
 

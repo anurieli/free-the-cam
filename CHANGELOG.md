@@ -53,3 +53,4 @@
 - Recording into a take now switches fully to the recorder. Retake is called Record over, and the + at the end of the timeline continues the take.
 - Every part of a take is its own block on the timeline, and parts you add take up room there.
 - Remove a shared screen with the X on it, or right-click it for more. In the editor, the Screen row changes when and how it shows.
+- Version 1.1.

@@ -18,6 +18,36 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 
 Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 
+## From the camera to the file
+
+1. `CaptureEngine` runs the camera and the mic. Its public calls are for the main thread. Samples arrive on one queue, and changes to the session happen on another.
+2. `TakeWriter` writes the movie and the WAV. Time zero is the first video frame. A pause is a stretch of the capture clock: what was captured in it is left out, and everything later moves back. Both files get the same sound samples, so they can't drift apart.
+3. `ScreenCapture` shows what was picked in the macOS picker, and `ScreenWriter` writes it as a third file on the same timeline. The layout is not drawn into any file. `SceneModel` notes each change and when it was made.
+4. `TakeSession` collects the pauses, mutes, marks and script lines. It has no clock: it is told the time, so tests can run it without a camera.
+5. When it's done, `AppModel` saves the take's document, and what comes after a take (a copy, or a command) runs in the background. Nobody waits for it to record again.
+
+`AppModel` is the window's model, and decides what the keys do. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
+
+## From an edit to a video
+
+1. `EditorModel` opens a take. It holds the `Timeline`, and changes it with `change`, or `drag` and `endDrag`.
+2. `Timeline` works out the pieces to play. Cuts are skipped, and recorded parts play in place of what they replace.
+3. `EditMedia.build` turns the pieces into an AVFoundation composition, with the files each one is from.
+4. `SceneCompositor` draws each frame: camera, screen, blurs. Each stretch carries its own layout.
+5. The editor plays that, or the export saves it.
+
+## Three kinds of time
+
+Mixing these up is the easiest mistake to make here.
+
+| Time | What it is | Where |
+|---|---|---|
+| Recording | Seconds in the recording, pauses left out. Everything saved uses it | `Timeline`, `Take`, `SceneFile` |
+| View | Where something is on the editor's timeline. Deleted parts take no room, and added parts do | `Timeline.Axis` changes one to the other |
+| Edited | Seconds in the finished video | `EditMedia.build`. `Timeline.source` changes it back to recording time |
+
+A part that was recorded later is a file of its own, with its own recording time and its own layouts.
+
 ## Decisions
 
 ### 1. Recordings are never changed
@@ -47,3 +77,18 @@ Takes recorded before projects existed are read from their ordinary folders. The
 Names other parts may use are marked `package`. Everything else stays inside.
 
 *Instead of:* folders in one target, which is what came before. A test had to guard the borders, and it could only guess.
+
+### 7. The screen is its own file, and the layout is data
+The camera and the screen are recorded separately, whole. How they share the picture is a list of changes, each with a time. So when the screen shows, and how, can be changed after recording: the changed list goes in the edit, and the one made while recording stays as it was.
+
+A screen can come and go during a take. There is still one screen file, and the layouts say when it is seen. When a window is resized while recording, the file's size can't change, so each layout also says which part of its picture is the window.
+
+*Instead of:* drawing the finished picture while recording. It is simpler, but a layout picked by mistake would be permanent.
+
+### 8. One recorder
+Continue, Insert and Record over use the same screen, keys and code as a new take. `AppModel.over` says where the recording goes when it's done. If it is cancelled, the take is as it was, and what was recorded is kept as its own take.
+
+*Instead of:* recording inside the editor, which is what came before. Two ways to record meant that each one was missing things.
+
+### 9. Throwing away means the Trash
+Restart, Cancel and Trash move files to the macOS Trash. The app never erases a recording.

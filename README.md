@@ -16,15 +16,17 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 
 - **Record:** start, pause, continue, whatever you want.
 - **Track back while you're recording:** messed up? Go back, fix it and keep going.
+- **Share your screen:** put it over you, or behind you. Switch, add or remove it while you record, and fix it afterwards.
+- **Throw it away:** bad start? Restart or cancel right above the record button. It goes to the Trash, so you can get it back.
 - **Cut:** take out the bad parts.
-- **Add:** forgot to say something? Record it and drop it in the middle.
+- **Add:** forgot to say something? Record it and drop it in the middle, or keep going from the end.
 - **Record over it:** say it better, right on top of the old one. The original is always kept.
 - **Edit your audio:** clean it up, silence a part, cut the long pauses.
 - **Edit by reading:** your take becomes text. Delete the words, and they're cut from the video (needs macOS 26).
 - **Change your mind:** undo anything, even a retake, even after you quit.
 - **Send it off:** export a finished video, or everything you recorded plus your cuts, ready for an editor to open.
 - **Blur:** hide a face, a name or anything else on screen.
-- **Read a script:** there's a teleprompter, and it can follow your voice.
+- **Read a script:** there's a teleprompter, and it can follow your voice. Fix the words right there, even while recording.
 
 ## This is not video editing software
 
@@ -119,5 +121,10 @@ Pick a different folder in Settings. You can also choose what happens after each
 ## Help build it
 
 Found a bug? Open an issue. Fixed it? Send a pull request. `swift test` runs the tests.
+
+- [How it's built, and why](docs/ARCHITECTURE.md)
+- [What gets saved on your Mac](docs/FORMAT.md)
+- [Everything it can do](docs/CAPABILITIES.md)
+- [What changed](CHANGELOG.md)
 
 [MIT license](LICENSE).
