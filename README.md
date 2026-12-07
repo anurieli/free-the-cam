@@ -72,7 +72,7 @@ Click a saved take to edit it:
 | `A` | Add a new part where you are |
 | `B` | Blur part of the picture |
 | `C` | Show the original |
-| `E` | Continue recording this take, or click the + at the end of the timeline |
+| `E` | Continue recording this take, from the end or from where you are. The + on the timeline always adds to the end |
 | `R` | Back to the camera, for a new take |
 
 It can also clean up your voice and cut long pauses. Export saves a new video, or just the voice. Takes can be sorted into projects.

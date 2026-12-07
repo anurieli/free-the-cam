@@ -37,7 +37,7 @@ struct EditorView: View {
             Text(edit.take.title).font(.system(size: 16, weight: .bold)).lineLimit(1)
             HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength)
             Spacer()
-            Button { model.recordMore() } label: { Label("Continue recording", systemImage: "record.circle").fixedSize() }
+            Button { model.continueTake() } label: { Label("Continue recording", systemImage: "record.circle").fixedSize() }
                 .focusable(false)
                 .disabled(edit.media == nil)
                 .howTo("Continue recording")

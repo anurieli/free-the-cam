@@ -84,6 +84,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Adjust a cut | Drag its red edges, or turn it off in the list | Logic tested, dragging built |
 | Record over from any point, or a picked part, and switch back to the original | `N` | Saving, playing and exporting tested, recording it in the app built |
 | Go back and edit in the middle of recording | `E` | Built |
+| Choose to add to the end or record over, when you continue from the middle | `E` in the editor | When it asks is tested, the question is built |
 | Continue recording, as one video | `E` in the editor, or the + at the end of the timeline | Saving, playing and exporting tested, recording it in the app built |
 | Add a new part, and drag it to move it | `A` | Saving, playing and exporting tested, recording and dragging built |
 | Silence the voice and keep the picture | `M` | Tested |
@@ -254,7 +255,7 @@ Open a take, or press E while recording, and move to the spot you want.
 - **Insert** (`A`): Adds a new part where you are. Nothing is removed.
 - **Delete a part** (`Delete`): Click a part and press Delete. It's gone from the video. For a new part, the button beside it in the Cuts list can also go back to the original, or delete the original and keep the new one.
 - **Clean up unused parts**: Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back.
-- **Continue recording** (`E`): The + at the end of the timeline. Carries on from the end of this take, as one video, after a short countdown. New parts are tagged until you quit.
+- **Continue recording** (`E`): Carries on from the end of this take, as one video, after a short countdown. If you're in the middle of it, you choose: add to the end, or record over from there. The + at the end of the timeline always adds to the end. New parts are tagged until you quit.
 
 ### Takes and saving
 

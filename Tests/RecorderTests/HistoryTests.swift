@@ -125,6 +125,7 @@ final class HistoryTests: XCTestCase {
             XCTAssertEqual(Double(e.partPeaks["REC_2.mov"]?.count ?? 0) / 100, part.length, accuracy: 1)
             let fill = Timeline.Fill(file: "a", parts: [.init(start: 1, end: 2), .init(start: 5, end: 8)])
             XCTAssertEqual([0, 0.5, 1, 3, 9].map(fill.time), [1, 1.5, 5, 7, 8])
+            XCTAssertEqual([0, 0.4, 12, 32.8, 33].map { AppModel.couldMeanHere($0, of: 33) }, [false, false, true, false, false])
             e.scrub(to: 3 + part.length / 2)
             XCTAssertEqual(e.head.time, 3, accuracy: 0.01)
             XCTAssertEqual(e.head.inside, part.length / 2, accuracy: 0.01)

@@ -132,7 +132,7 @@ enum HelpCatalog {
             .init(name: "Insert", keys: ["A"], text: "Adds a new part where you are. Nothing is removed."),
             .init(name: "Delete a part", keys: ["Delete"], text: "Click a part and press Delete. It's gone from the video. For a new part, the button beside it in the Cuts list can also go back to the original, or delete the original and keep the new one."),
             .init(name: "Clean up unused parts", text: "Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back."),
-            .init(name: "Continue recording", keys: ["E"], text: "The + at the end of the timeline. Carries on from the end of this take, as one video, after a short countdown. New parts are tagged until you quit."),
+            .init(name: "Continue recording", keys: ["E"], text: "Carries on from the end of this take, as one video, after a short countdown. If you're in the middle of it, you choose: add to the end, or record over from there. The + at the end of the timeline always adds to the end. New parts are tagged until you quit."),
         ]),
         .init(title: "Takes and saving", entries: [
             .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),
