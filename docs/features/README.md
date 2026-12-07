@@ -8,7 +8,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | How it must behave, and why | These pages |
 | How the code works | [ARCHITECTURE.md](../ARCHITECTURE.md) |
 
-**Recording:** [Basic controls](recording/basics.md) · [Screen sharing](recording/screen-sharing.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md)
+**Recording:** [Basic controls](recording/basics.md) · [Camera records to its own card](recording/own-card.md) · [Screen sharing](recording/screen-sharing.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md)
 
 **Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Items](editing/items.md) · [Transcript](editing/transcript.md) · [Blur](editing/blur.md) · [Script](editing/script.md)
 
@@ -23,6 +23,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Feature | Tested | Not checked yet |
 |---|---|---|
 | Basic controls | Recording, pausing, muting, crash recovery. Used for real takes | Restart and Cancel with a live camera |
+| Camera records to its own card | The black picture, which takes wait, which clip is offered | A real take with a real camera |
 | Screen sharing | Files, layouts and export | Capturing a live screen, the Screen row with a mouse |
 | Reading a script, Follow Voice | Finding your place | Real speech |
 | Marking mistakes | All marks, words from a recording | Words from a live mic, dragging marks with a mouse |

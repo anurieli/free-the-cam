@@ -104,6 +104,10 @@ package protocol CaptureControlling: AnyObject {
     /// Asks for camera and mic access, restores saved device choices (UserDefaults), starts preview and meters.
     func prepare(completion: @escaping (_ cameraOK: Bool, _ micOK: Bool) -> Void)
     func selectVideo(_ id: String)
+    /// The real picture is recorded on a camera's own card. A camera here is only for reference, or there is none.
+    var ownCard: Bool { get }
+    /// `camera`: the one to use for reference ("" for none), or to record with when off. nil: as it was.
+    func setOwnCard(_ on: Bool, camera: String?)
     /// nil = automatic best format.
     func selectFormat(_ id: String?)
     /// Starts the camera's picture again.

@@ -150,7 +150,7 @@ private struct TopBar: View {
         SettingsLink { Image(systemName: "gearshape") }
             .howTo("Where takes go", "Settings: where takes go, what happens after each one, and more.")
             .focusable(false)
-        Text(model.format?.label ?? "No camera")
+        Text(model.ownCard ? "On the camera" : model.format?.label ?? "No camera")
             .font(.system(size: 16 * max(fit, 0.8), weight: .semibold)).monospacedDigit()
             .fixedSize()
             .howTo("Camera, mic and format", "The picture your camera sends.")
@@ -163,12 +163,14 @@ private struct TopBar: View {
 
     private var pickers: some View {
         HStack(spacing: 8) {
-            Picker("Camera", selection: Binding(get: { model.cameraID ?? "" }, set: { model.selectCamera($0) })) {
-                if model.cameraID == nil { Text("No camera").tag("") }
+            Picker("Camera", selection: Binding(get: { model.ownCard ? AppModel.card : model.cameraID ?? "" }, set: { model.selectCamera($0) })) {
+                if model.cameraID == nil, !model.ownCard { Text("No camera").tag("") }
                 ForEach(model.cameras) { Text($0.name).tag($0.id) }
+                Divider()
+                Text("Camera records to its own card").tag(AppModel.card)
             }
             .frame(width: max(140, 180 * fit))
-            .howTo("Camera, mic and format", "The camera to record with.")
+            .howTo(model.ownCard ? "Camera records to its own card" : "Camera, mic and format", "The camera to record with, or your camera's own card.")
             Picker("Mic", selection: Binding(get: { model.micID ?? "" }, set: { model.selectMic($0) })) {
                 if model.micID == nil { Text("No mic").tag("") }
                 ForEach(model.mics) { Text($0.name).tag($0.id) }
@@ -219,7 +221,7 @@ private struct LeftOutQuestion: View {
 
     var body: some View {
         Color.clear.confirmationDialog(
-            "This leaves out most of what you recorded", isPresented: Binding(get: { model.leavingOut != nil }, set: { if !$0 { model.leavingOut = nil } }), presenting: model.leavingOut
+            model.leavingOut?.title ?? "", isPresented: Binding(get: { model.leavingOut != nil }, set: { if !$0 { model.leavingOut = nil } }), presenting: model.leavingOut
         ) { what in
             Button("Export Anyway") { what.go() }
             Button("Cancel", role: .cancel) {}
@@ -261,6 +263,15 @@ private struct Notices: View {
                     Button("Not now") { model.sawFootage() }.focusable(false).help("Hides this until Footage has more.")
                 }
             }
+            if let offer = model.cameraOffer, model.state == .idle, model.lineUp == nil {
+                notice(offer.text, .gray, text: .white) {
+                    Button("Attach...") { model.attach(offer) }.focusable(false).howTo("Attach the camera file", "Lines it up by sound. You check it before anything changes.")
+                    Button("Not now") { model.notNow(offer) }.focusable(false).help("Hides this until you open Free the Cam again.")
+                }
+            }
+            if model.ownCard, model.state == .idle, model.edit == nil || model.over != nil {
+                notice("Press record on your camera first.", .yellow) { EmptyView() }
+            }
             if let saving = model.saving {
                 if saving.running {
                     notice("Saving video \(min(saving.done.count + saving.problems.count + 1, saving.count)) of \(saving.count) in \(saving.folder.lastPathComponent)", .gray, text: .white) {
@@ -300,7 +311,7 @@ private struct Notices: View {
                     Button("Copy details") { model.copyCameraReport() }.focusable(false).howTo("No picture", "Copies what the camera was asked for and what it sends.")
                 }
             }
-            if let format = model.format, format.width < 3840 {
+            if let format = model.format, format.width < 3840, !model.ownCard {
                 notice(model.formats.contains { $0.width >= 3840 }
                     ? "Recording at \(format.width)x\(format.height). Your camera also has 4K."
                     : "Camera is offering only \(format.width)x\(format.height)", .yellow) {

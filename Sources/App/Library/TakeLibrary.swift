@@ -26,6 +26,11 @@ struct TakeItem: Identifiable, Equatable {
     var needs: Set<String>?
     /// The take it was recorded into.
     var partOf: String?
+    /// Recordings in it that still need the file from a camera's card, and the camera files it has.
+    var waiting: [Edit.More] = []
+    var cameraFiles: Set<String> = []
+    /// Filmed somewhere else.
+    var imported = false
 
     var folder: URL { movie.deletingLastPathComponent() }
 }
@@ -178,7 +183,9 @@ final class TakeLibrary: ObservableObject {
             width: take?.video.width ?? 0, height: take?.video.height ?? 0, marks: take?.marks ?? [],
             cuts: timeline.cuts.filter { $0.on && $0.gone != true }.count, stars: timeline.stars.count,
             parts: Set((edit?.more ?? []).map(\.file) + timeline.files).subtracting([movie.lastPathComponent]),
-            needs: edit?.files, partOf: edit?.partOf)
+            needs: edit?.files, partOf: edit?.partOf,
+            waiting: edit?.missing(movie.lastPathComponent) ?? [], cameraFiles: Set((edit?.timeline?.pictures ?? [:]).values.joined().compactMap(\.from)),
+            imported: take?.camera == "Imported")
     }
 
     nonisolated static func plainTitle(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }

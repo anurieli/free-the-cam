@@ -947,18 +947,18 @@ final class EditorModel: ObservableObject {
 
     func toggleCameraSound() {
         let on = !cameraSound
-        change(on ? "Camera Sound" : "Mic Sound") { t in t.pictures = t.pictures?.mapValues { $0.map { .init(file: $0.file, offset: $0.offset, sound: on) } } }
+        change(on ? "Camera Sound" : "Mic Sound") { t in t.pictures = t.pictures?.mapValues { $0.map { var p = $0; p.sound = on; return p } } }
     }
 
     /// `offsets` is for each recording it goes with.
-    func replacePicture(with movie: URL, at offsets: [String: Double], sound: Bool) async throws {
+    func replacePicture(with movie: URL, at offsets: [String: Double], sound: Bool, from: String? = nil) async throws {
         let file = movie.lastPathComponent
         let added = try await Self.openFills([file], near: movie, clean: timeline.clean)
-        guard !closed, added[file] != nil else { throw CocoaError(.fileReadUnknown) }
+        guard !closed, let length = added[file]?.ownLength else { throw CocoaError(.fileReadUnknown) }
         media?.fills.merge(added) { $1 }
         change("Replace Picture") { t in
             var all = t.pictures ?? [:]
-            for (host, offset) in offsets { all[host, default: []].append(.init(file: file, offset: offset, sound: sound)) }
+            for (host, offset) in offsets { all[host, default: []].append(.init(file: file, offset: offset, sound: sound, length: length, from: from)) }
             t.pictures = all
         }
         Task { await loadPictures() }
@@ -970,7 +970,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Saves a new recording into a take. If it is open, nothing else may change it, and `landed` shows it.
-    nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark]) async throws {
+    nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark], waiting: Bool = false) async throws {
         let take = over.take
         let old = try await EditMedia.open(movie: take.movie, wav: take.wav)
         let new = try await EditMedia.open(movie: movie, wav: EditMedia.wav(of: movie))
@@ -1010,6 +1010,7 @@ final class EditorModel: ObservableObject {
         edit.step(over.kind.name)
         edit.timeline = t
         edit.more = after
+        if waiting { edit.waiting = (edit.waiting ?? []) + [.init(file: movie.lastPathComponent, length: new.length)] }
         try edit.save(for: take.movie)
         var part = (try? Edit.load(for: movie)) ?? Edit()
         part.partOf = take.name

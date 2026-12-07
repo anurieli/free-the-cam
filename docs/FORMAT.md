@@ -48,9 +48,10 @@ Any of them can be missing.
 - `voiceOn`, `pictureOn`, `volume`, `clean` and `frame` apply to the whole take.
 - A cut with `gone` was deleted: it isn't shown any more. With `settled`, what the fill replaced was deleted.
 - `timeline.blurs`: each has `id`, `start`, `end`, `shape` (`box`, `round`, `oval` or `drawn`), `points` (a drawn shape's corners, as fractions of its box), `strength` and `feather` (0 to 1), `pixels` (squares instead of blur), `moves`, and `keys`. A key has a time, `at`, and a `box`: `x`, `y`, `width` and `height` as fractions of the frame from the top left. Between keys the box moves in a straight line.
-- `timeline.pictures`: another camera's picture in place of the recorded one. For each recording's file name, a list of `file` (a video in `media/`), `offset` (seconds: the same moment in that video is the recording's time plus this) and `sound` (its sound plays too). The last one that covers a moment is used. Versions before 1.7 ignore this.
+- `timeline.pictures`: another camera's picture in place of the recorded one. For each recording's file name, a list of `file` (a video in `media/`), `offset` (seconds: the same moment in that video is the recording's time plus this) `sound` (its sound plays too), and since 1.8 `length` (seconds) and `from` (the file's name before it was copied). The last one that covers a moment is used. Versions before 1.7 ignore this.
 - `timeline.scenes`: layouts changed after recording. For each video's file name, a list of `changes` like those in **scene**, used in place of them.
 - `history`: `past` and `future`, the steps that can be undone and redone. Each has a `name` and the `state` (`timeline` and `more`) on the other side of it.
+- `waiting`: recordings, as `file` and `length`, whose real picture is on a camera's own card. They need it until `timeline.pictures` covers them. New in 1.8.
 - `partOf`: the name of the take this was recorded into.
 - `more`: recordings that carry on after this one, as `file` and `length`.
 - With no `timeline`, the cuts and stars are the marks in `recording`.

@@ -25,8 +25,25 @@ struct CameraPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
-            arriving
+            Text(model.ownCard ? "Camera records to its own card" : model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
+            if model.ownCard { reference } else { arriving }
+            if !model.ownCard || model.cameraID != nil { settings }
+        }
+        .focusable(false)
+        .padding(18)
+        .frame(width: 350)
+        .disabled(model.state != .idle)
+    }
+
+    @ViewBuilder private var reference: some View {
+        Text("Free the Cam records your mic, marks and script. Add the camera's file later.")
+            .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        row("Reference picture", [("", "None")] + model.cameras.map { ($0.id, $0.name) }, model.cameraID ?? "") { model.selectReference($0) }
+        if model.cameraID != nil { arriving }
+    }
+
+    @ViewBuilder private var settings: some View {
+        Group {
             Divider()
             Toggle("Auto: the best picture that works", isOn: Binding(
                 get: { model.formatChoice == nil }, set: { model.selectFormat($0 ? nil : model.format?.id) }))
@@ -49,10 +66,6 @@ struct CameraPanel: View {
                     .howTo("No picture", "Copies what the camera was asked for and what it sends.")
             }
         }
-        .focusable(false)
-        .padding(18)
-        .frame(width: 350)
-        .disabled(model.state != .idle)
     }
 
     @ViewBuilder private var arriving: some View {

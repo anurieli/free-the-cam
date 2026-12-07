@@ -206,6 +206,7 @@ struct PreviewArea: View {
                     RecBadge(state: model.state, clock: model.clock, base: model.before)
                     if model.cutting { Badge("Cutting...", color: .orange) }
                     Spacer()
+                    if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, model.muted ? 0 : 16)
@@ -225,7 +226,12 @@ struct PreviewArea: View {
     }
 
     @ViewBuilder private var emptyMessage: some View {
-        if !model.prepared {
+        if model.ownCard, model.prepared, model.cameraID == nil {
+            VStack(spacing: 10) {
+                Image(systemName: "sdcard").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
+                message(model.isTaking ? "Your camera is recording to its card" : "Your camera records to its own card")
+            }
+        } else if !model.prepared {
             message("Starting the camera...")
         } else if !model.cameraAllowed {
             VStack(spacing: 16) {

@@ -174,6 +174,11 @@ struct TakesList: View {
                 Text(problem).font(.system(size: 12)).foregroundStyle(.yellow)
             }
             status(take)
+            if !take.waiting.isEmpty {
+                Button { model.startLineUp(take) } label: { Label("Waiting for camera file", systemImage: "sdcard") }
+                    .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.yellow).focusable(false)
+                    .howTo("Attach the camera file", "Its real picture is on your camera's card. Click to pick the file.")
+            }
             footage(take)
             Flow {
                 Button("Reveal in Finder") { model.reveal(take) }.help("Shows the video file in Finder.")
@@ -204,6 +209,7 @@ struct TakesList: View {
             if let edit = model.edit, edit.take.id == take.id { PictureMenu(model: model, edit: edit) } else {
                 Button("Replace Picture with Camera File...") { model.startLineUp(take) }.help(HelpCatalog.tip("Replace the picture"))
             }
+            if !take.waiting.isEmpty { Button("Stop Waiting for a Camera File") { model.stopWaiting(take) }.help("Keeps the picture it has.") }
             Divider()
         }
         Button("Reveal in Finder") { model.reveal(takes) }

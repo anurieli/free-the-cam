@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.8 (2026-12-07)
+
+- Camera records to its own card, in the camera menu: record your voice, script and marks here while a camera that isn't plugged in films.
+- Those takes say Waiting for camera file. When the clip turns up, on a card, in Footage or imported, Free the Cam offers to attach it.
+- Exporting asks first if the camera's file isn't attached yet.
+
 ## 1.7 (2026-12-07)
 
 - Import videos: from a camera card, a folder or Footage, or drag them into the window. They're copied, and the originals stay where they are.

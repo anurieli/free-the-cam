@@ -116,10 +116,92 @@ extension AppModel {
         openEditor(take)
         guard let edit, edit.take.id == take.id else { return }
         edit.pause()
-        lineUp = LineUpModel(edit)
+        lineUp = LineUpModel(edit, imported: Self.importedClips(library.takes))
     }
 
     func pickCameraFile() -> URL? { pickVideos(several: false, message: "Pick the video your camera recorded.").first }
+
+    // MARK: Waiting for a camera file
+
+    struct CameraOffer: Equatable {
+        let take: TakeItem, clip: FootageClip
+        var key: String { take.id + "\n" + clip.id }
+        var text: String {
+            let time = clip.filmed.map { " from " + $0.formatted(date: .omitted, time: .shortened) } ?? ""
+            return "Attach the camera clip\(time) to \(take.title)?"
+        }
+    }
+
+    /// The real picture is on the camera's card.
+    func wait(for movie: URL, _ length: Double) {
+        do {
+            var edit = try Edit.load(for: movie)
+            edit.waiting = [.init(file: movie.lastPathComponent, length: length)]
+            try edit.save(for: movie)
+        } catch { problem = "Could not mark the take as waiting for a camera file: \(error.localizedDescription)" }
+    }
+
+    func stopWaiting(_ take: TakeItem) {
+        do {
+            var edit = try Edit.load(for: take.movie)
+            edit.waiting = nil
+            try edit.save(for: take.movie)
+            library.reload()
+        } catch { problem = error.localizedDescription }
+    }
+
+    /// Looks for the file a take is waiting for.
+    func checkCameraFiles() {
+        offerChecks += 1
+        let mine = offerChecks, takes = library.takes, skipped = skippedOffers
+        guard takes.contains(where: { !$0.waiting.isEmpty }) else { return cameraOffer = nil }
+        Task {
+            let found = await Task.detached { () -> CameraOffer? in
+                let waiting = takes.filter { !$0.waiting.isEmpty }
+                return Self.offer(takes, Self.importedClips(takes) + (await LineUpModel.clips(near: waiting.map(\.date))), skipped)
+            }.value
+            if mine == offerChecks, cameraOffer != found { cameraOffer = found }
+        }
+    }
+
+    nonisolated static func importedClips(_ takes: [TakeItem]) -> [FootageClip] {
+        takes.filter { $0.imported && $0.partOf == nil }.map {
+            .init(id: $0.movie.path, name: $0.title, filmed: $0.date, imported: nil, length: $0.length, camera: "Imported", file: $0.movie, drive: nil, picture: nil)
+        }
+    }
+
+    /// The clip that shares the most time with a waiting take.
+    nonisolated static func offer(_ takes: [TakeItem], _ clips: [FootageClip], _ skipped: Set<String>) -> CameraOffer? {
+        func stem(_ name: String) -> String { (name as NSString).deletingPathExtension }
+        for take in takes where !take.waiting.isEmpty && take.partOf == nil {
+            let had = Set(take.cameraFiles.map(stem))
+            for w in take.waiting {
+                // A part recorded later has its own time.
+                let start = takes.first { $0.movie == take.folder.appendingPathComponent(w.file) }?.date ?? take.date
+                func shared(_ c: FootageClip) -> Double {
+                    let from = c.filmed?.timeIntervalSince(start) ?? 0
+                    return min(from + c.length, w.length) - max(from, 0)
+                }
+                let fits = LineUpModel.overlap(clips, start, w.length).filter {
+                    $0.file != nil && !had.contains(stem($0.name)) && !had.contains(stem($0.file!.lastPathComponent)) && !skipped.contains(take.id + "\n" + $0.id)
+                }
+                if let best = fits.max(by: { shared($0) < shared($1) }) { return .init(take: take, clip: best) }
+            }
+        }
+        return nil
+    }
+
+    func attach(_ offer: CameraOffer) {
+        guard let file = offer.clip.file else { return }
+        startLineUp(offer.take)
+        // The name it's known by, so the same clip isn't offered again from somewhere else.
+        lineUp?.use(file, called: offer.clip.name)
+    }
+
+    func notNow(_ offer: CameraOffer) {
+        skippedOffers.insert(offer.key)
+        checkCameraFiles()
+    }
 
     func useOriginalPicture() {
         edit?.originalPicture()
@@ -157,22 +239,24 @@ final class LineUpModel: ObservableObject, Identifiable {
     private var work: Task<Void, Never>?
     private var looking: Task<Void, Never>?
 
-    init(_ edit: EditorModel) {
+    private var called: String?
+
+    init(_ edit: EditorModel, imported: [FootageClip] = []) {
         self.edit = edit
         let take = edit.take
-        Task { likely = await Task.detached { await Self.filmed(during: take.date, take.length) }.value }
+        Task { likely = await Task.detached { Self.overlap(imported.filter { $0.file != take.movie } + (await Self.clips(near: [take.date])), take.date, take.length) }.value }
     }
 
-    /// In Footage, or on a card, at the same time.
-    nonisolated static func filmed(during start: Date, _ length: Double) async -> [FootageClip] {
+    /// In Footage, or on a card, from about these times.
+    nonisolated static func clips(near dates: [Date]) async -> [FootageClip] {
         var all = FootageLibrary.clips().filter { $0.file != nil && !$0.name.hasPrefix("REC_") }
         for file in Importer.videos(in: AppModel.cards()) where !all.contains(where: { $0.name == file.lastPathComponent }) {
             let filmed = await Importer.date(of: file)
-            guard abs(filmed.timeIntervalSince(start)) < 43200 else { continue }
+            guard dates.contains(where: { abs(filmed.timeIntervalSince($0)) < 43200 }) else { continue }
             let length = (try? await AVURLAsset(url: file).load(.duration).seconds) ?? 0
             all.append(.init(id: file.path, name: file.lastPathComponent, filmed: filmed, imported: nil, length: length, camera: "On the card", file: file, drive: nil, picture: nil))
         }
-        return overlap(all, start, length)
+        return all
     }
 
     /// Clocks can be a few minutes apart.
@@ -183,8 +267,9 @@ final class LineUpModel: ObservableObject, Identifiable {
         }
     }
 
-    func use(_ url: URL) {
+    func use(_ url: URL, called name: String? = nil) {
         file = url
+        called = name ?? url.lastPathComponent
         step = .listening
         work?.cancel()
         work = Task {
@@ -268,12 +353,12 @@ final class LineUpModel: ObservableObject, Identifiable {
     func confirm(_ done: @escaping () -> Void) {
         guard step == .found, let file else { return }
         step = .copying
-        let take = edit.take, all = offsets.mapValues { $0 + shift }
+        let take = edit.take, name = called, all = offsets.mapValues { $0 + shift }
         work = Task {
             do {
                 let movie = try await Task.detached { try await Importer.bring(file, into: take.folder, partOf: take.name) }.cancellableValue
                 try Task.checkCancellation()
-                try await edit.replacePicture(with: movie, at: all, sound: sound)
+                try await edit.replacePicture(with: movie, at: all, sound: sound, from: name)
                 done()
             } catch {
                 if !Task.isCancelled { step = .failed(error.localizedDescription) }

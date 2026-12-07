@@ -12,6 +12,24 @@ package struct Edit: Codable, Equatable {
     package var history: History?
     /// The take this was recorded into, by name.
     package var partOf: String?
+    /// Recordings whose real picture is on a camera's own card.
+    package var waiting: [More]?
+
+    /// Those that still need it, for the take named `movie`.
+    package func missing(_ movie: String) -> [More] {
+        let used = Set([movie] + (more ?? []).map(\.file) + (timeline?.parts ?? []))
+        return (waiting ?? []).filter { w in
+            guard used.contains(w.file) else { return false }
+            let pictures = timeline?.pictures?[w.file] ?? []
+            if pictures.contains(where: { $0.length == nil }) { return false }
+            var left = w.length, at = 0.0
+            for (start, end) in pictures.map({ (-$0.offset, ($0.length ?? 0) - $0.offset) }).sorted(by: { $0.0 < $1.0 }) {
+                let from = max(at, start), to = min(end, w.length)
+                if to > from { left -= to - from; at = to }
+            }
+            return left > min(1.5, w.length / 2)
+        }
+    }
 
     package struct More: Codable, Equatable {
         /// The movie file name.

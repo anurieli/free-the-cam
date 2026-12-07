@@ -18,6 +18,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package private(set) var formats: [FormatInfo] = []
     package private(set) var activeFormat: FormatInfo?
     package private(set) var isMuted = false
+    package private(set) var ownCard = UserDefaults.standard.bool(forKey: "ownCard")
+    private var standIn: StandIn?
     package private(set) var currentFiles: TakeFiles?
 
     /// Where takes go. Tests point this elsewhere.
@@ -160,6 +162,10 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     }
 
     private func pickCamera(_ all: [AVCaptureDevice]) -> AVCaptureDevice? {
+        if ownCard {
+            guard let saved = UserDefaults.standard.string(forKey: "referenceID") else { return all.first { $0.deviceType == .builtInWideAngleCamera } }
+            return all.first { $0.uniqueID == saved }
+        }
         let saved = UserDefaults.standard.string(forKey: "videoID")
         return all.first { $0.uniqueID == saved } ?? all.first { Self.isOsmo($0.localizedName) }
             ?? all.first { $0.deviceType == .external } ?? all.first { $0.deviceType == .builtInWideAngleCamera } ?? all.first
@@ -192,8 +198,25 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             let cam = pickCamera(cams), mic = pickMic(mics)
             if cam?.uniqueID != selectedVideoID { useCamera(cam) }
             if mic?.uniqueID != selectedAudioID { useMic(mic) }
+            updateStandIn()
         }
         delegate?.engineDevicesChanged()
+    }
+
+    package func setOwnCard(_ on: Bool, camera: String?) {
+        guard state == .idle else { return }
+        ownCard = on
+        UserDefaults.standard.set(on, forKey: "ownCard")
+        if let camera { UserDefaults.standard.set(camera, forKey: on ? "referenceID" : "videoID") }
+        devicesChanged()
+    }
+
+    /// The black picture is on when the real one is on a card, and there's no camera here to look at.
+    private func updateStandIn() {
+        let on = ownCard && selectedVideoID == nil && timer != nil
+        guard on != (standIn != nil) else { return }
+        standIn = on ? StandIn(on: work, time: { [weak self] in self?.now ?? .zero }, frame: { [weak self] in self?.video($0) }) : nil
+        if on { activeFormat = StandIn.format }
     }
 
     package func selectVideo(_ id: String) {
@@ -387,7 +410,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     @discardableResult package func start(codec: VideoCodecChoice) throws -> TakeFiles {
         guard state == .idle else { throw RecorderError("Already recording") }
-        guard let vid = selectedVideoID, videoDevices.contains(where: { $0.id == vid }) else { throw RecorderError("No camera connected") }
+        guard standIn != nil || videoDevices.contains(where: { $0.id == selectedVideoID }) else { throw RecorderError("No camera connected") }
         guard selectedAudioID != nil else { throw RecorderError("No mic connected") }
         let (ch, w, heard) = lock.withLock { (micChannels, arriving.w, lastAudioAt) }
         guard w > 0 else { throw RecorderError("The camera is not sending video yet. Wait a moment or replug it.") }
@@ -454,7 +477,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         endingProblem = problem
         state = .finishing
         let name = { (list: [DeviceInfo], id: String?) in list.first { $0.id == id }?.name }
-        let camera = name(videoDevices, selectedVideoID) ?? videoInput?.device.localizedName ?? "Camera"
+        let camera = name(videoDevices, selectedVideoID) ?? (standIn != nil ? "No picture" : videoInput?.device.localizedName ?? "Camera")
         let mic = name(audioDevices, selectedAudioID) ?? audioInput?.device.localizedName ?? "Mic"
         let (began, codec, fps) = (startedAt, takeCodec, activeFormat?.fps ?? 30)
         // Give samples already in flight time to arrive, then close the files.

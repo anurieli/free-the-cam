@@ -66,8 +66,13 @@ package struct Timeline: Codable, Equatable {
         package var offset: Double
         /// Its sound plays too, in place of the mic.
         package var sound: Bool
+        /// How long it is, and what it was called before it was copied here. nil before 1.8.
+        package var length: Double?
+        package var from: String?
 
-        package init(file: String, offset: Double, sound: Bool = false) {
+        package init(file: String, offset: Double, sound: Bool = false, length: Double? = nil, from: String? = nil) {
+            self.length = length
+            self.from = from
             self.file = file
             self.offset = offset
             self.sound = sound

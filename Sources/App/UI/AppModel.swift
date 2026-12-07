@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import Capture
+import Combine
 import Document
 import Editing
 import Interop
@@ -87,6 +88,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var cameras: [DeviceInfo] = []
     @Published private(set) var mics: [DeviceInfo] = []
     @Published private(set) var cameraID: String?
+    @Published private(set) var ownCard = false
     @Published private(set) var micID: String?
     @Published private(set) var formats: [FormatInfo] = []
     @Published private(set) var format: FormatInfo?
@@ -131,6 +133,10 @@ final class AppModel: ObservableObject {
     @Published var showFootage = false
     /// What Footage has brought in since last time.
     @Published var newClips: [FootageClip] = []
+    @Published var cameraOffer: CameraOffer?
+    var skippedOffers: Set<String> = []
+    var offerChecks = 0
+    var watching: AnyCancellable?
     @Published var lineUp: LineUpModel?
     /// Waiting for a yes to export much less than was recorded.
     @Published var leavingOut: LeavingOut?
@@ -295,8 +301,12 @@ final class AppModel: ObservableObject {
         library.reload()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkFootage() }
+            MainActor.assumeIsolated { self?.checkFootage(); self?.checkCameraFiles() }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkCameraFiles() }
+        }
+        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles() } }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
@@ -327,6 +337,7 @@ final class AppModel: ObservableObject {
     var micName: String? { mics.first { $0.id == micID }?.name }
 
     private func refreshDevices() {
+        if ownCard != engine.ownCard { ownCard = engine.ownCard }
         cameras = engine.videoDevices
         mics = engine.audioDevices
         cameraID = engine.selectedVideoID
@@ -336,7 +347,15 @@ final class AppModel: ObservableObject {
         format = engine.activeFormat
     }
 
-    func selectCamera(_ id: String) { engine.selectVideo(id); refreshDevices() }
+    func selectCamera(_ id: String) {
+        if id == Self.card { engine.setOwnCard(true, camera: nil) } else if ownCard { engine.setOwnCard(false, camera: id) } else { engine.selectVideo(id) }
+        refreshDevices()
+    }
+
+    /// In the camera menu: the camera records to its own card.
+    static let card = "own-card"
+    /// "" is none.
+    func selectReference(_ id: String) { engine.setOwnCard(true, camera: id); refreshDevices() }
     func selectMic(_ id: String) { engine.selectAudio(id); refreshDevices() }
     func selectFormat(_ id: String?) { engine.selectFormat(id); refreshDevices() }
 
@@ -497,6 +516,8 @@ final class AppModel: ObservableObject {
         do { json = try done.writer.save(take) } catch {
             problem = "Could not write the take file: \(error.localizedDescription)"
         }
+        let waits = ownCard && !throwAway && result.durationSeconds > 0
+        if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
         let id = result.files.baseName
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
@@ -547,7 +568,7 @@ final class AppModel: ObservableObject {
                     library.reload()
                 }
                 do {
-                    try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks) }.value
+                    try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks, waiting: waits) }.value
                     guard self.over == over else { return }
                     if let edit, edit.take.id == over.take.id { await edit.landed(movie.lastPathComponent, after: length) { if self.over == over { self.over = nil } } }
                     if self.over == over { self.over = nil }

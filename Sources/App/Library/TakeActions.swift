@@ -134,16 +134,23 @@ extension AppModel {
     // MARK: Leaving a lot out
 
     struct LeavingOut {
+        var title = "This leaves out most of what you recorded"
         let details: String
         let go: () -> Void
     }
 
     /// Asks first when most of the take would not be in the export.
     func checkLeftOut(_ go: @escaping () -> Void) {
-        guard let edit, let media = edit.media, let out = Self.leftOut(edit.timeline, media) else { return go() }
+        guard let edit, let media = edit.media else { return go() }
+        let out = Self.leftOut(edit.timeline, media), waits = Self.isWaiting(edit.take)
+        guard out != nil || waits else { return go() }
         edit.pause()
-        leavingOut = .init(details: out, go: go)
+        leavingOut = waits ? .init(title: Self.notAttached, details: (["It will have the reference picture, not the one on your camera's card."] + [out].compactMap { $0 }).joined(separator: "\n\n"), go: go)
+            : .init(details: out ?? "", go: go)
     }
+
+    static let notAttached = "The camera file isn't attached yet"
+    static func isWaiting(_ take: TakeItem) -> Bool { (try? Edit.load(for: take.movie))?.missing(take.movie.lastPathComponent).isEmpty == false }
 
     /// nil: half of it or more plays.
     static func leftOut(_ t: Timeline, _ media: EditMedia) -> String? {
@@ -182,6 +189,8 @@ extension AppModel {
         Self.mediaFolder = folder
         Task {
             var most: [String] = []
+            let waiting = takes.filter(Self.isWaiting)
+            if !waiting.isEmpty { most.append("The camera file isn't attached yet: " + waiting.map(\.title).joined(separator: ", ") + ".") }
             for take in takes {
                 if let (media, t) = try? await EditorModel.opened(take), let out = Self.leftOut(t, media) { most.append("\(take.title): \(out)") }
             }
@@ -190,7 +199,7 @@ extension AppModel {
                 self.saving = .init(folder: folder, left: takes, count: takes.count)
                 self.saveNext()
             }
-            if most.isEmpty { start() } else { leavingOut = .init(details: most.joined(separator: "\n\n"), go: start) }
+            if most.isEmpty { start() } else { leavingOut = .init(title: waiting.isEmpty ? "This leaves out most of what you recorded" : Self.notAttached, details: most.joined(separator: "\n\n"), go: start) }
         }
     }
 

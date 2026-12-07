@@ -184,7 +184,7 @@ struct LineUpSheet: View {
         ScrollView {
             VStack(spacing: 4) {
                 ForEach(line.likely) { clip in
-                    Button { if let file = clip.file { line.use(file) } } label: { ClipRow(clip: clip).padding(6).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    Button { if let file = clip.file { line.use(file, called: clip.name) } } label: { ClipRow(clip: clip).padding(6).contentShape(Rectangle()) }.buttonStyle(.plain)
                 }
             }
         }

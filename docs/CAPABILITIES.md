@@ -152,6 +152,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Send every take to Footage by itself | Settings. Off by default | Built |
 | Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built |
 | Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video |
+| Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
 | Save the finished video in any folder | Right-click, Save to Media | Opening it tested, the rest built |
 | Ask before an export leaves out most of a take | Any export | Finding it tested, dialog built |
 | Copy a prompt for an agent that will edit the take | Export menu | Text tested, button built |
@@ -175,6 +176,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.8**: Filming on your camera's own card? Pick Camera records to its own card in the camera menu. Your takes wait for the camera's file, and Free the Cam offers to attach it when it turns up.
 - **Version 1.7**: Import videos from a camera card, Footage or anywhere else. Or put your camera's own video in place of the picture recorded here, lined up by sound.
 - **Version 1.6**: Right-click a take or project to show, save, send, move or trash it. Takes go to Footage only when you send them. Export warns you before it leaves out most of a take.
 - **Version 1.5**: Record over and Insert stay in the editor. They ask first, then you watch the new part grow on the timeline. Stop, and it's in.
@@ -355,6 +357,8 @@ Filmed something with another camera? Bring it in. It's copied, and the original
 
 - **Import a video**: Plug in the camera's card, click Import above your takes, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other.
 - **Import from Footage**: If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one.
+- **Camera records to its own card**: In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture.
+- **Attach the camera file**: Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When Free the Cam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture.
 - **Replace the picture**: Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, your cuts stay, and Undo brings the old picture back.
 
 #### Export
