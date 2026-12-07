@@ -94,6 +94,9 @@ struct EditorView: View {
         Toggle(isOn: Binding(get: { edit.original }, set: { _ in edit.toggleOriginal() })) { Text("Show original").fixedSize() }
             .toggleStyle(.switch).focusable(false)
             .howTo("Show original")
+        Toggle(isOn: Binding(get: { !edit.hidesCuts }, set: { _ in edit.toggleCuts() })) { Text("Show cuts").fixedSize() }
+            .toggleStyle(.switch).focusable(false)
+            .howTo("Show or hide cuts")
         if let job = model.export { ExportStatus(job: job, model: model) }
     }
 }
@@ -158,15 +161,45 @@ private struct PlayerView: NSViewRepresentable {
 struct EditTimeline: View {
     @ObservedObject var edit: EditorModel
     var more: () -> Void = {}
-    @State private var drag: Drag?
-    /// What a press would grab, and where the mouse is.
-    @State private var over: Drag?
-    @State private var mouse = CGPoint.zero
+    @ObservedObject private var grip: Grip
 
-    private enum Drag: Equatable { case head, edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), screen(EditorModel.ScreenPart), screenEnd(EditorModel.ScreenPart, Bool), screenRow(Double) }
+    init(edit: EditorModel, more: @escaping () -> Void = {}) {
+        self.edit = edit
+        self.more = more
+        grip = edit.grip
+    }
+
+    /// What the mouse is doing.
+    final class Grip: ObservableObject {
+        @Published fileprivate var drag: Drag?
+        /// What a press would grab, and where the mouse is.
+        @Published fileprivate var over: Drag?
+        fileprivate var mouse = CGPoint.zero
+        /// A section being moved, or how far an end was dragged.
+        @Published fileprivate var moving = false
+        @Published fileprivate var trimmed = 0.0
+    }
+
+    private var drag: Drag? { get { grip.drag } nonmutating set { if newValue != grip.drag { grip.drag = newValue } } }
+    private var over: Drag? { get { grip.over } nonmutating set { if newValue != grip.over { grip.over = newValue } } }
+    private var moving: Bool { get { grip.moving } nonmutating set { if newValue != grip.moving { grip.moving = newValue } } }
+    private var trimmed: Double { get { grip.trimmed } nonmutating set { if newValue != grip.trimmed { grip.trimmed = newValue } } }
+    private var mouse: CGPoint {
+        get { grip.mouse }
+        // Redraws only if something follows the mouse.
+        nonmutating set {
+            if held != nil { grip.objectWillChange.send() }
+            grip.mouse = newValue
+        }
+    }
+
+    @AppStorage("timelineSize") private var scale = 1.0
+    @State private var scaleStart: Double?
+
+    fileprivate enum Drag: Equatable { case head, section(Timeline.Section), trim(Timeline.Section, Bool), edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), screen(EditorModel.ScreenPart), screenEnd(EditorModel.ScreenPart, Bool), screenRow(Double) }
     private static let ruler = 22.0, gap = 4.0, blurRow = 20.0
     @Environment(\.fit) private var fit
-    private var tall: Double { max(40, 62 * fit) }
+    private var tall: Double { max(34, 62 * fit * min(max(scale, 0.6), 2)) }
     private var blurTop: Double { Self.ruler + tall * 2 + Self.gap * 2 }
     private var height: Double {
         let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
@@ -178,7 +211,7 @@ struct EditTimeline: View {
 
     private func screen(at p: CGPoint, _ per: Double) -> Drag? {
         guard p.y >= screenTop else { return nil }
-        let t = edit.axis.time(edit.left + p.x * per), slack = 6 * per
+        let t = edit.recorded(at: edit.left + p.x * per), slack = 6 * per
         guard let part = edit.screenParts.last(where: { t >= $0.range.start - slack && t <= $0.range.end + slack }) else { return .screenRow(t) }
         if abs(t - part.range.end) <= slack { return .screenEnd(part, false) }
         return abs(t - part.range.start) <= slack ? .screenEnd(part, true) : .screen(part)
@@ -218,7 +251,9 @@ struct EditTimeline: View {
                     case let .screenRow(t)?:
                         Button("Show Screen Over Me Here") { edit.showScreen(at: t, .overlay) }.disabled(!edit.canShowScreen(at: t))
                         Button("Show Me Over Screen Here") { edit.showScreen(at: t, .background) }.disabled(!edit.canShowScreen(at: t))
-                    default: EmptyView()
+                    case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
+                    case let .edge(id, _)?: Button("Put Back") { edit.restore(id) }
+                    default: Button(edit.hidesCuts ? "Show Cuts" : "Hide Cuts") { edit.toggleCuts() }
                     }
                 }
                 .overlay(alignment: .topLeading) {
@@ -240,13 +275,41 @@ struct EditTimeline: View {
         }
         .padding(10)
         .background(Color.panel)
+        .overlay(alignment: .top) {
+            Capsule().fill(.white.opacity(0.25)).frame(width: 44, height: 4).frame(maxWidth: .infinity).frame(height: 10)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { g in
+                        if scaleStart == nil { scaleStart = scale }
+                        scale = min(max((scaleStart ?? 1) - g.translation.height / (124 * fit), 0.6), 2)
+                    }
+                    .onEnded { _ in scaleStart = nil })
+                .pointer(.upDown)
+                .howTo("Zoom", "Drag up for a taller timeline, or down for a bigger picture.")
+        }
+    }
+
+    @ViewBuilder private func sectionMenu(_ s: Timeline.Section, _ width: Double) -> some View {
+        Button("Duplicate") { edit.duplicate(s) }
+        Button("Split Here") {
+            edit.scrub(to: edit.left + mouse.x * perPoint(width))
+            edit.split()
+        }
+        let all = edit.sections
+        Button("Move to Start") { edit.move(s, before: all.first?.section) }.disabled(all.first?.section == s)
+        Button("Move to End") { edit.move(s, before: nil) }.disabled(all.last?.section == s)
+        Divider()
+        Button("Delete") { edit.delete(s) }
     }
 
     private var labels: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
             HStack(spacing: 4) {
-                Button { edit.setZoom(edit.zoom / 1.6) } label: { Image(systemName: "minus.magnifyingglass") }.howTo("Move around", "Zoom out. You can also pinch the timeline.")
-                Button { edit.setZoom(edit.zoom * 1.6) } label: { Image(systemName: "plus.magnifyingglass") }.howTo("Move around", "Zoom in. You can also pinch the timeline.")
+                Button { edit.setZoom(edit.zoom / 1.6) } label: { Image(systemName: "minus.magnifyingglass") }.howTo("Zoom", "Zoom out, to see more.")
+                Slider(value: Binding(get: { log(edit.zoom) / max(log(edit.mostZoom), 0.01) }, set: { edit.setZoom(exp($0 * log(edit.mostZoom))) }))
+                    .controlSize(.mini).howTo("Zoom", "How much of the take you see.")
+                Button { edit.setZoom(edit.zoom * 1.6) } label: { Image(systemName: "plus.magnifyingglass") }.howTo("Zoom", "Zoom in, for small cuts.")
+                Button { edit.setZoom(1) } label: { Image(systemName: "arrow.left.and.right.square") }.howTo("Zoom", "Show the whole take.")
             }
             .buttonStyle(.plain).focusable(false)
             .frame(height: Self.ruler)
@@ -279,7 +342,18 @@ struct EditTimeline: View {
 
     private func grab(_ p: CGPoint, _ per: Double) -> Drag? {
         if let hit = screen(at: p, per) ?? blur(at: p, per) { return hit }
-        guard p.y < blurTop, edit.axis.inside(edit.left + p.x * per) == nil else { return nil }
+        guard p.y >= Self.ruler, p.y < blurTop else { return nil }
+        let v = edit.left + p.x * per, axis = edit.axis
+        if let b = edit.section(at: v) {
+            var isOver = false
+            if case let .part(id) = b.section { isOver = edit.timeline.cuts.contains { $0.id == id && !$0.isInsert } }
+            let slack = min(6 * per, b.length / 4)
+            if !isOver, v - b.view <= slack { return .trim(b.section, true) }
+            if !isOver, b.end - v <= slack { return .trim(b.section, false) }
+            if isOver, let e = edit.edge(near: axis.time(v), tolerance: 6 * per) { return .edge(e.id, e.start) }
+            // The playhead can be dragged here too.
+            return abs(v - axis.view(edit.head.time) - edit.head.inside) <= 4 * per ? .head : .section(b.section)
+        }
         return edit.edge(near: edit.axis.time(edit.left + p.x * per), tolerance: 6 * per).map { .edge($0.id, $0.start) }
     }
 
@@ -287,9 +361,10 @@ struct EditTimeline: View {
 
     private var pointer: Pointer? {
         switch held {
-        case .edge?, .blurEnd?, .screenEnd?: return .sideways
+        case .edge?, .blurEnd?, .screenEnd?, .trim?: return .sideways
         case .blur?: return .move
-        case .head?, .screen?, .screenRow?, nil: return nil
+        case .section? where moving: return .move
+        case .head?, .section?, .screen?, .screenRow?, nil: return nil
         }
     }
 
@@ -317,63 +392,91 @@ struct EditTimeline: View {
         case let .screenEnd(_, start)?: return start ? "Drag to change when the screen shows up" : "Drag to change when the screen goes away"
         case .screen?: return "Right-click to change how the screen shows"
         case .screenRow?: return "Right-click to show the screen here"
-        case .head?, nil: return nil
+        case .trim?:
+            if drag == nil || abs(trimmed) < 0.005 { return "Drag to make this part shorter or longer" }
+            return String(format: "%@%.2f s", trimmed > 0 ? "+" : "\u{2212}", abs(trimmed))
+        case .section? where moving: return "Drop it between two parts"
+        case .head?, .section?, nil: return nil
         }
     }
 
     /// The blur under the mouse, and which end of it.
     private func blur(at p: CGPoint, _ per: Double) -> Drag? {
         guard p.y >= blurTop else { return nil }
-        let t = edit.axis.time(edit.left + p.x * per), slack = 6 * per
+        let t = edit.recorded(at: edit.left + p.x * per), slack = 6 * per
         guard let b = edit.timeline.blurRows.last(where: { $0.row == Int((p.y - blurTop) / Self.blurRow) && t >= $0.blur.start - slack && t <= $0.blur.end + slack })?.blur
         else { return nil }
         if abs(t - b.end) <= slack { return .blurEnd(b.id, false) }
         return abs(t - b.start) <= slack ? .blurEnd(b.id, true) : .blur(b.id)
     }
 
-    private func perPoint(_ width: Double) -> Double { max(edit.axis.total, 0.1) / edit.zoom / width }
+    private func perPoint(_ width: Double) -> Double { max(edit.span, 0.1) / edit.zoom / width }
 
     private func gesture(_ width: Double) -> some Gesture {
         DragGesture(minimumDistance: 0)
-            .onChanged { g in
-                let per = perPoint(width)
-                let axis = edit.axis
-                mouse = g.location
-                let at = { (x: CGFloat) in axis.time(edit.left + Double(x) * per) }
-                if drag == nil {
-                    if let hit = screen(at: g.startLocation, per) {
-                        if case .screenEnd = hit { drag = hit } else { drag = .head }
-                        edit.pause()
-                    } else if let hit = blur(at: g.startLocation, per) {
-                        drag = hit
-                        edit.pause()
-                        edit.prepareLive()
-                        if case let .blur(id) = hit { edit.selection = .blur(id) }
-                        if case let .blurEnd(id, _) = hit { edit.selection = .blur(id) }
-                    } else if g.startLocation.y < blurTop, axis.inside(edit.left + Double(g.startLocation.x) * per) == nil, let e = edit.edge(near: at(g.startLocation.x), tolerance: 6 * per) {
-                        drag = .edge(e.id, e.start)
-                        edit.selection = .cut(e.id)
-                    } else {
-                        drag = .head
-                        edit.pause()
-                    }
-                }
+            .onChanged { dragged($0.startLocation, $0.location, width) }
+            .onEnded { dropped($0.startLocation, $0.location, width) }
+    }
+
+    func dragged(_ press: CGPoint, _ now: CGPoint, _ width: Double) {
+        let per = perPoint(width)
+        let axis = edit.axis
+        mouse = now
+        let at = { (x: CGFloat) in axis.time(edit.left + Double(x) * per) }
+        if drag == nil {
+            if let hit = screen(at: press, per) {
+                if case .screenEnd = hit { drag = hit } else { drag = .head }
+                edit.pause()
+            } else if let hit = blur(at: press, per) {
+                drag = hit
+                edit.pause()
+                edit.prepareLive()
+                if case let .blur(id) = hit { edit.selection = .blur(id) }
+                if case let .blurEnd(id, _) = hit { edit.selection = .blur(id) }
+            } else {
+                drag = grab(press, per) ?? .head
+                edit.pause()
                 switch drag {
-                case let .edge(id, start)? where abs(g.translation.width) >= 2: edit.dragEdge(id, start: start, to: at(g.location.x))
-                case let .blurEnd(id, start)? where abs(g.translation.width) >= 2:
-                    edit.drag { $0.changeBlur(id) { $0.moveEnd(start: start, to: at(g.location.x), in: edit.length) } }
-                case let .blur(id)? where abs(g.translation.width) >= 2:
-                    edit.drag { $0.changeBlur(id) { $0.shift(Double(g.translation.width) * per, in: edit.length) } }
-                case let .screenEnd(part, start)? where abs(g.translation.width) >= 2: edit.dragScreen(part, start: start, to: at(g.location.x))
-                case .head?: edit.scrub(to: edit.left + Double(g.location.x) * per)
+                case let .edge(id, _)?: edit.selection = .cut(id)
+                case .section?:
+                    edit.scrub(to: edit.left + Double(press.x) * per)
+                    if edit.sections.count < 2 { drag = .head }  // nowhere to move it
                 default: break
                 }
             }
-            .onEnded { g in
-                if case .head? = drag, abs(g.translation.width) < 3 { edit.select(view: edit.left + Double(g.location.x) * perPoint(width)) }
-                if case .edge? = drag { edit.endDrag("Move Cut") } else if case .screenEnd? = drag { edit.endDrag("Move Screen") } else { edit.endDrag("Move Blur") }
-                drag = nil
-            }
+        }
+        switch drag {
+        case let .edge(id, start)? where abs(now.x - press.x) >= 2: edit.dragEdge(id, start: start, to: at(now.x))
+        case let .blurEnd(id, start)? where abs(now.x - press.x) >= 2:
+            edit.drag { $0.changeBlur(id) { $0.moveEnd(start: start, to: edit.recorded(at: edit.left + Double(now.x) * per), in: edit.length) } }
+        case let .blur(id)? where abs(now.x - press.x) >= 2:
+            edit.drag { $0.changeBlur(id) { $0.shift(Double(now.x - press.x) * per, in: edit.length) } }
+        case let .screenEnd(part, start)? where abs(now.x - press.x) >= 2: edit.dragScreen(part, start: start, to: edit.recorded(at: edit.left + Double(now.x) * per))
+        case let .trim(s, start)? where abs(now.x - press.x) >= 2 || trimmed != 0:
+            let by = Double(now.x - press.x) * per
+            trimmed = start ? -by : by
+            edit.trim(s, start: start, by: by)
+        case .section? where moving || abs(now.x - press.x) >= 5:
+            moving = true
+            if now.x < 24 { edit.scroll(to: edit.left - 8 * per) } else if now.x > width - 24 { edit.scroll(to: edit.left + 8 * per) }
+        case .head?: edit.scrub(to: edit.left + Double(now.x) * per)
+        default: break
+        }
+    }
+
+    func dropped(_ press: CGPoint, _ now: CGPoint, _ width: Double) {
+        let v = edit.left + Double(now.x) * perPoint(width)
+        defer { moving = false; trimmed = 0 }
+        switch drag {
+        case .head? where abs(now.x - press.x) < 3, .section? where !moving: edit.select(view: v)
+        case .trim? where trimmed == 0:
+            edit.scrub(to: v)
+            edit.select(view: v)
+        case let .section(s)?: if let to = edit.drop(s, at: v) { edit.move(s, before: to.before) }
+        default: break
+        }
+        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .screenEnd? = drag { edit.endDrag("Move Screen") } else { edit.endDrag("Move Blur") }
+        drag = nil
     }
 
     private func wheel(_ x: Double, _ y: Double, _ pinch: Double, _ at: Double, _ width: Double) {
@@ -395,6 +498,13 @@ struct EditTimeline: View {
             let from = max(-4, x(a)), to = min(width + 4, x(b))
             return CGRect(x: from, y: y, width: max(1, to - from), height: h)
         }
+        /// Everywhere it shows, also in parts that were moved or copied.
+        func spans(_ a: Double, _ b: Double, _ y: Double, _ h: Double) -> [CGRect] {
+            edit.views(.init(start: a, end: b), axis).compactMap { r in
+                let from = max(-4, (r.start - shownLeft) / per), to = min(width + 4, (r.end - shownLeft) / per)
+                return to > from ? CGRect(x: from, y: y, width: max(1, to - from), height: h) : nil
+            }
+        }
         let top = Self.ruler, voiceTop = Self.ruler + tall + Self.gap, both = tall * 2 + Self.gap
 
         // Ruler
@@ -402,6 +512,7 @@ struct EditTimeline: View {
         var mark = (shownLeft / step).rounded(.down) * step
         while mark <= shownRight {
             let at = (mark - shownLeft) / per
+            if mark < 0 { mark += step; continue }
             c.draw(Text(clockText(mark) + (step < 1 && mark != mark.rounded() ? ".5" : "")).font(.system(size: 11)).foregroundColor(.secondary),
                    at: CGPoint(x: at + 3, y: 8), anchor: .leading)
             c.fill(Path(CGRect(x: at, y: 2, width: 1, height: 14)), with: .color(.white.opacity(0.25)))
@@ -409,15 +520,18 @@ struct EditTimeline: View {
         }
 
         // Every part is a block of its own, with a gap between.
-        var blocks: [CGRect] = []
+        var blocks: [CGRect] = [], starts: [Double] = []
         for part in edit.blocks where part.end > left && part.start < right {
-            let from = max(-8, (axis.view(part.start) + axis.added(at: part.start) - shownLeft) / per), to = min(width + 8, x(part.end))
-            if to > from { blocks.append(CGRect(x: from, y: top, width: to - from, height: tall)) }
+            let begin = (axis.view(part.start) + axis.added(at: part.start) - shownLeft) / per
+            let from = max(-8, begin), to = min(width + 8, x(part.end))
+            guard to > from else { continue }
+            blocks.append(CGRect(x: from, y: top, width: to - from, height: tall))
+            starts.append(part.start + (from - begin) * per)
         }
         func shape(_ y: Double) -> Path {
             var p = Path()
             for b in blocks {
-                let r = CGRect(x: b.minX + 1.5, y: y, width: max(1, b.width - 3), height: tall)
+                let r = CGRect(x: b.minX + 2.5, y: y, width: max(1, b.width - 5), height: tall)
                 p.addRoundedRect(in: r, cornerSize: CGSize(width: min(6, r.width / 2), height: 6))
             }
             return p
@@ -427,12 +541,20 @@ struct EditTimeline: View {
         var pictures = c
         pictures.clip(to: shape(top))
         pictures.opacity = t.pictureOn || edit.original ? 1 : 0.2
-        var next = -Double.infinity
-        for (time, image) in edit.pictures {
-            let w = tall * Double(image.width) / Double(max(image.height, 1))
-            guard !axis.gone.contains(where: { $0.contains(time) }), x(time) >= next, x(time) < width, x(time) + w > 0 else { continue }
-            pictures.draw(Image(decorative: image, scale: 1), in: CGRect(x: x(time), y: top, width: w, height: tall))
-            next = x(time) + w
+        if let first = edit.pictures.first?.image {
+            let w = max(8, tall * Double(first.width) / Double(max(first.height, 1)))
+            for (b, start) in zip(blocks, starts) {
+                var g = pictures
+                g.clip(to: Path(b))
+                var at = b.minX
+                while at < b.maxX {
+                    let time = start + (min(at + w / 2, b.maxX) - b.minX) * per
+                    if let near = edit.pictures.min(by: { abs($0.time - time) < abs($1.time - time) }) {
+                        g.draw(Image(decorative: near.image, scale: 1), in: CGRect(x: at, y: top, width: w, height: tall))
+                    }
+                    at += w
+                }
+            }
         }
 
         // Voice
@@ -445,16 +567,22 @@ struct EditTimeline: View {
             let tallest = max(edit.peaks.max() ?? 1, 0.05)
             for px in 0..<Int(width) {
                 let from = axis.time(shownLeft + Double(px) * per), a = Int(from * rate), b = Int((from + per) * rate)
-                guard a >= 0, a < edit.peaks.count else { break }
+                guard a >= 0, a < edit.peaks.count else { continue }
                 let peak = edit.peaks[a..<min(max(b, a + 1), edit.peaks.count)].max() ?? 0
                 let h = max(1, Double(peak / tallest) * (tall - 6))
                 wave.addRect(CGRect(x: Double(px), y: mid - h / 2, width: 1, height: h))
             }
         }
         voice.fill(wave, with: .color(.green.opacity(t.voiceOn || edit.original ? 0.9 : 0.25)))
+        var silent: [CGRect] = []
         for q in t.quiet {
-            c.fill(Path(rect(q.start, q.end, voiceTop, tall)), with: .color(.black.opacity(0.8)))
-            c.draw(Text("silent").font(.system(size: 11)).foregroundColor(.white.opacity(0.7)), at: CGPoint(x: x((q.start + q.end) / 2), y: mid))
+            silent += spans(q.start, q.end, voiceTop, tall)
+        }
+        func silence() {
+            for r in silent {
+                c.fill(Path(r), with: .color(.black.opacity(0.8)))
+                c.draw(Text("silent").font(.system(size: 11)).foregroundColor(.white.opacity(0.7)), at: CGPoint(x: r.midX, y: mid))
+            }
         }
 
         // Clips, cuts, splits
@@ -475,20 +603,20 @@ struct EditTimeline: View {
             guard to > 0, from < width, let cut = t.cuts.first(where: { $0.id == part.id }) else { continue }
             let isNew = EditorModel.fresh.contains(cut.fill?.file ?? ""), on = edit.picked.contains(.cut(part.id))
             for y in [top, voiceTop] {
-                let r = CGRect(x: from + 1.5, y: y, width: max(1, to - from - 3), height: tall)
+                let r = CGRect(x: from + 2.5, y: y, width: max(1, to - from - 5), height: tall)
                 let p = Path(roundedRect: r, cornerRadius: min(6, r.width / 2))
                 c.fill(Path(CGRect(x: from, y: y, width: to - from, height: tall)), with: .color(.panel))
-                c.fill(p, with: .color((isNew ? Color.mint : .blue).opacity(0.5)))
+                c.fill(p, with: .color((isNew ? Color.mint : cut.fill?.isHere == true ? .cyan : .blue).opacity(0.5)))
                 c.stroke(p, with: .color(.white.opacity(on ? 1 : 0.5)), lineWidth: on ? 3 : 1)
             }
             if let fill = cut.fill {
                 func clipped(_ y: Double, _ opacity: Double) -> GraphicsContext {
                     var g = c
-                    g.clip(to: Path(roundedRect: CGRect(x: from + 1.5, y: y, width: max(1, to - from - 3), height: tall), cornerRadius: min(6, max(1, to - from - 3) / 2)))
+                    g.clip(to: Path(roundedRect: CGRect(x: from + 2.5, y: y, width: max(1, to - from - 5), height: tall), cornerRadius: min(6, max(1, to - from - 5) / 2)))
                     g.opacity = opacity
                     return g
                 }
-                if let images = edit.partPictures[fill.file], let first = images.first?.image {
+                if let images = edit.pictures(of: fill), let first = images.first?.image {
                     let g = clipped(top, t.pictureOn || edit.original ? 0.6 : 0.15)
                     let w = max(8, tall * Double(first.width) / Double(max(first.height, 1)))
                     var at = from + max(0, (-from / w).rounded(.down)) * w
@@ -500,7 +628,7 @@ struct EditTimeline: View {
                         at += w
                     }
                 }
-                if let peaks = edit.partPeaks[fill.file], !peaks.isEmpty {
+                if let peaks = edit.peaks(of: fill), !peaks.isEmpty {
                     // As tall as the rest, so a quiet part looks quiet.
                     let tallest = max(edit.peaks.max() ?? 0, peaks.max() ?? 0, 0.05)
                     var wave = Path()
@@ -514,10 +642,11 @@ struct EditTimeline: View {
                 }
             }
             let r = CGRect(x: from, y: top, width: to - from, height: both)
-            tag(isNew ? "New" : "Added", r)
+            tag(isNew ? "New" : cut.why, r)
             if r.width > 60 { c.draw(Text(clockText(part.length)).font(.system(size: 11)).foregroundColor(.white.opacity(0.8)), at: CGPoint(x: r.midX, y: mid)) }
         }
-        for cut in t.cuts where cut.on && cut.gone != true && !cut.isInsert && cut.end >= left && cut.start < right {
+        silence()
+        for cut in t.cuts where cut.on && cut.gone != true && !cut.isInsert && cut.end >= left && cut.start < right && (!edit.hidesCuts || cut.fill != nil) {
             let r = rect(cut.start, cut.end, top, both)
             c.fill(Path(r), with: .color(.black.opacity(cut.settled == true ? 1 : 0.55)))
             let color = cut.fill == nil ? Color.red : .blue
@@ -533,8 +662,9 @@ struct EditTimeline: View {
         case let .cut(id)?: selected = t.cuts.first { $0.id == id }.map { .init(start: $0.start, end: $0.end) }
         case .blur?, nil: break
         }
-        for (b, row) in t.blurRows where b.end > left && b.start < right {
-            let r = rect(b.start, b.end, blurTop + Double(row) * Self.blurRow, Self.blurRow - 2), on = edit.picked.contains(.blur(b.id)) || edit.selection == .blur(b.id)
+        for (b, row) in t.blurRows {
+          for r in spans(b.start, b.end, blurTop + Double(row) * Self.blurRow, Self.blurRow - 2) {
+            let on = edit.picked.contains(.blur(b.id)) || edit.selection == .blur(b.id)
             c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(.purple.opacity(on ? 1 : 0.7)))
             if on { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
             if b.moves {
@@ -542,20 +672,37 @@ struct EditTimeline: View {
                     c.draw(Text(Image(systemName: "diamond.fill")).font(.system(size: 8)).foregroundColor(.white), at: CGPoint(x: x(k.at), y: r.midY))
                 }
             }
+          }
         }
         if edit.hasScreen {
-            for part in edit.screenParts where part.range.end > left && part.range.start < right {
-                let r = rect(part.range.start, part.range.end, screenTop, Self.blurRow - 2)
+            for part in edit.screenParts { for r in spans(part.range.start, part.range.end, screenTop, Self.blurRow - 2) {
                 c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(part.shown.scene.mode == .overlay ? .teal.opacity(0.8) : .indigo.opacity(0.8)))
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 if seen.width > 100 {
                     c.draw(Text(part.shown.scene.mode == .overlay ? "Screen over me" : "Me over screen").font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
                 }
-            }
+            } }
         }
         switch held {  // the edge that would move
         case let .screenEnd(part, start)?:
             c.fill(Path(roundedRect: CGRect(x: x(drag == nil ? (start ? part.range.start : part.range.end) : axis.time(shownLeft + mouse.x * per)) - 3, y: screenTop, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
+        case let .trim(s, start)? where drag == nil:
+            if let b = edit.sections.first(where: { $0.section == s }) {
+                c.fill(Path(roundedRect: CGRect(x: ((start ? b.view : b.end) - shownLeft) / per - (start ? 0 : 6), y: top, width: 6, height: both), cornerRadius: 3), with: .color(.yellow))
+            }
+        case let .section(s)? where moving:
+            if let b = edit.sections.first(where: { $0.section == s }) {
+                let r = CGRect(x: (b.view - shownLeft) / per, y: top, width: b.length / per, height: both)
+                c.fill(Path(r), with: .color(.black.opacity(0.6)))
+                let w = min(max(r.width, 30), 160)
+                let ghost = Path(roundedRect: CGRect(x: mouse.x - w / 2, y: top + 6, width: w, height: both - 12), cornerRadius: 6)
+                c.fill(ghost, with: .color(.cyan.opacity(0.45)))
+                c.stroke(ghost, with: .color(.white), lineWidth: 2)
+                if let to = edit.drop(s, at: shownLeft + mouse.x * per) {
+                    let at = (to.view - shownLeft) / per
+                    c.fill(Path(roundedRect: CGRect(x: min(max(at - 3, 0), width - 6), y: top - 6, width: 6, height: both + 12), cornerRadius: 3), with: .color(.yellow))
+                }
+            }
         case let .edge(id, start)?:
             if let cut = t.cuts.first(where: { $0.id == id }) {
                 c.fill(Path(roundedRect: CGRect(x: x(start ? cut.start : cut.end) - 3, y: top, width: 6, height: both), cornerRadius: 3), with: .color(.yellow))
@@ -571,10 +718,18 @@ struct EditTimeline: View {
                 c.stroke(Path(roundedRect: rect(cut.start, cut.end, top, both), cornerRadius: 3), with: .color(.white), lineWidth: 3)
             }
         }
+        if edit.hidesCuts, case let .cut(id)? = edit.selection, t.cuts.contains(where: { $0.id == id && $0.fill == nil }) { selected = nil }
+        if case let .clip(r)? = edit.selection, let b = edit.sections.first(where: { $0.section == .clip(r) }) {
+            selected = nil
+            let from = max(-4, (b.view - shownLeft) / per), to = min(width + 4, (b.end - shownLeft) / per)
+            if to > from { c.stroke(Path(roundedRect: CGRect(x: from, y: top, width: to - from, height: both), cornerRadius: 3), with: .color(.white), lineWidth: 3) }
+        }
         if let s = selected, s.length > 0 { c.stroke(Path(roundedRect: rect(s.start, s.end, top, both), cornerRadius: 3), with: .color(.white), lineWidth: 3) }
-        if let start = edit.cutIn { c.fill(Path(CGRect(x: x(start) - 1, y: 0, width: 3, height: height)), with: .color(.orange)) }
+        if let start = edit.cutIn { c.fill(Path(CGRect(x: x(start) + edit.cutInside / per - 1, y: 0, width: 3, height: height)), with: .color(.orange)) }
         for s in t.stars {
-            c.draw(Text(Image(systemName: "star.fill")).font(.system(size: edit.picked.contains(.star(s)) ? 19 : 13)).foregroundColor(.yellow), at: CGPoint(x: x(s), y: 12))
+            // With the part it is in, if that was moved.
+            let moved = axis.gone.contains { $0.contains(s) } ? edit.views(.init(start: s, end: s + 0.02), axis).first.map { ($0.start - shownLeft) / per } : nil
+            c.draw(Text(Image(systemName: "star.fill")).font(.system(size: edit.picked.contains(.star(s)) ? 19 : 13)).foregroundColor(.yellow), at: CGPoint(x: moved ?? x(s), y: 12))
         }
     }
 }
@@ -674,7 +829,7 @@ struct OverStrip: View {
 
     /// How long the take is before and after the new part.
     static func sides(_ over: AppModel.Over, _ axis: Timeline.Axis, recorded: Double) -> (before: Double, after: Double) {
-        let start = min(axis.view(over.range.start), axis.total)
+        let start = min(axis.view(over.range.start) + over.inside, axis.total)
         switch over.kind {
         case .more: return (axis.total, 0)
         case .insert: return (start, axis.total - start)

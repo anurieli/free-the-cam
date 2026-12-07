@@ -28,12 +28,17 @@ package struct Timeline: Codable, Equatable {
         }
     }
 
-    /// Part of another take, recorded over this one.
+    /// Part of another take, recorded over this one. Or part of this take, moved or copied.
     package struct Fill: Codable, Equatable {
+        /// Stands for this take. Not a name a file can have, so versions from before this leave the part out.
+        package static let here = "."
+        package var isHere: Bool { file == Self.here }
         /// The other take's movie file name.
         package var file: String
         /// What plays, in that take's own time.
         package var parts: [Range]
+        /// Only words said in here belong to it. nil: all of them.
+        package var whole: Range?
         package var length: Double { parts.reduce(0) { $0 + $1.length } }
 
         /// In that take, what plays this many seconds in.
@@ -46,9 +51,10 @@ package struct Timeline: Codable, Equatable {
             return parts.last?.end ?? 0
         }
 
-        package init(file: String, parts: [Range]) {
+        package init(file: String, parts: [Range], whole: Range? = nil) {
             self.file = file
             self.parts = parts
+            self.whole = whole
         }
     }
 
@@ -59,10 +65,13 @@ package struct Timeline: Codable, Equatable {
         /// How long it plays. The same as the span, unless it is a fill.
         package var length: Double
         package var fill: Fill?
+        /// The cut it fills.
+        package var cut: UUID?
 
-        package init(_ span: Range, fill: Fill? = nil) {
+        package init(_ span: Range, fill: Fill? = nil, cut: UUID? = nil) {
             self.span = span
             self.fill = fill
+            self.cut = cut
             length = fill?.length ?? span.length
         }
     }
@@ -120,6 +129,32 @@ package struct Timeline: Codable, Equatable {
     // MARK: What was deleted
 
     package func gone(in length: Double) -> [Range] { Self.merged(cuts.filter { $0.gone == true && $0.on }.map { .init(start: $0.start, end: $0.end) }, in: length) }
+
+    /// The other takes it uses.
+    package var files: [String] { cuts.compactMap { $0.fill.flatMap { $0.isHere ? nil : $0.file } } }
+
+    /// What plays there, if it can.
+    private func fill(_ cut: Cut, in length: Double, files: Set<String>) -> Fill? {
+        guard cut.on, var fill = cut.fill, fill.isHere || files.contains(fill.file) else { return nil }
+        if fill.isHere {  // the take can get shorter
+            fill.parts = fill.parts.map { .init(start: $0.start, end: min($0.end, length)) }.filter { $0.length > 0 }
+        }
+        return fill.length >= Self.shortest ? fill : nil
+    }
+
+    /// With `hide`, cuts take no room either. What was recorded over always does.
+    package func axis(in length: Double, files: Set<String> = [], hide: Bool = false) -> Axis {
+        var none = gone(in: length)
+        if hide {
+            let filled = cuts.filter { $0.on && $0.fill != nil && $0.gone != true }.map { Range(start: $0.start, end: $0.end) }
+            let plain = cuts.filter { $0.on && $0.fill == nil }.map { Range(start: $0.start, end: $0.end) }
+            none = Self.merged(none + Self.subtract(Self.merged(filled, in: length), from: Self.merged(plain, in: length)), in: length)
+        }
+        return .init(gone: none, length: length, inserts: cuts.compactMap { c in
+            guard c.isInsert, c.gone != true, let fill = fill(c, in: length, files: files) else { return nil }
+            return (c.id, min(max(c.start, 0), length), fill.length)
+        })
+    }
 
     /// The recording's time, with what was deleted taken out.
     package struct Axis: Equatable {
@@ -228,15 +263,15 @@ package struct Timeline: Codable, Equatable {
         var fills: [Piece] = []
         var end = 0.0
         for cut in cuts.sorted(by: { $0.start < $1.start }) where cut.on {
-            guard let fill = cut.fill, files.contains(fill.file), fill.length >= Self.shortest else { continue }
+            guard let fill = fill(cut, in: length, files: files) else { continue }
             if cut.isInsert {
                 let at = min(max(cut.start, 0), length)
-                fills.append(Piece(.init(start: at, end: at), fill: fill))
+                fills.append(Piece(.init(start: at, end: at), fill: fill, cut: cut.id))
                 continue
             }
             let span = Range(start: max(cut.start, end), end: min(cut.end, length))
             guard span.length >= Self.shortest else { continue }
-            fills.append(Piece(span, fill: fill))
+            fills.append(Piece(span, fill: fill, cut: cut.id))
             end = span.end
         }
         // An added part divides what it is added to.
@@ -256,9 +291,9 @@ package struct Timeline: Codable, Equatable {
             defer { at += piece.length }
             if let fill = piece.fill {
                 var from = at
-                return fill.parts.map { part in
+                return fill.parts.flatMap { part -> [Range] in
                     defer { from += part.length }
-                    return Range(start: from, end: from + part.length)
+                    return Self.subtract(fill.isHere ? quiet : [], from: [part]).map { .init(start: from + $0.start - part.start, end: from + $0.end - part.start) }
                 }
             }
             return Self.subtract(quiet, from: [piece.span]).map {
@@ -279,6 +314,17 @@ package struct Timeline: Codable, Equatable {
             before += p.length
         }
         return before
+    }
+
+    /// Like `source`, but in a part that was moved or copied, the time it was recorded.
+    package static func recorded(_ t: Double, _ pieces: [Piece]) -> Double {
+        var left = max(0, t)
+        for p in pieces {
+            if left < p.length, let fill = p.fill, fill.isHere { return fill.time(left) }
+            if left < p.length { break }
+            left -= p.length
+        }
+        return source(t, pieces)
     }
 
     /// Cut-video time to recording time.

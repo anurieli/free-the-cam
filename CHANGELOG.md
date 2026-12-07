@@ -2,6 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.3 (2026-12-07)
+
+- Drag a part of a take to move it: to the start, the end, or between two others. Right-click for more.
+- Duplicate a part, with `Cmd+D` or a right-click. The copy goes right after it.
+- Drag a part's left or right edge to make it shorter or longer.
+- Hide the cuts on the timeline, with `H` or the Show cuts switch.
+- Zoom with a slider, `Cmd +`, `Cmd -` and `Cmd 0`. Drag the handle above the timeline to change its height.
+- Cut in, Cut out, Split and Insert now work inside parts you added, moved or copied.
+
 ## 1.2.1 (2026-12-07)
 
 - What's new, Settings and Export have their own sections in the How to card.

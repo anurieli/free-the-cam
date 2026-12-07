@@ -28,6 +28,7 @@ struct RecorderApp: App {
             CommandGroup(replacing: .undoRedo) {
                 UndoMenu(model: model)
             }
+            CommandMenu("Timeline") { TimelineMenu(model: model) }
             CommandGroup(replacing: .help) {
                 Button("How to Use Free the Cam") { model.showHelp = true }.help("Or press ?")
             }
@@ -79,6 +80,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) { AppModel.shared.willQuit() }
+}
+
+private struct TimelineMenu: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        let edit = model.isTaking ? nil : model.edit
+        Group {
+            Button("Zoom In") { edit.map { $0.setZoom($0.zoom * 1.6) } }.keyboardShortcut("=")
+            Button("Zoom Out") { edit.map { $0.setZoom($0.zoom / 1.6) } }.keyboardShortcut("-")
+            Button("Show the Whole Take") { edit?.setZoom(1) }.keyboardShortcut("0")
+            Button("Show or Hide Cuts") { edit?.toggleCuts() }.help("Or press H")
+            Divider()
+            Button("Duplicate Part") { if let edit, let s = edit.selectedSection { edit.duplicate(s) } }.keyboardShortcut("d")
+        }
+        .disabled(edit == nil)
+    }
 }
 
 /// Says what it would undo.

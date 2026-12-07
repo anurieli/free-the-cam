@@ -43,7 +43,7 @@ Any of them can be missing.
 **recording**: `started_at`, `duration_s`, `video`, `audio`, `camera`, `script`, `segments`, `mutes`, `line_times`, and `marks`. A mark is `{"type": "cut", "start", "end", "reason"}` or `{"type": "keeper", "at"}`.
 
 **edit**: `title`, `timeline` and `more`.
-- `timeline.cuts`: each has `id`, `start`, `end`, `why` and `on`. If `fill` is there, `fill.parts` of the recording named `fill.file` plays in place of the cut. When `start` equals `end`, the fill is added there.
+- `timeline.cuts`: each has `id`, `start`, `end`, `why` and `on`. If `fill` is there, `fill.parts` of the recording named `fill.file` plays in place of the cut. When `start` equals `end`, the fill is added there. Fills added at the same point play in the order they are listed. When `fill.file` is `.`, it is part of this same take, moved or copied, and its times are this take's. `fill.whole` is the stretch it was made from.
 - `timeline.quiet` is where the voice is silenced. `splits` and `stars` are points.
 - `voiceOn`, `pictureOn`, `volume`, `clean` and `frame` apply to the whole take.
 - A cut with `gone` was deleted: it isn't shown any more. With `settled`, what the fill replaced was deleted.

@@ -133,8 +133,10 @@ final class AppModel: ObservableObject {
         let take: TakeItem
         let range: Timeline.Range
         var kind = Kind.part
-        /// The cut it replaces.
+        /// The cut it replaces. For an insert, the part it goes into.
         var cut: UUID?
+        /// How far into that part.
+        var inside = 0.0
     }
     @Published private(set) var over: Over? {
         didSet {
@@ -602,14 +604,14 @@ final class AppModel: ObservableObject {
 
     func insertHere() {
         guard let edit, edit.media != nil else { return }
-        let t = edit.head.time
-        ask(Over(take: edit.take, range: .init(start: t, end: t), kind: .insert))
+        let t = edit.head.time, spot = edit.insertSpot
+        ask(Over(take: edit.take, range: .init(start: t, end: t), kind: .insert, cut: spot?.id, inside: spot?.seconds ?? 0))
     }
 
     /// Near the end, adding to the end may be what was meant.
     private func ask(_ new: Over) {
         guard let edit else { return }
-        if new.range.start > edit.length - 0.5 { atEnd = new } else { recordInto(new) }
+        if new.range.start > edit.length - 0.5, new.kind == .from || new.cut == nil { atEnd = new } else { recordInto(new) }
     }
 
     /// The recorder is on screen, also when it records into the take that is open.
@@ -1267,6 +1269,7 @@ extension AppModel {
         case "x": action = edit.cutPick
         case "b": action = { edit.startBlur(.box) }
         case "c": action = edit.toggleOriginal
+        case "h": action = edit.toggleCuts
         default: return false
         }
         if !event.isARepeat { action() }

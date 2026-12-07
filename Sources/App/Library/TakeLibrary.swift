@@ -166,7 +166,7 @@ final class TakeLibrary: ObservableObject {
             date: date, length: length.isFinite ? length : 0, bytes: bytes,
             width: take?.video.width ?? 0, height: take?.video.height ?? 0, marks: take?.marks ?? [],
             cuts: timeline.cuts.filter { $0.on && $0.gone != true }.count, stars: timeline.stars.count,
-            parts: Set((edit?.more ?? []).map(\.file) + timeline.cuts.compactMap { $0.fill?.file }).subtracting([movie.lastPathComponent]),
+            parts: Set((edit?.more ?? []).map(\.file) + timeline.files).subtracting([movie.lastPathComponent]),
             needs: edit?.files, partOf: edit?.partOf)
     }
 

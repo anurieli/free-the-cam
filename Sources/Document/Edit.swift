@@ -96,7 +96,7 @@ package struct History: Codable, Equatable {
     package struct State: Codable, Equatable {
         package var timeline: Timeline?
         var more: [Edit.More]?
-        var files: [String] { (more ?? []).map(\.file) + (timeline?.cuts ?? []).compactMap { $0.fill?.file } }
+        var files: [String] { (more ?? []).map(\.file) + (timeline?.files ?? []) }
 
         package init(timeline: Timeline? = nil, more: [Edit.More]? = nil) {
             self.timeline = timeline

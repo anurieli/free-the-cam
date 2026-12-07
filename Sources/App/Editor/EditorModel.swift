@@ -14,6 +14,10 @@ final class Playhead: ObservableObject {
     @Published var time = 0.0
     /// Seconds into a part that was added there.
     @Published var inside = 0.0
+    /// In a part that was moved or copied: when it was recorded.
+    @Published var moved: Double?
+    /// When what is on screen was recorded.
+    var recorded: Double { moved ?? time }
 }
 
 /// One take, open in the editor.
@@ -25,6 +29,7 @@ final class EditorModel: ObservableObject {
     let player = AVPlayer()
     let head = Playhead()
     let live = LiveBlur()
+    let grip = EditTimeline.Grip()
 
     @Published private(set) var media: EditMedia?
     @Published private(set) var timeline = Timeline()
@@ -58,6 +63,12 @@ final class EditorModel: ObservableObject {
     @Published private(set) var original = false
     @Published private(set) var zoom = 1.0
     @Published private(set) var left = 0.0
+    /// Cuts take no room on the timeline.
+    @Published private(set) var hidesCuts = UserDefaults.standard.bool(forKey: "hideCuts")
+    /// While an end is dragged, the timeline keeps its scale, so nothing slips away from the mouse.
+    private var held: (total: Double, left: Double)?
+    /// How much time the timeline shows, zoomed out.
+    var span: Double { held?.total ?? axis.total }
 
     /// Recordings made into takes since the app opened.
     static var fresh = Set<String>()
@@ -129,11 +140,7 @@ final class EditorModel: ObservableObject {
     var redoName: String? { history.future.last?.name }
     var canUndo: Bool { undoName != nil }
     var axis: Timeline.Axis {
-        let inserts = timeline.cuts.compactMap { c -> (id: UUID, at: Double, length: Double)? in
-            guard c.on, c.isInsert, c.gone != true, let fill = c.fill, media?.fills[fill.file] != nil, fill.length >= Timeline.shortest else { return nil }
-            return (c.id, min(max(c.start, 0), length), fill.length)
-        }
-        return .init(gone: timeline.gone(in: length), length: length, inserts: inserts)
+        timeline.axis(in: length, files: Set(media?.fills.keys.map { $0 } ?? []), hide: hidesCuts)
     }
 
     /// A stretch of the take where the screen shows.
@@ -192,11 +199,14 @@ final class EditorModel: ObservableObject {
         t.scenes = (t.scenes ?? [:]).merging([name: file.changes]) { $1 }
     }
 
+    func peaks(of fill: Timeline.Fill) -> [Float]? { fill.isHere ? peaks : partPeaks[fill.file] }
+    func pictures(of fill: Timeline.Fill) -> [(time: Double, image: CGImage)]? { fill.isHere ? pictures : partPictures[fill.file] }
+
     /// What to draw as one block: each kept part and each cut, also divided where something was added.
     var blocks: [Timeline.Range] {
-        let points = Set(axis.inserts.map(\.at)).sorted()
-        let cuts = timeline.cuts.filter { $0.on && $0.gone != true && $0.end > $0.start }.map { Timeline.Range(start: $0.start, end: $0.end) }
-        return (timeline.clips(in: length) + Timeline.merged(cuts, in: length)).flatMap { r -> [Timeline.Range] in
+        let axis = axis, points = Set(axis.inserts.map(\.at)).sorted()
+        let cuts = timeline.cuts.filter { $0.on && $0.gone != true && $0.end > $0.start && (!hidesCuts || $0.fill != nil) }.map { Timeline.Range(start: $0.start, end: $0.end) }
+        return timeline.clips(in: length, axis) + Timeline.merged(cuts, in: length).flatMap { r -> [Timeline.Range] in
             let at = [r.start] + points.filter { $0 > r.start && $0 < r.end } + [r.end]
             return zip(at, at.dropFirst()).map { .init(start: $0, end: $1) }
         }
@@ -219,15 +229,18 @@ final class EditorModel: ObservableObject {
             var media = try await EditMedia.open(movie: take.movie, wav: take.wav)
             media.fills = await openFills(clean: false)
             media.more = try await Self.openMore(more, near: take.movie, clean: false)
-            var missing = Set(timeline.cuts.compactMap { $0.fill?.file }).subtracting(media.fills.keys)
+            var missing = Set(timeline.files).subtracting(media.fills.keys)
             for (part, open) in zip(more, media.more) where open.media == nil { missing.insert(part.file) }
             if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(missing.sorted().joined(separator: ", "))" }
             guard !closed else { return }
             self.media = media
             rebuild()
             if let t = firstSeek { seek(t) }
-            if let cut = timeline.cuts.first(where: { $0.fill != nil && $0.fill?.file == firstPick }) { selection = .cut(cut.id) } else if firstPick != nil, let t = firstSeek {
-                selection = timeline.clips(in: length).first { abs($0.start - t) < 0.05 }.map { .clip($0) }
+            if let cut = timeline.cuts.first(where: { $0.fill != nil && $0.fill?.file == firstPick }) {
+                selection = .cut(cut.id)
+                if let part = axis.inserts.first(where: { $0.id == cut.id }) { scrub(to: part.view) }
+            } else if firstPick != nil, let t = firstSeek {
+                selection = clips.first { abs($0.start - t) < 0.05 }.map { .clip($0) }
             }
             let opened = media
             if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
@@ -263,7 +276,7 @@ final class EditorModel: ObservableObject {
     private func openFills(clean: Bool) async -> [String: EditMedia] {
         // Undo can bring back any of them.
         let states = [timeline] + (history.past + history.future).compactMap(\.state.timeline)
-        let used = states.flatMap { $0.cuts.compactMap { $0.fill?.file } }
+        let used = states.flatMap(\.files)
         return (try? await Self.openFills(Set(used), near: take.movie, clean: clean)) ?? [:]
     }
 
@@ -357,7 +370,7 @@ final class EditorModel: ObservableObject {
 
     private func rebuild() {
         guard let media, !closed else { return }
-        let t = head.time
+        let t = head.time, spot = spot
         pieces = original ? [.init(.init(start: 0, end: media.length))] : media.pieces(timeline)
         do {
             let built = original
@@ -377,7 +390,7 @@ final class EditorModel: ObservableObject {
         }
         seeking = false
         nextSeek = nil
-        seek(t)
+        if let spot, let at = start(of: spot.id) { go(to: at.output + min(spot.seconds, at.length)) } else { seek(t) }
         if playing { player.play() }
         switchVoice()
         if live.image != nil { hideLive() }
@@ -402,6 +415,54 @@ final class EditorModel: ObservableObject {
             before += p.length
         }
         if inside != head.inside { head.inside = inside }
+        let recorded = Timeline.recorded(place, pieces), moved = abs(recorded - t) > 0.0001 ? recorded : nil
+        if moved != head.moved { head.moved = moved }
+    }
+
+    /// The part that was put in where the playhead is, and how far into it.
+    private var spot: (id: UUID, seconds: Double)? {
+        var left = place
+        for p in pieces {
+            if left < p.length { return p.span.length == 0 ? p.cut.map { ($0, left) } : nil }
+            left -= p.length
+        }
+        return nil
+    }
+
+    private func start(of id: UUID) -> (output: Double, length: Double)? {
+        var at = 0.0
+        for p in pieces {
+            if p.cut == id { return (at, p.length) }
+            at += p.length
+        }
+        return nil
+    }
+
+    /// Where Insert adds something, if that is inside a part that was put in.
+    var insertSpot: (id: UUID, seconds: Double)? { spot }
+
+    /// When what is there on the timeline was recorded.
+    func recorded(at v: Double) -> Double {
+        let axis = axis
+        guard let part = axis.inside(v)?.part, let fill = timeline.cuts.first(where: { $0.id == part.id })?.fill, fill.isHere else { return axis.time(v) }
+        return fill.time(v - part.view)
+    }
+
+    /// Where a stretch of the recording is on the timeline. More than one place if it was copied.
+    func views(_ r: Timeline.Range, _ axis: Timeline.Axis) -> [Timeline.Range] {
+        var out: [Timeline.Range] = []
+        let main = Timeline.Range(start: axis.view(r.start), end: axis.view(r.end))
+        if main.length > 0 { out.append(main) }
+        for part in axis.inserts {
+            guard let fill = timeline.cuts.first(where: { $0.id == part.id })?.fill, fill.isHere else { continue }
+            var at = part.view
+            for p in fill.parts {
+                let a = max(p.start, r.start), b = min(p.end, r.end)
+                if b > a { out.append(.init(start: at + a - p.start, end: at + b - p.start)) }
+                at += p.length
+            }
+        }
+        return out
     }
 
     /// Like `seek`, in the timeline's time. An added part can be moved around in.
@@ -506,7 +567,7 @@ final class EditorModel: ObservableObject {
     private func changed() {
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }) { selection = nil }
         if case let .blur(id)? = selection, timeline.blur(id) == nil { selection = nil }
-        if case let .clip(r)? = selection, !timeline.clips(in: length).contains(r) { selection = nil }
+        if case let .clip(r)? = selection, !clips.contains(r) { selection = nil }
         if !picked.isEmpty {
             let left = picked.intersection(items(kind).map(\.id))
             if left != picked { choose(left) }
@@ -552,16 +613,35 @@ final class EditorModel: ObservableObject {
         return name
     }
 
-    func markIn() { cutIn = head.time }
+    /// The same place, inside a part that was put in.
+    private var cutInSpot: (id: UUID, seconds: Double)?
+    private(set) var cutInside = 0.0
+
+    func markIn() {
+        cutInSpot = spot
+        cutInside = head.inside
+        cutIn = head.time
+    }
 
     func markOut() {
         guard let start = cutIn else { return }
         cutIn = nil
+        if let a = cutInSpot {
+            // Up to where it ends, if the playhead is past it.
+            let b = spot, to = b?.id == a.id ? b?.seconds : self.start(of: a.id)?.length
+            if let to { return change("Cut") { $0.cutPart(a.id, from: min(a.seconds, to), to: max(a.seconds, to)) } }
+        }
         let end = head.time
         change("Cut") { t in _ = t.addCut(start, end, why: "Cut", in: length) }
     }
 
     func split() {
+        if let spot {
+            var new: UUID?
+            change("Split") { new = $0.splitPart(spot.id, at: spot.seconds) }
+            if let new { show(part: new) }
+            return
+        }
         let t = head.time
         change("Split") { if !$0.splits.contains(where: { abs($0 - t) < 0.02 }) { $0.splits.append(t) } }
         select(at: t)
@@ -578,6 +658,77 @@ final class EditorModel: ObservableObject {
         case let .blur(id)?: change("Remove Blur") { $0.removeBlur(id) }
         case nil: break
         }
+    }
+
+    // MARK: Sections
+
+    var clips: [Timeline.Range] { timeline.clips(in: length, axis) }
+    var sections: [Timeline.Block] { timeline.sections(in: length, axis) }
+    func section(at v: Double) -> Timeline.Block? { sections.first { v >= $0.view && v < $0.end } }
+
+    var selectedSection: Timeline.Section? {
+        switch selection {
+        case let .clip(r)?: return .clip(r)
+        case let .cut(id)?: return timeline.cuts.contains { $0.id == id && $0.fill != nil } ? .part(id) : nil
+        case .blur?, nil: return nil
+        }
+    }
+
+    /// Selects it, and goes to its start.
+    private func show(part id: UUID) {
+        selection = .cut(id)
+        if let part = axis.inserts.first(where: { $0.id == id }) { scrub(to: part.view) }
+        follow()
+    }
+
+    func duplicate(_ s: Timeline.Section) {
+        pause()
+        var new: UUID?
+        change("Duplicate") { new = $0.duplicate(s, in: length) }
+        if let new { show(part: new) }
+    }
+
+    /// nil: to the end.
+    func move(_ s: Timeline.Section, before target: Timeline.Section?) {
+        pause()
+        var new: UUID?
+        change("Move") { new = $0.move(s, before: target, in: length) }
+        if let new { show(part: new) }
+    }
+
+    func delete(_ s: Timeline.Section) {
+        switch s {
+        case let .clip(r): change("Delete Part") { $0.delete(r, in: length) }
+        case let .part(id): deletePart(id)
+        }
+    }
+
+    /// Where a section dropped here would go. nil: it would stay where it is.
+    func drop(_ s: Timeline.Section, at v: Double) -> (before: Timeline.Section?, view: Double)? {
+        let all = sections
+        guard let from = all.firstIndex(where: { $0.section == s }) else { return nil }
+        func away(_ i: Int) -> Double {
+            let a = i > 0 ? all[i - 1].end : all[0].view, b = i < all.count ? all[i].view : a
+            return v < a ? a - v : max(0, v - b)
+        }
+        guard let to = (0...all.count).min(by: { away($0) < away($1) }), to != from, to != from + 1 else { return nil }
+        return (to < all.count ? all[to].section : nil, to < all.count ? all[to].view : all[to - 1].end)
+    }
+
+    func trim(_ s: Timeline.Section, start: Bool, by seconds: Double) {
+        var room = length
+        if case let .part(id) = s, let fill = timeline.cuts.first(where: { $0.id == id })?.fill, !fill.isHere { room = media?.fills[fill.file]?.length ?? 0 }
+        if held == nil { held = (axis.total, left) }
+        drag { $0.trim(s, start: start, by: seconds, in: length, room: room) }
+        // The end that is not dragged stays where it is.
+        if start, let held { left = held.left + axis.total - held.total }
+    }
+
+    func toggleCuts() {
+        hidesCuts.toggle()
+        UserDefaults.standard.set(hidesCuts, forKey: "hideCuts")
+        scroll(to: left)
+        follow()
     }
 
     // MARK: Items
@@ -750,7 +901,16 @@ final class EditorModel: ObservableObject {
             let fill = Timeline.Fill(file: movie.lastPathComponent, parts: parts)
             let start = over.range.start
             switch over.kind {
-            case .insert: t.insert(fill, at: start)
+            case .insert:
+                if let id = over.cut {  // inside another part
+                    let second = t.splitPart(id, at: over.inside)
+                    if let i = t.cuts.firstIndex(where: { $0.id == (second ?? id) }) {
+                        let at = t.cuts[i].start, first = second == nil && over.inside < Timeline.shortest
+                        t.cuts.insert(.init(start: at, end: at, why: "Added", fill: fill), at: second != nil || first ? i : i + 1)
+                        break
+                    }
+                }
+                t.insert(fill, at: start)
             case .from: t.recordOver(.init(start: start, end: min(length, start + fill.length)), with: fill, in: length)
             case .part, .more:
                 if let i = t.cuts.firstIndex(where: { $0.id == over.cut && $0.isInsert }) {
@@ -785,7 +945,7 @@ final class EditorModel: ObservableObject {
     }
 
     private var wavs: [URL] {
-        let files = Set(timeline.cuts.compactMap { $0.fill?.file })
+        let files = Set(timeline.files)
         return voices.compactMap(\.wav) + (media?.fills.filter { files.contains($0.key) }.values.compactMap { EditMedia.wav(of: $0.movie) } ?? [])
     }
 
@@ -907,7 +1067,7 @@ final class EditorModel: ObservableObject {
     /// From here, for a few seconds.
     private func newBlur(_ make: (Double, Double) -> Blur) {
         stopDrawing()
-        let start = max(0, min(head.time, length - 0.5))
+        let start = max(0, min(head.recorded, length - 0.5))
         let blur = make(start, min(length, start + 5))
         change("Blur") { $0.blurs = $0.hidden + [blur] }
         showLive()
@@ -950,7 +1110,7 @@ final class EditorModel: ObservableObject {
     private func showLive(with more: [Blur] = []) {
         guard !original, frameSize != .zero else { return }
         prepareLive()
-        live.show(timeline.hidden + more, at: head.time)
+        live.show(timeline.hidden + more, at: head.recorded)
     }
 
     /// Once the video shows the same thing.
@@ -967,7 +1127,7 @@ final class EditorModel: ObservableObject {
     func changeBlur(_ id: UUID, _ body: (inout Blur) -> Void) { change("Change Blur") { $0.changeBlur(id, body) } }
 
     func endBlur(_ id: UUID, start: Bool) {
-        let t = head.time
+        let t = head.recorded
         changeBlur(id) { $0.moveEnd(start: start, to: t, in: length) }
     }
 
@@ -988,12 +1148,12 @@ final class EditorModel: ObservableObject {
         if let cut = timeline.cuts.last(where: { $0.on && $0.gone != true && t >= $0.start && t < $0.end }) {
             selection = .cut(cut.id)
         } else {
-            selection = timeline.clips(in: length).first { $0.contains(t) }.map { .clip($0) }
+            selection = clips.first { $0.contains(t) }.map { .clip($0) }
         }
     }
 
     func edge(near t: Double, tolerance: Double) -> (id: UUID, start: Bool)? {
-        for cut in timeline.cuts.reversed() where cut.on && cut.gone != true {
+        for cut in timeline.cuts.reversed() where cut.on && cut.gone != true && !cut.isInsert && (!hidesCuts || cut.fill != nil) {
             if abs(cut.start - t) <= tolerance { return (cut.id, true) }
             if abs(cut.end - t) <= tolerance { return (cut.id, false) }
         }
@@ -1016,17 +1176,21 @@ final class EditorModel: ObservableObject {
     func endDrag(_ name: String) {
         guard let before = dragStart else { return }
         dragStart = nil
+        held = nil
+        scroll(to: left)
         guard before != timeline else { return live.hide() }
         commit(name, from: before, to: timeline)
         hideLive()
     }
 
+    var mostZoom: Double { max(1, span / 2) }
+
     func setZoom(_ new: Double, around t: Double? = nil) {
-        let axis = axis, total = axis.total
+        let axis = axis, total = span
         guard total > 0 else { return }
         let anchor = t ?? axis.view(head.time) + head.inside
         let place = (anchor - left) / (total / zoom)
-        zoom = min(max(new, 1), max(1, total / 2))
+        zoom = min(max(new, 1), mostZoom)
         scroll(to: anchor - min(max(place, 0), 1) * total / zoom)
     }
 

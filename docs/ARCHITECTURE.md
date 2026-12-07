@@ -43,7 +43,7 @@ Mixing these up is the easiest mistake to make here.
 | Time | What it is | Where |
 |---|---|---|
 | Recording | Seconds in the recording, pauses left out. Everything saved uses it | `Timeline`, `Take`, `SceneFile` |
-| View | Where something is on the editor's timeline. Deleted parts take no room, and added parts do | `Timeline.Axis` changes one to the other |
+| View | Where something is on the editor's timeline. Deleted parts take no room, nor do hidden cuts, and added parts do. A moved or copied part is an added part that plays this same take, see [Arrange](features/editing/arrange.md) | `Timeline.Axis` changes one to the other |
 | Edited | Seconds in the finished video | `EditMedia.build`. `Timeline.source` changes it back to recording time |
 
 A part that was recorded later is a file of its own, with its own recording time and its own layouts.

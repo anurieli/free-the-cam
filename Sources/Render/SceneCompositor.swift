@@ -58,7 +58,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             let scene = plan.scene(at: request.compositionTime.seconds)
             var picture = Self.draw(scene, size: size, camera: image(plan.camera).map { Self.upright($0, plan.transform) }, screen: image(plan.screen))
             if !plan.blurs.isEmpty {
-                picture = Blur.draw(plan.blurs, at: Timeline.source(request.compositionTime.seconds, plan.pieces), on: picture, size: size)
+                picture = Blur.draw(plan.blurs, at: Timeline.recorded(request.compositionTime.seconds, plan.pieces), on: picture, size: size)
             }
             context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: CGColorSpace(name: CGColorSpace.itur_709))
             request.finish(withComposedVideoFrame: out)

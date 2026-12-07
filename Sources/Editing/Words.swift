@@ -16,7 +16,7 @@ package extension Timeline {
             !cuts.contains { $0.on && ($0.gone == true || $0.settled == true) && $0.start <= w.middle && w.middle < $0.end }
         }.map { ($0.middle, 1, $0) }
         for cut in cuts where cut.on {
-            for var word in cut.fill.flatMap({ parts[$0.file] }) ?? [] {
+            for var word in cut.fill.map({ $0.isHere ? main : parts[$0.file] ?? [] }) ?? [] where cut.fill?.whole?.contains(word.middle) != false {
                 word.cut = cut.id
                 all.append((cut.end, 0, word))
             }
@@ -83,7 +83,7 @@ package extension Timeline {
             return Self.output(word.start, pieces, atEnd: true)
         }
         for p in pieces {
-            if let fill = p.fill, fill == cut.fill {
+            if let fill = p.fill, p.cut == id {
                 for part in fill.parts {
                     if word.start < part.end { return at + max(0, word.start - part.start) }
                     at += part.length
@@ -107,7 +107,7 @@ package extension Timeline {
                 if left < part.length { break }
                 left -= part.length
             }
-            return words.lastIndex { self.fill(of: $0) == fill && $0.cut != nil && $0.start <= t + 0.001 }
+            return words.lastIndex { $0.cut == p.cut && $0.start <= t + 0.001 }
         }
         return nil
     }

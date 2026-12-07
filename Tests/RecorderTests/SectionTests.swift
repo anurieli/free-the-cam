@@ -1,0 +1,277 @@
+import AppKit
+import AVFoundation
+import Document
+import Editing
+@testable import Interop
+import Render
+import SwiftUI
+import XCTest
+@testable import Recorder
+
+final class SectionTests: XCTestCase {
+    private func r(_ a: Double, _ b: Double) -> Timeline.Range { .init(start: a, end: b) }
+
+    /// What plays, in recording time.
+    private func plays(_ t: Timeline, _ length: Double = 10) -> [Timeline.Range] {
+        t.pieces(in: length).flatMap { $0.fill?.parts ?? [$0.span] }
+    }
+
+    private func order(_ t: Timeline) -> [Timeline.Section] { t.sections(in: 10, t.axis(in: 10)).map(\.section) }
+
+    func testMove() {
+        var t = Timeline()
+        t.splits = [2, 5]
+        XCTAssertEqual(order(t), [.clip(r(0, 2)), .clip(r(2, 5)), .clip(r(5, 10))])
+        // Last to first, first to last, and to between two others.
+        var a = t
+        a.move(.clip(r(5, 10)), before: .clip(r(0, 2)), in: 10)
+        XCTAssertEqual(plays(a), [r(5, 10), r(0, 5)])
+        a = t
+        let id = a.move(.clip(r(0, 2)), before: nil, in: 10)!
+        XCTAssertEqual(plays(a), [r(2, 10), r(0, 2)])
+        XCTAssertEqual(a.axis(in: 10).total, 10)
+        XCTAssertEqual(order(a), [.clip(r(2, 5)), .clip(r(5, 10)), .part(id)])
+        // Again, and what is beside it keeps its order.
+        a.move(.part(id), before: .clip(r(5, 10)), in: 10)
+        XCTAssertEqual(plays(a), [r(2, 5), r(0, 2), r(5, 10)])
+        let two = a.move(.clip(r(2, 5)), before: .clip(r(5, 10)), in: 10)!
+        XCTAssertEqual(plays(a), [r(0, 2), r(2, 5), r(5, 10)])
+        a.move(.part(two), before: .part(id), in: 10)
+        XCTAssertEqual(plays(a), [r(2, 5), r(0, 2), r(5, 10)])
+        // To where it already is.
+        XCTAssertNil(a.move(.part(id), before: .part(id), in: 10))
+        // Around a cut.
+        var c = Timeline()
+        _ = c.addCut(3, 6, why: "Cut", in: 10)
+        c.move(.clip(r(6, 10)), before: .clip(r(0, 3)), in: 10)
+        XCTAssertEqual(plays(c), [r(6, 10), r(0, 3)])
+        // It is saved and read as it was.
+        XCTAssertEqual(try JSONDecoder().decode(Timeline.self, from: JSONEncoder().encode(c)), c)
+        XCTAssertEqual(c.files, [])
+    }
+
+    func testDuplicate() {
+        var t = Timeline()
+        t.splits = [2, 5]
+        let one = t.duplicate(.clip(r(2, 5)), in: 10)!
+        XCTAssertEqual(plays(t), [r(0, 5), r(2, 5), r(5, 10)])
+        let two = t.duplicate(.clip(r(2, 5)), in: 10)!  // right after the original, before the first copy
+        XCTAssertEqual(order(t), [.clip(r(0, 2)), .clip(r(2, 5)), .part(two), .part(one), .clip(r(5, 10))])
+        let three = t.duplicate(.part(two), in: 10)!
+        XCTAssertEqual(order(t)[2...4], [.part(two), .part(three), .part(one)])
+        XCTAssertEqual(t.axis(in: 10).total, 19)
+        // Copies are trimmed on their own.
+        t.trim(.part(three), start: true, by: 1, in: 10, room: 10)
+        t.trim(.part(one), start: false, by: 2, in: 10, room: 10)
+        XCTAssertEqual(plays(t), [r(0, 5), r(2, 5), r(3, 5), r(2, 7), r(5, 10)])
+        // The last one, at the end.
+        var e = Timeline()
+        e.duplicate(.clip(r(0, 10)), in: 10)
+        XCTAssertEqual(plays(e), [r(0, 10), r(0, 10)])
+    }
+
+    func testTrim() {
+        var t = Timeline()
+        t.splits = [4]
+        t.trim(.clip(r(0, 4)), start: false, by: -1, in: 10, room: 10)
+        XCTAssertEqual(plays(t), [r(0, 3), r(4, 10)])
+        XCTAssertEqual(t.cuts.map(\.why), ["Trim"])
+        t.trim(.clip(r(0, 3)), start: false, by: 0.5, in: 10, room: 10)
+        XCTAssertEqual(plays(t), [r(0, 3.5), r(4, 10)])
+        t.trim(.clip(r(0, 3.5)), start: false, by: 9, in: 10, room: 10)
+        XCTAssertEqual(t.cuts, [])  // all of it is back
+        t.trim(.clip(r(0, 4)), start: true, by: 1, in: 10, room: 10)
+        t.trim(.clip(r(4, 10)), start: false, by: -2, in: 10, room: 10)
+        XCTAssertEqual(plays(t), [r(1, 8)])
+        t.trim(.clip(r(4, 8)), start: false, by: -90, in: 10, room: 10)  // never nothing
+        XCTAssertEqual(t.kept(in: 10).last?.end ?? 0, 4.1, accuracy: 0.001)
+        // A copy beside the edge stays after it.
+        var d = Timeline()
+        _ = d.addCut(4, 6, why: "Cut", in: 10)
+        d.duplicate(.clip(r(0, 4)), in: 10)
+        d.trim(.clip(r(0, 4)), start: false, by: 1, in: 10, room: 10)
+        XCTAssertEqual(plays(d), [r(0, 5), r(0, 4), r(6, 10)])
+        // What was moved away does not come back by dragging.
+        var m = Timeline()
+        m.splits = [4]
+        m.move(.clip(r(4, 10)), before: .clip(r(0, 4)), in: 10)
+        m.trim(.clip(r(0, 4)), start: false, by: 3, in: 10, room: 10)
+        XCTAssertEqual(plays(m), [r(4, 10), r(0, 4)])
+    }
+
+    func testInsideAPart() {
+        var t = Timeline()
+        let id = t.duplicate(.clip(r(0, 10)), in: 10)!
+        let second = t.splitPart(id, at: 4)!
+        XCTAssertEqual(plays(t), [r(0, 10), r(0, 4), r(4, 10)])
+        t.cutPart(second, from: 1, to: 2)
+        XCTAssertEqual(plays(t), [r(0, 10), r(0, 4), r(4, 5), r(6, 10)])
+        t.deletePart(id, in: 10)
+        XCTAssertEqual(plays(t), [r(0, 10), r(4, 5), r(6, 10)])
+        XCTAssertNil(t.splitPart(second, at: 0))
+    }
+
+    /// Blurs and silences go with what they cover, wherever it plays.
+    func testBlursFollow() {
+        var t = Timeline()
+        t.splits = [4]
+        t.quiet = [r(5, 6)]
+        t.move(.clip(r(4, 10)), before: .clip(r(0, 4)), in: 10)
+        let p = t.pieces(in: 10)
+        XCTAssertEqual([0, 1.5, 5.9, 6, 9].map { Timeline.recorded($0, p) }, [4, 5.5, 9.9, 0, 3])
+        XCTAssertEqual(t.audible(p, in: 10), [r(0, 1), r(2, 6), r(6, 10)])
+        // Something recorded later is not this take.
+        var o = Timeline()
+        o.insert(.init(file: "x", parts: [r(0, 3)]), at: 2)
+        XCTAssertEqual(Timeline.recorded(3, o.pieces(in: 10, files: ["x"])), 2)
+    }
+
+    func testWords() {
+        let w = ["a", "b", "c", "d"].enumerated().map { Word(text: $1, start: Double($0), end: Double($0) + 0.5) }
+        var t = Timeline()
+        t.splits = [2]
+        let id = t.move(.clip(r(2, 10)), before: .clip(r(0, 2)), in: 10)!
+        var said = t.transcript(w, parts: [:])
+        XCTAssertEqual(said.map(\.text), ["c", "d", "a", "b"])
+        XCTAssertEqual(said.map { t.output(of: $0, t.pieces(in: 10)) }, [0, 1, 8, 9])
+        t.cutWords(0..<1, of: said, why: "Words", in: 10)
+        XCTAssertTrue(t.isCut(said[0]))
+        XCTAssertFalse(t.isCut(said[1]))
+        t.duplicate(.part(id), in: 10)
+        said = t.transcript(w, parts: [:])
+        XCTAssertEqual(said.map(\.text), ["c", "d", "c", "d", "a", "b"])
+        // The word being said is the one in the copy that plays.
+        let p = t.pieces(in: 10), second = t.output(of: said[3], p)
+        XCTAssertEqual(second, p[0].length + t.output(of: said[1], p), accuracy: 0.001)
+        XCTAssertEqual(t.word(at: second + 0.1, p, in: said), 3)
+        XCTAssertEqual(t.word(at: t.output(of: said[1], p) + 0.1, p, in: said), 1)
+    }
+
+    func testHideCuts() {
+        var t = Timeline()
+        _ = t.addCut(2, 4, why: "Cut", in: 10)
+        XCTAssertEqual(t.axis(in: 10).total, 10)
+        let a = t.axis(in: 10, hide: true)
+        XCTAssertEqual(a.total, 8)
+        XCTAssertEqual(a.view(4), 2)
+        XCTAssertEqual(a.time(2), 4)
+        XCTAssertEqual(t.sections(in: 10, a).map(\.view), [0, 2])
+        // What was recorded over a part stays on the timeline.
+        t.recordOver(r(6, 8), with: .init(file: "x", parts: [r(0, 1)]), in: 10)
+        XCTAssertEqual(t.axis(in: 10, files: ["x"], hide: true).total, 8)
+    }
+
+    @MainActor
+    func testInTheEditor() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let path = env["RECORDER_TAKE"] else { throw XCTSkip("no RECORDER_TAKE") }
+        let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let found = await TakeLibrary.scan(URL(fileURLWithPath: path)).0
+        let source = try XCTUnwrap(found.first)
+        try Package.create(root.appendingPathComponent("Test.ftc"))
+        let movie = root.appendingPathComponent("Test.ftc/media/REC_1.mov")
+        try fm.copyItem(at: source.movie, to: movie)
+        try fm.copyItem(at: XCTUnwrap(source.wav), to: movie.deletingPathExtension().appendingPathExtension("WAV"))
+        _ = NSApplication.shared
+        let e = EditorModel(await TakeLibrary.item(movie))
+        defer { e.close() }
+        if e.hidesCuts { e.toggleCuts() }
+        try await Task.sleep(for: .seconds(3))
+        let length = e.length
+        e.seek(2); e.split(); e.seek(4); e.split()
+        XCTAssertEqual(e.sections.count, 3)
+        // Dropped near the start, near the end, and where it already is.
+        let middle = e.sections[1].section
+        XCTAssertEqual(e.drop(middle, at: 0.3)?.before, e.sections[0].section)
+        XCTAssertEqual(e.drop(middle, at: length - 0.1)?.view ?? 0, length, accuracy: 0.01)
+        XCTAssertNil(e.drop(middle, at: 2.5))
+        e.move(middle, before: e.sections[0].section)
+        XCTAssertEqual(e.editedLength, length, accuracy: 0.02)
+        XCTAssertEqual(e.selectedSection, e.sections[0].section)
+        XCTAssertEqual(e.head.recorded, 2, accuracy: 0.02)
+        XCTAssertNil(e.problem)
+        // A blur made in it is at the time it was recorded.
+        e.scrub(to: 1)
+        XCTAssertEqual(e.head.recorded, 3, accuracy: 0.02)
+        e.addBlur(.box, .init(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertEqual(e.timeline.hidden.first?.start ?? 0, 3, accuracy: 0.02)
+        XCTAssertEqual(e.views(.init(start: 2, end: 4), e.axis).map(\.start), [0])
+        e.undo()
+        // The playhead stays in it after a change.
+        e.scrub(to: 1); e.star()
+        XCTAssertEqual(e.axis.view(e.head.time) + e.head.inside, 1, accuracy: 0.02)
+        e.undo()
+        // Cutting inside it.
+        e.scrub(to: 0.5); e.markIn(); e.scrub(to: 1); e.markOut()
+        XCTAssertEqual(e.editedLength, length - 0.5, accuracy: 0.02)
+        e.undo()
+        e.duplicate(e.sections[0].section)
+        XCTAssertEqual(e.sections.count, 4)
+        XCTAssertEqual(e.editedLength, length + 2, accuracy: 0.02)
+        XCTAssertEqual(e.axis.view(e.head.time) + e.head.inside, 2, accuracy: 0.02)
+        // Both go into the raw package, as this take's own files.
+        let raw = try XCTUnwrap(e.raw)
+        XCTAssertEqual(raw.missing, [])
+        XCTAssertEqual(raw.parts.map { ($0.start * 10).rounded() / 10 }, [2, 2, 0, 4])
+        let media = try XCTUnwrap(e.media), pieces = media.pieces(e.timeline)
+        let built = try media.build(e.timeline, pieces: pieces, picture: true, voice: true)
+        XCTAssertEqual(built.asset.duration.seconds, length + 2, accuracy: 0.1)
+        // Trimming its end is one step back.
+        e.trim(e.sections[0].section, start: false, by: -0.5); e.trim(e.sections[0].section, start: false, by: -1)
+        XCTAssertEqual(e.span, length + 2, accuracy: 0.02)  // the scale holds
+        e.endDrag("Trim")
+        XCTAssertEqual(e.editedLength, length + 1, accuracy: 0.02)
+        XCTAssertEqual(e.undo(), "Trim")
+        // It plays from one part into the next.
+        e.scrub(to: 1.5); e.togglePlay()
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertGreaterThan(e.axis.view(e.head.time) + e.head.inside, 2.2)
+        e.pause()
+        // As it was saved.
+        XCTAssertEqual(try TakeStore.read(movie).edit?.timeline, e.timeline)
+        let back = EditorModel(await TakeLibrary.item(movie))
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertNil(back.problem)
+        XCTAssertEqual(back.editedLength, length + 2, accuracy: 0.02)
+        back.close()
+        // With the mouse: the first part to the end, then its left edge inward.
+        do {
+            let view = EditTimeline(edit: e), width = 900.0, per = e.axis.total / width
+            func drag(_ from: Double, _ to: Double, y: Double = 60) {
+                let a = CGPoint(x: from / per, y: y)
+                for i in 0...10 { view.dragged(a, CGPoint(x: a.x + (to - from) / per * Double(i) / 10, y: y), width) }
+                view.dropped(a, CGPoint(x: to / per, y: y), width)
+            }
+            let first = e.sections[0].section, total = e.editedLength
+            drag(1, e.axis.total - 0.3)
+            XCTAssertEqual(e.sections.last?.section, first)
+            XCTAssertEqual(e.editedLength, total, accuracy: 0.02)
+            XCTAssertEqual(e.undo(), "Move")
+            drag(2 + 3 * per, 2.5)  // the copy
+            XCTAssertEqual(e.editedLength, total - 0.5, accuracy: 0.1)
+            XCTAssertEqual(e.undo(), "Trim")
+            // Clicking only selects, and dragging the ruler only moves the playhead.
+            drag(5, 5)
+            XCTAssertEqual(e.selectedSection, e.section(at: 5)?.section)
+            drag(1, 3, y: 10)
+            XCTAssertEqual(e.axis.view(e.head.time) + e.head.inside, 3, accuracy: 0.1)
+            XCTAssertEqual(e.undoName, "Duplicate")
+        }
+        e.seek(4.5); e.markIn(); e.seek(5.5); e.markOut()
+        for hidden in [false, true] {
+            if hidden { e.toggleCuts() }
+            if let out = env["RECORDER_SHOTS"] {
+                let host = NSHostingView(rootView: EditTimeline(edit: e).preferredColorScheme(.dark))
+                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                try await Task.sleep(for: .seconds(1))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("sections-\(hidden).png"))
+            }
+        }
+        e.toggleCuts()
+    }
+}

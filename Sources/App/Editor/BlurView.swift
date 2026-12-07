@@ -45,8 +45,8 @@ struct BlurLayer: View {
                     if let tool = edit.blurTool {
                         drawing(tool, v)
                     } else if !edit.playing {
-                        ForEach(edit.timeline.hidden.filter { $0.covers(head.time) }) { shape($0, v) }
-                        if let id = over, let b = edit.timeline.blur(id), b.covers(head.time) { hint(b.box(at: head.time), v) }
+                        ForEach(edit.timeline.hidden.filter { $0.covers(head.recorded) }) { shape($0, v) }
+                        if let id = over, let b = edit.timeline.blur(id), b.covers(head.recorded) { hint(b.box(at: head.recorded), v) }
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -90,7 +90,7 @@ struct BlurLayer: View {
                     if from == nil { from = g.startLocation; stroke = [g.startLocation] }
                     to = g.location
                     if let last = stroke.last, hypot(g.location.x - last.x, g.location.y - last.y) > 6 { stroke.append(g.location) }
-                    if tool != .drawn { edit.tryBlur(Blur(tool, box: box(g.startLocation, g.location, v), from: head.time, to: head.time + 1)) }
+                    if tool != .drawn { edit.tryBlur(Blur(tool, box: box(g.startLocation, g.location, v), from: head.recorded, to: head.recorded + 1)) }
                 }
                 .onEnded { g in
                     let dragged = hypot(g.translation.width, g.translation.height) > 8 || stroke.count > 3
@@ -130,7 +130,7 @@ struct BlurLayer: View {
     // MARK: One that is there
 
     private func shape(_ blur: Blur, _ v: CGRect) -> some View {
-        let t = head.time, on = edit.selection == .blur(blur.id)
+        let t = head.recorded, on = edit.selection == .blur(blur.id)
         let outline = Path(blur.path(at: t, in: v.size)).offsetBy(dx: v.minX, dy: v.minY)
         let b = blur.box(at: t)
         return ZStack(alignment: .topLeading) {
@@ -218,7 +218,7 @@ struct BlurSettings: View {
             Toggle("Squares instead of blur", isOn: set(blur.pixels) { $0.pixels = $1 }).howTo("How it looks", "Hides it with big squares, like on the news.")
             if blurs.count == 1 {
                 Toggle("It moves", isOn: Binding(get: { blur.moves }, set: { on in
-                    let t = edit.head.time
+                    let t = edit.head.recorded
                     edit.changeBlur(blur.id) { $0.setMoves(on, at: t) }
                 }))
                 .howTo("It moves")
@@ -261,8 +261,8 @@ private struct MoveNote: View {
         HStack {
             Text(blur.keys.count == 1 ? "Go to another moment and drag it into place." : "\(blur.keys.count) places. It glides between them.")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
-            if blur.keys.count > 1, blur.keys.contains(where: { abs($0.at - head.time) < Blur.sameMoment }) {
-                Button("Remove this one") { let t = head.time; edit.changeBlur(blur.id) { $0.removeKey(at: t) } }.controlSize(.small).help("The blur no longer stops at this place.")
+            if blur.keys.count > 1, blur.keys.contains(where: { abs($0.at - head.recorded) < Blur.sameMoment }) {
+                Button("Remove this one") { let t = head.recorded; edit.changeBlur(blur.id) { $0.removeKey(at: t) } }.controlSize(.small).help("The blur no longer stops at this place.")
             }
         }
     }

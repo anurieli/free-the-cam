@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.3", text: "Drag parts of your take into another order, or duplicate them. Drag a part's edges to make it shorter. Hide your cuts with H, and zoom with the slider beside the timeline."),
             .init(name: "Version 1.2", text: "Everything fits in the window, whatever its size. Click a take's name to rename it. The panel at the right is now Items: pick a type and change one or many at once."),
             .init(name: "Version 1.1.4", text: "Continue recording always adds to the end. Insert adds a part without removing anything. Record over replaces one, and used to be called Retake. You see the new part grow while you record it."),
             .init(name: "Version 1.1.3", text: "Switch screens or resize a window while recording, and each one stays sharp."),
@@ -109,7 +110,14 @@ enum HelpCatalog {
                   text: "Silences the voice and keeps the picture, for the part you clicked or from Cut in to here."),
             .init(name: "Picture and Voice", text: "The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is."),
             .init(name: "Clean", text: "Takes out rumble and room noise and evens out your voice. Turn it off to compare."),
-            .init(name: "Move around", keys: ["Left", "Right"], text: "One frame at a time. Add Shift for a second. Pinch the timeline to zoom."),
+            .init(name: "Move around", keys: ["Left", "Right"], text: "One frame at a time. Add Shift for a second. Or drag the numbers above the timeline, or the white line."),
+            .init(name: "Zoom", keys: ["Cmd +", "Cmd -", "Cmd 0"], text: "Zoom in for small cuts, or out to see more. You can also pinch, or use the slider beside the timeline. Cmd 0 shows the whole take. Drag the handle above the timeline to change its height."),
+        ]),
+        .init(title: "Arrange", group: "Editing", note: "Split a take with S first. Then each part can go anywhere. Undo takes it back.", entries: [
+            .init(name: "Move a part", text: "Drag it on the timeline. The yellow line shows where it lands. Or right-click it and choose Move to Start or Move to End."),
+            .init(name: "Duplicate a part", keys: ["Cmd D"], text: "Click a part and press Cmd D, or right-click it. The copy goes right after it."),
+            .init(name: "Shorten a part", text: "Drag its left or right edge. Drag it back out to get the rest again."),
+            .init(name: "Show or hide cuts", keys: ["H"], text: "Hides the red cuts, so the timeline shows only what's in the video. Press H again to show them."),
         ]),
         .init(title: "Add to a take", group: "Editing", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
             .init(name: "Record over", keys: ["N"],

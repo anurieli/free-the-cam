@@ -7,7 +7,7 @@ extension EditMedia {
     package func raw(_ t: Timeline, name: String, title: String, words: [Word]?) -> RawPackage {
         // Parts that are switched off too.
         var all = [self] + more.compactMap(\.media), missing: [String] = []
-        for file in Set(t.cuts.compactMap { $0.fill?.file }).sorted() {
+        for file in Set(t.files).sorted() {
             if let m = fills[file] { all.append(m) } else { missing.append(file) }
         }
         var seen: Set<URL> = []

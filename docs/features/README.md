@@ -10,7 +10,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Recording:** [Basic controls](recording/basics.md) · [Screen sharing](recording/screen-sharing.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md)
 
-**Editing:** [Editing basics](editing/basics.md) · [Add to a take](editing/add-to-a-take.md) · [Items](editing/items.md) · [Transcript](editing/transcript.md) · [Blur](editing/blur.md) · [Script](editing/script.md)
+**Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Items](editing/items.md) · [Transcript](editing/transcript.md) · [Blur](editing/blur.md) · [Script](editing/script.md)
 
 **Saving:** [Takes and projects](saving/takes.md) · [Export](saving/export.md)
 
@@ -27,6 +27,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Reading a script, Follow Voice | Finding your place | Real speech |
 | Marking mistakes | All marks | Dragging marks with a mouse |
 | Editing basics | Cuts, undo, playing, clean voice | Dragging with a mouse |
+| Arrange | Moving, copying, trimming, hiding cuts, playing, raw package | Using a real mouse, and how it feels |
 | Add to a take | Saving, playing, export, where the new part goes | Recording with a live camera |
 | Items | Selecting, changing and deleting several | Clicking through it by hand |
 | Transcript | One real take, cutting and finding words | Selecting words with a mouse |

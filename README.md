@@ -65,6 +65,10 @@ Click a saved take to edit it:
 | `Space` | Play and pause, with the cuts skipped |
 | `I`, `O` | Cut from here to there |
 | `S`, `Delete` | Split, then delete the part you clicked |
+| Drag a part | Move it. Drag its edges to make it shorter |
+| `Cmd+D` | Duplicate the part you clicked |
+| `H` | Hide or show the cuts |
+| `Cmd++`, `Cmd+-`, `Cmd+0` | Zoom in, zoom out, show the whole take |
 | `Cmd+Z`, `Shift+Cmd+Z` | Undo and redo |
 | `?` | Explain what the mouse is on |
 | `M` | Silence the voice and keep the picture |

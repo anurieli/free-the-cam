@@ -80,12 +80,13 @@ extension View {
 
 enum Pointer: Equatable {
     /// Where on the frame being resized, from the top left: 0, 0.5 or 1 each way.
-    case resize(Double, Double), sideways, move
+    case resize(Double, Double), sideways, upDown, move
 
     @available(macOS 15, *) var style: PointerStyle {
         switch self {
         case .move: return .grabIdle
         case .sideways: return .columnResize
+        case .upDown: return .rowResize
         case let .resize(x, y):
             switch (x, y) {
             case (0, 0): return .frameResize(position: .topLeading)
@@ -105,7 +106,7 @@ enum Pointer: Equatable {
         switch self {
         case .move: return .openHand
         case .sideways, .resize(0, 0.5), .resize(1, 0.5): return .resizeLeftRight
-        case .resize(0.5, 0), .resize(0.5, 1): return .resizeUpDown
+        case .upDown, .resize(0.5, 0), .resize(0.5, 1): return .resizeUpDown
         case .resize: return .crosshair
         }
     }

@@ -90,6 +90,11 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | See the new part grow inside the take while you record it | Above the marks strip | Where it goes is tested, the view is built |
 | Continue recording, as one video | `E` in the editor, or the + at the end of the timeline | Saving, playing and exporting tested, recording it in the app built |
 | Add a new part, and drag it to move it | `A` | Saving, playing and exporting tested, recording and dragging built |
+| Move a part to the start, the end or between two others | Drag it, or right-click | Logic, playing and raw package tested, not tried by hand with a mouse |
+| Duplicate a part | `Cmd+D`, or right-click | Logic and playing tested, menu built |
+| Make a part shorter or longer | Drag its edges | Logic tested, not tried by hand with a mouse |
+| Show or hide the cuts | `H`, or Show cuts | Timeline tested, switch built |
+| Zoom, and change the timeline's height | `Cmd +`, `Cmd -`, `Cmd 0`, pinch, slider, the handle above | Built |
 | Silence the voice and keep the picture | `M` | Tested |
 | See the picture and sound of every part, also added ones | Editor timeline | Tested with generated video |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
@@ -155,6 +160,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.3**: Drag parts of your take into another order, or duplicate them. Drag a part's edges to make it shorter. Hide your cuts with H, and zoom with the slider beside the timeline.
 - **Version 1.2**: Everything fits in the window, whatever its size. Click a take's name to rename it. The panel at the right is now Items: pick a type and change one or many at once.
 - **Version 1.1.4**: Continue recording always adds to the end. Insert adds a part without removing anything. Record over replaces one, and used to be called Retake. You see the new part grow while you record it.
 - **Version 1.1.3**: Switch screens or resize a window while recording, and each one stays sharp.
@@ -237,7 +243,17 @@ Edits are saved by themselves. Your recording is never changed.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
 - **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
-- **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Pinch the timeline to zoom.
+- **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Or drag the numbers above the timeline, or the white line.
+- **Zoom** (`Cmd +`, `Cmd -`, `Cmd 0`): Zoom in for small cuts, or out to see more. You can also pinch, or use the slider beside the timeline. Cmd 0 shows the whole take. Drag the handle above the timeline to change its height.
+
+#### Arrange
+
+Split a take with S first. Then each part can go anywhere. Undo takes it back.
+
+- **Move a part**: Drag it on the timeline. The yellow line shows where it lands. Or right-click it and choose Move to Start or Move to End.
+- **Duplicate a part** (`Cmd D`): Click a part and press Cmd D, or right-click it. The copy goes right after it.
+- **Shorten a part**: Drag its left or right edge. Drag it back out to get the rest again.
+- **Show or hide cuts** (`H`): Hides the red cuts, so the timeline shows only what's in the video. Press H again to show them.
 
 #### Add to a take
 
@@ -339,7 +355,8 @@ Good to know:
 - Clean loads the whole voice file, so very long takes use a lot of memory.
 - The camera and voice share one mic, so there is one sound track to edit.
 - Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.
-- An added part can be moved or switched off, but not cut up.
+- Silence can't be used on a part that was moved or copied. Silence it first, then move it.
+- A silence or blur shows on every copy of the part it is in.
 - A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
-- A blur over an added part covers that whole part, if it covers the spot where the part was added.
+- A blur over a part added from another recording covers that whole part, if it covers the spot where the part was added.
 - Not built: titles and effects, joining old takes, more than one camera, streaming, cloud upload.
