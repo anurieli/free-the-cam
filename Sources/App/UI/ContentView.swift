@@ -11,6 +11,10 @@ struct ContentView: View {
         GeometryReader { geo in
             MainView(model: model, prompter: prompter).environment(\.fit, Fit.of(geo.size)).frame(width: geo.size.width, height: geo.size.height)
         }
+        .dropDestination(for: URL.self) { urls, _ in
+            model.importVideos(urls.filter(\.isFileURL))
+            return true
+        }
         .onAppear { model.begin() }
     }
 }
@@ -50,6 +54,7 @@ struct MainView: View {
         .dialogSuppressionToggle("Don't ask again", isSuppressed: Binding(get: { !model.askFirst }, set: { model.askFirst = !$0 }))
         .background { TrashQuestion(model: model) }
         .background { LeftOutQuestion(model: model) }
+        .background { ImportSheets(model: model) }
     }
 
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
@@ -245,6 +250,15 @@ private struct Notices: View {
                     } else {
                         Button("Put it back") { model.putBack() }.focusable(false).howTo("Trash a take", "Takes it out of the Trash again.")
                     }
+                }
+            }
+            if let importing = model.importing {
+                notice(ImportNotice.text(importing), importing.problems.isEmpty ? .gray : .red, text: .white) { ImportNotice(model: model, importing: importing) }
+            }
+            if !model.newClips.isEmpty, model.state == .idle {
+                notice("\(model.newClips.count) new \(model.newClips.count == 1 ? "clip" : "clips") in Footage.", .gray, text: .white) {
+                    Button("Import...") { model.showFootage = true }.focusable(false).howTo("Import from Footage")
+                    Button("Not now") { model.sawFootage() }.focusable(false).help("Hides this until Footage has more.")
                 }
             }
             if let saving = model.saving {

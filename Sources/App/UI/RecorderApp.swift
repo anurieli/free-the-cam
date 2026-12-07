@@ -24,6 +24,8 @@ struct RecorderApp: App {
                 Button("Open Script...") { model.openScript() }.keyboardShortcut("o")
                 RecentScriptsMenu(model: model, scripts: model.scripts)
                 Button("Close Script") { model.closeScript() }
+                Divider()
+                ImportMenu(model: model)
             }
             CommandGroup(replacing: .undoRedo) {
                 UndoMenu(model: model)
@@ -95,6 +97,7 @@ private struct TimelineMenu: View {
             Button("Show or Hide Cuts") { edit?.toggleCuts() }.help("Or press H")
             Divider()
             Button("Duplicate Part") { if let edit, let s = edit.selectedSection { edit.duplicate(s) } }.keyboardShortcut("d")
+            if let edit { Divider(); PictureMenu(model: model, edit: edit) }
         }
         .disabled(edit == nil)
     }

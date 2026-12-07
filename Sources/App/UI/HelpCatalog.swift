@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.7", text: "Import videos from a camera card, Footage or anywhere else. Or put your camera's own video in place of the picture recorded here, lined up by sound."),
             .init(name: "Version 1.6", text: "Right-click a take or project to show, save, send, move or trash it. Takes go to Footage only when you send them. Export warns you before it leaves out most of a take."),
             .init(name: "Version 1.5", text: "Record over and Insert stay in the editor. They ask first, then you watch the new part grow on the timeline. Stop, and it's in."),
             .init(name: "Version 1.4", text: "Your words show on the recording bar as you talk, and Scrap shows which ones it will cut before you press it. Press it again to go back another sentence."),
@@ -181,6 +182,11 @@ enum HelpCatalog {
             .init(name: "Move to a project", text: "Right-click a take and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it."),
             .init(name: "Save to Media", text: "Saves the finished video, with your cuts, in a folder you pick. It starts in Movies, then remembers the last one you used."),
             .init(name: "Send to Footage", text: "If you have Footage, sends it a copy of the take. Takes it has are marked In Footage. Settings can send every take by itself."),
+        ]),
+        .init(title: "Import", group: "Saving", note: "Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.", entries: [
+            .init(name: "Import a video", text: "Plug in the camera's card, click Import above your takes, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other."),
+            .init(name: "Import from Footage", text: "If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one."),
+            .init(name: "Replace the picture", text: "Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, your cuts stay, and Undo brings the old picture back."),
         ]),
         .init(title: "Export", group: "Saving", entries: [
             .init(name: "Export", text: "Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording."),

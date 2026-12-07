@@ -337,7 +337,8 @@ struct EditTimeline: View {
             .frame(height: Self.ruler)
             Toggle("Picture", isOn: Binding(get: { edit.timeline.pictureOn }, set: { _ in edit.togglePicture() }))
                 .frame(height: tall)
-                .howTo("Picture and Voice", "Show or hide the picture, here and in the export.")
+                .howTo("Picture and Voice", "Show or hide the picture, here and in the export. Right-click to replace it with a camera's video.")
+                .contextMenu { PictureMenu(model: .shared, edit: edit) }
             VStack(alignment: .leading, spacing: 4) {
                 let pair = tall < 60 ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 pair {

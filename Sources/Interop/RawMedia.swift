@@ -21,22 +21,30 @@ extension EditMedia {
         for piece in pieces {
             let from = piece.fill.flatMap { fills[$0.file] } ?? self
             for (m, r) in (piece.fill?.parts ?? [piece.span]).flatMap({ from.files(in: $0) }) {
-                for (source, r) in m?.layouts(t).sources(in: r) ?? [(0, r)] {
+                let layouts = m?.layouts(t).sources(in: r) ?? [(0, r)]
+                let runs = layouts.flatMap { source, r -> [(Int, Timeline.Range, Shot?)] in m.map { shots(t, of: $0, in: r).map { (source, $0.range, $0) } } ?? [(source, r, nil)] }
+                for (source, r, shot) in runs {
                     let shift = r.start - at
                     let screen = m.flatMap { $0.screens.indices.contains(source) ? $0.screens[source] : nil }
-                    parts.append(.init(
-                        video: m?.movie.lastPathComponent ?? "", audio: m.flatMap(audio), screen: screen?.url.lastPathComponent,
-                        start: r.start, end: r.end, at: at,
-                        heard: audible.compactMap { h in
-                            let a = max(h.start, at), b = min(h.end, at + r.length)
-                            return b > a ? .init(start: a + shift, end: b + shift) : nil
-                        }))
+                    let heard = audible.compactMap { h -> Timeline.Range? in
+                        let a = max(h.start, at), b = min(h.end, at + r.length)
+                        return b > a ? .init(start: a + shift, end: b + shift) : nil
+                    }
+                    let voice: EditMedia? = shot?.sound == true ? shot?.media : m
+                    var part = RawPackage.Part(
+                        video: shot?.media.movie.lastPathComponent ?? "", audio: voice.flatMap(audio), screen: screen?.url.lastPathComponent,
+                        start: r.start, end: r.end, at: at, heard: heard)
+                    if let shot, shot.shift != 0 {
+                        part.videoShift = shot.shift
+                        if shot.sound { part.audioShift = shot.shift }
+                    }
+                    parts.append(part)
                     at += r.length
                 }
             }
         }
         return RawPackage(
-            name: name, title: title, fps: Double(fps), size: frameSize(t),
+            name: name, title: title, fps: Double(base(t).fps), size: frameSize(t),
             videos: all.map { source($0.movie, $0.ownLength, $0.size.applying($0.transform), sound: $0.hasVoice) },
             audios: all.compactMap { m in Self.wav(of: m.movie).map { source($0, m.ownLength) } },
             screens: all.flatMap { $0.screens.compactMap { $0 } }.map { source($0.url, $0.range.end.seconds, $0.size) },

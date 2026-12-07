@@ -32,6 +32,8 @@ struct TakesList: View {
                 Menu { projectMenu } label: { Image(systemName: "ellipsis") }
                     .menuIndicator(.hidden).fixedSize()
                     .howTo("Project menu").accessibilityLabel("More for this project")
+                Menu { ImportMenu(model: model) } label: { Text("Import") }
+                    .fixedSize().howTo("Import a video")
             }
             .contextMenu { projectMenu }
             .focusable(false)
@@ -45,7 +47,7 @@ struct TakesList: View {
                     if model.state != .idle, model.over == nil { live }
                     ForEach(library.shown) { row($0) }
                     if library.shown.isEmpty, model.state == .idle {
-                        Text("No takes in \(library.shownName) yet. Press R to record one. It shows up here, and you can click it to edit.")
+                        Text("No takes in \(library.shownName) yet. Press R to record one. It shows up here, and you can click it to edit. Or drag a video in.")
                             .font(.callout).foregroundStyle(.secondary).padding(.top, 8)
                     }
                 }
@@ -199,6 +201,9 @@ struct TakesList: View {
         if let take = takes.first, !many {
             Button("Edit") { model.openEditor(take) }
             Button("Rename...") { ask(.rename(take), take.title) }
+            if let edit = model.edit, edit.take.id == take.id { PictureMenu(model: model, edit: edit) } else {
+                Button("Replace Picture with Camera File...") { model.startLineUp(take) }.help(HelpCatalog.tip("Replace the picture"))
+            }
             Divider()
         }
         Button("Reveal in Finder") { model.reveal(takes) }
@@ -225,6 +230,8 @@ struct TakesList: View {
 
     @ViewBuilder private var projectMenu: some View {
         let name = library.current
+        ImportMenu(model: model)
+        Divider()
         Button("Reveal in Finder") { model.revealProject(name) }
         Button("Save All Videos to Media...") { model.saveToMedia(library.shown) }.disabled(library.shown.isEmpty)
         if model.hasFootage { Button("Send Project to Footage") { model.sendToFootage(library.shown) }.disabled(library.shown.isEmpty) }

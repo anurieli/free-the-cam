@@ -125,6 +125,13 @@ final class AppModel: ObservableObject {
     }
     /// Videos being saved in a folder of the person's choice.
     @Published var saving: Saving?
+    /// Videos being copied in.
+    @Published var importing: Importing?
+    var importTask: Task<Void, Never>?
+    @Published var showFootage = false
+    /// What Footage has brought in since last time.
+    @Published var newClips: [FootageClip] = []
+    @Published var lineUp: LineUpModel?
     /// Waiting for a yes to export much less than was recorded.
     @Published var leavingOut: LeavingOut?
     @Published var backupFolder = UserDefaults.standard.string(forKey: "backupFolder").map { URL(fileURLWithPath: $0) } {
@@ -286,6 +293,10 @@ final class AppModel: ObservableObject {
         guard keyMonitor == nil else { return }
         showHelp = helpOnOpen
         library.reload()
+        checkFootage()
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkFootage() }
+        }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }

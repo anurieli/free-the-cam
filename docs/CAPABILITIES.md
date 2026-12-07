@@ -150,6 +150,8 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Copy each take to a second folder or drive, checked against the original | Settings, After each take | Tested, switch built |
 | Send takes or a project to Footage, when asked | Send to Footage above the picture, or right-click | Sending each take used for real, the new button built |
 | Send every take to Footage by itself | Settings. Off by default | Built |
+| Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built |
+| Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video |
 | Save the finished video in any folder | Right-click, Save to Media | Opening it tested, the rest built |
 | Ask before an export leaves out most of a take | Any export | Finding it tested, dialog built |
 | Copy a prompt for an agent that will edit the take | Export menu | Text tested, button built |
@@ -173,6 +175,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.7**: Import videos from a camera card, Footage or anywhere else. Or put your camera's own video in place of the picture recorded here, lined up by sound.
 - **Version 1.6**: Right-click a take or project to show, save, send, move or trash it. Takes go to Footage only when you send them. Export warns you before it leaves out most of a take.
 - **Version 1.5**: Record over and Insert stay in the editor. They ask first, then you watch the new part grow on the timeline. Stop, and it's in.
 - **Version 1.4**: Your words show on the recording bar as you talk, and Scrap shows which ones it will cut before you press it. Press it again to go back another sentence.
@@ -345,6 +348,14 @@ Write it here and fix it as you go, even while recording.
 - **Move to a project**: Right-click a take and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it.
 - **Save to Media**: Saves the finished video, with your cuts, in a folder you pick. It starts in Movies, then remembers the last one you used.
 - **Send to Footage**: If you have Footage, sends it a copy of the take. Takes it has are marked In Footage. Settings can send every take by itself.
+
+#### Import
+
+Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.
+
+- **Import a video**: Plug in the camera's card, click Import above your takes, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other.
+- **Import from Footage**: If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one.
+- **Replace the picture**: Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, your cuts stay, and Undo brings the old picture back.
 
 #### Export
 

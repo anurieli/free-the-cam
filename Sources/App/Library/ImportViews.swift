@@ -1,0 +1,225 @@
+import AppKit
+import Document
+import Interop
+import SwiftUI
+
+/// Hold the sheets, each in its own view.
+struct ImportSheets: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $model.showFootage) { FootageSheet(model: model) }
+            .background { Color.clear.sheet(item: $model.lineUp, onDismiss: nil) { LineUpSheet(model: model, line: $0) } }
+    }
+}
+
+struct ImportMenu: View {
+    let model: AppModel
+
+    var body: some View {
+        Button("Import Video...") { model.askImport() }.help(HelpCatalog.tip("Import a video"))
+        if model.hasFootage { Button("Import from Footage...") { model.showFootage = true }.help(HelpCatalog.tip("Import from Footage")) }
+    }
+}
+
+/// For the take that's open, or a take in the list.
+struct PictureMenu: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var edit: EditorModel
+
+    var body: some View {
+        Button("Replace Picture with Camera File...") { model.startLineUp(edit.take) }.help(HelpCatalog.tip("Replace the picture"))
+        if edit.timeline.pictures != nil {
+            Button(edit.cameraSound ? "Use Free the Cam's Sound" : "Use the Camera's Sound") { edit.toggleCameraSound() }
+            Button("Use Original Picture") { model.useOriginalPicture() }
+        }
+    }
+}
+
+/// What is being copied, and what went wrong.
+struct ImportNotice: View {
+    @ObservedObject var model: AppModel
+    let importing: AppModel.Importing
+
+    static func text(_ i: AppModel.Importing) -> String {
+        if i.running { return "Importing \(i.now ?? "videos")" + (i.count > 1 ? ", \(min(i.made.count + i.problems.count + 1, i.count)) of \(i.count)" : "") }
+        let good = i.made.isEmpty ? [] : ["Imported \(i.made.count) \(i.made.count == 1 ? "video" : "videos"). The originals are where they were."]
+        return (good + i.problems.map { "Could not import \($0)" }).joined(separator: " ")
+    }
+
+    var body: some View {
+        if importing.running {
+            ProgressView().controlSize(.small)
+            Button("Cancel") { model.cancelImport() }.focusable(false).help("Stops. Videos that are done stay.")
+        } else {
+            Button("Dismiss") { model.importing = nil }.focusable(false).help("Hides this message.")
+        }
+    }
+}
+
+private struct ClipRow: View {
+    let clip: FootageClip
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Color.black
+                if let url = clip.picture, let image = NSImage(contentsOf: url) { Image(nsImage: image).resizable().scaledToFit() } else { Image(systemName: "film").foregroundStyle(.secondary) }
+            }
+            .frame(width: 96, height: 54).clipShape(RoundedRectangle(cornerRadius: 4))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(clip.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                Text([clip.filmed.map { $0.formatted(date: .abbreviated, time: .shortened) }, clip.length > 0 ? clockText(clip.length) : nil, clip.camera]
+                    .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "   "))
+                    .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                if clip.file == nil, let drive = clip.drive { Text("Plug in \(drive) to import this").font(.system(size: 12)).foregroundStyle(.yellow) }
+            }
+            Spacer(minLength: 0)
+        }
+        .opacity(clip.file == nil ? 0.6 : 1)
+    }
+}
+
+struct FootageSheet: View {
+    @ObservedObject var model: AppModel
+    @State private var clips: [FootageClip]?
+    @State private var picked: Set<String> = []
+
+    private var ready: [URL] { (clips ?? []).filter { picked.contains($0.id) }.compactMap(\.file) }
+    /// Drives to plug in.
+    private var away: [String] { Set((clips ?? []).filter { $0.file == nil }.compactMap(\.drive)).sorted() }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Import from Footage").font(.system(size: 17, weight: .bold))
+            Text("Pick clips to copy into \(model.library.shownName). Footage keeps its own.").foregroundStyle(.secondary)
+            if !away.isEmpty { Text("\(away.joined(separator: " and ")) \(away.count == 1 ? "isn't" : "aren't") plugged in, so some clips can't be imported now.").foregroundStyle(.yellow) }
+            if let clips {
+                if clips.isEmpty { Text("Footage has no clips yet.").frame(maxWidth: .infinity, maxHeight: .infinity) } else {
+                    ScrollView {
+                        LazyVStack(spacing: 4) {
+                            ForEach(clips) { clip in
+                                let on = picked.contains(clip.id)
+                                Button { if on { picked.remove(clip.id) } else { picked.insert(clip.id) } } label: {
+                                    HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.accentColor : .secondary); ClipRow(clip: clip) }
+                                        .padding(6).background(on ? Color.accentColor.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain).disabled(clip.file == nil)
+                                .accessibilityAddTraits(on ? .isSelected : [])
+                            }
+                        }
+                    }
+                }
+            } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            HStack {
+                Spacer()
+                Button("Cancel") { model.showFootage = false }.keyboardShortcut(.cancelAction)
+                Button(ready.count > 1 ? "Import \(ready.count) Clips" : "Import") {
+                    model.showFootage = false
+                    model.importVideos(ready)
+                }
+                .keyboardShortcut(.defaultAction).disabled(ready.isEmpty)
+            }
+        }
+        .padding(18).frame(width: 540, height: 500)
+        .task {
+            let here = Set(model.library.takes.map(\.name))
+            // Not what is here already.
+            let found = await Task.detached { FootageLibrary.clips().filter { !here.contains(($0.name as NSString).deletingPathExtension) } }.value
+            let new = Set(model.newClips.map(\.id))
+            clips = found
+            picked = new
+            model.sawFootage()
+        }
+    }
+}
+
+struct LineUpSheet: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var line: LineUpModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Replace Picture with Camera File").font(.system(size: 17, weight: .bold))
+            switch line.step {
+            case .pick: pick
+            case .listening: wait("Listening to both to find where they match.")
+            case .copying: wait("Copying your camera's video into the project. The original stays where it is.")
+            case .found: found
+            case let .failed(why):
+                Text(why).foregroundStyle(.yellow)
+                Spacer()
+            }
+            HStack {
+                if line.step != .pick, line.step != .copying { Button("Pick Another File") { line.stop(); line.again() } }
+                Spacer()
+                Button("Cancel") { line.stop(); model.lineUp = nil }.keyboardShortcut(.cancelAction)
+                if line.step == .found {
+                    Button("Use This Picture") {
+                        line.confirm {
+                            model.lineUp = nil
+                            model.library.reload()
+                            model.say(line.edit.timeline.hidden.isEmpty ? "Picture replaced" : "Picture replaced. Check that your blurs still cover things.")
+                        }
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .padding(18).frame(width: 700, height: 500)
+        .interactiveDismissDisabled()
+    }
+
+    private func wait(_ text: String) -> some View {
+        VStack(spacing: 12) { ProgressView(); Text(text) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder private var pick: some View {
+        Text("Filmed this with your camera too? Pick its video. It's lined up with this take by sound, and your cuts stay where they are.")
+        if line.likely.isEmpty {
+            Text("No camera files from the time of this take were found in Footage or on a card. You can pick one yourself.").foregroundStyle(.secondary)
+        } else {
+            Text("Filmed around the same time:").font(.system(size: 13, weight: .semibold))
+        }
+        ScrollView {
+            VStack(spacing: 4) {
+                ForEach(line.likely) { clip in
+                    Button { if let file = clip.file { line.use(file) } } label: { ClipRow(clip: clip).padding(6).contentShape(Rectangle()) }.buttonStyle(.plain)
+                }
+            }
+        }
+        Button("Choose a File...") { if let url = model.pickCameraFile() { line.use(url) } }
+    }
+
+    private var found: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(line.summary)
+            HStack(spacing: 10) {
+                still("This take", line.mine)
+                still("Your camera", line.theirs)
+            }
+            Slider(value: $line.time, in: line.range).help("Look at another moment. The two pictures should match.")
+            HStack(spacing: 8) {
+                Text("Camera")
+                Button("\u{2212}10") { line.move(-10) }.help("Ten frames earlier.")
+                Button("\u{2212}1 frame") { line.move(-1) }.help("One frame earlier.")
+                Text(line.nudge == 0 ? "As matched" : "\(line.nudge > 0 ? "+" : "\u{2212}")\(abs(line.nudge))").monospacedDigit().frame(width: 84)
+                Button("+1 frame") { line.move(1) }.help("One frame later.")
+                Button("+10") { line.move(10) }.help("Ten frames later.")
+                Spacer()
+                Toggle("Use the camera's sound", isOn: $line.sound).help("Off, you hear the mic Free the Cam recorded.")
+            }
+        }
+    }
+
+    private func still(_ name: String, _ image: CGImage?) -> some View {
+        VStack(spacing: 4) {
+            ZStack {
+                Color.black
+                if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            Text(name).font(.system(size: 12)).foregroundStyle(.secondary)
+        }
+    }
+}

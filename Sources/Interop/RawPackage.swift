@@ -14,6 +14,8 @@ package struct RawPackage {
         var at: Double
         /// Where the voice plays, in the files. The rest is silenced.
         var heard: [Timeline.Range]
+        /// Another camera's picture or sound, lined up: its times are this much later.
+        var videoShift: Double?, audioShift: Double?
     }
 
     package struct CutList: Codable {
@@ -101,6 +103,8 @@ package struct RawPackage {
         let at: Int, length: Int, from: Int
         /// In the file.
         let heard: [(from: Int, length: Int)]
+        /// Added to get times in the video and sound files.
+        let video: Int, audio: Int
     }
 
     private var clips: [Clip] {
@@ -111,7 +115,7 @@ package struct RawPackage {
                 let a = max(from, frames(r.start)), b = min(from + length, r.end >= p.end - 0.001 ? from + length : frames(r.end))
                 return b > a ? (a, b - a) : nil
             }
-            return Clip(part: p, at: at, length: length, from: from, heard: heard)
+            return Clip(part: p, at: at, length: length, from: from, heard: heard, video: frames(p.start + (p.videoShift ?? 0)) - from, audio: frames(p.start + (p.audioShift ?? 0)) - from)
         }
     }
 
@@ -154,13 +158,13 @@ package struct RawPackage {
                 continue
             }
             let own = c.part.audio == nil ? "" : " srcEnable=\"video\""
-            out += "            <asset-clip ref=\"\(id)\" name=\"\(Self.xml(c.part.video))\" offset=\"\(t(c.at))\" start=\"\(t(c.from))\" duration=\"\(t(c.length))\" tcFormat=\"NDF\"\(own)>\n"
-            func over(_ key: String, _ name: String, _ lane: Int, _ from: Int, _ length: Int) {
+            out += "            <asset-clip ref=\"\(id)\" name=\"\(Self.xml(c.part.video))\" offset=\"\(t(c.at))\" start=\"\(t(c.from + c.video))\" duration=\"\(t(c.length))\" tcFormat=\"NDF\"\(own)>\n"
+            func over(_ key: String, _ name: String, _ lane: Int, _ from: Int, _ length: Int, _ shift: Int = 0) {
                 guard let id = ids[key] else { return }
-                out += "              <asset-clip ref=\"\(id)\" lane=\"\(lane)\" name=\"\(Self.xml(name))\" offset=\"\(t(from))\" start=\"\(t(from))\" duration=\"\(t(length))\"/>\n"
+                out += "              <asset-clip ref=\"\(id)\" lane=\"\(lane)\" name=\"\(Self.xml(name))\" offset=\"\(t(from + c.video))\" start=\"\(t(from + shift))\" duration=\"\(t(length))\"/>\n"
             }
             if let s = c.part.screen { over("Screen/\(s)", s, 1, c.from, c.length) }
-            if let a = c.part.audio { for h in c.heard { over("Audio/\(a)", a, -1, h.from, h.length) } }
+            if let a = c.part.audio { for h in c.heard { over("Audio/\(a)", a, -1, h.from, h.length, c.audio) } }
             out += "            </asset-clip>\n"
         }
         return out + "          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n"
@@ -188,9 +192,9 @@ package struct RawPackage {
         }
         var camera = "", screen = "", voice = ""
         for c in clips {
-            camera += item("Video", videos, c.part.video, at: c.at, from: c.from, length: c.length, picture: true)
+            camera += item("Video", videos, c.part.video, at: c.at, from: c.from + c.video, length: c.length, picture: true)
             screen += item("Screen", screens, c.part.screen, at: c.at, from: c.from, length: c.length, picture: true)
-            for h in c.heard { voice += item("Audio", audios, c.part.audio, at: c.at + h.from - c.from, from: h.from, length: h.length, picture: false) }
+            for h in c.heard { voice += item("Audio", audios, c.part.audio, at: c.at + h.from - c.from, from: h.from + c.audio, length: h.length, picture: false) }
         }
         let frame = "<format><samplecharacteristics>\(rate)<width>\(Int(size.width))</width><height>\(Int(size.height))</height></samplecharacteristics></format>"
         return """
@@ -229,8 +233,8 @@ package struct RawPackage {
                 + [from, from + length, hour + at, hour + at + length].map(code).joined(separator: " ") + "\n* FROM CLIP NAME: \(file)\n\n"
         }
         for c in clips where videos.contains(where: { $0.file == c.part.video }) {
-            event("V", c.part.video, at: c.at, from: c.from, length: c.length)
-            if let a = c.part.audio { for h in c.heard { event("A", a, at: c.at + h.from - c.from, from: h.from, length: h.length) } }
+            event("V", c.part.video, at: c.at, from: c.from + c.video, length: c.length)
+            if let a = c.part.audio { for h in c.heard { event("A", a, at: c.at + h.from - c.from, from: h.from + c.audio, length: h.length) } }
         }
         return out
     }

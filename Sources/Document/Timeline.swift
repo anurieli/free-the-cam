@@ -58,6 +58,22 @@ package struct Timeline: Codable, Equatable {
         }
     }
 
+    /// The same moments, filmed by another camera.
+    package struct Picture: Codable, Equatable {
+        /// Its movie file name.
+        package var file: String
+        /// Its time is the recording's time plus this, in seconds.
+        package var offset: Double
+        /// Its sound plays too, in place of the mic.
+        package var sound: Bool
+
+        package init(file: String, offset: Double, sound: Bool = false) {
+            self.file = file
+            self.offset = offset
+            self.sound = sound
+        }
+    }
+
     /// One stretch of the edited video.
     package struct Piece: Equatable {
         /// What it stands for in the recording.
@@ -103,6 +119,8 @@ package struct Timeline: Codable, Equatable {
     package var frame: FrameShape?
     /// Layouts changed after recording, for each video file. The others are as they were recorded.
     package var scenes: [String: [SceneFile.Change]]?
+    /// Camera files that play in place of a recording's own picture, for each recording. The last one that covers a moment is used.
+    package var pictures: [String: [Picture]]?
     /// Parts of the picture that are hidden. See `hidden`.
     package var blurs: [Blur]?
 
@@ -131,7 +149,9 @@ package struct Timeline: Codable, Equatable {
     package func gone(in length: Double) -> [Range] { Self.merged(cuts.filter { $0.gone == true && $0.on }.map { .init(start: $0.start, end: $0.end) }, in: length) }
 
     /// The other takes it uses.
-    package var files: [String] { cuts.compactMap { $0.fill.flatMap { $0.isHere ? nil : $0.file } } }
+    package var files: [String] { parts + (pictures ?? [:]).values.joined().map(\.file) }
+    /// The ones that were recorded into it.
+    package var parts: [String] { cuts.compactMap { $0.fill.flatMap { $0.isHere ? nil : $0.file } } }
 
     /// What plays there, if it can.
     private func fill(_ cut: Cut, in length: Double, files: Set<String>) -> Fill? {

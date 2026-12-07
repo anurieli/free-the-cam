@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.7 (2026-12-07)
+
+- Import videos: from a camera card, a folder or Footage, or drag them into the window. They're copied, and the originals stay where they are.
+- A message when Footage has new clips.
+- Replace Picture with Camera File: use what your camera saved on its card in place of the picture recorded here. It's lined up by sound, and your cuts stay.
+
 ## 1.6 (2026-12-07)
 
 - Right-click a take, or click its three dots: show it in Finder, save the video to a folder, send it to Footage, move it to another project, or trash it. It works on several at once. Projects have a menu too.

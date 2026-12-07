@@ -293,14 +293,16 @@ final class EditorModel: ObservableObject {
         let step = length / Double(count)
         for i in 0..<count where !closed {
             let t = (Double(i) + 0.5) * step
-            guard let place = media?.files(in: .init(start: t, end: t + 0.01)).first, let url = place.media?.movie else { continue }
+            guard let media, let place = media.files(in: .init(start: t, end: t + 0.01)).first, let from = place.media,
+                  let shot = media.shots(timeline, of: from, in: place.range).first else { continue }
+            let url = shot.media.movie
             let maker = makers[url] ?? AVAssetImageGenerator(asset: AVURLAsset(url: url))
             makers[url] = maker
             maker.appliesPreferredTrackTransform = true
             maker.maximumSize = CGSize(width: 200, height: 200)
             maker.requestedTimeToleranceBefore = slack
             maker.requestedTimeToleranceAfter = slack
-            if let image = try? await maker.image(at: EditMedia.time(place.range.start)).image {
+            if let image = try? await maker.image(at: EditMedia.time(shot.range.start + shot.shift)).image {
                 found.append((Double(i) * step, image))
                 if !replaces { pictures = found }
             }
@@ -684,7 +686,9 @@ final class EditorModel: ObservableObject {
         var edit = Edit(timeline: timeline, more: more.isEmpty ? nil : more, history: history)
         guard let name = body(&edit) else { return nil }
         history = edit.history ?? History()
+        let pictures = timeline.pictures
         timeline = edit.timeline ?? Timeline(marks: take.marks)
+        if timeline.pictures != pictures { Task { await loadPictures() } }
         let other = edit.more ?? []
         if other != more {  // the take is longer or shorter now
             more = other
@@ -937,6 +941,34 @@ final class EditorModel: ObservableObject {
         return false
     }
 
+    // MARK: Another camera's picture
+
+    var cameraSound: Bool { timeline.pictures?.values.joined().contains { $0.sound } == true }
+
+    func toggleCameraSound() {
+        let on = !cameraSound
+        change(on ? "Camera Sound" : "Mic Sound") { t in t.pictures = t.pictures?.mapValues { $0.map { .init(file: $0.file, offset: $0.offset, sound: on) } } }
+    }
+
+    /// `offsets` is for each recording it goes with.
+    func replacePicture(with movie: URL, at offsets: [String: Double], sound: Bool) async throws {
+        let file = movie.lastPathComponent
+        let added = try await Self.openFills([file], near: movie, clean: timeline.clean)
+        guard !closed, added[file] != nil else { throw CocoaError(.fileReadUnknown) }
+        media?.fills.merge(added) { $1 }
+        change("Replace Picture") { t in
+            var all = t.pictures ?? [:]
+            for (host, offset) in offsets { all[host, default: []].append(.init(file: file, offset: offset, sound: sound)) }
+            t.pictures = all
+        }
+        Task { await loadPictures() }
+    }
+
+    func originalPicture() {
+        change("Original Picture") { $0.pictures = nil }
+        Task { await loadPictures() }
+    }
+
     /// Saves a new recording into a take. If it is open, nothing else may change it, and `landed` shows it.
     nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark]) async throws {
         let take = over.take
@@ -1000,7 +1032,7 @@ final class EditorModel: ObservableObject {
     }
 
     private var wavs: [URL] {
-        let files = Set(timeline.files)
+        let files = Set(timeline.parts)
         return voices.compactMap(\.wav) + (media?.fills.filter { files.contains($0.key) }.values.compactMap { EditMedia.wav(of: $0.movie) } ?? [])
     }
 

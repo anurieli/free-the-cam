@@ -118,7 +118,7 @@ package struct EditMedia {
 
     /// The finished picture, in pixels.
     package func frameSize(_ t: Timeline) -> CGSize {
-        let turned = size.applying(transform)
+        let base = base(t), turned = base.size.applying(base.transform)
         return frame(t).size(camera: CGSize(width: abs(turned.width), height: abs(turned.height)))
     }
 
@@ -132,12 +132,48 @@ package struct EditMedia {
 
     package func frame(_ t: Timeline) -> FrameShape { t.frame ?? scenes?.frame ?? .native }
 
+    /// A stretch that one camera filmed.
+    package struct Shot {
+        /// In the recording's time. In the camera file, `shift` later.
+        package let range: Timeline.Range
+        package let media: EditMedia, shift: Double
+        package let sound: Bool
+    }
+
+    /// Whose picture shows during `r` of `from`, which is this or one of its parts.
+    package func shots(_ t: Timeline, of from: EditMedia, in r: Timeline.Range) -> [Shot] {
+        let all = (t.pictures?[from.movie.lastPathComponent] ?? []).reversed().compactMap { p -> Shot? in
+            guard let m = fills[p.file], m.hasPicture else { return nil }
+            let a = max(r.start, m.videoRange.start.seconds - p.offset), b = min(r.end, m.videoRange.end.seconds - p.offset)
+            return b - a > 0.001 ? Shot(range: .init(start: a, end: b), media: m, shift: p.offset, sound: p.sound && m.hasVoice) : nil
+        }
+        guard !all.isEmpty else { return [Shot(range: r, media: from, shift: 0, sound: false)] }
+        let points = ([r.start, r.end] + all.flatMap { [$0.range.start, $0.range.end] }).sorted()
+        var out: [Shot] = []
+        for (a, b) in zip(points, points.dropFirst()) where b > a {
+            let one = all.first { $0.range.start <= a && $0.range.end >= b } ?? Shot(range: r, media: from, shift: 0, sound: false)
+            if let last = out.last, last.media.movie == one.media.movie, last.shift == one.shift, last.sound == one.sound {
+                out[out.count - 1] = Shot(range: .init(start: last.range.start, end: b), media: one.media, shift: one.shift, sound: one.sound)
+            } else {
+                out.append(Shot(range: .init(start: a, end: b), media: one.media, shift: one.shift, sound: one.sound))
+            }
+        }
+        return out
+    }
+
+    /// The one that sets the size: this, or the camera file in its place.
+    package func base(_ t: Timeline) -> EditMedia {
+        (t.pictures?[movie.lastPathComponent] ?? []).last.flatMap { fills[$0.file] }.flatMap { $0.hasPicture ? $0 : nil } ?? self
+    }
+
     /// The edited take, ready to play or export. `pieces` says what is in it.
     package func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool) throws -> Built {
         let out = AVMutableComposition()
         let videoOut = picture && video != nil ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         let voiceOut = wantsVoice && voice != nil ? out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
-        videoOut?.preferredTransform = transform
+        let base = base(t)
+        videoOut?.preferredTransform = base.transform
+        var turns: [(at: Double, transform: CGAffineTransform)] = [], mixed = false
         let shape = frame(t)
         let everything = [self] + Array(fills.values) + more.compactMap(\.media)
         let hasScreen = everything.contains(where: \.hasScreen)
@@ -150,11 +186,19 @@ package struct EditMedia {
             for (from, r) in (piece.fill?.parts ?? [piece.span]).flatMap({ from.files(in: $0) }) {
                 let at = Self.time(total)
                 let range = CMTimeRange(start: Self.time(r.start), end: Self.time(r.end))
-                for (track, source, has) in from.map({ [(videoOut, $0.video, $0.videoRange), (voiceOut, $0.voice, $0.voiceRange)] }) ?? [] {
-                    guard let track, let source else { continue }
-                    let part = range.intersection(has)
-                    guard part.isValid, !part.isEmpty else { continue }
-                    try track.insertTimeRange(part, of: source, at: at + (part.start - range.start))
+                for shot in from.map({ shots(t, of: $0, in: r) }) ?? [] {
+                    let own = CMTimeRange(start: Self.time(shot.range.start), end: Self.time(shot.range.end)), m = shot.media, voice = shot.sound ? m : from!
+                    for (track, source, has, shift) in [(videoOut, m.video, m.videoRange, shot.shift), (voiceOut, voice.voice, voice.voiceRange, shot.sound ? shot.shift : 0)] {
+                        guard let track, let source else { continue }
+                        let moved = Self.time(shift)
+                        let part = CMTimeRange(start: own.start + moved, duration: own.duration).intersection(has)
+                        guard part.isValid, !part.isEmpty else { continue }
+                        try track.insertTimeRange(part, of: source, at: at + (part.start - moved - range.start))
+                    }
+                    if m.hasPicture {
+                        turns.append((total + shot.range.start - r.start, m.transform))
+                        if m.size != base.size || m.transform != base.transform { mixed = true }
+                    }
                 }
                 let plan = from?.layouts(t) ?? SceneFile()
                 if let screenOut, let from {
@@ -171,14 +215,14 @@ package struct EditMedia {
             }
         }
         var video: AVMutableVideoComposition?
-        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty {
+        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty || mixed {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = frameSize(t)
-            v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(min(max(fps.rounded(), 24), 60)))
+            v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(min(max(base.fps.rounded(), 24), 60)))
             v.instructions = [SceneInstruction(
                 CMTimeRange(start: .zero, end: max(out.duration, Self.time(total))), camera: videoOut.trackID, screen: screenOut?.trackID,
-                transform: transform, scenes: scenes, blurs: t.hidden, pieces: pieces)]
+                turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces)]
             video = v
         }
         guard let voiceOut else { return Built(asset: out, mix: nil, video: video) }

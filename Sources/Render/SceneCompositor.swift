@@ -10,23 +10,26 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     package let requiredSourceTrackIDs: [NSValue]?
     package let passthroughTrackID = kCMPersistentTrackID_Invalid
     let camera: CMPersistentTrackID, screen: CMPersistentTrackID?
-    let transform: CGAffineTransform
+    /// How the camera is turned, from when. In time order.
+    let turns: [(at: Double, transform: CGAffineTransform)]
     let scenes: [SceneFile.Change]
     let blurs: [Blur]
     let pieces: [Timeline.Piece]
 
     /// `scenes` in time order, in the edited video's time.
-    init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, transform: CGAffineTransform, scenes: [SceneFile.Change],
+    init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
          blurs: [Blur] = [], pieces: [Timeline.Piece] = []) {
         self.blurs = blurs
         self.pieces = pieces
         timeRange = range
         self.camera = camera
         self.screen = screen
-        self.transform = transform
+        self.turns = turns
         self.scenes = scenes
         requiredSourceTrackIDs = [camera, screen].compactMap { $0 }.map { NSNumber(value: $0) }
     }
+
+    func turn(at t: Double) -> CGAffineTransform { turns.last { $0.at <= t + 0.0005 }?.transform ?? turns.first?.transform ?? .identity }
 
     func scene(at t: Double) -> SceneLayout {
         var low = 0, high = scenes.count  // the first one after t
@@ -56,7 +59,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             let size = request.renderContext.size
             let image = { (id: CMPersistentTrackID?) in id.flatMap { request.sourceFrame(byTrackID: $0) }.map { CIImage(cvPixelBuffer: $0) } }
             let scene = plan.scene(at: request.compositionTime.seconds)
-            var picture = Self.draw(scene, size: size, camera: image(plan.camera).map { Self.upright($0, plan.transform) }, screen: image(plan.screen))
+            var picture = Self.draw(scene, size: size, camera: image(plan.camera).map { Self.upright($0, plan.turn(at: request.compositionTime.seconds)) }, screen: image(plan.screen))
             if !plan.blurs.isEmpty {
                 picture = Blur.draw(plan.blurs, at: Timeline.recorded(request.compositionTime.seconds, plan.pieces), on: picture, size: size)
             }

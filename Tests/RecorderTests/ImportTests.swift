@@ -1,0 +1,353 @@
+import AVFoundation
+import SQLite3
+import SwiftUI
+import XCTest
+@testable import Capture
+@testable import Document
+@testable import Editing
+@testable import Interop
+@testable import Recorder
+@testable import Render
+
+/// Made-up videos with made-up sound, all written to files. Nothing is played.
+final class ImportTests: XCTestCase {
+    private var dir = URL(fileURLWithPath: "/")
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: dir) }
+
+    private struct Random: RandomNumberGenerator {
+        var s: UInt64
+        mutating func next() -> UInt64 {
+            s &+= 0x9E37_79B9_7F4A_7C15
+            var z = s
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    /// Bursts of noise, about as long as syllables. 48 kHz.
+    private func talk(_ seconds: Double, seed: UInt64) -> [Float] {
+        var r = Random(s: seed), out: [Float] = []
+        while out.count < Int(seconds * 48000) {
+            let n = Int.random(in: 2500...14000, using: &r), loud = Float.random(in: 0.05...0.5, using: &r), rest = Int.random(in: 500...9000, using: &r)
+            for i in 0..<n { out.append(Float.random(in: -1...1, using: &r) * loud * sin(.pi * Float(i) / Float(n))) }
+            out += [Float](repeating: 0, count: rest)
+        }
+        return Array(out.prefix(Int(seconds * 48000)))
+    }
+
+    /// As another mic hears it: quieter, duller, with hiss.
+    private func heard(_ v: [Float], seed: UInt64) -> [Float] {
+        var r = Random(s: seed), last: Float = 0
+        return v.map { last += ($0 - last) * 0.4; return last * 0.3 + Float.random(in: -0.004...0.004, using: &r) }
+    }
+
+    /// One color a second: the color's red is 40 * second, so a frame says when it is.
+    private func movie(_ name: String, _ width: Int, _ height: Int, green: UInt8, sound: [Float]?, seconds: Double, type: AVFileType = .mov) async throws -> URL {
+        let url = dir.appendingPathComponent(name)
+        let w = try AVAssetWriter(outputURL: url, fileType: type)
+        let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height])
+        let adapt = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: v, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height])
+        v.expectsMediaDataInRealTime = true  // or it waits for the other track
+        w.add(v)
+        let a = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 128000])
+        a.expectsMediaDataInRealTime = true
+        if sound != nil { w.add(a) }
+        XCTAssertTrue(w.startWriting())
+        w.startSession(atSourceTime: .zero)
+        var format: CMAudioFormatDescription?
+        var basic = AudioStreamBasicDescription(mSampleRate: 48000, mFormatID: kAudioFormatLinearPCM, mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+                                                mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 1, mBitsPerChannel: 32, mReserved: 0)
+        CMAudioFormatDescriptionCreate(allocator: nil, asbd: &basic, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &format)
+        for i in 0..<Int(seconds * 30) {
+            while !v.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+            var out: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, adapt.pixelBufferPool!, &out)
+            CVPixelBufferLockBaseAddress(out!, [])
+            let base = CVPixelBufferGetBaseAddress(out!)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRow(out!)
+            let red = UInt8(min(255, 20 + i / 30 * 20))
+            for y in 0..<height { for x in 0..<width { let p = y * row + x * 4; base[p] = 0; base[p + 1] = green; base[p + 2] = red; base[p + 3] = 255 } }
+            CVPixelBufferUnlockBaseAddress(out!, [])
+            XCTAssertTrue(adapt.append(out!, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30)))
+            if let sound {
+                let from = i * 1600, part = Array(sound[min(from, sound.count)..<min(from + 1600, sound.count)])
+                guard !part.isEmpty else { continue }
+                var block: CMBlockBuffer?, sample: CMSampleBuffer?
+                CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: part.count * 4, blockAllocator: nil, customBlockSource: nil,
+                                                   offsetToData: 0, dataLength: part.count * 4, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
+                _ = part.withUnsafeBytes { CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block!, offsetIntoDestination: 0, dataLength: $0.count) }
+                CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block!, formatDescription: format!, sampleCount: part.count,
+                                                                     presentationTimeStamp: CMTime(value: CMTimeValue(from), timescale: 48000), packetDescriptions: nil, sampleBufferOut: &sample)
+                while !a.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+                XCTAssertTrue(a.append(sample!))
+            }
+        }
+        v.markAsFinished()
+        if sound != nil { a.markAsFinished() }
+        await w.finishWriting()
+        XCTAssertEqual(w.status, .completed, "\(String(describing: w.error))")
+        return url
+    }
+
+    private func color(_ built: EditMedia.Built, at t: Double) async throws -> (red: Int, green: Int, size: CGSize) {
+        let maker = AVAssetImageGenerator(asset: built.asset)
+        maker.videoComposition = built.video
+        maker.appliesPreferredTrackTransform = true
+        maker.requestedTimeToleranceBefore = .zero
+        maker.requestedTimeToleranceAfter = .zero
+        let image = try await maker.image(at: EditMedia.time(t)).image
+        var p = [UInt8](repeating: 0, count: 4)
+        let c = CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return (Int(p[0]), Int(p[1]), CGSize(width: image.width, height: image.height))
+    }
+
+    func testLoudnessMatch() throws {
+        let all = talk(40, seed: 7)
+        func level(_ v: [Float]) -> [Float] { stride(from: 0, to: v.count - 47, by: 48).map { i in (v[i..<i + 48].reduce(0) { $0 + $1 * $1 } / 48).squareRoot() } }
+        let a = level(Array(all[(48 * 5000)..<(48 * 25000)])), b = level(heard(all, seed: 8))
+        XCTAssertEqual(try XCTUnwrap(LineUp.offset(a, b)), 5, accuracy: 0.003)
+        XCTAssertEqual(try XCTUnwrap(LineUp.offset(b, a)), -5, accuracy: 0.003)
+        // They only share a part.
+        let late = level(heard(Array(all[(48 * 18000)...]), seed: 9))
+        XCTAssertEqual(try XCTUnwrap(LineUp.offset(a, late)), -13, accuracy: 0.003)
+        for seed in 20..<30 { XCTAssertNil(LineUp.offset(a, level(heard(talk(40, seed: UInt64(seed)), seed: 3)))) }
+        XCTAssertNil(LineUp.offset(a, [Float](repeating: 0, count: 30000)))
+        XCTAssertNil(LineUp.offset([], a))
+    }
+
+    func testImport() async throws {
+        let sound = talk(4, seed: 1)
+        let source = try await movie("DJI_20261203093206_0001_D.MP4", 640, 360, green: 200, sound: sound, seconds: 4, type: .mp4)
+        let before = try Data(contentsOf: source)
+        let root = dir.appendingPathComponent("root"), folder = Package.url("Talk", in: root).appendingPathComponent("media")
+        let made = try await Importer.bring(source, into: folder)
+        XCTAssertEqual(try Data(contentsOf: source), before)
+        XCTAssertEqual(made.lastPathComponent, "REC_20261203_093206.mov")
+        let (takes, _) = await TakeLibrary.scan(root)
+        let take = try XCTUnwrap(takes.first)
+        XCTAssertEqual(takes.count, 1)
+        XCTAssertEqual(take.title, "DJI_20261203093206_0001_D")
+        XCTAssertEqual(take.project, "Talk")
+        XCTAssertEqual(take.length, 4, accuracy: 0.1)
+        XCTAssertEqual([take.width, take.height], [640, 360])
+        XCTAssertNotNil(take.wav)
+        XCTAssertEqual(try TakeStore.read(made).media?.count, 2)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: Package.of(made)!.appendingPathComponent("cache").path).filter { $0.hasPrefix("import") }, [])
+        // The WAV is in step with the picture's own sound.
+        let same = try await LineUp.loudness(of: take.wav!), own = try await LineUp.loudness(of: source)
+        XCTAssertEqual(try XCTUnwrap(LineUp.offset(same, own)), 0, accuracy: 0.003)
+        // Again, and a .mov, and one with no sound. Nothing is replaced.
+        let again = try await Importer.bring(source, into: folder)
+        XCTAssertNotEqual(again, made)
+        let quiet = try await movie("plain.mov", 320, 240, green: 9, sound: nil, seconds: 1)
+        let third = try await Importer.bring(quiet, into: folder)
+        XCTAssertNil(EditMedia.wav(of: third))
+        XCTAssertEqual(try Data(contentsOf: third), try Data(contentsOf: quiet))
+        let (media, _) = try await EditorModel.opened(await TakeLibrary.item(third))
+        XCTAssertFalse(media.hasVoice)
+        // Not a video.
+        let bad = dir.appendingPathComponent("bad.mp4")
+        try Data("hello".utf8).write(to: bad)
+        do { _ = try await Importer.bring(bad, into: folder); XCTFail("It should refuse") } catch {}
+        let count = await TakeLibrary.scan(root).0.count
+        XCTAssertEqual(count, 3)
+        XCTAssertEqual(Set(Importer.videos(in: [dir.appendingPathComponent("root"), quiet])).count, 4)
+    }
+
+    func testReplacePicture() async throws {
+        let all = talk(12, seed: 4), folder = Package.url("P", in: dir).appendingPathComponent("media")
+        // The take is 10 seconds. The camera filmed from 2 seconds in to 8.5, bigger, with its own clock.
+        let host = try await movie("host.mov", 320, 180, green: 0, sound: Array(all[..<480_000]), seconds: 10)
+        let other = try await movie("cam.mp4", 640, 360, green: 200, sound: heard(Array(all[96_000..<408_000]), seed: 5), seconds: 6.5, type: .mp4)
+        let movie = try await Importer.bring(host, into: folder)
+        let part = try await Importer.bring(other, into: folder, partOf: movie.deletingPathExtension().lastPathComponent)
+        let one = try await LineUp.loudness(of: EditMedia.wav(of: movie)!), two = try await LineUp.loudness(of: other)
+        let offset = try XCTUnwrap(LineUp.offset(one, two))
+        XCTAssertEqual(offset, -2, accuracy: 0.003)
+
+        var edit = try Edit.load(for: movie), t = Timeline()
+        _ = t.addCut(4, 5, why: "Cut", in: 10)
+        edit.timeline = t
+        edit.step("Replace Picture")
+        t.pictures = [movie.lastPathComponent: [.init(file: part.lastPathComponent, offset: offset)]]
+        edit.timeline = t
+        try edit.save(for: movie)
+        let (takes, _) = await TakeLibrary.scan(dir)
+        let take = try XCTUnwrap(takes.first { $0.movie.lastPathComponent == movie.lastPathComponent })
+        XCTAssertEqual(take.parts, [part.lastPathComponent])
+        XCTAssertEqual(take.needs, [part.lastPathComponent])
+
+        let (media, saved) = try await EditorModel.opened(take)
+        XCTAssertEqual(saved, t)
+        XCTAssertEqual(media.frameSize(t), CGSize(width: 640, height: 360))
+        XCTAssertEqual(media.length, 10, accuracy: 0.1)
+        let built = try media.build(t, pieces: media.pieces(t), picture: true, voice: true)
+        XCTAssertEqual(built.asset.duration.seconds, 9, accuracy: 0.1)
+        let camera = try await EditMedia.open(movie: part, wav: nil)
+        var shape = Timeline()
+        shape.frame = .wide  // drawn the same way
+        let alone = try camera.build(shape, pieces: camera.pieces(shape), picture: true, voice: false)
+        // Before it, during it, after the cut, and after it.
+        for (at, theirs, own) in [(1.5, 0.0, true), (3.5, 1.5, false), (5.5, 4.5, false), (8.5, 0, true)] {
+            let c = try await color(built, at: at)
+            XCTAssertEqual(c.size, CGSize(width: 640, height: 360), "\(at)")
+            XCTAssertEqual(c.green > 100, !own, "\(at): \(c)")
+            if !own {
+                let there = try await color(alone, at: theirs).red
+                XCTAssertEqual(c.red, there, accuracy: 4, "\(at)")
+            }
+        }
+        // The raw package plays the same.
+        let raw = media.raw(t, name: "x", title: "x", words: nil)
+        XCTAssertEqual(raw.videos.count, 2)
+        XCTAssertEqual(raw.parts.map(\.video), [movie, part, part, movie].map(\.lastPathComponent))
+        XCTAssertEqual(raw.parts.map { $0.videoShift ?? 0 }, [0, offset, offset, 0])
+        XCTAssertTrue(raw.parts.allSatisfy { $0.audio == movie.deletingPathExtension().lastPathComponent + ".WAV" && $0.audioShift == nil })
+        XCTAssertEqual(raw.parts.reduce(0) { $0 + $1.end - $1.start }, 9, accuracy: 0.1)
+        let doc = try XMLDocument(xmlString: raw.fcpxml())
+        XCTAssertEqual(try doc.nodes(forXPath: "//spine/asset-clip[2]/@start").first?.stringValue, "0s")
+        // With the camera's sound.
+        t.pictures?[movie.lastPathComponent]?[0].sound = true
+        let loud = try media.build(t, pieces: media.pieces(t), picture: true, voice: true)
+        let session = try XCTUnwrap(AVAssetExportSession(asset: loud.asset, presetName: AVAssetExportPresetAppleM4A))
+        session.outputURL = dir.appendingPathComponent("out.m4a")
+        session.outputFileType = .m4a
+        await session.export()
+        XCTAssertEqual(session.status, .completed)
+        let out = try await LineUp.loudness(of: session.outputURL!)
+        XCTAssertEqual(try XCTUnwrap(LineUp.offset(Array(one[..<4000]), out)), 0, accuracy: 0.005)
+        // The whole thing is the old picture again.
+        let plain = try media.build(Timeline(), pieces: media.pieces(Timeline()), picture: true, voice: false)
+        let c = try await color(plain, at: 4)
+        XCTAssertEqual(c.size, CGSize(width: 320, height: 180))
+        XCTAssertNil(plain.video)
+        // It survives saving, and undo takes it away.
+        XCTAssertEqual(try JSONDecoder().decode(Timeline.self, from: JSONEncoder().encode(t)), t)
+        XCTAssertEqual(edit.undo(), "Replace Picture")
+        XCTAssertNil(edit.timeline?.pictures)
+        XCTAssertEqual(edit.files, [part.lastPathComponent])
+    }
+
+    func testFootage() throws {
+        let home = dir.appendingPathComponent("home"), volumes = dir.appendingPathComponent("vols"), fm = FileManager.default
+        for p in ["inbox/a1", "thumbs"] { try fm.createDirectory(at: home.appendingPathComponent(p), withIntermediateDirectories: true) }
+        try Data("library_volume_name = \"Lib\"\narchive_volume_name = \"Arc\"\n[cameras.sd]\nlabel = \"Osmo\"\n[cameras.x]\nlabel = \"X\"\n".utf8).write(to: home.appendingPathComponent("config.toml"))
+        try Data(#"{"id":"a1","name":"DJI_1.MP4","duration":12.5,"captured_at":"2026-12-03T09:32:06","device":"sd","pulled_at":"2026-12-03T18:05:28"}"#.utf8).write(to: home.appendingPathComponent("inbox/a1/clip.json"))
+        try Data().write(to: home.appendingPathComponent("inbox/a1/DJI_1.MP4"))
+        try Data().write(to: home.appendingPathComponent("thumbs/a1.jpg"))
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(home.appendingPathComponent("library.db").path, &db), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, """
+            CREATE TABLE clips (id TEXT, rel_path TEXT, volume_uuid TEXT, size INTEGER, duration REAL, captured_at TEXT, device TEXT, original_name TEXT, source_path TEXT, imported_at TEXT, status TEXT, location TEXT);
+            INSERT INTO clips VALUES ('b','2026/b.MP4','',1,3,'2026-12-04T10:00:00','x','b.MP4','','2026-12-04T11:00:00','inbox','library');
+            INSERT INTO clips VALUES ('c','2026/c.MP4','',1,3,'2026-11-04T10:00:00','zz','c.MP4','','2026-12-04T11:00:00','archive','archive');
+            """, nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        var clips = FootageLibrary.clips(in: home, volumes: volumes)
+        XCTAssertEqual(clips.map(\.id), ["b", "a1", "c"])
+        XCTAssertEqual(clips.map(\.camera), ["X", "Osmo", "zz"])
+        XCTAssertEqual(clips.map(\.drive), ["Lib", nil, "Arc"])
+        XCTAssertEqual(clips.map { $0.file != nil }, [false, true, false])
+        XCTAssertNotNil(clips[1].picture)
+        try fm.createDirectory(at: volumes.appendingPathComponent("Lib/Footage Library/2026"), withIntermediateDirectories: true)
+        try Data().write(to: volumes.appendingPathComponent("Lib/Footage Library/2026/b.MP4"))
+        clips = FootageLibrary.clips(in: home, volumes: volumes)
+        XCTAssertNotNil(clips[0].file)
+        XCTAssertEqual(FootageLibrary.clips(in: dir.appendingPathComponent("none"), volumes: volumes), [])
+    }
+
+    /// The sheet, from picking a file to the new picture, and back.
+    @MainActor func testLineUpSheet() async throws {
+        _ = NSApplication.shared
+        let all = talk(10, seed: 14), folder = Package.url("Q", in: dir).appendingPathComponent("media")
+        let host = try await movie("host.mov", 320, 180, green: 30, sound: all, seconds: 10)
+        let other = try await movie("cam.mov", 640, 360, green: 200, sound: heard(Array(all[96_000...]), seed: 5), seconds: 8)
+        let wrong = try await movie("wrong.mov", 320, 180, green: 90, sound: talk(8, seed: 77), seconds: 8)
+        let movie = try await Importer.bring(host, into: folder)
+        let edit = EditorModel(await TakeLibrary.item(movie))
+        XCTAssertTrue(edit.player.isMuted)
+        let line = LineUpModel(edit)
+        func settle() async throws { for _ in 0..<200 where line.step == .listening || line.step == .copying { try await Task.sleep(for: .milliseconds(100)) } }
+        line.use(wrong)
+        try await settle()
+        guard case let .failed(why) = line.step else { return XCTFail("\(line.step)") }
+        XCTAssertTrue(why.hasPrefix("No match"), why)
+        line.use(other)
+        try await settle()
+        XCTAssertEqual(line.step, .found)
+        XCTAssertTrue(line.summary.contains("2.00 seconds after"), line.summary)
+        line.move(3)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertNotNil(line.mine)
+        XCTAssertNotNil(line.theirs)
+        if let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
+            for (name, view) in [("lineup", AnyView(LineUpSheet(model: .shared, line: line))), ("lineup-pick", AnyView(LineUpSheet(model: .shared, line: LineUpModel(edit)))), ("footage", AnyView(FootageSheet(model: .shared)))] {
+                let host = NSHostingView(rootView: view.preferredColorScheme(.dark).background(Color.black).environment(\.colorScheme, .dark))
+                host.frame = NSRect(origin: .zero, size: host.fittingSize)
+                let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                try await Task.sleep(for: .seconds(1))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("sheet-\(name).png"))
+            }
+        }
+        var done = false
+        line.confirm { done = true }
+        try await settle()
+        XCTAssertTrue(done, "\(line.step)")
+        let p = try XCTUnwrap(edit.timeline.pictures?[movie.lastPathComponent]?.first)
+        XCTAssertEqual(p.offset, -2 + 0.1, accuracy: 0.005)
+        XCTAssertFalse(edit.cameraSound)
+        edit.toggleCameraSound()
+        XCTAssertTrue(edit.cameraSound)
+        XCTAssertEqual(try Edit.load(for: movie).timeline, edit.timeline)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360))
+        edit.undo()
+        XCTAssertEqual(edit.undo(), "Replace Picture")
+        XCTAssertEqual(edit.frameSize, CGSize(width: 320, height: 180))
+        edit.redo()
+        XCTAssertNotNil(edit.timeline.pictures)
+        edit.originalPicture()
+        XCTAssertNil(edit.timeline.pictures)
+        let shown = await TakeLibrary.scan(dir).0
+        XCTAssertEqual(shown.first { $0.movie.lastPathComponent == p.file }?.partOf, movie.deletingPathExtension().lastPathComponent)
+        edit.close()
+    }
+
+    func testClipTimes() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        func clip(_ id: String, _ at: Double, _ length: Double, imported: Double = 0) -> FootageClip {
+            .init(id: id, name: id + ".MP4", filmed: start + at, imported: start + imported, length: length, camera: "", file: dir, drive: nil, picture: nil)
+        }
+        let all = [clip("before", -2000, 100), clip("around", -100, 900), clip("near", 700, 10), clip("after", 5000, 10)]
+        XCTAssertEqual(LineUpModel.overlap(all, start, 600).map(\.id), ["around", "near"])
+        XCTAssertEqual(AppModel.fresh([clip("a", 0, 1, imported: 5), clip("b", 0, 1, imported: -5), clip("REC_1", 0, 1, imported: 5)], since: start).map(\.id), ["a"])
+    }
+
+    /// A real camera's file, only read.
+    func testRealFile() async throws {
+        guard let path = ProcessInfo.processInfo.environment["RECORDER_IMPORT"] else { throw XCTSkip("no RECORDER_IMPORT") }
+        let source = URL(fileURLWithPath: path), folder = Package.url("R", in: dir).appendingPathComponent("media"), start = Date()
+        let movie = try await Importer.bring(source, into: folder)
+        print("IMPORTED in \(Date().timeIntervalSince(start)) s")
+        let take = await TakeLibrary.item(movie), (media, t) = try await EditorModel.opened(take)
+        print("TAKE \(take.title) \(take.date) \(take.length) \(take.width)x\(take.height) \(media.fps) \(media.size)")
+        let b = try await LineUp.loudness(of: source)
+        for other in [source.deletingPathExtension().appendingPathExtension("WAV"), take.wav].compactMap({ $0 }) where FileManager.default.fileExists(atPath: other.path) {
+            let a = try await LineUp.loudness(of: other)
+            XCTAssertEqual(try XCTUnwrap(LineUp.offset(Array(a.dropFirst(7000).prefix(30000)), b)), 7, accuracy: 0.1, other.lastPathComponent)
+        }
+        let built = try media.build(t, pieces: media.pieces(t), picture: true, voice: true)
+        _ = try await color(built, at: take.length / 2)
+    }
+}
