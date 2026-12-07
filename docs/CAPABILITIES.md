@@ -137,7 +137,7 @@ Record over, Insert and Continue recording switch to the recorder, with a 3-2-1 
 | Move a take | Right-click it | Tested |
 | Put a take and its parts in the Trash, and back | The trash can on it, or `Delete`. Asks first | Files and text tested, dialog built |
 | Select several takes and trash them together | `Cmd`-click, `Shift`-click, `Cmd+A` | Selecting tested, clicks built |
-| Cancel a recording, or start it over | `Cmd+Delete`, `Cmd+R` | Built |
+| Cancel a recording, or start it over, with the script back at the top | `Cmd+Delete`, `Cmd+R` | Built |
 | Record or trash while takes are still being copied or sent | `R`, or the trash can | Stopping a copy tested, the rest built |
 
 ## Storage
@@ -181,8 +181,8 @@ The last few versions. The full list is in the changelog on GitHub.
 - **Record** (`R`): Starts a new take. You don't have to wait for the last one to be copied or sent.
 - **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap.
 - **Stop** (`Cmd .`): Ends the take and saves it.
-- **Restart** (`Cmd R`): Throws away what you're recording and starts again right away. The old try goes to the Trash.
-- **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. It goes to the Trash, and you can click Put it back.
+- **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
+- **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
 - **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
 - **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Only what your camera offers is listed. Auto uses the best picture, and tries a smaller one if nothing arrives. A green dot means the picture is arriving. Reconnect camera starts it again.

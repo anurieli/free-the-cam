@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.4.3 (2026-12-07)
+
+- Restart and Cancel recording take your script back to the top.
+
 ## 1.4.2 (2026-12-07)
 
 - Buttons for smaller and larger text, in the transcript and above the script. The script can be much smaller than before.

@@ -85,6 +85,10 @@ final class PrompterScriptTests: XCTestCase {
         model.load(PrompterScript(text: "One. Two. Three.", title: "t", url: nil))
         model.previous(); model.next(); model.jump(to: 99, how: .click); model.next(); model.back()
         XCTAssertEqual(moves, ["0>1 key", "1>2 click", "2>1 back"])
+        model.rewind()
+        XCTAssertEqual(model.currentLine, 0)
+        model.rewind()
+        XCTAssertEqual(model.rewinds, 2)  // also from the top, for one that was scrolled
         model.fontSize = 500
         model.layout = .overlay
         let again = PrompterModel(defaults: defaults)

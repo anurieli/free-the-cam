@@ -24,6 +24,8 @@ final class PrompterModel: ObservableObject {
 
     @Published private(set) var script: PrompterScript?
     @Published private(set) var currentLine = 0
+    /// Goes up each time the script goes back to the top.
+    @Published private(set) var rewinds = 0
     /// The script being edited, in place of the lines. The script stays put meanwhile.
     @Published var draft: ScriptDraft? {
         didSet { if draft == nil, oldValue != nil { changes.send(.key) } }  // what was heard meanwhile does not count
@@ -40,7 +42,7 @@ final class PrompterModel: ObservableObject {
     /// For the UI. Fires only when the line really changes, never on load.
     var onMove: ((_ from: Int, _ to: Int, _ how: PrompterMove) -> Void)?
 
-    /// For the voice follower, sent after the change. nil means the script was replaced.
+    /// For the voice follower, sent after the change. nil means the script was replaced, or starts over.
     let changes = PassthroughSubject<PrompterMove?, Never>()
 
     private let defaults: UserDefaults
@@ -62,6 +64,13 @@ final class PrompterModel: ObservableObject {
         currentLine = 0
         script = nil
         changes.send(nil)
+    }
+
+    /// Back to the top, also when the script was only scrolled.
+    func rewind() {
+        currentLine = 0
+        rewinds += 1
+        changes.send(nil)  // what was heard so far no longer counts
     }
 
     func next() { jump(to: currentLine + 1, how: .key) }

@@ -58,6 +58,7 @@ struct PrompterView: View {
             .onChange(of: model.currentLine) { _, line in
                 withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(Marker(line: line), anchor: .top) }
             }
+            .onChange(of: model.rewinds) { _, _ in settle(proxy) }
             .onChange(of: model.fontSize) { _, _ in settle(proxy) }
             .onChange(of: size) { _, _ in settle(proxy) }
             .onChange(of: lines) { _, _ in settle(proxy) }

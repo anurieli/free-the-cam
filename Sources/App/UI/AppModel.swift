@@ -191,8 +191,6 @@ final class AppModel: ObservableObject {
         let files: TakeFiles
         let session: TakeSession
         let writer: TakeFileWriter
-        /// Where the script was.
-        let line: Int
         var lastSave = Date()
     }
 
@@ -356,7 +354,7 @@ final class AppModel: ObservableObject {
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
             livePast = []
             liveFuture = []
-            active = Active(files: files, session: session, writer: TakeFileWriter(files), line: prompter.currentLine)
+            active = Active(files: files, session: session, writer: TakeFileWriter(files))
         } catch {
             over = nil
             problem = error.localizedDescription
@@ -478,7 +476,7 @@ final class AppModel: ObservableObject {
         let fm = FileManager.default
         if thrown {
             throwOut([result.files.movie], again ? "Started over. The last try is in the Trash." : "Recording cancelled. It's in the Trash.")
-            if again, prompter.script != nil { prompter.jump(to: done.line, how: .key) }
+            prompter.rewind()
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             let wav = result.files.wav
             let sound = fm.fileExists(atPath: wav.path) ? wav : nil
