@@ -82,6 +82,8 @@ package struct Timeline: Codable, Equatable {
     package var clean = false
     /// nil: as it was recorded.
     package var frame: FrameShape?
+    /// Layouts changed after recording, for each video file. The others are as they were recorded.
+    package var scenes: [String: [SceneFile.Change]]?
     /// Parts of the picture that are hidden. See `hidden`.
     package var blurs: [Blur]?
 

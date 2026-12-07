@@ -108,6 +108,32 @@ final class SceneTests: XCTestCase {
         XCTAssertGreaterThan(ScreenWriter.bits(CGSize(width: 3456, height: 2234)), 30_000_000)
     }
 
+    func testChangingItLater() {
+        let on = SceneLayout(mode: .overlay), back = SceneLayout(mode: .background)
+        var f = SceneFile(changes: [.init(at: 0, scene: SceneLayout()), .init(at: 2, scene: on), .init(at: 3, scene: SceneLayout(mode: .overlay, box: .init(x: 0.1, y: 0.1, width: 0.2))), .init(at: 5, scene: SceneLayout())])
+        func ranges() -> [[Double]] { f.shown(in: 10).map { [$0.range.start, $0.range.end] } }
+        XCTAssertEqual(ranges(), [[2, 5]])
+        f.move(f.shown(in: 10)[0], start: true, to: 1, in: 10)
+        XCTAssertEqual(ranges(), [[1, 5]])
+        f.move(f.shown(in: 10)[0], start: true, to: 2.5, in: 10)
+        XCTAssertEqual(ranges(), [[2.5, 5]])
+        f.move(f.shown(in: 10)[0], start: false, to: 7, in: 10)
+        XCTAssertEqual(ranges(), [[2.5, 7]])
+        XCTAssertEqual(f.scene(at: 6).box.x, 0.1)
+        f.move(f.shown(in: 10)[0], start: false, to: 4, in: 10)
+        XCTAssertEqual(ranges(), [[2.5, 4]])
+        f.put(back, from: 8, to: 10)
+        XCTAssertEqual(ranges(), [[2.5, 4], [8, 10]])
+        f.set(.background, in: f.shown(in: 10)[0])
+        XCTAssertEqual(f.shown(in: 10).map(\.scene.mode), [.background, .background])
+        f.set(.camera, in: f.shown(in: 10)[0])
+        XCTAssertEqual(ranges(), [[8, 10]])
+        // On from the very start.
+        var g = SceneFile(changes: [.init(at: 0, scene: on)])
+        g.move(g.shown(in: 4)[0], start: true, to: 1, in: 4)
+        XCTAssertEqual(g.shown(in: 4).map(\.range), [.init(start: 1, end: 4)])
+    }
+
     func testChanges() {
         var file = SceneFile()
         file.add(SceneLayout(), at: 0)
@@ -148,6 +174,10 @@ final class SceneTests: XCTestCase {
             var t = Timeline()
             t.frame = shape
             t.cuts = [.init(start: 2.5, end: 3.5, why: "Scrap")]  // so the last change is at 3
+            // Changed later: the screen shows half a second sooner.
+            var later = media.layouts(t)
+            later.move(later.shown(in: 6)[0], start: true, to: 1.5, in: 6)
+            t.scenes = ["REC_1.mov": later.changes]
             let session = try ExportKind.mp4.session(media, t)
             await session.export()
             XCTAssertEqual(session.status, .completed, String(describing: session.error))
@@ -167,6 +197,7 @@ final class SceneTests: XCTestCase {
                 XCTAssertEqual(got, want, "\(shape) at \(at), \(x) \(y)", line: line)
             }
             try await look(1, 0.5, 0.25, "red")
+            try await look(1.7, 0.5, 0.25, "blue")
             try await look(2.2, 0.5, 0.25, "blue")
             try await look(2.2, 0.5, 0.8, "red")
             try await look(2.8, 0.5, 0.25, "blue")

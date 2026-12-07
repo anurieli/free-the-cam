@@ -163,6 +163,68 @@ package struct SceneFile: Codable, Equatable {
         changes.append(.init(at: t, scene: scene))
     }
 
+    /// One stretch with one way of showing the screen.
+    package struct Shown: Equatable {
+        package var range: Timeline.Range
+        package var scene: SceneLayout
+
+        package init(range: Timeline.Range, scene: SceneLayout) {
+            self.range = range
+            self.scene = scene
+        }
+    }
+
+    /// Where the screen shows. Moving it around does not divide it.
+    package func shown(in length: Double) -> [Shown] {
+        var out: [Shown] = []
+        let sorted = changes.sorted { $0.at < $1.at }
+        for (i, c) in sorted.enumerated() {
+            let start = i == 0 ? 0 : min(max(c.at, 0), length), end = i + 1 < sorted.count ? min(max(sorted[i + 1].at, 0), length) : length
+            guard c.scene.mode != .camera, end > start else { continue }
+            if let last = out.last, last.range.end == start, last.scene.mode == c.scene.mode {
+                out[out.count - 1].range.end = end
+            } else {
+                out.append(.init(range: .init(start: start, end: end), scene: c.scene))
+            }
+        }
+        return out
+    }
+
+    /// Shows `scene` from `start` to `end`, and what was there before after that.
+    package mutating func put(_ scene: SceneLayout, from start: Double, to end: Double) {
+        guard end > start else { return }
+        let after = self.scene(at: end)
+        if changes.isEmpty || changes[0].at > 0 { changes.insert(.init(at: 0, scene: changes.first?.scene ?? SceneLayout()), at: 0) }
+        changes.removeAll { $0.at >= start && $0.at <= end }
+        changes += [.init(at: start, scene: scene), .init(at: end, scene: after)]
+        changes.sort { $0.at < $1.at }
+    }
+
+    /// Moves one end of a stretch. What it gives up shows only the camera.
+    package mutating func move(_ part: Shown, start: Bool, to t: Double, in length: Double) {
+        let r = part.range
+        var off = part.scene
+        off.mode = .camera
+        if start {
+            let t = min(max(t, 0), r.end - 0.2)
+            if t < r.start { put(scene(at: r.start), from: t, to: r.start) } else { put(off, from: r.start, to: t) }
+        } else {
+            let t = min(max(t, r.start + 0.2), length)
+            if t > r.end { put(scene(at: max(r.start, r.end - 0.0001)), from: r.end, to: t) } else { put(off, from: t, to: r.end) }
+        }
+    }
+
+    /// Every layout in the stretch becomes this one.
+    package mutating func set(_ mode: SceneLayout.Mode, in part: Shown) {
+        for i in changes.indices where changes[i].scene.mode == part.scene.mode {
+            let at = i == 0 ? 0 : changes[i].at
+            guard at >= part.range.start - 0.0001, at < part.range.end else { continue }
+            changes[i].scene.mode = mode
+            changes[i].scene.box = SceneLayout.box(for: mode, frame)
+            if mode != .background { changes[i].scene.fill = nil }
+        }
+    }
+
     /// Nothing worth keeping.
     package var isPlain: Bool { frame == .native && changes.allSatisfy { $0.scene.mode == .camera } }
 

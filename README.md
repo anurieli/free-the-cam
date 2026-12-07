@@ -42,7 +42,7 @@ Here's how I use it. I record in here and get it to the most ideal raw footage f
 | `Cmd+R` | Restart: throw this try away and go again |
 | `Cmd+Delete` | Cancel: stop and don't keep it |
 | `E` | Go back and edit, right now |
-| `1`, `2`, `3` | Just you, your screen over you, or you over your screen |
+| `1`, `2`, `3` | Just you, your screen over you, or you over your screen. Add or remove a screen at any time, even while recording |
 | `M` | Mute the mic |
 | `X` | Scrap: mark the sentence you just flubbed |
 | `I`, `O` | Mark a longer bad part, start and end |

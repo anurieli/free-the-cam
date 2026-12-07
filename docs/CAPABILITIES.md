@@ -64,6 +64,8 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
 | The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
 | Let the screen cover the whole picture behind you | Fill | Tested |
+| Remove the screen, or right-click it for more | The X on it | Built |
+| Change when and how the screen shows, after recording | Screen row in the editor | Changes and export tested, dragging built |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
@@ -163,9 +165,10 @@ Record your screen while you talk. There are two ways to show it, and you can sw
 - **Me over screen** (`3`): Your screen fills the picture, and you move down to the bottom.
 - **Fill**: With you over the screen: your screen covers the whole picture, and its edges may be cut off. Off shows all of it.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
-- **Remove screen**: Stops recording your screen. What you have so far is kept.
+- **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
 - **Move it**: Drag the floating rectangle to move it, or a corner to resize it. Moves you make while recording are in the video.
 - **From another app** (`Control Option 1`, `2`, `3`): Switches while you're in the app you're showing. Control Option Space pauses.
+- **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows, or right-click for the layout.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
 ### Marking mistakes

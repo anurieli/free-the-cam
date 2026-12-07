@@ -124,6 +124,62 @@ final class EditorModel: ObservableObject {
         return .init(gone: timeline.gone(in: length), length: length, inserts: inserts)
     }
 
+    /// A stretch of the take where the screen shows.
+    struct ScreenPart: Equatable {
+        let file: String
+        /// Where that file starts in the take, and how long it is.
+        let offset: Double, length: Double
+        let shown: SceneFile.Shown
+        var range: Timeline.Range { .init(start: shown.range.start + offset, end: shown.range.end + offset) }
+    }
+
+    /// The files in this take that have a screen, and where they start.
+    private var screens: [(media: EditMedia, offset: Double, length: Double)] {
+        var at = 0.0, out: [(media: EditMedia, offset: Double, length: Double)] = []
+        for part in media?.files(in: .init(start: 0, end: length)) ?? [] {
+            if let m = part.media, m.screen != nil { out.append((m, at, part.range.length)) }
+            at += part.range.length
+        }
+        return out
+    }
+
+    var hasScreen: Bool { !screens.isEmpty }
+
+    var screenParts: [ScreenPart] {
+        screens.flatMap { s in s.media.layouts(timeline).shown(in: s.length).map { .init(file: s.media.movie.lastPathComponent, offset: s.offset, length: s.length, shown: $0) } }
+    }
+
+    func dragScreen(_ part: ScreenPart, start: Bool, to t: Double) {
+        drag { new in self.relayout(&new, part.file) { $0.move(part.shown, start: start, to: t - part.offset, in: part.length) } }
+    }
+
+    func setScreen(_ part: ScreenPart, _ mode: SceneLayout.Mode) {
+        change(mode == .camera ? "Hide Screen" : "Screen Layout") { relayout(&$0, part.file) { $0.set(mode, in: part.shown) } }
+    }
+
+    func canShowScreen(at t: Double) -> Bool { screens.contains { t >= $0.offset && t < $0.offset + $0.length } && !screenParts.contains { $0.range.contains(t) } }
+
+    /// Until the next place it shows, or for 5 seconds.
+    func showScreen(at t: Double, _ mode: SceneLayout.Mode) {
+        guard let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }) else { return }
+        let next = screenParts.map(\.range.start).filter { $0 > t }.min() ?? .infinity
+        let end = min(t + 5, s.offset + s.length, next)
+        change("Show Screen") { new in
+            relayout(&new, s.media.movie.lastPathComponent) { file in
+                // Its shape, as recorded there.
+                let was = file.scene(at: t - s.offset)
+                file.put(SceneLayout(mode: mode, box: SceneLayout.box(for: mode, file.frame), crop: was.crop), from: t - s.offset, to: end - s.offset)
+            }
+        }
+    }
+
+    private func relayout(_ t: inout Timeline, _ name: String, _ body: (inout SceneFile) -> Void) {
+        guard let s = screens.first(where: { $0.media.movie.lastPathComponent == name }) else { return }
+        var file = s.media.layouts(t)
+        body(&file)
+        t.scenes = (t.scenes ?? [:]).merging([name: file.changes]) { $1 }
+    }
+
     /// What to draw as one block: each kept part and each cut, also divided where something was added.
     var blocks: [Timeline.Range] {
         let points = Set(axis.inserts.map(\.at)).sorted()

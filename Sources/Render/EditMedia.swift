@@ -111,6 +111,14 @@ package struct EditMedia {
         return frame(t).size(camera: CGSize(width: abs(turned.width), height: abs(turned.height)))
     }
 
+    /// Its layouts, as recorded or as changed since.
+    package func layouts(_ t: Timeline) -> SceneFile {
+        var file = scenes ?? SceneFile()
+        if let new = t.scenes?[movie.lastPathComponent] { file.changes = new }
+        file.frame = frame(t)
+        return file
+    }
+
     package func frame(_ t: Timeline) -> FrameShape { t.frame ?? scenes?.frame ?? .native }
 
     /// The edited take, ready to play or export. `pieces` says what is in it.
@@ -138,7 +146,7 @@ package struct EditMedia {
                     guard part.isValid, !part.isEmpty else { continue }
                     try track.insertTimeRange(part, of: source, at: at + (part.start - range.start))
                 }
-                let plan = from?.scenes ?? SceneFile()
+                let plan = from?.layouts(t) ?? SceneFile()
                 scenes.append(.init(at: total, scene: plan.scene(at: r.start)))
                 for c in plan.changes where c.at > r.start && c.at < r.end { scenes.append(.init(at: total + c.at - r.start, scene: c.scene)) }
                 total += r.length

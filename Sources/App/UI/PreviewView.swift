@@ -61,6 +61,7 @@ final class PreviewNSView: NSView {
     /// The floating one, from the top left of the view.
     private var front: CGRect?
     private var shown = CGRect.zero
+    private var screenArea: CGRect?
     private var grab: (start: CGPoint, box: SceneLayout.Box, resize: Bool)?
 
     override func layout() {
@@ -93,6 +94,9 @@ final class PreviewNSView: NSView {
         clip.zPosition = 1
         CATransaction.commit()
         front = place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
+        screenArea = place.screen.map { $0.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown) }
+        let corner = screenArea.map { CGPoint(x: $0.maxX - 18, y: $0.minY + 18) }
+        if corner != model.scene.corner { DispatchQueue.main.async { [model] in if model.scene.corner != corner { model.scene.corner = corner } } }
     }
 
     // MARK: Moving the floating one
@@ -129,6 +133,38 @@ final class PreviewNSView: NSView {
         model.scene.move(box)
     }
 
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let screenArea, screenArea.contains(point(event)) else { return nil }
+        let scene = model.scene, menu = NSMenu()
+        menu.autoenablesItems = false
+        func add(_ title: String, on: Bool = false, _ action: @escaping () -> Void) {
+            let item = ActionItem(title, action)
+            item.state = on ? .on : .off
+            menu.addItem(item)
+        }
+        add("Change Screen...") { scene.chooseScreen() }
+        add("Remove Screen") { scene.screen.stop() }
+        menu.addItem(.separator())
+        add("Just Me") { scene.set(.camera) }
+        add("Screen Over Me", on: scene.mode == .overlay) { scene.set(.overlay) }
+        add("Me Over Screen", on: scene.mode == .background) { scene.set(.background) }
+        menu.addItem(.separator())
+        if scene.mode == .background { add("Fill", on: scene.fill) { scene.fill.toggle() } }
+        add("Reset Size") { scene.resetSize() }
+        return menu
+    }
+
+    private final class ActionItem: NSMenuItem {
+        private let run: () -> Void
+        init(_ title: String, _ run: @escaping () -> Void) {
+            self.run = run
+            super.init(title: title, action: #selector(go), keyEquivalent: "")
+            target = self
+        }
+        required init(coder: NSCoder) { fatalError("not used") }
+        @objc private func go() { run() }
+    }
+
     override func mouseUp(with event: NSEvent) { grab = nil }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -146,6 +182,7 @@ struct PreviewArea: View {
     var body: some View {
         ZStack {
             PreviewView(model: model)
+            RemoveScreenButton(scene: model.scene)
             emptyMessage
             GeometryReader { geo in
                 if prompter.layout == .overlay, prompter.script != nil {

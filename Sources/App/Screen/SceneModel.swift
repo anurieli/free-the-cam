@@ -64,6 +64,16 @@ final class SceneModel: ObservableObject {
     var scene: SceneLayout { SceneLayout(mode: mode, box: box, crop: crop, fill: mode == .background && fill ? true : nil) }
     /// How big the screen is in its video.
     var recorded: CGSize? { screenSize.map { scene.visible($0).size } }
+    /// Where the button to remove the screen goes, in the preview.
+    @Published var corner: CGPoint?
+
+    func resetSize() {
+        guard mode != .camera else { return }
+        willChange?(false)
+        boxes[mode] = nil
+        changed()
+    }
+
     var box: SceneLayout.Box { boxes[mode] ?? SceneLayout.box(for: mode, frame) }
 
     func move(_ new: SceneLayout.Box) {
@@ -118,6 +128,23 @@ final class SceneModel: ObservableObject {
     func begin() {
         file = SceneFile(frame: frame)
         file.add(scene, at: 0)
+    }
+}
+
+/// On the shared screen, in the preview.
+struct RemoveScreenButton: View {
+    @ObservedObject var scene: SceneModel
+
+    var body: some View {
+        if let at = scene.corner {
+            Button { scene.screen.stop() } label: {
+                Image(systemName: "xmark.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
+            }
+            .buttonStyle(.plain).focusable(false)
+            .accessibilityLabel("Remove screen")
+            .howTo("Remove screen")
+            .position(at)
+        }
     }
 }
 

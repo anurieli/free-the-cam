@@ -133,12 +133,23 @@ struct EditTimeline: View {
     @State private var over: Drag?
     @State private var mouse = CGPoint.zero
 
-    private enum Drag: Equatable { case head, edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID) }
+    private enum Drag: Equatable { case head, edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), screen(EditorModel.ScreenPart), screenEnd(EditorModel.ScreenPart, Bool), screenRow(Double) }
     private static let ruler = 22.0, row = 62.0, gap = 4.0, blurRow = 20.0
     private static let blurTop = ruler + row * 2 + gap * 2
     private var height: Double {
         let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
-        return Self.blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0)
+        return Self.blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0) + (edit.hasScreen ? Self.gap + Self.blurRow : 0)
+    }
+    /// Several rows of blurs have one label.
+    private var rowsGap: Double { Double(max(0, edit.timeline.blurRows.map(\.row).max() ?? 0)) * Self.blurRow }
+    private var screenTop: Double { edit.hasScreen ? height - Self.blurRow : .infinity }
+
+    private func screen(at p: CGPoint, _ per: Double) -> Drag? {
+        guard p.y >= screenTop else { return nil }
+        let t = edit.axis.time(edit.left + p.x * per), slack = 6 * per
+        guard let part = edit.screenParts.last(where: { t >= $0.range.start - slack && t <= $0.range.end + slack }) else { return .screenRow(t) }
+        if abs(t - part.range.end) <= slack { return .screenEnd(part, false) }
+        return abs(t - part.range.start) <= slack ? .screenEnd(part, true) : .screen(part)
     }
 
     var body: some View {
@@ -165,7 +176,19 @@ struct EditTimeline: View {
                     }
                 }
                 .pointer(pointer)
-                .contextMenu { if let id = overBlur { BlurMenu(edit: edit, id: id) } }
+                .contextMenu {
+                    if let id = overBlur { BlurMenu(edit: edit, id: id) }
+                    switch over {
+                    case let .screen(part)?, let .screenEnd(part, _)?:
+                        Button("Screen Over Me") { edit.setScreen(part, .overlay) }
+                        Button("Me Over Screen") { edit.setScreen(part, .background) }
+                        Button("Just Me") { edit.setScreen(part, .camera) }
+                    case let .screenRow(t)?:
+                        Button("Show Screen Over Me Here") { edit.showScreen(at: t, .overlay) }.disabled(!edit.canShowScreen(at: t))
+                        Button("Show Me Over Screen Here") { edit.showScreen(at: t, .background) }.disabled(!edit.canShowScreen(at: t))
+                    default: EmptyView()
+                    }
+                }
                 .overlay(alignment: .topLeading) {
                     if let text = hint { DragHint(text: text).position(x: min(max(mouse.x, 120), max(width - 120, 120)), y: 11) }
                 }
@@ -211,6 +234,7 @@ struct EditTimeline: View {
             }
             .frame(height: Self.row)
             if !edit.timeline.hidden.isEmpty { Text("Blur").frame(height: Self.blurRow).howTo("When it shows") }
+            if edit.hasScreen { Text("Screen").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Change it later") }
             Spacer(minLength: 0)
         }
         .font(.system(size: 13))
@@ -219,7 +243,7 @@ struct EditTimeline: View {
     }
 
     private func grab(_ p: CGPoint, _ per: Double) -> Drag? {
-        if let hit = blur(at: p, per) { return hit }
+        if let hit = screen(at: p, per) ?? blur(at: p, per) { return hit }
         guard p.y < Self.blurTop, edit.axis.inside(edit.left + p.x * per) == nil else { return nil }
         return edit.edge(near: edit.axis.time(edit.left + p.x * per), tolerance: 6 * per).map { .edge($0.id, $0.start) }
     }
@@ -228,9 +252,9 @@ struct EditTimeline: View {
 
     private var pointer: Pointer? {
         switch held {
-        case .edge?, .blurEnd?: return .sideways
+        case .edge?, .blurEnd?, .screenEnd?: return .sideways
         case .blur?: return .move
-        case .head?, nil: return nil
+        case .head?, .screen?, .screenRow?, nil: return nil
         }
     }
 
@@ -255,6 +279,9 @@ struct EditTimeline: View {
             return start ? "Drag to change when the blur starts" : "Drag to change when the blur ends"
         case let .blur(id)?:
             return drag != nil ? time(edit.timeline.blur(id)?.start) : "Drag to move. Right-click for more."
+        case let .screenEnd(_, start)?: return start ? "Drag to change when the screen shows up" : "Drag to change when the screen goes away"
+        case .screen?: return "Right-click to change how the screen shows"
+        case .screenRow?: return "Right-click to show the screen here"
         case .head?, nil: return nil
         }
     }
@@ -279,7 +306,10 @@ struct EditTimeline: View {
                 mouse = g.location
                 let at = { (x: CGFloat) in axis.time(edit.left + Double(x) * per) }
                 if drag == nil {
-                    if let hit = blur(at: g.startLocation, per) {
+                    if let hit = screen(at: g.startLocation, per) {
+                        if case .screenEnd = hit { drag = hit } else { drag = .head }
+                        edit.pause()
+                    } else if let hit = blur(at: g.startLocation, per) {
                         drag = hit
                         edit.pause()
                         edit.prepareLive()
@@ -299,13 +329,14 @@ struct EditTimeline: View {
                     edit.drag { $0.changeBlur(id) { $0.moveEnd(start: start, to: at(g.location.x), in: edit.length) } }
                 case let .blur(id)? where abs(g.translation.width) >= 2:
                     edit.drag { $0.changeBlur(id) { $0.shift(Double(g.translation.width) * per, in: edit.length) } }
+                case let .screenEnd(part, start)? where abs(g.translation.width) >= 2: edit.dragScreen(part, start: start, to: at(g.location.x))
                 case .head?: edit.scrub(to: edit.left + Double(g.location.x) * per)
                 default: break
                 }
             }
             .onEnded { g in
                 if case .head? = drag, abs(g.translation.width) < 3 { edit.select(view: edit.left + Double(g.location.x) * perPoint(width)) }
-                if case .edge? = drag { edit.endDrag("Move Cut") } else { edit.endDrag("Move Blur") }
+                if case .edge? = drag { edit.endDrag("Move Cut") } else if case .screenEnd? = drag { edit.endDrag("Move Screen") } else { edit.endDrag("Move Blur") }
                 drag = nil
             }
     }
@@ -445,7 +476,19 @@ struct EditTimeline: View {
                 }
             }
         }
+        if edit.hasScreen {
+            for part in edit.screenParts where part.range.end > left && part.range.start < right {
+                let r = rect(part.range.start, part.range.end, screenTop, Self.blurRow - 2)
+                c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(part.shown.scene.mode == .overlay ? .teal.opacity(0.8) : .indigo.opacity(0.8)))
+                let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+                if seen.width > 100 {
+                    c.draw(Text(part.shown.scene.mode == .overlay ? "Screen over me" : "Me over screen").font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
+                }
+            }
+        }
         switch held {  // the edge that would move
+        case let .screenEnd(part, start)?:
+            c.fill(Path(roundedRect: CGRect(x: x(drag == nil ? (start ? part.range.start : part.range.end) : axis.time(shownLeft + mouse.x * per)) - 3, y: screenTop, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
         case let .edge(id, start)?:
             if let cut = t.cuts.first(where: { $0.id == id }) {
                 c.fill(Path(roundedRect: CGRect(x: x(start ? cut.start : cut.end) - 3, y: top, width: 6, height: both), cornerRadius: 3), with: .color(.yellow))
