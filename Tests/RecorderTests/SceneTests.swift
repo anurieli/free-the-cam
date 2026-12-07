@@ -46,6 +46,68 @@ final class SceneTests: XCTestCase {
         }
     }
 
+    /// A tall window in a wide file: the box is tall, and shows no black.
+    func testCropFollowsTheWindow() throws {
+        let file = CGSize(width: 2000, height: 1000)
+        let look = ScreenCapture.look(frame: file, content: CGRect(x: 375, y: 0, width: 250, height: 500), scale: 2, zoom: 0.5)
+        XCTAssertEqual(look.native, CGSize(width: 1000, height: 2000))
+        let crop = try XCTUnwrap(look.crop)
+        XCTAssertEqual(crop.midX, 0.5, accuracy: 0.001)
+        XCTAssertEqual(crop.width, 0.25, accuracy: 0.002)
+        // All of it, given or take a pixel, and nonsense.
+        XCTAssertNil(ScreenCapture.look(frame: file, content: CGRect(x: 0, y: 0, width: 999.5, height: 500), scale: 2, zoom: 1).crop)
+        XCTAssertNil(ScreenCapture.look(frame: file, content: CGRect(x: 0, y: 0, width: 9000, height: 500), scale: 2, zoom: 1).crop)
+        XCTAssertNil(ScreenCapture.look(frame: file, content: .zero, scale: 2, zoom: 1).crop)
+
+        let cam = CGSize(width: 1920, height: 1080)
+        let scene = SceneLayout(mode: .overlay, box: .init(x: 0.5, y: 0.5, width: 0.3), crop: crop)
+        let r = try XCTUnwrap(scene.place(in: cam, camera: cam, screen: file).screen)
+        XCTAssertEqual(r.width / r.height, 0.5, accuracy: 0.01)
+        let white = CIImage(color: .white).cropped(to: CGRect(x: 750, y: 0, width: 500, height: 1000))
+        let screen = white.composited(over: CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: file)))
+        let out = SceneCompositor.draw(scene, size: cam, camera: CIImage(color: .red).cropped(to: CGRect(origin: .zero, size: cam)), screen: screen)
+        func pixel(_ x: CGFloat, _ y: CGFloat) -> [UInt8] {
+            var p = [UInt8](repeating: 0, count: 4)
+            CIContext().render(out, toBitmap: &p, rowBytes: 4, bounds: CGRect(x: x.rounded(), y: y.rounded(), width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+            return p
+        }
+        for x in [r.minX + 2, r.midX, r.maxX - 3] { XCTAssertGreaterThan(pixel(x, 540)[1], 200, "\(x)") }
+        XCTAssertLessThan(pixel(r.minX - 4, 540)[1], 60)
+        XCTAssertLessThan(pixel(r.maxX + 4, 540)[1], 60)
+
+        // Saved, and older files still open.
+        let back = try JSONDecoder().decode(SceneLayout.self, from: JSONEncoder().encode(scene))
+        XCTAssertEqual(back.crop?.midX ?? 0, crop.midX, accuracy: 0.0001)
+        XCTAssertNil(try JSONDecoder().decode(SceneLayout.self, from: Data(#"{"mode":"overlay","box":{"x":0,"y":0,"width":1}}"#.utf8)).crop)
+    }
+
+    func testFill() throws {
+        let cam = CGSize(width: 1920, height: 1080), scr = CGSize(width: 1000, height: 2000)
+        let fit = try XCTUnwrap(SceneLayout(mode: .background).place(in: cam, camera: cam, screen: scr).screen)
+        let fill = try XCTUnwrap(SceneLayout(mode: .background, fill: true).place(in: cam, camera: cam, screen: scr).screen)
+        XCTAssertEqual(fit.height, 1080, accuracy: 0.1)
+        XCTAssertEqual(fill.width, 1920, accuracy: 0.1)
+        XCTAssertEqual(fill.midY, 540, accuracy: 0.1)
+    }
+
+    /// Fine lines shrunk to a third turn to even gray instead of a false pattern, the way unreadable text starts.
+    func testShrinksTextCleanly() {
+        let size = CGSize(width: 640, height: 360), big = CGSize(width: 1920, height: 1080)
+        let lines = CIFilter(name: "CIStripesGenerator", parameters: ["inputWidth": 1.4, "inputSharpness": 1.0])!.outputImage!.cropped(to: CGRect(origin: .zero, size: big))
+        let out = SceneCompositor.draw(SceneLayout(mode: .background, box: .init(x: 0.9, y: 0.9, width: 0.1)), size: size,
+                                       camera: CIImage(color: .red).cropped(to: CGRect(origin: .zero, size: size)), screen: lines)
+        func spread(_ image: CIImage) -> Int {
+            var p = [UInt8](repeating: 0, count: 4 * 200)
+            CIContext().render(image, toBitmap: &p, rowBytes: 800, bounds: CGRect(x: 100, y: 200, width: 200, height: 1), format: .RGBA8, colorSpace: nil)
+            let g = stride(from: 1, to: 800, by: 4).map { Int(p[$0]) }
+            return g.max()! - g.min()!
+        }
+        let plain = spread(lines.transformed(by: CGAffineTransform(scaleX: 1 / 3, y: 1 / 3)))
+        XCTAssertLessThan(spread(out), plain)
+        XCTAssertEqual(ScreenWriter.bits(CGSize(width: 1920, height: 1080)), 20_000_000)
+        XCTAssertGreaterThan(ScreenWriter.bits(CGSize(width: 3456, height: 2234)), 30_000_000)
+    }
+
     func testChanges() {
         var file = SceneFile()
         file.add(SceneLayout(), at: 0)

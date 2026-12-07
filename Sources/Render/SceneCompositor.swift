@@ -78,11 +78,25 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         var out = CIImage(color: .black).cropped(to: whole)
         guard let camera else { return out }
         let place = scene.place(in: size, camera: camera.extent.size, screen: screen?.extent.size)
-        func fit(_ image: CIImage, _ r: CGRect, round: CGFloat) -> CIImage {
-            let k = r.width / image.extent.width
+        func cropped(_ image: CIImage) -> CIImage {
+            guard scene.crop != nil else { return image }
+            // Whole pixels, so no black leaks in at the edges.
+            let part = scene.visible(image.extent.size), x = part.minX.rounded(.up), y = part.minY.rounded(.up)
+            let keep = CGRect(x: x, y: y, width: max(1, part.maxX.rounded(.down) - x), height: max(1, part.maxY.rounded(.down) - y))
+            let r = CGRect(x: keep.minX, y: image.extent.height - keep.maxY, width: keep.width, height: keep.height)
+            return image.cropped(to: r).transformed(by: CGAffineTransform(translationX: -r.minX, y: -r.minY))
+        }
+        func fit(_ image: CIImage, _ r: CGRect, round: CGFloat, sharp: Bool = false) -> CIImage {
             let target = CGRect(x: r.minX, y: size.height - r.maxY, width: r.width, height: r.height)
-            var one = image.transformed(by: CGAffineTransform(scaleX: k, y: r.height / image.extent.height)
-                .concatenating(CGAffineTransform(translationX: target.minX, y: target.minY)))
+            let kx = r.width / image.extent.width, ky = r.height / image.extent.height
+            var one: CIImage
+            if sharp, ky < 0.999 {
+                // Keeps small text readable.
+                one = image.clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: ky, kCIInputAspectRatioKey: kx / ky])
+                    .cropped(to: CGRect(origin: .zero, size: r.size)).transformed(by: CGAffineTransform(translationX: target.minX, y: target.minY))
+            } else {
+                one = image.transformed(by: CGAffineTransform(scaleX: kx, y: ky).concatenating(CGAffineTransform(translationX: target.minX, y: target.minY)))
+            }
             if round > 0 {
                 let mask = CIFilter(name: "CIRoundedRectangleGenerator", parameters: [
                     "inputExtent": CIVector(cgRect: target), "inputRadius": round, "inputColor": CIColor.white,
@@ -93,7 +107,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         }
         if let screen, let r = place.screen {
             let over = scene.mode == .overlay
-            let cam = fit(camera, place.camera, round: over ? 0 : place.radius), scr = fit(screen, r, round: over ? place.radius : 0)
+            let cam = fit(camera, place.camera, round: over ? 0 : place.radius), scr = fit(cropped(screen), r, round: over ? place.radius : 0, sharp: true)
             out = (over ? scr : cam).composited(over: (over ? cam : scr).composited(over: out))
         } else {
             out = fit(camera, place.camera, round: 0).composited(over: out)

@@ -39,9 +39,10 @@ enum HelpCatalog {
             .init(name: "Frame", text: "Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor."),
         ]),
         .init(title: "Screen sharing", note: "Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.", entries: [
-            .init(name: "Add screen", text: "Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show Free the Cam too."),
+            .init(name: "Add screen", text: "Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show Free the Cam too. The box takes the window's shape. The size it's recorded at is at the right."),
             .init(name: "Screen over me", keys: ["2"], text: "You fill the picture, and your screen floats over you in a rounded rectangle."),
             .init(name: "Me over screen", keys: ["3"], text: "Your screen fills the picture, and you move down to the bottom."),
+            .init(name: "Fill", text: "With you over the screen: your screen covers the whole picture, and its edges may be cut off. Off shows all of it."),
             .init(name: "Just me", keys: ["1"], text: "Hides the screen. Press 2 or 3 to bring it back."),
             .init(name: "Remove screen", text: "Stops recording your screen. What you have so far is kept."),
             .init(name: "Move it", text: "Drag the floating rectangle to move it, or a corner to resize it. Moves you make while recording are in the video."),

@@ -52,7 +52,7 @@ Any of them can be missing.
 - `more`: recordings that carry on after this one, as `file` and `length`.
 - With no `timeline`, the cuts and stars are the marks in `recording`.
 
-**scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left.
+**scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left. If `crop` is there (`[[x, y], [width, height]]`), only that part of the screen's video is shown, as fractions from its top left. With `fill` true, a screen behind the camera covers the frame and its edges are cut off.
 
 ## Journals
 

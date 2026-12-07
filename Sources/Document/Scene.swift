@@ -48,10 +48,25 @@ package struct SceneLayout: Codable, Equatable {
 
     package var mode = Mode.camera
     package var box = Box(x: 0.5, y: 0.5, width: 0.4)
+    /// The part of the screen's video that has something in it, as fractions from the top left. nil: all of it.
+    package var crop: CGRect?
+    /// Behind the camera, the screen covers the whole picture and its edges are cut off.
+    package var fill: Bool?
 
-    package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4)) {
+    package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil) {
         self.mode = mode
         self.box = box
+        self.crop = crop
+        self.fill = fill
+    }
+
+    /// Where the crop is, in a picture this size.
+    package func visible(_ size: CGSize) -> CGRect {
+        let all = CGRect(origin: .zero, size: size)
+        guard let crop, crop.width > 0, crop.height > 0 else { return all }
+        let r = CGRect(x: crop.minX * size.width, y: crop.minY * size.height, width: crop.width * size.width, height: crop.height * size.height)
+        let kept = r.intersection(all)
+        return kept.isNull || kept.width < 1 || kept.height < 1 ? all : kept
     }
 
     package static func box(for mode: Mode, _ shape: FrameShape) -> Box {
@@ -66,6 +81,7 @@ package struct SceneLayout: Codable, Equatable {
     package struct Placement: Equatable {
         /// The top left is 0, 0. Can be bigger than the frame, which cuts off the rest.
         package var camera: CGRect
+        /// The part that shows, when there is a crop.
         package var screen: CGRect?
         package var radius: CGFloat = 0
 
@@ -92,13 +108,15 @@ package struct SceneLayout: Codable, Equatable {
         }
         guard camera.width > 0, camera.height > 0 else { return Placement(camera: CGRect(origin: .zero, size: frame)) }
         let full = scaled(camera, max(frame.width / camera.width, frame.height / camera.height))
-        guard let screen, mode != .camera, screen.width > 0, screen.height > 0 else { return Placement(camera: full) }
+        guard let whole = screen, mode != .camera, whole.width > 0, whole.height > 0 else { return Placement(camera: full) }
+        let screen = visible(whole).size
         if mode == .overlay {
             let box = floating(screen)
             return Placement(camera: full, screen: box, radius: min(box.width, box.height) * 0.06)
         }
-        var back = scaled(screen, min(frame.width / screen.width, frame.height / screen.height))
-        if frame.height > frame.width { back.origin.y = min(back.origin.y, frame.height * 0.06) }  // room for the camera below
+        let fits = min(frame.width / screen.width, frame.height / screen.height), covers = max(frame.width / screen.width, frame.height / screen.height)
+        var back = scaled(screen, fill == true ? covers : fits)
+        if fill != true, frame.height > frame.width { back.origin.y = min(back.origin.y, frame.height * 0.06) }  // room for the camera below
         let box = floating(camera)
         return Placement(camera: box, screen: back, radius: min(box.width, box.height) * 0.06)
     }

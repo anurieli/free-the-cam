@@ -42,8 +42,9 @@ final class PreviewNSView: NSView {
         back.addSublayer(frameLayer)
         preview.videoGravity = .resizeAspectFill
         preview.session = model.engine.session
-        screen.videoGravity = .resizeAspect
-        for layer in [preview, screen] {
+        screen.videoGravity = .resize
+        clip.addSublayer(screen)
+        for layer in [preview, clip] {
             layer.masksToBounds = true
             frameLayer.addSublayer(layer)
         }
@@ -56,6 +57,8 @@ final class PreviewNSView: NSView {
     private let frameLayer = CALayer()
     private let preview = AVCaptureVideoPreviewLayer()
     private var screen: AVSampleBufferDisplayLayer { model.scene.screen.display }
+    /// Shows only the part of the screen with something in it.
+    private let clip = CALayer()
     private var sizes: AnyCancellable?
     /// The floating one, from the top left of the view.
     private var front: CGRect?
@@ -78,14 +81,18 @@ final class PreviewNSView: NSView {
         CATransaction.setDisableActions(true)
         frameLayer.frame = shown
         preview.frame = flipped(place.camera)
-        screen.isHidden = place.screen == nil
-        if let r = place.screen { screen.frame = flipped(r) }
+        clip.isHidden = place.screen == nil
+        if let r = place.screen, let whole = model.scene.screenSize {
+            clip.frame = flipped(r)
+            let part = scene.visible(whole), k = r.width / part.width
+            screen.frame = CGRect(x: -part.minX * k, y: (part.maxY - whole.height) * k, width: whole.width * k, height: whole.height * k)
+        }
         preview.cornerRadius = scene.mode == .background ? place.radius : 0
-        screen.cornerRadius = scene.mode == .overlay ? place.radius : 0
+        clip.cornerRadius = scene.mode == .overlay ? place.radius : 0
         // All of the camera, even if its size is not known yet.
         preview.videoGravity = model.scene.frame == .native && scene.mode == .camera ? .resizeAspect : .resizeAspectFill
         preview.zPosition = scene.mode == .background ? 2 : 0
-        screen.zPosition = 1
+        clip.zPosition = 1
         CATransaction.commit()
         front = place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
     }

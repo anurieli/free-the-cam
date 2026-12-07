@@ -62,6 +62,8 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 |---|---|---|
 | Pick a screen, window or app to record while you talk | Add screen | Saving tested, picking and capturing built |
 | Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
+| The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
+| Let the screen cover the whole picture behind you | Fill | Tested |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
@@ -156,9 +158,10 @@ Recording and editing should be simple.
 
 Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.
 
-- **Add screen**: Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show Free the Cam too.
+- **Add screen**: Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show Free the Cam too. The box takes the window's shape. The size it's recorded at is at the right.
 - **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle.
 - **Me over screen** (`3`): Your screen fills the picture, and you move down to the bottom.
+- **Fill**: With you over the screen: your screen covers the whole picture, and its edges may be cut off. Off shows all of it.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
 - **Remove screen**: Stops recording your screen. What you have so far is kept.
 - **Move it**: Drag the floating rectangle to move it, or a corner to resize it. Moves you make while recording are in the video.

@@ -6,8 +6,8 @@ import ScreenCaptureKit
 package final class ScreenCapture: NSObject {
     /// The picture, for the preview.
     package let display = AVSampleBufferDisplayLayer()
-    /// The size of the picked content, or nil when it stops. Main thread.
-    package var onChange: ((CGSize?) -> Void)?
+    /// The size of the picture, and the part of it with something in it as fractions from the top left (nil: all). No size when it stops. Main thread.
+    package var onChange: ((CGSize?, CGRect?) -> Void)?
     package var onProblem: ((String) -> Void)?
 
     private let queue = DispatchQueue(label: "recorder.screen", qos: .userInteractive)
@@ -17,6 +17,7 @@ package final class ScreenCapture: NSObject {
     private var fresh = false  // queue
     private var writer: ScreenWriter?  // queue
     private var timer: DispatchSourceTimer?  // queue
+    private var timing = false  // main: a take is in progress
     private var fileSize: CGSize?  // main: the size a take in progress is being written at
 
     // MARK: Picking
@@ -42,26 +43,45 @@ package final class ScreenCapture: NSObject {
 
     private func ended() {
         stream = nil
+        shown = nil
+        native = nil
+        refit?.cancel()
         SCContentSharingPicker.shared.isActive = false
         queue.async { self.latest = nil }
         display.flushAndRemoveImage()
-        onChange?(nil)
+        onChange?(nil, nil)
     }
 
-    private func start(_ filter: SCContentFilter) {
-        let scale = CGFloat(filter.pointPixelScale)
-        var size = CGSize(width: filter.contentRect.width * scale, height: filter.contentRect.height * scale)
+    /// Every pixel of it, up to what the encoder takes. Even numbers, for the encoder.
+    static func even(_ size: CGSize) -> CGSize {
         let shrink = min(1, 4096 / max(size.width, size.height, 1))
-        size = CGSize(width: (size.width * shrink / 2).rounded(.down) * 2, height: (size.height * shrink / 2).rounded(.down) * 2)
-        if let fileSize { size = fileSize }  // one take, one size
-        guard size.width >= 2, size.height >= 2 else { return }
+        return CGSize(width: (size.width * shrink / 2).rounded(.down) * 2, height: (size.height * shrink / 2).rounded(.down) * 2)
+    }
+
+    private static func setup(_ size: CGSize) -> SCStreamConfiguration {
         let setup = SCStreamConfiguration()
         setup.width = Int(size.width)
         setup.height = Int(size.height)
         setup.scalesToFit = true
+        setup.captureResolution = .best
+        setup.queueDepth = 6
         setup.minimumFrameInterval = CMTime(value: 1, timescale: 30)
         setup.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         setup.showsCursor = true
+        return setup
+    }
+
+    private func start(_ filter: SCContentFilter) {
+        let scale = CGFloat(filter.pointPixelScale)
+        var size = Self.even(CGSize(width: filter.contentRect.width * scale, height: filter.contentRect.height * scale))
+        if let fileSize { size = fileSize }  // one take, one size
+        guard size.width >= 2, size.height >= 2 else { return }
+        let setup = Self.setup(size)
+        let style = filter.style
+        native = nil
+        refit?.cancel()
+        shown = nil
+        queue.async { self.style = style; self.look = nil }
         stream?.stopCapture { _ in }
         let new = SCStream(filter: filter, configuration: setup, delegate: self)
         do { try new.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue) } catch {
@@ -77,20 +97,82 @@ package final class ScreenCapture: NSObject {
                     self.onProblem?("Could not record the screen: \(error.localizedDescription)")
                 } else {
                     self.size = size
-                    self.onChange?(size)
+                    self.asked = size
+                    if self.shown == nil { self.onChange?(size, nil) }
                 }
             }
         }
     }
 
-    private var size = CGSize.zero
+    private var size = CGSize.zero  // main: what the stream is set to
+    private var asked = CGSize.zero  // main: what it was last told to be
+    private var native: CGSize?  // main: the window's own size, in pixels
+    private var refit: DispatchWorkItem?  // main
+    private var shown: Look?  // main
+    private var look: Look?  // queue
+    private var style = SCShareableContentStyle.none  // queue
+
+    // MARK: Following the window's shape
+
+    /// What one frame shows.
+    struct Look: Equatable {
+        /// The frame's size in pixels.
+        var frame: CGSize
+        /// The part with something in it. nil: all of it.
+        var crop: CGRect?
+        /// The content's own size in pixels.
+        var native: CGSize
+    }
+
+    /// `content` is in points of the frame. `scale` is pixels for each point, `zoom` how much macOS shrank or grew the content.
+    static func look(frame: CGSize, content: CGRect, scale: CGFloat, zoom: CGFloat) -> Look {
+        let all = CGRect(origin: .zero, size: frame), none = Look(frame: frame, crop: nil, native: frame)
+        var r = CGRect(x: content.minX * scale, y: content.minY * scale, width: content.width * scale, height: content.height * scale)
+        if !all.insetBy(dx: -4, dy: -4).contains(r) { r = content }  // in pixels already
+        guard all.insetBy(dx: -4, dy: -4).contains(r), r.width >= 16, r.height >= 16, frame.width > 0 else { return none }
+        r = r.intersection(all)
+        let native = zoom > 0 ? even(CGSize(width: r.width / zoom, height: r.height / zoom)) : frame
+        // A line or two of pixels is rounding.
+        if r.minX <= 2, r.minY <= 2, all.maxX - r.maxX <= 4, all.maxY - r.maxY <= 4 { return Look(frame: frame, crop: nil, native: native) }
+        // A hair inside, where the edge is mixed with black.
+        r = r.insetBy(dx: 1, dy: 1)
+        return Look(frame: frame, crop: CGRect(x: r.minX / frame.width, y: r.minY / frame.height, width: r.width / frame.width, height: r.height / frame.height), native: native)
+    }
+
+    private func seen(_ new: Look, window: Bool) {
+        guard stream != nil else { return }
+        let changed = shown?.frame != new.frame || shown?.crop != new.crop
+        shown = new
+        if window { native = new.native }
+        if changed { onChange?(new.frame, new.crop) }
+        fitLater()
+    }
+
+    /// Once the window has stopped changing size, records it at its own size. Not during a take: one file has one size.
+    private func fitLater() {
+        refit?.cancel()
+        guard let want = fileSize ?? native, stream != nil, want.width >= 2, want.height >= 2 else { return }
+        // The same shape and size, give or take rounding.
+        guard abs(want.width - asked.width) > 4 || abs(want.height - asked.height) > 4 || (fileSize != nil && want != asked) else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let stream = self.stream else { return }
+            let want = self.fileSize ?? want
+            self.asked = want
+            stream.updateConfiguration(Self.setup(want)) { error in
+                DispatchQueue.main.async { if error == nil, self.stream === stream, self.asked == want { self.size = want } }
+            }
+        }
+        refit = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (fileSize == nil ? 0.4 : 0), execute: work)
+    }
 
     // MARK: Recording
 
     /// Writes the screen beside the take, from now or from when one is picked.
     /// `time` is where the take is right now, nil while paused. It is called in the background.
     package func begin(_ url: URL, time: @escaping () -> CMTime?) {
-        if stream != nil { fileSize = size }
+        if stream != nil { fileSize = size; fitLater() }
+        timing = true
         queue.async { [self] in
             writer = ScreenWriter(url: url)
             let t = DispatchSource.makeTimerSource(queue: queue)
@@ -100,8 +182,11 @@ package final class ScreenCapture: NSObject {
                 // A still screen sends nothing. Once a second keeps the file healthy.
                 guard self.fresh || now.seconds - writer.last >= 1 else { return }
                 self.fresh = false
+                let first = writer.size == nil
                 writer.append(latest, at: now)
-                if let size = writer.size, writer.count == 1 { DispatchQueue.main.async { self.fileSize = size } }
+                if first, let size = writer.size {
+                    DispatchQueue.main.async { if self.timing { self.fileSize = size; self.fitLater() } }
+                }
             }
             t.resume()
             timer = t
@@ -111,6 +196,8 @@ package final class ScreenCapture: NSObject {
     /// Closes the file. `done` is called on the main thread, with what went wrong.
     package func finish(at end: Double, done: @escaping (String?) -> Void) {
         fileSize = nil
+        timing = false
+        fitLater()
         queue.async { [self] in
             timer?.cancel()
             timer = nil
@@ -145,6 +232,17 @@ extension ScreenCapture: SCStreamDelegate, SCStreamOutput {
               let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let image = CMSampleBufferGetImageBuffer(sb) else { return }
         latest = image
         fresh = true
+        func rect(_ key: SCStreamFrameInfo) -> CGRect? { (info[key] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }
+        func number(_ key: SCStreamFrameInfo) -> CGFloat? { (info[key] as? NSNumber).map { CGFloat(truncating: $0) } }
+        let window = style == .window
+        if window || style == .application, let part = window ? rect(.contentRect) : rect(.boundingRect) ?? rect(.contentRect) {
+            let new = Self.look(frame: CGSize(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image)),
+                                content: part, scale: number(.scaleFactor) ?? 1, zoom: number(.contentScale) ?? 1)
+            if new != look {
+                look = new
+                DispatchQueue.main.async { if self.stream === stream { self.seen(new, window: window) } }
+            }
+        }
         if let list = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: true), CFArrayGetCount(list) > 0 {
             let first = unsafeBitCast(CFArrayGetValueAtIndex(list, 0), to: CFMutableDictionary.self)
             CFDictionarySetValue(first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
@@ -198,7 +296,7 @@ package final class ScreenWriter {
         w.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
         let i = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: Int(dims.width), AVVideoHeightKey: Int(dims.height),
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 20_000_000, AVVideoMaxKeyFrameIntervalDurationKey: 1],
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Self.bits(dims), AVVideoMaxKeyFrameIntervalDurationKey: 1],
         ])
         i.expectsMediaDataInRealTime = true
         let a = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: i)
@@ -208,6 +306,9 @@ package final class ScreenWriter {
         w.startSession(atSourceTime: .zero)
         (writer, input, adaptor, size) = (w, i, a, dims)
     }
+
+    /// Enough for small text, at any size.
+    static func bits(_ size: CGSize) -> Int { min(max(Int(size.width * size.height * 30 * 0.15), 20_000_000), 60_000_000) }
 
     func finish(at end: Double, done: @escaping (String?) -> Void) {
         guard let writer, let input, writer.status == .writing else { return done(problem) }

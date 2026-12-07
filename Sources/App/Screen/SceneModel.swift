@@ -19,6 +19,16 @@ final class SceneModel: ObservableObject {
     @Published private(set) var mode = SceneLayout.Mode.camera
     /// The picked screen. nil: none.
     @Published private(set) var screenSize: CGSize?
+    /// The part of it with something in it, as fractions. nil: all of it.
+    private(set) var crop: CGRect?
+    /// With you over the screen: the screen covers the picture, edges cut off.
+    @Published var fill = UserDefaults.standard.bool(forKey: "screenFill") {
+        willSet { if newValue != fill { willChange?(false) } }
+        didSet {
+            UserDefaults.standard.set(fill, forKey: "screenFill")
+            changed()
+        }
+    }
     private var boxes: [SceneLayout.Mode: SceneLayout.Box] = [:]
     private(set) var file = SceneFile()
 
@@ -47,11 +57,13 @@ final class SceneModel: ObservableObject {
     var onPauseKey: (() -> Void)?
 
     init() {
-        screen.onChange = { [weak self] size in MainActor.assumeIsolated { self?.screenChanged(size) } }
+        screen.onChange = { [weak self] size, crop in MainActor.assumeIsolated { self?.screenChanged(size, crop) } }
         screen.onProblem = { [weak self] why in MainActor.assumeIsolated { self?.onProblem?(why) } }
     }
 
-    var scene: SceneLayout { SceneLayout(mode: mode, box: box) }
+    var scene: SceneLayout { SceneLayout(mode: mode, box: box, crop: crop, fill: mode == .background && fill ? true : nil) }
+    /// How big the screen is in its video.
+    var recorded: CGSize? { screenSize.map { scene.visible($0).size } }
     var box: SceneLayout.Box { boxes[mode] ?? SceneLayout.box(for: mode, frame) }
 
     func move(_ new: SceneLayout.Box) {
@@ -78,7 +90,8 @@ final class SceneModel: ObservableObject {
         screen.choose()
     }
 
-    private func screenChanged(_ size: CGSize?) {
+    private func screenChanged(_ size: CGSize?, _ new: CGRect?) {
+        crop = new
         screenSize = size
         if size == nil {
             mode = .camera
@@ -159,8 +172,13 @@ struct SceneBar: View {
                 layout("Just me", "1", .camera)
                 layout("Screen over me", "2", .overlay)
                 layout("Me over screen", "3", .background)
+                if scene.mode == .background { Toggle("Fill", isOn: $scene.fill).toggleStyle(.checkbox).howTo("Fill") }
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if let size = scene.recorded {
+                Text("Screen \(Int(size.width))x\(Int(size.height))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                    .fixedSize().howTo("Add screen", "The size your screen is recorded at.")
+            }
         }
         .focusable(false)
         .padding(.horizontal, 14)
