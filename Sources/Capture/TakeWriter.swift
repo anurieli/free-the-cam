@@ -70,6 +70,7 @@ package final class TakeWriter {
     private let codec: VideoCodecChoice
     private let fps: Double
     private let channels: Int
+    private let small: Bool
 
     private let lock = NSLock()
     private var _t0: CMTime?
@@ -90,11 +91,19 @@ package final class TakeWriter {
     /// Called once on the work queue if writing breaks.
     var onProblem: ((String) -> Void)?
 
-    init(files: TakeFiles, codec: VideoCodecChoice, fps: Double, channels: Int) {
+    init(files: TakeFiles, codec: VideoCodecChoice, fps: Double, channels: Int, small: Bool = false) {
+        self.small = small
         self.files = files
         self.codec = codec
         self.fps = fps > 1 ? fps : 30
         self.channels = max(1, channels)
+    }
+
+    /// A picture for reference fits in 720p.
+    package static func reference(_ w: Int, _ h: Int) -> (w: Int, h: Int) {
+        let k = min(1, 1280 / Double(max(w, h, 1)), 720 / Double(max(min(w, h), 1)))
+        func even(_ x: Int) -> Int { k < 1 ? Int((Double(x) * k / 2).rounded()) * 2 : x }
+        return (even(w), even(h))
     }
 
     // MARK: timeline
@@ -180,6 +189,7 @@ package final class TakeWriter {
         guard let fmt = CMSampleBufferGetFormatDescription(sb) else { throw RecorderError("Unreadable video frame") }
         let dim = CMVideoFormatDescriptionGetDimensions(fmt)
         size = (Int(dim.width), Int(dim.height))
+        if small { size = Self.reference(size.w, size.h) }
         guard !FileManager.default.fileExists(atPath: files.movie.path) else {
             throw RecorderError("\(files.movie.lastPathComponent) already exists")
         }
@@ -192,7 +202,7 @@ package final class TakeWriter {
             settings[AVVideoCodecKey] = AVVideoCodecType.hevc
             let scale = Double(size.w * size.h) * fps / (3840 * 2160 * 30)
             settings[AVVideoCompressionPropertiesKey] = [
-                AVVideoAverageBitRateKey: Int(max(16_000_000, 60_000_000 * scale)),
+                AVVideoAverageBitRateKey: small ? 2_500_000 : Int(max(16_000_000, 60_000_000 * scale)),
                 AVVideoExpectedSourceFrameRateKey: Int(fps.rounded()),
                 AVVideoMaxKeyFrameIntervalDurationKey: 1,
             ] as [String: Any]

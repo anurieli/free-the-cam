@@ -951,6 +951,12 @@ final class EditorModel: ObservableObject {
 
     // MARK: Another camera's picture
 
+    func flip() {
+        let check = hasScreen && !(timeline.blurs ?? []).isEmpty
+        change("Flip Picture") { $0.flip(blurs: !hasScreen) }
+        if check { problem = "The picture is flipped. Check that your blurs still hide what they should." }
+    }
+
     var cameraSound: Bool { timeline.pictures?.values.joined().contains { $0.sound } == true }
 
     func toggleCameraSound() {

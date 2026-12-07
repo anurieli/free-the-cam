@@ -28,6 +28,7 @@ struct PictureMenu: View {
     @ObservedObject var edit: EditorModel
 
     var body: some View {
+        Toggle("Flip Picture", isOn: Binding(get: { edit.timeline.flipped == true }, set: { _ in edit.flip() })).help(HelpCatalog.tip("Flip the picture"))
         Button("Replace Picture with Camera File...") { model.startLineUp(edit.take) }.help(HelpCatalog.tip("Replace the picture"))
         if edit.timeline.pictures != nil {
             Button(edit.cameraSound ? "Use Free the Cam's Sound" : "Use the Camera's Sound") { edit.toggleCameraSound() }

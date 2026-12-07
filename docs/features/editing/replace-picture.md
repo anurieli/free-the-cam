@@ -27,6 +27,7 @@ Record here for the script, the mic and the marks. Let a better camera film it t
 | 2026-12-07 | With pauses in a take, only the part before or after one pause was in sync. | Each part is found by its own sound. |
 
 Two clocks also drift apart, usually by less than a frame in ten minutes. That is not corrected.
+| 2026-12-07 | Some cameras send a mirrored picture, and it could not be turned around. | Flip Picture, for the take's camera picture. It's data, so Undo takes it back. Blurs move along. With a screen share they stay where they are, and a message says to check them. |
 
 ## Code
 

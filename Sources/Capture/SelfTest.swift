@@ -97,6 +97,7 @@ package enum SelfTest {
         l.engine.prepare { cam, mic in
             l.note("permission camera=\(cam) mic=\(mic)")
             guard cam, mic else { exit(2) }
+            l.engine.turnOn()
             after(5) {
                 do { try l.engine.start(codec: .hevc) } catch { l.note("FAIL \(error.localizedDescription)"); exit(3) }
                 after(8) { l.engine.setMuted(true); l.note("mute t=\(l.engine.currentTime)") }

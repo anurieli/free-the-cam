@@ -297,6 +297,12 @@ private struct Notices: View {
             if model.lowDisk {
                 notice("Less than 10 GB free. Recording stops at 2 GB.", .yellow) { EmptyView() }
             }
+            if model.codec == .proRes422HQ, !model.codecAsked, model.state == .idle {
+                notice("You record in ProRes, which makes huge files: 2 GB a minute or more. HEVC takes about a tenth, and looks the same for talking videos.", .yellow) {
+                    Button("Switch to HEVC") { model.codec = .hevc; model.codecAsked = true }.focusable(false).howTo("Video codec")
+                    Button("Keep ProRes") { model.codecAsked = true }.focusable(false).help("Doesn't ask again. You can change it in Settings.")
+                }
+            }
             if model.noPicture, let format = model.format {
                 notice("No picture is coming from the camera at \(format.label). Reconnect it here. If that doesn't help, turn the camera off, unplug it, plug it back in and turn it on. On an Osmo, then tap Webcam.", .red, text: .white) {
                     Button("Reconnect") { model.reconnectCamera() }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Turns the camera's picture off and on again.")
@@ -384,7 +390,7 @@ struct ControlBar: View {
         if model.isTaking {
             ControlButton("Stop", "Cmd .", "stop.fill", help: "Stop", tint: .red, filled: true) { model.stop() }
         } else {
-            ControlButton(model.state == .finishing || model.placing ? "Saving" : "Record", "R", "record.circle", help: "Record",
+            ControlButton(model.state == .finishing || model.placing ? "Saving" : model.warming ? "Starting" : "Record", "R", "record.circle", help: "Record",
                           tint: .red, filled: true) { model.record() }
             .disabled(!model.prepared || model.placing)
         }

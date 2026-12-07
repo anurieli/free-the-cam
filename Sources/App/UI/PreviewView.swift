@@ -79,7 +79,9 @@ final class PreviewNSView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         frameLayer.frame = shown
+        preview.transform = CATransform3DIdentity
         preview.frame = flipped(place.camera)
+        if model.isMirrored(model.cameraID) { preview.transform = CATransform3DMakeScale(-1, 1, 1) }
         clip.isHidden = place.screen == nil
         if let r = place.screen, let whole = model.scene.screenSize {
             clip.frame = flipped(r)
@@ -226,7 +228,20 @@ struct PreviewArea: View {
     }
 
     @ViewBuilder private var emptyMessage: some View {
-        if model.ownCard, model.prepared, model.cameraID == nil {
+        if model.prepared, model.cameraAllowed, !model.cameraOn, model.ownCard || !model.cameras.isEmpty {
+            Button { model.turnOn() } label: {
+                VStack(spacing: 10) {
+                    Image(systemName: "video.slash").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
+                    message("The camera and mic are off")
+                    Text("Click to turn them on. Or press R to record.").font(.system(size: 17)).foregroundStyle(.white.opacity(0.6))
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.black)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).focusable(false).howTo("Camera on and off")
+        } else if model.ownCard, model.prepared, model.cameraID == nil {
             VStack(spacing: 10) {
                 Image(systemName: "sdcard").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
                 message(model.isTaking ? "Your camera is recording to its card" : "Your camera records to its own card")

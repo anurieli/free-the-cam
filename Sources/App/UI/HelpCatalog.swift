@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.14", text: "The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture."),
             .init(name: "Version 1.13", text: "Let Claude on your Mac read your transcripts and suggest cuts. Set it up in Settings, under Agents."),
             .init(name: "Version 1.12", text: "Clean up reads your transcript and suggests what to cut. Find repeats spots what you said twice. Both are in Items."),
             .init(name: "Version 1.9", text: "While recording or paused, scroll back on the recording bar, zoom, or click Whole take to see everything. Click an older sentence and cut it."),
@@ -53,6 +54,8 @@ enum HelpCatalog {
                   text: "The video keeps recording, with silence. It stays muted until you press M again."),
             .init(name: "Camera, mic and format", text: "The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take."),
             .init(name: "Camera settings", text: "Click Picture, beside the mic menu, to pick the size, frames a second and type. Only what your camera offers is listed. Auto uses the best picture, and tries a smaller one if nothing arrives. A green dot means the picture is arriving. Reconnect camera starts it again."),
+            .init(name: "Camera on and off", text: "To save battery, the camera and mic are only on while you record, or after you turn them on. Click the black picture to see yourself before a take, or just press R: it starts as soon as the camera is ready. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key."),
+            .init(name: "Mirror", text: "In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back."),
             .init(name: "No picture", text: "Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends."),
             .init(name: "Levels", text: "The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none."),
             .init(name: "Frame", text: "Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor."),
@@ -205,7 +208,9 @@ enum HelpCatalog {
             .init(name: "Import a video", text: "Plug in the camera's card, click Import above your takes, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other."),
             .init(name: "Import from Footage", text: "If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one."),
             .init(name: "Camera records to its own card", text: "In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture."),
+            .init(name: "Reference picture", text: "What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound."),
             .init(name: "Attach the camera file", text: "Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When Free the Cam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture."),
+            .init(name: "Flip the picture", text: "Is your picture the wrong way around? Right-click the take and choose Flip Picture. In the editor, it's in the Picture menu. Screen shares aren't flipped, and Undo takes it back. A raw package keeps the picture as it was recorded."),
             .init(name: "Replace the picture", text: "Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, part by part if you paused. Your cuts stay, and Undo brings the old picture back."),
         ]),
         .init(title: "Export", group: "Saving", entries: [
@@ -217,7 +222,7 @@ enum HelpCatalog {
         .init(title: "Settings", group: "Saving", note: "Click the gear at the top, or press Cmd comma.", entries: [
             .init(name: "Where takes go", text: "The folder your recordings are saved in. Takes you already have stay where they are."),
             .init(name: "After each take", text: "Copy every take to a second drive, run your own command, or do nothing."),
-            .init(name: "Video codec", text: "How the video is saved. HEVC is right for nearly everyone. ProRes files are many times larger."),
+            .init(name: "Video codec", text: "How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more."),
             .init(name: "Undo steps", text: "How many changes you can take back in each take. They're kept after you quit."),
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),

@@ -196,8 +196,8 @@ package struct EditMedia {
                         try track.insertTimeRange(part, of: source, at: at + (part.start - moved - range.start))
                     }
                     if m.hasPicture {
-                        turns.append((total + shot.range.start - r.start, m.transform))
-                        if m.size != base.size || m.transform != base.transform { mixed = true }
+                        turns.append((total + shot.range.start - r.start, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
+                        if t.flipped == true || m.size != base.size || m.transform != base.transform { mixed = true }
                     }
                 }
                 let plan = from?.layouts(t) ?? SceneFile()

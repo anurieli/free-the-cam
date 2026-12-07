@@ -101,7 +101,15 @@ package protocol CaptureControlling: AnyObject {
     /// While recording, a small picture every 1.5 seconds and its time in the file, on a background queue.
     var pictureTap: ((CGImage, Double) -> Void)? { get set }
 
-    /// Asks for camera and mic access, restores saved device choices (UserDefaults), starts preview and meters.
+    /// The camera and mic are on. Only then does macOS show that they are.
+    var isOn: Bool { get }
+    /// Both are sending.
+    var isReady: Bool { get }
+    /// Does nothing before `prepare`.
+    func turnOn()
+    /// Does nothing during a take.
+    func turnOff()
+    /// Asks for camera and mic access, and restores saved device choices (UserDefaults). Turns nothing on.
     func prepare(completion: @escaping (_ cameraOK: Bool, _ micOK: Bool) -> Void)
     func selectVideo(_ id: String)
     /// The real picture is recorded on a camera's own card. A camera here is only for reference, or there is none.
@@ -120,7 +128,8 @@ package protocol CaptureControlling: AnyObject {
     var linkSpeed: Int? { get }
     func selectAudio(_ id: String)
     /// Throws with a readable message when there is no camera or mic. Creates the files and folder.
-    @discardableResult func start(codec: VideoCodecChoice) throws -> TakeFiles
+    /// `small`: the picture is only for reference.
+    @discardableResult func start(codec: VideoCodecChoice, small: Bool) throws -> TakeFiles
     func pause()
     func resume()
     func setMuted(_ muted: Bool)

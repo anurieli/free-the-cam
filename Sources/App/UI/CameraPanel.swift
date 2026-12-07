@@ -27,6 +27,10 @@ struct CameraPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.ownCard ? "Camera records to its own card" : model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
             if model.ownCard { reference } else { arriving }
+            if !model.ownCard, model.cameraID != nil {
+                Toggle("Mirror: flip new takes left to right", isOn: Binding(get: { model.isMirrored(model.cameraID) }, set: { model.setMirrored($0) }))
+                    .howTo("Mirror")
+            }
             if !model.ownCard || model.cameraID != nil { settings }
         }
         .focusable(false)
@@ -38,8 +42,11 @@ struct CameraPanel: View {
     @ViewBuilder private var reference: some View {
         Text("Free the Cam records your mic, marks and script. Add the camera's file later.")
             .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        row("Reference picture", [("", "None")] + model.cameras.map { ($0.id, $0.name) }, model.cameraID ?? "") { model.selectReference($0) }
-        if model.cameraID != nil { arriving }
+        row("Reference picture", [("", "Off")] + model.cameras.map { ($0.id, $0.name) }, model.cameraID ?? "") { model.selectReference($0) }
+        if model.cameraID != nil {
+            Text("It's saved small, so it takes little space.").font(.system(size: 13)).foregroundStyle(.secondary)
+            arriving
+        }
     }
 
     @ViewBuilder private var settings: some View {
@@ -70,10 +77,14 @@ struct CameraPanel: View {
 
     @ViewBuilder private var arriving: some View {
         let ok = clock.width > 0
-        HStack(spacing: 7) {
-            Circle().fill(ok ? Color.green : .red).frame(width: 9, height: 9)
-            Text(ok ? "Arriving: \(String(clock.width)) x \(String(clock.height)), \(Int(clock.fps.rounded())) frames a second" : "Nothing is arriving from the camera")
-                .font(.system(size: 13)).monospacedDigit()
+        if model.cameraOn {
+            HStack(spacing: 7) {
+                Circle().fill(ok ? Color.green : .red).frame(width: 9, height: 9)
+                Text(ok ? "Arriving: \(String(clock.width)) x \(String(clock.height)), \(Int(clock.fps.rounded())) frames a second" : "Nothing is arriving from the camera")
+                    .font(.system(size: 13)).monospacedDigit()
+            }
+        } else {
+            Button("Turn the camera on") { model.turnOn() }.howTo("Camera on and off")
         }
     }
 

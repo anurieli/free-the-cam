@@ -7,6 +7,9 @@ Record, pause, stop, mute, throw away.
 - One key for each thing, and it works without clicking anywhere first.
 - The picture is recorded at the camera's own size. Nothing is scaled.
 - Auto uses the biggest picture that works. It goes to a smaller one only when nothing arrives, and says so.
+- The camera and mic are on during a take, or after someone turns them on. Otherwise they are off. They go off after a take, in the editor, when the window is hidden, when the Mac sleeps, and after 2 minutes without a click or key. Follow Voice stops only the last of these.
+- Pressing Record with the camera off turns it on, and starts when picture and sound arrive.
+- Mirror flips a camera's picture for new takes. It only says so in the take's edit.
 - A pause leaves no gap: one take is one video.
 - Mute writes silence, so sound and picture stay together.
 - Restart and Cancel sit right above the record button, and only show while recording. What they throw away goes to the Trash and can be put back.
@@ -22,6 +25,8 @@ Record, pause, stop, mute, throw away.
 | 2026-12-07 | With an Osmo Pocket 3, Auto picked 4K at 60, which gave no picture. It sends that as H.264, and macOS dropped every frame. | 4K above 30 is left out for it, so Auto is 4K at 30. |
 | 2026-12-07 | A black picture gave no clue whether frames arrived. | A message, Copy Camera Details and `camera.log`. |
 | 2026-12-07 | Only the size could be picked, and a missing picture gave no way on. | Camera settings with size, speed and type, Reconnect, and Auto goes down a size when nothing arrives. Every combination can be picked by hand, also ones Auto avoids. |
+| 2026-12-07 | The camera and mic ran the whole time the app was open, also while editing, and used battery. | They are off unless you record or turn them on. |
+| 2026-12-07 | ProRes made a 17 minute take 35 GB, and nothing said the setting was why. | Someone on ProRes is asked once whether to switch to HEVC. The setting never changes by itself. |
 
 ## Code
 

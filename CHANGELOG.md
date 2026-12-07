@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.14 (2026-12-07)
+
+- The camera and mic are off when you're not recording. Click the picture to turn them on, or press R and recording starts when they're ready.
+- Flip Picture: right-click a take to turn its picture around, left to right. Mirror, in the Picture panel, does it for new takes.
+- With Camera records to its own card, the Mac's picture is saved small instead of at full size.
+- If you record in ProRes, you're asked once whether to switch to HEVC, which takes about a tenth of the space.
+
 ## 1.13 (2026-12-07)
 
 - Agents, in Settings: let Claude on your Mac read your transcripts and suggest cuts. They show up in Items, under Suggested, and nothing is cut until you say so.

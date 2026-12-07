@@ -151,6 +151,8 @@ package struct Timeline: Codable, Equatable {
     package var scenes: [String: [SceneFile.Change]]?
     /// Camera files that play in place of a recording's own picture, for each recording. The last one that covers a moment is used.
     package var pictures: [String: [Picture]]?
+    /// The camera's picture is flipped left to right. New in 1.14.
+    package var flipped: Bool?
     /// Parts of the picture that are hidden. See `hidden`.
     package var blurs: [Blur]?
 
@@ -172,6 +174,12 @@ package struct Timeline: Codable, Equatable {
         }
         cuts.sort { $0.start < $1.start }
         stars.sort()
+    }
+
+    /// With `blurs`, they go along, to stay on what they hide.
+    package mutating func flip(blurs move: Bool) {
+        flipped = flipped == true ? nil : true
+        if move { blurs = blurs?.map(\.flipped) }
     }
 
     // MARK: What was deleted

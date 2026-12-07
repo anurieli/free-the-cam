@@ -110,12 +110,17 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             guard let self else { return }
             let error = (n.userInfo?[AVCaptureSessionErrorKey] as? Error) ?? RecorderError("The camera stopped")
             CameraReport.note("Stopped: \(error)")
+            guard self.isOn else { return }
             if self.isTaking { self.end(problem: error.localizedDescription) }
             self.delegate?.engine(didFail: error)
-            self.sessionQueue.asyncAfter(deadline: .now() + 1) { if !self.session.isRunning { self.session.startRunning() } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                guard self.isOn else { return }
+                self.sessionQueue.async { if !self.session.isRunning { self.session.startRunning() } }
+            }
         }
         nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: .main) { [weak self] _ in
             CameraReport.note("Interrupted")
+            guard self?.isOn == true else { return }
             self?.delegate?.engine(didFail: RecorderError("macOS interrupted the camera. Another app may be using it."))
         }
         lastTick = Date()
@@ -123,6 +128,43 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         RunLoop.main.add(t, forMode: .common)
         timer = t
         devicesChanged()
+    }
+
+    // MARK: on and off
+
+    package private(set) var isOn = false
+    package var isReady: Bool {
+        let (ch, w, heard) = lock.withLock { (micChannels, arriving.w, lastAudioAt) }
+        return isOn && w > 0 && ch > 0 && Date().timeIntervalSince(heard) < 2
+    }
+
+    package func turnOn() {
+        guard !isOn, timer != nil else { return }
+        isOn = true
+        useCamera(Self.cameras().first { $0.uniqueID == selectedVideoID }, format: activeFormat?.id)
+        useMic(Self.mics().first { $0.uniqueID == selectedAudioID })
+        updateStandIn()
+        delegate?.engineDevicesChanged()
+    }
+
+    /// Takes the devices out of the session, so their lights go off.
+    package func turnOff() {
+        guard isOn, state == .idle else { return }
+        isOn = false
+        cameraAttempt += 1
+        let shown = activeFormat
+        updateStandIn()
+        activeFormat = shown
+        sessionQueue.async { [self] in
+            session.stopRunning()
+            session.beginConfiguration()
+            for input in [videoInput, audioInput].compactMap({ $0 }) { session.removeInput(input) }
+            videoInput = nil
+            audioInput = nil
+            session.commitConfiguration()
+            work.async { [self] in lock.withLock { arriving = (0, 0); micChannels = 0; frameCount = 0 } }
+        }
+        delegate?.engineDevicesChanged()
     }
 
     private var isTaking: Bool { state == .recording || state == .paused }
@@ -213,7 +255,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     /// The black picture is on when the real one is on a card, and there's no camera here to look at.
     private func updateStandIn() {
-        let on = ownCard && selectedVideoID == nil && timer != nil
+        let on = isOn && ownCard && selectedVideoID == nil && timer != nil
         guard on != (standIn != nil) else { return }
         standIn = on ? StandIn(on: work, time: { [weak self] in self?.now ?? .zero }, frame: { [weak self] in self?.video($0) }) : nil
         if on { activeFormat = StandIn.format }
@@ -291,6 +333,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     package func reconnect() {
         guard state == .idle, let id = selectedVideoID else { return }
+        guard isOn else { return turnOn() }
         CameraReport.note("Reconnecting")
         sessionQueue.async { [self] in
             session.stopRunning()
@@ -307,7 +350,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     /// In Auto, when nothing has arrived some seconds after a size was set.
     private func trySmaller(after attempt: Int) {
-        guard attempt == cameraAttempt, state == .idle, isAuto, lock.withLock({ camera.frames }) == 0,
+        guard attempt == cameraAttempt, isOn, state == .idle, isAuto, lock.withLock({ camera.frames }) == 0,
               let from = activeFormat, let to = smaller, let device = Self.cameras().first(where: { $0.uniqueID == selectedVideoID }) else { return }
         CameraReport.note("Nothing arrived at \(from.label), trying \(to.label)")
         useCamera(device, format: to.id)
@@ -335,6 +378,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         // Older versions saved only the size.
         let choice = all.first { $0.info.id == name } ?? all.first { $0.info.size == name } ?? all.first
         activeFormat = choice?.info
+        guard isOn else { return }
         sessionQueue.async { [self] in
             lock.withLock { arriving = (0, 0); camera = CameraReport() }
             // Holding the device lock until the session runs stops macOS swapping the format back to a preset.
@@ -382,6 +426,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     private func useMic(_ device: AVCaptureDevice?) {
         selectedAudioID = device?.uniqueID
+        guard isOn else { return }
         sessionQueue.async { [self] in
             lock.withLock { micChannels = 0 }
             let camera = videoInput?.device
@@ -408,7 +453,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     // MARK: transport
 
-    @discardableResult package func start(codec: VideoCodecChoice) throws -> TakeFiles {
+    @discardableResult package func start(codec wanted: VideoCodecChoice, small: Bool = false) throws -> TakeFiles {
         guard state == .idle else { throw RecorderError("Already recording") }
         guard standIn != nil || videoDevices.contains(where: { $0.id == selectedVideoID }) else { throw RecorderError("No camera connected") }
         guard selectedAudioID != nil else { throw RecorderError("No mic connected") }
@@ -417,9 +462,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         guard ch > 0, Date().timeIntervalSince(heard) < 2 else {
             throw RecorderError("The mic is not sending sound yet. Pick another mic or replug it.")
         }
-        let date = Date()
+        let date = Date(), codec = small ? .hevc : wanted
         let files = try Self.newFiles(root: root, date: date, folder: projectFolder)
-        let take = TakeWriter(files: files, codec: codec, fps: activeFormat?.fps ?? 30, channels: ch)
+        let take = TakeWriter(files: files, codec: codec, fps: activeFormat?.fps ?? 30, channels: ch, small: small)
         take.onProblem = { [weak self] msg in DispatchQueue.main.async { self?.end(problem: msg) } }
         if isMuted { take.setMuted(true, at: now) }
         startedAt = date

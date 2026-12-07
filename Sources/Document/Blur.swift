@@ -44,6 +44,14 @@ package struct Blur: Codable, Equatable, Identifiable {
         }
     }
 
+    /// Left to right.
+    package var flipped: Blur {
+        var b = self
+        b.points = points.map { Point(x: 1 - $0.x, y: $0.y) }
+        b.keys = keys.map { .init(at: $0.at, box: .init(x: 1 - $0.box.x - $0.box.width, y: $0.box.y, width: $0.box.width, height: $0.box.height)) }
+        return b
+    }
+
     package var id = UUID()
     package var start: Double, end: Double
     package var shape: Shape

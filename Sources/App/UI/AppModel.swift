@@ -62,11 +62,21 @@ final class AppModel: ObservableObject {
     @Published private(set) var noPicture = false
     private var lastFrame = Date()
     @Published var showCamera = false
+    /// The camera and mic are on: during a take, or because someone turned them on.
+    @Published private(set) var cameraOn = false
+    /// Record was pressed while they were off.
+    @Published private(set) var warming = false
+    private var warmUp: Task<Void, Never>?
+    private var lastUse = Date()
+    private var useMonitor: Any?
+    /// Whether to offer HEVC to someone on ProRes. Asked once.
+    @Published var codecAsked = UserDefaults.standard.bool(forKey: "codecAsked") { didSet { UserDefaults.standard.set(codecAsked, forKey: "codecAsked") } }
     /// The camera's USB connection, in megabits a second.
     var cameraSpeed: Int? { engine.linkSpeed }
     var smallerFormat: FormatInfo? { engine.smaller }
 
     func reconnectCamera() {
+        turnOn()
         lastFrame = Date()
         noPicture = false
         show("Reconnecting the camera")
@@ -314,7 +324,14 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
-        noteTimer = repeating(2) { [weak self] in self?.takeNotes() }
+        noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera() }
+        useMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
+            MainActor.assumeIsolated { self?.lastUse = Date() }
+            return event
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restCamera() }
+        }
         checkDisk()
         engine.prepare { [weak self] camera, mic in
             MainActor.assumeIsolated {
@@ -379,6 +396,77 @@ final class AppModel: ObservableObject {
         return timer
     }
 
+    // MARK: Camera on and off
+
+    static let idleLimit = 120.0
+
+    /// Whether the camera should go off, when there's no take.
+    nonisolated static func shouldRest(editing: Bool, hidden: Bool, following: Bool, idle: Double) -> Bool {
+        editing || hidden || !following && idle > idleLimit
+    }
+
+    func turnOn() {
+        lastUse = Date()
+        lastFrame = Date()
+        engine.turnOn()
+        refreshDevices()
+    }
+
+    /// Turns the camera and mic off, unless a take needs them.
+    func restCamera() {
+        guard engine.isOn, engine.state == .idle, active == nil, over == nil, !warming, !recordAfter else { return }
+        engine.turnOff()
+        meter.update(peak: -100, rms: -100)
+        refreshDevices()
+    }
+
+    private func checkCamera() {
+        guard engine.isOn else { return }
+        let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? false
+        if Self.shouldRest(editing: edit != nil, hidden: hidden, following: voice.isOn, idle: Date().timeIntervalSince(lastUse)) { restCamera() }
+    }
+
+    /// Returns when both send, or after some seconds. Starting then says what's wrong.
+    private func waitForCamera() async {
+        turnOn()
+        guard !engine.isReady else { return }
+        let until = Date().addingTimeInterval(8)
+        while Date() < until, !Task.isCancelled, !engine.isReady, engine.isOn { try? await Task.sleep(for: .milliseconds(50)) }
+        // The first pictures are dark.
+        if !Task.isCancelled, engine.isReady { try? await Task.sleep(for: .milliseconds(600)) }
+    }
+
+    private func stopWarming() {
+        warmUp?.cancel()
+        warmUp = nil
+        warming = false
+    }
+
+    func isMirrored(_ camera: String?) -> Bool { !ownCard && camera.map { UserDefaults.standard.bool(forKey: "mirror:" + $0) } ?? false }
+
+    func setMirrored(_ on: Bool) {
+        guard let cameraID else { return }
+        UserDefaults.standard.set(on, forKey: "mirror:" + cameraID)
+        objectWillChange.send()
+    }
+
+    /// For a take in the list.
+    func flip(_ take: TakeItem) {
+        if let edit, edit.take.id == take.id { return edit.flip() }
+        attempt {
+            var edit = try Edit.load(for: take.movie)
+            var new = edit.timeline ?? Timeline(marks: take.marks)
+            let screen = !SceneFile.screenURLs(for: take.movie).isEmpty
+            new.flip(blurs: !screen)
+            edit.step("Flip Picture")
+            edit.timeline = new
+            try edit.save(for: take.movie)
+            library.reload()
+            if screen, !(new.blurs ?? []).isEmpty { problem = "The picture is flipped. Check that your blurs still hide what they should." }
+            else { show(new.flipped == true ? "Picture flipped" : "Picture flipped back") }
+        }
+    }
+
     // MARK: Devices
 
     var isTaking: Bool { state == .recording || state == .paused }
@@ -386,6 +474,7 @@ final class AppModel: ObservableObject {
     var micName: String? { mics.first { $0.id == micID }?.name }
 
     private func refreshDevices() {
+        if cameraOn != engine.isOn { cameraOn = engine.isOn }
         if ownCard != engine.ownCard { ownCard = engine.ownCard }
         cameras = engine.videoDevices
         mics = engine.audioDevices
@@ -398,15 +487,15 @@ final class AppModel: ObservableObject {
 
     func selectCamera(_ id: String) {
         if id == Self.card { engine.setOwnCard(true, camera: nil) } else if ownCard { engine.setOwnCard(false, camera: id) } else { engine.selectVideo(id) }
-        refreshDevices()
+        turnOn()
     }
 
     /// In the camera menu: the camera records to its own card.
     static let card = "own-card"
     /// "" is none.
-    func selectReference(_ id: String) { engine.setOwnCard(true, camera: id); refreshDevices() }
-    func selectMic(_ id: String) { engine.selectAudio(id); refreshDevices() }
-    func selectFormat(_ id: String?) { engine.selectFormat(id); refreshDevices() }
+    func selectReference(_ id: String) { engine.setOwnCard(true, camera: id); turnOn() }
+    func selectMic(_ id: String) { engine.selectAudio(id); turnOn() }
+    func selectFormat(_ id: String?) { engine.selectFormat(id); turnOn() }
 
     /// nil means Auto.
     var formatChoice: String? { engine.isAuto ? nil : format?.id }
@@ -423,6 +512,23 @@ final class AppModel: ObservableObject {
             problem = "The disk is almost full. Free some space before recording."
             return
         }
+        if warming { return stopWarming() }
+        if over == nil, !engine.isReady {
+            closeEditor()
+            warming = true
+            warmUp = Task { [weak self] in
+                await self?.waitForCamera()
+                guard let self, !Task.isCancelled else { return }
+                self.stopWarming()
+                self.begin(over: false)
+            }
+            return
+        }
+        begin(over: over != nil)
+    }
+
+    private func begin(over into: Bool) {
+        guard engine.state == .idle, active == nil, into == (over != nil) else { return }
         if over != nil, !fitsOver() { over = nil; return }
         countdown?.cancel()
         countdown = nil
@@ -436,7 +542,7 @@ final class AppModel: ObservableObject {
     private func fitsOver() -> Bool {
         if let over {
             let w = clock.width > 0 ? clock.width : format?.width ?? 0, h = clock.height > 0 ? clock.height : format?.height ?? 0
-            guard over.take.width == 0 || (w == over.take.width && h == over.take.height) else {
+            guard over.take.width == 0 || (w == over.take.width && h == over.take.height) || isSmall(w, h) else {
                 problem = "That take is \(over.take.width)x\(over.take.height) and the camera is set to \(w)x\(h). Pick the same size to record over it."
                 return false
             }
@@ -444,10 +550,19 @@ final class AppModel: ObservableObject {
         return true
     }
 
+    /// Whether the picture is only for reference, so it's saved small. Into an older take, it has to be the size of that one.
+    private func isSmall(_ w: Int, _ h: Int) -> Bool {
+        guard ownCard else { return false }
+        guard let over, over.take.width > 0 else { return true }
+        return TakeWriter.reference(w, h) == (w: over.take.width, h: over.take.height)
+    }
+
     private func start() {
         do {
+            let small = isSmall(clock.width > 0 ? clock.width : format?.width ?? 0, clock.height > 0 ? clock.height : format?.height ?? 0)
+            let codec = small ? .hevc : codec
             engine.projectFolder = over?.take.folder ?? library.folder
-            let files = try engine.start(codec: codec)
+            let files = try engine.start(codec: codec, small: small)
             library.live = files.baseName
             scene.begin()
             scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }) { [engine] in engine.fileTime }
@@ -568,6 +683,7 @@ final class AppModel: ObservableObject {
             problem = "Could not write the take file: \(error.localizedDescription)"
         }
         let waits = ownCard && !throwAway && result.durationSeconds > 0
+        if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks) }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
         let id = result.files.baseName
         let dropped = dropOver && over != nil
@@ -644,7 +760,16 @@ final class AppModel: ObservableObject {
         editAfter = false
         tellFinished()
         // The engine is still telling everyone it is done.
-        if again { DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.record() } } }
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if again { self?.record() } else { self?.restCamera() } } }
+    }
+
+    private func mirror(_ movie: URL, _ marks: [Mark]) {
+        attempt {
+            var edit = try Edit.load(for: movie)
+            edit.timeline = edit.timeline ?? Timeline(marks: marks)
+            edit.timeline?.flipped = true
+            try edit.save(for: movie)
+        }
     }
 
     /// To the Trash, with the parts recorded into it, and a way back.
@@ -747,6 +872,8 @@ final class AppModel: ObservableObject {
     }
 
     private func use(_ new: EditorModel) {
+        stopWarming()
+        restCamera()
         new.onSaved = { [weak self] in self?.library.reload() }
         edit = new
     }
@@ -791,6 +918,7 @@ final class AppModel: ObservableObject {
         guard over == nil, state == .idle, active == nil, let edit else { return }
         let take = new.take, place = new.kind == .more ? edit.editedLength : edit.here
         over = new
+        turnOn()
         guard fitsOver() else { over = nil; return }
         edit.pause()
         // The script goes to where that part was read, if it is still the same script.
@@ -811,7 +939,9 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             edit.pause()
             edit.go(to: place)
-            self.record()
+            await self.waitForCamera()
+            if Task.isCancelled { return }
+            self.begin(over: true)
             if self.active == nil { self.over = nil }  // it could not start
         }
     }
@@ -1586,7 +1716,7 @@ extension AppModel: CaptureEngineDelegate {
             if clock.fps != fps { clock.fps = fps }
             if clock.width != width { clock.width = width }
             if clock.height != height { clock.height = height }
-            if width > 0 || format == nil { lastFrame = Date() }
+            if width > 0 || format == nil || !engine.isOn { lastFrame = Date() }
             let none = Date().timeIntervalSince(lastFrame) > 4
             if none != noPicture { noPicture = none }
             guard let session = active?.session else { return }

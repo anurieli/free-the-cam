@@ -6,7 +6,8 @@ Use the script, the mic and the marks here, while the picture is recorded by a c
 
 - It is off until it is picked, at the bottom of the camera menu. Picking a camera turns it off.
 - Recording, Record over, Insert and all marks work as always. A one-line reminder says to press record on the camera first. Nothing makes a sound.
-- The picture here is for reference only, and says so. It is the Mac's own camera, another one, or none. With none, the take has a black picture.
+- The picture here is for reference only, and says so. It is the Mac's own camera, another one, or none. With Off, the take has a black picture.
+- The reference picture is saved small: HEVC that fits in 720p, whatever the codec setting. This is the only picture that is scaled. A part recorded into a bigger take is saved at the camera's size, to fit it.
 - Each take made this way says Waiting for camera file until its whole length has the camera's picture. A part recorded into a take counts too.
 - When a clip from the time of a waiting take turns up, imported, in Footage or on a card, a message offers to attach it. It opens [Replace the picture](../editing/replace-picture.md), which lines it up by sound and asks before anything changes.
 - That is the only message about clips. Importing from Footage is in the Import menu.
@@ -23,6 +24,7 @@ Use the script, the mic and the marks here, while the picture is recorded by a c
 | 2026-12-07 | Recording needed a camera plugged in, also when its card has the better picture. | This mode. |
 | 2026-12-07 | Nothing said which takes still needed the camera's file. | A label on the take, and an offer when the file turns up. |
 | 2026-12-07 | Two messages about the same clip, Attach and Import. Importing made a second take. | One message. An imported video can be attached, without another copy. |
+| 2026-12-07 | A picture only meant for reference took 35 GB. | It is saved small. |
 
 ## Code
 

@@ -23,6 +23,8 @@ The one list of what the app does today. Updated with every change. Last updated
 | Warn under 10 GB free, stop under 2 GB | Automatic | Built |
 | Pick size, frames a second and type, reconnect, see the USB speed | Camera settings | Choosing tested, panel and reconnecting built |
 | Go down a size when nothing arrives | Automatic, in Auto | Which size is tested, the rest built |
+| Camera and mic off when not recording | Automatic, click the picture to turn on | When they go off is tested, with a real camera built |
+| Mirror a camera for new takes | Picture panel | Built |
 | Say when no picture arrives, and copy the camera details | Message, Help menu | Built |
 
 ## See what is happening
@@ -157,6 +159,8 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Send takes or a project to Footage, when asked | Send to Footage above the picture, or right-click | Sending each take used for real, the new button built |
 | Send every take to Footage by itself | Settings. Off by default | Built |
 | Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built |
+| Flip the picture left to right | Right-click a take, Flip Picture | Tested with generated video |
+| Save a small reference picture when the camera films on its own card | Automatic | Tested with generated video |
 | Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video, and the sound of one real take with nine pauses |
 | Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
 | Save the finished video in any folder | Right-click, Save to Media | Opening it tested, the rest built |
@@ -182,6 +186,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.14**: The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture.
 - **Version 1.13**: Let Claude on your Mac read your transcripts and suggest cuts. Set it up in Settings, under Agents.
 - **Version 1.12**: Clean up reads your transcript and suggests what to cut. Find repeats spots what you said twice. Both are in Items.
 - **Version 1.9**: While recording or paused, scroll back on the recording bar, zoom, or click Whole take to see everything. Click an older sentence and cut it.
@@ -208,6 +213,8 @@ The last few versions. The full list is in the changelog on GitHub.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
 - **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
 - **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Only what your camera offers is listed. Auto uses the best picture, and tries a smaller one if nothing arrives. A green dot means the picture is arriving. Reconnect camera starts it again.
+- **Camera on and off**: To save battery, the camera and mic are only on while you record, or after you turn them on. Click the black picture to see yourself before a take, or just press R: it starts as soon as the camera is ready. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
+- **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **No picture**: Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
@@ -384,7 +391,9 @@ Filmed something with another camera? Bring it in. It's copied, and the original
 - **Import a video**: Plug in the camera's card, click Import above your takes, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other.
 - **Import from Footage**: If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one.
 - **Camera records to its own card**: In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture.
+- **Reference picture**: What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound.
 - **Attach the camera file**: Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When Free the Cam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture.
+- **Flip the picture**: Is your picture the wrong way around? Right-click the take and choose Flip Picture. In the editor, it's in the Picture menu. Screen shares aren't flipped, and Undo takes it back. A raw package keeps the picture as it was recorded.
 - **Replace the picture**: Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, part by part if you paused. Your cuts stay, and Undo brings the old picture back.
 
 #### Export
@@ -400,7 +409,7 @@ Click the gear at the top, or press Cmd comma.
 
 - **Where takes go**: The folder your recordings are saved in. Takes you already have stay where they are.
 - **After each take**: Copy every take to a second drive, run your own command, or do nothing.
-- **Video codec**: How the video is saved. HEVC is right for nearly everyone. ProRes files are many times larger.
+- **Video codec**: How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more.
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
 - **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.
 
