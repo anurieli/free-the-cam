@@ -69,8 +69,12 @@ package struct Timeline: Codable, Equatable {
         /// How long it is, and what it was called before it was copied here. nil before 1.8.
         package var length: Double?
         package var from: String?
+        /// The only part of the recording it is for, if the recording was paused and the camera wasn't. New in 1.10.
+        package var start: Double?, end: Double?
 
-        package init(file: String, offset: Double, sound: Bool = false, length: Double? = nil, from: String? = nil) {
+        package init(file: String, offset: Double, sound: Bool = false, length: Double? = nil, from: String? = nil, start: Double? = nil, end: Double? = nil) {
+            self.start = start
+            self.end = end
             self.length = length
             self.from = from
             self.file = file

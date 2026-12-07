@@ -23,7 +23,7 @@ package struct Edit: Codable, Equatable {
             let pictures = timeline?.pictures?[w.file] ?? []
             if pictures.contains(where: { $0.length == nil }) { return false }
             var left = w.length, at = 0.0
-            for (start, end) in pictures.map({ (-$0.offset, ($0.length ?? 0) - $0.offset) }).sorted(by: { $0.0 < $1.0 }) {
+            for (start, end) in pictures.map({ (max(-$0.offset, $0.start ?? 0), min(($0.length ?? 0) - $0.offset, $0.end ?? .infinity)) }).sorted(by: { $0.0 < $1.0 }) {
                 let from = max(at, start), to = min(end, w.length)
                 if to > from { left -= to - from; at = to }
             }

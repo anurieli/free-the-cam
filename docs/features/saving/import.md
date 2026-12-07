@@ -11,7 +11,7 @@ Bring in videos filmed somewhere else, and edit them like any take.
 - Half a copy is never shown. It becomes a take once it is whole and its size and length have been checked.
 - The take gets the file's name and the time it was filmed. With one video, it opens in the editor.
 - Import from Footage lists what Footage has, newest first. Footage's files and index are only read. If a drive isn't plugged in, it says which.
-- When Footage has brought in new clips, a message offers to import them. It comes once.
+- Nothing asks you to import. A clip from a take that's waiting for one is offered for that take instead.
 
 ## Decisions
 

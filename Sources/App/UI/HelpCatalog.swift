@@ -192,7 +192,7 @@ enum HelpCatalog {
             .init(name: "Import from Footage", text: "If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one."),
             .init(name: "Camera records to its own card", text: "In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture."),
             .init(name: "Attach the camera file", text: "Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When Free the Cam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture."),
-            .init(name: "Replace the picture", text: "Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, your cuts stay, and Undo brings the old picture back."),
+            .init(name: "Replace the picture", text: "Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, part by part if you paused. Your cuts stay, and Undo brings the old picture back."),
         ]),
         .init(title: "Export", group: "Saving", entries: [
             .init(name: "Export", text: "Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording."),

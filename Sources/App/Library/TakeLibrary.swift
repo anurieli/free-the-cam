@@ -29,6 +29,8 @@ struct TakeItem: Identifiable, Equatable {
     /// Recordings in it that still need the file from a camera's card, and the camera files it has.
     var waiting: [Edit.More] = []
     var cameraFiles: Set<String> = []
+    /// A camera file that was lined up as if the take had no pauses, by 1.7 to 1.9.
+    var misfit: Timeline.Picture?
     /// Filmed somewhere else.
     var imported = false
 
@@ -185,6 +187,7 @@ final class TakeLibrary: ObservableObject {
             parts: Set((edit?.more ?? []).map(\.file) + timeline.files).subtracting([movie.lastPathComponent]),
             needs: edit?.files, partOf: edit?.partOf,
             waiting: edit?.missing(movie.lastPathComponent) ?? [], cameraFiles: Set((edit?.timeline?.pictures ?? [:]).values.joined().compactMap(\.from)),
+            misfit: (take?.segments.count ?? 0) > 1 ? edit?.timeline?.pictures?[movie.lastPathComponent]?.last { $0.start == nil && $0.end == nil } : nil,
             imported: take?.camera == "Imported")
     }
 

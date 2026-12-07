@@ -37,7 +37,60 @@ package enum LineUp {
 
     /// Seconds to add to a time in `a` to get the same moment in `b`. nil: they don't sound like the same thing.
     package static func offset(_ a: [Float], _ b: [Float]) -> Double? {
-        let step = 10, x = shape(a, step), y = shape(b, step)
+        guard let m = match(a, b), m.sure > 12, m.alike > 0.2, m.sure > m.next * 1.2 else { return nil }
+        return Double(fine(a, b, near: m.lag * step)) / rate
+    }
+
+    /// A stretch of `a` with no pause in it, and where it is in `b`.
+    package struct Piece: Equatable {
+        package let start: Double, end: Double
+        /// Seconds to add to a time in `a`. nil: it wasn't found.
+        package let offset: Double?
+        /// Found by its own sound alone, and in order.
+        package let sure: Bool
+
+        package init(start: Double, end: Double, offset: Double?, sure: Bool) {
+            self.start = start
+            self.end = end
+            self.offset = offset
+            self.sure = sure
+        }
+    }
+
+    /// `a` was paused at `pauses`, and `b` kept running. Each stretch is found by itself.
+    package static func pieces(_ a: [Float], _ b: [Float], pauses: [Double]) -> [Piece] {
+        let length = Double(a.count) / rate
+        let points = [0] + pauses.filter { $0 > 0.05 && $0 < length - 0.05 }.sorted() + [length]
+        let spans = zip(points, points.dropFirst()).map { (start: $0, end: $1, part: Array(a[min(a.count, Int($0 * rate))..<min(a.count, Int($1 * rate))])) }
+        var found: [Double?] = spans.map { s in offset(s.part, b).map { $0 - s.start } }
+        // A pause only ever moves what follows it later. One that breaks that needs a look.
+        var sure = found.map { $0 != nil }
+        for i in found.indices {
+            guard let one = found[i] else { continue }
+            let before = found[..<i].compactMap { $0 }.last, after = found[(i + 1)...].compactMap { $0 }.first
+            if let before, let after, before <= after + 0.05, one < before - 0.05 || one > after + 0.05 { sure[i] = false }
+        }
+        // Too short to be sure about: between its neighbors.
+        for i in found.indices where found[i] == nil {
+            let s = spans[i]
+            let before = found.indices.filter { $0 < i && sure[$0] }.last.flatMap { found[$0] }, after = found.indices.first { $0 > i && sure[$0] }.flatMap { found[$0] }
+            if let before, let after {
+                guard before <= after + 0.05 else { continue }
+                if after - before < 0.05 { found[i] = before; continue }
+            }
+            guard before != nil || after != nil else { continue }
+            let from = before.map { Int((($0 + s.start) * rate).rounded()) / step - 2 }, to = after.map { Int((($0 + s.start) * rate).rounded()) / step + 2 }
+            guard let m = match(s.part, b, from: from, to: to), m.alike > 0.4, m.sure > 6, m.sure > m.next * 1.2 else { continue }
+            found[i] = Double(fine(s.part, b, near: m.lag * step)) / rate - s.start
+        }
+        return spans.indices.map { Piece(start: spans[$0].start, end: spans[$0].end, offset: found[$0], sure: sure[$0]) }
+    }
+
+    private static let step = 10
+
+    /// The best lag, in steps, and how good the next best one is.
+    private static func match(_ a: [Float], _ b: [Float], from: Int? = nil, to: Int? = nil) -> (lag: Int, sure: Double, alike: Double, next: Double)? {
+        let x = shape(a, step), y = shape(b, step)
         let shorter = min(x.count, y.count)
         guard shorter >= 200 else { return nil }  // 2 seconds
         let n = vDSP_Length(Int(log2(Double(x.count + y.count)).rounded(.up))), size = 1 << Int(n)
@@ -52,15 +105,16 @@ package enum LineUp {
             let alike = Double(both[lag >= 0 ? lag : lag + size]) / power.squareRoot()
             return (alike * Double(overlap).squareRoot(), alike)
         }
-        var best = (lag: 0, sure: 0.0)
-        for lag in -(x.count - least)...(y.count - least) {
+        let low = max(-(x.count - least), from ?? .min), high = min(y.count - least, to ?? .max)
+        guard low <= high else { return nil }
+        var best = (lag: low, sure: 0.0)
+        for lag in low...high {
             let s = score(lag).sure
             if s > best.sure { best = (lag, s) }
         }
         var next = 0.0
-        for lag in -(x.count - least)...(y.count - least) where abs(lag - best.lag) > 50 { next = max(next, score(lag).sure) }
-        guard best.sure > 12, score(best.lag).alike > 0.2, best.sure > next * 1.2 else { return nil }
-        return Double(fine(a, b, near: best.lag * step)) / rate
+        for lag in low...high where abs(lag - best.lag) > 50 { next = max(next, score(lag).sure) }
+        return (best.lag, best.sure, score(best.lag).alike, next)
     }
 
     /// To a thousandth of a second, from the minute in the middle of what they share.

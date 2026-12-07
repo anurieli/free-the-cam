@@ -134,6 +134,23 @@ struct FootageSheet: View {
     }
 }
 
+/// A take from before each part between pauses was lined up by itself.
+struct MisfitNotice: View {
+    let model: AppModel
+    @ObservedObject var library: TakeLibrary
+
+    var body: some View {
+        if let take = library.takes.first(where: { $0.misfit != nil }) {
+            HStack(spacing: 10) {
+                Text("You paused during \(take.title), so its camera picture is out of sync.").lineLimit(2)
+                Button("Line Up Again") { model.lineUpAgain(take) }.focusable(false).howTo("Attach the camera file", "Finds each part between your pauses. You check it before anything changes.")
+            }
+            .font(.system(size: 14, weight: .semibold)).foregroundStyle(.black)
+            .padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: .infinity).background(.yellow)
+        }
+    }
+}
+
 struct LineUpSheet: View {
     @ObservedObject var model: AppModel
     @ObservedObject var line: LineUpModel
@@ -166,7 +183,7 @@ struct LineUpSheet: View {
                 }
             }
         }
-        .padding(18).frame(width: 700, height: 500)
+        .padding(18).frame(width: 740, height: 540)
         .interactiveDismissDisabled()
     }
 
@@ -194,6 +211,7 @@ struct LineUpSheet: View {
     private var found: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(line.summary)
+            if line.parts.count > 1 { list }
             HStack(spacing: 10) {
                 still("This take", line.mine)
                 still("Your camera", line.theirs)
@@ -206,10 +224,37 @@ struct LineUpSheet: View {
                 Text(line.nudge == 0 ? "As matched" : "\(line.nudge > 0 ? "+" : "\u{2212}")\(abs(line.nudge))").monospacedDigit().frame(width: 84)
                 Button("+1 frame") { line.move(1) }.help("One frame later.")
                 Button("+10") { line.move(10) }.help("Ten frames later.")
+                if line.parts.count > 1 { Toggle("All parts", isOn: $line.together).help("Move every part, not just the one you picked.") }
                 Spacer()
                 Toggle("Use the camera's sound", isOn: $line.sound).help("Off, you hear the mic Free the Cam recorded.")
             }
         }
+    }
+
+    private var list: some View {
+        ScrollView {
+            VStack(spacing: 2) {
+                ForEach(line.parts) { p in
+                    Button { line.pick(p.id) } label: {
+                        HStack {
+                            Text("Part \(p.id + 1)").frame(width: 60, alignment: .leading)
+                            Text("\(clockText(p.range.lowerBound)) to \(clockText(p.range.upperBound))").monospacedDigit().foregroundStyle(.secondary)
+                            Spacer()
+                            if p.nudge != 0 { Text("\(p.nudge > 0 ? "+" : "\u{2212}")\(abs(p.nudge))").monospacedDigit() }
+                            if p.offset == nil { Text("No match").foregroundStyle(.red) }
+                            else if p.sure { Text("Matched").foregroundStyle(.green) }
+                            else { Text("Check this one").foregroundStyle(.yellow) }
+                        }
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(p.id == line.picked ? Color.accentColor.opacity(0.3) : .clear, in: RoundedRectangle(cornerRadius: 5))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(p.offset == nil ? "The camera's video doesn't have this sound, so the old picture stays here." : "Compare the two pictures in this part.")
+                }
+            }
+        }
+        .frame(height: 104)
     }
 
     private func still(_ name: String, _ image: CGImage?) -> some View {

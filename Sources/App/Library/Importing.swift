@@ -125,7 +125,7 @@ extension AppModel {
 
     struct CameraOffer: Equatable {
         let take: TakeItem, clip: FootageClip
-        var key: String { take.id + "\n" + clip.id }
+        var key: String { AppModel.key(take, clip) }
         var text: String {
             let time = clip.filmed.map { " from " + $0.formatted(date: .omitted, time: .shortened) } ?? ""
             return "Attach the camera clip\(time) to \(take.title)?"
@@ -170,10 +170,36 @@ extension AppModel {
         }
     }
 
-    /// The clip that shares the most time with a waiting take.
+    nonisolated static func stem(_ name: String) -> String { (name as NSString).deletingPathExtension }
+
+    /// The same clip can be on a card, in Footage and imported.
+    nonisolated static func key(_ take: TakeItem, _ clip: FootageClip) -> String { take.id + "\n" + stem(clip.name) }
+
+    /// The waiting take that an imported video was filmed with.
+    func waiting(for take: TakeItem) -> TakeItem? {
+        guard take.imported, take.partOf == nil else { return nil }
+        let all = library.takes.filter { !$0.waiting.isEmpty && $0.partOf == nil && $0.id != take.id }
+        let clips = Self.importedClips([take])
+        return all.first { !LineUpModel.overlap(clips, $0.date, $0.length).isEmpty }
+    }
+
+    /// An imported video, or any other, as the picture of a take.
+    func attach(_ movie: URL, to take: TakeItem) {
+        let name = library.takes.first { $0.movie == movie && $0.imported }?.title
+        startLineUp(take)
+        lineUp?.use(movie, called: name)
+    }
+
+    /// With the file it already has.
+    func lineUpAgain(_ take: TakeItem) {
+        guard let p = take.misfit else { return }
+        startLineUp(take)
+        lineUp?.use(take.folder.appendingPathComponent(p.file), called: p.from)
+    }
+
+    /// The clip that shares the most time with a waiting take. One that's already here comes first, so it isn't copied again.
     nonisolated static func offer(_ takes: [TakeItem], _ clips: [FootageClip], _ skipped: Set<String>) -> CameraOffer? {
-        func stem(_ name: String) -> String { (name as NSString).deletingPathExtension }
-        for take in takes where !take.waiting.isEmpty && take.partOf == nil {
+        for take in takes where !take.waiting.isEmpty && take.partOf == nil && take.misfit == nil {
             let had = Set(take.cameraFiles.map(stem))
             for w in take.waiting {
                 // A part recorded later has its own time.
@@ -183,9 +209,13 @@ extension AppModel {
                     return min(from + c.length, w.length) - max(from, 0)
                 }
                 let fits = LineUpModel.overlap(clips, start, w.length).filter {
-                    $0.file != nil && !had.contains(stem($0.name)) && !had.contains(stem($0.file!.lastPathComponent)) && !skipped.contains(take.id + "\n" + $0.id)
+                    $0.file != nil && !had.contains(stem($0.name)) && !had.contains(stem($0.file!.lastPathComponent)) && !skipped.contains(key(take, $0))
                 }
-                if let best = fits.max(by: { shared($0) < shared($1) }) { return .init(take: take, clip: best) }
+                func here(_ c: FootageClip) -> Bool { c.file?.deletingLastPathComponent() == take.folder }
+                if let most = fits.max(by: { shared($0) < shared($1) }) {
+                    let best = fits.first { here($0) && stem($0.name) == stem(most.name) } ?? most
+                    return .init(take: take, clip: best)
+                }
             }
         }
         return nil
@@ -225,13 +255,27 @@ final class LineUpModel: ObservableObject, Identifiable {
     @Published private(set) var step = Step.pick
     @Published private(set) var likely: [FootageClip] = []
     @Published private(set) var file: URL?
-    /// For each recording it goes with: seconds to add to get the same moment in the camera's file.
-    private var offsets: [String: Double] = [:]
-    /// The recording that's shown, where they overlap in it, and the camera's frame rate.
-    private var shown: URL?
-    @Published private(set) var range = 0.0...1.0
+    /// A stretch of a recording with no pause in it. The camera may have kept running between them.
+    struct Part: Identifiable, Equatable {
+        let id: Int, host: URL
+        /// In the recording's time. nil: from its start, or to its end.
+        let start: Double?, end: Double?
+        /// Where the two overlap, in the recording's time.
+        let range: ClosedRange<Double>
+        /// Seconds to add to get the same moment in the camera's file. nil: no match.
+        let offset: Double?
+        let sure: Bool
+        /// Later in the camera's file, in frames.
+        var nudge = 0
+    }
+    @Published private(set) var parts: [Part] = []
+    @Published private(set) var picked = 0
+    /// Nudge every part, not just the one that's picked.
+    @Published var together = false
     private var fps = 30.0
-    @Published private(set) var nudge = 0
+    var part: Part? { parts.indices.contains(picked) ? parts[picked] : nil }
+    var range: ClosedRange<Double> { part?.range ?? 0...1 }
+    var nudge: Int { part?.nudge ?? 0 }
     @Published var time = 0.0 { didSet { look() } }
     @Published var sound = false
     @Published private(set) var mine: CGImage?
@@ -284,53 +328,69 @@ final class LineUpModel: ObservableObject, Identifiable {
         guard let media = edit.media else { throw TakeLibrary.Problem("This take couldn't be opened.") }
         // Everything recorded for this take, not just the first recording.
         let hosts = media.files(in: .init(start: 0, end: media.length)).compactMap(\.media) + Set(edit.timeline.parts).sorted().compactMap { media.fills[$0] }
-        let found = try await Task.detached { () -> ([String: Double], Double, Double) in
+        let found = try await Task.detached { () -> ([Part], Double) in
             let asset = AVURLAsset(url: url)
             guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw TakeLibrary.Problem("That isn't a video this Mac can open.") }
             let theirs = try await LineUp.loudness(of: url)
             guard !theirs.isEmpty else { throw TakeLibrary.Problem("That video has no sound, so there is nothing to line it up by.") }
-            var out: [String: Double] = [:]
-            for host in hosts where host.hasVoice && out[host.movie.lastPathComponent] == nil {
+            let length = try await video.load(.timeRange).end.seconds
+            var out: [Part] = [], seen: Set<URL> = []
+            for host in hosts where host.hasVoice && seen.insert(host.movie).inserted {
                 try Task.checkCancellation()
-                if let offset = LineUp.offset(try await LineUp.loudness(of: EditMedia.wav(of: host.movie) ?? host.movie), theirs) { out[host.movie.lastPathComponent] = offset }
+                let pauses = (Take.load(for: host.movie)?.segments ?? []).dropFirst().map(\.start)
+                let pieces = LineUp.pieces(try await LineUp.loudness(of: EditMedia.wav(of: host.movie) ?? host.movie), theirs, pauses: pauses)
+                let made = pieces.enumerated().map { i, p in
+                    let first = i == 0, last = i == pieces.count - 1
+                    let start = max(p.start, -(p.offset ?? 0)), end = min(last ? host.ownLength : p.end, length - (p.offset ?? 0))
+                    return Part(id: out.count + i, host: host.movie, start: first ? nil : p.start, end: last ? nil : p.end, range: start...max(end - 0.1, start + 0.1),
+                                offset: end > start ? p.offset : nil, sure: p.sure)
+                }
+                if made.contains(where: { $0.offset != nil }) { out += made }
             }
-            return (out, try await video.load(.timeRange).end.seconds, Double(try await video.load(.nominalFrameRate)))
+            return (out, Double(try await video.load(.nominalFrameRate)))
         }.cancellableValue
         try Task.checkCancellation()
-        guard let first = hosts.first(where: { found.0[$0.movie.lastPathComponent] != nil }), let offset = found.0[first.movie.lastPathComponent] else {
+        guard let first = found.0.firstIndex(where: { $0.offset != nil }) else {
             throw TakeLibrary.Problem("No match. The sound in that video isn't the sound in this take, or there's too little of it. Pick another file.")
         }
-        offsets = found.0
-        fps = max(found.2, 1)
-        shown = first.movie
-        nudge = 0
+        parts = found.0
+        fps = max(found.1, 1)
         sound = false
-        let start = max(0, -offset), end = min(first.ownLength, found.1 - offset)
-        range = start...max(end - 0.1, start + 0.1)
+        together = false
         step = .found
-        time = (start + end) / 2
+        pick(first)
     }
 
-    private var shift: Double { Double(nudge) / fps }
+    func pick(_ i: Int) {
+        guard parts.indices.contains(i), parts[i].offset != nil else { return }
+        picked = i
+        time = (range.lowerBound + range.upperBound) / 2
+    }
+
+    private func place(_ p: Part) -> Double? { p.offset.map { $0 + Double(p.nudge) / fps } }
 
     /// For people.
     var summary: String {
-        guard let shown, let offset = offsets[shown.lastPathComponent].map({ $0 + shift }) else { return "" }
+        guard let part, let offset = place(part) else { return "" }
+        if parts.count > 1 {
+            let found = parts.filter { $0.offset != nil }.count
+            return "Found \(found) of \(parts.count) parts by sound. Where you paused, your camera's video is skipped. " + (found < parts.count ? "A part with no match keeps the old picture." : "Click a part to check it.")
+        }
         let seconds = String(format: "%.2f seconds", abs(offset))
-        let covers = "It covers \(clockText(range.lowerBound)) to \(clockText(range.upperBound))" + (offsets.count > 1 ? ", and \(offsets.count - 1) more recorded \(offsets.count == 2 ? "part" : "parts")" : "") + "."
+        let covers = "It covers \(clockText(range.lowerBound)) to \(clockText(range.upperBound))."
         return "Matched by sound. Your camera started \(seconds) \(offset >= 0 ? "before" : "after") Free the Cam. \(covers)"
     }
 
     /// Later in the camera's file, in frames.
     func move(_ frames: Int) {
-        nudge += frames
+        for i in parts.indices where i == picked || together { parts[i].nudge += frames }
         look()
     }
 
     private func look() {
-        guard step == .found, let shown, let file, let offset = offsets[shown.lastPathComponent] else { return }
+        guard step == .found, let part, let file, let offset = place(part) else { return }
         looking?.cancel()
-        let t = time, other = t + offset + shift
+        let t = time, other = t + offset, shown = part.host
         looking = Task {
             async let a = Self.frame(shown, t)
             async let b = Self.frame(file, other)
@@ -353,10 +413,21 @@ final class LineUpModel: ObservableObject, Identifiable {
     func confirm(_ done: @escaping () -> Void) {
         guard step == .found, let file else { return }
         step = .copying
-        let take = edit.take, name = called, all = offsets.mapValues { $0 + shift }
+        let take = edit.take, name = called, all = parts.compactMap { p in place(p).map { EditorModel.Place(host: p.host.lastPathComponent, offset: $0, start: p.start, end: p.end) } }
         work = Task {
             do {
-                let movie = try await Task.detached { try await Importer.bring(file, into: take.folder, partOf: take.name) }.cancellableValue
+                let movie = try await Task.detached {
+                    let there = await TakeLibrary.item(file)
+                    guard file.deletingLastPathComponent().standardizedFileURL == take.folder.standardizedFileURL, there.imported else {
+                        return try await Importer.bring(file, into: take.folder, partOf: take.name)
+                    }
+                    // Already imported into this project: it becomes a part of the take, and nothing is copied.
+                    try Task.checkCancellation()
+                    var own = try Edit.load(for: file)
+                    own.partOf = take.name
+                    try own.save(for: file)
+                    return file
+                }.cancellableValue
                 try Task.checkCancellation()
                 try await edit.replacePicture(with: movie, at: all, sound: sound, from: name)
                 done()

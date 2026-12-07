@@ -7,7 +7,10 @@ Record here for the script, the mic and the marks. Let a better camera film it t
 - It is in the take's menu, the Timeline menu, and the right-click menu of Picture.
 - Camera files from the time of the take are suggested, from Footage or a plugged-in card. Any other file can be picked.
 - It is lined up by sound, so the camera's own sound has to be on. If nothing matches, it says so and changes nothing.
-- Before anything changes, you see both pictures side by side at the same moment, and can move the camera's a frame at a time.
+- A take that was paused is lined up one part at a time, because the camera may have kept running. Every part has its own place in the camera's file, and what was filmed during a pause isn't used.
+- Each part says Matched, Check this one, or No match. A part with no match keeps the old picture.
+- A paused take that an older version lined up as one part says it is out of sync, and Line Up Again fixes it with the file it has.
+- Before anything changes, you see both pictures side by side at the same moment, and can move the camera's a frame at a time, for one part or all.
 - The camera's picture shows wherever it has one: the first recording, what was added, and what was recorded over. Anywhere else, the old picture shows.
 - One file can go with several takes, and one take can have several files.
 - The mic recorded here stays the sound, unless the camera's is chosen.
@@ -21,9 +24,10 @@ Record here for the script, the mic and the marks. Let a better camera film it t
 |---|---|---|
 | 2026-12-07 | Over USB, a camera sends less than it can record on its card. | The card's file can take the place of the picture. |
 | 2026-12-07 | Clocks in cameras are off by seconds or minutes. | Time only suggests a file. Sound lines it up. |
+| 2026-12-07 | With pauses in a take, only the part before or after one pause was in sync. | Each part is found by its own sound. |
 
 Two clocks also drift apart, usually by less than a frame in ten minutes. That is not corrected.
 
 ## Code
 
-`LineUp` finds the match. `LineUpModel` runs the sheet. `Timeline.pictures` saves it and `EditMedia.shots` plays it.
+`LineUp` finds the match. `LineUpModel` runs the sheet. `LineUp.pieces` does it for each part between pauses. `Timeline.pictures` saves it and `EditMedia.shots` plays it.

@@ -257,16 +257,11 @@ private struct Notices: View {
             if let importing = model.importing {
                 notice(ImportNotice.text(importing), importing.problems.isEmpty ? .gray : .red, text: .white) { ImportNotice(model: model, importing: importing) }
             }
-            if !model.newClips.isEmpty, model.state == .idle {
-                notice("\(model.newClips.count) new \(model.newClips.count == 1 ? "clip" : "clips") in Footage.", .gray, text: .white) {
-                    Button("Import...") { model.showFootage = true }.focusable(false).howTo("Import from Footage")
-                    Button("Not now") { model.sawFootage() }.focusable(false).help("Hides this until Footage has more.")
-                }
-            }
+            if model.state == .idle, model.lineUp == nil { MisfitNotice(model: model, library: model.library) }
             if let offer = model.cameraOffer, model.state == .idle, model.lineUp == nil {
                 notice(offer.text, .gray, text: .white) {
-                    Button("Attach...") { model.attach(offer) }.focusable(false).howTo("Attach the camera file", "Lines it up by sound. You check it before anything changes.")
-                    Button("Not now") { model.notNow(offer) }.focusable(false).help("Hides this until you open Free the Cam again.")
+                    Button("Attach") { model.attach(offer) }.focusable(false).howTo("Attach the camera file", "Lines it up by sound. You check it before anything changes.")
+                    Button("Not this one") { model.notNow(offer) }.focusable(false).help("Stops asking about this clip until you open Free the Cam again.")
                 }
             }
             if model.ownCard, model.state == .idle, model.edit == nil || model.over != nil {

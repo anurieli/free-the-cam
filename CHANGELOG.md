@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.10 (2026-12-07)
+
+- Replace Picture with Camera File works with takes you paused while the camera kept running. Each part between pauses is found by its own sound, and you can check and move each one.
+- A take that was lined up wrong before says so, with a Line Up Again button. It uses the file that's already attached.
+- One message instead of two when a take is waiting for a camera file: Attach, or Not this one. Importing from Footage is in the Import menu.
+- A video you imported by mistake can be attached: click Attach on it, or drag it onto the take that's waiting. It isn't copied again. Videos from Finder can be dragged there too.
+
 ## 1.9 (2026-12-07)
 
 - While recording or paused, scroll back on the recording bar, zoom in and out, or see the whole take.

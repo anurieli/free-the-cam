@@ -174,10 +174,15 @@ struct TakesList: View {
                 Text(problem).font(.system(size: 12)).foregroundStyle(.yellow)
             }
             status(take)
-            if !take.waiting.isEmpty {
+            if take.misfit == nil, !take.waiting.isEmpty {
                 Button { model.startLineUp(take) } label: { Label("Waiting for camera file", systemImage: "sdcard") }
                     .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.yellow).focusable(false)
                     .howTo("Attach the camera file", "Its real picture is on your camera's card. Click to pick the file.")
+            }
+            if let host = model.waiting(for: take) {
+                Button { model.attach(take.movie, to: host) } label: { Label("Attach to \(host.title)", systemImage: "paperclip") }
+                    .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.yellow).focusable(false).lineLimit(2)
+                    .howTo("Attach the camera file", "Makes this the picture of the take you filmed it with. It isn't copied again.")
             }
             footage(take)
             Flow {
@@ -198,6 +203,41 @@ struct TakesList: View {
         .onTapGesture { click(take) }
         .howTo("Open a take", "Click to play and edit. Cmd-click to select several. Right-click for more.")
         .contextMenu { takeMenu(model.withPicked(take)) }
+        .onDrag {
+            let item = NSItemProvider()
+            item.registerDataRepresentation(forTypeIdentifier: Self.dragged, visibility: .ownProcess) { $0(Data(take.movie.path.utf8), nil); return nil }
+            return item
+        }
+        .modifier(CameraDrop(on: !take.waiting.isEmpty) { model.attach($0, to: take) })
+    }
+
+    static let dragged = "local.recorder.take"
+
+    /// A video, or an imported take, dropped on a take that's waiting for one.
+    private struct CameraDrop: ViewModifier {
+        let on: Bool
+        let use: (URL) -> Void
+        @State private var over = false
+
+        func body(content: Content) -> some View {
+            if on {
+                content
+                    .overlay { if over { RoundedRectangle(cornerRadius: 8).stroke(.yellow, lineWidth: 3).allowsHitTesting(false) } }
+                    .onDrop(of: [TakesList.dragged, "public.file-url"], isTargeted: $over) { items in
+                        guard let item = items.first else { return false }
+                        if item.hasItemConformingToTypeIdentifier(TakesList.dragged) {
+                            _ = item.loadDataRepresentation(forTypeIdentifier: TakesList.dragged) { data, _ in
+                                if let path = data.map({ String(decoding: $0, as: UTF8.self) }) { Task { @MainActor in use(URL(fileURLWithPath: path)) } }
+                            }
+                        } else {
+                            _ = item.loadObject(ofClass: URL.self) { url, _ in if let url { Task { @MainActor in use(url) } } }
+                        }
+                        return true
+                    }
+            } else {
+                content
+            }
+        }
     }
 
     /// For one take, or for all that are selected.

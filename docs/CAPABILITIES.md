@@ -153,7 +153,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Send takes or a project to Footage, when asked | Send to Footage above the picture, or right-click | Sending each take used for real, the new button built |
 | Send every take to Footage by itself | Settings. Off by default | Built |
 | Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built |
-| Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video |
+| Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video, and the sound of one real take with nine pauses |
 | Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
 | Save the finished video in any folder | Right-click, Save to Media | Opening it tested, the rest built |
 | Ask before an export leaves out most of a take | Any export | Finding it tested, dialog built |
@@ -364,7 +364,7 @@ Filmed something with another camera? Bring it in. It's copied, and the original
 - **Import from Footage**: If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one.
 - **Camera records to its own card**: In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture.
 - **Attach the camera file**: Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When Free the Cam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture.
-- **Replace the picture**: Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, your cuts stay, and Undo brings the old picture back.
+- **Replace the picture**: Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, part by part if you paused. Your cuts stay, and Undo brings the old picture back.
 
 #### Export
 

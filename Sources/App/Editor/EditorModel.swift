@@ -950,15 +950,17 @@ final class EditorModel: ObservableObject {
         change(on ? "Camera Sound" : "Mic Sound") { t in t.pictures = t.pictures?.mapValues { $0.map { var p = $0; p.sound = on; return p } } }
     }
 
-    /// `offsets` is for each recording it goes with.
-    func replacePicture(with movie: URL, at offsets: [String: Double], sound: Bool, from: String? = nil) async throws {
+    /// Where it goes: in which recordings, and which stretches of them.
+    struct Place { let host: String, offset: Double, start: Double?, end: Double? }
+
+    func replacePicture(with movie: URL, at places: [Place], sound: Bool, from: String? = nil) async throws {
         let file = movie.lastPathComponent
         let added = try await Self.openFills([file], near: movie, clean: timeline.clean)
         guard !closed, let length = added[file]?.ownLength else { throw CocoaError(.fileReadUnknown) }
         media?.fills.merge(added) { $1 }
         change("Replace Picture") { t in
-            var all = t.pictures ?? [:]
-            for (host, offset) in offsets { all[host, default: []].append(.init(file: file, offset: offset, sound: sound, length: length, from: from)) }
+            var all = (t.pictures ?? [:]).mapValues { $0.filter { $0.file != file } }.filter { !$0.value.isEmpty }
+            for p in places { all[p.host, default: []].append(.init(file: file, offset: p.offset, sound: sound, length: length, from: from, start: p.start, end: p.end)) }
             t.pictures = all
         }
         Task { await loadPictures() }

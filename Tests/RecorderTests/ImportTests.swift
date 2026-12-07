@@ -324,6 +324,99 @@ final class ImportTests: XCTestCase {
         edit.close()
     }
 
+    /// The take was paused twice. The camera kept running.
+    @MainActor func testPauses() async throws {
+        _ = NSApplication.shared
+        let all = talk(26, seed: 31), folder = Package.url("Q", in: dir).appendingPathComponent("media")
+        func cut(_ a: Double, _ b: Double) -> [Float] { Array(all[Int(a * 48000)..<Int(b * 48000)]) }
+        // 0 to 5 is 1 to 6 in the camera's video, 5 to 8 is 9 to 12, and 8 to 14 is 19 to 25.
+        let host = try await movie("host.mov", 320, 180, green: 30, sound: cut(1, 6) + cut(9, 12) + cut(19, 25), seconds: 14)
+        let cam = try await movie("cam.mov", 640, 360, green: 200, sound: heard(all, seed: 5), seconds: 26)
+        let movie = try await Importer.bring(host, into: folder)
+        try TakeStore.update(movie) { $0.recording?.segments = [(0.0, 5.0), (5, 8), (8, 14)].map { .init(start: $0.0, end: $0.1, firstLine: nil, lastLine: nil) } }
+        XCTAssertEqual(Take.load(for: movie)?.segments.count, 3)
+        let edit = EditorModel(await TakeLibrary.item(movie)), line = LineUpModel(edit)
+        func settle() async throws { for _ in 0..<300 where line.step == .listening || line.step == .copying { try await Task.sleep(for: .milliseconds(100)) } }
+        line.use(cam)
+        try await settle()
+        XCTAssertEqual(line.step, .found)
+        XCTAssertEqual(line.parts.count, 3)
+        for (p, wanted) in zip(line.parts, [1.0, 4, 11]) { XCTAssertEqual(p.offset ?? -1, wanted, accuracy: 0.01, "\(p)") }
+        line.pick(2)
+        line.move(3)
+        XCTAssertEqual(line.parts.map(\.nudge), [0, 0, 3])
+        line.together = true
+        line.move(-3)
+        XCTAssertEqual(line.parts.map(\.nudge), [-3, -3, 0])
+        line.move(3)
+        XCTAssertEqual(line.parts.map(\.nudge), [0, 0, 3])
+        if let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
+            try await Task.sleep(for: .seconds(1))
+            let host = NSHostingView(rootView: LineUpSheet(model: .shared, line: line).preferredColorScheme(.dark).background(Color.black).environment(\.colorScheme, .dark))
+            host.frame = NSRect(origin: .zero, size: host.fittingSize)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            try await Task.sleep(for: .seconds(1))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("sheet-pauses.png"))
+        }
+        // As 1.9 did it, with one place for all of it. Again, with the same file: nothing is copied.
+        let own = try await Importer.bring(cam, into: folder, partOf: movie.deletingPathExtension().lastPathComponent)
+        try await edit.replacePicture(with: own, at: [.init(host: movie.lastPathComponent, offset: 11, start: nil, end: nil)], sound: false, from: "cam")
+        let wrong = await TakeLibrary.item(movie)
+        XCTAssertEqual(wrong.misfit?.file, own.lastPathComponent)
+        line.use(own, called: "cam")
+        try await settle()
+        line.pick(2)
+        line.move(3)
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path).count
+        line.confirm {}
+        try await settle()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, files)
+        let right = await TakeLibrary.item(movie)
+        XCTAssertNil(right.misfit)
+        let t = edit.timeline, pictures = try XCTUnwrap(t.pictures?[movie.lastPathComponent]), media = try XCTUnwrap(edit.media)
+        XCTAssertEqual(pictures.map { $0.start ?? -1 }, [-1, 5, 8])
+        XCTAssertEqual(pictures.map { $0.end ?? -1 }, [5, 8, -1])
+        XCTAssertEqual(pictures[2].offset, 11.1, accuracy: 0.01)
+        let shots = media.shots(t, of: media, in: .init(start: 0, end: 14))
+        XCTAssertEqual(shots.map { ($0.shift).rounded() }, [1, 4, 11])
+        XCTAssertEqual(shots.map(\.range.start), [0, 5, 8])
+        // Each second of the camera's video has its own color.
+        let camera = try await EditMedia.open(movie: cam, wav: nil), alone = try camera.build(Timeline(), pieces: camera.pieces(Timeline()), picture: true, voice: false)
+        let built = try media.build(t, pieces: media.pieces(t), picture: true, voice: true)
+        XCTAssertEqual(built.asset.duration.seconds, 14, accuracy: 0.1)
+        for (at, theirs) in [(0.5, 1.5), (4.5, 5.5), (5.5, 9.5), (7.5, 11.5)] {
+            let a = try await color(built, at: at), b = try await color(alone, at: theirs)
+            XCTAssertGreaterThan(a.green, 100)
+            XCTAssertEqual(a.red, b.red, accuracy: 4, "\(at)")
+        }
+        // Nothing more is needed from the camera. Without the middle part, it is.
+        var saved = Edit(timeline: t)
+        saved.waiting = [.init(file: movie.lastPathComponent, length: 14)]
+        XCTAssertEqual(saved.missing(movie.lastPathComponent), [])
+        saved.timeline?.pictures?[movie.lastPathComponent]?.remove(at: 1)
+        XCTAssertEqual(saved.missing(movie.lastPathComponent).count, 1)
+        XCTAssertEqual(edit.undo(), "Replace Picture")
+        XCTAssertEqual(edit.timeline.pictures?[movie.lastPathComponent]?.count, 1)
+        edit.close()
+    }
+
+    func testPiecesThatDoNotMatch() {
+        func level(_ v: [Float]) -> [Float] { stride(from: 0, to: v.count - 47, by: 48).map { i in (v[i..<i + 48].reduce(0) { $0 + $1 * $1 } / 48).squareRoot() } }
+        let all = talk(60, seed: 41), other = level(heard(all, seed: 2))
+        // The second part was recorded with the camera off.
+        let a = level(Array(all[..<480_000]) + talk(8, seed: 99) + Array(all[1_920_000..<2_400_000]))
+        let found = LineUp.pieces(a, other, pauses: [10, 18])
+        XCTAssertEqual(found[0].offset ?? -1, 0, accuracy: 0.01)
+        XCTAssertNil(found[1].offset)
+        XCTAssertEqual(found[2].offset ?? -1, 22, accuracy: 0.01)
+        XCTAssertEqual(LineUp.pieces([], other, pauses: [3]).compactMap(\.offset), [])
+        XCTAssertEqual(LineUp.pieces(a, [], pauses: [10]).compactMap(\.offset), [])
+    }
+
     func testClipTimes() {
         let start = Date(timeIntervalSince1970: 1_000_000)
         func clip(_ id: String, _ at: Double, _ length: Double, imported: Double = 0) -> FootageClip {
