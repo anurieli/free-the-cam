@@ -61,7 +61,7 @@ struct TranscriptPanel: View {
     }
 }
 
-private struct FillerList: View {
+struct FillerList: View {
     let edit: EditorModel
     let words: [Word]
     let close: () -> Void

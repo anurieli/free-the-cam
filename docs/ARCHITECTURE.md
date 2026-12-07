@@ -1,6 +1,6 @@
 # Architecture
 
-How Free the Cam is built, and why. The file format is in [FORMAT.md](FORMAT.md).
+How Free the Cam is built, and why. The file format is in [FORMAT.md](FORMAT.md). How each feature must behave, why, and where its code is: [features](features/README.md).
 
 ## The parts
 

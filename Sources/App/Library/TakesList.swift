@@ -6,6 +6,7 @@ struct TakesList: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
     @ObservedObject var clock: ClockModel
+    @Environment(\.fit) private var fit
     @State private var asking: Ask?
     @State private var text = ""
     /// The project to go to, after being asked about unused parts in this one.
@@ -25,12 +26,13 @@ struct TakesList: View {
                     Button("New Project...") { ask(.newProject, "") }
                     if let name = library.current { Button("Rename Project...") { ask(.renameProject(name), name) } }
                 } label: {
-                    Label(library.current ?? TakeLibrary.inbox, systemImage: "folder")
+                    if fit < 0.8 { Text(library.current ?? TakeLibrary.inbox) } else { Label(library.current ?? TakeLibrary.inbox, systemImage: "folder") }
                 }
                 .howTo("Projects", "Pick a project. New takes are saved in it.")
                 Button { ask(.newProject, "") } label: { Image(systemName: "plus") }.howTo("Projects", "New project")
             }
             .focusable(false)
+            .controlSize(fit < 0.8 ? .small : .regular)
             .disabled(model.state != .idle)
             .padding([.horizontal, .top], 12)
 
@@ -120,14 +122,16 @@ struct TakesList: View {
                 Color.black
                 if let picture = library.pictures[take.id] { Image(nsImage: picture).resizable().scaledToFit() }
             }
-            .frame(height: 112)
+            .frame(height: 112 * fit)
             .overlay(alignment: .bottomTrailing) {
                 Text(clockText(take.length)).font(.system(size: 12, weight: .bold)).monospacedDigit()
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 4)).padding(5)
             }
             .clipShape(RoundedRectangle(cornerRadius: 5))
-            Text(take.title).font(.system(size: 14, weight: .semibold)).lineLimit(2)
+            Text(take.title).font(.system(size: 14, weight: .semibold)).lineLimit(2).help(take.title)
+                .onTapGesture(count: 2) { ask(.rename(take), take.title) }
+                .onTapGesture { model.openEditor(take) }
             Text(facts(take)).font(.system(size: 12)).foregroundStyle(.secondary)
             Text((take.folder.path as NSString).abbreviatingWithTildeInPath)
                 .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head).help(take.movie.path)
@@ -135,9 +139,8 @@ struct TakesList: View {
                 Text(problem).font(.system(size: 12)).foregroundStyle(.yellow)
             }
             status(take)
-            HStack {
+            Flow {
                 Button("Reveal in Finder") { model.reveal(take) }.help("Shows the video file in Finder.")
-                Spacer()
                 Button { model.trash(take) } label: { Image(systemName: "trash") }.howTo("Trash a take", "Moves this take and its edits to the Trash.")
             }
             .controlSize(.small).focusable(false)

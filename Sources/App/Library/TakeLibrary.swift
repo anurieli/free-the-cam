@@ -11,7 +11,7 @@ struct TakeItem: Identifiable, Equatable {
     let wav: URL?
     /// nil is the Inbox.
     let project: String?
-    let title: String
+    var title: String
     let date: Date
     let length: Double
     let bytes: Int64
@@ -162,13 +162,15 @@ final class TakeLibrary: ObservableObject {
         let timeline = edit?.timeline ?? Timeline(marks: take?.marks ?? [])
         return TakeItem(
             name: name, movie: movie, wav: wav, project: project,
-            title: edit?.title ?? date.formatted(date: .abbreviated, time: .shortened),
+            title: edit?.title ?? Self.plainTitle(date),
             date: date, length: length.isFinite ? length : 0, bytes: bytes,
             width: take?.video.width ?? 0, height: take?.video.height ?? 0, marks: take?.marks ?? [],
             cuts: timeline.cuts.filter { $0.on && $0.gone != true }.count, stars: timeline.stars.count,
             parts: Set((edit?.more ?? []).map(\.file) + timeline.cuts.compactMap { $0.fill?.file }).subtracting([movie.lastPathComponent]),
             needs: edit?.files, partOf: edit?.partOf)
     }
+
+    nonisolated static func plainTitle(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }
 
     private func loadPictures() {
         for take in takes where asked.insert(take.id).inserted {

@@ -4,6 +4,7 @@ import SwiftUI
 struct HowToOverlay: View {
     @ObservedObject var model: AppModel
     @AppStorage("helpSection") private var picked = ""
+    @Environment(\.fit) private var fit
 
     private var shown: HelpSection { HelpCatalog.sections.first { $0.title == picked } ?? HelpCatalog.sections[0] }
 
@@ -12,7 +13,7 @@ struct HowToOverlay: View {
             Color.black.opacity(0.6).contentShape(Rectangle()).onTapGesture { model.showHelp = false }
             VStack(spacing: 0) {
                 HStack {
-                    Text("How to use Free the Cam").font(.system(size: 24, weight: .bold))
+                    Text("How to use Free the Cam").font(.system(size: 24 * fit, weight: .bold))
                     Spacer()
                     Toggle("Show when Free the Cam opens", isOn: $model.helpOnOpen).focusable(false).help("Turn this off once you know your way around.")
                     Button { model.showHelp = false } label: {
@@ -23,19 +24,18 @@ struct HowToOverlay: View {
                 .padding(20)
                 Divider()
                 HStack(alignment: .top, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(HelpCatalog.sections, id: \.title) { section in
-                            Button { picked = section.title; model.helpEntry = nil } label: {
-                                Text(section.title).font(.system(size: 15, weight: .medium))
-                                    .padding(.horizontal, 12).padding(.vertical, 8)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(section.title == shown.title ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 6))
-                                    .contentShape(Rectangle())
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(HelpCatalog.groups, id: \.self) { group in
+                                if group != HelpCatalog.groups.first {
+                                    Text(group.uppercased()).font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+                                        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 2)
+                                }
+                                ForEach(HelpCatalog.sections.filter { $0.group == group }, id: \.title) { button($0) }
                             }
-                            .buttonStyle(.plain).focusable(false)
                         }
                     }
-                    .padding(16)
+                    .padding(12)
                     .frame(width: 200)
                     Divider()
                     ScrollViewReader { proxy in
@@ -46,8 +46,19 @@ struct HowToOverlay: View {
             }
             .background(Color.panel, in: RoundedRectangle(cornerRadius: 14))
             .frame(maxWidth: 860, maxHeight: 760)
-            .padding(32)
+            .padding(32 * fit * fit)
         }
+    }
+
+    private func button(_ section: HelpSection) -> some View {
+        Button { picked = section.title; model.helpEntry = nil } label: {
+            Text(section.title).font(.system(size: 15 * max(fit, 0.85), weight: .medium))
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(section.title == shown.title ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusable(false)
     }
 }
 

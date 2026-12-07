@@ -63,3 +63,8 @@
 - Continue recording always carries on from the end. To change the middle, use Insert or Record over.
 - While you record into a take, you see the new part grow inside it.
 - Version 1.1.4.
+- Everything fits at any window size, down to 800 by 600.
+- Rename a take by clicking its name in the editor.
+- The panel at the right is called Items. Pick a type, such as cuts, blurs or stars, and change one or many at once.
+- The How to card is grouped into Recording, Editing and Saving. `docs/features` says how each feature must behave, and why.
+- Version 1.2.

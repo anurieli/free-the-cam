@@ -73,7 +73,7 @@ final class AppModel: ObservableObject {
     /// Waiting for an answer: here, or at the end?
     @Published var atEnd: Over?
     /// The take open in the editor.
-    @Published private(set) var edit: EditorModel?
+    @Published var edit: EditorModel?
     @Published private(set) var export: ExportJob?
     /// By take name, for takes recorded since the app opened.
     @Published private(set) var takeStatus: [String: FootageHandoff.Status] = [:]
@@ -701,7 +701,11 @@ final class AppModel: ObservableObject {
         if let open = edit?.take, takes.contains(where: { $0.id == open.id }) { closeEditor() }
     }
 
-    func rename(_ take: TakeItem, to title: String) throws { try library.rename(take, to: title) }
+    func rename(_ take: TakeItem, to title: String) throws {
+        try library.rename(take, to: title)
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let edit, edit.take.id == take.id { edit.renamed(name.isEmpty ? TakeLibrary.plainTitle(take.date) : name) }
+    }
 
     func renameProject(_ old: String, to name: String) throws {
         try release(library.takes.filter { $0.project == old })

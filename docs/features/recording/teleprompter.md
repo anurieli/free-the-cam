@@ -1,0 +1,20 @@
+# Reading a script and Follow Voice
+
+Read while you record. To write or change the words, see [Script](../editing/script.md).
+
+## Rules
+
+- The script is beside the picture, over it, or off: `T` goes through them.
+- Moving through the script never marks a cut. Only Back line does.
+- Follow Voice never starts, stops or changes a recording. It listens on the Mac only.
+- It only moves forward. The arrow keys always win.
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-06 | A switch called Voice did not say what it did. | It is called Follow Voice, and sits above the script. |
+
+## Code
+
+`PrompterModel`, `PrompterView`, `VoiceFollower` and `LineMatcher` in `Sources/App/Prompter`.

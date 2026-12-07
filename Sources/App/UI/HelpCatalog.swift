@@ -11,13 +11,15 @@ struct HelpSection {
     }
 
     let title: String
+    /// Which part of the app it is about.
+    let group: String
     var note: String?
     let entries: [Entry]
 }
 
 enum HelpCatalog {
     static let sections: [HelpSection] = [
-        .init(title: "Start here", note: "Recording and editing should be simple.", entries: [
+        .init(title: "Start here", group: "Start here", note: "Recording and editing should be simple.", entries: [
             .init(name: "1. Record", text: "Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop."),
             .init(name: "2. Go back and fix it", keys: ["E"],
                   text: "Messed up? Press E while recording or paused. Cut a part, record over it, add something you forgot, or clean up your voice. Press E again to keep recording."),
@@ -25,7 +27,7 @@ enum HelpCatalog {
             .init(name: "4. Not sure what something does?", keys: ["?"], text: "Rest the mouse on it to find out. Then press ? to read more about it here."),
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
-        .init(title: "Basic controls", entries: [
+        .init(title: "Basic controls", group: "Recording", entries: [
             .init(name: "Record", keys: ["R"], text: "Starts a new take. You don't have to wait for the last one to be copied or sent."),
             .init(name: "Pause, Resume", keys: ["Space"],
                   text: "Nothing is recorded while paused. Resume continues the same video with no gap."),
@@ -38,7 +40,7 @@ enum HelpCatalog {
             .init(name: "Levels", text: "The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none."),
             .init(name: "Frame", text: "Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor."),
         ]),
-        .init(title: "Screen sharing", note: "Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.", entries: [
+        .init(title: "Screen sharing", group: "Recording", note: "Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.", entries: [
             .init(name: "Add screen", text: "Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show Free the Cam too. The box takes the window's shape. The size it's recorded at is at the right."),
             .init(name: "Screen over me", keys: ["2"], text: "You fill the picture, and your screen floats over you in a rounded rectangle."),
             .init(name: "Me over screen", keys: ["3"], text: "Your screen fills the picture, and you move down to the bottom."),
@@ -51,7 +53,27 @@ enum HelpCatalog {
             .init(name: "Change it later", text: "Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows, or right-click for the layout."),
             .init(name: "What gets saved", text: "Two separate videos, you and your screen. Export puts them together."),
         ]),
-        .init(title: "Marking mistakes",
+        .init(title: "Reading a script", group: "Recording", note: "Show your script while you record. To write or change one, see Script.", entries: [
+            .init(name: "Open Script", keys: ["Cmd O"],
+                  text: "Opens a text or Markdown file. Recent ones are in the Script menu."),
+            .init(name: "Script: side, top, off", keys: ["T"],
+                  text: "Shows the script beside the picture, over the top of it, or not at all."),
+            .init(name: "Move a line", keys: ["Up", "Down"], text: "Moves without marking a cut. You can also click a line."),
+            .init(name: "Text size", keys: ["+", "-"], text: "Makes the script bigger or smaller."),
+        ]),
+        .init(title: "Follow Voice", group: "Recording",
+              note: "Follow Voice moves the script for you as you read it aloud. It never starts, stops or changes the recording. You need a script open. It listens on this Mac only, in English.",
+              entries: [
+            .init(name: "Turn it on or off", keys: ["V"],
+                  text: "The switch is above the script. It starts off. It only moves forward, and the arrow keys always work too."),
+            .init(name: "Before recording", text: "It follows you, so you can rehearse."),
+            .init(name: "While recording",
+                  text: "It follows you and notes when you said each line, so Back line knows what to mark."),
+            .init(name: "While paused",
+                  text: "It keeps listening. Reading the script aloud still moves it, so turn Follow Voice off if you don't want that."),
+            .init(name: "While muted", text: "Same as paused: your sound isn't recorded, but Follow Voice still hears you."),
+        ]),
+        .init(title: "Marking mistakes", group: "Recording",
               note: "These buttons leave notes for the edit. They never cut or delete any video. They work during a take, paused or not.",
               entries: [
             .init(name: "Scrap", keys: ["X"],
@@ -68,35 +90,12 @@ enum HelpCatalog {
             .init(name: "Change what a button does",
                   text: "Right-click Scrap, Cut in, Cut out or Back line to set how far it goes."),
         ]),
-        .init(title: "Script", entries: [
-            .init(name: "New Script", keys: ["Cmd N"], text: "An empty script, ready to type or paste into. It saves itself when you click away."),
-            .init(name: "Edit Script", keys: ["Cmd E"], text: "Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done."),
-            .init(name: "Name a script", text: "Click its name, above the script. Files you keep in other folders can't be renamed here."),
-            .init(name: "Open Script", keys: ["Cmd O"],
-                  text: "Opens a text or Markdown file. Recent ones are in the Script menu."),
-            .init(name: "Script: side, top, off", keys: ["T"],
-                  text: "Shows the script beside the picture, over the top of it, or not at all."),
-            .init(name: "Move a line", keys: ["Up", "Down"], text: "Moves without marking a cut. You can also click a line."),
-            .init(name: "Text size", keys: ["+", "-"], text: "Makes the script bigger or smaller."),
-        ]),
-        .init(title: "Follow Voice",
-              note: "Follow Voice moves the script for you as you read it aloud. It never starts, stops or changes the recording. You need a script open. It listens on this Mac only, in English.",
-              entries: [
-            .init(name: "Turn it on or off", keys: ["V"],
-                  text: "The switch is above the script. It starts off. It only moves forward, and the arrow keys always work too."),
-            .init(name: "Before recording", text: "It follows you, so you can rehearse."),
-            .init(name: "While recording",
-                  text: "It follows you and notes when you said each line, so Back line knows what to mark."),
-            .init(name: "While paused",
-                  text: "It keeps listening. Reading the script aloud still moves it, so turn Follow Voice off if you don't want that."),
-            .init(name: "While muted", text: "Same as paused: your sound isn't recorded, but Follow Voice still hears you."),
-        ]),
-        .init(title: "Editing", note: "Edits are saved by themselves. Your recording is never changed.", entries: [
+        .init(title: "Editing basics", group: "Editing", note: "Edits are saved by themselves. Your recording is never changed.", entries: [
             .init(name: "Back to recording", keys: ["R"], text: "Goes back to the camera. Press it again to start a new take."),
             .init(name: "Play, Pause", keys: ["Space"], text: "Plays the take with the cuts taken out."),
             .init(name: "Show original", keys: ["C"], text: "Plays everything you recorded, cuts included."),
             .init(name: "Cut in and Cut out", keys: ["I", "O"],
-                  text: "Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list."),
+                  text: "Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the Items panel."),
             .init(name: "Split", keys: ["S"], text: "Splits the take where you are, so you can select one side."),
             .init(name: "Delete or Put back", keys: ["Delete"], text: "Deletes the part you clicked. If you clicked a red cut, puts it back."),
             .init(name: "Undo an edit", keys: ["Cmd Z"], text: "Takes back your last change, even one you recorded over, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings."),
@@ -104,10 +103,25 @@ enum HelpCatalog {
                   text: "Silences the voice and keeps the picture, for the part you clicked or from Cut in to here."),
             .init(name: "Picture and Voice", text: "The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is."),
             .init(name: "Clean", text: "Takes out rumble and room noise and evens out your voice. Turn it off to compare."),
-            .init(name: "Cut long pauses", text: "Finds every silence as long as you pick, and cuts it."),
             .init(name: "Move around", keys: ["Left", "Right"], text: "One frame at a time. Add Shift for a second. Pinch the timeline to zoom."),
         ]),
-        .init(title: "Transcript", note: "Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.", entries: [
+        .init(title: "Add to a take", group: "Editing", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
+            .init(name: "Record over", keys: ["N"],
+                  text: "Replaces the take from where you are, until you stop. The original is kept, so you can undo. You hear the last 2 seconds, then the camera comes on. "
+                      + "Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it."),
+            .init(name: "Insert", keys: ["A"], text: "Splits the take where you are and adds a new part there. Nothing is removed."),
+            .init(name: "Delete a part", keys: ["Delete"], text: "Click a part and press Delete. It's gone from the video. For a part you recorded over, click it: the Items panel can go back to the original, or delete the original and keep the new one."),
+            .init(name: "Clean up unused parts", text: "Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back."),
+            .init(name: "Continue recording", keys: ["E"], text: "Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline. New parts are tagged until you quit."),
+        ]),
+        .init(title: "Items", group: "Editing", note: "Everything you did to a take is listed at the right: cuts, blurs, stars and more. Click something on the timeline and it's selected here too.", entries: [
+            .init(name: "Pick a type", text: "Click Cuts, Fillers, Blurs or another one at the top. You see one type at a time, with its own buttons and settings."),
+            .init(name: "Pick one or many", keys: ["Cmd click", "Shift click"], text: "Click one to go there. Tick more boxes, or Select all, to change several at once. Then turn them off, put them back or delete them. Undo takes it back."),
+            .init(name: "Turn one off", text: "The switch beside a cut plays that part again without losing the cut. Turn it on to cut it again."),
+            .init(name: "Change several blurs", text: "Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them."),
+            .init(name: "Cut long pauses", text: "Under Pauses. Finds every silence as long as you pick, and cuts it."),
+        ]),
+        .init(title: "Transcript", group: "Editing", note: "Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.", entries: [
             .init(name: "Make transcript", text: "Turns what you said into text. The first time, the Mac downloads Apple's English speech model. Parts you add or record over are included."),
             .init(name: "Go to a word", text: "Click it. The word being said is green."),
             .init(name: "Cut words", keys: ["Delete", "X"], text: "Drag over the words first. Cut words are crossed out."),
@@ -115,28 +129,25 @@ enum HelpCatalog {
             .init(name: "Remove filler words", text: "Finds every um and uh, and words like \"you know\". You choose which to cut."),
             .init(name: "Search", text: "Type in the box and press Return for the next match. Esc goes back."),
         ]),
-        .init(title: "Blur", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
+        .init(title: "Blur", group: "Editing", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
             .init(name: "Blur", keys: ["B"], text: "Press B and drag over what to hide. For an oval or your own shape, use the Blur menu at the top."),
             .init(name: "Draw it", text: "Draw around the thing, or click its corners and double-click to finish."),
             .init(name: "Move and resize", text: "Drag the blur on the picture. Drag its dots to change its shape. The picture changes as you drag."),
             .init(name: "When it shows", text: "It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that."),
-            .init(name: "How it looks", text: "Click the blur to see its settings at the right: how strong it is, how soft its edge is, or squares instead."),
+            .init(name: "How it looks", text: "Click the blur, or choose Blur Settings in the Blur menu. At the right you can set how strong it is, how soft its edge is, or squares instead."),
             .init(name: "It moves", text: "Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two."),
             .init(name: "Duplicate a blur", text: "Right-click the blur, on the picture or on its purple bar, and choose Duplicate."),
             .init(name: "Unblur", keys: ["Delete"], text: "Removes the blur you clicked. Or right-click it and choose Delete."),
         ]),
-        .init(title: "Record more into a take", note: "Open a take, or press E while recording, and move to the spot you want.", entries: [
-            .init(name: "Record over", keys: ["N"],
-                  text: "Replaces the take from where you are, until you stop. The original is kept, so you can undo. You hear the last 2 seconds, then the camera comes on. "
-                      + "Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it."),
-            .init(name: "Insert", keys: ["A"], text: "Splits the take where you are and adds a new part there. Nothing is removed."),
-            .init(name: "Delete a part", keys: ["Delete"], text: "Click a part and press Delete. It's gone from the video. For a new part, the button beside it in the Cuts list can also go back to the original, or delete the original and keep the new one."),
-            .init(name: "Clean up unused parts", text: "Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back."),
-            .init(name: "Continue recording", keys: ["E"], text: "Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline. New parts are tagged until you quit."),
+        .init(title: "Script", group: "Editing", note: "Write it here and fix it as you go, even while recording.", entries: [
+            .init(name: "New Script", keys: ["Cmd N"], text: "An empty script, ready to type or paste into. It saves itself when you click away."),
+            .init(name: "Edit Script", keys: ["Cmd E"], text: "Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done."),
+            .init(name: "Name a script", text: "Click its name, above the script. Files you keep in other folders can't be renamed here."),
         ]),
-        .init(title: "Takes and saving", entries: [
+        .init(title: "Takes and saving", group: "Saving", entries: [
             .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),
             .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),
+            .init(name: "Rename a take", text: "Click its name above the picture, or double-click it in the list. Return saves it."),
             .init(name: "Trash a take", text: "Click the trash can on it. You can put it back, and you don't have to wait for copying to finish. A copy that was already made stays."),
             .init(name: "More", text: "Right-click a take to rename it, move it to another project or put it in the Trash."),
             .init(name: "Export", text: "Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording."),
@@ -145,6 +156,9 @@ enum HelpCatalog {
             .init(name: "After each take", text: "Also in Settings: copy every take to a second drive, send it to Footage, run your own command, or do nothing."),
         ]),
     ]
+
+    /// In order.
+    static let groups = sections.map(\.group).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
 
     /// The tooltip for a control, by entry name.
     static func tip(_ name: String) -> String {
@@ -161,14 +175,17 @@ enum HelpCatalog {
         + "It never records or cuts anything. When it's on, it listens all the time: before a take, recording, paused or muted."
 
     static var markdown: String {
-        sections.map { section in
-            var lines = ["### \(section.title)", ""]
-            if let note = section.note { lines += [note, ""] }
-            lines += section.entries.map { entry in
-                let keys = entry.keys.isEmpty ? "" : " (" + entry.keys.map { "`\($0)`" }.joined(separator: ", ") + ")"
-                return "- **\(entry.name)**\(keys): \(entry.text)"
-            }
-            return lines.joined(separator: "\n")
+        groups.map { group in
+            (["### \(group)"] + sections.filter { $0.group == group }.map { section in
+                var lines = section.title == group ? [] : ["#### \(section.title)", ""]
+                if let note = section.note { lines += [note, ""] }
+                lines += section.entries.map { entry in
+                    let keys = entry.keys.isEmpty ? "" : " (" + entry.keys.map { "`\($0)`" }.joined(separator: ", ") + ")"
+                    return "- **\(entry.name)**\(keys): \(entry.text)"
+                }
+                return lines.joined(separator: "\n")
+            })
+            .joined(separator: "\n\n")
         }
         .joined(separator: "\n\n")
     }

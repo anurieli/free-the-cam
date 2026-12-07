@@ -201,32 +201,34 @@ struct BlurMenu: View {
     }
 }
 
-/// The selected blur's settings.
+/// The settings of the selected blurs. A change is made to all of them.
 struct BlurSettings: View {
     @ObservedObject var edit: EditorModel
-    let blur: Blur
+    let blurs: [Blur]
+    private var blur: Blur { blurs[0] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("BLUR").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                Text(blurs.count == 1 ? "This blur" : "All \(blurs.count) blurs").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                 Spacer()
-                Button("Remove") { edit.deleteSelection() }.howTo("Unblur", "Removes this blur.")
             }
             row("Strength", blur.strength) { $0.strength = $1 }.howTo("How it looks", "How much it hides.")
             row("Soft edge", blur.feather) { $0.feather = $1 }.howTo("How it looks", "How gently it fades into the picture.")
             Toggle("Squares instead of blur", isOn: set(blur.pixels) { $0.pixels = $1 }).howTo("How it looks", "Hides it with big squares, like on the news.")
-            Toggle("It moves", isOn: Binding(get: { blur.moves }, set: { on in
-                let t = edit.head.time
-                edit.changeBlur(blur.id) { $0.setMoves(on, at: t) }
-            }))
-            .howTo("It moves")
-            if blur.moves { MoveNote(edit: edit, head: edit.head, blur: blur) }
-            HStack {
-                Button("Start here") { edit.endBlur(blur.id, start: true) }
-                Button("End here") { edit.endBlur(blur.id, start: false) }
+            if blurs.count == 1 {
+                Toggle("It moves", isOn: Binding(get: { blur.moves }, set: { on in
+                    let t = edit.head.time
+                    edit.changeBlur(blur.id) { $0.setMoves(on, at: t) }
+                }))
+                .howTo("It moves")
+                if blur.moves { MoveNote(edit: edit, head: edit.head, blur: blur) }
+                HStack {
+                    Button("Start here") { edit.endBlur(blur.id, start: true) }
+                    Button("End here") { edit.endBlur(blur.id, start: false) }
+                }
+                .howTo("When it shows", "Move to the spot first, then click. Or drag its ends on the timeline.")
             }
-            .howTo("When it shows", "Move to the spot first, then click. Or drag its ends on the timeline.")
         }
         .font(.system(size: 13))
         .focusable(false)
@@ -235,14 +237,14 @@ struct BlurSettings: View {
     }
 
     private func set<T>(_ value: T, _ change: @escaping (inout Blur, T) -> Void) -> Binding<T> {
-        Binding(get: { value }, set: { new in edit.changeBlur(blur.id) { change(&$0, new) } })
+        Binding(get: { value }, set: { new in edit.changeBlurs(blurs.map(\.id)) { change(&$0, new) } })
     }
 
     private func row(_ name: String, _ value: Double, _ change: @escaping (inout Blur, Double) -> Void) -> some View {
         HStack {
             Text(name).frame(width: 70, alignment: .leading)
-            LetGoSlider(value: value, moving: { new in edit.drag { $0.changeBlur(blur.id) { change(&$0, new) } } }) { new in
-                edit.drag { $0.changeBlur(blur.id) { change(&$0, new) } }
+            LetGoSlider(value: value, moving: { new in edit.drag { t in for b in blurs { t.changeBlur(b.id) { change(&$0, new) } } } }) { new in
+                edit.drag { t in for b in blurs { t.changeBlur(b.id) { change(&$0, new) } } }
                 edit.endDrag("Change Blur")
             }
             .controlSize(.small)

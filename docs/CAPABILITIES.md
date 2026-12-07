@@ -24,6 +24,8 @@ The one list of what the app does today. Updated with every change. Last updated
 
 ## See what is happening
 
+Everything fits in the window at any size down to 800 by 600. Tested at six sizes, without a camera.
+
 All built: a How to card, tooltips on everything, `?` to read more about what the mouse is on, live preview, picture size and real frame rate, dropped frames, file size, free space, mic level with a clip warning, a red banner while muted, a timeline of pauses, mutes, cuts and stars, and a list of saved takes.
 
 ## Teleprompter
@@ -82,7 +84,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Open a take | Click it in the list | Tested with a copy of a real take, click built |
 | Play with the cuts skipped | `Space` | Tested |
 | Cut, split, undo, show the original | `I` and `O`, `S`, `Delete`, `Cmd+Z`, `C` | Cut, split and put back tested, the rest built |
-| Adjust a cut | Drag its red edges, or turn it off in the list | Logic tested, dragging built |
+| Adjust a cut | Drag its red edges, or turn it off in the Items panel | Logic tested, dragging built |
 | Record over from any point, or a picked part, and switch back to the original | `N` | Saving, playing and exporting tested, recording it in the app built |
 | Go back and edit in the middle of recording | `E` | Built |
 | See the new part grow inside the take while you record it | Above the marks strip | Where it goes is tested, the view is built |
@@ -92,7 +94,8 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | See the picture and sound of every part, also added ones | Editor timeline | Tested with generated video |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Clean the voice | Clean, beside the timeline | Tested with generated sound, not a real voice |
-| Cut long pauses | Button above the cuts list | Finding pauses tested, button built |
+| List cuts, words, fillers, pauses, blurs, stars or added parts, and change several at once | Items panel | Selecting and changing tested, panel built |
+| Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
 | Make a transcript on the Mac | Transcript tab, needs macOS 26 | Tested with one real take |
@@ -119,7 +122,8 @@ Record over, Insert and Continue recording switch to the recorder, with a 3-2-1 
 |---|---|---|
 | Sort takes into projects, each one a folder | Menu and plus button above the list | Tested |
 | See length, size and folder | Takes list | Size tested, the rest built |
-| Rename or move a take | Right-click it | Tested |
+| Rename a take | Click its name in the editor, or double-click it in the list | Saving tested, typing built |
+| Move a take | Right-click it | Tested |
 | Put a take in the Trash, and back | The trash can on it | Files tested, button built |
 | Cancel a recording, or start it over | `Cmd+Delete`, `Cmd+R` | Built |
 | Record or trash while takes are still being copied or sent | `R`, or the trash can | Stopping a copy tested, the rest built |
@@ -147,7 +151,9 @@ Recording and editing should be simple.
 - **4. Not sure what something does?** (`?`): Rest the mouse on it to find out. Then press ? to read more about it here.
 - **What it isn't**: This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting.
 
-### Basic controls
+### Recording
+
+#### Basic controls
 
 - **Record** (`R`): Starts a new take. You don't have to wait for the last one to be copied or sent.
 - **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap.
@@ -159,7 +165,7 @@ Recording and editing should be simple.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
 
-### Screen sharing
+#### Screen sharing
 
 Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.
 
@@ -174,7 +180,26 @@ Record your screen while you talk. There are two ways to show it, and you can sw
 - **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows, or right-click for the layout.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
-### Marking mistakes
+#### Reading a script
+
+Show your script while you record. To write or change one, see Script.
+
+- **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
+- **Script: side, top, off** (`T`): Shows the script beside the picture, over the top of it, or not at all.
+- **Move a line** (`Up`, `Down`): Moves without marking a cut. You can also click a line.
+- **Text size** (`+`, `-`): Makes the script bigger or smaller.
+
+#### Follow Voice
+
+Follow Voice moves the script for you as you read it aloud. It never starts, stops or changes the recording. You need a script open. It listens on this Mac only, in English.
+
+- **Turn it on or off** (`V`): The switch is above the script. It starts off. It only moves forward, and the arrow keys always work too.
+- **Before recording**: It follows you, so you can rehearse.
+- **While recording**: It follows you and notes when you said each line, so Back line knows what to mark.
+- **While paused**: It keeps listening. Reading the script aloud still moves it, so turn Follow Voice off if you don't want that.
+- **While muted**: Same as paused: your sound isn't recorded, but Follow Voice still hears you.
+
+#### Marking mistakes
 
 These buttons leave notes for the edit. They never cut or delete any video. They work during a take, paused or not.
 
@@ -187,44 +212,45 @@ These buttons leave notes for the edit. They never cut or delete any video. They
 - **Adjust a mark** (`Option Left`, `Option Right`): A new mark has a white outline for 6 seconds. These keys move its start, and adding Shift moves its end. You can also drag marks on the timeline during a take.
 - **Change what a button does**: Right-click Scrap, Cut in, Cut out or Back line to set how far it goes.
 
-### Script
-
-- **New Script** (`Cmd N`): An empty script, ready to type or paste into. It saves itself when you click away.
-- **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
-- **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.
-- **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
-- **Script: side, top, off** (`T`): Shows the script beside the picture, over the top of it, or not at all.
-- **Move a line** (`Up`, `Down`): Moves without marking a cut. You can also click a line.
-- **Text size** (`+`, `-`): Makes the script bigger or smaller.
-
-### Follow Voice
-
-Follow Voice moves the script for you as you read it aloud. It never starts, stops or changes the recording. You need a script open. It listens on this Mac only, in English.
-
-- **Turn it on or off** (`V`): The switch is above the script. It starts off. It only moves forward, and the arrow keys always work too.
-- **Before recording**: It follows you, so you can rehearse.
-- **While recording**: It follows you and notes when you said each line, so Back line knows what to mark.
-- **While paused**: It keeps listening. Reading the script aloud still moves it, so turn Follow Voice off if you don't want that.
-- **While muted**: Same as paused: your sound isn't recorded, but Follow Voice still hears you.
-
 ### Editing
+
+#### Editing basics
 
 Edits are saved by themselves. Your recording is never changed.
 
 - **Back to recording** (`R`): Goes back to the camera. Press it again to start a new take.
 - **Play, Pause** (`Space`): Plays the take with the cuts taken out.
 - **Show original** (`C`): Plays everything you recorded, cuts included.
-- **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the list.
+- **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the Items panel.
 - **Split** (`S`): Splits the take where you are, so you can select one side.
 - **Delete or Put back** (`Delete`): Deletes the part you clicked. If you clicked a red cut, puts it back.
 - **Undo an edit** (`Cmd Z`): Takes back your last change, even one you recorded over, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
 - **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
-- **Cut long pauses**: Finds every silence as long as you pick, and cuts it.
 - **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Pinch the timeline to zoom.
 
-### Transcript
+#### Add to a take
+
+Open a take, or press E while recording, and move to the spot you want.
+
+- **Record over** (`N`): Replaces the take from where you are, until you stop. The original is kept, so you can undo. You hear the last 2 seconds, then the camera comes on. Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it.
+- **Insert** (`A`): Splits the take where you are and adds a new part there. Nothing is removed.
+- **Delete a part** (`Delete`): Click a part and press Delete. It's gone from the video. For a part you recorded over, click it: the Items panel can go back to the original, or delete the original and keep the new one.
+- **Clean up unused parts**: Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back.
+- **Continue recording** (`E`): Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline. New parts are tagged until you quit.
+
+#### Items
+
+Everything you did to a take is listed at the right: cuts, blurs, stars and more. Click something on the timeline and it's selected here too.
+
+- **Pick a type**: Click Cuts, Fillers, Blurs or another one at the top. You see one type at a time, with its own buttons and settings.
+- **Pick one or many** (`Cmd click`, `Shift click`): Click one to go there. Tick more boxes, or Select all, to change several at once. Then turn them off, put them back or delete them. Undo takes it back.
+- **Turn one off**: The switch beside a cut plays that part again without losing the cut. Turn it on to cut it again.
+- **Change several blurs**: Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them.
+- **Cut long pauses**: Under Pauses. Finds every silence as long as you pick, and cuts it.
+
+#### Transcript
 
 Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.
 
@@ -235,7 +261,7 @@ Cut your video by deleting words. Open a take and click Transcript at the top ri
 - **Remove filler words**: Finds every um and uh, and words like "you know". You choose which to cut.
 - **Search**: Type in the box and press Return for the next match. Esc goes back.
 
-### Blur
+#### Blur
 
 Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.
 
@@ -243,25 +269,26 @@ Hide a face, a name or anything else in the picture. It's hidden in the videos y
 - **Draw it**: Draw around the thing, or click its corners and double-click to finish.
 - **Move and resize**: Drag the blur on the picture. Drag its dots to change its shape. The picture changes as you drag.
 - **When it shows**: It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that.
-- **How it looks**: Click the blur to see its settings at the right: how strong it is, how soft its edge is, or squares instead.
+- **How it looks**: Click the blur, or choose Blur Settings in the Blur menu. At the right you can set how strong it is, how soft its edge is, or squares instead.
 - **It moves**: Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two.
 - **Duplicate a blur**: Right-click the blur, on the picture or on its purple bar, and choose Duplicate.
 - **Unblur** (`Delete`): Removes the blur you clicked. Or right-click it and choose Delete.
 
-### Record more into a take
+#### Script
 
-Open a take, or press E while recording, and move to the spot you want.
+Write it here and fix it as you go, even while recording.
 
-- **Record over** (`N`): Replaces the take from where you are, until you stop. The original is kept, so you can undo. You hear the last 2 seconds, then the camera comes on. Press Cmd . when done, or Esc to cancel. To pick the part first, use Cut in, or Split and click it.
-- **Insert** (`A`): Splits the take where you are and adds a new part there. Nothing is removed.
-- **Delete a part** (`Delete`): Click a part and press Delete. It's gone from the video. For a new part, the button beside it in the Cuts list can also go back to the original, or delete the original and keep the new one.
-- **Clean up unused parts**: Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back.
-- **Continue recording** (`E`): Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline. New parts are tagged until you quit.
+- **New Script** (`Cmd N`): An empty script, ready to type or paste into. It saves itself when you click away.
+- **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
+- **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.
 
-### Takes and saving
+### Saving
+
+#### Takes and saving
 
 - **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
+- **Rename a take**: Click its name above the picture, or double-click it in the list. Return saves it.
 - **Trash a take**: Click the trash can on it. You can put it back, and you don't have to wait for copying to finish. A copy that was already made stays.
 - **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
 - **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording.

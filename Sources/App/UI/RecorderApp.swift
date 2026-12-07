@@ -13,8 +13,9 @@ struct RecorderApp: App {
         Window("Free the Cam", id: "main") {
             ContentView(model: model, prompter: model.prompter)
                 .preferredColorScheme(.dark)
-                .frame(minWidth: 1180, minHeight: 720)
+                .frame(minWidth: Fit.smallest.width, minHeight: Fit.smallest.height)
         }
+        .windowResizability(.contentMinSize)
         .defaultSize(width: 1500, height: 920)
         .commands {
             CommandGroup(replacing: .newItem) {

@@ -217,7 +217,7 @@ struct SceneBar: View {
     @ObservedObject var scene: SceneModel
 
     var body: some View {
-        HStack(spacing: 14) {
+        Flow(spacing: 10) {
             Picker("Frame", selection: $scene.frame) {
                 ForEach(FrameShape.allCases) { Text($0.label).tag($0) }
             }
@@ -233,15 +233,14 @@ struct SceneBar: View {
                 layout("Me over screen", "3", .background)
                 if scene.mode == .background { Toggle("Fill", isOn: $scene.fill).toggleStyle(.checkbox).howTo("Fill") }
             }
-            Spacer(minLength: 0)
             if let size = scene.recorded {
                 Text("Screen \(Int(size.width))x\(Int(size.height))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
                     .fixedSize().howTo("Add screen", "The size your screen is recorded at.")
             }
         }
         .focusable(false)
-        .padding(.horizontal, 14)
-        .frame(height: 38)
+        .padding(.horizontal, 14).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
         .background(Color.panel)
     }
 

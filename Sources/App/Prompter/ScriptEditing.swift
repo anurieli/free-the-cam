@@ -124,7 +124,6 @@ struct PrompterHeader: View {
     @ObservedObject var prompter: PrompterModel
     @ObservedObject var voice: VoiceFollower
     @State private var title: String?
-    @FocusState private var inTitle: Bool
 
     init(model: AppModel) {
         self.model = model
@@ -142,32 +141,40 @@ struct PrompterHeader: View {
                     .background(Color.accentColor, in: Capsule())
                 Spacer(minLength: 0)
             } else {
-                if let shown = prompter.script?.title { name(shown) }
-                Spacer(minLength: 0)
-                Button { model.editScript() } label: { Image(systemName: "pencil") }.focusable(false).howTo("Edit Script")
-                KeyCap("V")
-                Toggle("Follow Voice", isOn: Binding(get: { voice.isOn }, set: { if $0 != voice.isOn { voice.toggle() } }))
-                    .toggleStyle(.switch)
-                    .font(.system(size: 14, weight: .semibold))
-                    .fixedSize()
-                    .focusable(false)
-                    .disabled(!voice.isAvailable)
-                    .howTo("Turn it on or off", voice.isAvailable ? HelpCatalog.voiceTip
-                          : "To use Follow Voice, allow Free the Cam under Speech Recognition in System Settings.")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { nameAndPencil; follow }
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) { nameAndPencil }
+                        HStack(spacing: 8) { follow }
+                    }
+                }
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 38)
+        .padding(.horizontal, 14).padding(.vertical, 5)
+        .frame(minHeight: 38)
+    }
+
+    @ViewBuilder private var nameAndPencil: some View {
+        if let shown = prompter.script?.title { name(shown) }
+        Spacer(minLength: 0)
+        Button { model.editScript() } label: { Image(systemName: "pencil") }.focusable(false).howTo("Edit Script")
+    }
+
+    @ViewBuilder private var follow: some View {
+        KeyCap("V")
+        Toggle("Follow Voice", isOn: Binding(get: { voice.isOn }, set: { if $0 != voice.isOn { voice.toggle() } }))
+            .toggleStyle(.switch)
+            .font(.system(size: 14, weight: .semibold))
+            .fixedSize()
+            .focusable(false)
+            .disabled(!voice.isAvailable)
+            .howTo("Turn it on or off", voice.isAvailable ? HelpCatalog.voiceTip
+                  : "To use Follow Voice, allow Free the Cam under Speech Recognition in System Settings.")
     }
 
     @ViewBuilder private func name(_ shown: String) -> some View {
         if title != nil {
-            TextField("Title", text: Binding(get: { title ?? "" }, set: { title = $0 }))
-                .textFieldStyle(.roundedBorder).focused($inTitle)
-                .onSubmit { finish() }
-                .onExitCommand { title = nil }
-                .onChange(of: inTitle) { _, now in if !now { finish() } }
-                .onAppear { inTitle = true }
+            NameField(text: $title) { finish() }
         } else {
             Text(shown.isEmpty ? "Untitled script" : shown)
                 .font(.system(size: 14, weight: .semibold)).lineLimit(1).foregroundStyle(.secondary)

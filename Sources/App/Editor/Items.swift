@@ -1,0 +1,268 @@
+import AppKit
+import Document
+import Editing
+import SwiftUI
+import Transcription
+
+/// What the Items panel lists, one kind at a time.
+enum ItemKind: String, CaseIterable {
+    case cuts, words, fillers, pauses, blurs, stars, parts
+
+    var label: String { self == .parts ? "Added parts" : rawValue.capitalized }
+    var color: Color {
+        switch self {
+        case .blurs: return .purple
+        case .stars: return .yellow
+        case .parts: return .blue
+        default: return .red
+        }
+    }
+
+    init(_ cut: Timeline.Cut) {
+        if cut.fill != nil { self = .parts } else {
+            switch cut.why {
+            case "Words": self = .words
+            case "Filler": self = .fillers
+            case "Pause": self = .pauses
+            default: self = .cuts
+            }
+        }
+    }
+}
+
+enum ItemID: Hashable { case cut(UUID), blur(UUID), star(Double) }
+
+struct Item: Identifiable, Equatable {
+    let id: ItemID
+    let start: Double
+    let title: String, detail: String
+    /// nil: it can't be turned off.
+    var on: Bool?
+}
+
+extension EditorModel {
+    func items(_ kind: ItemKind) -> [Item] {
+        switch kind {
+        case .blurs:
+            return timeline.hidden.sorted { $0.start < $1.start }.map {
+                Item(id: .blur($0.id), start: $0.start, title: "Blur", detail: "\(clockText($0.start)) to \(clockText($0.end))")
+            }
+        case .stars: return timeline.stars.map { Item(id: .star($0), start: $0, title: "Star", detail: clockText($0)) }
+        default:
+            return timeline.cuts.filter { $0.gone != true && ItemKind($0) == kind }.sorted { $0.start < $1.start }.map { cut in
+                let said = cut.fill == nil ? spoken(cut.start, cut.end) : ""
+                return Item(id: .cut(cut.id), start: cut.start, title: said.isEmpty ? cut.why : "\u{201C}\(said)\u{201D}",
+                            detail: "\(clockText(cut.start)), \(String(format: "%.1f s", cut.fill?.length ?? cut.end - cut.start))",
+                            on: cut.settled == true ? nil : cut.on)
+            }
+        }
+    }
+
+    func count(_ kind: ItemKind) -> Int {
+        switch kind {
+        case .blurs: return timeline.hidden.count
+        case .stars: return timeline.stars.count
+        default: return timeline.cuts.filter { $0.gone != true && ItemKind($0) == kind }.count
+        }
+    }
+
+    /// What was said there, if there is a transcript.
+    private func spoken(_ start: Double, _ end: Double) -> String {
+        guard case let .ready(words) = words else { return "" }
+        return words.filter { $0.cut == nil && ($0.start + $0.end) / 2 >= start && ($0.start + $0.end) / 2 < end }.map(\.text).joined(separator: " ")
+    }
+}
+
+/// The right side of the editor.
+struct ItemsPanel: View {
+    let model: AppModel
+    @ObservedObject var edit: EditorModel
+    @AppStorage("editPanel") private var panel = "cuts"
+    @AppStorage("pauseLength") private var pause = 1.0
+    @State private var fillers = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("", selection: $panel) {
+                Text("Items").tag("cuts")
+                Text("Transcript").tag("transcript")
+            }
+            .pickerStyle(.segmented).labelsHidden().focusable(false)
+            .howTo("Pick a type", "Items lists your cuts, blurs, stars and more. Transcript lets you cut by deleting words.")
+            if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
+            if panel == "transcript" {
+                TranscriptPanel(model: model, edit: edit)
+            } else {
+                Flow(spacing: 5, line: 5) { ForEach(ItemKind.allCases, id: \.self) { chip($0) } }
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        tools
+                        let items = edit.items(edit.kind)
+                        if items.isEmpty { Text(empty).font(.callout).foregroundStyle(.secondary) } else {
+                            picking(items)
+                            let blurs = edit.pickedBlurs
+                            if !blurs.isEmpty { BlurSettings(edit: edit, blurs: blurs) }
+                            LazyVStack(spacing: 6) { ForEach(items) { row($0) } }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.panel)
+        .onChange(of: edit.selection) { _, new in if case .blur? = new { panel = "cuts" } }
+        .onChange(of: panel) { edit.clearPicks() }
+    }
+
+    private func chip(_ kind: ItemKind) -> some View {
+        let on = edit.kind == kind, n = edit.count(kind)
+        return Button { edit.show(kind) } label: {
+            HStack(spacing: 4) {
+                Circle().fill(kind.color).frame(width: 7, height: 7)
+                Text(kind.label)
+                if n > 0 { Text("\(n)").monospacedDigit().opacity(0.7) }
+            }
+            .font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
+            .foregroundStyle(on ? Color.black : .white.opacity(n > 0 ? 1 : 0.55))
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(on ? Color.white : .control, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).focusable(false)
+        .howTo("Pick a type")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// Ways to make more of this kind.
+    @ViewBuilder private var tools: some View {
+        Group {
+            switch edit.kind {
+            case .cuts, .words: EmptyView()
+            case .fillers:
+                if case let .ready(words) = edit.words {
+                    Button("Find filler words...") { fillers = true }.howTo("Remove filler words")
+                        .popover(isPresented: $fillers, arrowEdge: .leading) { FillerList(edit: edit, words: words) { fillers = false } }
+                } else {
+                    Button("Make transcript first") { panel = "transcript" }.howTo("Make transcript")
+                }
+            case .pauses:
+                Flow {
+                    Button("Cut long pauses") {
+                        let n = edit.cutPauses(atLeast: pause)
+                        model.say(n == 0 ? "No long pauses found" : "Cut \(n) \(n == 1 ? "pause" : "pauses")")
+                    }
+                    .howTo("Cut long pauses").disabled(edit.peaks.isEmpty)
+                    Picker("", selection: $pause) {
+                        ForEach([0.5, 1, 2, 3], id: \.self) { Text("\($0.formatted()) s").tag($0) }
+                    }
+                    .labelsHidden().frame(width: 76).howTo("Cut long pauses", "How long a pause has to be.")
+                }
+            case .blurs: BlurButton(edit: edit, title: "Add a blur")
+            case .stars: Button("Star this spot") { edit.star() }.howTo("Star")
+            case .parts:
+                Flow {
+                    Button("Insert here") { model.insertHere() }.howTo("Insert")
+                    CleanUp(model: model, library: model.library, takes: [edit.take])
+                }
+            }
+        }
+        .focusable(false)
+    }
+
+    private var empty: String {
+        switch edit.kind {
+        case .cuts: return "No cuts yet. Press I where a bad part starts and O where it ends."
+        case .words: return "No words cut yet. Click Transcript above and delete words."
+        case .fillers: return "No filler words cut yet."
+        case .pauses: return "No pauses cut yet."
+        case .blurs: return "No blurs yet. Press B and drag over what to hide."
+        case .stars: return "No stars yet. Press K at a moment you like."
+        case .parts: return "Nothing added yet. Insert adds a part where you are, and Record over replaces one."
+        }
+    }
+
+    private func picking(_ items: [Item]) -> some View {
+        let n = edit.picked.count
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Toggle(n == 0 ? "Select all" : "\(n) selected", isOn: Binding(get: { n == items.count }, set: { edit.pickAll($0) }))
+                    .howTo("Pick one or many", "Selects all of these, or none.")
+                Spacer(minLength: 0)
+            }
+            if n > 0 {
+                Flow(spacing: 6) {
+                    if edit.pickedCanToggle {
+                        Button("Turn on") { edit.setPicked(on: true) }.howTo("Turn one off", "Uses the ones you selected.")
+                        Button("Turn off") { edit.setPicked(on: false) }.howTo("Turn one off", "Leaves them in the list, but not in the video.")
+                    }
+                    if n == 1, case let .cut(id)? = edit.picked.first, let cut = edit.timeline.cuts.first(where: { $0.id == id }), cut.fill != nil, !cut.isInsert, cut.settled != true {
+                        Button("Go back to the original") { edit.restore(id) }.help("Plays what you recorded first.")
+                        Button("Delete the original") { edit.deleteOriginal(of: id) }.help("Keeps only the new part. Undo brings the original back.")
+                    }
+                    if edit.kind == .blurs, n == 1, case let .blur(id)? = edit.picked.first {
+                        Button("Duplicate") { edit.duplicateBlur(id) }.howTo("Duplicate a blur")
+                    }
+                    Button(isCut ? "Put back" : "Delete") { edit.removePicked() }
+                        .howTo("Pick one or many", isCut ? "Puts them back in the video. Undo cuts them again." : "Removes the ones you selected. Undo brings them back.")
+                }
+                .controlSize(.small)
+            }
+        }
+        .font(.system(size: 13)).focusable(false)
+    }
+
+    private var isCut: Bool { ![.blurs, .stars, .parts].contains(edit.kind) }
+
+    private func row(_ item: Item) -> some View {
+        let picked = edit.picked.contains(item.id)
+        return HStack(spacing: 8) {
+            Toggle("", isOn: Binding(get: { picked }, set: { _ in edit.pick(item.id, add: true) })).labelsHidden()
+                .howTo("Pick one or many", "Select this one too.")
+                .accessibilityLabel("Select \(item.title), \(item.detail)")
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
+                Text(item.detail).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .opacity(item.on == false ? 0.5 : 1)
+            Spacer(minLength: 0)
+            if let on = item.on, case let .cut(id) = item.id {
+                Toggle("", isOn: Binding(get: { on }, set: { edit.setCut(id, on: $0) })).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                    .howTo("Turn one off", edit.kind == .parts ? "Off leaves this part out." : "Off plays this part again.")
+            }
+        }
+        .focusable(false)
+        .padding(8)
+        .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(picked ? Color.white : .clear, lineWidth: 2))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            let keys = NSEvent.modifierFlags
+            edit.pick(item.id, add: keys.contains(.command), through: keys.contains(.shift))
+            if !keys.contains(.command), !keys.contains(.shift) {
+                edit.pause()
+                if case .cut = item.id { edit.seek(max(0, item.start - 1.5)) } else { edit.seek(item.start) }
+            }
+        }
+    }
+}
+
+/// Every shape of blur, and the list of them.
+struct BlurButton: View {
+    @ObservedObject var edit: EditorModel
+    var title = "Blur"
+    var all: (() -> Void)?
+
+    var body: some View {
+        Menu {
+            ForEach(Blur.Shape.allCases, id: \.self) { s in Button { edit.startBlur(s) } label: { Label(s.label, systemImage: s.icon) }.help(HelpCatalog.tip(s == .drawn ? "Draw it" : "Blur")) }
+            if let all {
+                Divider()
+                Button("Blur Settings") { all() }
+            }
+        } label: { Label(title, systemImage: "eye.slash") }
+        .fixedSize().focusable(false).disabled(edit.frameSize == .zero)
+        .howTo("Blur")
+    }
+}

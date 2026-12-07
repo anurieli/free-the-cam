@@ -1,0 +1,24 @@
+# Basic controls
+
+Record, pause, stop, mute, throw away.
+
+## Rules
+
+- One key for each thing, and it works without clicking anywhere first.
+- The picture is recorded at the camera's own size. Nothing is scaled.
+- A pause leaves no gap: one take is one video.
+- Mute writes silence, so sound and picture stay together.
+- Restart and Cancel sit right above the record button, and only show while recording. What they throw away goes to the Trash and can be put back.
+- Nobody waits for a take to be copied before recording the next one.
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-06 | Keys the app does not use made a beep. | They are silent. |
+| 2026-12-07 | A bad start had to be stopped, found in the list and trashed. | Restart and Cancel recording. |
+| 2026-12-07 | Recording and trashing waited for the last take to be copied. | Copying happens in the background. Trashing a take stops it. |
+
+## Code
+
+`Capture` records. `AppModel` decides what the keys do. The buttons are `ControlBar` in `ContentView.swift`.

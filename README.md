@@ -75,6 +75,8 @@ Click a saved take to edit it:
 | `E` | Continue recording from the end of this take, or click the + at the end of the timeline |
 | `R` | Back to the camera, for a new take |
 
+Click a take's name to rename it. The Items panel at the right lists your cuts, blurs, stars and more, one type at a time, and you can change several at once.
+
 It can also clean up your voice and cut long pauses. Export saves a new video, or just the voice. Takes can be sorted into projects.
 
 Marks are notes for your edit. Marks and edits never change your recording.
@@ -123,6 +125,7 @@ Pick a different folder in Settings. You can also choose what happens after each
 Found a bug? Open an issue. Fixed it? Send a pull request. `swift test` runs the tests.
 
 - [How it's built, and why](docs/ARCHITECTURE.md)
+- [How every feature works, and why it works that way](docs/features/README.md)
 - [What gets saved on your Mac](docs/FORMAT.md)
 - [Everything it can do](docs/CAPABILITIES.md)
 - [What changed](CHANGELOG.md)

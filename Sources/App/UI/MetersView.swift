@@ -9,11 +9,12 @@ extension Color {
 struct VideoPanel: View {
     @ObservedObject var clock: ClockModel
     let lowDisk: Bool
+    @Environment(\.fit) private var fit
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit < 0.8 ? 0 : 8) {
             Text("VIDEO").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
-            HStack(spacing: 24) {
+            HStack(spacing: 24 * fit * fit) {
                 stat("Picture", clock.width > 0 ? "\(clock.width)x\(clock.height)" : "None")
                 stat("FPS", String(format: "%.1f", clock.fps))
                 stat("Drops", "\(clock.dropped)", clock.dropped > 0 ? .yellow : .white)
@@ -22,7 +23,7 @@ struct VideoPanel: View {
                 stat("Free", clock.freeSpace.map(sizeText) ?? "?", lowDisk ? .yellow : .white)
             }
         }
-        .padding(14)
+        .padding(.horizontal, 14 * fit).padding(.vertical, fit < 0.8 ? 4 : 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.panel)
         .howTo("Levels", "The picture that's arriving, and how much space is left. Drops are frames the Mac couldn't keep up with: there should be none.")
@@ -42,9 +43,10 @@ struct AudioPanel: View {
     @ObservedObject var meter: MeterModel
     let mic: String?
     let muted: Bool
+    @Environment(\.fit) private var fit
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit < 0.8 ? 0 : 8) {
             HStack {
                 Text("AUDIO").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                 Text(mic ?? "No mic connected")
@@ -53,12 +55,12 @@ struct AudioPanel: View {
                     .lineLimit(1)
                 Spacer()
                 if muted {
-                    Text("MUTED")
+                    Text("MUTED").fixedSize()
                         .font(.system(size: 18, weight: .black))
                         .padding(.horizontal, 10)
                         .background(Color.red, in: RoundedRectangle(cornerRadius: 4))
                 }
-                Text("CLIP")
+                Text("CLIP").fixedSize()
                     .font(.system(size: 13, weight: .black))
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .foregroundStyle(meter.clipping ? Color.white : .white.opacity(0.2))
@@ -71,7 +73,7 @@ struct AudioPanel: View {
                     .frame(width: 72, alignment: .trailing)
             }
         }
-        .padding(14)
+        .padding(.horizontal, 14 * fit).padding(.vertical, fit < 0.8 ? 4 : 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.panel)
         .howTo("Levels", "How loud you are. If CLIP lights up, turn the mic down or move back.")

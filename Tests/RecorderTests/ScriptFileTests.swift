@@ -215,6 +215,30 @@ final class ScriptFileTests: XCTestCase {
                 }
                 EditorBar(model: model, edit: edit)
             }), NSSize(width: 1500, height: 820))]
+            // The whole window fits at every size, in the editor and the recorder.
+            edit.seek(6); edit.addBlur(.box, .init(x: 0.2, y: 0.2, width: 0.2, height: 0.2))
+            edit.renamed("A take with quite a long name for a small window")
+            model.edit = edit
+            for size in [Fit.smallest, NSSize(width: 900, height: 600), NSSize(width: 1180, height: 920), NSSize(width: 1280, height: 800), NSSize(width: 1512, height: 982), NSSize(width: 2560, height: 1440)] {
+                for editing in [true, false] {
+                    model.edit = editing ? edit : nil
+                    let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
+                    let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
+                    XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size) \(editing)")
+                    XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, "\(size) \(editing)")
+                    let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark))
+                    let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+                    window.appearance = NSAppearance(named: .darkAqua)
+                    window.contentView = host
+                    host.layoutSubtreeIfNeeded()
+                    try await Task.sleep(for: .seconds(0.7))
+                    let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("fit-\(Int(size.width))-\(editing ? "edit" : "record").png"))
+                }
+            }
+            model.edit = nil
+            extra.append(("takes-small", AnyView(TakesList(model: model, library: library, clock: model.clock).environment(\.fit, 0.6)), NSSize(width: 150, height: 400)))
         }
         let views: [(String, AnyView, NSSize)] = [
             ("howto", AnyView(HowToOverlay(model: model)), NSSize(width: 1500, height: 920)),

@@ -4,15 +4,28 @@ import Editing
 import SwiftUI
 
 struct ContentView: View {
+    let model: AppModel
+    let prompter: PrompterModel
+
+    var body: some View {
+        GeometryReader { geo in
+            MainView(model: model, prompter: prompter).environment(\.fit, Fit.of(geo.size)).frame(width: geo.size.width, height: geo.size.height)
+        }
+        .onAppear { model.begin() }
+    }
+}
+
+struct MainView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    @Environment(\.fit) private var fit
 
     var body: some View {
         VStack(spacing: 1) {
             TopBar(model: model, prompter: prompter)
             Notices(model: model)
             HStack(spacing: 1) {
-                if model.showTakes { TakesList(model: model, library: model.library, clock: model.clock).frame(width: 240) }
+                if model.showTakes { TakesList(model: model, library: model.library, clock: model.clock).frame(width: max(150, 240 * fit)) }
                 ZStack {
                     recorder.opacity(model.recording ? 1 : 0)
                     if let edit = model.edit {
@@ -34,7 +47,6 @@ struct ContentView: View {
             Button(over.kind == .insert ? "Insert Here" : "Record Over From Here") { model.recordInto(over) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("Add to the end instead?") }
-        .onAppear { model.begin() }
     }
 
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
@@ -54,18 +66,19 @@ struct ContentView: View {
                     .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
                 if let over = model.over, let edit = model.edit { OverStrip(model: model, edit: edit, clock: model.clock, over: over) }
                 TimelineStrip(model: model, clock: model.clock)
-                HStack(spacing: 1) {
+                let small = fit < 0.8, panels = small ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 1))
+                panels {
                     VideoPanel(clock: model.clock, lowDisk: model.lowDisk)
                     AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted)
                 }
-                .frame(height: 92)
+                .frame(height: small ? 130 : 92)
             }
             if prompter.layout == .side {
                 VStack(spacing: 0) {
                     PrompterHeader(model: model).background(Color.panel)
                     PrompterView(model: prompter, overlay: false)
                 }
-                .frame(width: 420)
+                .frame(width: max(230, 420 * fit))
             }
         }
     }
@@ -76,45 +89,57 @@ struct ContentView: View {
 private struct TopBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    @Environment(\.fit) private var fit
 
     var body: some View {
-        HStack(spacing: 12) {
-            Button { model.showHelp.toggle() } label: { Image(systemName: "questionmark.circle") }
-                .help("How to use Free the Cam. Or press ? with the mouse on something.")
-                .focusable(false)
-            Button { model.showTakes.toggle() } label: { Image(systemName: "sidebar.left") }
-                .howTo("Open a take", "Shows or hides your takes.")
-                .focusable(false)
-            pickers
-            Spacer(minLength: 8)
-            Menu {
-                Button("New Script") { model.newScript() }
-                Button("Edit Script") { model.editScript() }
-                Group {
-                    Button("Open Script...") { model.openScript() }
-                    RecentScriptsMenu(model: model, scripts: model.scripts)
-                    Divider()
-                    Button("Close Script") { model.closeScript() }.disabled(prompter.script == nil)
-                }
-                .disabled(model.state != .idle)
-            } label: {
-                Text(Self.short(prompter.script?.title ?? "Script"))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { left; Spacer(minLength: 8); right }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) { left }
+                HStack(spacing: 8) { right }
             }
-            .fixedSize()
-            .focusable(false)
-            .howTo("New Script", "Write, open or close a script to read from.")
-            SettingsLink { Image(systemName: "gearshape") }
-                .howTo("Where takes go", "Settings: where takes go, what happens after each one, and more.")
-                .focusable(false)
-            Text(model.format?.label ?? "No camera")
-                .font(.system(size: 16, weight: .semibold)).monospacedDigit()
-                .fixedSize()
-                .howTo("Camera, mic and format", "The picture your camera sends.")
-            TopTime(state: model.state, clock: model.clock, base: model.before)
         }
-        .padding(.horizontal, 14)
-        .frame(height: 48)
+        .controlSize(fit < 0.85 ? .small : .regular)
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .background(Color.panel)
+    }
+
+    @ViewBuilder private var left: some View {
+        Button { model.showHelp.toggle() } label: { Image(systemName: "questionmark.circle") }
+            .help("How to use Free the Cam. Or press ? with the mouse on something.")
+            .focusable(false)
+        Button { model.showTakes.toggle() } label: { Image(systemName: "sidebar.left") }
+            .howTo("Open a take", "Shows or hides your takes.")
+            .focusable(false)
+        pickers
+    }
+
+    @ViewBuilder private var right: some View {
+        Menu {
+            Button("New Script") { model.newScript() }
+            Button("Edit Script") { model.editScript() }
+            Group {
+                Button("Open Script...") { model.openScript() }
+                RecentScriptsMenu(model: model, scripts: model.scripts)
+                Divider()
+                Button("Close Script") { model.closeScript() }.disabled(prompter.script == nil)
+            }
+            .disabled(model.state != .idle)
+        } label: {
+            Text(Self.short(prompter.script?.title ?? "Script"))
+        }
+        .fixedSize()
+        .focusable(false)
+        .howTo("New Script", "Write, open or close a script to read from.")
+        SettingsLink { Image(systemName: "gearshape") }
+            .howTo("Where takes go", "Settings: where takes go, what happens after each one, and more.")
+            .focusable(false)
+        Text(model.format?.label ?? "No camera")
+            .font(.system(size: 16 * max(fit, 0.8), weight: .semibold)).monospacedDigit()
+            .fixedSize()
+            .howTo("Camera, mic and format", "The picture your camera sends.")
+        TopTime(state: model.state, clock: model.clock, base: model.before)
     }
 
     private static func short(_ title: String) -> String {
@@ -122,18 +147,18 @@ private struct TopBar: View {
     }
 
     private var pickers: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Picker("Camera", selection: Binding(get: { model.cameraID ?? "" }, set: { model.selectCamera($0) })) {
                 if model.cameraID == nil { Text("No camera").tag("") }
                 ForEach(model.cameras) { Text($0.name).tag($0.id) }
             }
-            .frame(width: 180)
+            .frame(width: max(140, 180 * fit))
             .howTo("Camera, mic and format", "The camera to record with.")
             Picker("Mic", selection: Binding(get: { model.micID ?? "" }, set: { model.selectMic($0) })) {
                 if model.micID == nil { Text("No mic").tag("") }
                 ForEach(model.mics) { Text($0.name).tag($0.id) }
             }
-            .frame(width: 180)
+            .frame(width: max(140, 180 * fit))
             .howTo("Camera, mic and format", "The mic to record with.")
             Picker("Format", selection: Binding(
                 get: { model.formatChoice ?? "" }, set: { model.selectFormat($0.isEmpty ? nil : $0) })
@@ -141,7 +166,7 @@ private struct TopBar: View {
                 Text("Auto").tag("")
                 ForEach(model.formats) { Text($0.label).tag($0.id) }
             }
-            .frame(width: 160)
+            .frame(width: max(130, 160 * fit))
             .howTo("Camera, mic and format", "The size and speed of the picture. Auto picks the best your camera has.")
         }
         .labelsHidden()
@@ -219,9 +244,10 @@ private struct Notices: View {
 
 // MARK: Controls
 
-private struct ControlBar: View {
+struct ControlBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    @Environment(\.fit) private var fit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -231,10 +257,10 @@ private struct ControlBar: View {
                     small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
                 }
             }
-            HStack(spacing: 20) {
-                HStack(spacing: 8) { transport }
-                HStack(spacing: 8) { marks }.disabled(!model.isTaking)
-                HStack(spacing: 8) { script }
+            HStack(spacing: 20 * fit * fit) {
+                HStack(spacing: 8 * fit * fit) { transport }
+                HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
+                HStack(spacing: 8 * fit * fit) { script }
             }
         }
         .padding(10)
@@ -309,6 +335,9 @@ struct ControlButton: View {
     let filled: Bool
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.fit) private var fit
+
+    static func height(_ fit: Double) -> Double { max(58, 64 * fit) }
 
     init(_ title: String, _ key: String, _ icon: String, help: String, tint: Color = .white, filled: Bool = false,
          action: @escaping () -> Void) {
@@ -325,17 +354,23 @@ struct ControlButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 5) {
-                HStack(spacing: 6) {
-                    Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
-                    Text(title).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+            VStack(spacing: 5 * fit) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
+                        Text(title).font(.system(size: 16, weight: .semibold)).fixedSize()
+                    }
+                    VStack(spacing: 2) {
+                        Image(systemName: icon).font(.system(size: 13)).frame(height: 14).foregroundStyle(filled ? textColor : tint)
+                        Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                    }
                 }
                 KeyCap(key)
             }
             .foregroundStyle(textColor)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
-            .frame(height: 64)
+            .frame(height: Self.height(fit))
             .background(filled ? tint : Color.control, in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
@@ -373,11 +408,12 @@ private struct PressStyle: ButtonStyle {
 struct KeyCap: View {
     let key: String
     init(_ key: String) { self.key = key }
+    @Environment(\.fit) private var fit
 
     var body: some View {
         Text(key)
-            .font(.system(size: 12, weight: .bold, design: .rounded))
-            .padding(.horizontal, 7).padding(.vertical, 2)
+            .font(.system(size: 12 * max(fit, 0.8), weight: .bold, design: .rounded))
+            .padding(.horizontal, 7 * fit).padding(.vertical, 2)
             .background(.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
             .fixedSize()
     }

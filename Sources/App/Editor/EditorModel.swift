@@ -21,7 +21,7 @@ final class Playhead: ObservableObject {
 final class EditorModel: ObservableObject {
     enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID) }
 
-    let take: TakeItem
+    @Published private(set) var take: TakeItem
     let player = AVPlayer()
     let head = Playhead()
     let live = LiveBlur()
@@ -36,7 +36,14 @@ final class EditorModel: ObservableObject {
     @Published private(set) var partPictures: [String: [(time: Double, image: CGImage)]] = [:]
     @Published private(set) var cleaning = false
     @Published var problem: String?
-    @Published var selection: Selection?
+    @Published var selection: Selection? { didSet { selected() } }
+    /// What the Items panel shows, and what is selected in it.
+    @Published private(set) var kind = ItemKind(rawValue: UserDefaults.standard.string(forKey: "itemKind") ?? "") ?? .cuts {
+        didSet { UserDefaults.standard.set(kind.rawValue, forKey: "itemKind") }
+    }
+    @Published private(set) var picked: Set<ItemID> = []
+    private var lastPick: ItemID?
+    private var picking = false
     @Published private(set) var cutIn: Double?
     /// The blur being drawn.
     @Published private(set) var blurTool: Blur.Shape?
@@ -500,6 +507,10 @@ final class EditorModel: ObservableObject {
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }) { selection = nil }
         if case let .blur(id)? = selection, timeline.blur(id) == nil { selection = nil }
         if case let .clip(r)? = selection, !timeline.clips(in: length).contains(r) { selection = nil }
+        if !picked.isEmpty {
+            let left = picked.intersection(items(kind).map(\.id))
+            if left != picked { choose(left) }
+        }
         refreshWords()
         save()
         rebuild()
@@ -559,6 +570,7 @@ final class EditorModel: ObservableObject {
     /// Parts are deleted. A cut is put back.
     func deleteSelection() {
         if wordPick != nil { return cutPick() }
+        if !picked.isEmpty { return removePicked() }
         switch selection {
         case let .clip(r)?: change("Delete Part") { $0.delete(r, in: length) }
         case let .cut(id)? where timeline.cuts.first { $0.id == id }?.fill != nil: deletePart(id)
@@ -567,6 +579,95 @@ final class EditorModel: ObservableObject {
         case nil: break
         }
     }
+
+    // MARK: Items
+
+    /// Something was selected on the timeline or the picture: the Items panel follows.
+    private func selected() {
+        guard !picking else { return }
+        switch selection {
+        case let .cut(id)?:
+            guard let cut = timeline.cuts.first(where: { $0.id == id }) else { return picked = [] }
+            kind = ItemKind(cut)
+            picked = [.cut(id)]
+            lastPick = .cut(id)
+        case let .blur(id)?:
+            kind = .blurs
+            picked = [.blur(id)]
+            lastPick = .blur(id)
+        case .clip?, nil: if !picked.isEmpty { picked = [] }
+        }
+    }
+
+    /// One of them is also selected on the timeline and the picture.
+    private func choose(_ new: Set<ItemID>) {
+        picking = true
+        defer { picking = false }
+        picked = new
+        wordPick = nil
+        switch new.count == 1 ? new.first : nil {
+        case let .cut(id)?: selection = .cut(id)
+        case let .blur(id)?: selection = .blur(id)
+        case .star?, nil: selection = nil
+        }
+    }
+
+    func show(_ new: ItemKind) {
+        guard new != kind else { return }
+        choose([])
+        kind = new
+    }
+
+    func clearPicks() { if !picked.isEmpty, selectedBlur == nil { choose([]) } }
+    func pickAll(_ all: Bool) { choose(all ? Set(items(kind).map(\.id)) : []) }
+
+    /// `add` keeps the others. `through` takes everything from the last one to this one.
+    func pick(_ id: ItemID, add: Bool = false, through: Bool = false) {
+        let ids = items(kind).map(\.id)
+        if through, let last = lastPick, let a = ids.firstIndex(of: last), let b = ids.firstIndex(of: id) {
+            return choose(picked.union(ids[min(a, b)...max(a, b)]))
+        }
+        lastPick = id
+        choose(add ? picked.symmetricDifference([id]) : [id])
+    }
+
+    private var pickedCuts: [UUID] { picked.compactMap { if case let .cut(id) = $0 { return id } else { return nil } } }
+    var pickedBlurs: [Blur] { timeline.hidden.filter { picked.contains(.blur($0.id)) } }
+    var pickedCanToggle: Bool { timeline.cuts.contains { picked.contains(.cut($0.id)) && $0.settled != true } }
+
+    func setPicked(on: Bool) {
+        let ids = Set(pickedCuts)
+        change(on ? "Turn On" : "Turn Off") { t in
+            for i in t.cuts.indices where ids.contains(t.cuts[i].id) && t.cuts[i].settled != true { t.cuts[i].on = on }
+        }
+    }
+
+    /// Cuts are put back, and everything else is deleted.
+    func removePicked() {
+        let gone = picked, length = length
+        let name: String
+        switch kind {
+        case .blurs: name = "Remove Blur"
+        case .stars: name = "Remove Star"
+        case .parts: name = "Delete Part"
+        default: name = "Put Back"
+        }
+        choose([])
+        change(name) { t in
+            for id in gone {
+                switch id {
+                case let .cut(id):
+                    if t.cuts.first(where: { $0.id == id })?.fill != nil { t.deletePart(id, in: length) } else { t.cuts.removeAll { $0.id == id } }
+                case let .blur(id): t.removeBlur(id)
+                case let .star(s): t.stars.removeAll { $0 == s }
+                }
+            }
+        }
+    }
+
+    func changeBlurs(_ ids: [UUID], _ body: (inout Blur) -> Void) { change("Change Blur") { for id in ids { $0.changeBlur(id, body) } } }
+
+    func renamed(_ title: String) { take.title = title }
 
     /// Deletes a part that was recorded in.
     func deletePart(_ id: UUID) { change("Delete Part") { $0.deletePart(id, in: length) } }

@@ -1,0 +1,25 @@
+# Screen sharing
+
+Show your screen while you talk. Everything about the shared screen is here, also what you can change afterwards in the editor.
+
+## Rules
+
+- A screen can be added, changed or removed at any time, also while recording.
+- The box takes the shape of what is shared. No black bars.
+- The screen is recorded at every pixel it has, as its own video, and a new size gets its own file.
+- The X on the picture removes it. Right-click has the rest.
+- The layout is data. The Screen row in the editor changes when and how the screen shows, after recording.
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-06 | There was no way to show a screen. | Screen over me, and Me over screen, on keys 1 to 3. |
+| 2026-12-07 | A thin window sat in a full-size box with black around it, and was not sharp. | The box takes the window's shape, and the recording has every pixel. Fill covers the whole picture. |
+| 2026-12-07 | A screen could not be taken away while recording. | The X, the right-click menu, and Change screen. |
+| 2026-12-07 | A window that was resized lost quality. | Each size is a file of its own. |
+| 2026-12-07 | A layout picked by mistake could not be fixed. | The Screen row. |
+
+## Code
+
+`ScreenCapture` and `ScreenWriter` record. `SceneModel` holds the layout. `SceneCompositor` draws it. The Screen row is in `EditTimeline`.
