@@ -23,7 +23,7 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 - **Record over it:** say it better, right on top of the old one. The original is always kept.
 - **Edit your audio:** clean it up, silence a part, cut the long pauses.
 - **Edit by reading:** your take becomes text. Delete the words, and they're cut from the video (needs macOS 26).
-- **Change your mind:** undo anything, even a retake, even after you quit.
+- **Change your mind:** undo anything, even a part you recorded over, even after you quit.
 - **Send it off:** export a finished video, or everything you recorded plus your cuts, ready for an editor to open.
 - **Blur:** hide a face, a name or anything else on screen.
 - **Read a script:** there's a teleprompter, and it can follow your voice. Fix the words right there, even while recording.
@@ -69,10 +69,10 @@ Click a saved take to edit it:
 | `?` | Explain what the mouse is on |
 | `M` | Silence the voice and keep the picture |
 | `N` | Record over it from where you are |
-| `A` | Add a new part where you are |
+| `A` | Insert: split the take where you are and add a new part. Nothing is removed |
 | `B` | Blur part of the picture |
 | `C` | Show the original |
-| `E` | Continue recording this take, from the end or from where you are. The + on the timeline always adds to the end |
+| `E` | Continue recording from the end of this take, or click the + at the end of the timeline |
 | `R` | Back to the camera, for a new take |
 
 It can also clean up your voice and cut long pauses. Export saves a new video, or just the voice. Takes can be sorted into projects.

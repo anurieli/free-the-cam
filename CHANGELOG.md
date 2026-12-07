@@ -60,3 +60,6 @@
 - Version 1.1.2.
 - Switch to another screen or resize a window while recording, and each one is recorded at its own full size.
 - Version 1.1.3.
+- Continue recording always carries on from the end. To change the middle, use Insert or Record over.
+- While you record into a take, you see the new part grow inside it.
+- Version 1.1.4.

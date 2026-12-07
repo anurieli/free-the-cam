@@ -34,14 +34,6 @@ struct ContentView: View {
             Button(over.kind == .insert ? "Insert Here" : "Record Over From Here") { model.recordInto(over) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("Add to the end instead?") }
-        .confirmationDialog("Continue from where?", isPresented: Binding(get: { model.inMiddle != nil }, set: { if !$0 { model.inMiddle = nil } }),
-                            presenting: model.inMiddle) { over in
-            Button("Add to the End") { model.recordMore() }
-            Button("Record Over From \(clockText(over.range.start))") { model.recordInto(over) }
-            Button("Cancel", role: .cancel) {}
-        } message: { over in
-            Text("You're at \(clockText(over.range.start)). Recording from here replaces the video from this point, for as long as you record. Anything after that stays, and you can undo it.")
-        }
         .onAppear { model.begin() }
     }
 
@@ -60,6 +52,7 @@ struct ContentView: View {
                 PreviewArea(model: model, prompter: prompter)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
+                if let over = model.over, let edit = model.edit { OverStrip(model: model, edit: edit, clock: model.clock, over: over) }
                 TimelineStrip(model: model, clock: model.clock)
                 HStack(spacing: 1) {
                     VideoPanel(clock: model.clock, lowDisk: model.lowDisk)

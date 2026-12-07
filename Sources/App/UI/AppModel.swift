@@ -72,8 +72,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var flash: String?
     /// Waiting for an answer: here, or at the end?
     @Published var atEnd: Over?
-    /// Continue Recording, away from the end: it could mean over the take from here.
-    @Published var inMiddle: Over?
     /// The take open in the editor.
     @Published private(set) var edit: EditorModel?
     @Published private(set) var export: ExportJob?
@@ -597,21 +595,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Carries on from the end. In the middle of the take, asks first.
-    func continueTake() {
-        guard let edit, edit.media != nil else { return }
-        edit.pause()
-        let t = edit.head.time
-        if Self.couldMeanHere(t, of: edit.length) {
-            inMiddle = Over(take: edit.take, range: .init(start: t, end: t), kind: .from)
-        } else {
-            recordMore()
-        }
-    }
-
-    /// At the very start, where a take opens, nobody has picked a spot yet.
-    nonisolated static func couldMeanHere(_ t: Double, of length: Double) -> Bool { t > 0.5 && t < length - 0.5 }
-
     func recordMore() {
         guard let edit, edit.media != nil else { return }
         recordInto(Over(take: edit.take, range: .init(start: edit.length, end: edit.length), kind: .more))
@@ -636,7 +619,6 @@ final class AppModel: ObservableObject {
 
     func recordInto(_ new: Over) {
         atEnd = nil
-        inMiddle = nil
         guard over == nil, state == .idle, active == nil, let edit else { return }
         let take = new.take, range = new.range
         over = new
@@ -1276,7 +1258,7 @@ extension AppModel {
         case "m": action = edit.silence
         case "n": action = recordOver
         case "a": action = insertHere
-        case "e": action = continueTake
+        case "e": action = recordMore
         case "k": action = edit.star
         case "x": action = edit.cutPick
         case "b": action = { edit.startBlur(.box) }

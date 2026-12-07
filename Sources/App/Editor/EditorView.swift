@@ -37,7 +37,7 @@ struct EditorView: View {
             Text(edit.take.title).font(.system(size: 16, weight: .bold)).lineLimit(1)
             HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength)
             Spacer()
-            Button { model.continueTake() } label: { Label("Continue recording", systemImage: "record.circle").fixedSize() }
+            Button { model.recordMore() } label: { Label("Continue recording", systemImage: "record.circle").fixedSize() }
                 .focusable(false)
                 .disabled(edit.media == nil)
                 .howTo("Continue recording")
@@ -741,6 +741,50 @@ struct OverBadge: View {
         case .more: return "Continuing from \(start)"
         }
     }
+}
+
+/// The take, and the new part growing in it.
+struct OverStrip: View {
+    @ObservedObject var model: AppModel
+    let edit: EditorModel
+    @ObservedObject var clock: ClockModel
+    let over: AppModel.Over
+
+    /// How long the take is before and after the new part.
+    static func sides(_ over: AppModel.Over, _ axis: Timeline.Axis, recorded: Double) -> (before: Double, after: Double) {
+        let start = min(axis.view(over.range.start), axis.total)
+        switch over.kind {
+        case .more: return (axis.total, 0)
+        case .insert: return (start, axis.total - start)
+        case .from: return (start, max(0, axis.total - start - recorded))
+        case .part:
+            let old = axis.inserts.first { $0.id == over.cut }
+            return (old?.view ?? start, max(0, axis.total - (old.map { $0.view + $0.length } ?? axis.view(over.range.end))))
+        }
+    }
+
+    var body: some View {
+        // Until it starts, the clock still has the last take's time.
+        let recorded = model.count == nil ? clock.take?.duration ?? 0 : 0
+        let (before, after) = Self.sides(over, edit.axis, recorded: recorded)
+        GeometryReader { geo in
+            let new = max(90, geo.size.width * recorded / max(before + recorded + after, 1))
+            let room = max(0, geo.size.width - new - 8), k = room / max(before + after, 0.01)
+            HStack(spacing: 4) {
+                if before > 0 { block(Color.blue.opacity(0.35)).frame(width: before * k) }
+                block(.red).frame(width: new)
+                    .overlay { Text("Recording \(clockText(recorded))").font(.system(size: 11, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4) }
+                if after > 0 { block(Color.blue.opacity(0.35)).frame(width: after * k) }
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .frame(height: 36)
+        .background(Color.panel)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("The new part in your take")
+    }
+
+    private func block(_ color: Color) -> some View { RoundedRectangle(cornerRadius: 5).fill(color) }
 }
 
 struct EditorBar: View {

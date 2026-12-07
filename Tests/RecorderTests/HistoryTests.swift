@@ -125,7 +125,24 @@ final class HistoryTests: XCTestCase {
             XCTAssertEqual(Double(e.partPeaks["REC_2.mov"]?.count ?? 0) / 100, part.length, accuracy: 1)
             let fill = Timeline.Fill(file: "a", parts: [.init(start: 1, end: 2), .init(start: 5, end: 8)])
             XCTAssertEqual([0, 0.5, 1, 3, 9].map(fill.time), [1, 1.5, 5, 7, 8])
-            XCTAssertEqual([0, 0.4, 12, 32.8, 33].map { AppModel.couldMeanHere($0, of: 33) }, [false, false, true, false, false])
+            // Afterwards, the editor is at the start of the new part.
+            let back = EditorModel(item, after: e)
+            back.start(at: 3, selecting: "REC_2.mov")
+            try await Task.sleep(for: .seconds(2))
+            XCTAssertEqual(back.selection, .cut(part.id))
+            XCTAssertEqual(back.axis.view(back.head.time) + back.head.inside, part.view, accuracy: 0.05)
+            back.close()
+            // The new part, in the strip shown while recording.
+            let plain = Timeline.Axis(gone: [], length: 30)
+            func sides(_ kind: AppModel.Over.Kind, _ a: Double, _ b: Double) -> [Double] {
+                let s = OverStrip.sides(.init(take: item, range: .init(start: a, end: b), kind: kind), plain, recorded: 5)
+                return [s.before, s.after]
+            }
+            XCTAssertEqual(sides(.insert, 10, 10), [10, 20])
+            XCTAssertEqual(sides(.from, 10, 10), [10, 15])
+            XCTAssertEqual(sides(.from, 28, 28), [28, 0])
+            XCTAssertEqual(sides(.part, 10, 20), [10, 10])
+            XCTAssertEqual(sides(.more, 30, 30), [30, 0])
             e.scrub(to: 3 + part.length / 2)
             XCTAssertEqual(e.head.time, 3, accuracy: 0.01)
             XCTAssertEqual(e.head.inside, part.length / 2, accuracy: 0.01)
