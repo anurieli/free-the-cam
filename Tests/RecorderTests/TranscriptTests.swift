@@ -45,6 +45,12 @@ final class TranscriptTests: XCTestCase {
         XCTAssertFalse(words.isEmpty)
     }
 
+    func testBarkWordsStayApart() {
+        let w = [Word(text: "a", start: 0, end: 0.5), Word(text: "b", start: 0.4, end: 0.6), Word(text: "c", start: 1, end: 1.2)]
+        XCTAssertEqual(Bark.apart(w).map(\.end), [0.4, 0.6, 1.2])
+        XCTAssertEqual(Bark.apart([]), [])
+    }
+
     func testFind() {
         let w = words("Um, I like this. You know, uh the THING is, you knew")
         XCTAssertEqual(Transcript.fillers(in: w), [.init(words: 0..<1, sure: true), .init(words: 2..<3, sure: false), .init(words: 4..<6, sure: false), .init(words: 6..<7, sure: true)])

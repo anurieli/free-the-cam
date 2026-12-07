@@ -11,7 +11,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Document` | What is saved: projects, takes, the edit and its undo history | Nothing |
 | `Editing` | Every way to change an edit: cuts, words, blurs | `Document` |
 | `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
-| `Transcription` | Speech to words | `Document` |
+| `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
 | `Render` | Turns an edit into something that plays or exports | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut: Apple's or Ollama's on this Mac, Claude or ChatGPT | `Document`, `Editing` |

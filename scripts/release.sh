@@ -14,6 +14,8 @@ strip -S -x "$APP/Contents/MacOS/"*
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIcon.iconset
 cp LICENSE "$APP/Contents/Resources/"
+mkdir "$APP/Contents/Resources/Licenses"
+cp -R "$BUILD/b/checkouts/FluidAudio/LICENSE" "$BUILD/b/checkouts/FluidAudio/ThirdPartyLicenses" "$APP/Contents/Resources/Licenses/"
 codesign --force --deep -s "${SIGN_IDENTITY:--}" "$APP"
 if cat "$APP/Contents/MacOS/"* | strings - | grep -F "$HOME"; then echo "The app has this Mac's folder names in it." >&2; exit 1; fi
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" scripts/Info.plist)

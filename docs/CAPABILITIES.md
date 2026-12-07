@@ -117,7 +117,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
-| Make a transcript on the Mac | Transcript tab, needs macOS 26 | Tested with one real take |
+| Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take. Downloading the model from inside the app built |
 | Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
 | Make its text smaller or larger | Buttons beside Search | Tested |
 | Find fillers by what is around them, and ums in the sound | Items, under Fillers | Tested, and counted on one real 17-minute take with Claude. Cutting them by ear not checked yet |
@@ -188,6 +188,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.18**: Transcripts are better. They keep your ums and repeats, so you can cut them, and a 17-minute take takes seconds. For an older take, click Make it again above its transcript.
 - **Version 1.17**: When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere.
 - **Version 1.16**: Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in Settings.
 - **Version 1.15**: Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click.
@@ -333,9 +334,11 @@ Everything you did to a take is listed at the right: cuts, blurs, stars and more
 
 #### Transcript
 
-Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.
+Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.
 
-- **Make transcript**: Turns what you said into text. The first time, the Mac downloads Apple's English speech model. Parts you add or record over are included.
+- **Make transcript**: Turns what you said into text. The first time, it downloads Bark, a free speech model that keeps your ums and repeats. It's 420 MB. Parts you add or record over are included.
+- **Make it again**: Listens to this take again and replaces the transcript. Your cuts stay. Use it for takes you made a transcript of before version 1.18.
+- **Pick who listens**: In Settings, Transcripts use. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac.
 - **Go to a word**: Click it. The word being said is green.
 - **Cut words** (`Delete`, `X`): Drag over the words first. Cut words are crossed out.
 - **Put words back**: Click a crossed-out word, or select several and press Delete.

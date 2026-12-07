@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.18 (2026-12-07)
+
+- Transcripts are made by Bark 3, a speech model that keeps your ums and repeats so you can cut them. It's free and runs on your Mac. The first time, it downloads 420 MB.
+- Transcripts now work on macOS 15 too, with an Apple chip. Apple's is still there, in Settings.
+- Make it again, above the transcript, redoes an older one. Your cuts stay.
+
 ## 1.17 (2026-12-07)
 
 - When you delete takes that Footage has too, you pick: Only from Free the Cam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, and Put it back brings back both. It needs a Footage with `footage trash`.

@@ -1107,21 +1107,34 @@ final class EditorModel: ObservableObject {
 
     func go(to word: Word) { go(to: timeline.output(of: word, pieces)) }
 
-    func transcribe() {
+    /// How far listening is. It changes often, so it's apart.
+    final class Listening: ObservableObject { @Published var step = Bark.Step.listening }
+    let listening = Listening()
+
+    /// Again: also what was listened to before. What was saved stays until there's something new.
+    func transcribe(again: Bool = false) {
         guard words != .working else { return }
         words = .working
-        let wavs = wavs
+        wordPick = nil
+        listening.step = .listening
+        let wavs = wavs, listening = listening
+        let step: @Sendable (Bark.Step) -> Void = { s in DispatchQueue.main.async { if listening.step != s { listening.step = s } } }
         Task {
             do {
-                for wav in wavs where Transcript.saved(for: wav) == nil {
+                for wav in Set(wavs) where again || Transcript.saved(for: wav) == nil {
                     guard !closed else { return }
-                    let found = try await Task.detached(priority: .utility) { try await Transcriber.words(of: wav) }.value
+                    let found = try await Task.detached(priority: .utility) { try await Transcriber.words(of: wav, step: step) }.value
                     Transcript.save(found, for: wav)
                 }
                 guard !closed else { return }
                 useSavedWords()
             } catch {
-                words = .failed("Could not make the transcript: \(error.localizedDescription)")
+                if again, wavs.allSatisfy({ Transcript.saved(for: $0) != nil }) {
+                    useSavedWords()
+                    AppModel.shared.problem = "Could not make the transcript again: \(error.localizedDescription)"
+                } else {
+                    words = .failed("Could not make the transcript: \(error.localizedDescription)")
+                }
             }
         }
     }

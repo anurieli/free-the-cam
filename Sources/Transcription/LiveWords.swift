@@ -66,7 +66,7 @@ package final class LiveWords: @unchecked Sendable {
 
     @available(macOS 26, *)
     private func listen(_ mine: Int, _ show: @escaping ([Word]) -> Void) async {
-        guard await Transcriber.ready() == .yes,
+        guard await Transcriber.ready(.apple) == .yes,
               let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US")) else { return }
         let module = SpeechTranscriber(
             locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [.audioTimeRange])

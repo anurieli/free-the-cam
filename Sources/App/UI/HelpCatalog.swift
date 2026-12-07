@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.18", text: "Transcripts are better. They keep your ums and repeats, so you can cut them, and a 17-minute take takes seconds. For an older take, click Make it again above its transcript."),
             .init(name: "Version 1.17", text: "When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere."),
             .init(name: "Version 1.16", text: "Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in Settings."),
             .init(name: "Version 1.15", text: "Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click."),
@@ -164,8 +165,10 @@ enum HelpCatalog {
             .init(name: "Edited by Claude", text: "What Claude cut by itself, with its reasons. It shows up once there is some. Turn one off to play it again, or click Undo all of these."),
             .init(name: "Cut long pauses", text: "Under Pauses. Finds every silence as long as you pick, and cuts it."),
         ]),
-        .init(title: "Transcript", group: "Editing", note: "Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.", entries: [
-            .init(name: "Make transcript", text: "Turns what you said into text. The first time, the Mac downloads Apple's English speech model. Parts you add or record over are included."),
+        .init(title: "Transcript", group: "Editing", note: "Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.", entries: [
+            .init(name: "Make transcript", text: "Turns what you said into text. The first time, it downloads Bark, a free speech model that keeps your ums and repeats. It's 420 MB. Parts you add or record over are included."),
+            .init(name: "Make it again", text: "Listens to this take again and replaces the transcript. Your cuts stay. Use it for takes you made a transcript of before version 1.18."),
+            .init(name: "Pick who listens", text: "In Settings, Transcripts use. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac."),
             .init(name: "Go to a word", text: "Click it. The word being said is green."),
             .init(name: "Cut words", keys: ["Delete", "X"], text: "Drag over the words first. Cut words are crossed out."),
             .init(name: "Put words back", text: "Click a crossed-out word, or select several and press Delete."),

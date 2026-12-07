@@ -66,7 +66,7 @@ final class LiveWordsTests: XCTestCase {
 
     func testHearsWordsWithTheirTimes() async throws {
         // say -o speech.wav --data-format=LEF32@48000 "..."
-        guard let folder = ProcessInfo.processInfo.environment["RECORDER_TAKE"], FileManager.default.fileExists(atPath: folder + "/speech.wav"), await Transcriber.ready() == .yes else { throw XCTSkip() }
+        guard let folder = ProcessInfo.processInfo.environment["RECORDER_TAKE"], FileManager.default.fileExists(atPath: folder + "/speech.wav"), await Transcriber.ready(.apple) == .yes else { throw XCTSkip() }
         let file = try AVAudioFile(forReading: URL(fileURLWithPath: folder).appendingPathComponent("speech.wav"))
         final class Box: @unchecked Sendable { var words: [Word] = []; var updates = 0 }
         let box = Box()
@@ -88,7 +88,7 @@ final class LiveWordsTests: XCTestCase {
         print("HEARD", box.updates, box.words.map { "\($0.text)@\(String(format: "%.1f", $0.start))" }.joined(separator: " "))
         XCTAssertGreaterThan(box.words.count, 5)
         XCTAssertTrue(box.words.allSatisfy { $0.start >= 99.9 && $0.end < 126 })
-        let whole = try await Transcriber.words(of: file.url)
+        let whole = try await Transcriber.words(of: file.url, with: .apple)
         XCTAssertEqual(box.words.first?.start ?? 0, 100 + (whole.first?.start ?? 0), accuracy: 1.5)
     }
 

@@ -6,7 +6,16 @@ import Speech
 package enum Transcriber {
     package enum Ready { case yes, needsDownload, no }
 
-    package static func ready() async -> Ready {
+    /// Who listens.
+    package enum Ear: String, CaseIterable, Sendable {
+        case bark, apple
+        package static let key = "transcriptsUse"
+        /// Bark, unless Apple's was picked or this Mac can't.
+        package static var picked: Self { Bark.works ? UserDefaults.standard.string(forKey: key).flatMap(Self.init) ?? .bark : .apple }
+    }
+
+    package static func ready(_ ear: Ear = .picked) async -> Ready {
+        if ear == .bark { return !Bark.works ? .no : Bark.isHere ? .yes : .needsDownload }
         guard #available(macOS 26, *), SpeechTranscriber.isAvailable, let module = await module() else { return .no }
         switch await AssetInventory.status(forModules: [module]) {
         case .installed: return .yes
@@ -21,8 +30,13 @@ package enum Transcriber {
         return SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [.audioTimeRange])
     }
 
-    /// Downloads Apple's speech model first if it is not on this Mac.
-    package static func words(of wav: URL) async throws -> [Word] {
+    /// Downloads the speech model first if it is not on this Mac.
+    package static func words(of wav: URL, with ear: Ear = .picked, step: @escaping @Sendable (Bark.Step) -> Void = { _ in }) async throws -> [Word] {
+        let words = Transcript.tidy(ear == .bark ? try await Bark.words(of: wav, step: step) : try await apple(wav))
+        return (try? Loudness(of: wav).tighten(words)) ?? words
+    }
+
+    private static func apple(_ wav: URL) async throws -> [Word] {
         guard #available(macOS 26, *), let module = await module() else { throw RecorderError("Transcripts need macOS 26.") }
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) { try await request.downloadAndInstall() }
         let file = try AVAudioFile(forReading: wav)
@@ -48,7 +62,6 @@ package enum Transcriber {
             await analyzer.cancelAndFinishNow()
             throw error
         }
-        let words = Transcript.tidy(try await heard.value)
-        return (try? Loudness(of: wav).tighten(words)) ?? words
+        return try await heard.value
     }
 }

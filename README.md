@@ -22,7 +22,7 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 - **Add:** forgot to say something? Record it and drop it in the middle, or keep going from the end.
 - **Record over it:** say it better, right on top of the old one. The original is always kept.
 - **Edit your audio:** clean it up, silence a part, cut the long pauses.
-- **Edit by reading:** your take becomes text. Delete the words, and they're cut from the video (needs macOS 26).
+- **Edit by reading:** your take becomes text. Delete the words, and they're cut from the video (needs macOS 15 and an Apple chip).
 - **Change your mind:** undo anything, even a part you recorded over, even after you quit.
 - **Send it off:** export a finished video, or everything you recorded plus your cuts, ready for an editor to open.
 - **Blur:** hide a face, a name or anything else on screen.
@@ -134,4 +134,4 @@ Found a bug? Open an issue. Fixed it? Send a pull request. `swift test` runs the
 - [Everything it can do](docs/CAPABILITIES.md)
 - [What changed](CHANGELOG.md)
 
-[MIT license](LICENSE).
+[MIT license](LICENSE). Transcripts use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) and Underdog Bark 3.0 by Conway Research ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [the model](https://huggingface.co/FluidInference/bark-3.0-coreml)), which the app downloads.

@@ -21,9 +21,11 @@ struct TranscriptPanel: View {
             switch edit.words {
             case .waiting: hint("Opening...")
             case .working:
-                HStack(spacing: 8) { ProgressView().controlSize(.small); hint("Listening to your take...") }
+                ListeningState(listening: edit.listening)
             case .ask:
-                hint("Read your take as text, and cut it by deleting words. It happens on this Mac. The first time, the Mac downloads Apple's English speech model.")
+                hint("Read your take as text, and cut it by deleting words. It happens on this Mac. " + (Transcriber.Ear.picked == .bark
+                    ? "The first time, it downloads Bark, a free English speech model that keeps your ums. It's 420 MB. To use Apple's instead, go to Settings."
+                    : "The first time, the Mac downloads Apple's English speech model."))
                 Button("Make transcript") { edit.transcribe() }.focusable(false).howTo("Make transcript")
             case let .failed(why):
                 hint(why)
@@ -61,6 +63,7 @@ struct TranscriptPanel: View {
                 panel = "cuts"
             }
             .howTo("Find fillers")
+            Button("Make it again") { edit.transcribe(again: true) }.howTo("Make it again")
         }
         .focusable(false)
         TranscriptText(edit: edit, words: words, size: size)
@@ -77,6 +80,39 @@ struct TranscriptPanel: View {
         match = n % matches.count
         edit.wordPick = matches[match]
         edit.goToPick()
+    }
+}
+
+private struct ListeningState: View {
+    @ObservedObject var listening: EditorModel.Listening
+
+    var body: some View {
+        if case let .downloading(done) = listening.step {
+            ProgressView(value: min(max(done, 0), 1)) { Text("Downloading the speech model. This happens once.").font(.callout).foregroundStyle(.secondary) }
+        } else {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(listening.step == .preparing ? "Getting ready. The first time takes a minute or two." : "Listening to your take...").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// In Settings.
+struct TranscriptSettings: View {
+    @AppStorage(Transcriber.Ear.key) private var ear = Transcriber.Ear.bark
+
+    var body: some View {
+        if Bark.works {
+            Picker("Transcripts use", selection: $ear) {
+                Text("Bark 3 (best)").tag(Transcriber.Ear.bark)
+                Text("Apple's").tag(Transcriber.Ear.apple)
+            }
+            .help("What turns your voice into text.")
+            .padding(.top, 12)
+            Text(ear == .bark ? "Keeps your ums and repeats, so you can cut them. Free, in English, and nothing you say leaves this Mac. \(Bark.isHere ? "It's on this Mac." : "It downloads 420 MB the first time.")" : "Built into macOS 26. It leaves out most ums and repeats. Nothing you say leaves this Mac.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
     }
 }
 

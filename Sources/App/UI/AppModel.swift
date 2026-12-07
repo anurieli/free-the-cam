@@ -602,7 +602,7 @@ final class AppModel: ObservableObject {
         clock.bar = RecordingBar(words: clock.bar.words)
         if !clock.place.whole { clock.place.live() }
         live.start { [weak self] words in MainActor.assumeIsolated { self?.clock.bar.said = words } }
-        Task { clock.bar.words = await Transcriber.ready() }
+        Task { clock.bar.words = await Transcriber.ready(.apple) }
         clock.time = 0
         clock.fileSize = 0
         clock.dropped = 0
