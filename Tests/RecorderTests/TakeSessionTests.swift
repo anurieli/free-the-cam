@@ -344,6 +344,30 @@ final class TakeFilesTests: XCTestCase {
         XCTAssertEqual(TakeLibrary.parts(of: p, in: [a, p]).map(\.name), [])
     }
 
+    func testSelectingTakes() {
+        let all = ["a", "b", "c", "d"]
+        var (picked, from) = TakeLibrary.pick("b", in: all, picked: [], from: nil, range: false)
+        XCTAssertEqual(picked, ["b"])
+        (picked, from) = TakeLibrary.pick("d", in: all, picked: picked, from: from, range: true)
+        XCTAssertEqual(picked, ["b", "c", "d"])
+        (picked, from) = TakeLibrary.pick("a", in: all, picked: picked, from: from, range: true)
+        XCTAssertEqual(picked, ["a", "b", "c", "d"])
+        (picked, from) = TakeLibrary.pick("c", in: all, picked: picked, from: from, range: false)
+        XCTAssertEqual(picked, ["a", "b", "d"])
+        XCTAssertEqual(TakeLibrary.pick("c", in: all, picked: [], from: "gone", range: true).0, ["c"])
+    }
+
+    func testAsksBeforeDeleting() {
+        func take(_ name: String) -> TakeItem {
+            TakeItem(name: name, movie: URL(fileURLWithPath: "/x/\(name).mov"), wav: nil, project: nil, title: name, date: Date(), length: 1, bytes: 1, width: 1, height: 1, marks: [], cuts: 0, stars: 0)
+        }
+        XCTAssertEqual(TakeLibrary.trashQuestion([take("One")]), "Are you sure you want to delete \u{201C}One\u{201D}?")
+        XCTAssertEqual(TakeLibrary.trashDetails([take("One")], size: "2 GB"), "It goes to the Trash, and you can put it back. Emptying the Trash frees 2 GB.")
+        let many = (1...8).map { take("T\($0)") }
+        XCTAssertEqual(TakeLibrary.trashQuestion(many), "Are you sure you want to delete 8 takes?")
+        XCTAssertTrue(TakeLibrary.trashDetails(many, size: "2 GB").hasPrefix("T1\nT2\nT3\nT4\nT5\nT6\nand 2 more\n\nThey go"))
+    }
+
     func testFindsFootageCopies() throws {
         let file = dir.appendingPathComponent("inbox/abc/REC_1.mov")
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

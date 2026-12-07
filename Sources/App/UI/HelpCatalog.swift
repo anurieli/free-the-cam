@@ -69,7 +69,7 @@ enum HelpCatalog {
             .init(name: "Script: side, top, off", keys: ["T"],
                   text: "Shows the script beside the picture, over the top of it, or not at all."),
             .init(name: "Move a line", keys: ["Up", "Down"], text: "Moves without marking a cut. You can also click a line."),
-            .init(name: "Text size", keys: ["+", "-"], text: "Makes the script bigger or smaller."),
+            .init(name: "Text size", keys: ["+", "-"], text: "Makes the script larger or smaller. The two letter buttons above the script do the same."),
         ]),
         .init(title: "Follow Voice", group: "Recording",
               note: "Follow Voice moves the script for you as you read it aloud. It never starts, stops or changes the recording. You need a script open. It listens on this Mac only, in English.",
@@ -146,6 +146,7 @@ enum HelpCatalog {
             .init(name: "Cut words", keys: ["Delete", "X"], text: "Drag over the words first. Cut words are crossed out."),
             .init(name: "Put words back", text: "Click a crossed-out word, or select several and press Delete."),
             .init(name: "Remove filler words", text: "Finds every um and uh, and words like \"you know\". You choose which to cut."),
+            .init(name: "Transcript text size", text: "The two letter buttons beside Search make the words smaller or larger. Your size is kept."),
             .init(name: "Search", text: "Type in the box and press Return for the next match. Esc goes back."),
         ]),
         .init(title: "Blur", group: "Editing", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
@@ -167,7 +168,8 @@ enum HelpCatalog {
             .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),
             .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),
             .init(name: "Rename a take", text: "Click its name above the picture, or double-click it in the list. Return saves it."),
-            .init(name: "Trash a take", text: "Click the trash can on it. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies in Footage or on another drive stay, and the message says so for Footage."),
+            .init(name: "Trash a take", keys: ["Delete"], text: "Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies in Footage or on another drive stay, and the message says so for Footage."),
+            .init(name: "Select several takes", keys: ["Cmd A"], text: "Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together."),
             .init(name: "More", text: "Right-click a take to rename it, move it to another project or put it in the Trash."),
         ]),
         .init(title: "Export", group: "Saving", entries: [

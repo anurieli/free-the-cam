@@ -42,7 +42,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Show it at the side, over the top of the picture, or not at all | `T` | Built |
 | Move one line | `Up`, `Down` | Built |
 | Jump to a line | Click it | Built |
-| Change the text size | `+`, `-` | Built |
+| Change the script's text size | Buttons above the script, or `+`, `-` | Sizes tested, buttons built |
 | Follow Voice, processed on this Mac | `V`, or the switch above the script | Matching tested, real speech not |
 
 ## Mark cuts while recording
@@ -110,6 +110,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Go back to recording | `R` | Built |
 | Make a transcript on the Mac | Transcript tab, needs macOS 26 | Tested with one real take |
 | Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
+| Make its text smaller or larger | Buttons beside Search | Tested |
 | Remove filler words, after showing which | Transcript tab | Finding them tested, list built |
 | Undo and redo everything, 10 steps or as many as you set, after quitting too | `Cmd+Z`, `Shift+Cmd+Z` | Tested with a copy of a real take |
 | Delete a part outright | `Delete` | Tested |
@@ -134,7 +135,8 @@ Record over, Insert and Continue recording switch to the recorder, with a 3-2-1 
 | See length, size and folder | Takes list | Size tested, the rest built |
 | Rename a take | Click its name in the editor, or double-click it in the list | Saving tested, typing built |
 | Move a take | Right-click it | Tested |
-| Put a take and its parts in the Trash, and back | The trash can on it | Files tested, button built |
+| Put a take and its parts in the Trash, and back | The trash can on it, or `Delete`. Asks first | Files and text tested, dialog built |
+| Select several takes and trash them together | `Cmd`-click, `Shift`-click, `Cmd+A` | Selecting tested, clicks built |
 | Cancel a recording, or start it over | `Cmd+Delete`, `Cmd+R` | Built |
 | Record or trash while takes are still being copied or sent | `R`, or the trash can | Stopping a copy tested, the rest built |
 
@@ -210,7 +212,7 @@ Show your script while you record. To write or change one, see Script.
 - **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
 - **Script: side, top, off** (`T`): Shows the script beside the picture, over the top of it, or not at all.
 - **Move a line** (`Up`, `Down`): Moves without marking a cut. You can also click a line.
-- **Text size** (`+`, `-`): Makes the script bigger or smaller.
+- **Text size** (`+`, `-`): Makes the script larger or smaller. The two letter buttons above the script do the same.
 
 #### Follow Voice
 
@@ -293,6 +295,7 @@ Cut your video by deleting words. Open a take and click Transcript at the top ri
 - **Cut words** (`Delete`, `X`): Drag over the words first. Cut words are crossed out.
 - **Put words back**: Click a crossed-out word, or select several and press Delete.
 - **Remove filler words**: Finds every um and uh, and words like "you know". You choose which to cut.
+- **Transcript text size**: The two letter buttons beside Search make the words smaller or larger. Your size is kept.
 - **Search**: Type in the box and press Return for the next match. Esc goes back.
 
 #### Blur
@@ -323,7 +326,8 @@ Write it here and fix it as you go, even while recording.
 - **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
 - **Rename a take**: Click its name above the picture, or double-click it in the list. Return saves it.
-- **Trash a take**: Click the trash can on it. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies in Footage or on another drive stay, and the message says so for Footage.
+- **Trash a take** (`Delete`): Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies in Footage or on another drive stay, and the message says so for Footage.
+- **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
 - **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
 
 #### Export

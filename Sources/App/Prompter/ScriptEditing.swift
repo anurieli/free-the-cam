@@ -119,6 +119,25 @@ final class ScriptTextView: NSTextView {
 }
 
 /// Above the script, at the side or over the picture: its name, and Follow Voice.
+/// Makes some text smaller or larger.
+struct TextSizeButtons: View {
+    let help: String
+    @Binding var size: Double
+    let range: ClosedRange<Double>
+    let smaller: () -> Void, larger: () -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Button(action: smaller) { Image(systemName: "textformat.size.smaller") }
+                .disabled(size <= range.lowerBound).howTo(help, "Smaller text").accessibilityLabel("Smaller text")
+            Button(action: larger) { Image(systemName: "textformat.size.larger") }
+                .disabled(size >= range.upperBound).howTo(help, "Larger text").accessibilityLabel("Larger text")
+        }
+        .focusable(false)
+        .fixedSize()
+    }
+}
+
 struct PrompterHeader: View {
     let model: AppModel
     @ObservedObject var prompter: PrompterModel
@@ -140,6 +159,7 @@ struct PrompterHeader: View {
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Color.accentColor, in: Capsule())
                 Spacer(minLength: 0)
+                textSize
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { nameAndPencil; follow }
@@ -157,7 +177,12 @@ struct PrompterHeader: View {
     @ViewBuilder private var nameAndPencil: some View {
         if let shown = prompter.script?.title { name(shown) }
         Spacer(minLength: 0)
+        textSize
         Button { model.editScript() } label: { Image(systemName: "pencil") }.focusable(false).howTo("Edit Script")
+    }
+
+    private var textSize: some View {
+        TextSizeButtons(help: "Text size", size: $prompter.fontSize, range: PrompterModel.fontRange, smaller: prompter.smaller, larger: prompter.bigger)
     }
 
     @ViewBuilder private var follow: some View {

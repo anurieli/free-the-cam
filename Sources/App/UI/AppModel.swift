@@ -224,6 +224,17 @@ final class AppModel: ObservableObject {
         /// What Footage still has.
         var copies: [URL] = []
     }
+
+    /// Takes that are selected in the list, to do something with all of them.
+    @Published private(set) var picked: Set<String> = []
+    private var pickedFrom: String?
+    /// About to go to the Trash, when the person says yes.
+    @Published var trashing: Trashing?
+
+    struct Trashing {
+        let takes: [TakeItem]
+        let question: String, details: String
+    }
     private var lastMove = Date.distantPast
     private var whenFinished: (() -> Void)?
 
@@ -466,7 +477,7 @@ final class AppModel: ObservableObject {
         }
         let fm = FileManager.default
         if thrown {
-            throwOut(result.files.movie, again ? "Started over. The last try is in the Trash." : "Recording cancelled. It's in the Trash.")
+            throwOut([result.files.movie], again ? "Started over. The last try is in the Trash." : "Recording cancelled. It's in the Trash.")
             if again, prompter.script != nil { prompter.jump(to: done.line, how: .key) }
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             let wav = result.files.wav
@@ -539,9 +550,9 @@ final class AppModel: ObservableObject {
     }
 
     /// To the Trash, with the parts recorded into it, and a way back.
-    private func throwOut(_ movie: URL, _ message: String, parts: [URL] = []) {
+    private func throwOut(_ movies: [URL], _ message: String) {
         var moved: [TakeLibrary.Moved] = [], copies: [URL] = [], bytes: Int64 = 0
-        for movie in [movie] + parts {
+        for movie in movies {
             let name = movie.deletingPathExtension().lastPathComponent
             handoff.cancel(name)
             takeStatus[name] = nil
@@ -553,7 +564,7 @@ final class AppModel: ObservableObject {
             }
         }
         var message = message + " Empty the Trash to free \(sizeText(bytes))."
-        if !copies.isEmpty { message += " Footage still has its own copy, \(sizeText(TakeLibrary.size(copies)))." }
+        if !copies.isEmpty { message += Self.footage(copies) }
         library.reload()
         clock.take = nil
         clock.time = 0
@@ -563,6 +574,10 @@ final class AppModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + (copies.isEmpty ? 15 : 45)) { [weak self] in
             MainActor.assumeIsolated { if self?.trashed?.id == new.id { self?.trashed = nil } }
         }
+    }
+
+    private static func footage(_ copies: [URL]) -> String {
+        " Footage still has \(copies.count == 1 ? "its own copy" : "its own copies"), \(sizeText(TakeLibrary.size(copies)))."
     }
 
     func putBack() {
@@ -764,20 +779,70 @@ final class AppModel: ObservableObject {
         attempt { try release([take]); try library.move(take, to: project) }
     }
 
-    func trash(_ take: TakeItem) {
-        guard take.name != active?.files.baseName else { return show("Stop the take first") }
-        guard !placing, over?.take.id != take.id else { return show("Finish recording into this take first") }
-        if exporting, export?.name == take.name { problem = "This take is being exported. Try again when it is done."; return }
-        if edit?.take.id == take.id { closeEditor() }
-        // What was already copied or sent stays there.
-        let sent = takeStatus[take.name] == .saved ? takeAfter[take.name] : nil
-        let copy = sent == .copy ? " The copy in your other folder stays." : ""
-        let parts = TakeLibrary.parts(of: take, in: library.takes)
-        if let part = parts.first(where: { exporting && export?.name == $0.name || over?.take.id == $0.id }) {
-            return show("\(part.title) is being used. Try again when it's done.")
+    // MARK: Several takes at once
+
+    var pickedTakes: [TakeItem] { library.shown.filter { picked.contains($0.id) } }
+
+    func pick(_ take: TakeItem, range: Bool = false) {
+        edit?.clearSelection()  // so Delete can only mean the takes
+        (picked, pickedFrom) = TakeLibrary.pick(
+            take.id, in: library.shown.map(\.id), picked: Set(pickedTakes.map(\.id)), from: pickedFrom ?? edit?.take.id, range: range)
+    }
+
+    func pickAll() {
+        edit?.clearSelection()
+        picked = Set(library.shown.map(\.id))
+    }
+
+    func pickNone() {
+        pickedFrom = nil
+        if !picked.isEmpty { picked = [] }
+    }
+
+    /// A take, or every selected one if it is one of those.
+    func withPicked(_ take: TakeItem) -> [TakeItem] { picked.contains(take.id) ? pickedTakes : [take] }
+
+    // MARK: To the Trash
+
+    /// With the parts recorded into them.
+    private func allOf(_ takes: [TakeItem]) -> [TakeItem] {
+        let ids = Set(takes.map(\.id)), others = library.takes.filter { !ids.contains($0.id) }
+        return takes + takes.flatMap { TakeLibrary.parts(of: $0, in: others) }
+    }
+
+    /// Why these can't go now.
+    private func busy(_ all: [TakeItem]) -> String? {
+        for take in all {
+            if take.name == active?.files.baseName { return "Stop the take first" }
+            if placing || over?.take.id == take.id { return "Finish recording into this take first" }
+            if exporting, export?.name == take.name { return "\(take.title) is being exported. Try again when it's done." }
         }
-        if let edit, parts.contains(where: { $0.id == edit.take.id }) { closeEditor() }
-        throwOut(take.movie, "\(take.title) is in the Trash.\(copy)", parts: parts.map(\.movie))
+        return nil
+    }
+
+    /// Asks first.
+    func askTrash(_ takes: [TakeItem]) {
+        guard !takes.isEmpty else { return }
+        let all = allOf(takes)
+        if let why = busy(all) { return show(why) }
+        let bytes = all.reduce(Int64(0)) { $0 + TakeLibrary.size((try? TakeLibrary.files(of: $1.movie)) ?? []) }
+        let copies = all.flatMap { FootageHandoff.copies(of: $0.name) }
+        trashing = .init(
+            takes: takes, question: TakeLibrary.trashQuestion(takes),
+            details: TakeLibrary.trashDetails(takes, size: sizeText(bytes)) + (copies.isEmpty ? "" : Self.footage(copies)))
+    }
+
+    /// The person said yes.
+    func trash(_ takes: [TakeItem]) {
+        let all = allOf(takes)
+        guard !all.isEmpty else { return }
+        if let why = busy(all) { return show(why) }
+        if let edit, all.contains(where: { $0.id == edit.take.id }) { closeEditor() }
+        pickNone()
+        // What was already copied or sent stays there.
+        let copied = takes.contains { takeStatus[$0.name] == .saved && takeAfter[$0.name] == .copy }
+        let what = takes.count == 1 ? "\(takes[0].title) is" : "\(takes.count) takes are"
+        throwOut(all.map(\.movie), "\(what) in the Trash.\(copied ? " The copy in your other folder stays." : "")")
     }
 
     /// Parts nothing uses. They can be got back from the Trash.
@@ -1282,6 +1347,21 @@ final class AppModel: ObservableObject {
         if modifiers == .command, isTaking, over == nil, key == "r" || event.keyCode == 51 {
             if !event.isARepeat { cancelTake(startOver: key == "r") }
             return true
+        }
+        if over == nil, !isTaking, showTakes {
+            if modifiers == .command, key == "a", text == nil {
+                pickAll()
+                return true
+            }
+            if modifiers.isEmpty, event.keyCode == 53, !picked.isEmpty {
+                pickNone()
+                return true
+            }
+            if modifiers.isEmpty || modifiers == .command, event.keyCode == 51 || event.keyCode == 117, !pickedTakes.isEmpty,
+               edit == nil || edit?.selection == nil && edit?.wordPick == nil && edit?.picked.isEmpty == true {
+                if !event.isARepeat { askTrash(pickedTakes) }
+                return true
+            }
         }
         if let edit, over == nil { return modifiers.isEmpty && editKey(event, key, edit) }
         if modifiers == .option, event.keyCode == 123 || event.keyCode == 124 {

@@ -17,7 +17,7 @@ enum PrompterMove { case key, click, back, voice }
 
 @MainActor
 final class PrompterModel: ObservableObject {
-    static let fontRange: ClosedRange<Double> = 20...96
+    static let fontRange: ClosedRange<Double> = 12...96
     static let defaultFontSize: Double = 40
     private static let layoutKey = "prompter.layout"
     private static let fontKey = "prompter.fontSize"
@@ -78,8 +78,8 @@ final class PrompterModel: ObservableObject {
         onMove?(old, target, how)
     }
 
-    func bigger() { fontSize = Self.clamp(fontSize + 4) }
-    func smaller() { fontSize = Self.clamp(fontSize - 4) }
+    func bigger() { fontSize = Self.clamp(fontSize + (fontSize < 28 ? 2 : 4)) }
+    func smaller() { fontSize = Self.clamp(fontSize - (fontSize <= 28 ? 2 : 4)) }
 
     private static func clamp(_ size: Double) -> Double {
         min(max(size, fontRange.lowerBound), fontRange.upperBound)

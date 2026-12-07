@@ -293,6 +293,24 @@ final class TakeLibrary: ObservableObject {
         reload()
     }
 
+    /// Selects one more or one less, or everything from `from` to it.
+    nonisolated static func pick(_ id: String, in all: [String], picked: Set<String>, from: String?, range: Bool) -> (Set<String>, String?) {
+        if range, let a = from.flatMap({ all.firstIndex(of: $0) }), let b = all.firstIndex(of: id) {
+            return (picked.union(all[min(a, b)...max(a, b)]), from)
+        }
+        return (picked.symmetricDifference([id]), id)
+    }
+
+    nonisolated static func trashQuestion(_ takes: [TakeItem]) -> String {
+        takes.count == 1 ? "Are you sure you want to delete \u{201C}\(takes[0].title)\u{201D}?" : "Are you sure you want to delete \(takes.count) takes?"
+    }
+
+    nonisolated static func trashDetails(_ takes: [TakeItem], size: String) -> String {
+        let one = takes.count == 1
+        let names = one ? "" : takes.prefix(6).map(\.title).joined(separator: "\n") + (takes.count > 6 ? "\nand \(takes.count - 6) more" : "") + "\n\n"
+        return names + "\(one ? "It goes" : "They go") to the Trash, and you can put \(one ? "it" : "them") back. Emptying the Trash frees \(size)."
+    }
+
     func trash(_ take: TakeItem) throws {
         var moved: [Moved] = []
         try Self.trash(take.movie, &moved)

@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.4.2 (2026-12-07)
+
+- Buttons for smaller and larger text, in the transcript and above the script. The script can be much smaller than before.
+- Deleting a take asks first.
+- Select several takes with Cmd-click, Shift-click or Cmd A, and delete them together.
+
 ## 1.4.1 (2026-12-07)
 
 - Playing a take in the editor no longer makes the window lag. Drawing it takes about a third of the work it did, and nothing while the video is still.

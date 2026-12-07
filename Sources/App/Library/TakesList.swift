@@ -35,6 +35,7 @@ struct TakesList: View {
             .disabled(model.state != .idle)
             .padding([.horizontal, .top], 12)
 
+            if !model.pickedTakes.isEmpty { pickedBar }
             ScrollView {
                 VStack(spacing: 8) {
                     if model.state != .idle { live }
@@ -67,7 +68,27 @@ struct TakesList: View {
         }
     }
 
+    private var pickedBar: some View {
+        Flow {
+            Text("\(model.pickedTakes.count) selected").font(.system(size: 13, weight: .semibold)).fixedSize()
+            Button("Select all") { model.pickAll() }.fixedSize().howTo("Select several takes", "Selects every take in this project.")
+            Button { model.askTrash(model.pickedTakes) } label: { Image(systemName: "trash") }.howTo("Trash a take", "Moves the selected takes to the Trash. Asks first.")
+            Button { model.pickNone() } label: { Image(systemName: "xmark") }.howTo("Select several takes", "Selects none.").accessibilityLabel("Select none")
+        }
+        .controlSize(.small).focusable(false)
+        .padding(.horizontal, 12)
+    }
+
+    /// Like in Finder: Cmd adds one, Shift adds everything up to it.
+    private func click(_ take: TakeItem) {
+        let keys = NSEvent.modifierFlags
+        if keys.contains(.shift) || keys.contains(.command) { return model.pick(take, range: keys.contains(.shift)) }
+        model.pickNone()
+        model.openEditor(take)
+    }
+
     private func go(_ project: String?) {
+        model.pickNone()
         let unused = library.unusedInProject()
         if unused.isEmpty || project == library.current { library.current = project } else { leaving = .init(project: project, unused: unused) }
     }
@@ -122,7 +143,7 @@ struct TakesList: View {
     }
 
     private func row(_ take: TakeItem) -> some View {
-        let open = model.edit?.take.id == take.id
+        let open = model.edit?.take.id == take.id, picked = model.picked.contains(take.id)
         return VStack(alignment: .leading, spacing: 5) {
             ZStack {
                 Color.black
@@ -137,7 +158,7 @@ struct TakesList: View {
             .clipShape(RoundedRectangle(cornerRadius: 5))
             Text(take.title).font(.system(size: 14, weight: .semibold)).lineLimit(2).help(take.title)
                 .onTapGesture(count: 2) { ask(.rename(take), take.title) }
-                .onTapGesture { model.openEditor(take) }
+                .onTapGesture { click(take) }
             Text(facts(take)).font(.system(size: 12)).foregroundStyle(.secondary)
             Text((take.folder.path as NSString).abbreviatingWithTildeInPath)
                 .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head).help(take.movie.path)
@@ -147,17 +168,18 @@ struct TakesList: View {
             status(take)
             Flow {
                 Button("Reveal in Finder") { model.reveal(take) }.help("Shows the video file in Finder.")
-                Button { model.trash(take) } label: { Image(systemName: "trash") }.howTo("Trash a take", "Moves this take and its edits to the Trash.")
+                Button { model.askTrash(model.withPicked(take)) } label: { Image(systemName: "trash") }.howTo("Trash a take", picked ? "Moves the selected takes to the Trash. Asks first." : "Moves this take and its edits to the Trash. Asks first.")
             }
             .controlSize(.small).focusable(false)
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.control, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(open ? Color.accentColor : .clear, lineWidth: 2))
+        .background(picked ? Color.accentColor.opacity(0.35) : Color.control, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityAddTraits(picked ? .isSelected : [])
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(open || picked ? Color.accentColor : .clear, lineWidth: 2))
         .contentShape(Rectangle())
-        .onTapGesture { model.openEditor(take) }
-        .howTo("Open a take", "Click to play and edit. Right-click for more.")
+        .onTapGesture { click(take) }
+        .howTo("Open a take", "Click to play and edit. Cmd-click to select several. Right-click for more.")
         .contextMenu {
             Button("Edit") { model.openEditor(take) }
             Button("Rename...") { ask(.rename(take), take.title) }
@@ -174,7 +196,12 @@ struct TakesList: View {
                 NSPasteboard.general.setString(take.movie.path, forType: .string)
             }
             Divider()
-            Button("Move to Trash") { model.trash(take) }.help("The take and its edits. You can get them back from the Trash.")
+            Button(picked ? "Unselect" : "Select") { model.pick(take) }
+            Button("Select All") { model.pickAll() }
+            Divider()
+            let all = model.withPicked(take)
+            Button(all.count > 1 ? "Move \(all.count) Takes to Trash..." : "Move to Trash...") { model.askTrash(all) }
+                .help("With their edits. You can get them back from the Trash.")
         }
     }
 

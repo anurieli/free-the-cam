@@ -141,5 +141,14 @@ final class TranscriptTests: XCTestCase {
         let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: rep)
         try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("transcript.png"))
+
+        func find(_ v: NSView) -> WordsView? { v as? WordsView ?? v.subviews.lazy.compactMap(find).first }
+        let text = try XCTUnwrap(find(host)).textStorage
+        func size() -> CGFloat? { (text?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize }
+        XCTAssertEqual(size(), 15)
+        UserDefaults.standard.set(10.0, forKey: "transcript.size")
+        defer { UserDefaults.standard.removeObject(forKey: "transcript.size") }
+        try await Task.sleep(for: .seconds(0.5))
+        XCTAssertEqual(size(), 10)
     }
 }

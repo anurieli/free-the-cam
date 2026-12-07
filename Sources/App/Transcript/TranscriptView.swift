@@ -12,6 +12,8 @@ struct TranscriptPanel: View {
     @State private var matches: [Range<Int>] = []
     @State private var match = 0
     @State private var fillers = false
+    @AppStorage("transcript.size") private var size = 15.0
+    private static let sizes = 9.0...40.0
     @FocusState private var searching: Bool
 
     var body: some View {
@@ -36,21 +38,28 @@ struct TranscriptPanel: View {
     private func hint(_ text: String) -> some View { Text(text).font(.callout).foregroundStyle(.secondary) }
 
     @ViewBuilder private func tools(_ words: [Word]) -> some View {
-        TextField("Search", text: $search)
-            .textFieldStyle(.roundedBorder).focused($searching).howTo("Search")
-            .onChange(of: search) {
-                matches = Transcript.find(search, in: words)
-                show(0)
-            }
-            .onSubmit { show(match + 1); searching = matches.count > 1 }
-            .onExitCommand { search = ""; searching = false }
+        HStack(spacing: 8) {
+            TextField("Search", text: $search)
+                .textFieldStyle(.roundedBorder).focused($searching).howTo("Search")
+                .onChange(of: search) {
+                    matches = Transcript.find(search, in: words)
+                    show(0)
+                }
+                .onSubmit { show(match + 1); searching = matches.count > 1 }
+                .onExitCommand { search = ""; searching = false }
+            TextSizeButtons(help: "Transcript text size", size: $size, range: Self.sizes, smaller: { resize(-1) }, larger: { resize(1) })
+        }
         if !search.isEmpty { hint(matches.isEmpty ? "Not found" : "\(match + 1) of \(matches.count). Return for the next one.") }
         Button("Remove filler words...") { fillers = true }
             .focusable(false).howTo("Remove filler words")
             .popover(isPresented: $fillers, arrowEdge: .leading) { FillerList(edit: edit, words: words) { fillers = false } }
-        TranscriptText(edit: edit, words: words)
+        TranscriptText(edit: edit, words: words, size: size)
         Text("Click a word to go there. Select words and press Delete to cut them. Click a cut word to put it back.")
             .font(.system(size: 11)).foregroundStyle(.secondary)
+    }
+
+    private func resize(_ way: Double) {
+        size = min(max(size + way * (size < 16 || size == 16 && way < 0 ? 1 : 2), Self.sizes.lowerBound), Self.sizes.upperBound)
     }
 
     private func show(_ n: Int) {
@@ -114,6 +123,7 @@ struct FillerList: View {
 struct TranscriptText: NSViewRepresentable {
     @ObservedObject var edit: EditorModel
     let words: [Word]
+    let size: Double
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -141,7 +151,7 @@ struct TranscriptText: NSViewRepresentable {
         return scroll
     }
 
-    func updateNSView(_ scroll: NSScrollView, context: Context) { context.coordinator.update(edit, words) }
+    func updateNSView(_ scroll: NSScrollView, context: Context) { context.coordinator.update(edit, words, size) }
 
     @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -153,10 +163,11 @@ struct TranscriptText: NSViewRepresentable {
         private var places: [NSRange] = []
         private var timeline: Timeline?
         private var current: Int?
+        private var size = 0.0
         private var follow: AnyCancellable?
         private var updating = false
 
-        func update(_ edit: EditorModel, _ words: [Word]) {
+        func update(_ edit: EditorModel, _ words: [Word], _ size: Double) {
             guard let view else { return }
             updating = true
             defer { updating = false }
@@ -179,9 +190,13 @@ struct TranscriptText: NSViewRepresentable {
                 timeline = nil
                 current = nil
             }
-            if timeline?.cuts != edit.timeline.cuts {
+            if timeline?.cuts != edit.timeline.cuts || self.size != size {
+                let resized = self.size != 0 && self.size != size
                 timeline = edit.timeline
+                self.size = size
                 paint()
+                // Keep the place, or the text jumps.
+                if resized, let current, current < places.count { view.scrollRangeToVisible(places[current]) }
             }
             let want = edit.wordPick.map(range) ?? NSRange(location: min(view.selectedRange().location, view.string.utf16.count), length: 0)
             if view.selectedRange() != want {
@@ -198,7 +213,7 @@ struct TranscriptText: NSViewRepresentable {
         private func paint() {
             guard let storage = view?.textStorage, let timeline else { return }
             storage.beginEditing()
-            storage.setAttributes([.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.labelColor], range: NSRange(location: 0, length: storage.length))
+            storage.setAttributes([.font: NSFont.systemFont(ofSize: size), .foregroundColor: NSColor.labelColor], range: NSRange(location: 0, length: storage.length))
             for (word, place) in zip(words, places) where timeline.isCut(word) {
                 storage.addAttributes([.foregroundColor: NSColor.tertiaryLabelColor, .strikethroughStyle: NSUnderlineStyle.single.rawValue], range: place)
             }

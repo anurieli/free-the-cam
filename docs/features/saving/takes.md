@@ -7,6 +7,9 @@ Find, name, sort and trash what you recorded.
 - A take is renamed by clicking its name above the picture. In the list, double-click it or right-click.
 - The name is always visible.
 - The video file keeps its own name, so nothing that points to it breaks.
+- Trashing always asks first. It names the takes, and says how much space they use and whether Footage has copies.
+- Cmd-click selects one more take, Shift-click everything up to it, Cmd A all in the project. A plain click opens a take and selects none.
+- Delete trashes the selected takes, unless something is selected in the editor. Put it back brings all of them back.
 - Trash means the macOS Trash. Put it back works.
 - Trashing a take takes everything the app made for it: video, sound, screens, parts, exports, edits and saved transcripts. A part another take plays stays.
 - The message says how much space emptying the Trash frees. If Footage has a copy on this Mac, it says so and shows it in Finder. The app never touches that copy.
@@ -19,6 +22,7 @@ Find, name, sort and trash what you recorded.
 | 2026-12-06 | Parts showed up as separate takes. | They belong to the take they were recorded into. |
 | 2026-12-07 | The name in the editor could not be changed, and disappeared in a small window. | Click to rename. It has a line of its own when there is little room. |
 | 2026-12-07 | Deleted takes still filled the disk: parts stayed behind, and Footage had copies nobody could see. | Parts go too, and the message says what is left and where. |
+| 2026-12-07 | One click deleted a take, and only one at a time. | It asks first, and several can be selected. |
 
 ## Code
 

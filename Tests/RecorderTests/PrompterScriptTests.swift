@@ -90,5 +90,9 @@ final class PrompterScriptTests: XCTestCase {
         let again = PrompterModel(defaults: defaults)
         XCTAssertEqual(again.fontSize, 96)
         XCTAssertEqual(again.layout, .overlay)
+        for _ in 0..<40 { again.smaller() }
+        XCTAssertEqual(again.fontSize, 12)
+        again.bigger()
+        XCTAssertEqual(again.fontSize, 14)
     }
 }

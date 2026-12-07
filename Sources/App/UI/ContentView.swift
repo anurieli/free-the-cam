@@ -47,6 +47,14 @@ struct MainView: View {
             Button(over.kind == .insert ? "Insert Here" : "Record Over From Here") { model.recordInto(over) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("Add to the end instead?") }
+        .background {
+            // Its own view: two dialogs on one don't always both show.
+            Color.clear.confirmationDialog(model.trashing?.question ?? "", isPresented: Binding(get: { model.trashing != nil }, set: { if !$0 { model.trashing = nil } }),
+                                           presenting: model.trashing) { what in
+                Button("Move to Trash", role: .destructive) { model.trash(what.takes) }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text($0.details) }
+        }
     }
 
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
