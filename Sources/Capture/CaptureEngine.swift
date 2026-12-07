@@ -210,7 +210,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     private struct Choice { let info: FormatInfo, format: AVCaptureDevice.Format, duration: CMTime }
 
-    /// The Osmo Pocket 3 lists 4K above 30 fps, but sends no picture then: it is too much for its USB connection.
+    /// The Osmo Pocket 3 lists 4K above 30 fps, but gives no picture then. Those are H.264 (macOS calls
+    /// them 2vuy), and macOS drops every frame as a P-frame. Its 420v formats are MJPEG. Seen in UVCAssistant's log.
     static func works(_ name: String, width: Int, height: Int, fps: Double) -> Bool {
         !(isOsmo(name) && max(width, height) >= 3840 && fps > 30.5)
     }

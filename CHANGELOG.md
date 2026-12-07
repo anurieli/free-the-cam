@@ -10,7 +10,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.3.1 (2026-12-07)
 
-- The Osmo Pocket 3 uses 4K at 30 fps. It was set to 4K at 60, which it lists but sends no picture for.
+- The Osmo Pocket 3 uses 4K at 30 fps. It was set to 4K at 60, which gives no picture.
 - The title bar shows which version is open.
 
 ## 1.3 (2026-12-07)
