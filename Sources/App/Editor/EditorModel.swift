@@ -29,7 +29,12 @@ final class EditorModel: ObservableObject {
     enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID) }
 
     @Published private(set) var take: TakeItem
-    let player = AVPlayer()
+    /// The only thing in the app that makes sound. Tests must never be heard.
+    let player: AVPlayer = {
+        let player = AVPlayer()
+        player.isMuted = NSClassFromString("XCTestCase") != nil
+        return player
+    }()
     let head = Playhead()
     let live = LiveBlur()
     let grip = EditTimeline.Grip()

@@ -193,6 +193,7 @@ final class ScriptFileTests: XCTestCase {
             edit.seek(4); edit.split(); edit.seek(5); edit.star(); edit.select(at: 5); edit.silence()
             XCTAssertNil(edit.problem)
             XCTAssertEqual(edit.editedLength, edit.length - 1.5, accuracy: 0.05)
+            XCTAssertTrue(edit.player.isMuted, "tests make no sound")
             edit.togglePlay()
             try await Task.sleep(for: .seconds(1.5))
             XCTAssertGreaterThan(edit.head.time, 5.5)

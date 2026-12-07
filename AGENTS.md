@@ -15,4 +15,6 @@ Hard rules: record at the camera's own size (set `activeFormat`, never a session
 - `Sources/`: one folder for each part. The table in `docs/ARCHITECTURE.md` says what each does and may use.
 - `Sources/App/UI/HelpCatalog.swift`: the words in the How to card and the tooltips. After a change, run `scripts/sync-help.sh`, which copies them into `docs/CAPABILITIES.md`.
 
+Tests and builds must never make sound on the user's Mac: no `say`, test tones, beeps or playback through the speakers. Anything that plays in a test is muted, and test sound is only ever rendered to a file.
+
 Check: `swift test`, then `swift run Recorder --selftest synthetic /tmp/x` (no camera needed). Install: `scripts/bundle.sh`.
