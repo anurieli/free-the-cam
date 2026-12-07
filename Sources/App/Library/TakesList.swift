@@ -8,7 +8,6 @@ struct TakesList: View {
     @ObservedObject var clock: ClockModel
     @State private var asking: Ask?
     @State private var text = ""
-    @State private var trashing: TakeItem?
     /// The project to go to, after being asked about unused parts in this one.
     @State private var leaving: Destination?
 
@@ -54,14 +53,6 @@ struct TakesList: View {
             TextField("Name", text: $text)
             Button("Save") { answer() }
             Button("Cancel", role: .cancel) {}
-        }
-        .confirmationDialog(
-            "Move this take and its edits to the Trash?",
-            isPresented: Binding(get: { trashing != nil }, set: { if !$0 { trashing = nil } }), presenting: trashing
-        ) { take in
-            Button("Move to Trash", role: .destructive) { model.trash(take) }
-        } message: { take in
-            Text("\(take.title), \(sizeText(take.bytes)). You can get it back from the Trash.")
         }
         .confirmationDialog(
             "Clean up unused parts before you go?",
@@ -144,7 +135,12 @@ struct TakesList: View {
                 Text(problem).font(.system(size: 12)).foregroundStyle(.yellow)
             }
             status(take)
-            Button("Reveal in Finder") { model.reveal(take) }.controlSize(.small).focusable(false).help("Shows the video file in Finder.")
+            HStack {
+                Button("Reveal in Finder") { model.reveal(take) }.help("Shows the video file in Finder.")
+                Spacer()
+                Button { model.trash(take) } label: { Image(systemName: "trash") }.howTo("Trash a take", "Moves this take and its edits to the Trash.")
+            }
+            .controlSize(.small).focusable(false)
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -169,7 +165,7 @@ struct TakesList: View {
                 NSPasteboard.general.setString(take.movie.path, forType: .string)
             }
             Divider()
-            Button("Move to Trash...") { trashing = take }.help("The take and its edits. You can get them back from the Trash.")
+            Button("Move to Trash") { model.trash(take) }.help("The take and its edits. You can get them back from the Trash.")
         }
     }
 

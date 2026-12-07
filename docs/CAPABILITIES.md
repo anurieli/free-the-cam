@@ -113,7 +113,9 @@ Retake, Insert and Keep recording happen inside the editor, with a 3-2-1 countdo
 | Sort takes into projects, each one a folder | Menu and plus button above the list | Tested |
 | See length, size and folder | Takes list | Size tested, the rest built |
 | Rename or move a take | Right-click it | Tested |
-| Put a take in the Trash | Right-click it | Built |
+| Put a take in the Trash, and back | The trash can on it | Files tested, button built |
+| Cancel a recording, or start it over | `Cmd+Delete`, `Cmd+R` | Built |
+| Record or trash while takes are still being copied or sent | `R`, or the trash can | Stopping a copy tested, the rest built |
 
 ## Storage
 
@@ -140,9 +142,11 @@ Recording and editing should be simple.
 
 ### Basic controls
 
-- **Record** (`R`): Starts a new take.
+- **Record** (`R`): Starts a new take. You don't have to wait for the last one to be copied or sent.
 - **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap.
 - **Stop** (`Cmd .`): Ends the take and saves it.
+- **Restart** (`Cmd R`): Throws away what you're recording and starts again right away. The old try goes to the Trash.
+- **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. It goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
 - **Camera, mic and format**: The menus at the top. Auto picks the best picture your camera has, and it's never scaled. You can't change them during a take.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
@@ -248,6 +252,7 @@ Open a take, or press E while recording, and move to the spot you want.
 
 - **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
+- **Trash a take**: Click the trash can on it. You can put it back, and you don't have to wait for copying to finish. A copy that was already made stays.
 - **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
 - **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording.
 - **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it.

@@ -46,3 +46,5 @@
 - Right-click a blur to duplicate or delete it. Blurs can be resized from their sides too.
 - The edges of cuts and blurs light up when they can be dragged, and show the time while you drag.
 - Transcript: a word no longer includes the silence before it, so cutting one cuts only that word.
+- Restart and Cancel recording, above the record button. What you throw away goes to the Trash, and Put it back undoes it.
+- Trash a take with one click, even while it is being copied or sent. Press R while the last take is being saved, and the next one starts as soon as it can.

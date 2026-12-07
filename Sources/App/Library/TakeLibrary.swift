@@ -245,12 +245,13 @@ final class TakeLibrary: ObservableObject {
     }
 
     /// The video and everything made from it.
-    nonisolated static func files(of take: TakeItem) throws -> [URL] {
-        let folders = Package.of(take.movie).map { p in ["media", "takes", "exports", "cache"].map { p.appendingPathComponent($0) } } ?? [take.folder]
+    nonisolated static func files(of movie: URL) throws -> [URL] {
+        let name = movie.deletingPathExtension().lastPathComponent
+        let folders = Package.of(movie).map { p in ["media", "takes", "exports", "cache"].map { p.appendingPathComponent($0) } } ?? [movie.deletingLastPathComponent()]
         return try folders.flatMap { folder in
             // The cache can be deleted at any time.
             try FileManager.default.fileExists(atPath: folder.path) ? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter {
-                $0.lastPathComponent.hasPrefix(take.name + ".") || $0.lastPathComponent.hasPrefix(take.name + "_edit_v") || $0.lastPathComponent.hasPrefix(take.name + "_raw_v")
+                $0.lastPathComponent.hasPrefix(name + ".") || $0.lastPathComponent.hasPrefix(name + "_edit_v") || $0.lastPathComponent.hasPrefix(name + "_raw_v")
             } : []
         }
     }
@@ -273,7 +274,7 @@ final class TakeLibrary: ObservableObject {
             package == nil ? target.appendingPathComponent(file.lastPathComponent)
                 : target.appendingPathComponent(file.deletingLastPathComponent().lastPathComponent).appendingPathComponent(file.lastPathComponent)
         }
-        let files = try Self.files(of: take)
+        let files = try Self.files(of: take.movie)
         for file in files where FileManager.default.fileExists(atPath: place(file).path) {
             throw Problem("\(file.lastPathComponent) is already in that project.")
         }
@@ -291,7 +292,28 @@ final class TakeLibrary: ObservableObject {
     }
 
     func trash(_ take: TakeItem) throws {
-        for file in try Self.files(of: take) { try FileManager.default.trashItem(at: file, resultingItemURL: nil) }
+        var moved: [Moved] = []
+        try Self.trash(take.movie, &moved)
         reload()
+    }
+
+    struct Moved { let from: URL, to: URL }
+
+    /// A video and everything made from it.
+    nonisolated static func trash(_ movie: URL, _ moved: inout [Moved]) throws {
+        for file in try files(of: movie) {
+            var to: NSURL?
+            try FileManager.default.trashItem(at: file, resultingItemURL: &to)
+            if let to { moved.append(.init(from: file, to: to as URL)) }
+        }
+    }
+
+    /// Never over a file that is there now.
+    nonisolated static func putBack(_ moved: [Moved]) throws {
+        for file in moved {
+            do { try FileManager.default.moveItem(at: file.to, to: file.from) } catch {
+                throw Problem("Could not put \(file.from.lastPathComponent) back: \(error.localizedDescription) Look for it in the Trash.")
+            }
+        }
     }
 }

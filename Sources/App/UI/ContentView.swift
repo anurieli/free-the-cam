@@ -165,6 +165,11 @@ private struct Notices: View {
                     Button("Dismiss") { model.problem = nil }.focusable(false).help("Hides this message.")
                 }
             }
+            if let trashed = model.trashed {
+                notice(trashed.message, .gray, text: .white) {
+                    Button("Put it back") { model.putBack() }.focusable(false).howTo("Trash a take", "Takes it out of the Trash again.")
+                }
+            }
             if model.state == .paused, model.over == nil {
                 notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .orange) {
                     Button("Edit now (E)") { model.editNow() }.focusable(false).howTo("2. Go back and fix it")
@@ -207,13 +212,36 @@ private struct ControlBar: View {
     @ObservedObject var prompter: PrompterModel
 
     var body: some View {
-        HStack(spacing: 20) {
-            HStack(spacing: 8) { transport }
-            HStack(spacing: 8) { marks }.disabled(!model.isTaking)
-            HStack(spacing: 8) { script }
+        VStack(alignment: .leading, spacing: 8) {
+            if model.isTaking, model.over == nil {
+                HStack(spacing: 8) {
+                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
+                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
+                }
+            }
+            HStack(spacing: 20) {
+                HStack(spacing: 8) { transport }
+                HStack(spacing: 8) { marks }.disabled(!model.isTaking)
+                HStack(spacing: 8) { script }
+            }
         }
         .padding(10)
         .background(Color.panel)
+    }
+
+    private func small(_ title: String, _ key: String, _ icon: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                Text(title)
+                KeyCap(key)
+            }
+            .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(height: 30)
+            .background(Color.control, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).focusable(false).howTo(help)
     }
 
     @ViewBuilder private var transport: some View {
@@ -223,7 +251,7 @@ private struct ControlBar: View {
         } else {
             ControlButton(model.state == .finishing ? "Saving" : "Record", "R", "record.circle", help: "Record",
                           tint: .red, filled: true) { model.record() }
-            .disabled(model.state != .idle || !model.prepared)
+            .disabled(!model.prepared)
         }
         ControlButton(paused ? "Resume" : "Pause", "Space", paused ? "play.fill" : "pause.fill", help: "Pause, Resume",
                       tint: .yellow, filled: paused) { model.togglePause() }

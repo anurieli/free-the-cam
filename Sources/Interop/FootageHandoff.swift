@@ -33,6 +33,9 @@ package final class FootageHandoff {
     private let logFolder: URL
     private var queue: [Job] = []
     private var running: Process?
+    private var current: String?
+    /// Stopped before they were done.
+    private var cancelled: Set<String> = []
 
     package init(tool: URL? = FootageHandoff.findTool(), logFolder: URL = FootageHandoff.defaultLogFolder) {
         self.tool = tool
@@ -43,6 +46,14 @@ package final class FootageHandoff {
         queue.append(job)
         onStatus?(job.id, .waiting)
         runNext()
+    }
+
+    /// The take is going away. What was already copied or sent stays.
+    package func cancel(_ id: String) {
+        queue.removeAll { $0.id == id }
+        guard current == id, let running, running.isRunning else { return }
+        cancelled.insert(id)
+        running.interrupt()  // so it can tidy up
     }
 
     private func runNext() {
@@ -65,6 +76,7 @@ package final class FootageHandoff {
             }
             try process.run()
             running = process
+            current = job.id
             onStatus?(job.id, .running)
         } catch {
             onStatus?(job.id, .failed("Could not start: \(error.localizedDescription)"))
@@ -74,6 +86,8 @@ package final class FootageHandoff {
 
     private func ended(_ job: Job, code: Int32, log: URL) {
         running = nil
+        current = nil
+        if cancelled.remove(job.id) != nil { return runNext() }
         onStatus?(job.id, code == 0 ? .saved : .failed(Self.errorText(log: log, code: code)))
         runNext()
     }

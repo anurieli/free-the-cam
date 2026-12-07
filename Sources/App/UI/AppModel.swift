@@ -160,6 +160,8 @@ final class AppModel: ObservableObject {
         let files: TakeFiles
         let session: TakeSession
         let writer: TakeFileWriter
+        /// Where the script was.
+        let line: Int
         var lastSave = Date()
     }
 
@@ -177,6 +179,18 @@ final class AppModel: ObservableObject {
     private var drag: (ref: MarkRef, part: MarkPart, grab: Double, start: Double)?
     private var awake: NSObjectProtocol?
     private var editAfter = false
+    /// Start the next take as soon as this one is closed.
+    private var recordAfter = false
+    /// This take goes to the Trash when it is closed.
+    private var throwAway = false
+    /// What was just put in the Trash.
+    @Published private(set) var trashed: Trashed?
+
+    struct Trashed {
+        let id = UUID()
+        let message: String
+        let moved: [TakeLibrary.Moved]
+    }
     private var lastMove = Date.distantPast
     private var whenFinished: (() -> Void)?
 
@@ -245,7 +259,11 @@ final class AppModel: ObservableObject {
     // MARK: Transport
 
     func record() {
-        guard engine.state == .idle, active == nil, editor == nil, !placing else { return }
+        guard engine.state == .idle, active == nil, editor == nil, !placing else {
+            // Still closing the last one.
+            if !isTaking, over == nil, editor == nil, !placing, active != nil || engine.state == .finishing { recordAfter = true }
+            return
+        }
         if let free = clock.freeSpace, free < Self.stopBytes {
             problem = "The disk is almost full. Free some space before recording."
             return
@@ -289,7 +307,7 @@ final class AppModel: ObservableObject {
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
             livePast = []
             liveFuture = []
-            active = Active(files: files, session: session, writer: TakeFileWriter(files))
+            active = Active(files: files, session: session, writer: TakeFileWriter(files), line: prompter.currentLine)
         } catch {
             over = nil
             problem = error.localizedDescription
@@ -309,6 +327,15 @@ final class AppModel: ObservableObject {
     func stop() {
         guard isTaking else { return }
         engine.stop()
+    }
+
+    /// Ends the take and puts it in the Trash. Starting over records a new one right away.
+    func cancelTake(startOver: Bool = false) {
+        guard isTaking else { return }
+        if over != nil { return startOver ? () : cancelOver() }
+        throwAway = true
+        recordAfter = startOver
+        stop()
     }
 
     /// Ends the take and opens it. Keep recording carries on from there.
@@ -382,15 +409,21 @@ final class AppModel: ObservableObject {
         }
         let id = result.files.baseName
         let dropped = dropOver && over != nil
+        let thrown = throwAway, again = recordAfter && whenFinished == nil
+        throwAway = false
+        recordAfter = false
         takeProblems[id] = result.problem
         library.live = nil
         library.reload()
-        if let why = result.problem {
+        if let why = result.problem, !thrown {
             problem = "The take ended early: \(why)"
             showTakes = true
         }
         let fm = FileManager.default
-        if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
+        if thrown {
+            throwOut(result.files.movie, again ? "Started over. The last try is in the Trash." : "Recording cancelled. It's in the Trash.")
+            if again, prompter.script != nil { prompter.jump(to: done.line, how: .key) }
+        } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             let wav = result.files.wav
             let sound = fm.fileExists(atPath: wav.path) ? wav : nil
             let saved = result.files.movie
@@ -444,7 +477,7 @@ final class AppModel: ObservableObject {
             over = nil
             edit?.seek(edit?.head.time ?? 0)
         }
-        else if editAfter, result.durationSeconds > 0 {
+        else if editAfter, !thrown, !again, result.durationSeconds > 0 {
             let movie = result.files.movie, end = result.durationSeconds
             Task {
                 let item = await TakeLibrary.item(movie)
@@ -455,6 +488,36 @@ final class AppModel: ObservableObject {
         }
         editAfter = false
         tellFinished()
+        // The engine is still telling everyone it is done.
+        if again { DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.record() } } }
+    }
+
+    /// To the Trash, and a way back.
+    private func throwOut(_ movie: URL, _ message: String) {
+        let name = movie.deletingPathExtension().lastPathComponent
+        handoff.cancel(name)
+        takeStatus[name] = nil
+        takeProblems[name] = nil
+        var moved: [TakeLibrary.Moved] = []
+        do { try TakeLibrary.trash(movie, &moved) } catch {
+            problem = "Not everything could be moved to the Trash: \(error.localizedDescription)"
+        }
+        library.reload()
+        clock.take = nil
+        clock.time = 0
+        guard !moved.isEmpty else { return }
+        let new = Trashed(message: message, moved: moved)
+        trashed = new
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            MainActor.assumeIsolated { if self?.trashed?.id == new.id { self?.trashed = nil } }
+        }
+    }
+
+    func putBack() {
+        guard let old = trashed else { return }
+        trashed = nil
+        attempt { try TakeLibrary.putBack(old.moved) }
+        library.reload()
     }
 
     private func stopClock() {
@@ -613,7 +676,7 @@ final class AppModel: ObservableObject {
         guard state == .idle else { throw TakeLibrary.Problem("Stop the take first.") }
         for take in takes {
             switch takeStatus[take.name] {
-            case .waiting?, .running?: throw TakeLibrary.Problem("This take is still being copied or sent. Try again in a moment.")
+            case .waiting?, .running?: throw TakeLibrary.Problem("This take is still being copied or sent. You can move it when that's done, and you can keep recording.")
             default: break
             }
             if exporting, export?.name == take.name { throw TakeLibrary.Problem("This take is being exported. Try again when it is done.") }
@@ -634,7 +697,14 @@ final class AppModel: ObservableObject {
     }
 
     func trash(_ take: TakeItem) {
-        attempt { try release([take]); try library.trash(take) }
+        guard take.name != active?.files.baseName else { return show("Stop the take first") }
+        guard !placing, over?.take.id != take.id else { return show("Finish recording into this take first") }
+        if exporting, export?.name == take.name { problem = "This take is being exported. Try again when it is done."; return }
+        if edit?.take.id == take.id { closeEditor() }
+        // What was already copied or sent stays there.
+        let sent = takeStatus[take.name] == .saved ? takeAfter[take.name] : nil
+        let copy = sent == .footage ? " The copy in Footage stays." : sent == .copy ? " The copy in your other folder stays." : ""
+        throwOut(take.movie, "\(take.title) is in the Trash.\(copy)")
     }
 
     /// Parts nothing uses. They can be got back from the Trash.
@@ -1037,6 +1107,10 @@ final class AppModel: ObservableObject {
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         if modifiers == .command, key == ".", isTaking {
             if !event.isARepeat { stop() }
+            return true
+        }
+        if modifiers == .command, isTaking, over == nil, key == "r" || event.keyCode == 51 {
+            if !event.isARepeat { cancelTake(startOver: key == "r") }
             return true
         }
         if let edit, over == nil { return modifiers.isEmpty && editKey(event, key, edit) }

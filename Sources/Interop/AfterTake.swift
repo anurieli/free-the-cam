@@ -66,6 +66,8 @@ package enum AfterTake: String, CaseIterable, Identifiable {
     private static let copyScript = """
         if [ ! -d "$1" ]; then echo "The folder $1 isn't there. Is the drive plugged in?"; exit 1; fi
         dest="$1/$2"; shift 2
+        part=
+        trap '[ -z "$part" ] || rm -f "$part"; exit 1' INT TERM
         mkdir -p "$dest" || exit 1
         for f in "$@"; do
           name=$(basename "$f"); to="$dest/$name"

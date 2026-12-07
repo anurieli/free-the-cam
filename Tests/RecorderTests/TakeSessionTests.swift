@@ -290,6 +290,43 @@ final class TakeFilesTests: XCTestCase {
                        "ingest /x/a.mov --wav /x/a.WAV --take /x/a.take.json\ningest /x/c.mov --wav /x/c.WAV\n")
     }
 
+    @MainActor func testCancelledJobs() throws {
+        let tool = try fakeTool("case \"$2\" in *a.mov) sleep 2;; esac; echo \"$2\" >> '\(dir.path)/calls'")
+        let h = FootageHandoff(tool: tool, logFolder: dir.appendingPathComponent("logs"))
+        var all: [String: [FootageHandoff.Status]] = [:]
+        let done = expectation(description: "done")
+        h.onStatus = { id, s in all[id, default: []].append(s); if id == "c", s == .saved { done.fulfill() } }
+        for n in ["a", "b", "c"] { h.enqueue(.init(id: n, movie: URL(fileURLWithPath: "/x/\(n).mov"), wav: nil, take: nil)) }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        h.cancel("a")
+        h.cancel("b")
+        wait(for: [done], timeout: 10)
+        XCTAssertEqual(all["a"], [.waiting, .running])
+        XCTAssertEqual(all["b"], [.waiting])
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("calls"), encoding: .utf8), "/x/c.mov\n")
+    }
+
+    /// Only this take's files go, and they come back.
+    func testTrashAndBack() throws {
+        let package = dir.appendingPathComponent("P.ftc")
+        let name = "REC_T\(UUID().uuidString)"
+        try Package.create(package)
+        let movie = package.appendingPathComponent("media/\(name).mov")
+        let mine = [movie, package.appendingPathComponent("media/\(name).WAV"), package.appendingPathComponent("takes/\(name).json")]
+        let other = package.appendingPathComponent("media/\(name)2.mov")
+        for f in mine + [other] {
+            try FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: f)
+        }
+        var moved: [TakeLibrary.Moved] = []
+        try TakeLibrary.trash(movie, &moved)
+        XCTAssertEqual(moved.count, 3)
+        XCTAssertTrue(mine.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
+        try TakeLibrary.putBack(moved)
+        XCTAssertTrue(mine.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    }
+
     @MainActor func testWithoutFootageTheTakeStaysLocal() {
         let h = FootageHandoff(tool: nil, logFolder: dir)
         var status: FootageHandoff.Status?

@@ -39,6 +39,8 @@ Here's how I use it. I record in here and get it to the most ideal raw footage f
 | `R` | Record at your camera's own size |
 | `Space` | Pause and resume, all in one video |
 | `Cmd+.` | Stop and save |
+| `Cmd+R` | Restart: throw this try away and go again |
+| `Cmd+Delete` | Cancel: stop and don't keep it |
 | `E` | Go back and edit, right now |
 | `1`, `2`, `3` | Just you, your screen over you, or you over your screen |
 | `M` | Mute the mic |
