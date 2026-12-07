@@ -14,6 +14,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Transcription` | Speech to words | `Document` |
 | `Render` | Turns an edit into something that plays or exports | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
+| `Assist` | Asks a language model which parts to cut: Apple's on this Mac, or Claude | `Document`, `Editing` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
 
 Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.

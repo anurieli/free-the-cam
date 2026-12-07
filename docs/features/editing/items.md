@@ -4,7 +4,7 @@ The panel at the right. Everything done to a take, one type at a time.
 
 ## Rules
 
-- The types are at the top with how many there are: Cuts, Words, Fillers, Pauses, Repeats, Blurs, Stars, Added parts.
+- The types are at the top with how many there are: Suggested, Cuts, Words, Fillers, Pauses, Repeats, Blurs, Stars, Added parts.
 - One type shows at a time. Each has its own buttons and settings, and nobody else's.
 - One or many can be selected: click, `Cmd` click, `Shift` click, the boxes, or Select all. Changes go to all of them, as one undo.
 - Selecting something on the timeline or the picture selects it here, and the other way around.
@@ -12,6 +12,9 @@ The panel at the right. Everything done to a take, one type at a time.
 - It remembers the type you looked at last.
 - Repeats are suggested from the transcript, imported videos included. A try counts if enough of its words are the same and it comes soon enough: 70% and 60 seconds, which the gear changes. A try that was broken off counts if it starts the same.
 - The last whole try stays. Earlier ones, and one broken off after it, are suggested to be cut. Keep this one instead swaps them.
+- Clean up reads the words that aren't cut and suggests cuts under Suggested, each with a reason. With nothing written in the box, it looks for what makes the video worse. Otherwise it does only what the box says.
+- It asks Apple's model on this Mac, unless Claude is picked in Settings. The panel always says which, and what leaves the Mac. Claude gets the transcript's text and the request, never video or sound, and only with the person's own key, which is kept in the keychain.
+- If Apple's model can't run, a normal clean up still suggests repeats and slips, and says why it was no more than that.
 - A suggestion is dashed here and on the timeline, and changes nothing until it's accepted. Finding, accepting and dismissing can all be undone. Looking again replaces suggestions that weren't accepted.
 
 ## Decisions
@@ -21,7 +24,8 @@ The panel at the right. Everything done to a take, one type at a time.
 | 2026-12-07 | The panel was called Cuts, but also listed blurs and stars, all at once and with settings mixed in. | It is called Items, with a filter by type. Cut long pauses moved to Pauses, filler words to Fillers, and blur settings to Blurs. |
 | 2026-12-07 | Things could only be changed one by one. | Select many. |
 | 2026-12-07 | Retakes had to be found by ear. | Find repeats suggests them. A suggestion is a cut that is off, so nothing else had to learn about it. |
+| 2026-12-07 | Finding what to cut meant listening to all of it. | Clean up. Apple's model was tried on a real 17-minute take: asked for a list of cuts, it picked lines by rote, and asked to sort lines into kinds, it called most of them mistakes. One yes or no question about one line works, so that is all it is asked. Repeats and slips are found without it. |
 
 ## Code
 
-`Items.swift` has the types and the panel. What is selected is in `EditorModel`, under Items.
+`Items.swift` has the types and the panel. `CleanUp.swift` runs Clean up, `Tidy` in `Editing` has what it reads and makes of the answers, and `Assist` asks the models. What is selected is in `EditorModel`, under Items.

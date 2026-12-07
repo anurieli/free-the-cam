@@ -1,3 +1,4 @@
+import Assist
 import AVFoundation
 import SQLite3
 import SwiftUI
@@ -443,6 +444,61 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(edit.count(.repeats), 0)
         XCTAssertEqual(edit.undo(), "Keep It")
         XCTAssertEqual(edit.count(.repeats), 1)
+        edit.close()
+    }
+
+    @MainActor func testCleanUpInTheEditor() async throws {
+        _ = NSApplication.shared
+        let source = try await movie("clean.mov", 320, 180, green: 30, sound: talk(12, seed: 4), seconds: 12)
+        let take = try await Importer.bring(source, into: Package.url("T", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        let before = try Data(contentsOf: take)
+        Transcript.save(RepeatsTests.words("The first rule is sleep. / The first rule is to sleep more. / Is this camera on? / My dog is loud. / Then go outside."), for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let edit = EditorModel(await TakeLibrary.item(take)), cleaner = edit.cleaner
+        for _ in 0..<100 { if case .ready = edit.words { break }; try await Task.sleep(for: .milliseconds(100)) }
+        var answers = Cleaner.Source(ask: { _, q in q.contains("camera on") || q.contains("about the speaker's dog") && q.contains("My dog") }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        func run(_ wish: String, _ with: CleanUpWith = .mac) async throws {
+            cleaner.start(wish, with: with, for: edit, answers)
+            for _ in 0..<100 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertNil(cleaner.done)
+        }
+        try await run("")
+        XCTAssertEqual(edit.suggestions(.suggested).count, 2, "a repeat, and the filming")
+        XCTAssertTrue(edit.timeline.cuts.allSatisfy { !$0.on }, "nothing is cut yet")
+        XCTAssertEqual(try Edit.load(for: take).timeline, edit.timeline)
+        edit.show(.suggested)
+        if let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
+            let host = NSHostingView(rootView: ItemsPanel(model: .shared, edit: edit).preferredColorScheme(.dark).environment(\.colorScheme, .dark))
+            host.frame = NSRect(x: 0, y: 0, width: 300, height: 640)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            try await Task.sleep(for: .seconds(1))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("items-suggested.png"))
+        }
+        // Asking for something else takes their place.
+        try await run("cut everything about my dog")
+        XCTAssertEqual(edit.suggestions(.suggested).count, 1)
+        edit.accept(edit.suggestions(.suggested))
+        XCTAssertEqual(edit.timeline.cuts.filter(\.on).count, 1)
+        XCTAssertEqual(edit.undo(), "Cut")
+        XCTAssertEqual(edit.undo(), "Clean Up")
+        XCTAssertEqual(edit.suggestions(.suggested).count, 2)
+        // Claude, without a key and without the internet: it says so, and what was there stays.
+        try await run("", .claude)
+        XCTAssertTrue(cleaner.note.contains("Settings"), cleaner.note)
+        answers.key = { "k" }
+        try await run("", .claude)
+        XCTAssertEqual(cleaner.note, "offline")
+        XCTAssertEqual(edit.suggestions(.suggested).count, 2)
+        // Without Apple's model, it still finds what it can.
+        answers.problem = { "No AI here." }
+        try await run("")
+        XCTAssertEqual(edit.suggestions(.suggested).count, 1)
+        XCTAssertTrue(cleaner.note.contains("No AI here."))
+        XCTAssertEqual(try Data(contentsOf: take), before)
         edit.close()
     }
 

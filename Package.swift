@@ -8,6 +8,7 @@ let core: [String: [String]] = [
     "Capture": ["Document"],
     "Transcription": ["Document"],
     "Render": ["Document"],
+    "Assist": ["Document", "Editing"],
     "Interop": ["Document", "Editing", "Render"],
 ]
 let parts = core.keys.sorted().map { Target.Dependency(stringLiteral: $0) }

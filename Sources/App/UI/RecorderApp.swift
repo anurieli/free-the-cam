@@ -166,6 +166,7 @@ struct SettingsView: View {
             Toggle("Ask before Record over and Insert", isOn: $model.askFirst)
                 .help("Off: they start right away, after the countdown.")
                 .padding(.top, 12)
+            CleanUpSettings()
             Stepper("Undo steps: \(undoSteps)", value: $undoSteps, in: 1...100)
                 .help("How many changes you can take back in each take. They're kept after you quit.")
                 .padding(.top, 12)

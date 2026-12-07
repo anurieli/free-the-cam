@@ -12,6 +12,7 @@ struct TranscriptPanel: View {
     @State private var matches: [Range<Int>] = []
     @State private var match = 0
     @State private var fillers = false
+    @AppStorage("editPanel") private var panel = "cuts"
     @AppStorage("transcript.size") private var size = 15.0
     private static let sizes = 9.0...40.0
     @FocusState private var searching: Bool
@@ -50,9 +51,17 @@ struct TranscriptPanel: View {
             TextSizeButtons(help: "Transcript text size", size: $size, range: Self.sizes, smaller: { resize(-1) }, larger: { resize(1) })
         }
         if !search.isEmpty { hint(matches.isEmpty ? "Not found" : "\(match + 1) of \(matches.count). Return for the next one.") }
-        Button("Remove filler words...") { fillers = true }
-            .focusable(false).howTo("Remove filler words")
-            .popover(isPresented: $fillers, arrowEdge: .leading) { FillerList(edit: edit, words: words) { fillers = false } }
+        Flow {
+            Button("Clean up...") {
+                edit.show(.suggested)
+                panel = "cuts"
+            }
+            .howTo("Clean up")
+            Button("Remove filler words...") { fillers = true }
+                .howTo("Remove filler words")
+                .popover(isPresented: $fillers, arrowEdge: .leading) { FillerList(edit: edit, words: words) { fillers = false } }
+        }
+        .focusable(false)
         TranscriptText(edit: edit, words: words, size: size)
         Text("Click a word to go there. Select words and press Delete to cut them. Click a cut word to put it back.")
             .font(.system(size: 11)).foregroundStyle(.secondary)

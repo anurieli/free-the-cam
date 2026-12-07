@@ -107,6 +107,8 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Clean the voice | Clean, beside the timeline | Tested with generated sound, not a real voice |
 | List cuts, words, fillers, pauses, blurs, stars or added parts, and change several at once | Items panel | Selecting and changing tested, panel built |
+| Suggest cuts from the transcript, or what you ask for, with Apple's AI on this Mac | Items panel, under Suggested | Tested |
+| The same with Claude, with your own API key | Settings, then Items panel under Suggested | Tested without calling Claude |
 | Find sentences said more than once, and suggest which to cut | Items panel, under Repeats | Tested |
 | Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
@@ -179,6 +181,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.12**: Clean up reads your transcript and suggests what to cut. Find repeats spots what you said twice. Both are in Items.
 - **Version 1.9**: While recording or paused, scroll back on the recording bar, zoom, or click Whole take to see everything. Click an older sentence and cut it.
 - **Version 1.8**: Filming on your camera's own card? Pick Camera records to its own card in the camera menu. Your takes wait for the camera's file, and Free the Cam offers to attach it when it turns up.
 - **Version 1.7**: Import videos from a camera card, Footage or anywhere else. Or put your camera's own video in place of the picture recorded here, lined up by sound.
@@ -303,6 +306,9 @@ Everything you did to a take is listed at the right: cuts, blurs, stars and more
 - **Pick one or many** (`Cmd click`, `Shift click`): Click one to go there. Tick more boxes, or Select all, to change several at once. Then turn them off, put them back or delete them. Undo takes it back.
 - **Turn one off**: The switch beside a cut plays that part again without losing the cut. Turn it on to cut it again.
 - **Change several blurs**: Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them.
+- **Clean up**: Under Suggested. Reads your transcript and suggests what to cut, like things you said twice and slips. Each one says why, and nothing is cut until you say so. Reading a long take on this Mac takes a minute or more.
+- **Tell it what to cut**: Under Suggested. Write it in your own words before you click Clean up, like “cut everything about my dog” or “keep only the part about sleep”. Leave it empty for a normal clean up.
+- **Pick who cleans up**: In Settings. This Mac is free, and nothing leaves it. It's good at repeats, slips and one subject you name. Claude is better with rambles, tangents and longer requests. It needs your own Anthropic API key, and gets the transcript's text but not your video or sound.
 - **Find repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries and keeping the last whole one. The gear sets how close together and how alike they have to be.
 - **Check a suggestion**: Suggestions are dashed here and on the timeline, and nothing is cut yet. Play it, then click Cut it or Keep it. Cut all suggested does the whole list at once, and one Undo takes it back.
 - **Cut long pauses**: Under Pauses. Finds every silence as long as you pick, and cuts it.

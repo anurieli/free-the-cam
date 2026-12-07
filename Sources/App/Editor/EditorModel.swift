@@ -93,6 +93,7 @@ final class EditorModel: ObservableObject {
     private var observer: Any?
     private var ended: NSObjectProtocol?
     private var closed = false
+    let cleaner = Cleaner()
 
     init(_ take: TakeItem) {
         self.take = take
@@ -119,6 +120,7 @@ final class EditorModel: ObservableObject {
     }
 
     func close() {
+        cleaner.stop()
         closed = true
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -1027,7 +1029,7 @@ final class EditorModel: ObservableObject {
     // MARK: Transcript
 
     private var mainWords: [Word] = [], partWords: [String: [Word]] = [:]
-    private var said: [Word] { if case let .ready(words) = words { return words } else { return [] } }
+    var said: [Word] { if case let .ready(words) = words { return words } else { return [] } }
 
     /// Each mic recording in this take, where it starts, and how much of it counts.
     private var voices: [(wav: URL?, start: Double, length: Double)] {
@@ -1133,7 +1135,7 @@ final class EditorModel: ObservableObject {
 
     func suggest(_ all: [Timeline.Suggestion], why: String) -> Int {
         var n = 0
-        change("Find " + (why == ItemKind.repeats.why ? "Repeats" : "Cuts")) { n = $0.suggest(all, why: why, in: length) }
+        change(why == ItemKind.repeats.why ? "Find Repeats" : "Clean Up") { n = $0.suggest(all, why: why, in: length) }
         return n
     }
 

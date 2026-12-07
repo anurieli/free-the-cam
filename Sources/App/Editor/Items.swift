@@ -6,7 +6,7 @@ import Transcription
 
 /// What the Items panel lists, one kind at a time.
 enum ItemKind: String, CaseIterable {
-    case cuts, words, fillers, pauses, repeats, blurs, stars, parts
+    case suggested, cuts, words, fillers, pauses, repeats, blurs, stars, parts
 
     /// What its cuts are called.
     var why: String { self == .repeats ? "Repeat" : label }
@@ -17,6 +17,7 @@ enum ItemKind: String, CaseIterable {
         case .blurs: return .purple
         case .stars: return .yellow
         case .parts: return .blue
+        case .suggested: return .orange
         default: return .red
         }
     }
@@ -28,6 +29,7 @@ enum ItemKind: String, CaseIterable {
             case "Filler": self = .fillers
             case "Pause": self = .pauses
             case "Repeat": self = .repeats
+            case "Suggested": self = .suggested
             default: self = .cuts
             }
         }
@@ -148,6 +150,13 @@ struct ItemsPanel: View {
     @ViewBuilder private var tools: some View {
         Group {
             switch edit.kind {
+            case .suggested:
+                if case .ready = edit.words {
+                    CleanUpTools(edit: edit, cleaner: edit.cleaner)
+                    all(.suggested)
+                } else {
+                    Button("Make transcript first") { panel = "transcript" }.howTo("Make transcript")
+                }
             case .cuts, .words: EmptyView()
             case .fillers:
                 if case let .ready(words) = edit.words {
@@ -222,7 +231,7 @@ struct ItemsPanel: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 play(.init(start: cut.start, end: cut.end), "Plays what would be cut.")
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    Text(item.title).font(.system(size: 13, weight: .semibold)).lineLimit(5).fixedSize(horizontal: false, vertical: true)
                     Text("\(item.detail). \(cut.hint?.reason ?? "")").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -254,6 +263,7 @@ struct ItemsPanel: View {
 
     private var empty: String {
         switch edit.kind {
+        case .suggested: return "Clean up reads what you said and suggests what to cut. You decide about each one."
         case .cuts: return "No cuts yet. Press I where a bad part starts and O where it ends."
         case .words: return "No words cut yet. Click Transcript above and delete words."
         case .fillers: return "No filler words cut yet."

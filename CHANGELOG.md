@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.12 (2026-12-07)
+
+- Clean up, in Items under Suggested: reads your transcript and suggests what to cut, with a reason for each. Play it, then cut it or keep it.
+- Tell it what to cut in your own words, like "cut everything about my dog".
+- It uses Apple's AI on this Mac, free and offline. Or Claude, with your own API key, in Settings.
+
 ## 1.11 (2026-12-07)
 
 - Find repeats, in Items: finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries. You can play both, and nothing is cut until you say so.

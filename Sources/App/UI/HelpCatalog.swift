@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.12", text: "Clean up reads your transcript and suggests what to cut. Find repeats spots what you said twice. Both are in Items."),
             .init(name: "Version 1.9", text: "While recording or paused, scroll back on the recording bar, zoom, or click Whole take to see everything. Click an older sentence and cut it."),
             .init(name: "Version 1.8", text: "Filming on your camera's own card? Pick Camera records to its own card in the camera menu. Your takes wait for the camera's file, and Free the Cam offers to attach it when it turns up."),
             .init(name: "Version 1.7", text: "Import videos from a camera card, Footage or anywhere else. Or put your camera's own video in place of the picture recorded here, lined up by sound."),
@@ -145,6 +146,9 @@ enum HelpCatalog {
             .init(name: "Pick one or many", keys: ["Cmd click", "Shift click"], text: "Click one to go there. Tick more boxes, or Select all, to change several at once. Then turn them off, put them back or delete them. Undo takes it back."),
             .init(name: "Turn one off", text: "The switch beside a cut plays that part again without losing the cut. Turn it on to cut it again."),
             .init(name: "Change several blurs", text: "Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them."),
+            .init(name: "Clean up", text: "Under Suggested. Reads your transcript and suggests what to cut, like things you said twice and slips. Each one says why, and nothing is cut until you say so. Reading a long take on this Mac takes a minute or more."),
+            .init(name: "Tell it what to cut", text: "Under Suggested. Write it in your own words before you click Clean up, like \u{201C}cut everything about my dog\u{201D} or \u{201C}keep only the part about sleep\u{201D}. Leave it empty for a normal clean up."),
+            .init(name: "Pick who cleans up", text: "In Settings. This Mac is free, and nothing leaves it. It's good at repeats, slips and one subject you name. Claude is better with rambles, tangents and longer requests. It needs your own Anthropic API key, and gets the transcript's text but not your video or sound."),
             .init(name: "Find repeats", text: "Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries and keeping the last whole one. The gear sets how close together and how alike they have to be."),
             .init(name: "Check a suggestion", text: "Suggestions are dashed here and on the timeline, and nothing is cut yet. Play it, then click Cut it or Keep it. Cut all suggested does the whole list at once, and one Undo takes it back."),
             .init(name: "Cut long pauses", text: "Under Pauses. Finds every silence as long as you pick, and cuts it."),
