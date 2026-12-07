@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.11 (2026-12-07)
+
+- Find repeats, in Items: finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries. You can play both, and nothing is cut until you say so.
+
 ## 1.10 (2026-12-07)
 
 - Replace Picture with Camera File works with takes you paused while the camera kept running. Each part between pauses is found by its own sound, and you can check and move each one.

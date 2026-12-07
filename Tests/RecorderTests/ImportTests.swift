@@ -8,6 +8,7 @@ import XCTest
 @testable import Interop
 @testable import Recorder
 @testable import Render
+@testable import Transcription
 
 /// Made-up videos with made-up sound, all written to files. Nothing is played.
 final class ImportTests: XCTestCase {
@@ -401,6 +402,47 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(saved.missing(movie.lastPathComponent).count, 1)
         XCTAssertEqual(edit.undo(), "Replace Picture")
         XCTAssertEqual(edit.timeline.pictures?[movie.lastPathComponent]?.count, 1)
+        edit.close()
+    }
+
+    @MainActor func testRepeatsInTheEditor() async throws {
+        _ = NSApplication.shared
+        let source = try await movie("talk.mov", 320, 180, green: 30, sound: talk(9, seed: 3), seconds: 9)
+        let take = try await Importer.bring(source, into: Package.url("T", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        Transcript.save(RepeatsTests.words("The first rule is sleep. / The first rule is to sleep more. / Then go outside."), for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let edit = EditorModel(await TakeLibrary.item(take))
+        for _ in 0..<100 { if case .ready = edit.words { break }; try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(edit.findRepeats(.init()), 1)
+        XCTAssertEqual(edit.count(.repeats), 1)
+        let id = try XCTUnwrap(edit.suggestions(.repeats).first)
+        XCTAssertEqual(try Edit.load(for: take).timeline, edit.timeline)
+        edit.show(.repeats)
+        if let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
+            let host = NSHostingView(rootView: ItemsPanel(model: .shared, edit: edit).preferredColorScheme(.dark).environment(\.colorScheme, .dark))
+            host.frame = NSRect(x: 0, y: 0, width: 300, height: 420)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            try await Task.sleep(for: .seconds(1))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("items-repeats.png"))
+        }
+        XCTAssertTrue(edit.player.isMuted)
+        edit.play(.init(start: 0.1, end: 1))
+        XCTAssertTrue(edit.playing)
+        for _ in 0..<60 where edit.playing { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertFalse(edit.playing)
+        XCTAssertLessThan(edit.head.time, 2)
+        edit.accept([id])
+        XCTAssertEqual(edit.suggestions(.repeats), [])
+        XCTAssertEqual(edit.timeline.cuts.filter(\.on).count, 1)
+        XCTAssertEqual(edit.undo(), "Cut")
+        edit.dismiss([id])
+        XCTAssertEqual(edit.count(.repeats), 0)
+        XCTAssertEqual(edit.undo(), "Keep It")
+        XCTAssertEqual(edit.count(.repeats), 1)
         edit.close()
     }
 

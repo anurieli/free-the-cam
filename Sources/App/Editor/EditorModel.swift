@@ -400,6 +400,7 @@ final class EditorModel: ObservableObject {
         place = output
         showPlace()
         follow()
+        if let stopAt, output >= stopAt { pause() }
     }
 
     private func showPlace() {
@@ -560,6 +561,7 @@ final class EditorModel: ObservableObject {
     func togglePlay() {
         guard player.currentItem != nil else { return }
         live.hide()
+        stopAt = nil
         if playing {
             player.pause()
             playing = false
@@ -572,6 +574,8 @@ final class EditorModel: ObservableObject {
     }
 
     func pause() { if playing { togglePlay() } }
+    /// Where in the cut video to stop by itself.
+    private var stopAt: Double?
 
     func seek(_ t: Double) {
         go(to: Timeline.output(min(max(t, 0), length), pieces, atEnd: true))
@@ -594,6 +598,7 @@ final class EditorModel: ObservableObject {
 
     func go(to output: Double) {
         if abs(output - place) > 0.001 { live.hide() }
+        stopAt = nil
         place = output
         showPlace()
         guard player.currentItem != nil else { return live.hide() }
@@ -1118,6 +1123,41 @@ final class EditorModel: ObservableObject {
     func restoreWord(_ i: Int) { change("Put Words Back") { $0.restoreWords(i..<i + 1, of: said) } }
 
     func goToPick() { if let pick = wordPick, pick.lowerBound < said.count { go(to: said[pick.lowerBound]) } }
+
+    // MARK: Suggestions
+
+    /// How many were found.
+    func findRepeats(_ rule: Repeats.Rule) -> Int {
+        suggest(timeline.repeats(in: said, rule), why: ItemKind.repeats.why)
+    }
+
+    func suggest(_ all: [Timeline.Suggestion], why: String) -> Int {
+        var n = 0
+        change("Find " + (why == ItemKind.repeats.why ? "Repeats" : "Cuts")) { n = $0.suggest(all, why: why, in: length) }
+        return n
+    }
+
+    func suggestions(_ kind: ItemKind) -> [UUID] { timeline.cuts.filter { $0.isSuggestion && ItemKind($0) == kind }.map(\.id) }
+
+    func accept(_ ids: [UUID]) {
+        pause()
+        change(ids.count == 1 ? "Cut" : "Cut \(ids.count) Suggestions") { t in for i in t.cuts.indices where ids.contains(t.cuts[i].id) { t.cuts[i].on = true } }
+    }
+
+    func dismiss(_ ids: [UUID]) { change("Keep It") { $0.cuts.removeAll { ids.contains($0.id) && $0.isSuggestion } } }
+
+    func keepInstead(_ id: UUID) { change("Keep This One") { $0.keepInstead(id) } }
+
+    /// Plays a stretch of the recording and stops.
+    func play(_ r: Timeline.Range) {
+        pause()
+        guard player.currentItem != nil else { return }
+        seek(r.start)
+        stopAt = Timeline.output(r.end, pieces, atEnd: true)
+        guard let stopAt, stopAt > place + 0.05 else { self.stopAt = nil; return }
+        player.play()
+        playing = true
+    }
 
     func star() { change("Star") { $0.toggleStar(at: head.time) } }
     func toggleVoice() { change("Voice") { $0.voiceOn.toggle() } }

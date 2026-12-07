@@ -6,7 +6,10 @@ import Transcription
 
 /// What the Items panel lists, one kind at a time.
 enum ItemKind: String, CaseIterable {
-    case cuts, words, fillers, pauses, blurs, stars, parts
+    case cuts, words, fillers, pauses, repeats, blurs, stars, parts
+
+    /// What its cuts are called.
+    var why: String { self == .repeats ? "Repeat" : label }
 
     var label: String { self == .parts ? "Added parts" : rawValue.capitalized }
     var color: Color {
@@ -24,6 +27,7 @@ enum ItemKind: String, CaseIterable {
             case "Words": self = .words
             case "Filler": self = .fillers
             case "Pause": self = .pauses
+            case "Repeat": self = .repeats
             default: self = .cuts
             }
         }
@@ -38,6 +42,8 @@ struct Item: Identifiable, Equatable {
     let title: String, detail: String
     /// nil: it can't be turned off.
     var on: Bool?
+    /// It was found for you, and isn't cut yet.
+    var suggestion: Timeline.Cut?
 }
 
 extension EditorModel {
@@ -53,7 +59,7 @@ extension EditorModel {
                 let said = cut.fill == nil ? spoken(cut.start, cut.end) : ""
                 return Item(id: .cut(cut.id), start: cut.start, title: said.isEmpty ? cut.why : "\u{201C}\(said)\u{201D}",
                             detail: "\(clockText(cut.start)), \(String(format: "%.1f s", cut.fill?.length ?? cut.end - cut.start))",
-                            on: cut.settled == true ? nil : cut.on)
+                            on: cut.settled == true ? nil : cut.on, suggestion: cut.isSuggestion ? cut : nil)
             }
         }
     }
@@ -67,7 +73,7 @@ extension EditorModel {
     }
 
     /// What was said there, if there is a transcript.
-    private func spoken(_ start: Double, _ end: Double) -> String {
+    func spoken(_ start: Double, _ end: Double) -> String {
         guard case let .ready(words) = words else { return "" }
         return words.filter { $0.cut == nil && ($0.start + $0.end) / 2 >= start && ($0.start + $0.end) / 2 < end }.map(\.text).joined(separator: " ")
     }
@@ -79,7 +85,10 @@ struct ItemsPanel: View {
     @ObservedObject var edit: EditorModel
     @AppStorage("editPanel") private var panel = "cuts"
     @AppStorage("pauseLength") private var pause = 1.0
+    @AppStorage("repeatWithin") private var within = 60.0
+    @AppStorage("repeatAlike") private var alike = 0.7
     @State private var fillers = false
+    @State private var rules = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -103,7 +112,7 @@ struct ItemsPanel: View {
                             picking(items)
                             let blurs = edit.pickedBlurs
                             if !blurs.isEmpty { BlurSettings(edit: edit, blurs: blurs) }
-                            LazyVStack(spacing: 6) { ForEach(items) { row($0) } }
+                            LazyVStack(spacing: 6) { ForEach(items) { item in if let cut = item.suggestion { suggestion(item, cut) } else { row(item) } } }
                         }
                     }
                 }
@@ -159,6 +168,28 @@ struct ItemsPanel: View {
                     }
                     .labelsHidden().frame(width: 76).howTo("Cut long pauses", "How long a pause has to be.")
                 }
+            case .repeats:
+                if case .ready = edit.words {
+                    Flow {
+                        Button("Find repeats") {
+                            let n = edit.findRepeats(.init(within: within, alike: alike))
+                            model.say(n == 0 ? "Nothing said twice was found" : "Found \(n) to cut. Nothing is cut yet.")
+                        }
+                        .howTo("Find repeats")
+                        Button { rules = true } label: { Image(systemName: "gearshape") }
+                            .howTo("Find repeats", "How close together, and how alike, two tries have to be.").accessibilityLabel("Repeat settings")
+                            .popover(isPresented: $rules, arrowEdge: .leading) {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Stepper("Within \(Int(within)) seconds", value: $within, in: 10...300, step: 10)
+                                    Stepper("\(Int((alike * 100).rounded()))% the same words", value: $alike, in: 0.5...1, step: 0.05)
+                                }
+                                .padding(16)
+                            }
+                    }
+                    all(.repeats)
+                } else {
+                    Button("Make transcript first") { panel = "transcript" }.howTo("Make transcript")
+                }
             case .blurs: BlurButton(edit: edit, title: "Add a blur")
             case .stars: Button("Star this spot") { edit.star() }.howTo("Star")
             case .parts:
@@ -171,12 +202,63 @@ struct ItemsPanel: View {
         .focusable(false)
     }
 
+    /// Every suggestion of a kind at once.
+    @ViewBuilder private func all(_ kind: ItemKind) -> some View {
+        let ids = edit.suggestions(kind)
+        if !ids.isEmpty {
+            Flow {
+                Button("Cut all suggested (\(ids.count))") {
+                    edit.accept(ids)
+                    model.say("Cut \(ids.count). Undo brings them back.")
+                }
+                .howTo("Check a suggestion", "Cuts every suggestion in this list. Undo brings them all back.")
+                Button("Keep all") { edit.dismiss(ids) }.howTo("Check a suggestion", "Cuts none of them and clears the list.")
+            }
+        }
+    }
+
+    private func suggestion(_ item: Item, _ cut: Timeline.Cut) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                play(.init(start: cut.start, end: cut.end), "Plays what would be cut.")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title).font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    Text("\(item.detail). \(cut.hint?.reason ?? "")").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let keep = cut.hint?.keep {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    play(keep, "Plays the one that stays.")
+                    Text("Stays: \u{201C}\(edit.spoken(keep.start, keep.end))\u{201D}").font(.system(size: 12)).foregroundStyle(.green).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Flow(spacing: 6) {
+                Button("Cut it") { edit.accept([cut.id]) }.howTo("Check a suggestion", "Cuts this part. Undo brings it back.")
+                Button("Keep it") { edit.dismiss([cut.id]) }.howTo("Check a suggestion", "Takes this off the list and cuts nothing.")
+                if cut.hint?.keep != nil { Button("Keep this one instead") { edit.keepInstead(cut.id) }.howTo("Check a suggestion", "This one stays, and the other one is suggested to be cut.") }
+            }
+            .controlSize(.small)
+        }
+        .focusable(false)
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(edit.picked.contains(item.id) ? Color.white : .orange, style: .init(lineWidth: 1.5, dash: [5, 4])))
+        .contentShape(Rectangle())
+        .onTapGesture { edit.pick(item.id); edit.pause(); edit.seek(max(0, item.start - 1.5)) }
+    }
+
+    private func play(_ r: Timeline.Range, _ help: String) -> some View {
+        Button { edit.play(r) } label: { Image(systemName: "play.fill") }.buttonStyle(.plain).howTo("Check a suggestion", help).accessibilityLabel(help)
+    }
+
     private var empty: String {
         switch edit.kind {
         case .cuts: return "No cuts yet. Press I where a bad part starts and O where it ends."
         case .words: return "No words cut yet. Click Transcript above and delete words."
         case .fillers: return "No filler words cut yet."
         case .pauses: return "No pauses cut yet."
+        case .repeats: return "Find repeats looks for sentences you said more than once, and suggests which to cut."
         case .blurs: return "No blurs yet. Press B and drag over what to hide."
         case .stars: return "No stars yet. Press K at a moment you like."
         case .parts: return "Nothing added yet. Insert adds a part where you are, and Record over replaces one."

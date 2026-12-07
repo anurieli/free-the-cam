@@ -1,0 +1,55 @@
+import Document
+import Foundation
+
+package extension Timeline {
+    /// A cut that isn't made until it's turned on.
+    struct Suggestion: Equatable {
+        package let range: Range, hint: Hint
+
+        package init(range: Range, hint: Hint) {
+            self.range = range
+            self.hint = hint
+        }
+    }
+
+    /// Takes the place of earlier suggestions of this kind. What is cut already isn't suggested. Returns how many there are.
+    @discardableResult mutating func suggest(_ all: [Suggestion], why: String, in length: Double) -> Int {
+        cuts.removeAll { $0.isSuggestion && $0.why == why }
+        let made = Self.merged(cuts.filter(\.on).map { .init(start: $0.start, end: $0.end) }, in: length)
+        let new = all.compactMap { s -> Cut? in
+            let start = max(0, s.range.start), end = min(length, s.range.end)
+            guard end - start >= Self.shortest, Self.subtract(made, from: [.init(start: start, end: end)]).reduce(0, { $0 + $1.length }) > (end - start) * 0.2 else { return nil }
+            return Cut(start: start, end: end, why: why, on: false, hint: s.hint)
+        }
+        cuts += new
+        cuts.sort { $0.start < $1.start }
+        return new.count
+    }
+
+    /// Of several tries, this one stays, and the one that would have is cut instead.
+    mutating func keepInstead(_ id: UUID) {
+        guard let i = cuts.firstIndex(where: { $0.id == id }), let hint = cuts[i].hint, let keep = hint.keep else { return }
+        let mine = Range(start: cuts[i].start, end: cuts[i].end)
+        cuts[i].start = keep.start
+        cuts[i].end = keep.end
+        for j in cuts.indices where j == i || hint.group != nil && cuts[j].hint?.group == hint.group { cuts[j].hint?.keep = mine }
+        cuts.sort { $0.start < $1.start }
+    }
+
+    /// What was said more than once, without what is cut already.
+    func repeats(in words: [Word], _ rule: Repeats.Rule) -> [Suggestion] {
+        let left = words.filter { $0.cut == nil && !isCut($0) }
+        func range(_ r: Swift.Range<Int>) -> Range {
+            let end = left[r.upperBound - 1].end
+            return .init(start: left[r.lowerBound].start, end: r.upperBound < left.count ? max(end, min(left[r.upperBound].start, end + 0.15)) : end)
+        }
+        return Repeats.find(in: left, rule).flatMap { found in
+            let group = UUID(), keep = range(found.tries[found.keep])
+            return found.tries.indices.filter { $0 != found.keep }.map {
+                Suggestion(range: range(found.tries[$0]), hint: .init(reason: "Said again at " + Self.clock(keep.start), keep: keep, group: group))
+            }
+        }
+    }
+
+    static func clock(_ t: Double) -> String { String(format: "%d:%02d", Int(t) / 60, Int(t) % 60) }
+}

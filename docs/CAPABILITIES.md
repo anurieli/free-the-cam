@@ -107,6 +107,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Clean the voice | Clean, beside the timeline | Tested with generated sound, not a real voice |
 | List cuts, words, fillers, pauses, blurs, stars or added parts, and change several at once | Items panel | Selecting and changing tested, panel built |
+| Find sentences said more than once, and suggest which to cut | Items panel, under Repeats | Tested |
 | Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
@@ -302,6 +303,8 @@ Everything you did to a take is listed at the right: cuts, blurs, stars and more
 - **Pick one or many** (`Cmd click`, `Shift click`): Click one to go there. Tick more boxes, or Select all, to change several at once. Then turn them off, put them back or delete them. Undo takes it back.
 - **Turn one off**: The switch beside a cut plays that part again without losing the cut. Turn it on to cut it again.
 - **Change several blurs**: Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them.
+- **Find repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries and keeping the last whole one. The gear sets how close together and how alike they have to be.
+- **Check a suggestion**: Suggestions are dashed here and on the timeline, and nothing is cut yet. Play it, then click Cut it or Keep it. Cut all suggested does the whole list at once, and one Undo takes it back.
 - **Cut long pauses**: Under Pauses. Finds every silence as long as you pick, and cuts it.
 
 #### Transcript

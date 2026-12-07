@@ -14,9 +14,13 @@ package struct Timeline: Codable, Equatable {
         package var gone: Bool?
         /// With a fill: what it replaced is deleted.
         package var settled: Bool?
+        /// Found for you. While the cut is off, it is only a suggestion.
+        package var hint: Hint?
         package var isInsert: Bool { fill != nil && start == end }
+        package var isSuggestion: Bool { hint != nil && !on && gone != true }
 
-        package init(id: UUID = UUID(), start: Double, end: Double, why: String, on: Bool = true, fill: Fill? = nil, gone: Bool? = nil, settled: Bool? = nil) {
+        package init(id: UUID = UUID(), start: Double, end: Double, why: String, on: Bool = true, fill: Fill? = nil, gone: Bool? = nil, settled: Bool? = nil, hint: Hint? = nil) {
+            self.hint = hint
             self.id = id
             self.start = start
             self.end = end
@@ -25,6 +29,20 @@ package struct Timeline: Codable, Equatable {
             self.fill = fill
             self.gone = gone
             self.settled = settled
+        }
+    }
+
+    /// Why a cut was suggested. New in 1.11.
+    package struct Hint: Codable, Equatable {
+        package var reason: String
+        /// The try that stays, if this is one of several. They share a group.
+        package var keep: Range?
+        package var group: UUID?
+
+        package init(reason: String, keep: Range? = nil, group: UUID? = nil) {
+            self.reason = reason
+            self.keep = keep
+            self.group = group
         }
     }
 

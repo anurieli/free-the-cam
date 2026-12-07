@@ -145,6 +145,8 @@ enum HelpCatalog {
             .init(name: "Pick one or many", keys: ["Cmd click", "Shift click"], text: "Click one to go there. Tick more boxes, or Select all, to change several at once. Then turn them off, put them back or delete them. Undo takes it back."),
             .init(name: "Turn one off", text: "The switch beside a cut plays that part again without losing the cut. Turn it on to cut it again."),
             .init(name: "Change several blurs", text: "Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them."),
+            .init(name: "Find repeats", text: "Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries and keeping the last whole one. The gear sets how close together and how alike they have to be."),
+            .init(name: "Check a suggestion", text: "Suggestions are dashed here and on the timeline, and nothing is cut yet. Play it, then click Cut it or Keep it. Cut all suggested does the whole list at once, and one Undo takes it back."),
             .init(name: "Cut long pauses", text: "Under Pauses. Finds every silence as long as you pick, and cuts it."),
         ]),
         .init(title: "Transcript", group: "Editing", note: "Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.", entries: [

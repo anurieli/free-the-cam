@@ -711,6 +711,13 @@ struct EditTimeline: View {
             c.fill(Path(r), with: .color(.red.opacity(0.4)))
             for edge in [r.minX, r.maxX - 3] { c.fill(Path(CGRect(x: edge, y: r.minY, width: 3, height: r.height)), with: .color(.red)) }
         }
+        for cut in t.cuts where cut.isSuggestion && cut.end >= left && cut.start < right && !edit.hidesCuts {
+            for r in spans(cut.start, cut.end, top, both) {
+                let p = Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4)
+                c.fill(p, with: .color(.orange.opacity(0.2)))
+                c.stroke(p, with: .color(.orange), style: .init(lineWidth: 2, dash: [5, 4]))
+            }
+        }
         var selected: Timeline.Range?
         switch edit.selection {
         case let .clip(r)?: selected = r
