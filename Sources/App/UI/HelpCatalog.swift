@@ -44,6 +44,7 @@ enum HelpCatalog {
             .init(name: "Mute", keys: ["M"],
                   text: "The video keeps recording, with silence. It stays muted until you press M again."),
             .init(name: "Camera, mic and format", text: "The menus at the top. Auto picks the best picture your camera has, and it's never scaled. You can't change them during a take."),
+            .init(name: "No picture", text: "Unplug the camera and plug it back in. On an Osmo, tap Webcam on its screen. Or pick another size at the top. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends."),
             .init(name: "Levels", text: "The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none."),
             .init(name: "Frame", text: "Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor."),
         ]),

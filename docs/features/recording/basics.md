@@ -19,6 +19,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-07 | A bad start had to be stopped, found in the list and trashed. | Restart and Cancel recording. |
 | 2026-12-07 | Recording and trashing waited for the last take to be copied. | Copying happens in the background. Trashing a take stops it. |
 | 2026-12-07 | With an Osmo Pocket 3, Auto picked 4K at 60, which the camera lists but sends no picture for. | 4K above 30 is left out for it, so Auto is 4K at 30. |
+| 2026-12-07 | A black picture gave no clue whether frames arrived. | A message, Copy Camera Details and `camera.log`. |
 
 ## Code
 

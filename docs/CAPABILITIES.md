@@ -21,6 +21,7 @@ The one list of what the app does today. Updated with every change. Last updated
 | Stop and save if the camera or mic is unplugged | Automatic | Built |
 | Finish the take before quitting | Automatic | Built |
 | Warn under 10 GB free, stop under 2 GB | Automatic | Built |
+| Say when no picture arrives, and copy the camera details | Message, Help menu | Built |
 
 ## See what is happening
 
@@ -177,6 +178,7 @@ The last few versions. The full list is in the changelog on GitHub.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. It goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
 - **Camera, mic and format**: The menus at the top. Auto picks the best picture your camera has, and it's never scaled. You can't change them during a take.
+- **No picture**: Unplug the camera and plug it back in. On an Osmo, tap Webcam on its screen. Or pick another size at the top. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
 

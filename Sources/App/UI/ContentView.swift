@@ -223,8 +223,15 @@ private struct Notices: View {
             if model.lowDisk {
                 notice("Less than 10 GB free. Recording stops at 2 GB.", .yellow) { EmptyView() }
             }
+            if model.noPicture, let format = model.format {
+                notice("No picture is coming from the camera at \(format.label). Unplug it and plug it back in, or pick another size at the top.", .red, text: .white) {
+                    Button("Copy details") { model.copyCameraReport() }.focusable(false).howTo("No picture", "Copies what the camera was asked for and what it sends.")
+                }
+            }
             if let format = model.format, format.width < 3840 {
-                notice("Camera is offering only \(format.width)x\(format.height)", .yellow) { EmptyView() }
+                notice(model.formats.contains { $0.width >= 3840 }
+                    ? "Recording at \(format.width)x\(format.height). Your camera also has 4K. Pick it at the top."
+                    : "Camera is offering only \(format.width)x\(format.height)", .yellow) { EmptyView() }
             }
         }
     }

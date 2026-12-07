@@ -43,6 +43,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var liveWriter: TakeWriter?
     private var frameCount = 0
     private var arriving = (w: 0, h: 0)
+    private var camera = CameraReport()
     private var micChannels = 0
     private var lastAudioAt = Date.distantPast
     private var levelPeak: Float = 0, levelSum: Float = 0, levelCount = 0
@@ -54,6 +55,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     private var now: CMTime { (session.synchronizationClock ?? CMClockGetHostTimeClock()).time }
     package var fileTime: CMTime? { lock.withLock { liveWriter }?.map(now) }
+    package var report: String { lock.withLock { camera }.text }
     package var currentTime: Double { writer?.seconds(at: now) ?? 0 }
 
     // MARK: setup
@@ -96,9 +98,14 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main) { [weak self] n in
             guard let self else { return }
             let error = (n.userInfo?[AVCaptureSessionErrorKey] as? Error) ?? RecorderError("The camera stopped")
+            CameraReport.note("Stopped: \(error)")
             if self.isTaking { self.end(problem: error.localizedDescription) }
             self.delegate?.engine(didFail: error)
             self.sessionQueue.asyncAfter(deadline: .now() + 1) { if !self.session.isRunning { self.session.startRunning() } }
+        }
+        nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: .main) { [weak self] _ in
+            CameraReport.note("Interrupted")
+            self?.delegate?.engine(didFail: RecorderError("macOS interrupted the camera. Another app may be using it."))
         }
         lastTick = Date()
         let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
@@ -247,7 +254,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         let choice = all.first { $0.info.id == saved } ?? all.first
         activeFormat = choice?.info
         sessionQueue.async { [self] in
-            lock.withLock { arriving = (0, 0) }
+            lock.withLock { arriving = (0, 0); camera = CameraReport() }
             // Holding the device lock until the session runs stops macOS swapping the format back to a preset.
             let locked = device.map { (try? $0.lockForConfiguration()) != nil } ?? false
             defer { if locked { device?.unlockForConfiguration() } }
@@ -278,6 +285,15 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             session.commitConfiguration()
             if !session.isRunning { session.startRunning() }
             if let device, let choice, device.activeFormat != choice.format { apply() }
+            if let device {
+                let asked = CameraReport.asked(device, output: CameraReport.name(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange))
+                lock.withLock { camera.asked = asked }
+                CameraReport.note(asked)
+                sessionQueue.asyncAfter(deadline: .now() + 5) { [self] in
+                    guard videoInput?.device === device else { return }
+                    CameraReport.note(report.components(separatedBy: "\n").last ?? "")
+                }
+            }
             if let problem { DispatchQueue.main.async { self.delegate?.engine(didFail: problem) } }
         }
     }
@@ -419,7 +435,15 @@ extension CaptureEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
         let take = lock.withLock { () -> TakeWriter? in
             frameCount += 1
             arriving = (Int(dim.width), Int(dim.height))
+            camera.frames += 1
             return liveWriter
+        }
+        if lock.withLock({ camera.frames % 30 == 1 }) {
+            let light = CMSampleBufferGetImageBuffer(sb).flatMap(CameraReport.brightness)
+            lock.withLock {
+                camera.got = "\(dim.width)x\(dim.height) \(CameraReport.name(CMFormatDescriptionGetMediaSubType(fmt)))"
+                camera.brightness = light
+            }
         }
         take?.appendVideo(sb)
     }

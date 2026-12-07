@@ -50,6 +50,16 @@ final class AppModel: ObservableObject {
     let voice: VoiceFollower
     let meter = MeterModel()
     let clock = ClockModel()
+    /// The camera is on, but has sent nothing for some seconds.
+    @Published private(set) var noPicture = false
+    private var lastFrame = Date()
+
+    func copyCameraReport() {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("Free the Cam \(version)\n\(engine.report)", forType: .string)
+        show("Camera details copied")
+    }
     let scripts = ScriptLibrary()
     /// Watches for a click away from the script being edited.
     private var clicks: Any?
@@ -251,6 +261,7 @@ final class AppModel: ObservableObject {
         cameraID = engine.selectedVideoID
         micID = engine.selectedAudioID
         formats = engine.formats
+        if format != engine.activeFormat { lastFrame = Date() }
         format = engine.activeFormat
     }
 
@@ -1291,6 +1302,9 @@ extension AppModel: CaptureEngineDelegate {
             clock.fps = fps
             clock.width = width
             clock.height = height
+            if width > 0 || format == nil { lastFrame = Date() }
+            let none = Date().timeIntervalSince(lastFrame) > 4
+            if none != noPicture { noPicture = none }
             guard let session = active?.session else { return }
             clock.dropped = dropped
             session.info.droppedFrames = dropped

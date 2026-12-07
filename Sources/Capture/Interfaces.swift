@@ -70,6 +70,8 @@ package protocol CaptureControlling: AnyObject {
     var formats: [FormatInfo] { get }
     /// The format in use; nil when no camera.
     var activeFormat: FormatInfo? { get }
+    /// What the camera was asked for and what it sends, as text.
+    var report: String { get }
     /// File-timeline seconds. Frozen while paused. 0 when idle.
     var currentTime: Double { get }
     /// The same, but nil when nothing is being recorded, also while paused. Any thread.

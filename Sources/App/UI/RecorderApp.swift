@@ -31,6 +31,7 @@ struct RecorderApp: App {
             CommandMenu("Timeline") { TimelineMenu(model: model) }
             CommandGroup(replacing: .help) {
                 Button("How to Use Free the Cam") { model.showHelp = true }.help("Or press ?")
+                Button("Copy Camera Details") { model.copyCameraReport() }
             }
             CommandMenu("Take") {
                 Button("Stop") { model.stop() }.keyboardShortcut(".")

@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.3.2 (2026-12-07)
+
+- A message when no picture comes from the camera, or macOS interrupts it.
+- Copy Camera Details, in the Help menu: the format in use, and the frames that arrive. Also kept in `~/Library/Logs/Recorder/camera.log`.
+- When the camera has 4K and a smaller size is picked, the message says so. It said the camera had no 4K.
+
 ## 1.3.1 (2026-12-07)
 
 - The Osmo Pocket 3 uses 4K at 30 fps. It was set to 4K at 60, which it lists but sends no picture for.
