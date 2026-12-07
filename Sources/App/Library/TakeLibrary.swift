@@ -1,6 +1,7 @@
 import AVFoundation
 import Document
 import Editing
+import Interop
 import SwiftUI
 
 /// One recording on disk.
@@ -32,7 +33,11 @@ struct TakeItem: Identifiable, Equatable {
 /// Every take under the recordings folder. Projects are `.ftc` folders in it. Ordinary folders hold older takes: by project, or by date for the Inbox.
 @MainActor
 final class TakeLibrary: ObservableObject {
-    nonisolated static let inbox = "Inbox"
+    /// The folder for takes with no project, and what people see.
+    nonisolated static let inbox = "Inbox", unsorted = "Unsorted"
+    /// Takes Footage has on this Mac.
+    @Published private(set) var footage: Set<String> = []
+    var shownName: String { current ?? Self.unsorted }
 
     @Published private(set) var takes: [TakeItem] = []
     @Published private(set) var projects: [String] = []
@@ -73,10 +78,12 @@ final class TakeLibrary: ObservableObject {
     var live: String?
 
     /// Parts recorded into another take belong to that take.
-    var shown: [TakeItem] {
+    var shown: [TakeItem] { shown(in: current) }
+
+    func shown(in project: String?) -> [TakeItem] {
         let parts = Set(takes.flatMap(\.parts)), names = Set(takes.map(\.name))
         return takes.filter { take in
-            take.project == current && take.name != live && !parts.contains(take.movie.lastPathComponent)
+            take.project == project && take.name != live && !parts.contains(take.movie.lastPathComponent)
                 && !(take.partOf.map { $0 != take.name && names.contains($0) } ?? false)
         }
     }
@@ -103,9 +110,13 @@ final class TakeLibrary: ObservableObject {
         reloads += 1
         let mine = reloads, root = root
         Task {
-            let (takes, projects) = await Task.detached { await Self.scan(root) }.value
+            let ((takes, projects), footage) = await Task.detached {
+                Self.mendMoves(root)
+                return (await Self.scan(root), FootageHandoff.names())
+            }.value
             guard mine == reloads else { return }
             self.takes = takes
+            if self.footage != footage { self.footage = footage }
             self.projects = projects
             if let current, !projects.contains(current) { self.current = nil }
             loadPictures()
@@ -199,7 +210,7 @@ final class TakeLibrary: ObservableObject {
     static func checkName(_ raw: String, in root: URL) throws -> String {
         let name = ScriptFile.fileName(raw)
         guard !raw.trimmingCharacters(in: .whitespaces).isEmpty else { throw Problem("Type a name first.") }
-        guard ![inbox, "scripts"].map({ $0.lowercased() }).contains(name.lowercased()), !isDate(name) else {
+        guard ![inbox, unsorted, "scripts"].map({ $0.lowercased() }).contains(name.lowercased()), !isDate(name) else {
             throw Problem("\(name) is taken. Pick another name.")
         }
         guard ![root.appendingPathComponent(name), Package.url(name, in: root)].contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
@@ -208,12 +219,13 @@ final class TakeLibrary: ObservableObject {
         return name
     }
 
-    func addProject(_ raw: String) throws {
+    @discardableResult func addProject(_ raw: String, open: Bool = true) throws -> String {
         let name = try Self.checkName(raw, in: root)
         try Package.create(Package.url(name, in: root))
         projects = (projects + [name]).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        current = name
+        if open { current = name }
         reload()
+        return name
     }
 
     func renameProject(_ old: String, to raw: String) throws {
@@ -265,32 +277,84 @@ final class TakeLibrary: ObservableObject {
         return f.string(from: date)
     }
 
-    func move(_ take: TakeItem, to project: String?) throws {
-        guard take.project != project else { return }
-        // Older takes stay in ordinary folders.
-        let package = Package.of(take.movie)
-        let target = package == nil ? root.appendingPathComponent(project ?? Self.day(take.date)) : Package.url(project ?? Self.inbox, in: root)
-        if package != nil { try Package.create(target) }
-        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-        func place(_ file: URL) -> URL {
-            package == nil ? target.appendingPathComponent(file.lastPathComponent)
-                : target.appendingPathComponent(file.deletingLastPathComponent().lastPathComponent).appendingPathComponent(file.lastPathComponent)
-        }
-        let files = try Self.files(of: take.movie)
-        for file in files where FileManager.default.fileExists(atPath: place(file).path) {
-            throw Problem("\(file.lastPathComponent) is already in that project.")
-        }
-        var moved: [URL] = []
-        do {
-            for file in files {
-                try FileManager.default.moveItem(at: file, to: place(file))
-                moved.append(file)
+    func move(_ take: TakeItem, to project: String?) throws { try move([take], to: project) }
+
+    /// Renames, never copies, so there is always exactly one of each file. All or nothing.
+    @discardableResult func move(_ takes: [TakeItem], to project: String?) throws -> [Moved] {
+        var plan: [Moved] = []
+        for take in takes where take.project != project {
+            // Older takes stay in ordinary folders.
+            let package = Package.of(take.movie)
+            let target = package == nil ? root.appendingPathComponent(project ?? Self.day(take.date)) : Package.url(project ?? Self.inbox, in: root)
+            if package != nil { try Package.create(target) }
+            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+            plan += try Self.files(of: take.movie).map { file in
+                let place = package == nil ? target : target.appendingPathComponent(file.deletingLastPathComponent().lastPathComponent)
+                return Moved(from: file, to: place.appendingPathComponent(file.lastPathComponent))
             }
-        } catch {  // all or nothing
-            for file in moved { try? FileManager.default.moveItem(at: place(file), to: file) }
+        }
+        try carryOut(plan)
+        return plan
+    }
+
+    func undo(_ moved: [Moved]) throws { try carryOut(moved.map { Moved(from: $0.to, to: $0.from) }) }
+
+    private func carryOut(_ plan: [Moved]) throws {
+        guard !plan.isEmpty else { return }
+        for file in plan where FileManager.default.fileExists(atPath: file.to.path) {
+            throw Problem("\(file.to.lastPathComponent) is already in that project.")
+        }
+        // If the Mac stops halfway, the next start puts everything back.
+        let note = Self.moving(root)
+        try JSONEncoder().encode(plan).write(to: note, options: .atomic)
+        var done: [Moved] = []
+        do {
+            for file in plan {
+                try FileManager.default.createDirectory(at: file.to.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.moveItem(at: file.from, to: file.to)
+                done.append(file)
+            }
+        } catch {
+            for file in done { try? FileManager.default.moveItem(at: file.to, to: file.from) }
+            try? FileManager.default.removeItem(at: note)
             throw error
         }
+        try? FileManager.default.removeItem(at: note)
         reload()
+    }
+
+    nonisolated static func moving(_ root: URL) -> URL { root.appendingPathComponent(".moving.json") }
+
+    /// Puts back files from a move that never finished.
+    nonisolated static func mendMoves(_ root: URL) {
+        let fm = FileManager.default, note = moving(root)
+        // A move that is happening now is over in an instant, on the main thread. This is one from an earlier run.
+        guard let made = try? fm.attributesOfItem(atPath: note.path)[.modificationDate] as? Date, Date().timeIntervalSince(made) > 30,
+              let plan = try? JSONDecoder().decode([Moved].self, from: Data(contentsOf: note)) else { return }
+        for file in plan where fm.fileExists(atPath: file.to.path) && !fm.fileExists(atPath: file.from.path) { try? fm.moveItem(at: file.to, to: file.from) }
+        if plan.allSatisfy({ fm.fileExists(atPath: $0.from.path) }) { try? fm.removeItem(at: note) }
+    }
+
+    /// A project's folder, and the ordinary one if it has older takes.
+    func folders(of project: String?) -> [URL] {
+        let all = [Package.url(project ?? Self.inbox, in: root)] + (project.map { [root.appendingPathComponent($0)] } ?? [])
+        return all.filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// The whole project, to the Trash.
+    func trashProject(_ name: String) throws -> [Moved] {
+        var moved: [Moved] = []
+        for folder in folders(of: name) {
+            var to: NSURL?
+            do { try FileManager.default.trashItem(at: folder, resultingItemURL: &to) } catch {
+                try? Self.putBack(moved)
+                throw error
+            }
+            if let to { moved.append(.init(from: folder, to: to as URL)) }
+        }
+        if current == name { current = nil }
+        reload()
+        return moved
     }
 
     /// Selects one more or one less, or everything from `from` to it.
@@ -342,7 +406,7 @@ final class TakeLibrary: ObservableObject {
         }
     }
 
-    struct Moved { let from: URL, to: URL }
+    struct Moved: Codable { let from: URL, to: URL }
 
     /// A video and everything made from it.
     nonisolated static func trash(_ movie: URL, _ moved: inout [Moved], cache: URL = cache) throws {
@@ -357,7 +421,7 @@ final class TakeLibrary: ObservableObject {
     nonisolated static func putBack(_ moved: [Moved]) throws {
         for file in moved {
             do { try FileManager.default.moveItem(at: file.to, to: file.from) } catch {
-                throw Problem("Could not put \(file.from.lastPathComponent) back: \(error.localizedDescription) Look for it in the Trash.")
+                throw Problem("Could not put \(file.from.lastPathComponent) back: \(error.localizedDescription) It is here: \(file.to.path)")
             }
         }
     }

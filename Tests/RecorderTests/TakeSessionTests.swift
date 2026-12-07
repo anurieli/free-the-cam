@@ -373,6 +373,7 @@ final class TakeFilesTests: XCTestCase {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("x".utf8).write(to: file)
         XCTAssertEqual(FootageHandoff.copies(of: "REC_1", in: dir.appendingPathComponent("inbox")).map(\.lastPathComponent), ["REC_1.mov"])
+        XCTAssertEqual(FootageHandoff.names(in: dir.appendingPathComponent("inbox")), ["REC_1"])
         XCTAssertEqual(FootageHandoff.copies(of: "REC_2", in: dir.appendingPathComponent("inbox")), [])
     }
 

@@ -150,11 +150,16 @@ struct SettingsView: View {
             Text("Takes you already have stay where they are. Pick the old folder to see them again.")
                 .font(.callout).foregroundStyle(.secondary)
             Picker("After each take", selection: $model.afterTake) {
-                ForEach(AfterTake.allCases) { Text($0.label).tag($0) }
+                ForEach(AfterTake.choices) { Text($0.label).tag($0) }
             }
             .help("What happens by itself when a take is saved.")
             .padding(.top, 12)
             afterDetail
+            if model.hasFootage {
+                Toggle("Send every take to Footage automatically", isOn: $model.autoFootage)
+                    .help("Off: a take goes to Footage only when you send it.")
+                    .padding(.top, 12)
+            }
             Toggle("Ask before Record over and Insert", isOn: $model.askFirst)
                 .help("Off: they start right away, after the countdown.")
                 .padding(.top, 12)
@@ -187,9 +192,7 @@ struct SettingsView: View {
             }
             Text("A second drive, or a Dropbox, iCloud or Google Drive folder. Each copy is checked against the original.")
                 .font(.callout).foregroundStyle(.secondary)
-        case .footage:
-            Text(FootageHandoff.findTool() == nil ? "The footage command isn't installed." : "Runs footage ingest on each take.")
-                .font(.callout).foregroundStyle(.secondary)
+        case .footage: EmptyView()  // has its own switch
         case .command:
             TextField("Command", text: $model.afterCommand).font(.system(size: 13, design: .monospaced))
             Text("You can use {video}, {wav}, {take}, {project} and {folder}. No quotes needed around them.")

@@ -6,6 +6,10 @@ package enum AfterTake: String, CaseIterable, Identifiable {
     case nothing, copy, footage, command
     package var id: String { rawValue }
 
+    /// What was chosen. Footage has a switch of its own now, so choosing it here no longer counts.
+    package static func saved(_ name: String?) -> AfterTake { name.flatMap(AfterTake.init).flatMap { $0 == .footage ? nil : $0 } ?? .nothing }
+    package static let choices = allCases.filter { $0 != .footage }
+
     package var label: String {
         switch self {
         case .nothing: return "Nothing"

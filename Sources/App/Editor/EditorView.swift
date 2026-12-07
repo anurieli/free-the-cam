@@ -106,6 +106,7 @@ struct EditorHeader: View {
         Toggle(isOn: Binding(get: { !edit.hidesCuts }, set: { _ in edit.toggleCuts() })) { Text("Show cuts").fixedSize() }
             .toggleStyle(.switch).focusable(false)
             .howTo("Show or hide cuts")
+        FootageButton(model: model, library: model.library, take: edit.take)
         if let job = model.export { ExportStatus(job: job, model: model) }
     }
 }
@@ -920,6 +921,9 @@ struct EditorBar: View {
                 Section("Raw package, for an editor") {
                     Button("Raw Package") { model.startRaw(elsewhere: false) }.help(HelpCatalog.tip("Raw package"))
                     Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
+                }
+                Section("For an AI agent") {
+                    Button("Copy Handoff Prompt for an Agent") { model.copyHandoff() }.help(HelpCatalog.tip("Copy handoff prompt"))
                 }
             } label: {
                 ViewThatFits(in: .horizontal) {

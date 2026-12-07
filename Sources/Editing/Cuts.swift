@@ -84,6 +84,20 @@ package extension Timeline {
         cuts[i].fill = fill
     }
 
+    /// How much of the recording doesn't play, from 0 to 1, and which stretches. The longest first.
+    package func leftOut(in length: Double, files: Set<String>) -> (share: Double, parts: [(range: Range, why: String)]) {
+        guard length > 0 else { return (0, []) }
+        let pieces = pieces(in: length, files: files)
+        // Parts that were moved still play.
+        let moved = pieces.compactMap(\.fill).filter(\.isHere).flatMap(\.parts)
+        let playing = Self.merged(pieces.filter { $0.fill == nil }.map(\.span) + moved, in: length)
+        let out = cuts.filter { cut in
+            cut.on && cut.end > cut.start && !playing.contains { $0.start <= cut.start + 0.01 && $0.end >= cut.end - 0.01 }
+        }
+        return (1 - playing.reduce(0) { $0 + $1.length } / length,
+                out.map { (Range(start: max(0, $0.start), end: min($0.end, length)), $0.why) }.sorted { $0.0.length > $1.0.length })
+    }
+
     /// Puts `fill` in place of as much as it is long, from `place` seconds into the cut video. Also over parts that were put in.
     @discardableResult mutating func recordOver(at place: Double, with fill: Fill, in length: Double, files: Set<String>) -> UUID {
         let pieces = pieces(in: length, files: files)

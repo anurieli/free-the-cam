@@ -170,6 +170,14 @@ package final class FootageHandoff {
             .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
+    /// Every take Footage has a copy of on this Mac.
+    package nonisolated static func names(in inbox: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".footage/inbox")) -> Set<String> {
+        let fm = FileManager.default
+        let folders = (try? fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil)) ?? []
+        let files = folders.flatMap { (try? fm.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? [] }
+        return Set(files.filter { $0.pathExtension == "mov" }.map { $0.deletingPathExtension().lastPathComponent })
+    }
+
     package nonisolated static func findTool() -> URL? {
         searchPath.map { URL(fileURLWithPath: $0).appendingPathComponent("footage") }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }

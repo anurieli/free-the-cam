@@ -134,7 +134,9 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Sort takes into projects, each one a folder | Menu and plus button above the list | Tested |
 | See length, size and folder | Takes list | Size tested, the rest built |
 | Rename a take | Click its name in the editor, or double-click it in the list | Saving tested, typing built |
-| Move a take | Right-click it | Tested |
+| Move takes and their parts to another project, and back | Right-click, or the three dots | Tested, menu and Move back built |
+| Show, save, send or trash takes and projects from a menu | Right-click, or the three dots | Built |
+| Put a whole project in the Trash, and back | The project's three dots. Asks first | Built |
 | Put a take and its parts in the Trash, and back | The trash can on it, or `Delete`. Asks first | Files and text tested, dialog built |
 | Select several takes and trash them together | `Cmd`-click, `Shift`-click, `Cmd+A` | Selecting tested, clicks built |
 | Cancel a recording, or start it over, with the script back at the top | `Cmd+Delete`, `Cmd+R` | Built |
@@ -146,7 +148,11 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 |---|---|---|
 | Choose the recordings folder | Settings | Built |
 | Copy each take to a second folder or drive, checked against the original | Settings, After each take | Tested, switch built |
-| Send each take to Footage | Settings, After each take. On by default if Footage is installed | Used for a real take |
+| Send takes or a project to Footage, when asked | Send to Footage above the picture, or right-click | Sending each take used for real, the new button built |
+| Send every take to Footage by itself | Settings. Off by default | Built |
+| Save the finished video in any folder | Right-click, Save to Media | Opening it tested, the rest built |
+| Ask before an export leaves out most of a take | Any export | Finding it tested, dialog built |
+| Copy a prompt for an agent that will edit the take | Export menu | Text tested, button built |
 | Run your own command on each take | Settings, After each take | Tested, switch built |
 
 ## How to use it
@@ -167,6 +173,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.6**: Right-click a take or project to show, save, send, move or trash it. Takes go to Footage only when you send them. Export warns you before it leaves out most of a take.
 - **Version 1.5**: Record over and Insert stay in the editor. They ask first, then you watch the new part grow on the timeline. Stop, and it's in.
 - **Version 1.4**: Your words show on the recording bar as you talk, and Scrap shows which ones it will cut before you press it. Press it again to go back another sentence.
 - **Version 1.3**: Drag parts of your take into another order, or duplicate them. Drag a part's edges to make it shorter. Hide your cuts with H, and zoom with the slider beside the timeline.
@@ -324,16 +331,26 @@ Write it here and fix it as you go, even while recording.
 
 #### Takes and projects
 
+- **What a take is**: One recording, with its edits. The video file is never changed, so you can always go back.
+- **What a project is**: A folder for takes that belong together. In Finder its name ends in .ftc. It has your recordings in media and your exports in exports.
+- **Unsorted**: Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc.
+- **The exports folder**: Finished videos and raw packages go here, inside each project. A new export never replaces an older one.
 - **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
+- **Project menu**: Click the three dots beside the project's name, or right-click it. Show it in Finder, save or move all its takes, or move the project to the Trash.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
 - **Rename a take**: Click its name above the picture, or double-click it in the list. Return saves it.
 - **Trash a take** (`Delete`): Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies in Footage or on another drive stay, and the message says so for Footage.
 - **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
-- **More**: Right-click a take to rename it, move it to another project or put it in the Trash.
+- **Take menu**: Right-click a take, or click its three dots. Show it in Finder, save the video, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
+- **Move to a project**: Right-click a take and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it.
+- **Save to Media**: Saves the finished video, with your cuts, in a folder you pick. It starts in Movies, then remembers the last one you used.
+- **Send to Footage**: If you have Footage, sends it a copy of the take. Takes it has are marked In Footage. Settings can send every take by itself.
 
 #### Export
 
 - **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording.
+- **Copy handoff prompt**: Copies a message you can paste to an AI agent. It says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first.
+- **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 - **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it.
 
 #### Settings
@@ -341,7 +358,7 @@ Write it here and fix it as you go, even while recording.
 Click the gear at the top, or press Cmd comma.
 
 - **Where takes go**: The folder your recordings are saved in. Takes you already have stay where they are.
-- **After each take**: Copy every take to a second drive, send it to Footage, run your own command, or do nothing.
+- **After each take**: Copy every take to a second drive, run your own command, or do nothing.
 - **Video codec**: How the video is saved. HEVC is right for nearly everyone. ProRes files are many times larger.
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
 - **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.

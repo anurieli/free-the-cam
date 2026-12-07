@@ -18,7 +18,7 @@ Course.ftc/
   cache/                  safe to delete
 ```
 
-Takes with no project are in `Inbox.ftc`. A project is an ordinary folder that you can copy or back up.
+Takes with no project are in `Inbox.ftc`, which the app shows as Unsorted. A project is an ordinary folder that you can copy or back up.
 
 ## project.json
 
@@ -59,6 +59,10 @@ Any of them can be missing.
 ## Journals
 
 A `.journal` file beside a take's document or `.edit.json` is a save that did not finish. If it is whole, and the file itself is broken or older, it is used instead. The next save removes it.
+
+## A move that did not finish
+
+`.moving.json`, beside the projects, lists the files of a move that was cut off. The next start puts them back and removes it.
 
 ## A raw package
 

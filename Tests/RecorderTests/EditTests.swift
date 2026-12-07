@@ -323,6 +323,90 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: back.appendingPathComponent("REC_1.WAV"), encoding: .utf8), "other")
     }
 
+    @MainActor
+    func testMoveSeveralAndBack() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), fm = FileManager.default
+        defer { try? fm.removeItem(at: root); UserDefaults.standard.removeObject(forKey: "project") }
+        let inbox = Package.url(TakeLibrary.inbox, in: root)
+        try Package.create(inbox)
+        for name in ["REC_1.mov", "REC_1.WAV", "REC_2.mov", "REC_3.mov"] { try Data(name.utf8).write(to: inbox.appendingPathComponent("media/\(name)")) }
+        try Data("out".utf8).write(to: inbox.appendingPathComponent("exports/REC_1_edit_v1.mp4"))
+        let part = inbox.appendingPathComponent("media/REC_2.mov")
+        try Edit(partOf: "REC_1").save(for: part)
+        func all() -> [String: Data] {
+            var out: [String: Data] = [:]
+            for case let url as URL in fm.enumerator(at: root, includingPropertiesForKeys: nil)! { if let d = try? Data(contentsOf: url) { out[String(url.resolvingSymlinksInPath().path.split(separator: "/").suffix(3).joined(separator: "/"))] = d } }
+            return out
+        }
+        let library = TakeLibrary(root: root)
+        library.current = nil
+        XCTAssertThrowsError(try library.addProject("Unsorted"))
+        try library.addProject("Course", open: false)
+        XCTAssertNil(library.current)
+        let before = all(), takes = await TakeLibrary.scan(root).0
+        let one = try XCTUnwrap(takes.first { $0.name == "REC_1" })
+        let with = [one] + TakeLibrary.parts(of: one, in: takes)
+        XCTAssertEqual(with.map(\.name), ["REC_1", "REC_2"])
+        let moved = try library.move(with, to: "Course")
+        let after = await TakeLibrary.scan(root).0
+        XCTAssertEqual(Set(after.filter { $0.project == "Course" }.map(\.name)), ["REC_1", "REC_2"])
+        XCTAssertTrue(fm.fileExists(atPath: root.appendingPathComponent("Course.ftc/exports/REC_1_edit_v1.mp4").path))
+        XCTAssertFalse(fm.fileExists(atPath: TakeLibrary.moving(root).path))
+        try library.undo(moved)
+        XCTAssertEqual(all(), before)
+
+        // One that can't be moved stops all of them.
+        try Data("other".utf8).write(to: root.appendingPathComponent("Course.ftc/media/REC_2.mov"))
+        XCTAssertThrowsError(try library.move(with, to: "Course"))
+        XCTAssertTrue(fm.fileExists(atPath: one.movie.path))
+        try fm.removeItem(at: root.appendingPathComponent("Course.ftc/media/REC_2.mov"))
+
+        // The Mac stopped halfway.
+        let note = TakeLibrary.moving(root)
+        try JSONEncoder().encode(moved).write(to: note)
+        try fm.moveItem(at: moved[0].from, to: moved[0].to)
+        TakeLibrary.mendMoves(root)
+        XCTAssertTrue(fm.fileExists(atPath: moved[0].to.path), "a move that is happening now is left alone")
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -60)], ofItemAtPath: note.path)
+        TakeLibrary.mendMoves(root)
+        XCTAssertEqual(all(), before)
+    }
+
+    @MainActor
+    func testHandoffPrompt() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let package = Package.url("Course", in: root)
+        try Package.create(package)
+        let movie = package.appendingPathComponent("media/REC_1.mov"), document = package.appendingPathComponent("takes/REC_1.json"), exports = package.appendingPathComponent("exports")
+        try Edit(title: "Intro").save(for: movie)
+        func latest(_ words: Bool = false) -> String? { Handoff.latest("REC_1", in: exports, after: document, transcript: words)?.lastPathComponent }
+        XCTAssertNil(latest())
+        for (n, age) in [(1, 100.0), (2, -100)] {
+            let raw = exports.appendingPathComponent("REC_1_raw_v\(n)")
+            try fm.createDirectory(at: raw.appendingPathComponent("Video"), withIntermediateDirectories: true)
+            try Data().write(to: raw.appendingPathComponent("cuts.json"))
+            try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: raw.appendingPathComponent("cuts.json").path)
+            XCTAssertEqual(latest(), n == 1 ? nil : "REC_1_raw_v2")  // the first is older than the edit
+        }
+        XCTAssertNil(latest(true))
+        let raw = exports.appendingPathComponent("REC_1_raw_v2")
+        try Data().write(to: raw.appendingPathComponent("transcript.txt"))
+        XCTAssertNotNil(latest(true))
+        let text = Handoff.prompt(title: "Intro", movie: movie, raw: raw)
+        for piece in ["Intro", package.path, document.path, movie.path, raw.path, "(Video)", "edit.fcpxml", "edit.edl", "transcript.txt", "FORMAT.md"] { XCTAssertTrue(text.contains(piece), piece) }
+        XCTAssertEqual(AppModel.free("REC_1_raw_v2", "x", in: exports).lastPathComponent, "REC_1_raw_v2.x")
+        try Data().write(to: exports.appendingPathComponent("a.mp4"))
+        XCTAssertEqual(AppModel.free("a", "mp4", in: exports).lastPathComponent, "a 2.mp4")
+    }
+
+    func testFootageOnlyWhenAsked() {
+        XCTAssertEqual(AfterTake.saved(nil), .nothing)
+        XCTAssertEqual(AfterTake.saved("footage"), .nothing)
+        XCTAssertEqual(AfterTake.saved("copy"), .copy)
+        XCTAssertFalse(AfterTake.choices.contains(.footage))
+    }
+
     func testCleanVoice() {
         let rate = 48000.0
         // A second of speech-like tone, a second of room noise, over and over, far too quiet.

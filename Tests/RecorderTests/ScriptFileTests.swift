@@ -206,6 +206,9 @@ final class ScriptFileTests: XCTestCase {
             try await Task.sleep(for: .seconds(3))
             XCTAssertTrue(edit.ready)
             XCTAssertNil(edit.problem)
+            let (media, t) = try await EditorModel.opened(edit.take)  // what Save to Media exports
+            XCTAssertEqual(media.pieces(t).reduce(0) { $0 + $1.length }, edit.editedLength, accuracy: 0.05)
+            XCTAssertEqual(media.voiceURL, edit.media?.voiceURL)
             let library = TakeLibrary(root: URL(fileURLWithPath: path))
             library.reload()
             try await Task.sleep(for: .seconds(2))

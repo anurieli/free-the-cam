@@ -42,6 +42,7 @@ package struct RawPackage {
     /// With cut words in brackets. nil: not made yet.
     var transcript: String?
     var missing: [String] = []
+    package var hasTranscript: Bool { transcript != nil }
 
     // MARK: Writing
 

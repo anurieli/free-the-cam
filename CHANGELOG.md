@@ -2,6 +2,16 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.6 (2026-12-07)
+
+- Right-click a take, or click its three dots: show it in Finder, save the video to a folder, send it to Footage, move it to another project, or trash it. It works on several at once. Projects have a menu too.
+- Moving a take brings its parts along, and Move back undoes it.
+- Takes go to Footage only when you send them. A switch in Settings sends every take by itself, and it's off. If sending was on before, it's off now.
+- Takes that are in Footage are marked.
+- Exporting asks first if it would leave out more than half of what you recorded, and shows what.
+- Copy Handoff Prompt for an Agent, in the Export menu.
+- Takes with no project are called Unsorted.
+
 ## 1.5 (2026-12-07)
 
 - Record over, Insert and Continue recording stay in the editor. The new part grows on the timeline while you record, and goes in when you stop.

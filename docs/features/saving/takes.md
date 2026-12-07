@@ -14,6 +14,11 @@ Find, name, sort and trash what you recorded.
 - Trashing a take takes everything the app made for it: video, sound, screens, parts, exports, edits and saved transcripts. A part another take plays stays.
 - The message says how much space emptying the Trash frees. If Footage has a copy on this Mac, it says so and shows it in Finder. The app never touches that copy.
 - Parts recorded into a take are not takes of their own.
+- Right-clicking a take and its "..." button show the same menu. With several selected, it applies to all of them. A project has one too.
+- Moving takes to another project moves their parts, edits and exports. Files are renamed, never copied, all or nothing. If the Mac stops halfway, the next start puts them back. Move back undoes it.
+- Deleting a project asks first. It is refused while a take in another project plays something in it.
+- Takes with no project are called Unsorted. Their folder is still `Inbox.ftc`, so nothing that points to it breaks.
+- A take goes to Footage only when someone sends it, or the switch in Settings is on. Takes that Footage has say so. Without Footage installed, none of this shows.
 
 ## Decisions
 
@@ -23,7 +28,10 @@ Find, name, sort and trash what you recorded.
 | 2026-12-07 | The name in the editor could not be changed, and disappeared in a small window. | Click to rename. It has a line of its own when there is little room. |
 | 2026-12-07 | Deleted takes still filled the disk: parts stayed behind, and Footage had copies nobody could see. | Parts go too, and the message says what is left and where. |
 | 2026-12-07 | One click deleted a take, and only one at a time. | It asks first, and several can be selected. |
+| 2026-12-07 | Every take was copied to Footage by itself, which filled the disk. | Sending is by hand. The old automatic setting no longer counts, and a new switch is off. |
+| 2026-12-07 | Takes could only be moved one at a time, with no way back, and their parts stayed behind. | Several at once, with their parts, and Move back. |
+| 2026-12-07 | Nobody knew what Inbox.ftc was. | It is shown as Unsorted, and How to explains it. |
 
 ## Code
 
-`TakeLibrary` and `TakesList`. A title is saved in the take's edit: see [FORMAT.md](../../FORMAT.md).
+`TakeLibrary`, `TakesList` and `TakeActions`. A title is saved in the take's edit: see [FORMAT.md](../../FORMAT.md).

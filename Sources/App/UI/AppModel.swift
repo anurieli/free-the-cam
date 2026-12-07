@@ -103,17 +103,30 @@ final class AppModel: ObservableObject {
     }
     /// The take open in the editor.
     @Published var edit: EditorModel?
-    @Published private(set) var export: ExportJob?
+    @Published var export: ExportJob?
     /// By take name, for takes recorded since the app opened.
     @Published private(set) var takeStatus: [String: FootageHandoff.Status] = [:]
     @Published private(set) var takeProblems: [String: String] = [:]
     /// What was started after each of them.
     private(set) var takeAfter: [String: AfterTake] = [:]
-    /// Footage, for people who have it and have not chosen.
-    @Published var afterTake = AfterTake(rawValue: UserDefaults.standard.string(forKey: "afterTake") ?? "")
-        ?? (FootageHandoff.findTool() == nil ? .nothing : .footage) {
+    @Published var afterTake = AfterTake.saved(UserDefaults.standard.string(forKey: "afterTake")) {
         didSet { UserDefaults.standard.set(afterTake.rawValue, forKey: "afterTake") }
     }
+    /// Takes go to Footage only when asked, unless this is on.
+    @Published var autoFootage = UserDefaults.standard.bool(forKey: "autoFootage") {
+        didSet { UserDefaults.standard.set(autoFootage, forKey: "autoFootage") }
+    }
+    let hasFootage = FootageHandoff.findTool() != nil
+    /// By take name, for what was sent since the app opened.
+    @Published var footageStatus: [String: FootageHandoff.Status] = [:]
+    /// Names of takes that were sent.
+    @Published var sent = Set(UserDefaults.standard.stringArray(forKey: "inFootage") ?? []) {
+        didSet { UserDefaults.standard.set(sent.sorted(), forKey: "inFootage") }
+    }
+    /// Videos being saved in a folder of the person's choice.
+    @Published var saving: Saving?
+    /// Waiting for a yes to export much less than was recorded.
+    @Published var leavingOut: LeavingOut?
     @Published var backupFolder = UserDefaults.standard.string(forKey: "backupFolder").map { URL(fileURLWithPath: $0) } {
         didSet { UserDefaults.standard.set(backupFolder?.path, forKey: "backupFolder") }
     }
@@ -209,7 +222,7 @@ final class AppModel: ObservableObject {
     private nonisolated static let warnBytes: Int64 = 10_000_000_000
     private nonisolated static let stopBytes: Int64 = 2_000_000_000
 
-    private let handoff = FootageHandoff()
+    let handoff = FootageHandoff()
     private var active: Active?
     private var clockTimer: Timer?
     private var diskTimer: Timer?
@@ -233,6 +246,8 @@ final class AppModel: ObservableObject {
         let moved: [TakeLibrary.Moved]
         /// What Footage still has.
         var copies: [URL] = []
+        /// Moved to another project, and not to the Trash.
+        var elsewhere = false
     }
 
     /// Takes that are selected in the list, to do something with all of them.
@@ -244,6 +259,8 @@ final class AppModel: ObservableObject {
     struct Trashing {
         let takes: [TakeItem]
         let question: String, details: String
+        /// The whole project goes.
+        var project: String?
     }
     private var lastMove = Date.distantPast
     private var whenFinished: (() -> Void)?
@@ -503,6 +520,7 @@ final class AppModel: ObservableObject {
             } else {
                 handoffChanged(id, .failed("Saved on this Mac, but After each take isn't set up. Check Settings."))
             }
+            if autoFootage { sendFiles(of: saved) }
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
@@ -551,7 +569,7 @@ final class AppModel: ObservableObject {
         var moved: [TakeLibrary.Moved] = [], copies: [URL] = [], bytes: Int64 = 0
         for movie in movies {
             let name = movie.deletingPathExtension().lastPathComponent
-            handoff.cancel(name)
+            stopSending(name)
             takeStatus[name] = nil
             takeProblems[name] = nil
             copies += FootageHandoff.copies(of: name)
@@ -566,21 +584,28 @@ final class AppModel: ObservableObject {
         clock.take = nil
         clock.time = 0
         guard !moved.isEmpty else { return }
-        let new = Trashed(message: message, moved: moved, copies: copies)
+        offerBack(Trashed(message: message, moved: moved, copies: copies))
+    }
+
+    /// Says what happened, with a way back, for a while.
+    func offerBack(_ new: Trashed) {
         trashed = new
-        DispatchQueue.main.asyncAfter(deadline: .now() + (copies.isEmpty ? 15 : 45)) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (new.copies.isEmpty ? 15 : 45)) { [weak self] in
             MainActor.assumeIsolated { if self?.trashed?.id == new.id { self?.trashed = nil } }
         }
     }
 
-    private static func footage(_ copies: [URL]) -> String {
+    static func footage(_ copies: [URL]) -> String {
         " Footage still has \(copies.count == 1 ? "its own copy" : "its own copies"), \(sizeText(TakeLibrary.size(copies)))."
     }
 
     func putBack() {
         guard let old = trashed else { return }
+        let there = Set(old.moved.map(\.to))
+        do { try release(library.takes.filter { there.contains($0.movie) }) } catch { return problem = error.localizedDescription }
         trashed = nil
-        attempt { try TakeLibrary.putBack(old.moved) }
+        attempt { try old.elsewhere ? library.undo(old.moved) : TakeLibrary.putBack(old.moved) }
+        pickNone()
         library.reload()
     }
 
@@ -592,6 +617,7 @@ final class AppModel: ObservableObject {
     }
 
     private func handoffChanged(_ id: String, _ status: FootageHandoff.Status) {
+        if id.hasSuffix(Self.footageID) { return footageChanged(String(id.dropLast(Self.footageID.count)), status) }
         takeStatus[id] = status
         if case let .failed(why) = status {
             showTakes = true
@@ -602,11 +628,13 @@ final class AppModel: ObservableObject {
 
     // MARK: Takes and the editor
 
-    private func pickFolder() -> URL? {
+    func pickFolder(_ start: URL? = nil, prompt: String? = nil) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
+        if let start { panel.directoryURL = start }
+        if let prompt { panel.prompt = prompt }
         return panel.runModal() == .OK ? panel.url : nil
     }
 
@@ -719,9 +747,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var exporting: Bool { export?.running == true }
+    var exporting: Bool { export?.running == true || saving?.running == true }
 
     func startExport(_ kind: ExportKind) {
+        checkLeftOut { [weak self] in self?.export(kind) }
+    }
+
+    private func export(_ kind: ExportKind) {
         guard let edit, let media = edit.media, edit.ready, !exporting else { return }
         edit.pause()
         do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {
@@ -732,7 +764,11 @@ final class AppModel: ObservableObject {
     }
 
     /// In the project's exports or beside the take, unless `elsewhere`.
-    func startRaw(elsewhere: Bool) {
+    func startRaw(elsewhere: Bool, then done: ((URL) -> Void)? = nil) {
+        checkLeftOut { [weak self] in self?.raw(elsewhere, done) }
+    }
+
+    private func raw(_ elsewhere: Bool, _ done: ((URL) -> Void)?) {
         guard let edit, let raw = edit.raw, !exporting else { return }
         var place = Package.of(edit.take.movie)?.appendingPathComponent("exports") ?? edit.take.folder
         if elsewhere {
@@ -740,21 +776,22 @@ final class AppModel: ObservableObject {
             place = chosen
         }
         edit.pause()
-        export = ExportJob(raw, in: place)
-        export?.onEnd = { [weak self] in self?.objectWillChange.send() }
+        let job = ExportJob(raw, in: place)
+        job.onEnd = { [weak self, weak job] in
+            self?.objectWillChange.send()
+            if let url = job?.done { done?(url) }
+        }
+        export = job
     }
 
     func say(_ message: String) { show(message) }
 
     /// Files must not move under something that is using them.
-    private func release(_ takes: [TakeItem]) throws {
+    func release(_ takes: [TakeItem]) throws {
         guard state == .idle else { throw TakeLibrary.Problem("Stop the take first.") }
         for take in takes {
-            switch takeStatus[take.name] {
-            case .waiting?, .running?: throw TakeLibrary.Problem("This take is still being copied or sent. You can move it when that's done, and you can keep recording.")
-            default: break
-            }
-            if exporting, export?.name == take.name { throw TakeLibrary.Problem("This take is being exported. Try again when it is done.") }
+            if isBusy(take.name) { throw TakeLibrary.Problem("This take is still being copied or sent. You can move it when that's done, and you can keep recording.") }
+            if isExporting(take) { throw TakeLibrary.Problem("This take is being exported. Try again when it is done.") }
         }
         if let waiting = over?.take, takes.contains(where: { $0.id == waiting.id }) { over = nil }
         if let open = edit?.take, takes.contains(where: { $0.id == open.id }) { closeEditor() }
@@ -769,10 +806,6 @@ final class AppModel: ObservableObject {
     func renameProject(_ old: String, to name: String) throws {
         try release(library.takes.filter { $0.project == old })
         try library.renameProject(old, to: name)
-    }
-
-    func move(_ take: TakeItem, to project: String?) {
-        attempt { try release([take]); try library.move(take, to: project) }
     }
 
     // MARK: Several takes at once
@@ -801,17 +834,17 @@ final class AppModel: ObservableObject {
     // MARK: To the Trash
 
     /// With the parts recorded into them.
-    private func allOf(_ takes: [TakeItem]) -> [TakeItem] {
+    func allOf(_ takes: [TakeItem]) -> [TakeItem] {
         let ids = Set(takes.map(\.id)), others = library.takes.filter { !ids.contains($0.id) }
         return takes + takes.flatMap { TakeLibrary.parts(of: $0, in: others) }
     }
 
     /// Why these can't go now.
-    private func busy(_ all: [TakeItem]) -> String? {
+    func busy(_ all: [TakeItem]) -> String? {
         for take in all {
             if take.name == active?.files.baseName { return "Stop the take first" }
             if placing || over?.take.id == take.id { return "Finish recording into this take first" }
-            if exporting, export?.name == take.name { return "\(take.title) is being exported. Try again when it's done." }
+            if isExporting(take) { return "\(take.title) is being exported. Try again when it's done." }
         }
         return nil
     }
@@ -822,10 +855,7 @@ final class AppModel: ObservableObject {
         let all = allOf(takes)
         if let why = busy(all) { return show(why) }
         let bytes = all.reduce(Int64(0)) { $0 + TakeLibrary.size((try? TakeLibrary.files(of: $1.movie)) ?? []) }
-        let copies = all.flatMap { FootageHandoff.copies(of: $0.name) }
-        trashing = .init(
-            takes: takes, question: TakeLibrary.trashQuestion(takes),
-            details: TakeLibrary.trashDetails(takes, size: sizeText(bytes)) + (copies.isEmpty ? "" : Self.footage(copies)))
+        trashing = .init(takes: takes, question: TakeLibrary.trashQuestion(takes), details: TakeLibrary.trashDetails(takes, size: sizeText(bytes)) + footageNote(all))
     }
 
     /// The person said yes.
@@ -1010,6 +1040,8 @@ final class AppModel: ObservableObject {
             if undo { m?.undo() } else { m?.redo() }
         } else if isTaking {
             undo ? self.undo() : redo()
+        } else if undo, edit == nil, trashed != nil {
+            putBack()
         } else if let edit, over == nil, !placing, let name = undo ? edit.undo() : edit.redo() {
             show("\(undo ? "Undid" : "Redid"): \(name)")
         }

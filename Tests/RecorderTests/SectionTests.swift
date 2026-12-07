@@ -166,6 +166,27 @@ final class SectionTests: XCTestCase {
     }
 
     /// Recording over from a place in the cut video replaces as much as was recorded, also parts that were put in.
+    /// A take whose export lost nearly everything: a long part was selected, and 5 seconds were recorded over all of it.
+    func testLeavesOutMostOfATake() {
+        let length = 74.8, fill = Timeline.Fill(file: "x", parts: [r(0.8, 6)]), files: Set<String> = ["x"]
+        var old = Timeline()
+        old.recordOver(r(3.5, 71.4), with: fill, in: length)
+        let out = old.leftOut(in: length, files: files)
+        XCTAssertEqual(out.share, 67.9 / length, accuracy: 0.001)
+        XCTAssertEqual(out.parts.map(\.range), [r(3.5, 71.4)])
+        XCTAssertEqual(out.parts.map(\.why), ["Recorded over"])
+        // Now only as much goes as was recorded.
+        var new = Timeline()
+        new.recordOver(at: 3.5, with: fill, in: length, files: files)
+        XCTAssertEqual(new.leftOut(in: length, files: files).share, 5.2 / length, accuracy: 0.001)
+        // A part that was moved still plays.
+        var moved = Timeline()
+        _ = moved.addCut(0, 60, why: "Moved", in: length)
+        moved.insert(.init(file: ".", parts: [r(0, 60)]), at: length)
+        XCTAssertEqual(moved.leftOut(in: length, files: []).share, 0, accuracy: 0.001)
+        XCTAssertTrue(moved.leftOut(in: length, files: []).parts.isEmpty)
+    }
+
     func testRecordOverFrom() {
         let files: Set<String> = ["x", "y"]
         func x(_ n: Double) -> Timeline.Fill { .init(file: "x", parts: [r(0, n)]) }

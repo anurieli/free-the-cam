@@ -1,0 +1,291 @@
+import AppKit
+import Document
+import Editing
+import Interop
+import Render
+
+/// What the right-click menus do, to one take, several, or a whole project.
+extension AppModel {
+    func inProject(_ project: String?) -> [TakeItem] { library.takes.filter { $0.project == project } }
+
+    func revealProject(_ project: String?) {
+        let found = library.folders(of: project)
+        if found.isEmpty { say("Nothing is saved there yet") } else { NSWorkspace.shared.activateFileViewerSelecting(found) }
+    }
+
+    func reveal(_ takes: [TakeItem]) { NSWorkspace.shared.activateFileViewerSelecting(takes.map(\.movie)) }
+
+    static func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    // MARK: Moving
+
+    /// With the parts recorded into them.
+    func move(_ takes: [TakeItem], to project: String?) {
+        let takes = takes.filter { $0.project != project }
+        guard !takes.isEmpty else { return }
+        attempt {
+            let all = allOf(takes)
+            if let why = busy(all) { throw TakeLibrary.Problem(why) }
+            try release(all)
+            let moved = try library.move(all, to: project)
+            pickNone()
+            let what = takes.count == 1 ? "\(takes[0].title) is" : "\(takes.count) takes are"
+            offerBack(.init(message: "\(what) in \(project ?? TakeLibrary.unsorted) now.", moved: moved, elsewhere: true))
+        }
+    }
+
+    // MARK: A whole project to the Trash
+
+    func askTrash(project: String) {
+        let takes = inProject(project)
+        if state != .idle { return say("Stop the take first") }
+        if let why = busy(takes) ?? usedElsewhere(project) { problem = why; return }
+        let size = sizeText(TakeLibrary.size(library.folders(of: project)))
+        let count = library.shown(in: project).count
+        trashing = .init(
+            takes: takes, question: "Are you sure you want to delete the project \u{201C}\(project)\u{201D}?",
+            details: "\(count == 0 ? "It has no takes." : "\(count) \(count == 1 ? "take goes" : "takes go") with it, and everything else in its folder.") It goes to the Trash, and you can put it back. Emptying the Trash frees \(size)." + footageNote(takes),
+            project: project)
+    }
+
+    /// Takes can play parts from another project.
+    private func usedElsewhere(_ project: String) -> String? {
+        let here = Set(inProject(project).map(\.movie.lastPathComponent))
+        for take in library.takes where take.project != project {
+            guard let needs = take.needs else { return "The edits of \(take.title) can't be read, so it isn't safe to delete a project now." }
+            if !here.isDisjoint(with: needs) { return "\(take.title), in \(take.project ?? TakeLibrary.unsorted), plays a part that is in \(project). Move that take here first, or keep the project." }
+        }
+        return nil
+    }
+
+    func trash(project: String) {
+        let takes = inProject(project)
+        if let why = busy(takes) ?? usedElsewhere(project) { problem = why; return }
+        for take in takes { stopSending(take.name) }
+        if let edit, takes.contains(where: { $0.id == edit.take.id }) { closeEditor() }
+        pickNone()
+        attempt {
+            let moved = try library.trashProject(project)
+            offerBack(.init(message: "\(project) is in the Trash.", moved: moved, copies: takes.flatMap { FootageHandoff.copies(of: $0.name) }))
+        }
+    }
+
+    // MARK: Footage
+
+    static let footageID = ".footage"
+
+    func isInFootage(_ name: String) -> Bool { sent.contains(name) || library.footage.contains(name) }
+
+    func isBusy(_ name: String) -> Bool {
+        [takeStatus[name], footageStatus[name]].contains { $0 == .waiting || $0 == .running }
+    }
+
+    /// Only those that are not there yet.
+    func sendToFootage(_ takes: [TakeItem]) {
+        guard hasFootage else { return }
+        let new = allOf(takes).filter { !isInFootage($0.name) && footageStatus[$0.name] != .waiting && footageStatus[$0.name] != .running && $0.name != library.live }
+        guard !new.isEmpty else { return say(takes.isEmpty ? "No takes to send" : "Already in Footage, or on its way") }
+        showTakes = true
+        for take in new { sendFiles(of: take.movie) }
+        say(takes.count == 1 ? "Sending to Footage" : "Sending \(takes.count) takes to Footage")
+    }
+
+    func sendFiles(of movie: URL) {
+        let name = movie.deletingPathExtension().lastPathComponent, fm = FileManager.default
+        // What was noted while recording. In a project that is a copy, which can be made again.
+        var notes: URL? = Package.of(movie)?.appendingPathComponent("cache/\(name).take.json") ?? movie.deletingPathExtension().appendingPathExtension("take.json")
+        if let url = notes, !fm.fileExists(atPath: url.path) {
+            notes = nil
+            if Package.of(movie) != nil, let data = try? Take.load(for: movie)?.jsonData() {
+                try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if (try? data.write(to: url, options: .atomic)) != nil { notes = url }
+            }
+        }
+        let wav = EditMedia.wav(of: movie)
+        guard let words = AfterTake.footage.words(movie: movie, wav: wav, take: notes, project: nil, folder: nil, command: "", footage: FootageHandoff.findTool()) else { return }
+        handoff.enqueue(.init(id: name + Self.footageID, movie: movie, wav: wav, take: notes, words: words))
+    }
+
+    func footageChanged(_ name: String, _ status: FootageHandoff.Status) {
+        footageStatus[name] = status
+        if status == .saved { sent.insert(name) }
+        if case let .failed(why) = status {
+            showTakes = true
+            if !library.shown.contains(where: { $0.name == name }) { problem = "Could not send a take to Footage: \(why)" }
+        }
+    }
+
+    func stopSending(_ name: String) {
+        handoff.cancel(name)
+        handoff.cancel(name + Self.footageID)
+        footageStatus[name] = nil
+    }
+
+    /// For the question before deleting.
+    func footageNote(_ takes: [TakeItem]) -> String {
+        let copies = takes.flatMap { FootageHandoff.copies(of: $0.name) }
+        if !copies.isEmpty { return Self.footage(copies) }
+        return takes.contains { isInFootage($0.name) } ? " Footage has its own copy, which stays." : ""
+    }
+
+    // MARK: Leaving a lot out
+
+    struct LeavingOut {
+        let details: String
+        let go: () -> Void
+    }
+
+    /// Asks first when most of the take would not be in the export.
+    func checkLeftOut(_ go: @escaping () -> Void) {
+        guard let edit, let media = edit.media, let out = Self.leftOut(edit.timeline, media) else { return go() }
+        edit.pause()
+        leavingOut = .init(details: out, go: go)
+    }
+
+    /// nil: half of it or more plays.
+    static func leftOut(_ t: Timeline, _ media: EditMedia) -> String? {
+        let out = t.leftOut(in: media.length, files: Set(media.fills.keys))
+        guard out.share > 0.5 else { return nil }
+        let lines = out.parts.prefix(5).map { "\(clockText($0.range.start)) to \(clockText($0.range.end))   \($0.why)" }
+        let more = out.parts.count > 5 ? ["and \(out.parts.count - 5) more"] : []
+        return "\(Int((out.share * 100).rounded()))% of what you recorded won't be in it:\n\n" + (lines + more).joined(separator: "\n")
+    }
+
+    // MARK: Save to Media
+
+    /// Final videos, one after another, in one folder.
+    struct Saving {
+        let folder: URL
+        var left: [TakeItem]
+        let count: Int
+        var done: [URL] = []
+        var problems: [String] = []
+        var running: Bool { done.count + problems.count < count }
+    }
+
+    static var mediaFolder: URL {
+        get {
+            UserDefaults.standard.string(forKey: "mediaFolder").map { URL(fileURLWithPath: $0) }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+                ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies")
+        }
+        set { UserDefaults.standard.set(newValue.path, forKey: "mediaFolder") }
+    }
+
+    func saveToMedia(_ takes: [TakeItem]) {
+        guard !takes.isEmpty else { return say("No takes to save") }
+        guard state == .idle else { return say("Stop the take first") }
+        guard !exporting, saving?.running != true else { return say("Wait for the export that's running") }
+        guard let folder = pickFolder(Self.mediaFolder, prompt: "Save Here") else { return }
+        Self.mediaFolder = folder
+        Task {
+            var most: [String] = []
+            for take in takes {
+                if let (media, t) = try? await EditorModel.opened(take), let out = Self.leftOut(t, media) { most.append("\(take.title): \(out)") }
+            }
+            let start = { [weak self] in
+                guard let self, !self.exporting, self.saving?.running != true else { return }
+                self.saving = .init(folder: folder, left: takes, count: takes.count)
+                self.saveNext()
+            }
+            if most.isEmpty { start() } else { leavingOut = .init(details: most.joined(separator: "\n\n"), go: start) }
+        }
+    }
+
+    private func saveNext() {
+        guard var now = saving, !now.left.isEmpty else { return }
+        let take = now.left.removeFirst()
+        saving = now
+        Task {
+            do {
+                let (media, t) = try await EditorModel.opened(take)
+                guard saving != nil else { return }
+                let session = try ExportKind.mp4.session(media, t)
+                session.outputURL = Self.free(ScriptFile.fileName(take.title), "mp4", in: now.folder)
+                let job = ExportJob(session, name: take.name)
+                job.onEnd = { [weak self, weak job] in self?.saved(take, job?.done, job?.problem) }
+                export = job
+            } catch { saved(take, nil, error.localizedDescription) }
+        }
+    }
+
+    private func saved(_ take: TakeItem, _ url: URL?, _ why: String?) {
+        objectWillChange.send()
+        guard saving != nil else { return }
+        if let url { saving?.done.append(url) } else { saving?.problems.append("\(take.title): \(why ?? "It failed.")") }
+        saveNext()
+    }
+
+    func cancelSaving() {
+        guard saving?.running == true else { saving = nil; return }
+        saving = nil
+        export?.cancel()
+    }
+
+    /// A name nobody has used.
+    nonisolated static func free(_ name: String, _ ext: String, in folder: URL) -> URL {
+        var n = 1
+        while true {
+            let url = folder.appendingPathComponent(n == 1 ? "\(name).\(ext)" : "\(name) \(n).\(ext)")
+            if !FileManager.default.fileExists(atPath: url.path) { return url }
+            n += 1
+        }
+    }
+
+    func isExporting(_ take: TakeItem) -> Bool {
+        (export?.running == true && export?.name == take.name) || saving?.left.contains { $0.id == take.id } == true
+    }
+
+    // MARK: For an agent
+
+    /// With an up to date raw package, made first if need be.
+    func copyHandoff() {
+        guard let edit, let raw = edit.raw, !exporting else { return }
+        let take = edit.take
+        let place = Package.of(take.movie)?.appendingPathComponent("exports") ?? take.folder
+        let document = TakeStore.url(for: take.movie) ?? Edit.url(for: take.movie)
+        if let ready = Handoff.latest(take.name, in: place, after: document, transcript: raw.hasTranscript) { return copyHandoff(take, ready) }
+        say("Getting the files ready")
+        startRaw(elsewhere: false) { [weak self] in self?.copyHandoff(take, $0) }
+    }
+
+    private func copyHandoff(_ take: TakeItem, _ raw: URL) {
+        Self.copy(Handoff.prompt(title: take.title, movie: take.movie, raw: raw))
+        say("Copied")
+    }
+}
+
+/// What to tell an agent that is going to edit a take.
+enum Handoff {
+    static let format = "https://github.com/anurieli/free-the-cam/blob/main/docs/FORMAT.md"
+
+    /// The newest raw package, if the take wasn't changed since.
+    static func latest(_ name: String, in place: URL, after document: URL, transcript: Bool) -> URL? {
+        let fm = FileManager.default
+        func date(_ url: URL) -> Date? { try? fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date }
+        let found = ((try? fm.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix(name + "_raw_v") }
+            .compactMap { url in date(url.appendingPathComponent("cuts.json")).map { (url, $0) } }
+        guard let (url, made) = found.max(by: { $0.1 < $1.1 }) else { return nil }
+        if let changed = date(document), changed > made { return nil }
+        if transcript, !fm.fileExists(atPath: url.appendingPathComponent("transcript.txt").path) { return nil }
+        return url
+    }
+
+    static func prompt(title: String, movie: URL, raw: URL) -> String {
+        let fm = FileManager.default
+        func file(_ name: String) -> URL { raw.appendingPathComponent(name, isDirectory: false) }
+        let document = TakeStore.url(for: movie) ?? Edit.url(for: movie)
+        let folders = ["Video", "Screen", "Audio"].filter { fm.fileExists(atPath: file($0).path) }
+        var lines = ["I want to edit this video: \(title)", ""]
+        if let package = Package.of(movie) { lines.append("- The project: \(package.path)") }
+        if fm.fileExists(atPath: document.path) { lines.append("- The take: \(document.path)") }
+        lines.append("- The original recording, which must not be changed: \(movie.path)")
+        lines.append("- Raw files to work from: \(raw.path) (\(folders.joined(separator: ", ")))")
+        lines.append("- My cut list: \(file("edit.fcpxml").path), \(file("edit.edl").path), and \(file("cuts.json").path)")
+        if fm.fileExists(atPath: file("transcript.txt").path) { lines.append("- The transcript, with cut words in brackets: \(file("transcript.txt").path)") }
+        return (lines + ["", "Read this for the format: \(format)"]).joined(separator: "\n")
+    }
+}

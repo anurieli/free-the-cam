@@ -48,14 +48,8 @@ struct MainView: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text($0.details) }
         .dialogSuppressionToggle("Don't ask again", isSuppressed: Binding(get: { !model.askFirst }, set: { model.askFirst = !$0 }))
-        .background {
-            // Its own view: two dialogs on one don't always both show.
-            Color.clear.confirmationDialog(model.trashing?.question ?? "", isPresented: Binding(get: { model.trashing != nil }, set: { if !$0 { model.trashing = nil } }),
-                                           presenting: model.trashing) { what in
-                Button("Move to Trash", role: .destructive) { model.trash(what.takes) }
-                Button("Cancel", role: .cancel) {}
-            } message: { Text($0.details) }
-        }
+        .background { TrashQuestion(model: model) }
+        .background { LeftOutQuestion(model: model) }
     }
 
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
@@ -200,6 +194,34 @@ private struct TopTime: View {
     }
 }
 
+// MARK: Questions. Each its own view: two dialogs on one don't always both show.
+
+private struct TrashQuestion: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Color.clear.confirmationDialog(
+            model.trashing?.question ?? "", isPresented: Binding(get: { model.trashing != nil }, set: { if !$0 { model.trashing = nil } }), presenting: model.trashing
+        ) { what in
+            Button("Move to Trash", role: .destructive) { if let project = what.project { model.trash(project: project) } else { model.trash(what.takes) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text($0.details) }
+    }
+}
+
+private struct LeftOutQuestion: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Color.clear.confirmationDialog(
+            "This leaves out most of what you recorded", isPresented: Binding(get: { model.leavingOut != nil }, set: { if !$0 { model.leavingOut = nil } }), presenting: model.leavingOut
+        ) { what in
+            Button("Export Anyway") { what.go() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text($0.details) }
+    }
+}
+
 // MARK: Notices
 
 private struct Notices: View {
@@ -218,7 +240,25 @@ private struct Notices: View {
                         Button("Show Footage's copy") { NSWorkspace.shared.activateFileViewerSelecting(trashed.copies) }
                             .focusable(false).help("Opens it in Finder. To free its space, move it to the Trash there.")
                     }
-                    Button("Put it back") { model.putBack() }.focusable(false).howTo("Trash a take", "Takes it out of the Trash again.")
+                    if trashed.elsewhere {
+                        Button("Move back") { model.putBack() }.focusable(false).howTo("Move to a project", "Moves it back to where it was.")
+                    } else {
+                        Button("Put it back") { model.putBack() }.focusable(false).howTo("Trash a take", "Takes it out of the Trash again.")
+                    }
+                }
+            }
+            if let saving = model.saving {
+                if saving.running {
+                    notice("Saving video \(min(saving.done.count + saving.problems.count + 1, saving.count)) of \(saving.count) in \(saving.folder.lastPathComponent)", .gray, text: .white) {
+                        if let job = model.export { JobBar(job: job) }
+                        Button("Cancel") { model.cancelSaving() }.focusable(false).help("Stops. Videos that are done stay.")
+                    }
+                } else {
+                    notice((saving.done.isEmpty ? [] : ["Saved \(saving.done.count) \(saving.done.count == 1 ? "video" : "videos") in \(saving.folder.lastPathComponent)."])
+                        .joined() + saving.problems.map { " Could not save \($0)" }.joined(), saving.problems.isEmpty ? .gray : .red, text: .white) {
+                        if !saving.done.isEmpty { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(saving.done) }.focusable(false).help("Shows the videos in Finder.") }
+                        Button("Dismiss") { model.saving = nil }.focusable(false).help("Hides this message.")
+                    }
                 }
             }
             if model.state == .paused, model.over == nil {
@@ -269,6 +309,12 @@ private struct Notices: View {
         .padding(.horizontal, 14).padding(.vertical, 6)
         .background(color.opacity(0.9))
     }
+}
+
+private struct JobBar: View {
+    @ObservedObject var job: ExportJob
+
+    var body: some View { ProgressView(value: job.part ?? 0).frame(width: 90) }
 }
 
 // MARK: Controls
