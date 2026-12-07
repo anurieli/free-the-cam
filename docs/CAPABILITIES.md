@@ -58,6 +58,8 @@ Marks are notes saved with the take. They never change the video.
 | Go back a line and cut the bad try | `B`, or click an earlier line | Tested |
 | Star a good moment | `K` | Tested |
 | Undo and redo marks | `Cmd+Z`, `Shift+Cmd+Z` | Tested |
+| Look back on the recording bar: scroll, zoom, whole take | Scroll, pinch, `Cmd +`, `Cmd -`, `Cmd 0` | Logic tested, controls built |
+| Cut an older part while recording | Click a sentence, then `Delete` | Logic tested, controls built |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
 | Set how far a button reaches | Right-click Scrap, Cut in, Cut out or Back line | Logic tested, controls built |
 
@@ -176,6 +178,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.9**: While recording or paused, scroll back on the recording bar, zoom, or click Whole take to see everything. Click an older sentence and cut it.
 - **Version 1.8**: Filming on your camera's own card? Pick Camera records to its own card in the camera menu. Your takes wait for the camera's file, and Free the Cam offers to attach it when it turns up.
 - **Version 1.7**: Import videos from a camera card, Footage or anywhere else. Or put your camera's own video in place of the picture recorded here, lined up by sound.
 - **Version 1.6**: Right-click a take or project to show, save, send, move or trash it. Takes go to Footage only when you send them. Export warns you before it leaves out most of a take.
@@ -243,6 +246,8 @@ These buttons leave notes for the edit. They never cut or delete any video. They
 
 - **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again right away to go back another sentence. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
 - **The recording bar**: Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound.
+- **See the whole take** (`Cmd 0`, `Cmd +`, `Cmd -`): While recording or paused, scroll on the recording bar to look back, or drag the thin bar below it. Pinch or use the slider to zoom. Whole take shows everything so far. Back to live follows what you're recording again.
+- **Cut an older part** (`Delete`): Click a sentence on the recording bar, or drag over any part of it. Its words show below. Click Cut this, or press Delete. Cmd Z puts it back. Scrap still cuts the last thing you said.
 - **Cut in** (`I`): Marks where a bad part starts. Press Cut out where it ends.
 - **Cut out** (`O`): Marks where the bad part ends. Press Cut in first.
 - **Back line** (`B`): Redo a line of your script. The script goes back one line, and your last try at that line is marked to cut. To go back further, click an earlier line.

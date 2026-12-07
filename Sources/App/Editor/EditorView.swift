@@ -820,7 +820,7 @@ private struct HeadLine: View {
 }
 
 /// Scrolling and pinching. Every other event goes through.
-private struct Wheel: NSViewRepresentable {
+struct Wheel: NSViewRepresentable {
     let action: (_ x: Double, _ y: Double, _ pinch: Double, _ at: Double) -> Void
 
     func makeNSView(context: Context) -> Catcher { Catcher() }

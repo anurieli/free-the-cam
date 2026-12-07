@@ -10,6 +10,8 @@ Note a mistake while recording, and fix it later.
 - Scrap pressed again right away makes the same cut longer by a sentence. Each press is one Undo.
 - A sentence starts after a pause in the sound, or after the end of a sentence in the words, whichever is later.
 - Words are heard on this Mac. Recording never starts a download: without the speech model, the bar shows sound.
+- All of the take can be seen while recording and while paused: scroll back, zoom, or Whole take, which keeps fitting as it grows. The bar follows the recording until you scroll. Back to live follows it again.
+- Clicking a sentence, or dragging over a part, picks it and shows its words. Cut this or Delete cuts it. Scrap still cuts what was said last, so a click never changes it.
 - Right-clicking a mark button sets how far it reaches.
 
 ## Decisions
@@ -18,6 +20,7 @@ Note a mistake while recording, and fix it later.
 |---|---|---|
 | 2026-12-07 | Scrap cut something, but you couldn't tell what until you were editing. | Your words are on the bar as you talk, and red dashes show what Scrap would cut. |
 | 2026-12-07 | The blue bar didn't look like the video. | A block for each sentence, with small pictures, words and times. A thin bar shows the whole take. |
+| 2026-12-07 | The bar only showed the last seconds, even while paused, so only those could be seen and cut. | Scroll, zoom and Whole take. Any part can be picked and cut. The thin bar now moves the view instead of marks. |
 | 2026-12-06 | A mark in the wrong place was stuck there. | New marks can be moved with keys or the mouse. |
 
 ## Code

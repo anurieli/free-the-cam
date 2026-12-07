@@ -91,15 +91,15 @@ private struct TimelineMenu: View {
     var body: some View {
         let edit = model.isTaking ? nil : model.edit
         Group {
-            Button("Zoom In") { edit.map { $0.setZoom($0.zoom * 1.6) } }.keyboardShortcut("=")
-            Button("Zoom Out") { edit.map { $0.setZoom($0.zoom / 1.6) } }.keyboardShortcut("-")
-            Button("Show the Whole Take") { edit?.setZoom(1) }.keyboardShortcut("0")
+            Button("Zoom In") { if model.isTaking { model.zoomBar(1.6) } else { edit.map { $0.setZoom($0.zoom * 1.6) } } }.keyboardShortcut("=")
+            Button("Zoom Out") { if model.isTaking { model.zoomBar(1 / 1.6) } else { edit.map { $0.setZoom($0.zoom / 1.6) } } }.keyboardShortcut("-")
+            Button("Show the Whole Take") { if model.isTaking { model.clock.place.showAll() } else { edit?.setZoom(1) } }.keyboardShortcut("0")
             Button("Show or Hide Cuts") { edit?.toggleCuts() }.help("Or press H")
             Divider()
             Button("Duplicate Part") { if let edit, let s = edit.selectedSection { edit.duplicate(s) } }.keyboardShortcut("d")
             if let edit { Divider(); PictureMenu(model: model, edit: edit) }
         }
-        .disabled(edit == nil)
+        .disabled(edit == nil && !model.isTaking)
     }
 }
 

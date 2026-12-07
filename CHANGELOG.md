@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.9 (2026-12-07)
+
+- While recording or paused, scroll back on the recording bar, zoom in and out, or see the whole take.
+- Click an older sentence, or drag over any part, and cut it. Before, only the last thing you said could be reached.
+
 ## 1.8 (2026-12-07)
 
 - Camera records to its own card, in the camera menu: record your voice, script and marks here while a camera that isn't plugged in films.

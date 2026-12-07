@@ -16,12 +16,80 @@ struct RecordingBar {
     /// Mic levels, when there are no words.
     var sound: [Level] = []
     var pictures: [Picture] = []
+    /// What was clicked or dragged over.
+    var picked: ClosedRange<Double>?
     /// What Scrap would cut if it was pressed now.
     var next: ClosedRange<Double>?
     /// What Scrap just cut. Pressing it again cuts `next` too.
     var done: ClosedRange<Double>?
 
     func text(in span: ClosedRange<Double>) -> String { said.filter { span.contains($0.middle) }.map(\.text).joined(separator: " ") }
+}
+
+extension RecordingBar {
+    /// `fresh` covers the time from `from` on. What is before that stays as it was.
+    static func join(_ old: [ClosedRange<Double>], _ fresh: [ClosedRange<Double>], from: Double) -> [ClosedRange<Double>] {
+        guard let first = fresh.first, let last = old.last, from > 0 else { return fresh }
+        // The first one may have been looked for only as far back as `from`.
+        guard fresh.count > 1 else { return old.dropLast() + [last.lowerBound...max(last.upperBound, first.upperBound)] }
+        let edge = first.upperBound
+        return old.filter { $0.lowerBound < edge - 0.01 }.map { $0.lowerBound...min($0.upperBound, edge) } + fresh.dropFirst()
+    }
+
+    /// The loudest of each bit, so there is never much to draw.
+    static func fewer(_ all: [Level], most: Int = 1500) -> [Level] {
+        guard all.count > most else { return all }
+        let n = (all.count + most - 1) / most
+        return stride(from: 0, to: all.count, by: n).map { i in .init(t: all[i].t, db: all[i..<min(i + n, all.count)].map(\.db).max() ?? -100) }
+    }
+
+    mutating func add(_ picture: Picture) {
+        pictures.append(picture)
+        // A long take keeps fewer of the old ones.
+        if pictures.count > 600 { pictures = pictures.prefix(400).enumerated().filter { $0.offset % 2 == 0 }.map(\.element) + pictures.dropFirst(400) }
+    }
+}
+
+/// Which part of the take the recording bar shows large.
+struct BarPlace: Equatable {
+    static let usual = 40.0, most = 160.0
+    var width = 600.0
+    /// Points for each second.
+    private(set) var scale = usual
+    /// All of it, however long it gets.
+    private(set) var whole = false
+    /// Where it starts. nil: it follows what is being recorded.
+    private(set) var left: Double?
+
+    private var room: Double { max(width - 4, 1) }
+    private func least(_ length: Double) -> Double { room / max(length, 30) }
+    func perSecond(_ length: Double) -> Double { whole ? least(length) : max(scale, min(least(length), Self.usual)) }
+    private func last(_ length: Double) -> Double { max(0, length - room / perSecond(length)) }
+    func start(_ length: Double) -> Double { whole ? 0 : min(max(0, left ?? .infinity), last(length)) }
+    func range(_ length: Double) -> ClosedRange<Double> { let a = start(length); return a...(a + width / perSecond(length)) }
+    var following: Bool { whole || left == nil }
+
+    mutating func scroll(to t: Double, _ length: Double) {
+        guard !whole else { return }
+        left = t >= last(length) - 0.05 ? nil : max(0, t)
+    }
+
+    /// `around` stays where it is. With none, the live end or the middle does.
+    mutating func zoom(by k: Double, _ length: Double, around: Double? = nil) {
+        let was = start(length), old = perSecond(length), free = whole ? around != nil : left != nil
+        let anchor = around ?? was + room / old / 2, new = min(old * k, Self.most)
+        if new <= least(length) * 1.001, length > 0 { return showAll() }
+        whole = false
+        scale = new
+        if free { scroll(to: anchor - (anchor - was) * old / new, length) } else { left = nil }
+    }
+
+    /// 0 is the whole take, 1 is closest.
+    func slider(_ length: Double) -> Double { min(1, max(0, log(perSecond(length) / least(length)) / max(log(Self.most / least(length)), 0.01))) }
+    mutating func slide(to v: Double, _ length: Double) { zoom(by: least(length) * exp(v * log(Self.most / least(length))) / perSecond(length), length) }
+
+    mutating func showAll() { whole = true; left = nil }
+    mutating func live() { if whole { whole = false; scale = Self.usual }; left = nil }
 }
 
 /// The take as it is recorded. Large: the last part, a block for each sentence with its words. Thin: all of it.
@@ -32,13 +100,16 @@ struct TimelineStrip: View {
     /// Where the large part started when a drag began. It stays there until the drag ends.
     @State private var held: Double?
 
-    static let perSecond = 40.0
+    private enum Pull { case mark, pick, pan(Double), view }
+    @State private var pull: Pull?
+    private var length: Double { clock.take?.duration ?? 0 }
+    private var perSecond: Double { clock.place.perSecond(length) }
     private let ruler = 15.0, whole = 10.0
     private var pictures: Double { fit < 0.8 ? 0 : 34 }
     private var text: Double { fit < 0.8 ? 34 : 50 }
     private var large: Double { ruler + pictures + text }
 
-    private func start(_ width: Double) -> Double { held ?? max(0, (clock.take?.duration ?? 0) - (width - 4) / Self.perSecond) }
+    private var start: Double { held ?? clock.place.start(length) }
 
     var body: some View {
         VStack(spacing: 3) {
@@ -46,6 +117,9 @@ struct TimelineStrip: View {
                 Canvas { draw($0, $1) }
                     .contentShape(Rectangle())
                     .gesture(drag(geo.size.width))
+                    .overlay { Wheel { x, y, pinch, at in wheel(x, y, pinch, at) } }
+                    .onAppear { clock.place.width = geo.size.width }
+                    .onChange(of: geo.size.width) { clock.place.width = $1 }
             }
             .frame(height: large + 4 + whole)
             caption.frame(height: 17)
@@ -57,20 +131,37 @@ struct TimelineStrip: View {
         .howTo("The recording bar")
     }
 
+    private func wheel(_ x: Double, _ y: Double, _ pinch: Double, _ at: Double) {
+        guard length > 0 else { return }
+        if pinch != 0 {
+            clock.place.zoom(by: max(0.2, 1 + pinch), length, around: start + at / perSecond)
+        } else {
+            clock.place.scroll(to: start - (abs(x) > abs(y) ? x : y) / perSecond, length)
+        }
+    }
+
+    /// Marks move. Anywhere else on the large part picks what can be cut. The times and the thin bar move the view.
     private func drag(_ width: Double) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { drag in
-                guard let length = clock.take?.duration, length > 0, width > 0 else { return }
-                let big = drag.startLocation.y < large
-                if big, held == nil { held = start(width) }
-                let perPoint = big ? 1 / Self.perSecond : max(length, 30) / width
-                let from = big ? start(width) : 0
-                let moved = abs(drag.translation.width) < 2 ? 0 : Double(drag.translation.width)
-                let grab = from + Double(drag.startLocation.x) * perPoint
-                model.dragMark(from: grab, to: grab + moved * perPoint, tolerance: 6 * perPoint)
+                guard length > 0, width > 0 else { return }
+                let x = Double(drag.startLocation.x), moved = abs(drag.translation.width) < 2 ? 0 : Double(drag.translation.width)
+                if pull == nil {
+                    if drag.startLocation.y >= large { pull = .view } else if drag.startLocation.y < ruler { pull = .pan(start) } else { held = start }
+                }
+                switch pull {
+                case .view?:
+                    if !clock.place.whole { clock.place.scroll(to: (x + moved) * max(length, 30) / width - width / perSecond / 2, length) }
+                case let .pan(from)?: if moved != 0 { clock.place.scroll(to: from - moved / perSecond, length) }
+                case .mark?, .pick?, nil:
+                    let grab = start + x / perSecond, now = grab + moved / perSecond
+                    if pull == nil { pull = model.dragMark(from: grab, to: grab, tolerance: 6 / perSecond) ? .mark : .pick }
+                    if case .mark? = pull { model.dragMark(from: grab, to: now, tolerance: 6 / perSecond) } else { model.pickOnBar(from: grab, to: now) }
+                }
             }
             .onEnded { _ in
                 held = nil
+                pull = nil
                 model.endDrag()
             }
     }
@@ -81,16 +172,41 @@ struct TimelineStrip: View {
         HStack(spacing: 10) {
             message.lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                key(.blue, "Kept")
-                key(.red, "Cut")
-                key(Color(white: 0.5), "Muted")
+            if fit >= 0.8 {
+                HStack(spacing: 8) {
+                    key(.blue, "Kept")
+                    key(.red, "Cut")
+                    key(Color(white: 0.5), "Muted")
+                }
+                .fixedSize()
             }
-            .fixedSize()
+            if length > 0 { controls.fixedSize() }
         }
         .font(.system(size: 12))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 6)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 6) {
+            if !clock.place.following {
+                Button("Back to live") { clock.place.live() }.foregroundStyle(.red).bold().howTo("See the whole take", "Goes back to what you're recording now.")
+            }
+            Button { clock.place.zoom(by: 1 / 1.6, length) } label: { Image(systemName: "minus.magnifyingglass") }.howTo("See the whole take", "Zoom out, to see more. Cmd -")
+            if fit >= 0.8 {
+                Slider(value: Binding(get: { clock.place.slider(length) }, set: { clock.place.slide(to: $0, length) }))
+                    .controlSize(.mini).frame(width: 80).howTo("See the whole take", "Zoom")
+            }
+            Button { clock.place.zoom(by: 1.6, length) } label: { Image(systemName: "plus.magnifyingglass") }.howTo("See the whole take", "Zoom in. Cmd +")
+            if clock.place.whole {
+                Button("Close up") { clock.place.live() }.howTo("See the whole take", "Shows the last few seconds again.")
+            } else {
+                Button("Whole take") { clock.place.showAll() }.howTo("See the whole take", "Everything so far, and it keeps fitting as you record. Cmd 0")
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.primary)
+        .focusable(false)
     }
 
     private func key(_ color: Color, _ name: String) -> some View {
@@ -102,7 +218,12 @@ struct TimelineStrip: View {
 
     @ViewBuilder private var message: some View {
         let bar = clock.bar
-        if let done = bar.done {
+        if let picked = bar.picked {
+            HStack(spacing: 8) {
+                if model.isTaking { Button("Cut this") { model.cutPicked() }.controlSize(.mini).focusable(false).fixedSize().howTo("Cut an older part") }
+                Text(amount(picked)).foregroundStyle(.white)
+            }
+        } else if let done = bar.done {
             Text("Cut \(amount(done))").foregroundStyle(.red).bold() + Text("  X again cuts more. Cmd Z puts it back.")
         } else if let next = bar.next {
             Text("X cuts \(amount(next))").foregroundStyle(Color(red: 1, green: 0.6, blue: 0.55))
@@ -124,19 +245,21 @@ struct TimelineStrip: View {
 
     private func draw(_ context: GraphicsContext, _ size: CGSize) {
         guard let take = clock.take, take.duration > 0 else { return }
-        let from = start(size.width), to = from + size.width / Self.perSecond
+        let from = start, to = from + size.width / perSecond
         drawLarge(context, size, take, from, to)
         drawWhole(context, size, take, from, to)
     }
 
     private func drawLarge(_ context: GraphicsContext, _ size: CGSize, _ take: Take, _ from: Double, _ to: Double) {
-        func x(_ t: Double) -> Double { (t - from) * Self.perSecond }
+        let k = perSecond
+        func x(_ t: Double) -> Double { (t - from) * k }
         let body = CGRect(x: 0, y: ruler, width: size.width, height: pictures + text)
         func box(_ a: Double, _ b: Double, inset: Double = 0) -> CGRect {
-            CGRect(x: x(a), y: body.minY + inset, width: max(2, (b - a) * Self.perSecond - 2), height: body.height - inset * 2)
+            CGRect(x: x(a), y: body.minY + inset, width: max(1, (b - a) * k - min(2, (b - a) * k * 0.2)), height: body.height - inset * 2)
         }
 
-        for second in stride(from: (from / 5).rounded(.up) * 5, through: to, by: 5) {
+        let step = [5.0, 10, 15, 30, 60, 120, 300, 600, 1800].first { $0 * k >= 50 } ?? 3600
+        for second in stride(from: (from / step).rounded(.up) * step, through: to, by: step) {
             context.fill(Path(CGRect(x: x(second), y: ruler - 4, width: 1, height: 4)), with: .color(.gray))
             context.draw(Text(Self.time(second)).font(.system(size: 10).monospacedDigit()).foregroundColor(.gray),
                          at: CGPoint(x: x(second) + 4, y: 6), anchor: .leading)
@@ -145,15 +268,20 @@ struct TimelineStrip: View {
         let cuts = take.marks.compactMap { mark -> ClosedRange<Double>? in
             if case let .cut(a, b, _, _) = mark { return a...max(a, b) } else { return nil }
         }
-        let sentences = clock.bar.sentences.isEmpty ? [0...take.duration] : clock.bar.sentences
-        for s in sentences where s.upperBound > from {
+        let sentences = (clock.bar.sentences.isEmpty ? [0...take.duration] : clock.bar.sentences).filter { $0.upperBound > from && $0.lowerBound < to }
+        for s in sentences {
             context.fill(Path(roundedRect: box(s.lowerBound, s.upperBound), cornerRadius: 5), with: .color(.blue.opacity(0.45)))
         }
         if pictures > 0 {
-            for p in clock.bar.pictures where p.t > from - 3 && p.t <= take.duration {
+            var all: [RecordingBar.Picture] = []
+            for p in clock.bar.pictures where p.t > from - max(6, 120 / k) && p.t < min(to, take.duration) {
+                if let last = all.last, (p.t - last.t) * k < 50 { continue }
+                all.append(p)
+            }
+            for (i, p) in all.enumerated() {
                 let width = pictures * Double(p.image.width) / Double(max(1, p.image.height))
                 var clipped = context
-                clipped.clip(to: Path(box(p.t, min(p.t + 1.5, take.duration))))
+                clipped.clip(to: Path(box(p.t, i + 1 < all.count ? all[i + 1].t : min(p.t + max(1.5, width / k), take.duration))))
                 clipped.draw(Image(decorative: p.image, scale: 1), in: CGRect(x: x(p.t), y: body.minY, width: width, height: pictures))
             }
         }
@@ -171,12 +299,13 @@ struct TimelineStrip: View {
         }
 
         let words = Rows(y: body.maxY - text, height: text)
-        for level in clock.bar.sound where level.t >= from {
+        for level in clock.bar.sound where level.t >= from && level.t <= to {
             let height = words.height * Double(min(1, max(0.03, (level.db + 60) / 50)))
             context.fill(Path(CGRect(x: x(level.t), y: words.y + (words.height - height) / 2, width: 1.2, height: height)), with: .color(.white.opacity(0.7)))
         }
-        for s in sentences where s.upperBound > from {
-            let said = clock.bar.said.filter { word in
+        let heard = clock.bar.said.filter { $0.middle >= from - 60 && $0.middle <= to + 60 }
+        for s in sentences where (s.upperBound - s.lowerBound) * k > 30 {
+            let said = heard.filter { word in
                 s.contains(word.middle) && !take.mutes.contains { word.middle > $0.start && word.middle < $0.end }
             }
             guard !said.isEmpty else { continue }
@@ -199,6 +328,11 @@ struct TimelineStrip: View {
         for case let .keeper(at) in take.marks where at > from {
             context.draw(Text(Image(systemName: "star.fill")).font(.system(size: 14)).foregroundColor(.yellow), at: CGPoint(x: max(9, x(at)), y: body.minY + 9))
         }
+        if let picked = clock.bar.picked {
+            let path = Path(roundedRect: box(picked.lowerBound, picked.upperBound, inset: 1), cornerRadius: 5)
+            context.fill(path, with: .color(.white.opacity(0.15)))
+            context.stroke(path, with: .color(.white), style: .init(lineWidth: 2, dash: [2, 2]))
+        }
         if let span = clock.selected, span.upperBound >= from {
             let frame = span.lowerBound == span.upperBound
                 ? CGRect(x: x(span.lowerBound) - 11, y: body.minY, width: 22, height: 19) : box(span.lowerBound, span.upperBound, inset: 1)
@@ -219,7 +353,7 @@ struct TimelineStrip: View {
         for mark in take.marks { if case let .cut(a, b, _, _) = mark { block(a, b, .red) } }
         for case let .keeper(at) in take.marks { block(at, at, .yellow) }
         // The part shown large.
-        if from > 0 {
+        if from > 0 || to < take.duration {
             let frame = CGRect(x: from * scale, y: y, width: (min(to, take.duration) - from) * scale, height: whole)
             context.stroke(Path(roundedRect: frame, cornerRadius: 2), with: .color(.white), lineWidth: 1.5)
         }

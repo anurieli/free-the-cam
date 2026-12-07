@@ -103,7 +103,7 @@ final class LiveWordsTests: XCTestCase {
         s.scrap(at: 13.0 + 6.6)
         _ = s.scrapSpan(at: 34, rule: .init(), words: words)
         let image = try XCTUnwrap(NSImage(systemSymbolName: "person.fill", accessibilityDescription: nil)?.cgImage(forProposedRect: nil, context: nil, hints: nil))
-        for (name, width, fit, aiming) in [("bar", 1100.0, 1.0, false), ("bar-aim", 1100, 1, true), ("bar-small", 560, 0.65, false)] {
+        for (name, width, fit, aiming) in [("bar", 1100.0, 1.0, false), ("bar-whole", 560, 0.65, false), ("bar-back", 1100, 1, false), ("bar-aim", 1100, 1, true), ("bar-small", 560, 0.65, false)] {
             let clock = ClockModel()
             clock.take = s.take(at: 34)
             clock.aiming = aiming
@@ -112,6 +112,8 @@ final class LiveWordsTests: XCTestCase {
             bar.sentences = s.sentences(from: 0, to: 34, rule: .init(), words: words)
             bar.next = s.scrapSpan(at: 34, rule: .init(), words: words).start...34
             bar.pictures = (0..<22).map { .init(image: image, t: Double($0) * 1.5) }
+            if name == "bar-whole" { clock.place.showAll() }
+            if name == "bar-back" { clock.place.width = 1100; clock.place.scroll(to: 2, 34); bar.picked = bar.sentences[0] }
             clock.bar = bar
             let host = NSHostingView(rootView: TimelineStrip(model: .shared, clock: clock).environment(\.fit, fit).frame(width: width).preferredColorScheme(.dark))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 140), styleMask: [.titled], backing: .buffered, defer: false)

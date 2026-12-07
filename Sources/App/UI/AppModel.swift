@@ -42,6 +42,7 @@ final class ClockModel: ObservableObject {
     /// The mark that can be adjusted right now.
     @Published var selected: ClosedRange<Double>?
     @Published var bar = RecordingBar()
+    @Published var place = BarPlace()
     /// The mouse is on the Scrap button.
     @Published var aiming = false
 }
@@ -422,6 +423,7 @@ final class AppModel: ObservableObject {
         problem = nil
         showHelp = false
         clock.bar = RecordingBar(words: clock.bar.words)
+        if !clock.place.whole { clock.place.live() }
         live.start { [weak self] words in MainActor.assumeIsolated { self?.clock.bar.said = words } }
         Task { clock.bar.words = await Transcriber.ready() }
         clock.time = 0
@@ -506,6 +508,7 @@ final class AppModel: ObservableObject {
         live.stop()
         clock.bar.next = nil
         clock.bar.done = nil
+        clock.bar.picked = nil
         stopClock()
         cutting = false
         clock.take = take
@@ -989,21 +992,41 @@ final class AppModel: ObservableObject {
     }
 
     /// Times are seconds on the timeline strip.
-    func dragMark(from grab: Double, to time: Double, tolerance: Double) {
-        guard isTaking, let session = active?.session else { drag = nil; return }
+    /// False: there is no mark there.
+    @discardableResult
+    func dragMark(from grab: Double, to time: Double, tolerance: Double) -> Bool {
+        guard isTaking, let session = active?.session else { drag = nil; return false }
         let now = engine.currentTime
         if drag == nil {
             guard let hit = session.hit(at: grab, tolerance: tolerance, selected: selection, now: now),
-                  let span = session.span(of: hit.ref, now: now) else { return }
+                  let span = session.span(of: hit.ref, now: now) else { return false }
+            clock.bar.picked = nil
             if let step = liveStep("Move Mark") { push(step) }
             let edge = hit.part == .end ? span.upperBound : span.lowerBound
             drag = (hit.ref, hit.part, grab, edge)
             select(hit.ref)
         }
-        guard let drag, time != drag.grab else { return }
+        guard let drag, time != drag.grab else { return true }
         session.move(drag.ref, drag.part, to: drag.start + time - drag.grab, now: now)
         clock.take = session.take(at: now)
         showSelection()
+        return true
+    }
+
+    /// A click picks the sentence there, a drag what it goes over. What Scrap cuts stays the same.
+    func pickOnBar(from a: Double, to b: Double) {
+        let length = clock.take?.duration ?? 0
+        let low = min(max(0, min(a, b)), length), high = min(max(a, b), length)
+        let new = a != b ? (low < high ? low...high : nil) : a > length ? nil : clock.bar.sentences.last { $0.contains(a) }
+        if clock.bar.picked != new { clock.bar.picked = new }
+    }
+
+    func zoomBar(_ k: Double) { clock.place.zoom(by: k, clock.take?.duration ?? 0) }
+
+    func cutPicked() {
+        guard let span = clock.bar.picked else { return }
+        clock.bar.picked = nil
+        addMark { s, _ in s.cut(span) ? "Cut" : nil }
     }
 
     func endDrag() {
@@ -1027,8 +1050,13 @@ final class AppModel: ObservableObject {
         let now = engine.currentTime, from = max(0, now - RecordingBar.seconds)
         let rule = markSettings.scrap, words = clock.bar.said
         var bar = clock.bar
-        bar.sentences = session.sentences(from: from, to: now, rule: rule, words: words)
-        bar.sound = words.isEmpty || over != nil ? session.sound(since: from).map { .init(t: $0.t, db: $0.db) } : []
+        bar.sentences = RecordingBar.join(bar.sentences, session.sentences(from: from, to: now, rule: rule, words: words), from: from)
+        if over != nil {
+            bar.sound = session.sound(since: from).map { .init(t: $0.t, db: $0.db) }
+        } else {
+            let shown = clock.place.range(now)
+            bar.sound = words.isEmpty ? RecordingBar.fewer(session.sound(since: shown.lowerBound).prefix { $0.t <= shown.upperBound }.map { .init(t: $0.t, db: $0.db) }) : []
+        }
         let span = session.scrapSpan(at: now, rule: rule, words: words)
         bar.next = span.end - span.start > 0.2 ? span.start...(span.again.flatMap { session.span(of: .mark($0), now: now)?.lowerBound } ?? span.end) : nil
         bar.done = span.again.flatMap { session.span(of: .mark($0), now: now) }
@@ -1037,7 +1065,7 @@ final class AppModel: ObservableObject {
 
     private func addPicture(_ image: CGImage, _ t: Double) {
         guard isTaking else { return }
-        clock.bar.pictures = clock.bar.pictures.suffix(99) + [.init(image: image, t: t)]
+        clock.bar.add(.init(image: image, t: t))
     }
 
     func scrap() {
@@ -1430,6 +1458,8 @@ final class AppModel: ObservableObject {
         guard modifiers.isEmpty else { return false }
 
         switch event.keyCode {
+        case 51 where clock.bar.picked != nil && isTaking, 117 where clock.bar.picked != nil && isTaking: cutPicked(); return true
+        case 53 where clock.bar.picked != nil: clock.bar.picked = nil; return true
         case 125: prompter.next(); return true
         case 126: prompter.previous(); return true
         default: break

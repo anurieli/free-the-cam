@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.9", text: "While recording or paused, scroll back on the recording bar, zoom, or click Whole take to see everything. Click an older sentence and cut it."),
             .init(name: "Version 1.8", text: "Filming on your camera's own card? Pick Camera records to its own card in the camera menu. Your takes wait for the camera's file, and Free the Cam offers to attach it when it turns up."),
             .init(name: "Version 1.7", text: "Import videos from a camera card, Footage or anywhere else. Or put your camera's own video in place of the picture recorded here, lined up by sound."),
             .init(name: "Version 1.6", text: "Right-click a take or project to show, save, send, move or trash it. Takes go to Footage only when you send them. Export warns you before it leaves out most of a take."),
@@ -94,6 +95,8 @@ enum HelpCatalog {
                   text: "Press it right after you flub a sentence to mark that sentence to cut. Press it again right away to go back another sentence. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds."),
             .init(name: "The recording bar",
                   text: "Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound."),
+            .init(name: "See the whole take", keys: ["Cmd 0", "Cmd +", "Cmd -"], text: "While recording or paused, scroll on the recording bar to look back, or drag the thin bar below it. Pinch or use the slider to zoom. Whole take shows everything so far. Back to live follows what you're recording again."),
+            .init(name: "Cut an older part", keys: ["Delete"], text: "Click a sentence on the recording bar, or drag over any part of it. Its words show below. Click Cut this, or press Delete. Cmd Z puts it back. Scrap still cuts the last thing you said."),
             .init(name: "Cut in", keys: ["I"],
                   text: "Marks where a bad part starts. Press Cut out where it ends."),
             .init(name: "Cut out", keys: ["O"], text: "Marks where the bad part ends. Press Cut in first."),

@@ -166,7 +166,6 @@ package final class TakeSession {
     /// Mic level, fed only while the take is rolling.
     package func addLevel(_ rmsDB: Float, at t: Double) {
         levels.append((t, rmsDB))
-        if levels.count > 6000 { levels.removeFirst(3000) }  // 3000 left is about 150 s
     }
 
     /// What Scrap would cut now. `again` is the cut it makes longer: pressing it again right away goes back another sentence.
@@ -187,6 +186,9 @@ package final class TakeSession {
         }
         return addCut(from: span.start, to: span.end, .scrap)
     }
+
+    /// Any part of it.
+    package func cut(_ span: ClosedRange<Double>) -> Bool { span.upperBound - span.lowerBound >= Self.shortestCut && addCut(from: span.lowerBound, to: span.upperBound, .manual) }
 
     /// The sentences from `start` to `now`, as Scrap would cut them. They touch each other.
     package func sentences(from start: Double, to now: Double, rule: ScrapRule, words: [Word]) -> [ClosedRange<Double>] {
