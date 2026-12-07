@@ -134,8 +134,16 @@ struct SettingsView: View {
     @ObservedObject var scripts: ScriptLibrary
     @AppStorage("undoSteps") private var undoSteps = 10
     @AppStorage("pauseToEdit") private var pauseToEdit = false
+    @AppStorage(SettingsTab.key) private var tab = SettingsTab.general
 
     var body: some View {
+        TabView(selection: $tab) {
+            general.tabItem { Label("General", systemImage: "gearshape") }.tag(SettingsTab.general)
+            AISettings().tabItem { Label("AI", systemImage: "sparkles") }.tag(SettingsTab.ai)
+        }
+    }
+
+    var general: some View {
         Form {
             Picker("Video codec", selection: $model.codec) {
                 ForEach(VideoCodecChoice.allCases) { Text($0.label).tag($0) }
@@ -151,7 +159,7 @@ struct SettingsView: View {
             }
             .padding(.top, 12)
             Text("Takes you already have stay where they are. Pick the old folder to see them again.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Picker("After each take", selection: $model.afterTake) {
                 ForEach(AfterTake.choices) { Text($0.label).tag($0) }
             }
@@ -166,9 +174,6 @@ struct SettingsView: View {
             Toggle("Ask before Record over and Insert", isOn: $model.askFirst)
                 .help("Off: they start right away, after the countdown.")
                 .padding(.top, 12)
-            TranscriptSettings()
-            CleanUpSettings()
-            AgentSettings()
             Stepper("Undo steps: \(undoSteps)", value: $undoSteps, in: 1...100)
                 .help("How many changes you can take back in each take. They're kept after you quit.")
                 .padding(.top, 12)
@@ -183,7 +188,7 @@ struct SettingsView: View {
                 .help("Off: the recording keeps going while you type.")
         }
         .padding(24)
-        .frame(width: 560)
+        .frame(width: 640)
     }
 
     @ViewBuilder private var afterDetail: some View {

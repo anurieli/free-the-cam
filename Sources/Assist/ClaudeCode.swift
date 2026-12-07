@@ -90,7 +90,7 @@ package enum ClaudeCode {
     }
 
     package static let run: Run = { system, text, schema in
-        guard let program else { throw Trouble("Claude Code isn't on this Mac. Install it, or pick something else in Settings.") }
+        guard let program else { throw Trouble("Claude Code isn't on this Mac. Install it, or pick something else in the AI settings.") }
         return try answer(await output(of: program, arguments(system: system, schema: schema), input: Data(text.utf8)).data)
     }
 

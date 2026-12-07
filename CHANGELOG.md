@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.19 (2026-12-07)
+
+- Settings has an AI tab with everything about AI: who suggests cuts, what's ready on your Mac, transcripts, and connecting Claude. Every place that uses AI has a button to it.
+- The How to card is shorter and in order: Start here in five steps, then Recording, Editing, AI and Saving.
+
 ## 1.18 (2026-12-07)
 
 - Transcripts are made by Bark 3, a speech model that keeps your ums and repeats so you can cut them. It's free and runs on your Mac. The first time, it downloads 420 MB.

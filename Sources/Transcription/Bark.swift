@@ -18,7 +18,7 @@ package enum Bark {
     package static var isHere: Bool { works && AsrModels.modelsExist(at: folder, version: .bark3) }
 
     static func words(of wav: URL, step: @escaping @Sendable (Step) -> Void) async throws -> [Word] {
-        guard works else { throw RecorderError("Bark needs macOS 15 and an Apple chip. Pick Apple's in Settings.") }
+        guard works else { throw RecorderError("Bark needs macOS 15 and an Apple chip. Pick Apple's in the AI settings.") }
         if !isHere {
             step(.downloading(0))
             _ = try await AsrModels.download(to: folder, version: .bark3) { p in

@@ -91,9 +91,9 @@ final class FillerTests: XCTestCase {
 
     /// Real ChatGPT or Ollama, on made-up words. Only when asked.
     func testRealReaders() async throws {
-        guard let who = ProcessInfo.processInfo.environment["RECORDER_READER"] else { throw XCTSkip("Set RECORDER_READER to chatgpt or an Ollama model") }
+        guard let who = ProcessInfo.processInfo.environment["RECORDER_READER"] else { throw XCTSkip("Set RECORDER_READER to claude, chatgpt or an Ollama model") }
         let w = words("So um the first rule is is sleep. I like sleep. It was, like, the best thing I ever, I ever tried, you know? People like you need it.")
-        let from = Date(), run = who == "chatgpt" ? Codex.run : Ollama.run(model: who)
+        let from = Date(), run = who == "claude" ? ClaudeCode.run : who == "chatgpt" ? Codex.run : Ollama.run(model: who)
         let found = try await FillerReader.read(w, run: run) { _ in }
         print("READER", who, Date().timeIntervalSince(from), found.map { "\($0.level):" + w[$0.first...$0.last].map(\.text).joined(separator: " ") })
         let lines = Tidy.lines(w)

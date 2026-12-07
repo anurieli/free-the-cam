@@ -498,7 +498,7 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(edit.suggestions(.suggested).count, 2)
         // Claude, without a key and without the internet: it says so, and what was there stays.
         try await run("", .claude)
-        XCTAssertTrue(cleaner.note.contains("Settings"), cleaner.note)
+        XCTAssertTrue(cleaner.note.contains("AI settings"), cleaner.note)
         answers.key = { "k" }
         try await run("", .claude)
         XCTAssertEqual(cleaner.note, "offline")

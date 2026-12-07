@@ -22,7 +22,7 @@ package enum Codex {
     }
 
     package static let run: ClaudeCode.Run = { system, text, schema in
-        guard let program else { throw Trouble("Codex isn't on this Mac. Install it, or pick something else in Settings.") }
+        guard let program else { throw Trouble("Codex isn't on this Mac. Install it, or pick something else in the AI settings.") }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("ftc-\(UUID().uuidString).json")
         try Data(schema.utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }

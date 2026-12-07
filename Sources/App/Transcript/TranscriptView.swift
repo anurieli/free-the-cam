@@ -24,12 +24,20 @@ struct TranscriptPanel: View {
                 ListeningState(listening: edit.listening)
             case .ask:
                 hint("Read your take as text, and cut it by deleting words. It happens on this Mac. " + (Transcriber.Ear.picked == .bark
-                    ? "The first time, it downloads Bark, a free English speech model that keeps your ums. It's 420 MB. To use Apple's instead, go to Settings."
+                    ? "The first time, it downloads Bark, a free English speech model that keeps your ums. It's 420 MB. To use Apple's instead, click the gear."
                     : "The first time, the Mac downloads Apple's English speech model."))
-                Button("Make transcript") { edit.transcribe() }.focusable(false).howTo("Make transcript")
+                Flow {
+                    Button("Make transcript") { edit.transcribe() }.howTo("Make transcript")
+                    AISettingsButton.gear
+                }
+                .focusable(false)
             case let .failed(why):
                 hint(why)
-                Button("Try again") { edit.transcribe() }.focusable(false).howTo("Make transcript")
+                Flow {
+                    Button("Try again") { edit.transcribe() }.howTo("Make transcript")
+                    AISettingsButton.gear
+                }
+                .focusable(false)
             case .ready(let words) where words.isEmpty: hint("No speech found in this take. Was the right mic picked?")
             case .ready(let words): tools(words)
             }
@@ -64,6 +72,7 @@ struct TranscriptPanel: View {
             }
             .howTo("Find fillers")
             Button("Make it again") { edit.transcribe(again: true) }.howTo("Make it again")
+            AISettingsButton.gear
         }
         .focusable(false)
         TranscriptText(edit: edit, words: words, size: size)
@@ -109,9 +118,8 @@ struct TranscriptSettings: View {
                 Text("Apple's").tag(Transcriber.Ear.apple)
             }
             .help("What turns your voice into text.")
-            .padding(.top, 12)
-            Text(ear == .bark ? "Keeps your ums and repeats, so you can cut them. Free, in English, and nothing you say leaves this Mac. \(Bark.isHere ? "It's on this Mac." : "It downloads 420 MB the first time.")" : "Built into macOS 26. It leaves out most ums and repeats. Nothing you say leaves this Mac.")
-                .font(.callout).foregroundStyle(.secondary)
+            Text(ear == .bark ? "Keeps your ums and repeats, so you can cut them. Free, in English, and nothing you say leaves this Mac.\(Bark.isHere ? "" : " It downloads 420 MB the first time.")" : "Built into macOS 26. It leaves out most ums and repeats. Nothing you say leaves this Mac.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

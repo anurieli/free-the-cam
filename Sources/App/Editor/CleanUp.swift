@@ -68,7 +68,7 @@ final class Cleaner: ObservableObject {
             if with == .plan { return run }
             if with == .chatgpt { return chatgpt }
             if with == .ollama { return ollama }
-            guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, or pick something else there.") }
+            guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in the AI settings, or pick something else there.") }
             return Claude.run(key: key, send: send)
         }
     }
@@ -94,7 +94,7 @@ final class Cleaner: ObservableObject {
                 switch with {
                 case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with), progress: progress), of: lines)
                 case .claude:
-                    guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, or pick something else there.") }
+                    guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in the AI settings, or pick something else there.") }
                     found = Tidy.suggestions(try await Claude.find(request, in: lines, key: key, send: source.send, progress: progress), of: lines)
                 case .mac:
                     if let problem = source.problem() {
@@ -191,8 +191,8 @@ struct CleanUpTools: View {
                 } else {
                     Button("Clean up", action: go).howTo("Clean up")
                 }
-                SettingsLink { Text("Uses \(with.short)") }
-                    .howTo("Pick who cleans up", "Opens Settings, where you pick Claude, ChatGPT, Ollama or Apple's AI.")
+                AISettingsButton { Text("Uses \(with.short)") }
+                    .howTo("Pick who cleans up", "Opens the AI settings, where you pick Claude, ChatGPT, Ollama or Apple's AI.")
             }
             ReaderState(cleaner: cleaner, with: with)
         }
@@ -244,8 +244,8 @@ struct FillerTools: View {
                 } else {
                     Button("Find fillers") { cleaner.fillers(.init(rawValue: strength) ?? .normal, breaths: breaths, with: with, for: edit) }.howTo("Find fillers")
                 }
-                SettingsLink { Text("Uses \(with.short)") }
-                    .howTo("Pick who cleans up", "Opens Settings, where you pick Claude, ChatGPT, Ollama or Apple's AI.")
+                AISettingsButton { Text("Uses \(with.short)") }
+                    .howTo("Pick who cleans up", "Opens the AI settings, where you pick Claude, ChatGPT, Ollama or Apple's AI.")
             }
             ReaderState(cleaner: cleaner, with: with)
         }
@@ -266,19 +266,18 @@ struct CleanUpSettings: View {
             Text(CleanUpWith.claude.label).tag(CleanUpWith.claude)
         }
             .help("Who reads your transcript and suggests cuts.")
-            .padding(.top, 12)
         if with == .mac {
-            Text(OnThisMac.problem ?? "Apple's AI. It finds repeats, slips and one subject you name. Nothing leaves this Mac.").font(.callout).foregroundStyle(.secondary)
+            Text(OnThisMac.problem ?? "Apple's AI. It finds repeats, slips and one subject you name. Nothing leaves this Mac.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if with == .chatgpt {
             Text(Codex.program == nil ? "This needs Codex, OpenAI's program, on this Mac. In Terminal, type brew install codex, then codex login, and sign in with ChatGPT."
                  : "Uses Codex, which is on this Mac, and the ChatGPT plan it's signed in with. No key needed, and it counts toward your plan's limits. The transcript's text is sent to OpenAI, not your video or sound.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if with == .ollama {
             OllamaSettings()
         } else if with == .plan {
             Text(ClaudeCode.program == nil ? "This needs Claude Code on this Mac. Install it from claude.com/claude-code and sign in."
                  : "Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. The transcript's text is sent to Anthropic, not your video or sound.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else {
             LabeledContent("Anthropic API key") {
                 HStack {
@@ -294,7 +293,7 @@ struct CleanUpSettings: View {
             }
             if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(.yellow) }
             Text("Better with rambles, tangents and longer requests. The transcript's text is sent to Anthropic, not your video or sound, and Anthropic charges your key. Make one at platform.claude.com.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .onAppear { there = ClaudeKey.there }
         }
     }
@@ -322,7 +321,7 @@ struct OllamaSettings: View {
             }
             Text(!looked ? "Looking for Ollama..." : models == nil ? "Ollama isn't open. Open it, then come back here." : models == [] ? "Ollama has no models yet. Get one in Ollama first."
                  : "Free, and nothing leaves this Mac. It needs no training, but it's slower and misses more than Claude or ChatGPT.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .task { await look() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await look() } }

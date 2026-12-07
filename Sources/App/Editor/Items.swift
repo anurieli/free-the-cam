@@ -157,7 +157,10 @@ struct ItemsPanel: View {
                     Button("Make transcript first") { panel = "transcript" }.howTo("Make transcript")
                 }
             case .agents:
-                if edit.count(.agents) > 0 { Button("Undo all of these") { edit.undoAgents() }.howTo("Edited by Claude", "Puts back everything in this list. Undo cuts it again.") }
+                Flow {
+                    if edit.count(.agents) > 0 { Button("Undo all of these") { edit.undoAgents() }.howTo("Edited by Claude", "Puts back everything in this list. Undo cuts it again.") }
+                    AISettingsButton.gear
+                }
             case .cuts, .words: EmptyView()
             case .fillers:
                 if case .ready = edit.words {
@@ -192,6 +195,7 @@ struct ItemsPanel: View {
                                 VStack(alignment: .leading, spacing: 12) {
                                     Stepper("Within \(Int(within)) seconds", value: $within, in: 10...300, step: 10)
                                     Stepper("\(Int((alike * 100).rounded()))% the same words", value: $alike, in: 0.5...1, step: 0.05)
+                                    AISettingsButton { Text("AI settings...") }
                                 }
                                 .padding(16)
                             }

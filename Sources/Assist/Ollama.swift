@@ -35,9 +35,9 @@ package enum Ollama {
     }
 
     package static func answer(_ data: Data, status: Int) throws -> Data {
-        if status == 404 { throw Trouble("Ollama doesn't have that model any more. Pick another in Settings.") }
+        if status == 404 { throw Trouble("Ollama doesn't have that model any more. Pick another in the AI settings.") }
         guard status == 200, let reply = try? JSONDecoder().decode(Reply.self, from: data) else { throw Trouble("Ollama couldn't run that model. Try a smaller one.") }
-        if reply.done_reason == "length" { throw Trouble("The model got lost. Try again, or pick another in Settings.") }
+        if reply.done_reason == "length" { throw Trouble("The model got lost. Try again, or pick another in the AI settings.") }
         return Data(reply.message.content.utf8)
     }
 

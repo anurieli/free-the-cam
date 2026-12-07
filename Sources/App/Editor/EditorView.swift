@@ -932,6 +932,7 @@ struct EditorBar: View {
                 }
                 Section("For an AI agent") {
                     Button("Copy Handoff Prompt for an Agent") { model.copyHandoff() }.help(HelpCatalog.tip("Copy handoff prompt"))
+                    AISettingsButton { Text("AI Settings...") }
                 }
             } label: {
                 ViewThatFits(in: .horizontal) {

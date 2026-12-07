@@ -288,7 +288,7 @@ private struct Notices: View {
             }
             if model.state == .paused, model.over == nil {
                 notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .orange) {
-                    Button("Edit now (E)") { model.editNow() }.focusable(false).howTo("2. Go back and fix it")
+                    Button("Edit now (E)") { model.editNow() }.focusable(false).howTo("2. Messed up? Mark it")
                 }
             }
             if !model.micAllowed {

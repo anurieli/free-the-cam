@@ -25,7 +25,6 @@ struct AgentSettings: View {
                 }
                 .disabled(busy != nil)
             }
-            .padding(.top, client == AgentClient.allCases.first ? 12 : 0)
         }
         .onAppear(perform: look)
         Text(said.isEmpty ? "Lets Claude list your takes, read their transcripts and edit. It never touches your recordings." : said)

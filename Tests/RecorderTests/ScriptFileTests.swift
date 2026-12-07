@@ -252,9 +252,17 @@ final class ScriptFileTests: XCTestCase {
             model.edit = nil
             extra.append(("takes-small", AnyView(TakesList(model: model, library: library).environment(\.fit, 0.6)), NSSize(width: 150, height: 400)))
         }
+        let name = UUID().uuidString, help = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { help.removePersistentDomain(forName: name) }
+        help.set("Set up AI", forKey: "helpSection")
+        // Settings can't scroll, so it has to fit on a small screen.
+        XCTAssertLessThan(NSHostingController(rootView: AISettings().frame(width: 640)).sizeThatFits(in: NSSize(width: 640, height: 2000)).height, 720)
         let views: [(String, AnyView, NSSize)] = [
             ("howto", AnyView(HowToOverlay(model: model)), NSSize(width: 1500, height: 920)),
             ("howto-small", AnyView(HowToOverlay(model: model)), NSSize(width: 1180, height: 720)),
+            ("howto-ai", AnyView(HowToOverlay(model: model).defaultAppStorage(help)), NSSize(width: 1500, height: 920)),
+            ("settings-general", AnyView(SettingsView(model: model, library: model.library, scripts: model.scripts).general), NSSize(width: 640, height: 520)),
+            ("settings-ai", AnyView(AISettings()), NSSize(width: 640, height: 620)),
             ("scrap", AnyView(MarkSettingsView(settings: model.markSettings, panel: .scrap)), NSSize(width: 330, height: 200)),
             ("header", AnyView(PrompterHeader(model: model)), NSSize(width: 420, height: 38)),
             ("script-empty", AnyView(PrompterView(model: model.prompter, overlay: false)), NSSize(width: 420, height: 500)),

@@ -193,7 +193,7 @@ struct PrompterHeader: View {
             .fixedSize()
             .focusable(false)
             .disabled(!voice.isAvailable)
-            .howTo("Turn it on or off", voice.isAvailable ? HelpCatalog.voiceTip
+            .howTo("Follow Voice", voice.isAvailable ? HelpCatalog.voiceTip
                   : "To use Follow Voice, allow Free the Cam under Speech Recognition in System Settings.")
     }
 

@@ -12,21 +12,40 @@ You have an iPhone and a mic. You want to record yourself. It makes no sense tha
 
 So here it is. Download it, change it up, do whatever you want with it. I'm going to keep working on it.
 
-## All the things you need
+![Editing a take](docs/images/editor.png)
 
-- **Record:** start, pause, continue, whatever you want.
-- **Track back while you're recording:** messed up? Go back, fix it and keep going.
-- **Share your screen:** put it over you, or behind you. Switch, add or remove it while you record, and fix it afterwards.
-- **Throw it away:** bad start? Restart or cancel right above the record button. It goes to the Trash, so you can get it back.
-- **Cut:** take out the bad parts.
-- **Add:** forgot to say something? Record it and drop it in the middle, or keep going from the end.
-- **Record over it:** say it better, right on top of the old one. The original is always kept.
-- **Edit your audio:** clean it up, silence a part, cut the long pauses.
-- **Edit by reading:** your take becomes text. Delete the words, and they're cut from the video (needs macOS 15 and an Apple chip).
-- **Change your mind:** undo anything, even a part you recorded over, even after you quit.
-- **Send it off:** export a finished video, or everything you recorded plus your cuts, ready for an editor to open.
-- **Blur:** hide a face, a name or anything else on screen.
-- **Read a script:** there's a teleprompter, and it can follow your voice. Fix the words right there, even while recording.
+## What it does
+
+**Record**
+
+- Records your camera at its own size, with your mic in a separate file. Pause and continue, all in one video.
+- Flub a sentence? Press `X`, say it again, and the bad one is marked to cut. Or go back and fix it right there.
+- Share your screen, over you or behind you, and switch while you record.
+- Read from a teleprompter that can follow your voice.
+- Filming on a real camera? Bring in its file, and it's lined up with your take by sound.
+
+![On macOS 26, your words show up as you talk. The red part is cut.](docs/images/recording-bar.png)
+
+**Edit**
+
+- Cut, move, silence and blur. Record over a part, or add one you forgot.
+- Your take becomes text: delete the words, and they're cut from the video.
+- Cut long pauses and things you said twice, and clean up your voice.
+- Undo anything, even after you quit. Your recording is never changed.
+
+**Let AI help, if you want**
+
+- It finds ums, slips and rambles, and tells you why. You say yes or no to each cut.
+- Use the Claude or ChatGPT plan you already pay for, with no API key. Or a free model on your Mac, with Ollama or Apple's AI.
+- Connect Claude, and ask it to read your takes and edit them. It works over MCP.
+- Transcripts are made on your Mac.
+
+![Who helps you, all in one place](docs/images/ai.png)
+
+**Send it off**
+
+- Export a finished video or just the voice.
+- Or a raw package, with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
 
 ## This is not video editing software
 
@@ -81,15 +100,13 @@ Click a saved take to edit it:
 
 Click a take's name to rename it. The Items panel at the right lists your cuts, blurs, stars and more, one type at a time, and you can change several at once.
 
-It can also clean up your voice, cut long pauses, and find fillers, and let Claude on your Mac edit (click Connect in Settings). Export saves a new video, or just the voice. Takes can be sorted into projects.
-
 Marks are notes for your edit. Marks and edits never change your recording.
 
 Click the question mark at the top left for what every button does. The full list is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
 ## What you need
 
-- A Mac with Apple Silicon, on macOS 14 or newer
+- A Mac with Apple Silicon, on macOS 14 or newer (15 for transcripts)
 - An iPhone, webcam or USB camera, and a mic
 
 ## Install
@@ -134,4 +151,11 @@ Found a bug? Open an issue. Fixed it? Send a pull request. `swift test` runs the
 - [Everything it can do](docs/CAPABILITIES.md)
 - [What changed](CHANGELOG.md)
 
-[MIT license](LICENSE). Transcripts use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) and Underdog Bark 3.0 by Conway Research ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [the model](https://huggingface.co/FluidInference/bark-3.0-coreml)), which the app downloads.
+## Thanks
+
+- [Underdog Bark 3.0](https://huggingface.co/FluidInference/bark-3.0-coreml) by Conway Research makes the transcripts. It's a model the app downloads, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [FluidAudio](https://github.com/FluidInference/FluidAudio) runs it on your Mac (Apache 2.0).
+
+## License
+
+[MIT](LICENSE). Download it, change it, do whatever you want with it.

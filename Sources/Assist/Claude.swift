@@ -81,7 +81,7 @@ package enum Claude {
     private static func answer(_ data: Data, status: Int) throws -> Data {
         switch status {
         case 200: break
-        case 401, 403: throw Trouble("Claude didn't accept the key. Check it in Settings.")
+        case 401, 403: throw Trouble("Claude didn't accept the key. Check it in the AI settings.")
         case 429: throw Trouble("Claude says to slow down. Try again in a minute.")
         case 500...: throw Trouble("Claude is busy. Try again in a minute.")
         default: throw Trouble("Claude said no: " + ((try? JSONDecoder().decode(Wrong.self, from: data))?.error.message ?? "error \(status)"))

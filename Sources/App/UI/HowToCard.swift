@@ -53,7 +53,7 @@ struct HowToOverlay: View {
     private func button(_ section: HelpSection) -> some View {
         Button { picked = section.title; model.helpEntry = nil } label: {
             Text(section.title).font(.system(size: 15 * max(fit, 0.85), weight: .medium))
-                .padding(.horizontal, 12).padding(.vertical, 6)
+                .padding(.horizontal, 12).padding(.vertical, 3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(section.title == shown.title ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
@@ -70,6 +70,7 @@ private struct HowToSection: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(section.title).font(.system(size: 20, weight: .bold))
             if let note = section.note { body(note) }
+            if section.group == HelpCatalog.ai { AISettingsButton { Text("Open AI settings") }.focusable(false).help("Opens the AI settings.") }
             ForEach(section.entries, id: \.name) { entry in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
