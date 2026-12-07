@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.16 (2026-12-07)
+
+- Clean up and Find fillers can use your ChatGPT plan, through Codex, with no API key. Pick it in Settings.
+- They can also use your own models in Ollama, free and on this Mac. Ollama is less reliable than Claude or ChatGPT.
+
 ## 1.15 (2026-12-07)
 
 - Find fillers understands what you said, instead of using a list of words. It finds ums, stammers, restarts and empty words, gives a reason for each, and leaves "like" alone when you mean it. Light, Normal or Tight.

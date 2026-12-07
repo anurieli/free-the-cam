@@ -30,7 +30,7 @@ package enum ClaudeCode {
 
     /// A key in the environment would be charged instead of the plan.
     package static func environment(_ now: [String: String]) -> [String: String] {
-        var out = now.filter { !$0.key.hasPrefix("ANTHROPIC_") && !$0.key.hasPrefix("CLAUDE") }
+        var out = now.filter { !$0.key.hasPrefix("ANTHROPIC_") && !$0.key.hasPrefix("CLAUDE") && !$0.key.hasPrefix("OPENAI_") }
         out["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin"
         return out
     }
@@ -103,7 +103,7 @@ package enum ClaudeCode {
         let chunks = Tidy.chunks(lines, limit: limit), schema = String(decoding: try JSONSerialization.data(withJSONObject: Claude.schema), as: UTF8.self)
         for (n, r) in chunks.enumerated() {
             let data = try await run(Claude.system(wish), Claude.text(lines, r, wish), schema)
-            guard let all = try? JSONDecoder().decode(Cuts.self, from: data) else { throw Trouble("Claude's answer couldn't be read. Try again.") }
+            guard let all = try? JSONDecoder().decode(Cuts.self, from: data) else { throw Trouble("The answer couldn't be read. Try again.") }
             out += all.cuts.filter { r.contains($0.first) && r.contains($0.last) }
             await progress(Double(n + 1) / Double(chunks.count))
         }

@@ -21,15 +21,15 @@ package enum FillerReader {
 
     private struct All: Decodable { let fillers: [Fillers.Found] }
 
-    /// `run` is Claude, one way or another. Long takes go in parts.
-    package static func claude(_ words: [Word], run: ClaudeCode.Run, size: Int = 1500, progress: @Sendable (Double) async -> Void) async throws -> [Fillers.Found] {
+    /// `run` is a model that can follow all of that. Long takes go in parts.
+    package static func read(_ words: [Word], run: ClaudeCode.Run, size: Int = 1500, progress: @Sendable (Double) async -> Void) async throws -> [Fillers.Found] {
         var out: [Fillers.Found] = []
         let text = String(decoding: try JSONSerialization.data(withJSONObject: schema), as: UTF8.self)
         for from in stride(from: 0, to: words.count, by: size) {
             try Task.checkCancellation()
             let r = from..<min(from + size, words.count)
             let data = try await run(system, "<transcript>\n\(Fillers.numbered(words, r))\n</transcript>", text)
-            guard let all = try? JSONDecoder().decode(All.self, from: data) else { throw Trouble("Claude's answer couldn't be read. Try again.") }
+            guard let all = try? JSONDecoder().decode(All.self, from: data) else { throw Trouble("The answer couldn't be read. Try again.") }
             out += all.fillers.filter { r.contains($0.first) && r.contains($0.last) }
             await progress(Double(r.upperBound) / Double(words.count))
         }

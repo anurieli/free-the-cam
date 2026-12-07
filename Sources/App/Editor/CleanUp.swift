@@ -7,17 +7,29 @@ import Transcription
 
 /// Which model Clean up asks.
 enum CleanUpWith: String, CaseIterable {
-    case plan, claude, mac
+    case plan, chatgpt, ollama, mac, claude
 
     var label: String {
         switch self {
         case .plan: return "Claude, with your Claude plan"
+        case .chatgpt: return "ChatGPT, with your ChatGPT plan"
+        case .ollama: return "Ollama (free, on this Mac)"
         case .claude: return "Claude, with an API key"
-        case .mac: return "This Mac (free)"
+        case .mac: return "Apple's AI (free, on this Mac)"
         }
     }
 
-    var short: String { self == .mac ? "this Mac" : self == .plan ? "your Claude plan" : "your Claude key" }
+    var short: String {
+        switch self {
+        case .plan: return "your Claude plan"
+        case .chatgpt: return "your ChatGPT plan"
+        case .ollama: return "Ollama"
+        case .mac: return "Apple's AI"
+        case .claude: return "your Claude key"
+        }
+    }
+
+    var name: String { self == .chatgpt ? "ChatGPT" : self == .ollama ? "Ollama" : "Claude" }
 
     /// What it uses until someone picks.
     static let first: Self = ClaudeCode.program == nil ? .mac : .plan
@@ -25,6 +37,8 @@ enum CleanUpWith: String, CaseIterable {
     var fine: String {
         switch self {
         case .mac: return "Read by Apple's AI on this Mac. Nothing leaves it."
+        case .ollama: return "Read by your own model in Ollama, on this Mac. Nothing leaves it."
+        case .chatgpt: return "Read by ChatGPT, through Codex and your ChatGPT plan. The transcript's text is sent to OpenAI, not your video or sound."
         case .plan: return "Read by Claude, through Claude Code and your Claude plan. The transcript's text is sent to Anthropic, not your video or sound."
         case .claude: return "Read by Claude, with your API key. The transcript's text is sent to Anthropic, not your video or sound."
         }
@@ -46,11 +60,15 @@ final class Cleaner: ObservableObject {
         var send = Claude.send
         var key: () -> String? = { ClaudeKey.read() }
         var run = ClaudeCode.run
+        var chatgpt = Codex.run
+        var ollama = Ollama.run(model: UserDefaults.standard.string(forKey: "ollamaModel") ?? "")
 
-        /// Claude, the way that was picked.
-        func claude(_ with: CleanUpWith) throws -> ClaudeCode.Run {
+        /// The one that was picked.
+        func reader(_ with: CleanUpWith) throws -> ClaudeCode.Run {
             if with == .plan { return run }
-            guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, or pick This Mac there.") }
+            if with == .chatgpt { return chatgpt }
+            if with == .ollama { return ollama }
+            guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, or pick something else there.") }
             return Claude.run(key: key, send: send)
         }
     }
@@ -74,9 +92,9 @@ final class Cleaner: ObservableObject {
             var found: [Timeline.Suggestion] = [], aside = ""
             do {
                 switch with {
-                case .plan: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, run: source.run, progress: progress), of: lines)
+                case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with), progress: progress), of: lines)
                 case .claude:
-                    guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, or pick This Mac there.") }
+                    guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, or pick something else there.") }
                     found = Tidy.suggestions(try await Claude.find(request, in: lines, key: key, send: source.send, progress: progress), of: lines)
                 case .mac:
                     if let problem = source.problem() {
@@ -109,7 +127,7 @@ final class Cleaner: ObservableObject {
         guard done == nil else { return }
         let words = edit.said.filter { $0.cut == nil && !edit.timeline.isCut($0) }
         guard !words.isEmpty else { return note = "There are no words left to read." }
-        let key = with.rawValue + words.map { "\($0.start)\($0.text)" }.joined()
+        let key = with.rawValue + (UserDefaults.standard.string(forKey: "ollamaModel") ?? "") + words.map { "\($0.start)\($0.text)" }.joined()
         func put(_ found: [Fillers.Found], _ sounds: [Timeline.Range], _ aside: String) {
             let all = Fillers.suggestions(found, sounds: sounds, in: words, strength, breaths: breaths, peaks: edit.peaks, rate: EditMedia.peakRate)
             let n = edit.suggest(all, why: ItemKind.fillers.why)
@@ -131,7 +149,7 @@ final class Cleaner: ObservableObject {
                         found = try await FillerReader.mac(words, ask: source.ask, progress: progress)
                     }
                 } else {
-                    found = try await FillerReader.claude(words, run: source.claude(with), progress: progress)
+                    found = try await FillerReader.read(words, run: source.reader(with), size: with == .ollama ? Ollama.words : 1500, progress: progress)
                 }
                 found = Fillers.join(found, Fillers.sure(words), in: words.count)
                 try Task.checkCancellation()
@@ -174,7 +192,7 @@ struct CleanUpTools: View {
                     Button("Clean up", action: go).howTo("Clean up")
                 }
                 SettingsLink { Text("Uses \(with.short)") }
-                    .howTo("Pick who cleans up", "Opens Settings, where you pick this Mac or Claude.")
+                    .howTo("Pick who cleans up", "Opens Settings, where you pick Claude, ChatGPT, Ollama or Apple's AI.")
             }
             ReaderState(cleaner: cleaner, with: with)
         }
@@ -191,9 +209,9 @@ struct ReaderState: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let done = cleaner.done {
-                // Claude takes one long think.
-                if with == .mac { ProgressView(value: done) { Text("Reading what you said...").font(.system(size: 12)) } } else {
-                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Claude is reading...").font(.system(size: 12)) }
+                // The others take one long think.
+                if with == .mac || with == .ollama { ProgressView(value: done) { Text("Reading what you said...").font(.system(size: 12)) } } else {
+                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text("\(with.name) is reading...").font(.system(size: 12)) }
                 }
             }
             if !cleaner.note.isEmpty { Text(cleaner.note).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true) }
@@ -227,7 +245,7 @@ struct FillerTools: View {
                     Button("Find fillers") { cleaner.fillers(.init(rawValue: strength) ?? .normal, breaths: breaths, with: with, for: edit) }.howTo("Find fillers")
                 }
                 SettingsLink { Text("Uses \(with.short)") }
-                    .howTo("Pick who cleans up", "Opens Settings, where you pick this Mac or Claude.")
+                    .howTo("Pick who cleans up", "Opens Settings, where you pick Claude, ChatGPT, Ollama or Apple's AI.")
             }
             ReaderState(cleaner: cleaner, with: with)
         }
@@ -242,11 +260,21 @@ struct CleanUpSettings: View {
     @State private var problem = ""
 
     var body: some View {
-        Picker("Clean up and fillers use", selection: $with) { ForEach(CleanUpWith.allCases, id: \.self) { Text($0.label).tag($0) } }
+        Picker("Clean up and fillers use", selection: $with) {
+            ForEach(CleanUpWith.allCases.filter { $0 != .claude }, id: \.self) { Text($0.label).tag($0) }
+            Divider()
+            Text(CleanUpWith.claude.label).tag(CleanUpWith.claude)
+        }
             .help("Who reads your transcript and suggests cuts.")
             .padding(.top, 12)
         if with == .mac {
             Text(OnThisMac.problem ?? "Apple's AI. It finds repeats, slips and one subject you name. Nothing leaves this Mac.").font(.callout).foregroundStyle(.secondary)
+        } else if with == .chatgpt {
+            Text(Codex.program == nil ? "This needs Codex, OpenAI's program, on this Mac. In Terminal, type brew install codex, then codex login, and sign in with ChatGPT."
+                 : "Uses Codex, which is on this Mac, and the ChatGPT plan it's signed in with. No key needed, and it counts toward your plan's limits. The transcript's text is sent to OpenAI, not your video or sound.")
+                .font(.callout).foregroundStyle(.secondary)
+        } else if with == .ollama {
+            OllamaSettings()
         } else if with == .plan {
             Text(ClaudeCode.program == nil ? "This needs Claude Code on this Mac. Install it from claude.com/claude-code and sign in."
                  : "Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. The transcript's text is sent to Anthropic, not your video or sound.")
@@ -276,5 +304,33 @@ struct CleanUpSettings: View {
         there = ClaudeKey.save(key)
         problem = there ? "" : "The key couldn't be saved in your keychain."
         if there { key = "" }
+    }
+}
+
+struct OllamaSettings: View {
+    @AppStorage("ollamaModel") private var model = ""
+    @State private var models: [String]?
+    @State private var looked = false
+
+    var body: some View {
+        Group {
+            if let models, !models.isEmpty {
+                Picker("Ollama model", selection: $model) {
+                    ForEach(models, id: \.self) { Text($0).tag($0) }
+                }
+                .help("Which of your Ollama models reads the transcript.")
+            }
+            Text(!looked ? "Looking for Ollama..." : models == nil ? "Ollama isn't open. Open it, then come back here." : models == [] ? "Ollama has no models yet. Get one in Ollama first."
+                 : "Free, and nothing leaves this Mac. It needs no training, but it's slower and misses more than Claude or ChatGPT.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+        .task { await look() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await look() } }
+    }
+
+    private func look() async {
+        models = await Ollama.models()
+        looked = true
+        if let models, !models.isEmpty, !models.contains(model) { model = models[0] }
     }
 }

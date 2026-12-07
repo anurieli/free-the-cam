@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.16", text: "Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in Settings."),
             .init(name: "Version 1.15", text: "Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click."),
             .init(name: "Version 1.14", text: "The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture."),
             .init(name: "Version 1.13", text: "Let Claude on your Mac read your transcripts and suggest cuts. Set it up in Settings, under Agents."),
@@ -153,7 +154,7 @@ enum HelpCatalog {
             .init(name: "Change several blurs", text: "Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them."),
             .init(name: "Clean up", text: "Under Suggested. Reads your transcript and suggests what to cut, like things you said twice and slips. Each one says why, and nothing is cut until you say so. Reading a long take on this Mac takes a minute or more."),
             .init(name: "Tell it what to cut", text: "Under Suggested. Write it in your own words before you click Clean up, like \u{201C}cut everything about my dog\u{201D} or \u{201C}keep only the part about sleep\u{201D}. Leave it empty for a normal clean up."),
-            .init(name: "Pick who cleans up", text: "In Settings, for Clean up and Find fillers. Claude is better, and gets the transcript's text but not your video or sound. If Claude Code is on your Mac, it uses your Claude plan and needs no key. Or add an Anthropic API key. This Mac is free, and nothing leaves it."),
+            .init(name: "Pick who cleans up", text: "In Settings, for Clean up and Find fillers. Claude and ChatGPT are best. They get the transcript's text but not your video or sound. They use the plan you already pay for, through Claude Code or Codex on your Mac, and need no key. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more."),
             .init(name: "Find repeats", text: "Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries and keeping the last whole one. The gear sets how close together and how alike they have to be."),
             .init(name: "Check a suggestion", text: "Suggestions are dashed here and on the timeline, and nothing is cut yet. Play it, then click Cut it or Keep it. Cut all suggested does the whole list at once, and one Undo takes it back."),
             .init(name: "Find fillers", text: "Under Fillers. Finds ums, stammers, restarts and words like \"you know\", but only where they mean nothing. It also listens for ums the transcript left out. Play each one, then cut it or keep it."),

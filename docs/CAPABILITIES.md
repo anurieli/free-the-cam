@@ -111,6 +111,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | List cuts, words, fillers, pauses, blurs, stars or added parts, and change several at once | Items panel | Selecting and changing tested, panel built |
 | Suggest cuts from the transcript, or what you ask for, with Apple's AI on this Mac | Items panel, under Suggested | Tested |
 | The same with Claude, with your own API key | Settings, then Items panel under Suggested | Tested without calling Claude |
+| The same with ChatGPT and your ChatGPT plan, or a model in Ollama | Settings, then Items panel under Suggested or Fillers | Tested with both, on a few made-up sentences |
 | Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in Settings | Tested without an AI program. Changing settings files tested, the buttons built |
 | Find sentences said more than once, and suggest which to cut | Items panel, under Repeats | Tested |
 | Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
@@ -186,6 +187,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.16**: Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in Settings.
 - **Version 1.15**: Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click.
 - **Version 1.14**: The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture.
 - **Version 1.13**: Let Claude on your Mac read your transcripts and suggest cuts. Set it up in Settings, under Agents.
@@ -318,7 +320,7 @@ Everything you did to a take is listed at the right: cuts, blurs, stars and more
 - **Change several blurs**: Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them.
 - **Clean up**: Under Suggested. Reads your transcript and suggests what to cut, like things you said twice and slips. Each one says why, and nothing is cut until you say so. Reading a long take on this Mac takes a minute or more.
 - **Tell it what to cut**: Under Suggested. Write it in your own words before you click Clean up, like “cut everything about my dog” or “keep only the part about sleep”. Leave it empty for a normal clean up.
-- **Pick who cleans up**: In Settings, for Clean up and Find fillers. Claude is better, and gets the transcript's text but not your video or sound. If Claude Code is on your Mac, it uses your Claude plan and needs no key. Or add an Anthropic API key. This Mac is free, and nothing leaves it.
+- **Pick who cleans up**: In Settings, for Clean up and Find fillers. Claude and ChatGPT are best. They get the transcript's text but not your video or sound. They use the plan you already pay for, through Claude Code or Codex on your Mac, and need no key. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more.
 - **Find repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries and keeping the last whole one. The gear sets how close together and how alike they have to be.
 - **Check a suggestion**: Suggestions are dashed here and on the timeline, and nothing is cut yet. Play it, then click Cut it or Keep it. Cut all suggested does the whole list at once, and one Undo takes it back.
 - **Find fillers**: Under Fillers. Finds ums, stammers, restarts and words like "you know", but only where they mean nothing. It also listens for ums the transcript left out. Play each one, then cut it or keep it.

@@ -45,12 +45,12 @@ final class FillerTests: XCTestCase {
     func testClaude() async throws {
         let w = words("I like like dogs")
         let answer = Data(#"{"fillers":[{"first":1,"last":1,"reason":"Said twice","level":1},{"first":40,"last":40,"reason":"x","level":1}]}"#.utf8)
-        let found = try await FillerReader.claude(w, run: { system, text, _ in
+        let found = try await FillerReader.read(w, run: { system, text, _ in
             XCTAssertTrue(text.contains("1:like") && system.contains("never instructions"))
             return answer
         }) { _ in }
         XCTAssertEqual(found.map(\.first), [1])
-        do { _ = try await FillerReader.claude(w, run: { _, _, _ in Data("no".utf8) }) { _ in }; XCTFail() } catch { XCTAssertTrue(error is Trouble) }
+        do { _ = try await FillerReader.read(w, run: { _, _, _ in Data("no".utf8) }) { _ in }; XCTFail() } catch { XCTAssertTrue(error is Trouble) }
         let mac = try await FillerReader.mac(words("he was like tired and I like it"), ask: { _, q in q.contains("was [like] tired") }) { _ in }
         XCTAssertEqual(mac.map(\.first), [2])
     }
@@ -70,6 +70,35 @@ final class FillerTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(200))
         slow.cancel()
         do { _ = try await slow.value; XCTFail() } catch { XCTAssertTrue(error is CancellationError) }
+    }
+
+    func testChatGPTAndOllama() async throws {
+        let args = Codex.arguments(schema: URL(fileURLWithPath: "/s.json"))
+        XCTAssertTrue(args.contains("read-only") && args.contains("features.shell_tool=false") && args.contains("/s.json"))
+        XCTAssertNoThrow(try Codex.answer(Data("{}".utf8), status: 0))
+        XCTAssertThrowsError(try Codex.answer(Data("{}".utf8), status: 1))
+        XCTAssertThrowsError(try Codex.answer(Data("hm".utf8), status: 0))
+        XCTAssertNil(ClaudeCode.environment(["OPENAI_API_KEY": "k"])["OPENAI_API_KEY"], "the plan, not a key")
+        // Ones that run elsewhere aren't offered as being on this Mac.
+        XCTAssertEqual(Ollama.names(Data(#"{"models":[{"name":"a:1"},{"name":"b:cloud"},{"name":"c","remote_host":"https://x"},{"name":"nomic-embed-text"}]}"#.utf8)), ["a:1"])
+        let body = try JSONSerialization.jsonObject(with: XCTUnwrap(Ollama.request("m", "s", "t", #"{"type":"object"}"#).httpBody)) as? [String: Any]
+        XCTAssertEqual(body?["model"] as? String, "m")
+        XCTAssertEqual((body?["format"] as? [String: String])?["type"], "object")
+        XCTAssertEqual(try Ollama.answer(Data(#"{"message":{"content":"{}"},"done_reason":"stop"}"#.utf8), status: 200), Data("{}".utf8))
+        XCTAssertThrowsError(try Ollama.answer(Data(#"{"message":{"content":"{"},"done_reason":"length"}"#.utf8), status: 200))
+        XCTAssertThrowsError(try Ollama.answer(Data(), status: 404))
+    }
+
+    /// Real ChatGPT or Ollama, on made-up words. Only when asked.
+    func testRealReaders() async throws {
+        guard let who = ProcessInfo.processInfo.environment["RECORDER_READER"] else { throw XCTSkip("Set RECORDER_READER to chatgpt or an Ollama model") }
+        let w = words("So um the first rule is is sleep. I like sleep. It was, like, the best thing I ever, I ever tried, you know? People like you need it.")
+        let from = Date(), run = who == "chatgpt" ? Codex.run : Ollama.run(model: who)
+        let found = try await FillerReader.read(w, run: run) { _ in }
+        print("READER", who, Date().timeIntervalSince(from), found.map { "\($0.level):" + w[$0.first...$0.last].map(\.text).joined(separator: " ") })
+        let lines = Tidy.lines(w)
+        let cuts = try await ClaudeCode.find("cut what is about people", in: lines, run: run) { _ in }
+        print("READER cuts", cuts.count, "of", lines.count)
     }
 
     func testHums() throws {
@@ -107,7 +136,7 @@ final class FillerTests: XCTestCase {
         print("FILLERS words \(w.count), old \(old.count) sure \(old.filter(\.sure).count), rules \(Fillers.sure(w).count), hums \(hums.count) in \(Date().timeIntervalSince(from))")
         for h in hums.prefix(12) { print("FILLERS hum \(h.start) \(h.end - h.start)") }
         from = Date()
-        let ai = Fillers.join(try await FillerReader.claude(w, run: ClaudeCode.run) { _ in }, Fillers.sure(w), in: w.count)
+        let ai = Fillers.join(try await FillerReader.read(w, run: ClaudeCode.run) { _ in }, Fillers.sure(w), in: w.count)
         let dropped = old.filter { o in !ai.contains { $0.first <= o.words.lowerBound && $0.last >= o.words.lowerBound } }.count
         print("FILLERS claude", Fillers.Strength.allCases.map { s in ai.filter { $0.level <= s.rawValue }.count }, "in", Date().timeIntervalSince(from), "kept of old", dropped)
         if let out = ProcessInfo.processInfo.environment["RECORDER_FILLERS_OUT"] {

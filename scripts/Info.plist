@@ -7,8 +7,8 @@
 <key>CFBundleExecutable</key><string>Recorder</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.15</string>
-<key>CFBundleVersion</key><string>27</string>
+<key>CFBundleShortVersionString</key><string>1.16</string>
+<key>CFBundleVersion</key><string>28</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
@@ -16,4 +16,9 @@
 <key>NSCameraUsageDescription</key><string>Free the Cam shows and records your camera.</string>
 <key>NSMicrophoneUsageDescription</key><string>Free the Cam records your mic.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Free the Cam listens on this Mac so the teleprompter can follow you.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict></plist>
