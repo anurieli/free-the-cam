@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.15", text: "Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click."),
             .init(name: "Version 1.14", text: "The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture."),
             .init(name: "Version 1.13", text: "Let Claude on your Mac read your transcripts and suggest cuts. Set it up in Settings, under Agents."),
             .init(name: "Version 1.12", text: "Clean up reads your transcript and suggests what to cut. Find repeats spots what you said twice. Both are in Items."),
@@ -152,9 +153,13 @@ enum HelpCatalog {
             .init(name: "Change several blurs", text: "Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them."),
             .init(name: "Clean up", text: "Under Suggested. Reads your transcript and suggests what to cut, like things you said twice and slips. Each one says why, and nothing is cut until you say so. Reading a long take on this Mac takes a minute or more."),
             .init(name: "Tell it what to cut", text: "Under Suggested. Write it in your own words before you click Clean up, like \u{201C}cut everything about my dog\u{201D} or \u{201C}keep only the part about sleep\u{201D}. Leave it empty for a normal clean up."),
-            .init(name: "Pick who cleans up", text: "In Settings. This Mac is free, and nothing leaves it. It's good at repeats, slips and one subject you name. Claude is better with rambles, tangents and longer requests. It needs your own Anthropic API key, and gets the transcript's text but not your video or sound."),
+            .init(name: "Pick who cleans up", text: "In Settings, for Clean up and Find fillers. Claude is better, and gets the transcript's text but not your video or sound. If Claude Code is on your Mac, it uses your Claude plan and needs no key. Or add an Anthropic API key. This Mac is free, and nothing leaves it."),
             .init(name: "Find repeats", text: "Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries and keeping the last whole one. The gear sets how close together and how alike they have to be."),
             .init(name: "Check a suggestion", text: "Suggestions are dashed here and on the timeline, and nothing is cut yet. Play it, then click Cut it or Keep it. Cut all suggested does the whole list at once, and one Undo takes it back."),
+            .init(name: "Find fillers", text: "Under Fillers. Finds ums, stammers, restarts and words like \"you know\", but only where they mean nothing. It also listens for ums the transcript left out. Play each one, then cut it or keep it."),
+            .init(name: "How tight", text: "Light finds only what anyone would cut. Normal adds filler words. Tight adds small ones, like a So that opens a sentence. Click Find fillers again after you change it."),
+            .init(name: "Keep breaths", text: "On, the pause after a filler stays, which sounds natural. Off, it's cut too."),
+            .init(name: "Edited by Claude", text: "What Claude cut by itself, with its reasons. It shows up once there is some. Turn one off to play it again, or click Undo all of these."),
             .init(name: "Cut long pauses", text: "Under Pauses. Finds every silence as long as you pick, and cuts it."),
         ]),
         .init(title: "Transcript", group: "Editing", note: "Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 26.", entries: [
@@ -162,7 +167,6 @@ enum HelpCatalog {
             .init(name: "Go to a word", text: "Click it. The word being said is green."),
             .init(name: "Cut words", keys: ["Delete", "X"], text: "Drag over the words first. Cut words are crossed out."),
             .init(name: "Put words back", text: "Click a crossed-out word, or select several and press Delete."),
-            .init(name: "Remove filler words", text: "Finds every um and uh, and words like \"you know\". You choose which to cut."),
             .init(name: "Transcript text size", text: "The two letter buttons beside Search make the words smaller or larger. Your size is kept."),
             .init(name: "Search", text: "Type in the box and press Return for the next match. Esc goes back."),
         ]),
@@ -181,12 +185,11 @@ enum HelpCatalog {
             .init(name: "Edit Script", keys: ["Cmd E"], text: "Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done."),
             .init(name: "Name a script", text: "Click its name, above the script. Files you keep in other folders can't be renamed here."),
         ]),
-        .init(title: "Agents", group: "Editing", note: "Let an AI program on your Mac, like Claude, help you edit. It can read your transcripts and suggest cuts. It never touches your recordings.", entries: [
-            .init(name: "Copy setup for Claude Code", text: "In Settings, under Agents. Copies a command. Paste it in Terminal and press Return. You do this once."),
-            .init(name: "Copy setup for the Claude app", text: "In Settings, under Agents. In Claude, open Settings, then Developer, then Edit Config. Add what you copied to that file, then quit and open Claude."),
-            .init(name: "Ask Claude", text: "Make a transcript of your take first. Then ask Claude something like \u{201C}read my newest take in Free the Cam and suggest what to cut\u{201D}. The transcript goes to Claude. Your video and sound don't."),
+        .init(title: "Agents", group: "Editing", note: "Let an AI program on your Mac, like Claude, help you edit. It can read your transcripts, cut, star and rename. It never touches your recordings.", entries: [
+            .init(name: "Connect Claude", text: "In Settings, click Connect beside Claude Code or the Claude app. It adds Free the Cam to Claude's settings and changes nothing else. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out."),
+            .init(name: "Ask Claude", text: "Make a transcript of your take first. Then ask Claude something like \u{201C}read my newest take in Free the Cam and cut the fillers\u{201D}. The transcript goes to Claude. Your video and sound don't."),
             .init(name: "Check what Claude suggests", text: "It shows up by itself in Items, under Suggested, with a reason. Nothing is cut until you click Cut it. If Free the Cam is closed, the suggestions wait until you open it."),
-            .init(name: "Let agents apply cuts directly", text: "In Settings. It's off, so agents can only suggest. Turn it on and Claude can cut by itself when you ask. Undo takes it back."),
+            .init(name: "Let agents edit directly", text: "In Settings. On, Claude can cut by itself when you ask. Everything it cuts is in Items, under Edited by Claude, and Undo takes it back. Off, it can only suggest."),
         ]),
         .init(title: "Takes and projects", group: "Saving", entries: [
             .init(name: "What a take is", text: "One recording, with its edits. The video file is never changed, so you can always go back."),

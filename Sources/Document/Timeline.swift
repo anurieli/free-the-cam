@@ -40,8 +40,11 @@ package struct Timeline: Codable, Equatable {
         package var group: UUID?
         /// The program outside the app that suggested it.
         package var by: String?
+        /// That program cut it itself. New in 1.15.
+        package var done: Bool?
 
-        package init(reason: String, keep: Range? = nil, group: UUID? = nil, by: String? = nil) {
+        package init(reason: String, keep: Range? = nil, group: UUID? = nil, by: String? = nil, done: Bool? = nil) {
+            self.done = done
             self.by = by
             self.reason = reason
             self.keep = keep

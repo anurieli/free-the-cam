@@ -1,42 +1,53 @@
-import AppKit
 import SwiftUI
 
 /// How another AI program on this Mac is let in. In Settings.
 struct AgentSettings: View {
-    @AppStorage("agentsCanCut") private var canCut = false
-    @State private var copied = ""
+    @AppStorage("agentsCanCut") private var canCut = true
+    @State private var connected: [AgentClient: String] = [:]
+    @State private var busy: AgentClient?
+    @State private var said = ""
 
     /// The program it starts. It comes inside the app.
     static var program: String { Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/free-the-cam-mcp").path }
 
-    static func command(_ program: String) -> String {
-        "claude mcp add --scope user free-the-cam -- '\(program.replacingOccurrences(of: "'", with: "'\\''"))'"
-    }
-
-    static func config(_ program: String) -> String {
-        let all = ["mcpServers": ["free-the-cam": ["command": program]]]
-        return (try? JSONSerialization.data(withJSONObject: all, options: [.prettyPrinted, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? ""
-    }
-
     var body: some View {
-        LabeledContent("Agents") {
-            VStack(alignment: .leading) {
-                Button("Copy setup for Claude Code") { copy(Self.command(Self.program), "Copied. Paste it in Terminal and press Return.") }
-                    .help(HelpCatalog.tip("Copy setup for Claude Code"))
-                Button("Copy setup for the Claude app") { copy(Self.config(Self.program), "Copied. In Claude, open Settings, Developer, Edit Config, and add it to that file. Then restart Claude.") }
-                    .help(HelpCatalog.tip("Copy setup for the Claude app"))
+        ForEach(AgentClient.allCases, id: \.self) { client in
+            LabeledContent(client.label) {
+                HStack(spacing: 8) {
+                    if busy == client { ProgressView().controlSize(.small) } else if !client.isInstalled {
+                        Text("Not on this Mac").foregroundStyle(.secondary)
+                    } else if connected[client] == Self.program {
+                        Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Button("Disconnect") { set(client, nil) }.help("Takes Free the Cam out of \(client.label)'s settings.").accessibilityLabel("Disconnect \(client.label)")
+                    } else {
+                        Button(connected[client] == nil ? "Connect" : "Connect again") { set(client, Self.program) }.help(HelpCatalog.tip("Connect Claude")).accessibilityLabel("Connect \(client.label)")
+                    }
+                }
+                .disabled(busy != nil)
             }
+            .padding(.top, client == AgentClient.allCases.first ? 12 : 0)
         }
-        .padding(.top, 12)
-        Text(copied.isEmpty ? "Lets Claude list your takes, read their transcripts and suggest cuts. It never touches your recordings." : copied)
+        .onAppear(perform: look)
+        Text(said.isEmpty ? "Lets Claude list your takes, read their transcripts and edit. It never touches your recordings." : said)
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        Toggle("Let agents apply cuts directly", isOn: $canCut)
-            .help(HelpCatalog.tip("Let agents apply cuts directly"))
+        Toggle("Let agents edit directly", isOn: $canCut)
+            .help(HelpCatalog.tip("Let agents edit directly"))
     }
 
-    private func copy(_ text: String, _ then: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        copied = then
+    private func look() { connected = AgentClient.allCases.reduce(into: [:]) { $0[$1] = $1.connected } }
+
+    private func set(_ client: AgentClient, _ program: String?) {
+        busy = client
+        Task {
+            do {
+                try await client.set(program)
+                said = program == nil ? "\(client.label) is disconnected."
+                    : "Added \u{201C}\(AgentClient.entry)\u{201D} to \(client.file.lastPathComponent). \(client == .app ? "Quit Claude and open it again. The file as it was is beside it." : "Start a new Claude Code session to use it.")"
+            } catch {
+                said = error.localizedDescription
+            }
+            busy = nil
+            look()
+        }
     }
 }

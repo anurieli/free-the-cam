@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.15 (2026-12-07)
+
+- Find fillers understands what you said, instead of using a list of words. It finds ums, stammers, restarts and empty words, gives a reason for each, and leaves "like" alone when you mean it. Light, Normal or Tight.
+- It also listens for ums the transcript left out, and cuts where it's quietest. Keep breaths leaves the pause after a filler.
+- Clean up and Find fillers can use your Claude plan through Claude Code, with no API key. If Claude Code is on your Mac, that's what they use until you pick something else in Settings. The panel says so before you click.
+- Connect, in Settings, sets up Claude Code or the Claude app with one click. Disconnect takes it out.
+- Once connected, Claude can cut, put back, star and rename by itself when you ask. Everything it cut is in Items, under Edited by Claude, with one button to undo it all. Turn off Let agents edit directly to have it only suggest.
+
 ## 1.14 (2026-12-07)
 
 - The camera and mic are off when you're not recording. Click the picture to turn them on, or press R and recording starts when they're ready.

@@ -11,7 +11,6 @@ struct TranscriptPanel: View {
     @State private var search = ""
     @State private var matches: [Range<Int>] = []
     @State private var match = 0
-    @State private var fillers = false
     @AppStorage("editPanel") private var panel = "cuts"
     @AppStorage("transcript.size") private var size = 15.0
     private static let sizes = 9.0...40.0
@@ -57,9 +56,11 @@ struct TranscriptPanel: View {
                 panel = "cuts"
             }
             .howTo("Clean up")
-            Button("Remove filler words...") { fillers = true }
-                .howTo("Remove filler words")
-                .popover(isPresented: $fillers, arrowEdge: .leading) { FillerList(edit: edit, words: words) { fillers = false } }
+            Button("Find fillers...") {
+                edit.show(.fillers)
+                panel = "cuts"
+            }
+            .howTo("Find fillers")
         }
         .focusable(false)
         TranscriptText(edit: edit, words: words, size: size)
@@ -76,55 +77,6 @@ struct TranscriptPanel: View {
         match = n % matches.count
         edit.wordPick = matches[match]
         edit.goToPick()
-    }
-}
-
-struct FillerList: View {
-    let edit: EditorModel
-    let words: [Word]
-    let close: () -> Void
-    @State private var on: Set<Int> = []
-    @State private var found: [Transcript.Filler] = []
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(found.isEmpty ? "No filler words found" : "Cut these?").font(.headline)
-            if !found.isEmpty {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(found) { filler in
-                            Toggle(isOn: Binding(get: { on.contains(filler.id) }, set: { if $0 { on.insert(filler.id) } else { on.remove(filler.id) } })) {
-                                line(filler)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(height: min(300, CGFloat(found.count) * 26))
-            }
-            HStack {
-                Spacer()
-                Button(found.isEmpty ? "Close" : "Cancel", action: close)
-                if !found.isEmpty {
-                    Button("Cut \(on.count)") {
-                        edit.cut(found.filter { on.contains($0.id) }.map(\.words), why: "Filler")
-                        close()
-                    }
-                    .disabled(on.isEmpty)
-                }
-            }
-        }
-        .padding(16).frame(width: 340)
-        .onAppear {
-            found = Transcript.fillers(in: words).filter { f in !f.words.allSatisfy { edit.timeline.isCut(words[$0]) } }
-            on = Set(found.filter(\.sure).map(\.id))
-        }
-    }
-
-    private func line(_ f: Transcript.Filler) -> Text {
-        func text(_ r: Range<Int>) -> String { words[r].map(\.text).joined(separator: " ") }
-        let before = max(0, f.words.lowerBound - 3)..<f.words.lowerBound, after = f.words.upperBound..<min(words.count, f.words.upperBound + 3)
-        return Text(text(before) + " ").foregroundStyle(.secondary) + Text(text(f.words)).bold() + Text(" " + text(after)).foregroundStyle(.secondary)
     }
 }
 

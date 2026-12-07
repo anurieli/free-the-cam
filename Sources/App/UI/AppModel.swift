@@ -349,7 +349,7 @@ final class AppModel: ObservableObject {
 
     private func takeNotes() {
         guard active == nil else { return }
-        let said = Self.takeNotes(in: AgentNote.folder, for: library.takes, open: edit, mayCut: UserDefaults.standard.bool(forKey: "agentsCanCut"))
+        let said = Self.takeNotes(in: AgentNote.folder, for: library.takes, open: edit, mayCut: UserDefaults.standard.object(forKey: "agentsCanCut") as? Bool ?? true)
         guard let last = said.last else { return }
         library.reload()
         say(last)
@@ -368,6 +368,12 @@ final class AppModel: ObservableObject {
             }
             let cut = note.apply && mayCut
             var n = 0
+            // A new name isn't one of the edits, so it's saved on its own.
+            if cut, let name = note.name, var edit = try? Edit.load(for: take.movie), edit.title != name {
+                edit.title = name
+                guard (try? edit.save(for: take.movie)) != nil else { continue }
+                said.append("\(note.from) renamed \(take.title) to \(name).")
+            }
             if let open, open.take.movie == take.movie {
                 guard open.isSettled else { continue }
                 n = open.take(note, cut: cut)
@@ -385,7 +391,8 @@ final class AppModel: ObservableObject {
                 } catch { continue }
             }
             try? FileManager.default.removeItem(at: url)
-            if n > 0 { said.append(cut ? "\(note.from) cut \(n) \(n == 1 ? "part" : "parts") of \(take.title). Undo brings them back." : "\(note.from) suggested \(n) \(n == 1 ? "cut" : "cuts") for \(take.title). See Items.") }
+            let parts = note.suggestions.count
+            if n > 0, parts == 0 { said.append("\(note.from) changed \(take.title). Undo takes it back.") } else if n > 0 { said.append(cut ? "\(note.from) cut \(n) \(n == 1 ? "part" : "parts") of \(take.title). Undo brings them back." : "\(note.from) suggested \(n) \(n == 1 ? "cut" : "cuts") for \(take.title). See Items.") }
         }
         return said
     }

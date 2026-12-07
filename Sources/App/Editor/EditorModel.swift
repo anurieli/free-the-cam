@@ -94,7 +94,7 @@ final class EditorModel: ObservableObject {
     private var observer: Any?
     private var ended: NSObjectProtocol?
     private var closed = false
-    let cleaner = Cleaner()
+    let cleaner = Cleaner(), fillerFinder = Cleaner()
 
     init(_ take: TakeItem) {
         self.take = take
@@ -122,6 +122,7 @@ final class EditorModel: ObservableObject {
 
     func close() {
         cleaner.stop()
+        fillerFinder.stop()
         closed = true
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -1091,6 +1092,17 @@ final class EditorModel: ObservableObject {
         return media?.raw(timeline, name: take.name, title: take.title, words: words)
     }
 
+    /// Hums that aren't in the words, in the time of the whole take.
+    func hums() async -> [Timeline.Range] {
+        let voices = voices
+        return await Task.detached(priority: .utility) {
+            voices.flatMap { v -> [Timeline.Range] in
+                guard let wav = v.wav, let words = Transcript.saved(for: wav), let found = try? Hums.find(in: wav, words: words) else { return [] }
+                return found.filter { $0.end <= v.length }.map { .init(start: $0.start + v.start, end: $0.end + v.start) }
+            }
+        }.value.filter { r in !timeline.cuts.contains { $0.on && $0.start < r.end && $0.end > r.start } }
+    }
+
     var currentWord: Int? { timeline.word(at: place, pieces, in: said) }
 
     func go(to word: Word) { go(to: timeline.output(of: word, pieces)) }
@@ -1115,7 +1127,7 @@ final class EditorModel: ObservableObject {
     }
 
     func cut(_ picked: [Range<Int>], why: String) {
-        change(why == "Filler" ? "Remove Filler Words" : "Cut Words") { t in for r in picked { t.cutWords(r, of: said, why: why, in: length) } }
+        change("Cut Words") { t in for r in picked { t.cutWords(r, of: said, why: why, in: length) } }
     }
 
     /// Cuts the selected words. If they are all cut already, puts them back.
@@ -1142,15 +1154,18 @@ final class EditorModel: ObservableObject {
 
     func suggest(_ all: [Timeline.Suggestion], why: String) -> Int {
         var n = 0
-        change(why == ItemKind.repeats.why ? "Find Repeats" : "Clean Up") { n = $0.suggest(all, why: why, in: length) }
+        change(why == ItemKind.repeats.why ? "Find Repeats" : why == ItemKind.fillers.why ? "Find Fillers" : "Clean Up") { n = $0.suggest(all, why: why, in: length) }
         return n
     }
 
     /// It can take in what another program suggests: it's open, and nothing is being dragged.
     var isSettled: Bool { length > 0 && dragStart == nil && canSave }
 
+    func undoAgents() { change("Undo Claude's Edits") { $0.cuts.removeAll { $0.hint?.done == true } } }
+
     func take(_ note: AgentNote, cut: Bool) -> Int {
         var n = 0
+        if cut, let title = note.name { renamed(title) }
         change(note.step(cut: cut)) { n = note.put(in: &$0, length: length, cut: cut) }
         return n
     }

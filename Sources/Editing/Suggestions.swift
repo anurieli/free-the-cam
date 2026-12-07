@@ -28,6 +28,14 @@ package extension Timeline {
         return new.count
     }
 
+    /// Plays this stretch again. Parts recorded over stay as they are.
+    mutating func keep(_ r: Range) {
+        cuts = cuts.flatMap { cut -> [Cut] in
+            guard cut.on, cut.gone != true, cut.settled != true, cut.fill == nil, cut.start < r.end, cut.end > r.start else { return [cut] }
+            return Self.subtract([r], from: [.init(start: cut.start, end: cut.end)]).filter { $0.length >= 0.16 }.map { Cut(start: $0.start, end: $0.end, why: cut.why, hint: cut.hint) }
+        }
+    }
+
     /// Of several tries, this one stays, and the one that would have is cut instead.
     mutating func keepInstead(_ id: UUID) {
         guard let i = cuts.firstIndex(where: { $0.id == id }), let hint = cuts[i].hint, let keep = hint.keep else { return }

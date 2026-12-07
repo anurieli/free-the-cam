@@ -6,12 +6,12 @@ import Transcription
 
 /// What the Items panel lists, one kind at a time.
 enum ItemKind: String, CaseIterable {
-    case suggested, cuts, words, fillers, pauses, repeats, blurs, stars, parts
+    case suggested, agents, cuts, words, fillers, pauses, repeats, blurs, stars, parts
 
     /// What its cuts are called.
-    var why: String { self == .repeats ? "Repeat" : label }
+    var why: String { self == .repeats ? "Repeat" : self == .fillers ? "Filler" : label }
 
-    var label: String { self == .parts ? "Added parts" : rawValue.capitalized }
+    var label: String { self == .parts ? "Added parts" : self == .agents ? "Edited by Claude" : rawValue.capitalized }
     var color: Color {
         switch self {
         case .blurs: return .purple
@@ -23,7 +23,7 @@ enum ItemKind: String, CaseIterable {
     }
 
     init(_ cut: Timeline.Cut) {
-        if cut.fill != nil { self = .parts } else {
+        if cut.fill != nil { self = .parts } else if cut.hint?.done == true { self = .agents } else {
             switch cut.why {
             case "Words": self = .words
             case "Filler": self = .fillers
@@ -60,7 +60,7 @@ extension EditorModel {
             return timeline.cuts.filter { $0.gone != true && ItemKind($0) == kind }.sorted { $0.start < $1.start }.map { cut in
                 let said = cut.fill == nil ? spoken(cut.start, cut.end) : ""
                 return Item(id: .cut(cut.id), start: cut.start, title: said.isEmpty ? cut.why : "\u{201C}\(said)\u{201D}",
-                            detail: "\(clockText(cut.start)), \(String(format: "%.1f s", cut.fill?.length ?? cut.end - cut.start))",
+                            detail: "\(clockText(cut.start)), \(String(format: "%.1f s", cut.fill?.length ?? cut.end - cut.start))" + (cut.hint?.done == true ? ". \(cut.hint?.reason ?? "")" : ""),
                             on: cut.settled == true ? nil : cut.on, suggestion: cut.isSuggestion ? cut : nil)
             }
         }
@@ -89,7 +89,6 @@ struct ItemsPanel: View {
     @AppStorage("pauseLength") private var pause = 1.0
     @AppStorage("repeatWithin") private var within = 60.0
     @AppStorage("repeatAlike") private var alike = 0.7
-    @State private var fillers = false
     @State private var rules = false
 
     var body: some View {
@@ -104,7 +103,7 @@ struct ItemsPanel: View {
             if panel == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
             } else {
-                Flow(spacing: 5, line: 5) { ForEach(ItemKind.allCases, id: \.self) { chip($0) } }
+                Flow(spacing: 5, line: 5) { ForEach(ItemKind.allCases.filter { $0 != .agents || edit.kind == .agents || edit.count(.agents) > 0 }, id: \.self) { chip($0) } }
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
@@ -157,11 +156,13 @@ struct ItemsPanel: View {
                 } else {
                     Button("Make transcript first") { panel = "transcript" }.howTo("Make transcript")
                 }
+            case .agents:
+                if edit.count(.agents) > 0 { Button("Undo all of these") { edit.undoAgents() }.howTo("Edited by Claude", "Puts back everything in this list. Undo cuts it again.") }
             case .cuts, .words: EmptyView()
             case .fillers:
-                if case let .ready(words) = edit.words {
-                    Button("Find filler words...") { fillers = true }.howTo("Remove filler words")
-                        .popover(isPresented: $fillers, arrowEdge: .leading) { FillerList(edit: edit, words: words) { fillers = false } }
+                if case .ready = edit.words {
+                    FillerTools(edit: edit, cleaner: edit.fillerFinder)
+                    all(.fillers)
                 } else {
                     Button("Make transcript first") { panel = "transcript" }.howTo("Make transcript")
                 }
@@ -266,7 +267,8 @@ struct ItemsPanel: View {
         case .suggested: return "Clean up reads what you said and suggests what to cut. You decide about each one."
         case .cuts: return "No cuts yet. Press I where a bad part starts and O where it ends."
         case .words: return "No words cut yet. Click Transcript above and delete words."
-        case .fillers: return "No filler words cut yet."
+        case .agents: return "What Claude cut by itself is listed here. Nothing yet."
+        case .fillers: return "Find fillers looks for ums and words that say nothing. You decide about each one."
         case .pauses: return "No pauses cut yet."
         case .repeats: return "Find repeats looks for sentences you said more than once, and suggests which to cut."
         case .blurs: return "No blurs yet. Press B and drag over what to hide."
@@ -315,7 +317,7 @@ struct ItemsPanel: View {
                 .accessibilityLabel("Select \(item.title), \(item.detail)")
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
-                Text(item.detail).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(item.detail).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).lineLimit(edit.kind == .agents ? 3 : 1).minimumScaleFactor(0.7)
             }
             .opacity(item.on == false ? 0.5 : 1)
             Spacer(minLength: 0)

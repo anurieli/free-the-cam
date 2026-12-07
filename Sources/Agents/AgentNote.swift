@@ -27,8 +27,18 @@ package struct AgentNote: Codable, Equatable {
     /// The same program's earlier suggestions go.
     package var replace = false
     package var cuts: [Cut]
+    /// These need `apply` too. Stretches to play again, moments to star, and another name for the take.
+    package var keep: [Cut]?
+    package var stars: [Double]?
+    package var title: String?
+    /// The cuts are fillers.
+    package var fillers: Bool?
 
-    package init(take: String, from: String, apply: Bool = false, replace: Bool = false, cuts: [Cut]) {
+    package init(take: String, from: String, apply: Bool = false, replace: Bool = false, cuts: [Cut] = [], keep: [Cut]? = nil, stars: [Double]? = nil, title: String? = nil, fillers: Bool? = nil) {
+        self.keep = keep
+        self.stars = stars
+        self.title = title
+        self.fillers = fillers
         self.take = take
         self.from = from
         self.apply = apply
@@ -44,11 +54,35 @@ package struct AgentNote: Codable, Equatable {
     }
 
     /// What undoing it is called.
-    package func step(cut: Bool) -> String { (cut ? "Cuts from " : "Suggestions from ") + String(from.prefix(40)) }
+    package func step(cut: Bool) -> String {
+        let n = suggestions.count, name = String(from.prefix(40)), what = fillers == true ? "Filler" : "Part"
+        if !cut { return "\(name): Suggest \(n) \(n == 1 ? "Cut" : "Cuts")" }
+        if n > 0 { return "\(name): Cut \(n) \(what)\(n == 1 ? "" : "s")" }
+        return "\(name): " + (keep?.isEmpty == false ? "Put Back" : "Star")
+    }
+
+    /// The new name, if it's one.
+    package var name: String? { title.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120)) }.flatMap { $0.isEmpty ? nil : $0 } }
 
     /// Returns how many there were.
     package func put(in t: inout Timeline, length: Double, cut: Bool) -> Int {
-        t.suggest(suggestions, why: "Suggested", in: length, by: String(from.prefix(40)), replace: replace, on: cut)
+        let all = cut ? suggestions.map { s -> Timeline.Suggestion in
+            var hint = s.hint
+            hint.done = true
+            return .init(range: s.range, hint: hint)
+        } : suggestions
+        var n = t.suggest(all, why: fillers == true ? "Filler" : "Suggested", in: length, by: String(from.prefix(40)), replace: replace, on: cut)
+        guard cut else { return n }
+        for k in keep ?? [] where k.start.isFinite && k.end.isFinite && k.end > k.start {
+            let was = t
+            t.keep(.init(start: k.start, end: k.end))
+            if t != was { n += 1 }
+        }
+        for s in stars ?? [] where s.isFinite && s >= 0 && s <= length && !t.stars.contains(where: { abs($0 - s) < 0.3 }) {
+            t.stars = (t.stars + [s]).sorted()
+            n += 1
+        }
+        return n
     }
 
     // MARK: The folder

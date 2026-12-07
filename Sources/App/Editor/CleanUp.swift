@@ -1,16 +1,34 @@
 import Assist
 import Document
 import Editing
+import Render
 import SwiftUI
 import Transcription
 
 /// Which model Clean up asks.
 enum CleanUpWith: String, CaseIterable {
-    case mac, claude
+    case plan, claude, mac
 
-    var label: String { self == .mac ? "This Mac (free)" : "Claude" }
+    var label: String {
+        switch self {
+        case .plan: return "Claude, with your Claude plan"
+        case .claude: return "Claude, with an API key"
+        case .mac: return "This Mac (free)"
+        }
+    }
 
-    static var picked: Self { Self(rawValue: UserDefaults.standard.string(forKey: "cleanUpWith") ?? "") ?? .mac }
+    var short: String { self == .mac ? "this Mac" : self == .plan ? "your Claude plan" : "your Claude key" }
+
+    /// What it uses until someone picks.
+    static let first: Self = ClaudeCode.program == nil ? .mac : .plan
+
+    var fine: String {
+        switch self {
+        case .mac: return "Read by Apple's AI on this Mac. Nothing leaves it."
+        case .plan: return "Read by Claude, through Claude Code and your Claude plan. The transcript's text is sent to Anthropic, not your video or sound."
+        case .claude: return "Read by Claude, with your API key. The transcript's text is sent to Anthropic, not your video or sound."
+        }
+    }
 }
 
 /// Reads a take's transcript and suggests cuts. How far it is changes often, so it's apart from the editor.
@@ -27,6 +45,14 @@ final class Cleaner: ObservableObject {
         var problem: () -> String? = { OnThisMac.problem }
         var send = Claude.send
         var key: () -> String? = { ClaudeKey.read() }
+        var run = ClaudeCode.run
+
+        /// Claude, the way that was picked.
+        func claude(_ with: CleanUpWith) throws -> ClaudeCode.Run {
+            if with == .plan { return run }
+            guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, or pick This Mac there.") }
+            return Claude.run(key: key, send: send)
+        }
     }
 
     func stop() {
@@ -48,6 +74,7 @@ final class Cleaner: ObservableObject {
             var found: [Timeline.Suggestion] = [], aside = ""
             do {
                 switch with {
+                case .plan: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, run: source.run, progress: progress), of: lines)
                 case .claude:
                     guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, or pick This Mac there.") }
                     found = Tidy.suggestions(try await Claude.find(request, in: lines, key: key, send: source.send, progress: progress), of: lines)
@@ -66,7 +93,51 @@ final class Cleaner: ObservableObject {
                 try Task.checkCancellation()
                 guard let self, let edit else { return }
                 let n = edit.suggest(found, why: ItemKind.suggested.why)
-                self.finish((n == 0 ? "Nothing to cut was found." : "\(n) \(n == 1 ? "part" : "parts") to check. Nothing is cut yet.") + aside)
+                self.finish((n == 0 ? "Nothing to cut was found." : "\(n) \(n == 1 ? "part" : "parts") to check. Nothing is cut yet.") + " Read by \(with.short)." + aside)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.finish((error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// What was found the last time, so another strength needs no reading.
+    private var last: (key: String, found: [Fillers.Found], sounds: [Timeline.Range], aside: String)?
+
+    /// Suggests cutting fillers.
+    func fillers(_ strength: Fillers.Strength, breaths: Bool, with: CleanUpWith, for edit: EditorModel, _ source: Source = .init()) {
+        guard done == nil else { return }
+        let words = edit.said.filter { $0.cut == nil && !edit.timeline.isCut($0) }
+        guard !words.isEmpty else { return note = "There are no words left to read." }
+        let key = with.rawValue + words.map { "\($0.start)\($0.text)" }.joined()
+        func put(_ found: [Fillers.Found], _ sounds: [Timeline.Range], _ aside: String) {
+            let all = Fillers.suggestions(found, sounds: sounds, in: words, strength, breaths: breaths, peaks: edit.peaks, rate: EditMedia.peakRate)
+            let n = edit.suggest(all, why: ItemKind.fillers.why)
+            finish((n == 0 ? "No fillers were found." : "\(n) to check. Nothing is cut yet.") + aside)
+        }
+        if let last, last.key == key { return put(last.found, last.sounds, last.aside) }
+        note = ""
+        done = 0
+        let progress: @Sendable (Double) async -> Void = { [weak self] p in await self?.reached(p) }
+        task = Task { [weak self, weak edit] in
+            do {
+                let sounds = await edit?.hums() ?? []
+                var found: [Fillers.Found], aside = " Read by \(with.short)."
+                if with == .mac {
+                    if let problem = source.problem() {
+                        found = Fillers.maybe(words).map { .init(first: $0.lowerBound, last: $0.upperBound - 1, reason: "May mean something, so listen first", level: 3) }
+                        aside = " Only a list of words was used. " + problem
+                    } else {
+                        found = try await FillerReader.mac(words, ask: source.ask, progress: progress)
+                    }
+                } else {
+                    found = try await FillerReader.claude(words, run: source.claude(with), progress: progress)
+                }
+                found = Fillers.join(found, Fillers.sure(words), in: words.count)
+                try Task.checkCancellation()
+                guard let self, edit != nil else { return }
+                self.last = (key, found, sounds, aside)
+                put(found, sounds, aside)
             } catch {
                 guard !Task.isCancelled else { return }
                 self?.finish((error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)")
@@ -87,7 +158,7 @@ final class Cleaner: ObservableObject {
 struct CleanUpTools: View {
     @ObservedObject var edit: EditorModel
     @ObservedObject var cleaner: Cleaner
-    @AppStorage("cleanUpWith") private var with = CleanUpWith.mac
+    @AppStorage("cleanUpWith") private var with = CleanUpWith.first
     @State private var request = ""
 
     var body: some View {
@@ -102,9 +173,23 @@ struct CleanUpTools: View {
                 } else {
                     Button("Clean up", action: go).howTo("Clean up")
                 }
-                SettingsLink { Text("Uses \(with == .mac ? "this Mac" : "Claude")") }
+                SettingsLink { Text("Uses \(with.short)") }
                     .howTo("Pick who cleans up", "Opens Settings, where you pick this Mac or Claude.")
             }
+            ReaderState(cleaner: cleaner, with: with)
+        }
+    }
+
+    private func go() { cleaner.start(request, with: with, for: edit) }
+}
+
+/// How far it is, what came of it, and who reads.
+struct ReaderState: View {
+    @ObservedObject var cleaner: Cleaner
+    let with: CleanUpWith
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
             if let done = cleaner.done {
                 // Claude takes one long think.
                 if with == .mac { ProgressView(value: done) { Text("Reading what you said...").font(.system(size: 12)) } } else {
@@ -112,27 +197,60 @@ struct CleanUpTools: View {
                 }
             }
             if !cleaner.note.isEmpty { Text(cleaner.note).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true) }
-            Text(with == .mac ? "Read by Apple's AI on this Mac. Nothing leaves it." : "Read by Claude. The transcript's text is sent to Anthropic, not your video or sound.")
+            Text(with.fine)
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
+}
 
-    private func go() { cleaner.start(request, with: with, for: edit) }
+/// Under Fillers.
+struct FillerTools: View {
+    @ObservedObject var edit: EditorModel
+    @ObservedObject var cleaner: Cleaner
+    @AppStorage("cleanUpWith") private var with = CleanUpWith.first
+    @AppStorage("fillerStrength") private var strength = Fillers.Strength.normal.rawValue
+    @AppStorage("keepBreaths") private var breaths = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("", selection: $strength) {
+                Text("Light").tag(Fillers.Strength.light.rawValue)
+                Text("Normal").tag(Fillers.Strength.normal.rawValue)
+                Text("Tight").tag(Fillers.Strength.tight.rawValue)
+            }
+            .pickerStyle(.segmented).labelsHidden().accessibilityLabel("How many fillers to find").howTo("How tight")
+            Toggle("Keep breaths", isOn: $breaths).howTo("Keep breaths")
+            Flow {
+                if cleaner.done != nil {
+                    Button("Stop") { cleaner.stop() }.howTo("Find fillers", "Stops reading. Nothing is suggested.")
+                } else {
+                    Button("Find fillers") { cleaner.fillers(.init(rawValue: strength) ?? .normal, breaths: breaths, with: with, for: edit) }.howTo("Find fillers")
+                }
+                SettingsLink { Text("Uses \(with.short)") }
+                    .howTo("Pick who cleans up", "Opens Settings, where you pick this Mac or Claude.")
+            }
+            ReaderState(cleaner: cleaner, with: with)
+        }
+    }
 }
 
 /// In Settings.
 struct CleanUpSettings: View {
-    @AppStorage("cleanUpWith") private var with = CleanUpWith.mac
+    @AppStorage("cleanUpWith") private var with = CleanUpWith.first
     @State private var key = ""
     @State private var there = false
     @State private var problem = ""
 
     var body: some View {
-        Picker("Clean up uses", selection: $with) { ForEach(CleanUpWith.allCases, id: \.self) { Text($0.label).tag($0) } }
+        Picker("Clean up and fillers use", selection: $with) { ForEach(CleanUpWith.allCases, id: \.self) { Text($0.label).tag($0) } }
             .help("Who reads your transcript and suggests cuts.")
             .padding(.top, 12)
         if with == .mac {
             Text(OnThisMac.problem ?? "Apple's AI. It finds repeats, slips and one subject you name. Nothing leaves this Mac.").font(.callout).foregroundStyle(.secondary)
+        } else if with == .plan {
+            Text(ClaudeCode.program == nil ? "This needs Claude Code on this Mac. Install it from claude.com/claude-code and sign in."
+                 : "Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. The transcript's text is sent to Anthropic, not your video or sound.")
+                .font(.callout).foregroundStyle(.secondary)
         } else {
             LabeledContent("Anthropic API key") {
                 HStack {

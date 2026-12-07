@@ -486,6 +486,16 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(edit.undo(), "Cut")
         XCTAssertEqual(edit.undo(), "Clean Up")
         XCTAssertEqual(edit.suggestions(.suggested).count, 2)
+        // Fillers, with another strength from what was read already.
+        answers.run = { _, text, _ in text.contains("0:The") ? Data(#"{"fillers":[{"first":0,"last":0,"reason":"a","level":1},{"first":2,"last":2,"reason":"b","level":3}]}"#.utf8) : Data() }
+        for (strength, count) in [(Fillers.Strength.light, 1), (.tight, 2)] {
+            edit.fillerFinder.fillers(strength, breaths: true, with: .plan, for: edit, answers)
+            for _ in 0..<200 where edit.fillerFinder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(edit.suggestions(.fillers).filter { id in ["a", "b"].contains(edit.timeline.cuts.first { $0.id == id }?.hint?.reason) }.count, count, edit.fillerFinder.note)
+        }
+        XCTAssertEqual(edit.undo(), "Find Fillers")
+        XCTAssertEqual(edit.undo(), "Find Fillers")
+        XCTAssertEqual(edit.suggestions(.suggested).count, 2)
         // Claude, without a key and without the internet: it says so, and what was there stays.
         try await run("", .claude)
         XCTAssertTrue(cleaner.note.contains("Settings"), cleaner.note)

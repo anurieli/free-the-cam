@@ -66,7 +66,7 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual((odd["error"] as? [String: Any])?["code"] as? Int, -32601)
         let tools = try await ask(s, "tools/list")
         let names = ((tools["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
-        XCTAssertEqual(names, ["list_projects", "list_takes", "get_transcript", "suggest_cuts", "apply_cuts"])
+        XCTAssertEqual(names, ["list_projects", "list_takes", "get_transcript", "suggest_cuts", "apply_cuts", "restore", "add_stars", "rename_take"])
     }
 
     func testReading() async throws {
@@ -141,7 +141,7 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(edit.timeline?.cuts.filter(\.on).map(\.start), [0])
         let t = try await call(s, "get_transcript", ["take": id])
         XCTAssertTrue(t.text.contains(#""cut":"all""#) && t.text.contains(#""line":2"#))
-        XCTAssertEqual(edit.undo(), "Cuts from Claude")
+        XCTAssertEqual(edit.undo(), "Claude: Cut 1 Part")
         XCTAssertEqual(edit.timeline?.cuts.filter(\.on).count, 0)
         XCTAssertEqual(try Data(contentsOf: wav), before)
 
@@ -149,6 +149,39 @@ final class AgentTests: XCTestCase {
         try Data("{}".utf8).write(to: notes.appendingPathComponent("1.json"))
         XCTAssertEqual(pick(), [])
         XCTAssertEqual(AgentNote.waiting(in: notes).count, 0)
+    }
+
+    @MainActor
+    func testEditing() async throws {
+        let off = try await call(server(), "rename_take", ["take": id, "title": "x"])
+        XCTAssertTrue(off.wrong)
+        let s = server(mayCut: true)
+        _ = try await ask(s, "initialize", ["clientInfo": ["name": "claude-code"]])
+        func go(_ tool: String, _ more: [String: Any]) async throws {
+            let r = try await call(s, tool, ["take": id].merging(more) { $1 })
+            XCTAssertFalse(r.wrong, r.text)
+            _ = AppModel.takeNotes(in: notes, for: [item], open: nil, mayCut: true)
+        }
+        try await go("apply_cuts", ["fillers": true, "cuts": [["first_word": 1, "last_word": 2, "reason": "Filler"]]])
+        var edit = try Edit.load(for: movie)
+        let cut = try XCTUnwrap(edit.timeline?.cuts.first)
+        XCTAssertTrue(cut.on && cut.why == "Filler" && ItemKind(cut) == .agents)
+        XCTAssertGreaterThan(cut.start, 0.8)
+        XCTAssertLessThan(cut.end, 3)
+        try await go("restore", ["parts": [["first_word": 0, "last_word": 4]]])
+        try await go("add_stars", ["seconds": [4.5, 4.6, 400]])
+        try await go("rename_take", ["title": " Spain "])
+        edit = try Edit.load(for: movie)
+        XCTAssertEqual(edit.timeline?.cuts.count, 0)
+        XCTAssertEqual(edit.timeline?.stars, [4.5])
+        XCTAssertEqual(edit.title, "Spain")
+        XCTAssertEqual(edit.undo(), "Claude: Star")
+        XCTAssertEqual(edit.undo(), "Claude: Put Back")
+        XCTAssertEqual(edit.undo(), "Claude: Cut 1 Filler")
+        for bad in [["first_word": 99], ["first_word": 3, "last_word": 1]] {
+            let r = try await call(s, "restore", ["take": id, "parts": [bad]])
+            XCTAssertTrue(r.wrong)
+        }
     }
 
     /// While the take is open in the editor.
@@ -165,14 +198,34 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(AppModel.takeNotes(in: notes, for: [take], open: e, mayCut: false).count, 1)
         XCTAssertEqual(e.suggestions(.suggested).count, 1)
         XCTAssertEqual(try Edit.load(for: movie).timeline?.cuts.count, 1)
-        XCTAssertEqual(e.undo(), "Suggestions from Claude")
+        XCTAssertEqual(e.undo(), "Claude: Suggest 1 Cut")
         XCTAssertEqual(e.timeline.cuts.count, 0)
     }
 
     private func XCTUnwrapAsync<T>(_ x: T?) async throws -> T { try XCTUnwrap(x) }
 
-    func testSetup() {
-        XCTAssertEqual(AgentSettings.command("/A b/it's"), #"claude mcp add --scope user free-the-cam -- '/A b/it'\''s'"#)
-        XCTAssertTrue(AgentSettings.config("/A b/mcp").contains(#""command" : "/A b/mcp""#))
+    func testSetup() throws {
+        // Its own entry comes and goes, and the rest stays.
+        try fm.createDirectory(at: notes, withIntermediateDirectories: true)
+        let file = notes.appendingPathComponent("settings.json"), was = Data(#"{"other":{"a":[1,true]},"mcpServers":{"x":{"command":"y"}}}"#.utf8)
+        try was.write(to: file)
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        try AgentClient.rewrite(file, program: "/A b/mcp")
+        XCTAssertEqual(AgentClient.connected(try Data(contentsOf: file)), "/A b/mcp")
+        XCTAssertEqual(try fm.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int, 0o600)
+        let copies = try fm.contentsOfDirectory(at: notes, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.contains("before-free-the-cam") }
+        XCTAssertEqual(try copies.map { try Data(contentsOf: $0) }, [was])
+        try AgentClient.rewrite(file, program: nil)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary, try JSONSerialization.jsonObject(with: was) as? NSDictionary)
+        // There is none yet.
+        let new = notes.appendingPathComponent("new.json")
+        try AgentClient.rewrite(new, program: "/m")
+        XCTAssertEqual(AgentClient.connected(try Data(contentsOf: new)), "/m")
+        // One that can't be read isn't touched.
+        for bad in ["{", "[]", #"{"mcpServers":[]}"#] {
+            try Data(bad.utf8).write(to: file)
+            XCTAssertThrowsError(try AgentClient.rewrite(file, program: "/m"))
+            XCTAssertEqual(try Data(contentsOf: file), Data(bad.utf8))
+        }
     }
 }

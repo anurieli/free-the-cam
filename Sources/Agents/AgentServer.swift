@@ -1,6 +1,7 @@
 import Document
 import Editing
 import Foundation
+import Render
 import Transcription
 
 /// Speaks MCP, one JSON message per line, so an AI program on this Mac can read transcripts and suggest cuts.
@@ -57,8 +58,8 @@ package final class AgentServer {
     // MARK: Tools
 
     static let instructions = """
-    Free the Cam is a recording app on this Mac. Its takes are videos of someone talking. Read a take's transcript with get_transcript, then put forward what to cut with suggest_cuts. \
-    Suggestions show up in the app, where the person plays each one and decides. Times are seconds in the recording. Recordings are never changed.
+    Free the Cam is a recording app on this Mac. Its takes are videos of someone talking. Read a take's transcript with get_transcript, then cut with apply_cuts, or put it forward with suggest_cuts if the person wants to decide, or if cutting is turned off. \
+    What you cut is listed in the app with your reasons, and the person can undo it. For fillers, ask for words and point at them with first_word and last_word. Judge each by what's around it. Times are seconds in the recording. Recordings are never changed.
     """
 
     private static var tools: [[String: Any]] {
@@ -71,18 +72,23 @@ package final class AgentServer {
         let take = about(string, "The take's id, from list_takes.")
         let cut: [String: Any] = ["type": "object", "properties": [
             "first_line": about(int, "First transcript line to cut. Use lines rather than times when you can."), "last_line": about(int, "Last transcript line to cut. The same as first_line if left out."),
+            "first_word": about(int, "Instead of lines: the first word's number, as listed in words."), "last_word": about(int, "The last word's number. The same as first_word if left out."),
             "start": about(number, "Instead of lines: where the cut starts, in seconds."), "end": about(number, "Instead of lines: where the cut ends, in seconds."),
             "reason": about(string, "Why, in at most ten plain words. The person reads this."),
         ] as [String: Any], "required": ["reason"]]
-        let cuts: [String: Any] = ["take": take, "cuts": ["type": "array", "items": cut] as [String: Any]]
+        let part: [String: Any] = ["type": "object", "properties": ["first_line": int, "last_line": int, "first_word": int, "last_word": int, "start": number, "end": number]]
+        let cuts: [String: Any] = ["take": take, "cuts": ["type": "array", "items": cut] as [String: Any], "fillers": about(bool, "All of these are filler words or hums.")]
         return [
             tool("list_projects", "Lists the projects that takes are in."),
             tool("list_takes", "Lists takes, newest first.", ["project": about(string, "Only takes in this project.")]),
-            tool("get_transcript", "What was said in a take, as numbered lines with times in seconds. Also which lines are cut already, what is suggested, what was said more than once, and filler words.",
-                 ["take": take, "words": about(bool, "Also give each word with its time."), "from": about(number, "Only from this second."), "to": about(number, "Only up to this second.")], ["take"]),
+            tool("get_transcript", "What was said in a take, as numbered lines with times in seconds. Also which lines are cut already, what is suggested, what was said more than once, filler words, and hums that aren't in the words.",
+                 ["take": take, "words": about(bool, "Also give each word with its number and time."), "from": about(number, "Only from this second."), "to": about(number, "Only up to this second.")], ["take"]),
             tool("suggest_cuts", "Suggests parts of a take to cut. They show up in the app for the person to accept or turn down. Nothing is cut.",
                  cuts.merging(["replace": about(bool, "Take back what you suggested for this take before.")]) { $1 }, ["take", "cuts"], reads: false),
-            tool("apply_cuts", "Cuts parts of a take without asking. Only works if the person turned that on in Free the Cam's Settings. They can undo it. Use suggest_cuts unless they asked you to cut.", cuts, ["take", "cuts"], reads: false),
+            tool("apply_cuts", "Cuts parts of a take. The person can undo it. Doesn't work if they turned it off in Free the Cam's Settings: then use suggest_cuts.", cuts, ["take", "cuts"], reads: false),
+            tool("restore", "Plays parts of a take again that were cut. The recording is never changed, so anything cut can come back.", ["take": take, "parts": ["type": "array", "items": part] as [String: Any]], ["take", "parts"], reads: false),
+            tool("add_stars", "Marks good moments in a take.", ["take": take, "seconds": ["type": "array", "items": number] as [String: Any]], ["take", "seconds"], reads: false),
+            tool("rename_take", "Gives a take another name. Its files keep theirs.", ["take": take, "title": string], ["take", "title"], reads: false),
         ]
     }
 
@@ -96,9 +102,21 @@ package final class AgentServer {
             }], pretty: true)
         case "get_transcript": return try await transcript(given)
         case "suggest_cuts": return try await leave(given, apply: false)
-        case "apply_cuts":
-            guard mayCut() else { throw Wrong(text: "Cutting without asking is off. The person can turn on Let agents apply cuts directly in Free the Cam's Settings. Use suggest_cuts instead.") }
-            return try await leave(given, apply: true)
+        case "apply_cuts", "restore", "add_stars", "rename_take":
+            guard mayCut() else { throw Wrong(text: "Editing without asking is off. The person can turn on Let agents edit directly in Free the Cam's Settings. Use suggest_cuts instead.") }
+            if name == "apply_cuts" { return try await leave(given, apply: true) }
+            let (all, take) = try find(given)
+            var note = AgentNote(take: take.id, from: client, apply: true)
+            switch name {
+            case "restore": note.keep = try await ranges(given["parts"], all, take)
+            case "add_stars":
+                note.stars = (given["seconds"] as? [Any] ?? []).compactMap(Self.double).filter { $0.isFinite && $0 >= 0 }
+                guard note.stars?.isEmpty == false else { throw Wrong(text: "Give one or more times, in seconds.") }
+            default:
+                note.title = given["title"] as? String
+                guard note.name != nil else { throw Wrong(text: "Give a title.") }
+            }
+            return try await send(note) ? (name == "rename_take" ? "Renamed." : "Done. The person can undo it in Free the Cam.") : Self.later
         default: throw Wrong(text: "There is no tool called \(name).")
         }
     }
@@ -138,7 +156,10 @@ package final class AgentServer {
                 ["start": r(words[f.words.lowerBound].start), "end": r(words[f.words.upperBound - 1].end), "text": words[f.words].map(\.text).joined(separator: " "), "sure": f.sure]
             },
         ]
-        if given["words"] as? Bool == true { out["words"] = words.filter { inside($0.start, $0.end) }.map { [r($0.start), r($0.end), $0.text] as [Any] } }
+        if take.edit.more?.isEmpty != false, let wav = EditMedia.wav(of: take.movie), let found = try? Hums.find(in: wav, words: words) {
+            out["hums"] = found.filter { f in inside(f.start, f.end) && !t.cuts.contains { $0.on && $0.start < f.end && $0.end > f.start } }.map { ["start": r($0.start), "end": r($0.end)] }
+        }
+        if given["words"] as? Bool == true { out["words"] = words.enumerated().filter { inside($1.start, $1.end) }.map { [$0, r($1.start), r($1.end), $1.text] as [Any] } }
         return text(out)
     }
 
@@ -146,8 +167,24 @@ package final class AgentServer {
     private static func int(_ x: Any?) -> Int? { double(x).flatMap { $0.isFinite && abs($0) < 1e9 && $0 == $0.rounded() ? Int($0) : nil } }
 
     private func leave(_ given: [String: Any], apply: Bool) async throws -> String {
-        let (all, take) = try find(given)
-        guard let wanted = given["cuts"] as? [[String: Any]], !wanted.isEmpty, wanted.count <= 1000 else { throw Wrong(text: "Give 1 to 1000 cuts.") }
+        let (all, take) = try find(given), cuts = try await ranges(given["cuts"], all, take)
+        let n = cuts.count == 1 ? "1 part" : "\(cuts.count) parts"
+        guard try await send(.init(take: take.id, from: client, apply: apply, replace: given["replace"] as? Bool ?? false, cuts: cuts, fillers: given["fillers"] as? Bool)) else { return Self.later }
+        return apply ? "Sent \(n) to Free the Cam to cut. The person can undo it there." : "Suggested \(n). The person can check them in Free the Cam, in Items. Nothing is cut yet."
+    }
+
+    private static let later = "Left it for Free the Cam. It takes it in once the app is open and this take isn't busy."
+
+    /// Whether the app has picked it up.
+    private func send(_ note: AgentNote) async throws -> Bool {
+        let url = try note.leave(in: folder), until = Date().addingTimeInterval(patience)
+        while Date() < until, FileManager.default.fileExists(atPath: url.path) { try await Task.sleep(for: .milliseconds(100)) }
+        return !FileManager.default.fileExists(atPath: url.path)
+    }
+
+    private func ranges(_ given: Any?, _ all: AgentLibrary, _ take: AgentLibrary.Take) async throws -> [AgentNote.Cut] {
+        guard let wanted = given as? [[String: Any]], !wanted.isEmpty, wanted.count <= 1000 else { throw Wrong(text: "Give 1 to 1000 cuts.") }
+        var words: [Word]?
         var lines: [Tidy.Line]?
         var cuts: [AgentNote.Cut] = []
         for (n, c) in wanted.enumerated() {
@@ -157,17 +194,18 @@ package final class AgentServer {
                 let last = Self.int(c["last_line"]) ?? first
                 guard let l = lines, first >= 0, first <= last, last < l.count else { throw Wrong(text: "Cut \(n + 1): there are no lines \(first) to \(last). Nothing was suggested.") }
                 cuts.append(.init(start: l[first].start, end: l[last].end, reason: reason))
+            } else if let first = Self.int(c["first_word"]) {
+                if words == nil { words = try await heard(all, take) }
+                let last = Self.int(c["last_word"]) ?? first
+                guard let w = words, first >= 0, first <= last, last < w.count else { throw Wrong(text: "Cut \(n + 1): there are no words \(first) to \(last). Nothing was suggested.") }
+                let r = Fillers.edges(w[first].start, w[last].end, after: first > 0 ? w[first - 1].end : nil, until: last + 1 < w.count ? w[last + 1].start : nil, breaths: true, peaks: [], rate: 100)
+                cuts.append(.init(start: r.start, end: r.end, reason: reason))
             } else if let start = Self.double(c["start"]), let end = Self.double(c["end"]), start >= 0, end > start, end.isFinite {
                 cuts.append(.init(start: start, end: end, reason: reason))
             } else {
                 throw Wrong(text: "Cut \(n + 1) needs first_line, or a start and a later end. Nothing was suggested.")
             }
         }
-        let url = try AgentNote(take: take.id, from: client, apply: apply, replace: given["replace"] as? Bool ?? false, cuts: cuts).leave(in: folder)
-        let until = Date().addingTimeInterval(patience)
-        while Date() < until, FileManager.default.fileExists(atPath: url.path) { try await Task.sleep(for: .milliseconds(100)) }
-        let n = cuts.count == 1 ? "1 part" : "\(cuts.count) parts"
-        if FileManager.default.fileExists(atPath: url.path) { return "Left \(n) for Free the Cam. It takes them in once the app is open and this take isn't busy." }
-        return apply ? "Sent \(n) to Free the Cam to cut. The person can undo it there." : "Suggested \(n). The person can check them in Free the Cam, in Items under Suggested. Nothing is cut yet."
+        return cuts
     }
 }

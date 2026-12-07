@@ -111,7 +111,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | List cuts, words, fillers, pauses, blurs, stars or added parts, and change several at once | Items panel | Selecting and changing tested, panel built |
 | Suggest cuts from the transcript, or what you ask for, with Apple's AI on this Mac | Items panel, under Suggested | Tested |
 | The same with Claude, with your own API key | Settings, then Items panel under Suggested | Tested without calling Claude |
-| Let an AI program on this Mac read transcripts and suggest cuts | Settings, under Agents | Tested without an AI program |
+| Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in Settings | Tested without an AI program. Changing settings files tested, the buttons built |
 | Find sentences said more than once, and suggest which to cut | Items panel, under Repeats | Tested |
 | Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
@@ -119,7 +119,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Make a transcript on the Mac | Transcript tab, needs macOS 26 | Tested with one real take |
 | Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
 | Make its text smaller or larger | Buttons beside Search | Tested |
-| Remove filler words, after showing which | Transcript tab | Finding them tested, list built |
+| Find fillers by what is around them, and ums in the sound | Items, under Fillers | Tested, and counted on one real 17-minute take with Claude. Cutting them by ear not checked yet |
 | Undo and redo everything, 10 steps or as many as you set, after quitting too | `Cmd+Z`, `Shift+Cmd+Z` | Tested with a copy of a real take |
 | Delete a part outright | `Delete` | Tested |
 | Move unused parts to the Trash | Clean up unused parts | Finding them tested, button built |
@@ -186,6 +186,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.15**: Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click.
 - **Version 1.14**: The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture.
 - **Version 1.13**: Let Claude on your Mac read your transcripts and suggest cuts. Set it up in Settings, under Agents.
 - **Version 1.12**: Clean up reads your transcript and suggests what to cut. Find repeats spots what you said twice. Both are in Items.
@@ -317,9 +318,13 @@ Everything you did to a take is listed at the right: cuts, blurs, stars and more
 - **Change several blurs**: Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them.
 - **Clean up**: Under Suggested. Reads your transcript and suggests what to cut, like things you said twice and slips. Each one says why, and nothing is cut until you say so. Reading a long take on this Mac takes a minute or more.
 - **Tell it what to cut**: Under Suggested. Write it in your own words before you click Clean up, like “cut everything about my dog” or “keep only the part about sleep”. Leave it empty for a normal clean up.
-- **Pick who cleans up**: In Settings. This Mac is free, and nothing leaves it. It's good at repeats, slips and one subject you name. Claude is better with rambles, tangents and longer requests. It needs your own Anthropic API key, and gets the transcript's text but not your video or sound.
+- **Pick who cleans up**: In Settings, for Clean up and Find fillers. Claude is better, and gets the transcript's text but not your video or sound. If Claude Code is on your Mac, it uses your Claude plan and needs no key. Or add an Anthropic API key. This Mac is free, and nothing leaves it.
 - **Find repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries and keeping the last whole one. The gear sets how close together and how alike they have to be.
 - **Check a suggestion**: Suggestions are dashed here and on the timeline, and nothing is cut yet. Play it, then click Cut it or Keep it. Cut all suggested does the whole list at once, and one Undo takes it back.
+- **Find fillers**: Under Fillers. Finds ums, stammers, restarts and words like "you know", but only where they mean nothing. It also listens for ums the transcript left out. Play each one, then cut it or keep it.
+- **How tight**: Light finds only what anyone would cut. Normal adds filler words. Tight adds small ones, like a So that opens a sentence. Click Find fillers again after you change it.
+- **Keep breaths**: On, the pause after a filler stays, which sounds natural. Off, it's cut too.
+- **Edited by Claude**: What Claude cut by itself, with its reasons. It shows up once there is some. Turn one off to play it again, or click Undo all of these.
 - **Cut long pauses**: Under Pauses. Finds every silence as long as you pick, and cuts it.
 
 #### Transcript
@@ -330,7 +335,6 @@ Cut your video by deleting words. Open a take and click Transcript at the top ri
 - **Go to a word**: Click it. The word being said is green.
 - **Cut words** (`Delete`, `X`): Drag over the words first. Cut words are crossed out.
 - **Put words back**: Click a crossed-out word, or select several and press Delete.
-- **Remove filler words**: Finds every um and uh, and words like "you know". You choose which to cut.
 - **Transcript text size**: The two letter buttons beside Search make the words smaller or larger. Your size is kept.
 - **Search**: Type in the box and press Return for the next match. Esc goes back.
 
@@ -357,13 +361,12 @@ Write it here and fix it as you go, even while recording.
 
 #### Agents
 
-Let an AI program on your Mac, like Claude, help you edit. It can read your transcripts and suggest cuts. It never touches your recordings.
+Let an AI program on your Mac, like Claude, help you edit. It can read your transcripts, cut, star and rename. It never touches your recordings.
 
-- **Copy setup for Claude Code**: In Settings, under Agents. Copies a command. Paste it in Terminal and press Return. You do this once.
-- **Copy setup for the Claude app**: In Settings, under Agents. In Claude, open Settings, then Developer, then Edit Config. Add what you copied to that file, then quit and open Claude.
-- **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in Free the Cam and suggest what to cut”. The transcript goes to Claude. Your video and sound don't.
+- **Connect Claude**: In Settings, click Connect beside Claude Code or the Claude app. It adds Free the Cam to Claude's settings and changes nothing else. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out.
+- **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in Free the Cam and cut the fillers”. The transcript goes to Claude. Your video and sound don't.
 - **Check what Claude suggests**: It shows up by itself in Items, under Suggested, with a reason. Nothing is cut until you click Cut it. If Free the Cam is closed, the suggestions wait until you open it.
-- **Let agents apply cuts directly**: In Settings. It's off, so agents can only suggest. Turn it on and Claude can cut by itself when you ask. Undo takes it back.
+- **Let agents edit directly**: In Settings. On, Claude can cut by itself when you ask. Everything it cuts is in Items, under Edited by Claude, and Undo takes it back. Off, it can only suggest.
 
 ### Saving
 
