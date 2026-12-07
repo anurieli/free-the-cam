@@ -134,6 +134,90 @@ final class SceneTests: XCTestCase {
         XCTAssertEqual(g.shown(in: 4).map(\.range), [.init(start: 1, end: 4)])
     }
 
+    /// Switching to a screen of another size, while recording.
+    func testEachSizeHasItsOwnFile() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let movie = dir.appendingPathComponent("REC_1.mov")
+        let capture = ScreenCapture(), start = CMClockGetTime(CMClockGetHostTimeClock())
+        func now() -> CMTime { CMClockGetTime(CMClockGetHostTimeClock()) - start }
+        var told: [(Int, Double)] = []
+        capture.onSource = { n, t, _ in told.append((n, t)) }
+        let small = try buffer(800, 800, .blue), big = try buffer(2000, 1200, .green)
+        await MainActor.run { capture.begin({ SceneFile.screenURL(for: movie, $0) }, time: now) }
+        for image in [small, big, big, small] {
+            capture.onQueue { capture.got(image) }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        let end = now().seconds
+        let problem: String? = await withCheckedContinuation { c in DispatchQueue.main.async { capture.finish(at: end) { c.resume(returning: $0) } } }
+        XCTAssertNil(problem)
+        XCTAssertEqual(told.map(\.0), [1, 2])
+        let files = SceneFile.screenURLs(for: movie)
+        XCTAssertEqual(files.map(\.lastPathComponent), ["REC_1.screen.mov", "REC_1.2.screen.mov", "REC_1.3.screen.mov"])
+        var sizes: [CGSize] = [], ends: [Double] = []
+        for f in files {
+            let loaded = try await AVURLAsset(url: f).loadTracks(withMediaType: .video).first
+            let track = try XCTUnwrap(loaded)
+            sizes.append(try await track.load(.naturalSize))
+            let range = try await track.load(.timeRange)
+            XCTAssertEqual(range.start.seconds, 0, accuracy: 0.05)
+            ends.append(range.end.seconds)
+        }
+        XCTAssertEqual(sizes, [CGSize(width: 800, height: 800), CGSize(width: 2000, height: 1200), CGSize(width: 800, height: 800)])
+        for (got, want) in zip(ends, told.map(\.1) + [end]) { XCTAssertEqual(got, want, accuracy: 0.05) }
+    }
+
+    func testUsingAnotherFile() {
+        let crop = CGRect(x: 0, y: 0, width: 0.5, height: 1)
+        var f = SceneFile(changes: [.init(at: 0, scene: SceneLayout(mode: .overlay)), .init(at: 5.1, scene: SceneLayout(mode: .background))])
+        f.use(1, crop: crop, from: 5)
+        XCTAssertEqual(f.scene(at: 4.9), SceneLayout(mode: .overlay))
+        XCTAssertEqual(f.scene(at: 5), SceneLayout(mode: .overlay, crop: crop, source: 1))
+        XCTAssertEqual(f.scene(at: 6), SceneLayout(mode: .background, crop: crop, source: 1))
+        XCTAssertEqual(f.sources(in: .init(start: 2, end: 9)).map(\.source), [0, 1])
+        XCTAssertEqual(f.sources(in: .init(start: 2, end: 9)).map(\.range), [.init(start: 2, end: 5), .init(start: 5, end: 9)])
+        XCTAssertEqual(f.sources(in: .init(start: 6, end: 9)).map(\.source), [1])
+    }
+
+    /// A wide blue screen, then a tall one: the finished video shows each in its own shape.
+    func testTwoScreensExport() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let movie = dir.appendingPathComponent("Two.ftc/media/REC_1.mov")
+        try Package.create(dir.appendingPathComponent("Two.ftc"))
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await write(movie, buffer(1280, 720, .red), times: (0..<120).map { Double($0) / 30 }, end: 4)
+        try await write(SceneFile.screenURL(for: movie), buffer(1600, 800, .blue), times: [0, 1, 1.9], end: 2)
+        try await write(SceneFile.screenURL(for: movie, 1), buffer(500, 1000, .blue), times: [0, 1.9, 2, 3, 3.9], end: 4)
+        let box = SceneLayout.Box(x: 0.5, y: 0.5, width: 0.5)
+        try SceneFile(changes: [.init(at: 0, scene: SceneLayout(mode: .overlay, box: box)), .init(at: 2, scene: SceneLayout(mode: .overlay, box: box, source: 1))]).save(for: movie)
+        let names = await TakeLibrary.scan(dir).0.map(\.name)
+        XCTAssertEqual(names, ["REC_1"])
+        let media = try await EditMedia.open(movie: movie, wav: nil)
+        XCTAssertEqual(media.screens.compactMap { $0?.size.width }, [1600, 500])
+        let t = Timeline(), built = try media.build(t, pieces: media.pieces(t), picture: true, voice: false)
+        let gen = AVAssetImageGenerator(asset: built.asset)
+        gen.videoComposition = built.video
+        gen.requestedTimeToleranceBefore = .zero
+        gen.requestedTimeToleranceAfter = .zero
+        func blue(_ at: Double, _ x: Double, _ y: Double) async throws -> Bool {
+            let image = try await gen.image(at: CMTime(seconds: at, preferredTimescale: 600)).image
+            let rep = NSBitmapImageRep(cgImage: image), c = try XCTUnwrap(rep.colorAt(x: Int(Double(image.width) * x), y: Int(Double(image.height) * y)))
+            return c.blueComponent > 0.45 && c.redComponent < 0.35
+        }
+        for (at, wide, tall) in [(1.0, true, false), (1.9, true, false), (2.1, false, true), (3.0, false, true)] {
+            let side = try await blue(at, 0.3, 0.5), top = try await blue(at, 0.5, 0.1), middle = try await blue(at, 0.5, 0.5)
+            XCTAssertEqual(side, wide, "side at \(at)")
+            XCTAssertEqual(top, tall, "top at \(at)")
+            XCTAssertTrue(middle, "middle at \(at)")
+        }
+        let raw = media.raw(t, name: "REC_1", title: "Two", words: nil)
+
+        XCTAssertEqual(raw.parts.map(\.screen), ["REC_1.screen.mov", "REC_1.2.screen.mov"])
+        XCTAssertEqual(raw.screens.count, 2)
+    }
+
     func testChanges() {
         var file = SceneFile()
         file.add(SceneLayout(), at: 0)

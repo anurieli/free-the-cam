@@ -64,6 +64,7 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
 | The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
 | Let the screen cover the whole picture behind you | Fill | Tested |
+| Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
 | Change when and how the screen shows, after recording | Screen row in the editor | Changes and export tested, dragging built |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |

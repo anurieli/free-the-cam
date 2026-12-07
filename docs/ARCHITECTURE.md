@@ -81,7 +81,9 @@ Names other parts may use are marked `package`. Everything else stays inside.
 ### 7. The screen is its own file, and the layout is data
 The camera and the screen are recorded separately, whole. How they share the picture is a list of changes, each with a time. So when the screen shows, and how, can be changed after recording: the changed list goes in the edit, and the one made while recording stays as it was.
 
-A screen can come and go during a take. There is still one screen file, and the layouts say when it is seen. When a window is resized while recording, the file's size can't change, so each layout also says which part of its picture is the window.
+A screen can come and go during a take. A video file has one size, so when the screen's size changes, because another one was picked or a window was resized, `ScreenCapture` starts another file. Every one starts at the beginning of the take, so times mean the same in all of them, and each layout says which file it is about. While a window is being resized, the layout also says which part of the picture is the window.
+
+*Instead of:* one file as big as the biggest screen. Editors who get the raw files would see a small window in a sea of black.
 
 *Instead of:* drawing the finished picture while recording. It is simpler, but a layout picked by mistake would be permanent.
 

@@ -58,3 +58,5 @@
 - Version 1.1.1.
 - Continue recording from the middle of a take asks: add to the end, or record over from there.
 - Version 1.1.2.
+- Switch to another screen or resize a window while recording, and each one is recorded at its own full size.
+- Version 1.1.3.

@@ -52,8 +52,11 @@ package struct SceneLayout: Codable, Equatable {
     package var crop: CGRect?
     /// Behind the camera, the screen covers the whole picture and its edges are cut off.
     package var fill: Bool?
+    /// Which of the take's screen files, from 0. nil: the first.
+    package var source: Int?
 
-    package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil) {
+    package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil) {
+        self.source = source
         self.mode = mode
         self.box = box
         self.crop = crop
@@ -138,7 +141,47 @@ package struct SceneFile: Codable, Equatable {
     package var changes: [Change] = []
 
     package static func url(for movie: URL) -> URL { movie.deletingPathExtension().appendingPathExtension("scene.json") }
-    package static func screenURL(for movie: URL) -> URL { movie.deletingPathExtension().appendingPathExtension("screen.mov") }
+    /// A take has one for each size of screen it recorded.
+    package static func screenURL(for movie: URL, _ source: Int = 0) -> URL {
+        movie.deletingPathExtension().appendingPathExtension(source == 0 ? "screen.mov" : "\(source + 1).screen.mov")
+    }
+
+    /// The ones there are, in order.
+    package static func screenURLs(for movie: URL) -> [URL] {
+        var out: [URL] = []
+        while true {
+            let next = screenURL(for: movie, out.count)
+            guard FileManager.default.fileExists(atPath: next.path) else { return out }
+            out.append(next)
+        }
+    }
+
+    /// Which screen file plays when, during `r`.
+    package func sources(in r: Timeline.Range) -> [(source: Int, range: Timeline.Range)] {
+        var out = [(source: scene(at: r.start).source ?? 0, range: r)]
+        for c in changes where c.at > r.start && c.at < r.end {
+            let source = c.scene.source ?? 0
+            guard source != out[out.count - 1].source else { continue }
+            out[out.count - 1].range.end = c.at
+            out.append((source, .init(start: c.at, end: r.end)))
+        }
+        return out
+    }
+
+    /// From `t` on, the screen is another file. Its picture is there from the start of the take, so `t` can be a little early.
+    package mutating func use(_ source: Int, crop: CGRect?, from t: Double) {
+        var now = scene(at: t)
+        now.source = source
+        now.crop = crop
+        for i in changes.indices where changes[i].at >= t {
+            changes[i].scene.source = source
+            changes[i].scene.crop = crop
+        }
+        if changes.last(where: { $0.at <= t })?.scene != now {
+            changes.append(.init(at: t, scene: now))
+            changes.sort { $0.at < $1.at }
+        }
+    }
 
     package static func load(for movie: URL) -> SceneFile? {
         if Package.of(movie) != nil { return (try? TakeStore.read(movie))?.scene }

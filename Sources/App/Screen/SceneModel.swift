@@ -30,6 +30,12 @@ final class SceneModel: ObservableObject {
         }
     }
     private var boxes: [SceneLayout.Mode: SceneLayout.Box] = [:]
+    /// The screen file being written.
+    private var source: Int?
+    /// Every time the screen's file or shape changed in this take. Undo must not lose them.
+    private var switches: [(at: Double, source: Int?, crop: CGRect?)] = []
+    /// When the size last changed, which starts a new file a moment later.
+    private var resized: Double?
     private(set) var file = SceneFile()
 
     /// Before something changes. true: something is being dragged.
@@ -44,6 +50,13 @@ final class SceneModel: ObservableObject {
         mode = old.mode
         boxes = old.boxes
         file = old.file
+        let last = old.file.changes.last?.at ?? 0
+        for s in switches where s.at > last {
+            var now = file.scene(at: s.at)
+            now.source = s.source
+            now.crop = s.crop
+            file.add(now, at: s.at)
+        }
         onLayout?()
     }
 
@@ -58,10 +71,11 @@ final class SceneModel: ObservableObject {
 
     init() {
         screen.onChange = { [weak self] size, crop in MainActor.assumeIsolated { self?.screenChanged(size, crop) } }
+        screen.onSource = { [weak self] n, t, crop in MainActor.assumeIsolated { self?.sourceChanged(n, t, crop) } }
         screen.onProblem = { [weak self] why in MainActor.assumeIsolated { self?.onProblem?(why) } }
     }
 
-    var scene: SceneLayout { SceneLayout(mode: mode, box: box, crop: crop, fill: mode == .background && fill ? true : nil) }
+    var scene: SceneLayout { SceneLayout(mode: mode, box: box, crop: crop, fill: mode == .background && fill ? true : nil, source: source) }
     /// How big the screen is in its video.
     var recorded: CGSize? { screenSize.map { scene.visible($0).size } }
     /// Where the button to remove the screen goes, in the preview.
@@ -101,8 +115,10 @@ final class SceneModel: ObservableObject {
     }
 
     private func screenChanged(_ size: CGSize?, _ new: CGRect?) {
+        if size != screenSize { resized = time?() }
         crop = new
         screenSize = size
+        if let t = time?() { switches.append((t, source, new)) }
         if size == nil {
             mode = .camera
             keys = nil
@@ -120,12 +136,28 @@ final class SceneModel: ObservableObject {
         changed()
     }
 
+    private func sourceChanged(_ n: Int, _ t: Double, _ new: CGRect?) {
+        source = n
+        if screenSize != nil { crop = new }
+        // What was noted since the size changed was about this file already.
+        let from = resized.map { t - $0 < 0.5 ? min($0, t) : t } ?? t
+        resized = nil
+        for i in switches.indices where switches[i].at >= from { switches[i].source = n }
+        switches.append((from, n, new))
+        switches.sort { $0.at < $1.at }
+        file.use(n, crop: new, from: from)
+        onLayout?()
+    }
+
     private func changed() {
         if let t = time?() { file.add(scene, at: t) }
         onLayout?()
     }
 
     func begin() {
+        source = nil
+        switches = []
+        resized = nil
         file = SceneFile(frame: frame)
         file.add(scene, at: 0)
     }

@@ -18,7 +18,13 @@ package final class ScreenCapture: NSObject {
     private var writer: ScreenWriter?  // queue
     private var timer: DispatchSourceTimer?  // queue
     private var timing = false  // main: a take is in progress
-    private var fileSize: CGSize?  // main: the size a take in progress is being written at
+    private var fileSize: CGSize?  // main: the only size still allowed, in a take with too many files already
+    /// The take's screen carries on in another file: which, since when, and the part with something in it.
+    package var onSource: ((Int, Double, CGRect?) -> Void)?
+    private var finishing = DispatchGroup()  // queue
+    private var troubles: [String] = []  // queue
+    /// More than anyone needs. After that, one size for the rest of the take.
+    private static let most = 24
 
     // MARK: Picking
 
@@ -74,7 +80,7 @@ package final class ScreenCapture: NSObject {
     private func start(_ filter: SCContentFilter) {
         let scale = CGFloat(filter.pointPixelScale)
         var size = Self.even(CGSize(width: filter.contentRect.width * scale, height: filter.contentRect.height * scale))
-        if let fileSize { size = fileSize }  // one take, one size
+        if let fileSize { size = fileSize }
         guard size.width >= 2, size.height >= 2 else { return }
         let setup = Self.setup(size)
         let style = filter.style
@@ -148,7 +154,7 @@ package final class ScreenCapture: NSObject {
         fitLater()
     }
 
-    /// Once the window has stopped changing size, records it at its own size. Not during a take: one file has one size.
+    /// Once the window has stopped changing size, records it at its own size. During a take, that starts another file.
     private func fitLater() {
         refit?.cancel()
         guard let want = fileSize ?? native, stream != nil, want.width >= 2, want.height >= 2 else { return }
@@ -163,30 +169,41 @@ package final class ScreenCapture: NSObject {
             }
         }
         refit = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (fileSize == nil ? 0.4 : 0), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (fileSize != nil ? 0 : timing ? 1 : 0.4), execute: work)
     }
 
     // MARK: Recording
 
-    /// Writes the screen beside the take, from now or from when one is picked.
+    /// Writes the screen beside the take, from now or from when one is picked. Each size gets a file of its own.
     /// `time` is where the take is right now, nil while paused. It is called in the background.
-    package func begin(_ url: URL, time: @escaping () -> CMTime?) {
-        if stream != nil { fileSize = size; fitLater() }
+    package func begin(_ url: @escaping (Int) -> URL, time: @escaping () -> CMTime?) {
         timing = true
         queue.async { [self] in
-            writer = ScreenWriter(url: url)
+            writer = ScreenWriter(url: url(0))
+            finishing = DispatchGroup()
+            troubles = []
+            var source = 0
             let t = DispatchSource.makeTimerSource(queue: queue)
             t.schedule(deadline: .now(), repeating: 1.0 / 30)
             t.setEventHandler { [weak self] in
-                guard let self, let latest = self.latest, let writer = self.writer, let now = time() else { return }
+                guard let self, let latest = self.latest, var writer = self.writer, let now = time() else { return }
+                let dims = CGSize(width: CVPixelBufferGetWidth(latest), height: CVPixelBufferGetHeight(latest))
+                if let old = writer.size, old != dims, source + 1 < Self.most {
+                    self.close(writer, at: now.seconds)
+                    source += 1
+                    writer = ScreenWriter(url: url(source))
+                    self.writer = writer
+                    self.fresh = true
+                    let n = source, crop = self.look.flatMap { $0.frame == dims ? $0.crop : nil }
+                    DispatchQueue.main.async {
+                        self.onSource?(n, now.seconds, crop)
+                        if n + 1 >= Self.most, self.timing { self.fileSize = dims; self.fitLater() }
+                    }
+                }
                 // A still screen sends nothing. Once a second keeps the file healthy.
                 guard self.fresh || now.seconds - writer.last >= 1 else { return }
                 self.fresh = false
-                let first = writer.size == nil
                 writer.append(latest, at: now)
-                if first, let size = writer.size {
-                    DispatchQueue.main.async { if self.timing { self.fileSize = size; self.fitLater() } }
-                }
             }
             t.resume()
             timer = t
@@ -201,9 +218,32 @@ package final class ScreenCapture: NSObject {
         queue.async { [self] in
             timer?.cancel()
             timer = nil
-            guard let w = writer else { return DispatchQueue.main.async { done(nil) } }
+            if let w = writer { close(w, at: end) }
             writer = nil
-            w.finish(at: end) { problem in DispatchQueue.main.async { done(problem) } }
+            finishing.notify(queue: queue) { [self] in
+                let problem = troubles.first
+                DispatchQueue.main.async { done(problem) }
+            }
+        }
+    }
+
+    /// On `queue`.
+    func got(_ image: CVPixelBuffer) {
+        latest = image
+        fresh = true
+    }
+
+    func onQueue(_ body: @escaping () -> Void) { queue.async(execute: body) }
+
+    /// On `queue`.
+    private func close(_ w: ScreenWriter, at end: Double) {
+        finishing.enter()
+        let group = finishing
+        w.finish(at: end) { [queue] problem in
+            queue.async {
+                if let problem { self.troubles.append(problem) }
+                group.leave()
+            }
         }
     }
 }
@@ -230,8 +270,7 @@ extension ScreenCapture: SCStreamDelegate, SCStreamOutput {
     package func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
               let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let image = CMSampleBufferGetImageBuffer(sb) else { return }
-        latest = image
-        fresh = true
+        got(image)
         func rect(_ key: SCStreamFrameInfo) -> CGRect? { (info[key] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }
         func number(_ key: SCStreamFrameInfo) -> CGFloat? { (info[key] as? NSNumber).map { CGFloat(truncating: $0) } }
         let window = style == .window

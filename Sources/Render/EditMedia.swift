@@ -18,9 +18,15 @@ package struct EditMedia {
     package let size: CGSize
     package let fps: Float
     package let scenes: SceneFile?
-    package let screen: AVAssetTrack?
-    package let screenRange: CMTimeRange
-    package let screenSize: CGSize
+    package struct Screen {
+        package let url: URL
+        let track: AVAssetTrack
+        package let range: CMTimeRange
+        package let size: CGSize
+    }
+    /// nil: that file can't be opened.
+    package let screens: [Screen?]
+    package var hasScreen: Bool { screens.contains { $0 != nil } }
     // Tracks do not keep their assets alive.
     private let assets: [AVAsset]
     /// The takes recorded over parts of this one, by movie file name.
@@ -60,17 +66,22 @@ package struct EditMedia {
         let voiceRange = try await sound?.2.load(.timeRange) ?? .zero
         let length = max(videoRange.end.seconds, video == nil ? voiceRange.end.seconds : 0)
         guard length > 0 else { throw CocoaError(.fileReadCorruptFile) }
-        let screenAsset = AVURLAsset(url: SceneFile.screenURL(for: movie), options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-        let screen = FileManager.default.fileExists(atPath: screenAsset.url.path)
-            ? try? await screenAsset.loadTracks(withMediaType: .video).first : nil
+        var screens: [Screen?] = [], screenAssets: [AVAsset] = []
+        for url in SceneFile.screenURLs(for: movie) {
+            let a = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+            if let track = try? await a.loadTracks(withMediaType: .video).first, let range = try? await track.load(.timeRange), let size = try? await track.load(.naturalSize) {
+                screens.append(Screen(url: url, track: track, range: range, size: size))
+                screenAssets.append(a)
+            } else {
+                screens.append(nil)
+            }
+        }
         return EditMedia(
             movie: movie, voiceURL: sound?.0 ?? movie, ownLength: length, video: video, voice: sound?.2,
             videoRange: videoRange, voiceRange: voiceRange, transform: try await video?.load(.preferredTransform) ?? .identity,
             size: try await video?.load(.naturalSize) ?? .zero,
-            fps: try await video?.load(.nominalFrameRate) ?? 30, scenes: SceneFile.load(for: movie), screen: screen,
-            screenRange: try await screen?.load(.timeRange) ?? .zero,
-            screenSize: try await screen?.load(.naturalSize) ?? .zero,
-            assets: [asset, screenAsset] + (sound.map { [$0.1] } ?? []))
+            fps: try await video?.load(.nominalFrameRate) ?? 30, scenes: SceneFile.load(for: movie), screens: screens,
+            assets: [asset] + screenAssets + (sound.map { [$0.1] } ?? []))
     }
 
     /// Which file plays during `r`, in order. Times are in each file.
@@ -129,7 +140,7 @@ package struct EditMedia {
         videoOut?.preferredTransform = transform
         let shape = frame(t)
         let everything = [self] + Array(fills.values) + more.compactMap(\.media)
-        let hasScreen = everything.contains { $0.screen != nil }
+        let hasScreen = everything.contains(where: \.hasScreen)
         let screenOut = videoOut != nil && hasScreen ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         var scenes: [SceneFile.Change] = []
         // Placed by running total, so picture and voice cannot drift apart.
@@ -139,14 +150,21 @@ package struct EditMedia {
             for (from, r) in (piece.fill?.parts ?? [piece.span]).flatMap({ from.files(in: $0) }) {
                 let at = Self.time(total)
                 let range = CMTimeRange(start: Self.time(r.start), end: Self.time(r.end))
-                for (track, source, has) in from.map({ [(videoOut, $0.video, $0.videoRange), (voiceOut, $0.voice, $0.voiceRange),
-                                                          (screenOut, $0.screen, $0.screenRange)] }) ?? [] {
+                for (track, source, has) in from.map({ [(videoOut, $0.video, $0.videoRange), (voiceOut, $0.voice, $0.voiceRange)] }) ?? [] {
                     guard let track, let source else { continue }
                     let part = range.intersection(has)
                     guard part.isValid, !part.isEmpty else { continue }
                     try track.insertTimeRange(part, of: source, at: at + (part.start - range.start))
                 }
                 let plan = from?.layouts(t) ?? SceneFile()
+                if let screenOut, let from {
+                    for run in plan.sources(in: r) where from.screens.indices.contains(run.source) {
+                        guard let screen = from.screens[run.source] else { continue }
+                        let part = CMTimeRange(start: Self.time(run.range.start), end: Self.time(run.range.end)).intersection(screen.range)
+                        guard part.isValid, !part.isEmpty else { continue }
+                        try screenOut.insertTimeRange(part, of: screen.track, at: at + (part.start - range.start))
+                    }
+                }
                 scenes.append(.init(at: total, scene: plan.scene(at: r.start)))
                 for c in plan.changes where c.at > r.start && c.at < r.end { scenes.append(.init(at: total + c.at - r.start, scene: c.scene)) }
                 total += r.length

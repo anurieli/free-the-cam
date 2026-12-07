@@ -21,22 +21,25 @@ extension EditMedia {
         for piece in pieces {
             let from = piece.fill.flatMap { fills[$0.file] } ?? self
             for (m, r) in (piece.fill?.parts ?? [piece.span]).flatMap({ from.files(in: $0) }) {
-                let shift = r.start - at
-                parts.append(.init(
-                    video: m?.movie.lastPathComponent ?? "", audio: m.flatMap(audio), screen: m?.screen == nil ? nil : m.map { SceneFile.screenURL(for: $0.movie).lastPathComponent },
-                    start: r.start, end: r.end, at: at,
-                    heard: audible.compactMap { h in
-                        let a = max(h.start, at), b = min(h.end, at + r.length)
-                        return b > a ? .init(start: a + shift, end: b + shift) : nil
-                    }))
-                at += r.length
+                for (source, r) in m?.layouts(t).sources(in: r) ?? [(0, r)] {
+                    let shift = r.start - at
+                    let screen = m.flatMap { $0.screens.indices.contains(source) ? $0.screens[source] : nil }
+                    parts.append(.init(
+                        video: m?.movie.lastPathComponent ?? "", audio: m.flatMap(audio), screen: screen?.url.lastPathComponent,
+                        start: r.start, end: r.end, at: at,
+                        heard: audible.compactMap { h in
+                            let a = max(h.start, at), b = min(h.end, at + r.length)
+                            return b > a ? .init(start: a + shift, end: b + shift) : nil
+                        }))
+                    at += r.length
+                }
             }
         }
         return RawPackage(
             name: name, title: title, fps: Double(fps), size: frameSize(t),
             videos: all.map { source($0.movie, $0.ownLength, $0.size.applying($0.transform), sound: $0.hasVoice) },
             audios: all.compactMap { m in Self.wav(of: m.movie).map { source($0, m.ownLength) } },
-            screens: all.filter { $0.screen != nil }.map { source(SceneFile.screenURL(for: $0.movie), $0.screenRange.end.seconds, $0.screenSize) },
+            screens: all.flatMap { $0.screens.compactMap { $0 } }.map { source($0.url, $0.range.end.seconds, $0.size) },
             parts: parts, edit: t, transcript: words.map { RawPackage.transcript($0, t, pieces) }, missing: missing)
     }
 }

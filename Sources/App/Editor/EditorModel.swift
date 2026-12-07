@@ -142,7 +142,7 @@ final class EditorModel: ObservableObject {
     private var screens: [(media: EditMedia, offset: Double, length: Double)] {
         var at = 0.0, out: [(media: EditMedia, offset: Double, length: Double)] = []
         for part in media?.files(in: .init(start: 0, end: length)) ?? [] {
-            if let m = part.media, m.screen != nil { out.append((m, at, part.range.length)) }
+            if let m = part.media, m.hasScreen { out.append((m, at, part.range.length)) }
             at += part.range.length
         }
         return out
@@ -173,7 +173,7 @@ final class EditorModel: ObservableObject {
             relayout(&new, s.media.movie.lastPathComponent) { file in
                 // Its shape, as recorded there.
                 let was = file.scene(at: t - s.offset)
-                file.put(SceneLayout(mode: mode, box: SceneLayout.box(for: mode, file.frame), crop: was.crop), from: t - s.offset, to: end - s.offset)
+                file.put(SceneLayout(mode: mode, box: SceneLayout.box(for: mode, file.frame), crop: was.crop, source: was.source), from: t - s.offset, to: end - s.offset)
             }
         }
     }

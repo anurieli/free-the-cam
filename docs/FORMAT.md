@@ -11,6 +11,7 @@ Course.ftc/
     REC_20261206_171430.mov          camera
     REC_20261206_171430.WAV          mic, 48 kHz, 24-bit
     REC_20261206_171430.screen.mov   screen, if there was one
+    REC_20261206_171430.2.screen.mov a screen of another size, in the same take
   takes/
     REC_20261206_171430.json         the take's document
   exports/                finished videos, numbered, never replaced
@@ -53,7 +54,7 @@ Any of them can be missing.
 - `more`: recordings that carry on after this one, as `file` and `length`.
 - With no `timeline`, the cuts and stars are the marks in `recording`.
 
-**scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left. If `crop` is there (`[[x, y], [width, height]]`), only that part of the screen's video is shown, as fractions from its top left. With `fill` true, a screen behind the camera covers the frame and its edges are cut off.
+**scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left. If `crop` is there (`[[x, y], [width, height]]`), only that part of the screen's video is shown, as fractions from its top left. `source` says which screen file it is: 0, or missing, is `.screen.mov`, 1 is `.2.screen.mov`, and so on. With `fill` true, a screen behind the camera covers the frame and its edges are cut off.
 
 ## Journals
 

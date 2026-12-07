@@ -300,7 +300,7 @@ final class AppModel: ObservableObject {
             let files = try engine.start(codec: codec)
             library.live = files.baseName
             scene.begin()
-            scene.screen.begin(SceneFile.screenURL(for: files.movie)) { [engine] in engine.fileTime }
+            scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }) { [engine] in engine.fileTime }
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
             let session = TakeSession(
                 info: .init(
@@ -436,7 +436,7 @@ final class AppModel: ObservableObject {
             let words = afterTake.words(
                 movie: result.files.movie, wav: sound, take: json, project: TakeLibrary.project(of: saved),
                 folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
-                extras: [TakeStore.url(for: saved) ?? SceneFile.url(for: saved), SceneFile.screenURL(for: result.files.movie)].filter { fm.fileExists(atPath: $0.path) })
+                extras: ([TakeStore.url(for: saved) ?? SceneFile.url(for: saved)] + SceneFile.screenURLs(for: result.files.movie)).filter { fm.fileExists(atPath: $0.path) })
             if dropped {
                 handoffChanged(id, .local)
             } else if let words {
