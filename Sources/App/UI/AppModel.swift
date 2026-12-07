@@ -53,6 +53,17 @@ final class AppModel: ObservableObject {
     /// The camera is on, but has sent nothing for some seconds.
     @Published private(set) var noPicture = false
     private var lastFrame = Date()
+    @Published var showCamera = false
+    /// The camera's USB connection, in megabits a second.
+    var cameraSpeed: Int? { engine.linkSpeed }
+    var smallerFormat: FormatInfo? { engine.smaller }
+
+    func reconnectCamera() {
+        lastFrame = Date()
+        noPicture = false
+        show("Reconnecting the camera")
+        engine.reconnect()
+    }
 
     func copyCameraReport() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
@@ -269,8 +280,8 @@ final class AppModel: ObservableObject {
     func selectMic(_ id: String) { engine.selectAudio(id); refreshDevices() }
     func selectFormat(_ id: String?) { engine.selectFormat(id); refreshDevices() }
 
-    /// nil means Auto. Auto is the best format, which is always first.
-    var formatChoice: String? { format?.id == formats.first?.id ? nil : format?.id }
+    /// nil means Auto.
+    var formatChoice: String? { engine.isAuto ? nil : format?.id }
 
     // MARK: Transport
 
@@ -1343,6 +1354,10 @@ extension AppModel: CaptureEngineDelegate {
                 }
             }
         }
+    }
+
+    nonisolated func engine(didTrySmaller from: FormatInfo, to: FormatInfo) {
+        MainActor.assumeIsolated { show("No picture at \(from.label). Trying \(to.label).") }
     }
 
     nonisolated func engine(didFail error: Error) {

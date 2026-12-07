@@ -10,6 +10,19 @@ package struct FormatInfo: Identifiable, Hashable {
     package let id: String
     package let width: Int, height: Int
     package let fps: Double
+    /// The pixel format macOS gives it, such as 420v.
+    package var kind = "420v"
+    package var size: String { "\(width)x\(height)" }
+    package var rate: Int { Int(fps.rounded()) }
+
+    /// The format of this size nearest to the rest. `all` has the best first.
+    package static func closest(_ all: [FormatInfo], size: String, rate: Int?, kind: String?) -> FormatInfo? {
+        let fits = all.filter { $0.size == size }
+        guard let rate = fits.contains(where: { $0.rate == rate }) ? rate : fits.first?.rate else { return nil }
+        let same = fits.filter { $0.rate == rate }
+        return same.first { $0.kind == kind } ?? same.first
+    }
+
     package var label: String { "\(width)x\(height) @ \(Int(fps.rounded())) fps" }
 }
 
@@ -53,6 +66,8 @@ package protocol CaptureEngineDelegate: AnyObject {
     func engine(didChangeState state: EngineState)
     /// Cameras or mics were plugged or unplugged, or the selected device/format changed.
     func engineDevicesChanged()
+    /// Auto found no picture at a size, and is trying a smaller one.
+    func engine(didTrySmaller from: FormatInfo, to: FormatInfo)
     func engine(didFinishTake result: TakeResult)
     func engine(didFail error: Error)
 }
@@ -89,6 +104,14 @@ package protocol CaptureControlling: AnyObject {
     func selectVideo(_ id: String)
     /// nil = automatic best format.
     func selectFormat(_ id: String?)
+    /// Starts the camera's picture again.
+    func reconnect()
+    /// The next smaller size, or nil at the smallest.
+    var smaller: FormatInfo? { get }
+    /// No format was picked by hand.
+    var isAuto: Bool { get }
+    /// The USB connection of the camera, in megabits a second.
+    var linkSpeed: Int? { get }
     func selectAudio(_ id: String)
     /// Throws with a readable message when there is no camera or mic. Creates the files and folder.
     @discardableResult func start(codec: VideoCodecChoice) throws -> TakeFiles

@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.3.3 (2026-12-07)
+
+- Camera settings, beside the mic menu: pick the size, frames a second and type, and see what's arriving and how fast the USB connection is.
+- Reconnect camera, and Try a lower setting, when no picture comes in.
+- Auto tries a smaller picture when nothing arrives, and says so.
+
 ## 1.3.2 (2026-12-07)
 
 - A message when no picture comes from the camera, or macOS interrupts it.

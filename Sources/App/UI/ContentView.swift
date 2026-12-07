@@ -160,14 +160,7 @@ private struct TopBar: View {
             }
             .frame(width: max(140, 180 * fit))
             .howTo("Camera, mic and format", "The mic to record with.")
-            Picker("Format", selection: Binding(
-                get: { model.formatChoice ?? "" }, set: { model.selectFormat($0.isEmpty ? nil : $0) })
-            ) {
-                Text("Auto").tag("")
-                ForEach(model.formats) { Text($0.label).tag($0.id) }
-            }
-            .frame(width: max(130, 160 * fit))
-            .howTo("Camera, mic and format", "The size and speed of the picture. Auto picks the best your camera has.")
+            CameraButton(model: model)
         }
         .labelsHidden()
         .focusable(false)
@@ -224,14 +217,22 @@ private struct Notices: View {
                 notice("Less than 10 GB free. Recording stops at 2 GB.", .yellow) { EmptyView() }
             }
             if model.noPicture, let format = model.format {
-                notice("No picture is coming from the camera at \(format.label). Unplug it and plug it back in, or pick another size at the top.", .red, text: .white) {
+                notice("No picture is coming from the camera at \(format.label). Reconnect it here. If that doesn't help, turn the camera off, unplug it, plug it back in and turn it on. On an Osmo, then tap Webcam.", .red, text: .white) {
+                    Button("Reconnect") { model.reconnectCamera() }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Turns the camera's picture off and on again.")
+                    if let lower = model.smallerFormat {
+                        Button("Try a lower setting") { model.selectFormat(lower.id) }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Tries \(lower.label).")
+                    }
                     Button("Copy details") { model.copyCameraReport() }.focusable(false).howTo("No picture", "Copies what the camera was asked for and what it sends.")
                 }
             }
             if let format = model.format, format.width < 3840 {
                 notice(model.formats.contains { $0.width >= 3840 }
-                    ? "Recording at \(format.width)x\(format.height). Your camera also has 4K. Pick it at the top."
-                    : "Camera is offering only \(format.width)x\(format.height)", .yellow) { EmptyView() }
+                    ? "Recording at \(format.width)x\(format.height). Your camera also has 4K."
+                    : "Camera is offering only \(format.width)x\(format.height)", .yellow) {
+                    if model.formats.contains(where: { $0.width >= 3840 }) {
+                        Button("Camera settings") { model.showCamera = true }.focusable(false).disabled(model.state != .idle).howTo("Camera settings")
+                    }
+                }
             }
         }
     }

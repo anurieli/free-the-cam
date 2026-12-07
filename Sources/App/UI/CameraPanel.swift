@@ -1,0 +1,100 @@
+import Capture
+import SwiftUI
+
+/// Opens the camera settings, and says which picture is set.
+struct CameraButton: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Button { model.showCamera.toggle() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "slider.horizontal.3")
+                Text(model.formatChoice == nil ? "Picture: Auto" : "Picture")
+            }
+        }
+        .focusable(false)
+        .disabled(model.isTaking)
+        .howTo("Camera settings", "Choose the size and speed of the picture, or reconnect the camera.")
+        .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock) }
+    }
+}
+
+struct CameraPanel: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var clock: ClockModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
+            arriving
+            Divider()
+            Toggle("Auto: the best picture that works", isOn: Binding(
+                get: { model.formatChoice == nil }, set: { model.selectFormat($0 ? nil : model.format?.id) }))
+                .howTo("Camera settings", "Uses the biggest picture. If nothing arrives, it tries a smaller one.")
+            if let now = model.format {
+                row("Size", sizes.map { ($0, $0.replacingOccurrences(of: "x", with: " x ") + (Self.names[$0].map { "  (\($0))" } ?? "")) }, now.size) { pick(size: $0) }
+                row("Frames a second", rates(now).map { ($0, "\($0)") }, now.rate) { pick(size: now.size, rate: $0) }
+                row("Type", kinds(now).map { ($0, name(kind: $0)) }, now.kind) { pick(size: now.size, rate: now.rate, kind: $0) }
+            }
+            if let speed = model.cameraSpeed {
+                Text(speed > 480 ? "USB: \(speed / 1000) Gb/s" : "USB: \(speed) Mb/s. Fine for 1080p. 4K may need a faster cable (5 Gb/s or more).")
+                    .font(.system(size: 13)).foregroundStyle(speed > 480 ? Color.secondary : .yellow)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            HStack {
+                Button("Reconnect camera") { model.reconnectCamera() }
+                    .howTo("Camera settings", "Turns the camera's picture off and on again.")
+                Button("Copy details") { model.copyCameraReport() }
+                    .howTo("No picture", "Copies what the camera was asked for and what it sends.")
+            }
+        }
+        .focusable(false)
+        .padding(18)
+        .frame(width: 350)
+        .disabled(model.state != .idle)
+    }
+
+    @ViewBuilder private var arriving: some View {
+        let ok = clock.width > 0
+        HStack(spacing: 7) {
+            Circle().fill(ok ? Color.green : .red).frame(width: 9, height: 9)
+            Text(ok ? "Arriving: \(String(clock.width)) x \(String(clock.height)), \(Int(clock.fps.rounded())) frames a second" : "Nothing is arriving from the camera")
+                .font(.system(size: 13)).monospacedDigit()
+        }
+    }
+
+    private func row<ID: Hashable>(_ title: String, _ all: [(ID, String)], _ now: ID, _ pick: @escaping (ID) -> Void) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Picker(title, selection: Binding(get: { now }, set: pick)) {
+                ForEach(all, id: \.0) { Text($0.1).tag($0.0) }
+            }
+            .labelsHidden().frame(width: 190).disabled(all.count < 2)
+        }
+        .howTo("Camera settings", "Only what your camera offers is listed.")
+    }
+
+    private static let names = ["3840x2160": "4K", "1920x1080": "1080p", "1280x720": "720p", "2160x3840": "4K tall", "1080x1920": "1080p tall", "720x1280": "720p tall"]
+
+    private var sizes: [String] { unique(model.formats.map(\.size)) }
+    private func rates(_ f: FormatInfo) -> [Int] { unique(model.formats.filter { $0.size == f.size }.map(\.rate)).sorted(by: >) }
+    private func kinds(_ f: FormatInfo) -> [String] { unique(model.formats.filter { $0.size == f.size && $0.rate == f.rate }.map(\.kind)) }
+
+    private func unique<T: Hashable>(_ all: [T]) -> [T] {
+        var seen = Set<T>()
+        return all.filter { seen.insert($0).inserted }
+    }
+
+    /// What each type really is depends on the camera, and only the Osmo's are known.
+    private func name(kind: String) -> String {
+        let osmo = model.cameraName?.lowercased().contains("osmo") == true
+        if osmo { return kind == "420v" ? "MJPEG (best)" : kind == "2vuy" ? "H.264 (may stay black)" : kind }
+        return kind
+    }
+
+    private func pick(size: String, rate: Int? = nil, kind: String? = nil) {
+        if let id = FormatInfo.closest(model.formats, size: size, rate: rate ?? model.format?.rate, kind: kind ?? model.format?.kind)?.id { model.selectFormat(id) }
+    }
+}

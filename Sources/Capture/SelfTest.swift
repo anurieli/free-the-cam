@@ -80,6 +80,7 @@ package enum SelfTest {
         func engine(didUpdateVideoStats fps: Double, dropped: Int, width: Int, height: Int) { note("video \(width)x\(height) fps=\(fps) dropped=\(dropped)") }
         func engine(didChangeState state: EngineState) { note("state \(state) t=\(engine.currentTime)") }
         func engineDevicesChanged() { note("camera=\(engine.selectedVideoID ?? "-") of \(engine.videoDevices.map(\.name)) mic of \(engine.audioDevices.map(\.name)) format=\(engine.activeFormat?.label ?? "-") all=\(engine.formats.map(\.label))") }
+        func engine(didTrySmaller from: FormatInfo, to: FormatInfo) { note("smaller \(to.label)") }
         func engine(didFinishTake r: TakeResult) { note("DONE \(r)"); exit(r.problem == nil ? 0 : 1) }
         func engine(didFail error: Error) { note("FAIL \(error.localizedDescription)") }
     }

@@ -33,6 +33,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var cameraOK = false, micOK = false
     private var writer: TakeWriter?  // main
     private var startedAt = Date()
+    private var cameraAttempt = 0  // main
     private var takeCodec = VideoCodecChoice.hevc
     private var endingProblem: String?
     private var timer: Timer?
@@ -216,27 +217,71 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         !(isOsmo(name) && max(width, height) >= 3840 && fps > 30.5)
     }
 
-    /// Every size the camera offers at its fastest rate up to 60 that works, best first.
+    /// Everything the camera offers up to 60 frames a second, best first.
     private static func choices(_ device: AVCaptureDevice) -> [Choice] {
-        var best: [String: (c: Choice, score: Int)] = [:]
+        var all: [String: Choice] = [:]
         for f in device.formats {
             let dim = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
-            let sub = CMFormatDescriptionGetMediaSubType(f.formatDescription)
-            let score = [kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange].contains(sub) ? 2
-                : sub == kCVPixelFormatType_422YpCbCr8 || sub == kCVPixelFormatType_422YpCbCr8_yuvs ? 1 : 0
+            let kind = CameraReport.name(CMFormatDescriptionGetMediaSubType(f.formatDescription))
+            func add(_ fps: Double, _ duration: CMTime) {
+                let id = "\(dim.width)x\(dim.height)@\(Int(fps.rounded()))/\(kind)"
+                let info = FormatInfo(id: id, width: Int(dim.width), height: Int(dim.height), fps: fps, kind: kind)
+                if all[id] == nil { all[id] = Choice(info: info, format: f, duration: duration) }
+            }
             for r in f.videoSupportedFrameRateRanges {
-                let capped = r.maxFrameRate > 60.5
-                if capped && r.minFrameRate > 60 { continue }
-                let fps = capped ? 60 : r.maxFrameRate
-                guard works(device.localizedName, width: Int(dim.width), height: Int(dim.height), fps: fps) else { continue }
-                let dur = capped ? CMTime(value: 1, timescale: 60) : r.minFrameDuration
-                let id = "\(dim.width)x\(dim.height)"
-                let info = FormatInfo(id: id, width: Int(dim.width), height: Int(dim.height), fps: fps)
-                if let b = best[id], (b.c.info.fps, b.score) >= (fps, score) { continue }
-                best[id] = (Choice(info: info, format: f, duration: dur), score)
+                if r.maxFrameRate <= 60.5 { add(r.maxFrameRate, r.minFrameDuration) }
+                guard r.maxFrameRate - r.minFrameRate > 0.1 else { continue }
+                for fps in [24, 25, 30, 48, 50, 60] where r.minFrameRate <= Double(fps) && Double(fps) <= r.maxFrameRate {
+                    add(Double(fps), CMTime(value: 1, timescale: CMTimeScale(fps)))
+                }
             }
         }
-        return best.values.map(\.c).sorted { isBetter($0.info, $1.info) }
+        return all.values.sorted { before($0.info, $1.info, camera: device.localizedName) }
+    }
+
+    /// What Auto prefers: something that works, then the best picture, then the usual pixel format.
+    static func before(_ a: FormatInfo, _ b: FormatInfo, camera: String) -> Bool {
+        let ok = [a, b].map { works(camera, width: $0.width, height: $0.height, fps: $0.fps) }
+        if a.size == b.size, ok[0] != ok[1] { return ok[0] }
+        if a.size != b.size || a.rate != b.rate { return isBetter(a, b) }
+        func rank(_ f: FormatInfo) -> Int { f.kind.hasPrefix("420") ? 0 : f.kind == "2vuy" || f.kind == "yuvs" ? 1 : 2 }
+        return (rank(a), a.kind) < (rank(b), b.kind)
+    }
+
+    private var savedFormat: String? { selectedVideoID.flatMap { UserDefaults.standard.string(forKey: "format:\($0)") } }
+    package var isAuto: Bool { savedFormat == nil }
+    package var linkSpeed: Int? { selectedVideoID.flatMap(USBLink.speed) }
+    package var smaller: FormatInfo? { activeFormat.flatMap { Self.smaller(than: $0, in: formats) } }
+
+    /// The best of the next size down, of the same shape: wide stays wide.
+    static func smaller(than now: FormatInfo, in all: [FormatInfo]) -> FormatInfo? {
+        all.first { $0.width * $0.height < now.width * now.height && ($0.width > $0.height) == (now.width > now.height) }
+    }
+
+    package func reconnect() {
+        guard state == .idle, let id = selectedVideoID else { return }
+        CameraReport.note("Reconnecting")
+        sessionQueue.async { [self] in
+            session.stopRunning()
+            if let old = videoInput { session.removeInput(old) }
+            videoInput = nil
+            Thread.sleep(forTimeInterval: 1)
+            DispatchQueue.main.async { [self] in
+                guard state == .idle, selectedVideoID == id else { return }
+                useCamera(Self.cameras().first { $0.uniqueID == id })
+                delegate?.engineDevicesChanged()
+            }
+        }
+    }
+
+    /// In Auto, when nothing has arrived some seconds after a size was set.
+    private func trySmaller(after attempt: Int) {
+        guard attempt == cameraAttempt, state == .idle, isAuto, lock.withLock({ camera.frames }) == 0,
+              let from = activeFormat, let to = smaller, let device = Self.cameras().first(where: { $0.uniqueID == selectedVideoID }) else { return }
+        CameraReport.note("Nothing arrived at \(from.label), trying \(to.label)")
+        useCamera(device, format: to.id)
+        delegate?.engineDevicesChanged()
+        delegate?.engine(didTrySmaller: from, to: to)
     }
 
     /// Landscape first, then the biggest picture. Cameras often offer the same size both ways up (the Osmo does),
@@ -247,12 +292,17 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         return (a.width * a.height, a.fps, Double(a.width)) > (b.width * b.height, b.fps, Double(b.width))
     }
 
-    private func useCamera(_ device: AVCaptureDevice?) {
+    private func useCamera(_ device: AVCaptureDevice?, format wanted: String? = nil) {
+        cameraAttempt += 1
+        let attempt = cameraAttempt
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.trySmaller(after: attempt) }
         selectedVideoID = device?.uniqueID
         let all = device.map(Self.choices) ?? []
         formats = all.map(\.info)
         let saved = device.flatMap { UserDefaults.standard.string(forKey: "format:\($0.uniqueID)") }
-        let choice = all.first { $0.info.id == saved } ?? all.first
+        let name = wanted ?? saved
+        // Older versions saved only the size.
+        let choice = all.first { $0.info.id == name } ?? all.first { $0.info.size == name } ?? all.first
         activeFormat = choice?.info
         sessionQueue.async { [self] in
             lock.withLock { arriving = (0, 0); camera = CameraReport() }
@@ -289,7 +339,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             if let device {
                 let asked = CameraReport.asked(device, output: CameraReport.name(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange))
                 lock.withLock { camera.asked = asked }
-                CameraReport.note(asked)
+                CameraReport.note(asked + (USBLink.speed(cameraID: device.uniqueID).map { "\nUSB: \($0) Mb/s" } ?? ""))
                 sessionQueue.asyncAfter(deadline: .now() + 5) { [self] in
                     guard videoInput?.device === device else { return }
                     CameraReport.note(report.components(separatedBy: "\n").last ?? "")

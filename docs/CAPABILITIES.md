@@ -21,6 +21,8 @@ The one list of what the app does today. Updated with every change. Last updated
 | Stop and save if the camera or mic is unplugged | Automatic | Built |
 | Finish the take before quitting | Automatic | Built |
 | Warn under 10 GB free, stop under 2 GB | Automatic | Built |
+| Pick size, frames a second and type, reconnect, see the USB speed | Camera settings | Choosing tested, panel and reconnecting built |
+| Go down a size when nothing arrives | Automatic, in Auto | Which size is tested, the rest built |
 | Say when no picture arrives, and copy the camera details | Message, Help menu | Built |
 
 ## See what is happening
@@ -177,8 +179,9 @@ The last few versions. The full list is in the changelog on GitHub.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. It goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
-- **Camera, mic and format**: The menus at the top. Auto picks the best picture your camera has, and it's never scaled. You can't change them during a take.
-- **No picture**: Unplug the camera and plug it back in. On an Osmo, tap Webcam on its screen. Or pick another size at the top. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
+- **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
+- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Only what your camera offers is listed. Auto uses the best picture, and tries a smaller one if nothing arrives. A green dot means the picture is arriving. Reconnect camera starts it again.
+- **No picture**: Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
 
@@ -353,7 +356,7 @@ Good to know:
 ## Known limits
 
 - Recording over a part needs the same picture size as the take. The new part is a file of its own, and is needed.
-- The Osmo Pocket 3 offers 4K at up to 30 fps over USB as MJPEG. It also lists 48 to 60, but macOS drops all of those frames, so Free the Cam leaves them out. 4K at 30 is not yet confirmed with a live camera.
+- The Osmo Pocket 3 offers 4K at up to 30 fps over USB as MJPEG. It also lists 48 to 60, but macOS drops all of those frames, so Auto leaves them out. 4K at 30 is not yet confirmed with a live camera.
 - Clean loads the whole voice file, so very long takes use a lot of memory.
 - The camera and voice share one mic, so there is one sound track to edit.
 - Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.
