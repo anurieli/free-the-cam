@@ -51,7 +51,9 @@ Marks are notes saved with the take. They never change the video.
 
 | What | How | Status |
 |---|---|---|
-| Cut the last sentence | `X` | Tested |
+| Cut the last sentence, and again for the one before | `X` | Tested |
+| See what Scrap would cut | Red dashes on the recording bar | Logic tested, view built |
+| See your words as you talk (macOS 26) | On the recording bar | Tested with a recording, not with a live mic |
 | Cut from here to there | `I`, then `O` | Tested |
 | Go back a line and cut the bad try | `B`, or click an earlier line | Tested |
 | Star a good moment | `K` | Tested |
@@ -163,6 +165,7 @@ Recording and editing should be simple.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.4**: Your words show on the recording bar as you talk, and Scrap shows which ones it will cut before you press it. Press it again to go back another sentence.
 - **Version 1.3**: Drag parts of your take into another order, or duplicate them. Drag a part's edges to make it shorter. Hide your cuts with H, and zoom with the slider beside the timeline.
 - **Version 1.2**: Everything fits in the window, whatever its size. Click a take's name to rename it. The panel at the right is now Items: pick a type and change one or many at once.
 - **Version 1.1.4**: Continue recording always adds to the end. Insert adds a part without removing anything. Record over replaces one, and used to be called Retake. You see the new part grow while you record it.
@@ -223,7 +226,8 @@ Follow Voice moves the script for you as you read it aloud. It never starts, sto
 
 These buttons leave notes for the edit. They never cut or delete any video. They work during a take, paused or not.
 
-- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. It goes back to your last pause in talking, or 10 seconds if it finds none.
+- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again right away to go back another sentence. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
+- **The recording bar**: Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound.
 - **Cut in** (`I`): Marks where a bad part starts. Press Cut out where it ends.
 - **Cut out** (`O`): Marks where the bad part ends. Press Cut in first.
 - **Back line** (`B`): Redo a line of your script. The script goes back one line, and your last try at that line is marked to cut. To go back further, click an earlier line.

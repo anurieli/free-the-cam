@@ -46,7 +46,7 @@ Here's how I use it. I record in here and get it to the most ideal raw footage f
 | `E` | Go back and edit, right now |
 | `1`, `2`, `3` | Just you, your screen over you, or you over your screen. Add or remove a screen at any time, even while recording |
 | `M` | Mute the mic |
-| `X` | Scrap: mark the sentence you just flubbed |
+| `X` | Scrap: mark the sentence you just flubbed (again for the one before) |
 | `I`, `O` | Mark a longer bad part, start and end |
 | `K` | Star a good moment |
 | `B` | Go back a line in your script and mark the bad try |

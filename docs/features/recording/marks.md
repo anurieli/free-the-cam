@@ -6,14 +6,20 @@ Note a mistake while recording, and fix it later.
 
 - A mark never changes the video. It becomes a cut that can be turned off.
 - Marks made while recording show up in the [Items panel](../editing/items.md) when the take is opened.
+- What Scrap is about to cut is always on the recording bar, before it is pressed. What it shows is what it cuts.
+- Scrap pressed again right away makes the same cut longer by a sentence. Each press is one Undo.
+- A sentence starts after a pause in the sound, or after the end of a sentence in the words, whichever is later.
+- Words are heard on this Mac. Recording never starts a download: without the speech model, the bar shows sound.
 - Right-clicking a mark button sets how far it reaches.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-07 | Scrap cut something, but you couldn't tell what until you were editing. | Your words are on the bar as you talk, and red dashes show what Scrap would cut. |
+| 2026-12-07 | The blue bar didn't look like the video. | A block for each sentence, with small pictures, words and times. A thin bar shows the whole take. |
 | 2026-12-06 | A mark in the wrong place was stuck there. | New marks can be moved with keys or the mouse. |
 
 ## Code
 
-`TakeSession` collects marks. `MarkSettings` is what right-click changes.
+`TakeSession` collects marks and finds sentences. `LiveWords` listens. `TimelineStrip` is the recording bar. `MarkSettings` is what right-click changes.

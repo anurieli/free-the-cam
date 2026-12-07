@@ -98,6 +98,8 @@ package protocol CaptureControlling: AnyObject {
     var projectFolder: URL? { get set }
     /// Mic buffers (48 kHz LPCM Float32 interleaved), always flowing, on a background queue. Not muted.
     var audioBufferTap: ((CMSampleBuffer) -> Void)? { get set }
+    /// While recording, a small picture every 1.5 seconds and its time in the file, on a background queue.
+    var pictureTap: ((CGImage, Double) -> Void)? { get set }
 
     /// Asks for camera and mic access, restores saved device choices (UserDefaults), starts preview and meters.
     func prepare(completion: @escaping (_ cameraOK: Bool, _ micOK: Bool) -> Void)

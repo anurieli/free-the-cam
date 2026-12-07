@@ -6,6 +6,7 @@ import Editing
 import Interop
 import Render
 import SwiftUI
+import Transcription
 import UniformTypeIdentifiers
 
 /// Mic level, about 20 times a second. Its own object so only the meter redraws.
@@ -39,6 +40,9 @@ final class ClockModel: ObservableObject {
     @Published var take: Take?
     /// The mark that can be adjusted right now.
     @Published var selected: ClosedRange<Double>?
+    @Published var bar = RecordingBar()
+    /// The mouse is on the Scrap button.
+    @Published var aiming = false
 }
 
 @MainActor
@@ -48,6 +52,7 @@ final class AppModel: ObservableObject {
     let engine: CaptureControlling = CaptureEngine()
     let prompter = PrompterModel()
     let voice: VoiceFollower
+    private let live: LiveWords
     let meter = MeterModel()
     let clock = ClockModel()
     /// The camera is on, but has sent nothing for some seconds.
@@ -222,8 +227,12 @@ final class AppModel: ObservableObject {
 
     private init() {
         voice = VoiceFollower(prompter: prompter)
+        live = LiveWords { [engine = engine] in engine.fileTime?.seconds }
         engine.delegate = self
-        engine.audioBufferTap = { [voice] in voice.append($0) }
+        engine.audioBufferTap = { [voice, live] in voice.append($0); live.append($0) }
+        engine.pictureTap = { [weak self] image, t in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.addPicture(image, t) } }
+        }
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
         scene.onProblem = { [weak self] in self?.problem = $0 }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
@@ -342,6 +351,9 @@ final class AppModel: ObservableObject {
         }
         problem = nil
         showHelp = false
+        clock.bar = RecordingBar(words: clock.bar.words)
+        live.start { [weak self] words in MainActor.assumeIsolated { self?.clock.bar.said = words } }
+        Task { clock.bar.words = await Transcriber.ready() }
         clock.time = 0
         clock.fileSize = 0
         clock.dropped = 0
@@ -396,6 +408,7 @@ final class AppModel: ObservableObject {
             edit.head.time = min(over.range.start + t, end)
         }
         clock.take = active.session.take(at: t)
+        updateBar()
         showSelection()
         if state == .recording, Date().timeIntervalSince(active.lastSave) >= 5 { autosave() }
     }
@@ -424,6 +437,9 @@ final class AppModel: ObservableObject {
         drag = nil
         selection = nil
         clock.selected = nil
+        live.stop()
+        clock.bar.next = nil
+        clock.bar.done = nil
         stopClock()
         cutting = false
         clock.take = take
@@ -865,10 +881,35 @@ final class AppModel: ObservableObject {
         guard let active else { return }
         cutting = active.session.cutIn != nil
         clock.take = active.session.take(at: engine.currentTime)
+        updateBar()
         autosave()
     }
 
-    func scrap() { addMark { s, t in s.scrap(at: t, rule: markSettings.scrap) ? "Cut last sentence" : nil } }
+    /// What the recording bar shows besides the take.
+    private func updateBar() {
+        guard let session = active?.session, isTaking else { return }
+        let now = engine.currentTime, from = max(0, now - RecordingBar.seconds)
+        let rule = markSettings.scrap, words = clock.bar.said
+        var bar = clock.bar
+        bar.sentences = session.sentences(from: from, to: now, rule: rule, words: words)
+        bar.sound = words.isEmpty ? session.sound(since: from).map { .init(t: $0.t, db: $0.db) } : []
+        let span = session.scrapSpan(at: now, rule: rule, words: words)
+        bar.next = span.end - span.start > 0.2 ? span.start...(span.again.flatMap { session.span(of: .mark($0), now: now)?.lowerBound } ?? span.end) : nil
+        bar.done = span.again.flatMap { session.span(of: .mark($0), now: now) }
+        clock.bar = bar
+    }
+
+    private func addPicture(_ image: CGImage, _ t: Double) {
+        guard isTaking else { return }
+        clock.bar.pictures = clock.bar.pictures.suffix(99) + [.init(image: image, t: t)]
+    }
+
+    func scrap() {
+        addMark { s, t in
+            let again = s.scrapSpan(at: t, rule: markSettings.scrap, words: clock.bar.said).again != nil
+            return s.scrap(at: t, rule: markSettings.scrap, words: clock.bar.said) ? (again ? "Cut one more sentence" : "Cut last sentence") : nil
+        }
+    }
     func markIn() {
         mark { s, t in
             s.markIn(at: max(0, t - markSettings.cutInBack))

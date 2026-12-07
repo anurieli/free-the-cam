@@ -41,6 +41,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     private let lock = NSLock()  // guards everything below
     private var _tap: ((CMSampleBuffer) -> Void)?
+    private var _pictures: ((CGImage, Double) -> Void)?
+    private var lastPicture = -10.0
+    private let small = SmallPictures()
     private var liveWriter: TakeWriter?
     private var frameCount = 0
     private var arriving = (w: 0, h: 0)
@@ -52,6 +55,11 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package var audioBufferTap: ((CMSampleBuffer) -> Void)? {
         get { lock.withLock { _tap } }
         set { lock.withLock { _tap = newValue } }
+    }
+
+    package var pictureTap: ((CGImage, Double) -> Void)? {
+        get { lock.withLock { _pictures } }
+        set { lock.withLock { _pictures = newValue } }
     }
 
     private var now: CMTime { (session.synchronizationClock ?? CMClockGetHostTimeClock()).time }
@@ -497,6 +505,12 @@ extension CaptureEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
             }
         }
         take?.appendVideo(sb)
+        if let take, let pixels = CMSampleBufferGetImageBuffer(sb), let tap = pictureTap,
+           let t = take.map(CMSampleBufferGetPresentationTimeStamp(sb))?.seconds,
+           t >= lastPicture + SmallPictures.every || t < lastPicture {
+            lastPicture = t
+            small.make(pixels) { tap($0, t) }
+        }
     }
 
     private func audio(_ sb: CMSampleBuffer) {

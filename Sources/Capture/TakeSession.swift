@@ -169,9 +169,41 @@ package final class TakeSession {
         if levels.count > 6000 { levels.removeFirst(3000) }  // 3000 left is about 150 s
     }
 
+    /// What Scrap would cut now. `again` is the cut it makes longer: pressing it again right away goes back another sentence.
+    package func scrapSpan(at now: Double, rule: ScrapRule, words: [Word] = []) -> (start: Double, end: Double, again: Int?) {
+        if let i = marks.indices.last, case let .cut(start, end, .scrap, _) = marks[i], now >= end,
+           now - end < 1.5 || now - end < 6 && sound(from: end, to: now) < 0.5 {
+            return (sentence(before: start, rule, words) ?? back(start, rule, words), now, i)
+        }
+        return (sentence(before: now, rule, words) ?? back(now, rule, words), now, nil)
+    }
+
     @discardableResult
-    package func scrap(at now: Double, rule: ScrapRule = .init()) -> Bool {
-        addCut(from: sentenceStart(before: now, rule), to: now, .scrap)
+    package func scrap(at now: Double, rule: ScrapRule = .init(), words: [Word] = []) -> Bool {
+        let span = scrapSpan(at: now, rule: rule, words: words)
+        if let i = span.again {
+            marks[i] = .cut(start: span.start, end: span.end, reason: .scrap, lines: nil)
+            return true
+        }
+        return addCut(from: span.start, to: span.end, .scrap)
+    }
+
+    /// The sentences from `start` to `now`, as Scrap would cut them. They touch each other.
+    package func sentences(from start: Double, to now: Double, rule: ScrapRule, words: [Word]) -> [ClosedRange<Double>] {
+        var out: [ClosedRange<Double>] = [], end = now
+        while end > start, out.count < 60 {
+            let from = sentence(before: end, rule, words) ?? 0
+            out.append(from...end)
+            end = from
+        }
+        return out.reversed()
+    }
+
+    /// Mic levels since `start`.
+    package func sound(since start: Double) -> [(t: Double, db: Float)] { Array(levels.drop { $0.t < start }) }
+
+    private func sound(from start: Double, to end: Double) -> Double {
+        levels.reversed().prefix { $0.t > start }.reduce(0) { $0 + ($1.t <= end && $1.db >= Self.silenceDB ? 0.05 : 0) }
     }
 
     /// Pressing In again moves the in point.
@@ -280,9 +312,28 @@ package final class TakeSession {
         return true
     }
 
+    /// The start of the last sentence: after a pause in the sound, or after the end of one in the words. Whichever is later.
+    private func sentence(before now: Double, _ rule: ScrapRule, _ words: [Word]) -> Double? {
+        let said = words.prefix { $0.middle < now }.suffix(200)
+        var full: Double?
+        for (word, next) in zip(said, said.dropFirst()) where next.start >= now - rule.window {
+            if let last = word.text.last, ".?!".contains(last) { full = next.start }
+        }
+        // A word's time can run a little past the pause that follows it, so it must leave something to cut.
+        let found = [pause(before: now, rule), full].compactMap { $0 }.filter { $0 < now - 0.05 }
+        return found.max()
+    }
+
+    /// With no sentence to find, a fixed time. Never half a word.
+    private func back(_ now: Double, _ rule: ScrapRule, _ words: [Word]) -> Double {
+        let start = max(0, now - rule.fallback)
+        return words.first { $0.start < start && $0.end > start }?.start ?? start
+    }
+
     /// End of the last finished silence, walking back from now.
-    private func sentenceStart(before now: Double, _ rule: ScrapRule) -> Double {
+    private func pause(before now: Double, _ rule: ScrapRule) -> Double? {
         var i = levels.count - 1
+        while i >= 0, levels[i].t >= now { i -= 1 }
         var next = now  // time of the sample after i
         var sound = 0.0  // seconds of sound since i
         while i >= 0, levels[i].t >= now - rule.window {
@@ -298,7 +349,7 @@ package final class TakeSession {
             next = levels[j].t
             i = j - 1
         }
-        return max(0, now - rule.fallback)
+        return nil
     }
 
     // MARK: Record

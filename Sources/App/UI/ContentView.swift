@@ -309,6 +309,7 @@ struct ControlBar: View {
     @ViewBuilder private var marks: some View {
         ControlButton("Scrap", "X", "scissors", help: "Scrap") { model.scrap() }
             .settings(.scrap, model.markSettings)
+            .onHover { model.clock.aiming = $0 }
         ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in", tint: .orange, filled: model.cutting) { model.markIn() }
             .settings(.cutIn, model.markSettings)
         ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut out") { model.markOut() }

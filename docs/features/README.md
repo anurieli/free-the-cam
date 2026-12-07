@@ -25,7 +25,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Basic controls | Recording, pausing, muting, crash recovery. Used for real takes | Restart and Cancel with a live camera |
 | Screen sharing | Files, layouts and export | Capturing a live screen, the Screen row with a mouse |
 | Reading a script, Follow Voice | Finding your place | Real speech |
-| Marking mistakes | All marks | Dragging marks with a mouse |
+| Marking mistakes | All marks, words from a recording | Words from a live mic, dragging marks with a mouse |
 | Editing basics | Cuts, undo, playing, clean voice | Dragging with a mouse |
 | Arrange | Moving, copying, trimming, hiding cuts, playing, raw package | Using a real mouse, and how it feels |
 | Add to a take | Saving, playing, export, where the new part goes | Recording with a live camera |

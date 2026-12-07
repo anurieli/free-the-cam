@@ -28,6 +28,7 @@ enum HelpCatalog {
             .init(name: "What it isn't", text: "This is recording software, not video editing software. It gets you the best raw footage, without the fidgeting."),
         ]),
         .init(title: "What's new", group: "Start here", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.4", text: "Your words show on the recording bar as you talk, and Scrap shows which ones it will cut before you press it. Press it again to go back another sentence."),
             .init(name: "Version 1.3", text: "Drag parts of your take into another order, or duplicate them. Drag a part's edges to make it shorter. Hide your cuts with H, and zoom with the slider beside the timeline."),
             .init(name: "Version 1.2", text: "Everything fits in the window, whatever its size. Click a take's name to rename it. The panel at the right is now Items: pick a type and change one or many at once."),
             .init(name: "Version 1.1.4", text: "Continue recording always adds to the end. Insert adds a part without removing anything. Record over replaces one, and used to be called Retake. You see the new part grow while you record it."),
@@ -86,7 +87,9 @@ enum HelpCatalog {
               note: "These buttons leave notes for the edit. They never cut or delete any video. They work during a take, paused or not.",
               entries: [
             .init(name: "Scrap", keys: ["X"],
-                  text: "Press it right after you flub a sentence to mark that sentence to cut. It goes back to your last pause in talking, or 10 seconds if it finds none."),
+                  text: "Press it right after you flub a sentence to mark that sentence to cut. Press it again right away to go back another sentence. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds."),
+            .init(name: "The recording bar",
+                  text: "Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound."),
             .init(name: "Cut in", keys: ["I"],
                   text: "Marks where a bad part starts. Press Cut out where it ends."),
             .init(name: "Cut out", keys: ["O"], text: "Marks where the bad part ends. Press Cut in first."),
