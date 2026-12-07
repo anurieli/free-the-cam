@@ -351,7 +351,7 @@ Good to know:
 ## Known limits
 
 - Recording over a part needs the same picture size as the take. The new part is a file of its own, and is needed.
-- The Osmo Pocket 3 offered only 1080p and 720p over USB on 2026-12-06. Free the Cam will use 4K if the camera offers it.
+- The Osmo Pocket 3 records 4K at up to 30 fps over USB. It also lists 48 to 60, but sends no picture then, so Free the Cam leaves those out.
 - Clean loads the whole voice file, so very long takes use a lot of memory.
 - The camera and voice share one mic, so there is one sound track to edit.
 - Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.

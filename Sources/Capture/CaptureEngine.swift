@@ -203,7 +203,12 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     private struct Choice { let info: FormatInfo, format: AVCaptureDevice.Format, duration: CMTime }
 
-    /// Every size the camera offers at its fastest rate up to 60, best first.
+    /// The Osmo Pocket 3 lists 4K above 30 fps, but sends no picture then: it is too much for its USB connection.
+    static func works(_ name: String, width: Int, height: Int, fps: Double) -> Bool {
+        !(isOsmo(name) && max(width, height) >= 3840 && fps > 30.5)
+    }
+
+    /// Every size the camera offers at its fastest rate up to 60 that works, best first.
     private static func choices(_ device: AVCaptureDevice) -> [Choice] {
         var best: [String: (c: Choice, score: Int)] = [:]
         for f in device.formats {
@@ -215,6 +220,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
                 let capped = r.maxFrameRate > 60.5
                 if capped && r.minFrameRate > 60 { continue }
                 let fps = capped ? 60 : r.maxFrameRate
+                guard works(device.localizedName, width: Int(dim.width), height: Int(dim.height), fps: fps) else { continue }
                 let dur = capped ? CMTime(value: 1, timescale: 60) : r.minFrameDuration
                 let id = "\(dim.width)x\(dim.height)"
                 let info = FormatInfo(id: id, width: Int(dim.width), height: Int(dim.height), fps: fps)

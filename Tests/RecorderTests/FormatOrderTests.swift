@@ -26,4 +26,11 @@ final class FormatOrderTests: XCTestCase {
     func testPortraitOnlyCameraStillWorks() {
         XCTAssertEqual(order([(720, 1280), (1080, 1920)]).first, "1080x1920")
     }
+
+    func testOsmoLeavesOut4KAbove30() {
+        XCTAssertTrue(CaptureEngine.works("OsmoPocket3", width: 3840, height: 2160, fps: 30.00003))
+        XCTAssertFalse(CaptureEngine.works("OsmoPocket3", width: 3840, height: 2160, fps: 60))
+        XCTAssertTrue(CaptureEngine.works("OsmoPocket3", width: 1920, height: 1080, fps: 60))
+        XCTAssertTrue(CaptureEngine.works("Other camera", width: 3840, height: 2160, fps: 60))
+    }
 }
