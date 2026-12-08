@@ -1,6 +1,6 @@
 import Foundation
 
-/// A camera that changed shape while it was filmed, and a file that kept its first size. New in 1.30.
+/// A camera that changed shape while it was filmed, and a file that kept its first size. New in 1.31.
 extension Timeline {
     /// From `from` on, in the camera file's own time, the frames in the file had this true shape. The file kept its size, so they are stretched.
     package struct ShapeFix: Codable, Equatable {
@@ -44,14 +44,19 @@ extension Timeline {
     /// Frames further apart than this are a gap: the camera was switched.
     package static let frameGap = 0.4
     /// How far from a moment a gap still draws it in.
-    package static let gapReach = 3.0
+    package static let gapReach = 10.0
 
-    /// Where the frames jump: the time of the last frame before, and of the first one after.
+    /// Where the frames jump: the time of the last frame before, and of the first one after. A camera that switches can stutter, so jumps right after one are part of it.
     package static func gaps(in frames: [Double]) -> [(before: Double, after: Double)] {
-        zip(frames, frames.dropFirst()).compactMap { $1 - $0 > frameGap ? ($0, $1) : nil }
+        var out: [(before: Double, after: Double)] = [], last = -Double.infinity
+        for (a, b) in zip(frames, frames.dropFirst()) where b - a > frameGap {
+            if a - last > 1 { out.append((a, b)) }
+            last = b
+        }
+        return out
     }
 
-    /// `t`, or the first frame after the nearest gap within three seconds of it.
+    /// `t`, or the first frame after the nearest gap within ten seconds of it.
     package static func snapped(_ t: Double, to gaps: [(before: Double, after: Double)]) -> Double {
         func away(_ g: (before: Double, after: Double)) -> Double { t < g.before ? g.before - t : t > g.after ? t - g.after : 0 }
         let near = gaps.filter { away($0) <= gapReach }

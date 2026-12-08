@@ -133,16 +133,16 @@ final class ShapeFixTests: XCTestCase {
     // MARK: Where it starts
 
     func testSnapsToTheGap() async throws {
-        let gaps = Timeline.gaps(in: [0, 0.1, 0.2, 0.7, 0.8, 5, 5.1])
-        XCTAssertEqual(gaps.map { [$0.before, $0.after] }, [[0.2, 0.7], [0.8, 5]])
-        // Within three seconds of the gap, it starts at the first frame after it.
-        XCTAssertEqual(Timeline.snapped(0.25, to: gaps), 0.7)
-        XCTAssertEqual(Timeline.snapped(3.0, to: gaps), 5)  // the nearer one
-        XCTAssertEqual(Timeline.snapped(8.0, to: gaps), 5)
-        XCTAssertEqual(Timeline.snapped(8.1, to: [(0.2, 0.7)]), 8.1)  // too far
-        XCTAssertEqual(Timeline.snapped(3.5, to: [(0.2, 0.7)]), 0.7)  // 2.8 away from the gap's end
-        XCTAssertEqual(Timeline.snapped(3.8, to: [(0.2, 0.7)]), 3.8)  // 3.1 away
-        XCTAssertEqual(Timeline.snapped(4.0, to: [(0.2, 0.7)]), 4.0)
+        let gaps = Timeline.gaps(in: [0, 0.1, 0.2, 0.7, 5, 6, 6.5])
+        // The jump right after the first one is part of it, and so is each one after that.
+        XCTAssertEqual(gaps.map { [$0.before, $0.after] }, [[0.2, 0.7]])
+        let two = Timeline.gaps(in: [0, 0.2, 0.7] + stride(from: 0.8, through: 3, by: 0.2) + [5, 5.1])
+        XCTAssertEqual(two.count, 2)
+        // Within ten seconds of the gap, it starts at the first frame after it.
+        XCTAssertEqual(Timeline.snapped(0.25, to: two), 0.7)
+        XCTAssertEqual(Timeline.snapped(4.0, to: two), 5)  // the nearer one
+        XCTAssertEqual(Timeline.snapped(10.5, to: [(0.2, 0.7)]), 0.7)
+        XCTAssertEqual(Timeline.snapped(10.8, to: [(0.2, 0.7)]), 10.8)  // too far
         XCTAssertEqual(Timeline.snapped(4, to: []), 4)
         // Frames 0.4 apart are not a gap.
         XCTAssertTrue(Timeline.gaps(in: [0, 0.4, 0.8]).isEmpty)
