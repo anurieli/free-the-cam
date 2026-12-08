@@ -47,9 +47,9 @@ struct EditorHeader: View {
     /// On one line if there is room.
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { title; HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength); Spacer(minLength: 8); tools }.fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) { title; HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength); Spacer(minLength: 8); tools; send }.fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
-                title
+                HStack(spacing: 12) { title; Spacer(minLength: 8); send }
                 Flow {
                     tools
                     HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength)
@@ -83,14 +83,6 @@ struct EditorHeader: View {
     }
 
     @ViewBuilder private var tools: some View {
-        Button { model.recordMore() } label: { Label("Continue recording", systemImage: "record.circle").fixedSize() }
-            .focusable(false)
-            .disabled(edit.media == nil)
-            .howTo("Continue recording")
-        BlurButton(edit: edit) {
-            UserDefaults.standard.set("cuts", forKey: "editPanel")
-            edit.show(.blurs)
-        }
         Picker("Frame", selection: Binding(get: { edit.frame }, set: { new in
             let changed = new != edit.frame && !edit.timeline.hidden.isEmpty
             edit.setFrame(new)
@@ -106,6 +98,9 @@ struct EditorHeader: View {
         Toggle(isOn: Binding(get: { !edit.hidesCuts }, set: { _ in edit.toggleCuts() })) { Text("Show cuts").fixedSize() }
             .toggleStyle(.switch).focusable(false)
             .howTo("Show or hide cuts")
+    }
+
+    @ViewBuilder private var send: some View {
         FootageButton(model: model, library: model.library, take: edit.take)
         if let job = model.export { ExportStatus(job: job, model: model) }
     }
@@ -233,6 +228,27 @@ struct EditTimeline: View {
     }
 
     var body: some View {
+        VStack(spacing: 6) {
+            Overview(edit: edit)
+            rows
+        }
+        .padding(10)
+        .background(Color.panel)
+        .overlay(alignment: .top) {
+            Capsule().fill(.white.opacity(0.25)).frame(width: 44, height: 4).frame(maxWidth: .infinity).frame(height: 10)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { g in
+                        if scaleStart == nil { scaleStart = scale }
+                        scale = min(max((scaleStart ?? 1) - g.translation.height / (124 * fit), 0.6), 2)
+                    }
+                    .onEnded { _ in scaleStart = nil })
+                .pointer(.upDown)
+                .howTo("Zoom", "Drag up for a taller timeline, or down for a bigger picture.")
+        }
+    }
+
+    private var rows: some View {
         HStack(spacing: 8) {
             labels.frame(width: max(116, 140 * fit))
             GeometryReader { geo in
@@ -295,20 +311,6 @@ struct EditTimeline: View {
             .howTo("Continue recording", "Records more, from the end of this take.")
             .padding(.top, Self.ruler).frame(height: height, alignment: .top)
         }
-        .padding(10)
-        .background(Color.panel)
-        .overlay(alignment: .top) {
-            Capsule().fill(.white.opacity(0.25)).frame(width: 44, height: 4).frame(maxWidth: .infinity).frame(height: 10)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { g in
-                        if scaleStart == nil { scaleStart = scale }
-                        scale = min(max((scaleStart ?? 1) - g.translation.height / (124 * fit), 0.6), 2)
-                    }
-                    .onEnded { _ in scaleStart = nil })
-                .pointer(.upDown)
-                .howTo("Zoom", "Drag up for a taller timeline, or down for a bigger picture.")
-        }
     }
 
     @ViewBuilder private func sectionMenu(_ s: Timeline.Section, _ width: Double) -> some View {
@@ -345,9 +347,9 @@ struct EditTimeline: View {
                     Toggle("Voice", isOn: Binding(get: { edit.timeline.voiceOn }, set: { _ in edit.toggleVoice() }))
                         .howTo("Picture and Voice", "Turn the voice on or off, here and in the export.")
                     HStack(spacing: 6) {
-                        Toggle("Clean", isOn: Binding(get: { edit.timeline.clean }, set: { _ in edit.toggleClean() }))
+                        Toggle(tall < 60 ? "Denoise" : "Remove noise", isOn: Binding(get: { edit.timeline.clean }, set: { _ in edit.toggleClean() }))
                             .disabled(!edit.canClean || edit.cleaning)
-                            .howTo("Clean")
+                            .howTo("Remove noise")
                         if edit.cleaning { ProgressView().controlSize(.mini) }
                     }
                 }
@@ -826,6 +828,69 @@ private struct HeadLine: View {
     }
 }
 
+/// The whole take, small. The frame is what the timeline shows.
+struct Overview: View {
+    @ObservedObject var edit: EditorModel
+    static let height = 18.0
+    /// From the frame's left to the mouse, as a share of the width.
+    @State private var hold: Double?
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(Double(geo.size.width), 1), total = max(edit.span, 0.1), wide = max(width / edit.zoom, 10)
+            let x = min(edit.left / total * width, width - wide)
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 4).fill(Color.control)
+                Canvas { c, size in draw(c, size) }
+                HeadLine(head: edit.head, axis: edit.axis, left: 0, perPoint: total / width).opacity(0.7)
+                RoundedRectangle(cornerRadius: 4).fill(.white.opacity(edit.zoom > 1 ? 0.16 : 0))
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.white.opacity(edit.zoom > 1 ? 0.9 : 0.25), lineWidth: 1.5))
+                    .frame(width: wide).offset(x: x)
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { drag($0.startLocation.x, $0.location.x, x, wide, width) }
+                .onEnded { _ in hold = nil })
+            .pointer(edit.zoom > 1 ? .sideways : nil)
+        }
+        .frame(height: Self.height)
+        .howTo("Overview")
+        .accessibilityLabel("Overview of the whole take")
+    }
+
+    /// Takes the frame along. Pressed beside it, the frame comes to the mouse. Zoomed out, the playhead does.
+    private func drag(_ press: Double, _ now: Double, _ x: Double, _ wide: Double, _ width: Double) {
+        guard edit.zoom > 1 else {
+            edit.pause()
+            return edit.scrub(to: min(max(now / width, 0), 1) * edit.span)
+        }
+        if hold == nil { hold = press >= x && press <= x + wide ? press - x : wide / 2 }
+        edit.scroll(to: (now - (hold ?? 0)) / width * edit.span)
+    }
+
+    private func draw(_ c: GraphicsContext, _ size: CGSize) {
+        let axis = edit.axis, columns = Int(size.width / 2), total = axis.total, rate = EditMedia.peakRate, peaks = edit.peaks
+        guard columns > 0, total > 0, let loud = peaks.max(), loud > 0 else { return }
+        let cuts = edit.timeline.removed(in: edit.length)
+        var wave = Path(), off = Path(), added = Path(), at = 0
+        for i in 0..<columns {
+            let v = total * Double(i) / Double(columns), x = Double(i) * 2
+            if axis.inside(v) != nil {
+                added.addRect(.init(x: x, y: size.height / 2 - 3, width: 2, height: 6))
+                continue
+            }
+            let t = axis.time(v), first = max(0, Int(t * rate)), last = min(peaks.count, first + max(1, Int(total / Double(columns) * rate)))
+            guard first < last else { continue }
+            while at < cuts.count, cuts[at].end <= t { at += 1 }
+            let h = max(1, Double((peaks[first..<last].max() ?? 0) / loud) * (size.height - 4)), bar = CGRect(x: x, y: (size.height - h) / 2, width: 1.4, height: h)
+            if at < cuts.count, cuts[at].contains(t) { off.addRect(bar) } else { wave.addRect(bar) }
+        }
+        c.fill(wave, with: .color(.white.opacity(0.45)))
+        c.fill(off, with: .color(.red.opacity(0.6)))
+        c.fill(added, with: .color(.green.opacity(0.6)))
+    }
+}
+
 /// Scrolling and pinching. Every other event goes through.
 struct Wheel: NSViewRepresentable {
     let action: (_ x: Double, _ y: Double, _ pinch: Double, _ at: Double) -> Void
@@ -844,7 +909,14 @@ struct Wheel: NSViewRepresentable {
         }
 
         private func at(_ e: NSEvent) -> Double { Double(convert(e.locationInWindow, from: nil).x) }
-        override func scrollWheel(with e: NSEvent) { action(Double(e.scrollingDeltaX), Double(e.scrollingDeltaY), 0, at(e)) }
+        override func scrollWheel(with e: NSEvent) {
+            if e.modifierFlags.contains(.command) {
+                // A mouse wheel moves in big steps.
+                let by = Double(e.scrollingDeltaY) * (e.hasPreciseScrollingDeltas ? 0.006 : 0.08)
+                return action(0, 0, min(max(by, -0.4), 0.4), at(e))
+            }
+            action(Double(e.scrollingDeltaX), Double(e.scrollingDeltaY), 0, at(e))
+        }
         override func magnify(with e: NSEvent) { action(0, 0, Double(e.magnification), at(e)) }
     }
 }
@@ -919,6 +991,16 @@ struct EditorBar: View {
                 ControlButton("Record over", "N", "record.circle", help: "Record over", tint: .red) { model.recordOver() }
                 ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
                 ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
+                Menu {
+                    BlurShapes(edit: edit)
+                    Divider()
+                    Button("Blur Settings") {
+                        UserDefaults.standard.set("cuts", forKey: "editPanel")
+                        edit.show(.blurs)
+                    }
+                } label: { ControlFace(title: "Masking", key: "B", icon: "eye.slash", filled: edit.blurTool != nil) }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                    .focusable(false).disabled(edit.frameSize == .zero).opacity(edit.frameSize == .zero ? 0.35 : 1).howTo("Masking")
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
                 ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo an edit") { edit.undo() }.disabled(!edit.canUndo)
             }

@@ -114,7 +114,7 @@ final class Cleaner: ObservableObject {
                 var out = EditorModel.Found(parts: found)
                 if whole {
                     out.parts = Tidy.join(edit.timeline.repeats(in: edit.said, .init(within: defaults.object(forKey: "repeatWithin") as? Double ?? 60, alike: defaults.object(forKey: "repeatAlike") as? Double ?? 0.7)), found)
-                    out.pause = defaults.object(forKey: "pauseLength") as? Double ?? 1
+                    out.pause = PauseRule(defaults)
                     if let heard = try await also {
                         self.last = heard
                         let strength = Fillers.Strength(rawValue: defaults.object(forKey: "fillerStrength") as? Int ?? Fillers.Strength.normal.rawValue) ?? .normal
@@ -193,6 +193,63 @@ final class Cleaner: ObservableObject {
         done = nil
         task = nil
         note = text
+    }
+}
+
+extension PauseRule {
+    /// What was picked under Pauses.
+    init(_ defaults: UserDefaults) {
+        self.init(atLeast: defaults.object(forKey: "pauseLength") as? Double ?? 0.7,
+                  leave: defaults.bool(forKey: "pauseRemove") ? Self.remove : defaults.object(forKey: "pauseLeave") as? Double ?? 0.2)
+    }
+}
+
+/// Under Pauses.
+struct PauseTools: View {
+    let model: AppModel
+    @ObservedObject var edit: EditorModel
+    @AppStorage("pauseLength") private var length = 0.7
+    @AppStorage("pauseLeave") private var leave = 0.2
+    @AppStorage("pauseRemove") private var remove = false
+    /// While the slider moves.
+    @State private var sliding: Double?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Pauses this long or longer").font(.system(size: 12))
+            HStack(spacing: 8) {
+                // The low end is where it matters.
+                Slider(value: Binding(get: { log(sliding ?? length) }, set: { sliding = (exp($0) * 20).rounded() / 20 }), in: log(0.2)...log(5)) { if !$0, let new = sliding { length = new; sliding = nil } }
+                    .controlSize(.small).howTo("Cut long pauses", "How long a silence has to be.").accessibilityLabel("How long a pause has to be")
+                seconds(Binding(get: { sliding ?? length }, set: { length = min(max($0, PauseRule.shortest), 60) }), "How long a pause has to be, in seconds")
+            }
+            HStack(spacing: 8) {
+                Picker("", selection: $remove) {
+                    Text("Shorten to").tag(false)
+                    Text("Remove").tag(true)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityLabel("What happens to a pause")
+                .howTo("Shorten or remove")
+                if !remove { seconds(Binding(get: { leave }, set: { leave = min(max($0, PauseRule.remove), 5) }), "How much of a pause stays, in seconds") }
+            }
+            let rule = PauseRule(atLeast: length, leave: remove ? PauseRule.remove : leave), found = edit.pauses(rule), saved = found.reduce(0) { $0 + $1.length }
+            Button(found.isEmpty ? "No pauses that long" : "Cut \(found.count) \(found.count == 1 ? "pause" : "pauses") (\(String(format: "%.1f s", saved)))") {
+                let n = edit.cutPauses(rule)
+                model.say("Cut \(n) \(n == 1 ? "pause" : "pauses"), \(String(format: "%.1f", saved)) seconds")
+            }
+            .disabled(found.isEmpty).howTo("Cut long pauses")
+        }
+        .focusable(false)
+    }
+
+    private func seconds(_ value: Binding<Double>, _ name: String) -> some View {
+        HStack(spacing: 4) {
+            TextField("", value: value, format: .number.precision(.fractionLength(0...2)))
+                .textFieldStyle(.roundedBorder).frame(width: 48).multilineTextAlignment(.trailing).monospacedDigit()
+                .help(name + ".").accessibilityLabel(name)
+            Text("s").foregroundStyle(.secondary)
+        }
+        .font(.system(size: 12))
     }
 }
 

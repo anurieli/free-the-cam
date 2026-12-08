@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.24 (2026-12-08)
+
+- Pauses are found in the video as it is now. A silence where two parts meet counts as one pause, so it's no longer missed. The button says how many there are and how long they are, and counts again after every edit.
+- A pause can be as short as 0.2 seconds, with a slider or a number you type. Shorten leaves a little of each one, Remove takes it out.
+- The top bar is cleaner. Continue recording is only the + at the end of the timeline, or E. Blur is called Masking and is at the bottom with the other tools. Send to Footage is at the right. Clean is called Remove noise.
+- A strip above the timeline shows the whole take. Drag its frame to go anywhere when you're zoomed in. Hold Cmd and scroll to zoom where the mouse is.
+
 ## 1.23 (2026-12-08)
 
 - Cutting is much simpler. The list has four kinds of cuts: Repeats, Pauses, Fillers and My cuts. A fifth, Slips, shows up only when Clean up or Claude cut something else. Click a cut to hear it. Each cut has one button, Don't cut. The on and off switches, select boxes, Turn on, Turn off, Put back and the Suggested list are gone.

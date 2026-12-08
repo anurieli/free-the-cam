@@ -534,6 +534,12 @@ final class ImportTests: XCTestCase {
             let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: rep)
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("items-cuts.png"))
+            edit.show(.pauses)
+            try await Task.sleep(for: .seconds(1))
+            let second = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: second)
+            try second.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("items-pauses.png"))
+            edit.show(.slips)
         }
         XCTAssertEqual(edit.undo(), "Clean Up")
         XCTAssertEqual(edit.timeline, clean, "one undo takes back all of it")

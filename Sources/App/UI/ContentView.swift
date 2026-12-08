@@ -463,34 +463,43 @@ struct ControlButton: View {
         self.action = action
     }
 
+    var body: some View {
+        Button(action: action) { ControlFace(title: title, key: key, icon: icon, tint: tint, filled: filled) }
+            .buttonStyle(PressStyle())
+            .focusable(false)
+            .opacity(enabled ? 1 : 0.35)
+            .howTo(help)
+    }
+}
+
+struct ControlFace: View {
+    let title: String, key: String, icon: String
+    var tint = Color.white
+    var filled = false
+    @Environment(\.fit) private var fit
+
     private var textColor: Color { filled && tint != .red ? .black : .white }
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 5 * fit) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 6) {
-                        Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
-                        Text(title).font(.system(size: 16, weight: .semibold)).fixedSize()
-                    }
-                    VStack(spacing: 2) {
-                        Image(systemName: icon).font(.system(size: 13)).frame(height: 14).foregroundStyle(filled ? textColor : tint)
-                        Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
-                    }
+        VStack(spacing: 5 * fit) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
+                    Text(title).font(.system(size: 16, weight: .semibold)).fixedSize()
                 }
-                KeyCap(key)
+                VStack(spacing: 2) {
+                    Image(systemName: icon).font(.system(size: 13)).frame(height: 14).foregroundStyle(filled ? textColor : tint)
+                    Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                }
             }
-            .foregroundStyle(textColor)
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity)
-            .frame(height: Self.height(fit))
-            .background(filled ? tint : Color.control, in: RoundedRectangle(cornerRadius: 10))
-            .contentShape(Rectangle())
+            KeyCap(key)
         }
-        .buttonStyle(PressStyle())
-        .focusable(false)
-        .opacity(enabled ? 1 : 0.35)
-        .howTo(help)
+        .foregroundStyle(textColor)
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity)
+        .frame(height: ControlButton.height(fit))
+        .background(filled ? tint : Color.control, in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle())
     }
 }
 

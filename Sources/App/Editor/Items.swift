@@ -84,7 +84,6 @@ struct ItemsPanel: View {
     let model: AppModel
     @ObservedObject var edit: EditorModel
     @AppStorage("editPanel") private var panel = "cuts"
-    @AppStorage("pauseLength") private var pause = 1.0
     @AppStorage("repeatWithin") private var within = 60.0
     @AppStorage("repeatAlike") private var alike = 0.7
     @State private var rules = false
@@ -156,18 +155,7 @@ struct ItemsPanel: View {
             switch edit.kind {
             case .cuts, .slips: EmptyView()
             case .fillers: if case .ready = edit.words { FillerTools(edit: edit, cleaner: edit.fillerFinder) }
-            case .pauses:
-                Flow {
-                    Button("Cut long pauses") {
-                        let n = edit.cutPauses(atLeast: pause)
-                        model.say(n == 0 ? "No long pauses found" : "Cut \(n) \(n == 1 ? "pause" : "pauses")")
-                    }
-                    .howTo("Cut long pauses").disabled(edit.peaks.isEmpty)
-                    Picker("", selection: $pause) {
-                        ForEach([0.5, 1, 2, 3], id: \.self) { Text("\($0.formatted()) s").tag($0) }
-                    }
-                    .labelsHidden().frame(width: 76).howTo("Cut long pauses", "How long a pause has to be.")
-                }
+            case .pauses: if !edit.peaks.isEmpty { PauseTools(model: model, edit: edit) }
             case .repeats:
                 if case .ready = edit.words {
                     Flow {
@@ -188,7 +176,7 @@ struct ItemsPanel: View {
                             }
                     }
                 }
-            case .blurs: BlurButton(edit: edit, title: "Add a blur")
+            case .blurs: BlurButton(edit: edit)
             case .stars: Button("Star this spot") { edit.star() }.howTo("Star")
             case .parts:
                 Flow {
@@ -285,21 +273,22 @@ struct ItemsPanel: View {
     }
 }
 
-/// Every shape of blur, and the list of them.
+/// Every shape of blur.
 struct BlurButton: View {
     @ObservedObject var edit: EditorModel
-    var title = "Blur"
-    var all: (() -> Void)?
+    var title = "Add a blur"
 
     var body: some View {
-        Menu {
-            ForEach(Blur.Shape.allCases, id: \.self) { s in Button { edit.startBlur(s) } label: { Label(s.label, systemImage: s.icon) }.help(HelpCatalog.tip(s == .drawn ? "Draw it" : "Blur")) }
-            if let all {
-                Divider()
-                Button("Blur Settings") { all() }
-            }
-        } label: { Label(title, systemImage: "eye.slash") }
+        Menu { BlurShapes(edit: edit) } label: { Label(title, systemImage: "eye.slash") }
         .fixedSize().focusable(false).disabled(edit.frameSize == .zero)
-        .howTo("Blur")
+        .howTo("Masking")
+    }
+}
+
+struct BlurShapes: View {
+    let edit: EditorModel
+
+    var body: some View {
+        ForEach(Blur.Shape.allCases, id: \.self) { s in Button { edit.startBlur(s) } label: { Label(s.label, systemImage: s.icon) }.help(HelpCatalog.tip(s == .drawn ? "Draw it" : "Masking")) }
     }
 }

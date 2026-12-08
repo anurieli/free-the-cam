@@ -87,6 +87,8 @@ final class EditorModel: ObservableObject {
     private var more: [Edit.More] = []
     private var firstSeek: Double?
     private var pieces: [Timeline.Piece] = []
+    private var pauseKey: PauseKey?
+    private var pausesLeft: [Timeline.Pause] = []
     /// Seconds in the edited video. An added part is one point in the recording, so `head` is not enough.
     private var place = 0.0
     private var seeking = false
@@ -1150,8 +1152,8 @@ final class EditorModel: ObservableObject {
     struct Found {
         /// What was said twice, and other parts to leave out.
         var parts: [Timeline.Suggestion] = [], fillers: [Timeline.Suggestion] = []
-        /// How long a pause has to be. nil: they stay.
-        var pause: Double?
+        /// Which pauses. nil: they stay.
+        var pause: PauseRule?
     }
 
     func cutRepeats(_ rule: Repeats.Rule) -> Int { cut(.init(parts: timeline.repeats(in: said, rule)), "Cut Repeats")[.repeats] ?? 0 }
@@ -1165,6 +1167,7 @@ final class EditorModel: ObservableObject {
             }
             // Earlier ones that were never answered.
             if n.values.contains(where: { $0 > 0 }) { t.cuts.removeAll { $0.isSuggestion && $0.hint?.by == nil } }
+            // Last, so silences that now meet are one pause.
             if let pause = found.pause { n[.pauses] = cutPauses(&t, pause) }
         }
         return n
@@ -1227,17 +1230,32 @@ final class EditorModel: ObservableObject {
     func toggleClean() { change("Clean") { $0.clean.toggle() } }
     func setVolume(_ v: Double) { change("Volume") { $0.volume = v } }
 
-    func cutPauses(atLeast seconds: Double = 1) -> Int {
+    func cutPauses(_ rule: PauseRule) -> Int {
         var n = 0
-        change("Cut Pauses") { n = cutPauses(&$0, seconds) }
+        change("Cut Pauses") { n = cutPauses(&$0, rule) }
         return n
     }
 
-    private func cutPauses(_ t: inout Timeline, _ seconds: Double) -> Int {
-        // Only the parts that are still in.
-        let kept = t.kept(in: length)
-        let new = Timeline.pauses(in: peaks, rate: EditMedia.peakRate, atLeast: seconds).filter { r in kept.contains { $0.start <= r.start && $0.end >= r.end } }
-        return new.filter { t.addCut($0.start, $0.end, why: "Pause", in: length) != nil }.count
+    /// The ones that are left in the video as it is now.
+    func pauses(_ rule: PauseRule) -> [Timeline.Pause] {
+        let key = PauseKey(rule: rule, timeline: timeline, peaks: peaks.count, parts: partPeaks.mapValues(\.count))
+        if key != pauseKey {
+            pauseKey = key
+            pausesLeft = pauses(rule, in: timeline)
+        }
+        return pausesLeft
+    }
+
+    private struct PauseKey: Equatable { var rule: PauseRule, timeline: Timeline, peaks: Int, parts: [String: Int] }
+
+    private func pauses(_ rule: PauseRule, in t: Timeline) -> [Timeline.Pause] {
+        t.pauses(rule, in: length, files: Set(media?.fills.keys.map { $0 } ?? []), rate: EditMedia.peakRate) { $0.map(peaks(of:)) ?? peaks }
+    }
+
+    private func cutPauses(_ t: inout Timeline, _ rule: PauseRule) -> Int {
+        let found = pauses(rule, in: t)
+        t.cut(found, in: length)
+        return found.count
     }
 
     // MARK: Blur

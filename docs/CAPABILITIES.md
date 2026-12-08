@@ -104,11 +104,12 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Duplicate a part | `Cmd+D`, or right-click | Logic and playing tested, menu built |
 | Make a part shorter or longer | Drag its edges | Logic tested, not tried by hand with a mouse |
 | Show or hide the cuts | `H`, or Show cuts | Timeline tested, switch built |
-| Zoom, and change the timeline's height | `Cmd +`, `Cmd -`, `Cmd 0`, pinch, slider, the handle above | Built |
+| Zoom, and change the timeline's height | `Cmd +`, `Cmd -`, `Cmd 0`, pinch, `Cmd` scroll, slider, the handle above | `Cmd` scroll tested, the rest built |
+| See the whole take while zoomed in, and drag to any point | The strip above the timeline | Built |
 | Silence the voice and keep the picture | `M` | Tested |
 | See the picture and sound of every part, also added ones | Editor timeline | Tested with generated video |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
-| Clean the voice | Clean, beside the timeline | Tested with generated sound, not a real voice |
+| Remove noise from the voice | Remove noise, beside the timeline | Tested with generated sound, not a real voice |
 | List cuts, words, fillers, pauses, blurs, stars or added parts, and change several at once | Items panel | Selecting and changing tested, panel built |
 | Clean up in one click, or cut what you ask for, with Apple's AI on this Mac | Items panel | Tested |
 | The same with Claude, with your own API key | Settings, then Items panel | Tested without calling Claude |
@@ -117,7 +118,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
 | Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
 | Cut sentences said more than once | Items panel, under Repeats | Tested |
-| Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
+| Shorten or remove pauses, also where two parts meet, down to 0.2 seconds | Items panel, under Pauses | Finding and cutting tested, finding also on real takes, buttons built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
 | Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take. Downloading the model from inside the app built |
@@ -128,7 +129,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Delete a part outright | `Delete` | Tested |
 | Move unused parts to the Trash | Clean up unused parts | Finding them tested, button built |
 | Export a raw package for an editor | Export | Files tested, not yet opened in other editing programs |
-| Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Blur | Export tested with generated video, drawing on the picture built |
+| Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Masking | Export tested with generated video, drawing on the picture built |
 | Drag a blur and see it change in the picture | Drag it, or a dot | Tested with generated video |
 | Duplicate or delete a blur | Right-click it | Duplicating tested, menu built |
 | Show which edges can be dragged, and the time while dragging | Mouse over a cut's edge or a blur | Built |
@@ -267,9 +268,10 @@ Open a take to edit it. Edits save themselves, and your recording is never chang
 - **Play, Pause** (`Space`): Plays the take with the cuts taken out.
 - **Show original** (`C`): Plays everything you recorded, cuts included.
 - **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Or drag the numbers above the timeline, or the white line.
-- **Zoom** (`Cmd +`, `Cmd -`, `Cmd 0`): Zoom in for small cuts, or out to see more. You can also pinch, or use the slider beside the timeline. Cmd 0 shows the whole take. Drag the handle above the timeline to change its height.
+- **Zoom** (`Cmd +`, `Cmd -`, `Cmd 0`): Zoom in for small cuts, or out to see more. You can also pinch, hold Cmd and scroll, or use the slider beside the timeline. Cmd 0 shows the whole take. Drag the handle above the timeline to change its height.
+- **Overview**: The strip above the timeline is the whole take. The white frame is the part you see. Drag it to go anywhere.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
-- **Clean**: Takes out rumble and room noise and evens out your voice. Turn it off to compare.
+- **Remove noise**: The switch beside the timeline. Takes out rumble and room noise and evens out your voice. Turn it off to compare.
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
 - **Back to recording** (`R`): Goes back to the camera. Press it again to start a new take.
 
@@ -306,18 +308,19 @@ Everything you did to a take is listed at the right: cuts, blurs, stars and more
 - **Pick a type**: Repeats, Pauses and Fillers are what was cut for you. My cuts are the ones you made. Slips shows up when Clean up or Claude cut something else. Below them are blurs, stars and parts you added. Click one to see its list.
 - **Pick several** (`Cmd click`, `Shift click`): Click one to go there. Hold Cmd or Shift and click more, then press Delete.
 - **Cut it or not**: Everything crossed out is cut. Click one to hear it play from a second before. Click Don't cut to keep that part in the video. If one has a dashed edge, it isn't cut yet, and you click Cut it or Don't cut.
-- **Cut long pauses**: Under Pauses. Finds every silence as long as you pick, and cuts it.
+- **Cut long pauses**: Under Pauses. Pick how long a silence has to be, then cut them all. It listens to the video as it is now, so a silence where two parts meet counts too. Cut something else and the number is counted again.
+- **Shorten or remove**: Shorten leaves a little of each pause, so it sounds natural. Remove takes out almost all of it.
 - **Cut repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It cuts the earlier tries and keeps the last whole one. The gear sets how close together and how alike they have to be.
 
 #### Blur
 
 Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.
 
-- **Blur** (`B`): Press B and drag over what to hide. For an oval or your own shape, use the Blur menu at the top.
+- **Masking** (`B`): Press B and drag over what to hide. For an oval or your own shape, use the Masking button at the bottom.
 - **Draw it**: Draw around the thing, or click its corners and double-click to finish.
 - **Move and resize**: Drag the blur on the picture. Drag its dots to change its shape. The picture changes as you drag.
 - **When it shows**: It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that.
-- **How it looks**: Click the blur, or choose Blur Settings in the Blur menu. At the right you can set how strong it is, how soft its edge is, or squares instead.
+- **How it looks**: Click the blur, or choose Blur Settings under Masking. At the right you can set how strong it is, how soft its edge is, or squares instead.
 - **It moves**: Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two.
 - **Duplicate a blur**: Right-click the blur, on the picture or on its purple bar, and choose Duplicate.
 - **Change several blurs**: Under Blurs, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them.
@@ -409,12 +412,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.24**: Cut pauses as short as you like, also where two parts meet. A strip above the timeline shows the whole take, and Cmd and scroll zooms. The Blur menu is now Masking, at the bottom.
 - **Version 1.23**: Cutting is simpler. Clean up cuts repeats, pauses and fillers in one click, and each cut has one button: Don't cut. No more switches, boxes or suggestions.
 - **Version 1.22**: When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges.
 - **Version 1.21**: When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button.
 - **Version 1.20**: Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings.
 - **Version 1.19**: Everything about AI is in one place: click the gear, then AI. This help is shorter and easier to find your way in.
-- **Version 1.18**: Transcripts are better. They keep your ums and repeats, so you can cut them, and a 17-minute take takes seconds. For an older take, click Make it again above its transcript.
 
 ## Where a take goes
 
