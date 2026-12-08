@@ -15,6 +15,8 @@ extension AppModel {
         var count: Int
         var made: [URL] = []
         var problems: [String] = []
+        /// An AI program asked for it, so the editor stays as it is.
+        var quiet = false
         var running: Bool { now != nil || !left.isEmpty }
     }
 
@@ -73,10 +75,32 @@ extension AppModel {
         guard var done = importing else { return }
         done.now = nil
         importing = done.made.isEmpty && done.problems.isEmpty ? nil : done
-        if done.count == 1, let movie = done.made.first, state == .idle, over == nil { openEditor(await TakeLibrary.item(movie)) }
+        if done.count == 1, !done.quiet, let movie = done.made.first, state == .idle, over == nil { openEditor(await TakeLibrary.item(movie)) }
         let id = done.made
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
             MainActor.assumeIsolated { if let now = self?.importing, !now.running, now.problems.isEmpty, now.made == id { self?.importing = nil } }
+        }
+    }
+
+    /// One video, for an AI program. The new take's movie.
+    func importQuietly(_ url: URL, into project: String?) async throws -> URL {
+        guard importing?.running != true else { throw TakeLibrary.Problem("Free the Cam is importing something else. Try again when it's done.") }
+        importing = Importing(left: [(url, project)], count: 1, quiet: true)
+        let task = Task { await importAll() }
+        importTask = task
+        await task.value
+        if let why = importing?.problems.first(where: { $0.hasPrefix(url.lastPathComponent + ":") }) { throw TakeLibrary.Problem(why) }
+        guard let made = importing?.made.first else { throw TakeLibrary.Problem("The person stopped it.") }
+        return made
+    }
+
+    /// The person, or an AI program they let, says it's right.
+    func use(_ line: LineUpModel, then done: @escaping () -> Void = {}) {
+        line.confirm {
+            self.lineUp = nil
+            self.library.reload()
+            self.say(line.edit.timeline.hidden.isEmpty ? "Picture replaced" : "Picture replaced. Check that your blurs still cover things.")
+            done()
         }
     }
 

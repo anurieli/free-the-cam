@@ -1,3 +1,4 @@
+@testable import Agents
 import Assist
 import AVFoundation
 import SQLite3
@@ -324,6 +325,56 @@ final class ImportTests: XCTestCase {
         let shown = await TakeLibrary.scan(dir).0
         XCTAssertEqual(shown.first { $0.movie.lastPathComponent == p.file }?.partOf, movie.deletingPathExtension().lastPathComponent)
         edit.close()
+    }
+
+    /// An AI program asks for an import, and for a camera file to be attached.
+    @MainActor func testAgentFiles() async throws {
+        _ = NSApplication.shared
+        let model = AppModel.shared
+        model.library.use(dir)
+        defer { model.closeEditor(); model.lineUp = nil; model.importing = nil; UserDefaults.standard.removeObject(forKey: "recordingsFolder") }
+        try Package.create(Package.url("Q", in: dir))
+        for _ in 0..<50 where !model.library.projects.contains("Q") { try await Task.sleep(for: .milliseconds(100)) }
+        let all = talk(10, seed: 14)
+        let host = try await movie("host.mov", 320, 180, green: 30, sound: all, seconds: 10), cam = try await movie("cam.mov", 640, 360, green: 200, sound: heard(Array(all[96_000...]), seed: 5), seconds: 8)
+        let wrong = try await movie("wrong.mov", 320, 180, green: 90, sound: talk(8, seed: 77), seconds: 8)
+        let originals = try [host, cam].map { try Data(contentsOf: $0) }
+        func ask(_ what: AgentRequest.What, _ url: URL, take: String? = nil, project: String? = nil, cut: Bool = false) async -> AgentAnswer {
+            await model.answer(.init(from: "Claude", what: what, until: Date(), project: project, take: take, path: url.path), mayRecord: false, mayCut: cut)
+        }
+        let none = await ask(.bring, dir.appendingPathComponent("none.mov"), project: "Q"), nowhere = await ask(.bring, host, project: "Nope")
+        XCTAssertFalse(none.ok)
+        XCTAssertTrue(!nowhere.ok && nowhere.message.contains("Nope"))
+        let brought = await ask(.bring, host, project: "Q")
+        XCTAssertTrue(brought.ok, brought.message)
+        XCTAssertNil(model.edit, "The editor isn't opened under the person")
+        let id = try XCTUnwrap(brought.take)
+        XCTAssertTrue(id.hasPrefix("Q/"), id)
+
+        let bad = await ask(.attach, wrong, take: id, cut: true)
+        XCTAssertTrue(!bad.ok && bad.message.hasPrefix("No match"), bad.message)
+        XCTAssertNil(model.lineUp)
+        // Editing directly is off: the person has to say yes.
+        let waits = await ask(.attach, cam, take: id)
+        XCTAssertTrue(waits.ok, waits.message)
+        XCTAssertEqual(waits.applied, false)
+        XCTAssertEqual(waits.pieces?.map(\.match), ["sure"])
+        XCTAssertEqual(waits.pieces?.first?.cameraStart ?? -1, 0, accuracy: 0.05)
+        XCTAssertEqual(model.lineUp?.step, .found)
+        XCTAssertNil(model.edit?.timeline.pictures)
+        let busy = await ask(.attach, cam, take: id)
+        XCTAssertFalse(busy.ok)
+        model.lineUp = nil
+        let done = await ask(.attach, cam, take: id, cut: true)
+        XCTAssertEqual(done.applied, true, done.message)
+        XCTAssertNil(model.lineUp)
+        XCTAssertNotNil(model.edit?.timeline.pictures)
+        XCTAssertEqual(model.edit?.undo(), "Replace Picture")
+        XCTAssertEqual(try [host, cam].map { try Data(contentsOf: $0) }, originals)
+
+        // One that wasn't found, or not surely, is never put in by itself.
+        func part(_ offset: Double?, _ sure: Bool) -> LineUpModel.Part { .init(id: 0, host: host, start: 1, end: 5, range: 1...5, offset: offset, sure: sure) }
+        XCTAssertEqual(AppModel.pieces([part(2, true), part(2, false), part(nil, false)]).map(\.match), ["sure", "check", "none"])
     }
 
     /// The take was paused twice. The camera kept running.

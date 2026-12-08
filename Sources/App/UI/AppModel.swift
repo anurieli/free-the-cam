@@ -231,6 +231,13 @@ final class AppModel: ObservableObject {
     private var dropOver = false
     /// A new recording is being put into its take.
     @Published private(set) var placing = false
+    /// An AI program asked for a recording, and this counts down to it.
+    @Published var asked: Asked?
+    /// What it called the next take.
+    var askedTitle: String?
+    /// The movie being recorded, until it's closed.
+    var liveMovie: URL? { active?.files.movie }
+    private var requestTimer: Timer?
     /// The one camera picture. Only its parent view changes, so the camera is never disturbed.
     lazy var preview = PreviewNSView(model: self)
 
@@ -331,6 +338,7 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
+        requestTimer = repeating(0.5) { [weak self] in self?.takeRequests() }
         noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera() }
         useMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
             MainActor.assumeIsolated { self?.lastUse = Date() }
@@ -699,6 +707,8 @@ final class AppModel: ObservableObject {
         let waits = ownCard && !throwAway && result.durationSeconds > 0
         if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks) }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
+        if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
+        askedTitle = nil
         let id = result.files.baseName
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
@@ -1590,6 +1600,10 @@ final class AppModel: ObservableObject {
 
     /// True when the key was ours.
     private func handleKey(_ event: NSEvent) -> Bool {
+        if asked != nil, event.window === window, event.modifierFlags.isDisjoint(with: [.command]) {
+            if event.keyCode == 53 { asked = nil }
+            return true
+        }
         // Nothing else in the window takes plain keys, so macOS would beep at them, into the mic.
         if prompter.draft != nil, event.window === window, event.modifierFlags.intersection([.command, .control, .option]) == .command, isTaking,
            [".", "r"].contains(event.charactersIgnoringModifiers ?? "") { return act(event) }

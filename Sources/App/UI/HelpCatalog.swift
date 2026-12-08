@@ -162,6 +162,8 @@ enum HelpCatalog {
             .init(name: "Ask Claude", text: "Make a transcript of your take first. Then ask Claude something like \u{201C}read my newest take in Free the Cam and cut the fillers\u{201D}. The transcript goes to Claude. Your video and sound don't."),
             .init(name: "Check what Claude suggests", text: "It shows up by itself in Items, under Suggested, with a reason. Nothing is cut until you click Cut it. If Free the Cam is closed, the suggestions wait until you open it."),
             .init(name: "Let agents edit directly", text: "In the AI settings. On, Claude can cut by itself when you ask. Everything it cuts is in Items, under Edited by Claude, and Undo takes it back. Off, it can only suggest."),
+            .init(name: "Let agents start recordings", text: "In the AI settings. It's off until you turn it on. On, you can ask Claude to record while Free the Cam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop."),
+            .init(name: "Ask Claude to import", text: "Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched."),
             .init(name: "Edited by Claude", text: "What Claude cut by itself, with its reasons. It shows up once there is some. Turn one off to play it again, or click Undo all of these."),
             .init(name: "Copy handoff prompt", text: "Copies a message you can paste to an AI agent. It says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first."),
         ]),
@@ -206,12 +208,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.20", text: "Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings."),
             .init(name: "Version 1.19", text: "Everything about AI is in one place: click the gear, then AI. This help is shorter and easier to find your way in."),
             .init(name: "Version 1.18", text: "Transcripts are better. They keep your ums and repeats, so you can cut them, and a 17-minute take takes seconds. For an older take, click Make it again above its transcript."),
             .init(name: "Version 1.17", text: "When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere."),
             .init(name: "Version 1.16", text: "Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in the AI settings."),
             .init(name: "Version 1.15", text: "Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click."),
-            .init(name: "Version 1.14", text: "The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture."),
         ]),
     ]
 

@@ -45,6 +45,7 @@ struct MainView: View {
         }
         .background(Color.windowBack)
         .overlay { if model.showHelp { HowToOverlay(model: model) } }
+        .overlay { if let asked = model.asked { AskedOverlay(asked: asked) { model.asked = nil } } }
         .confirmationDialog(model.asking?.question ?? "", isPresented: Binding(get: { model.asking != nil }, set: { if !$0 { model.asking = nil } }),
                             presenting: model.asking) { over in
             Button(over.kind.name) { model.recordInto(over) }

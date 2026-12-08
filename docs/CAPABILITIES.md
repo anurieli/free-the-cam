@@ -113,6 +113,8 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | The same with Claude, with your own API key | Settings, then Items panel under Suggested | Tested without calling Claude |
 | The same with ChatGPT and your ChatGPT plan, or a model in Ollama | Settings, then Items panel under Suggested or Fillers | Tested with both, on a few made-up sentences |
 | Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in the AI settings | Tested without an AI program. Changing settings files tested, the buttons built |
+| Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
+| Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
 | Find sentences said more than once, and suggest which to cut | Items panel, under Repeats | Tested |
 | Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
@@ -343,6 +345,8 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in Free the Cam and cut the fillers”. The transcript goes to Claude. Your video and sound don't.
 - **Check what Claude suggests**: It shows up by itself in Items, under Suggested, with a reason. Nothing is cut until you click Cut it. If Free the Cam is closed, the suggestions wait until you open it.
 - **Let agents edit directly**: In the AI settings. On, Claude can cut by itself when you ask. Everything it cuts is in Items, under Edited by Claude, and Undo takes it back. Off, it can only suggest.
+- **Let agents start recordings**: In the AI settings. It's off until you turn it on. On, you can ask Claude to record while Free the Cam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
+- **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
 - **Edited by Claude**: What Claude cut by itself, with its reasons. It shows up once there is some. Turn one off to play it again, or click Undo all of these.
 - **Copy handoff prompt**: Copies a message you can paste to an AI agent. It says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first.
 
@@ -403,12 +407,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.20**: Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings.
 - **Version 1.19**: Everything about AI is in one place: click the gear, then AI. This help is shorter and easier to find your way in.
 - **Version 1.18**: Transcripts are better. They keep your ums and repeats, so you can cut them, and a 17-minute take takes seconds. For an older take, click Make it again above its transcript.
 - **Version 1.17**: When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere.
 - **Version 1.16**: Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in the AI settings.
 - **Version 1.15**: Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click.
-- **Version 1.14**: The camera and mic go off when you're not recording. Click the picture to turn them on, or press R. And if your picture is the wrong way around, use Flip Picture.
 
 ## Where a take goes
 

@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.20 (2026-12-07)
+
+- Claude can record for you, over MCP: start, pause, resume and stop. It's off until you turn on Let agents start recordings in the AI settings. The window always comes to the front and counts down from 3, and Esc cancels.
+- Claude can import a video you name, as a new take, and attach a camera file to a take. It says how well each part matched. You check it first, unless agents may edit directly and every part is sure.
+
 ## 1.19 (2026-12-07)
 
 - Settings has an AI tab with everything about AI: who suggests cuts, what's ready on your Mac, transcripts, and connecting Claude. Every place that uses AI has a button to it.

@@ -173,13 +173,7 @@ struct LineUpSheet: View {
                 Spacer()
                 Button("Cancel") { line.stop(); model.lineUp = nil }.keyboardShortcut(.cancelAction)
                 if line.step == .found {
-                    Button("Use This Picture") {
-                        line.confirm {
-                            model.lineUp = nil
-                            model.library.reload()
-                            model.say(line.edit.timeline.hidden.isEmpty ? "Picture replaced" : "Picture replaced. Check that your blurs still cover things.")
-                        }
-                    }
+                    Button("Use This Picture") { model.use(line) }
                     .keyboardShortcut(.defaultAction)
                 }
             }

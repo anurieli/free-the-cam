@@ -3,6 +3,7 @@ import SwiftUI
 /// How another AI program on this Mac is let in. In Settings.
 struct AgentSettings: View {
     @AppStorage("agentsCanCut") private var canCut = true
+    @AppStorage("agentsCanRecord") private var canRecord = false
     @State private var connected: [AgentClient: String] = [:]
     @State private var busy: AgentClient?
     @State private var said = ""
@@ -31,6 +32,8 @@ struct AgentSettings: View {
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         Toggle("Let agents edit directly", isOn: $canCut)
             .help(HelpCatalog.tip("Let agents edit directly"))
+        Toggle("Let agents start recordings", isOn: $canRecord)
+            .help(HelpCatalog.tip("Let agents start recordings"))
     }
 
     private func look() { connected = AgentClient.allCases.reduce(into: [:]) { $0[$1] = $1.connected } }

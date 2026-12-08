@@ -1,14 +1,21 @@
 # Agents
 
-An AI program on this Mac can read transcripts and edit. The person can take all of it back.
+An AI program on this Mac can read transcripts, edit, import and, if the person turns it on, record. The person can undo every edit.
 
 ## Rules
 
 - `free-the-cam-mcp` is inside the app. It speaks MCP over standard input and output, opens no port, and ends with the program that started it.
-- Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars` and `rename_take`. It never gives out or changes video or sound.
+- Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars`, `rename_take`, `start_recording`, `pause_recording`, `resume_recording`, `stop_recording`, `recording_status`, `import_video` and `attach_camera_file`. It never gives out or changes video or sound.
 - It never changes a take. It leaves a note in `~/Library/Application Support/Free the Cam/Agents`, and the app takes it in within a few seconds, whether the take is open or not. While recording, or when the app is closed, notes wait. After a week, a note for a take that can't be found is thrown away.
 - Suggestions are dashed and off, like those of Clean up, and say who they are from. One Undo takes back one note.
 - `apply_cuts`, `restore`, `add_stars` and `rename_take` work only with Let agents edit directly on in Settings. It is on at first, but nothing can use it until the person clicks Connect. What was cut that way is in Items, under Edited by Claude, with reasons and one button to put all of it back. The app checks again when it takes the note in, and turns the cuts into suggestions if it was turned off meanwhile.
+- Recording and importing is done by the app, and only now. The program leaves a request in `Agents/Requests`, and the app takes it out and leaves an answer. If the app doesn't take it within 5 seconds, the program takes it back. The app throws away a request that is too old, so a recording never starts later.
+- `start_recording`, `pause_recording`, `resume_recording` and `stop_recording` need Let agents start recordings, in the AI settings. It is off at first. The program and the app both check it. `recording_status` only looks.
+- A recording never starts unseen. The window comes to the front, above others, and a red cover counts 3, 2, 1 and says who asked. Esc or Cancel stops it. If the window can't be seen at any moment of it, or the screen is locked, nothing is recorded. After that it looks like any recording.
+- `camera_mode` is `app` or `own_card`. With `own_card`, the person still presses record on the camera.
+- It doesn't record while something else is being exported, imported or asked about. It doesn't ask macOS for permission on its own.
+- `import_video` copies one video into a project that exists, and the original stays. It doesn't open the editor.
+- `attach_camera_file` lines a file up by sound and gives each part between pauses as `sure`, `check` or `none`. The sheet stays open for the person to confirm. It is confirmed by itself only with Let agents edit directly on, and every part `sure`.
 - Connect adds one entry to a program's settings, only when it's clicked. For the Claude app, the file is copied first and everything else in it stays. If it can't be read, it isn't touched. Claude Code changes its own file.
 - A program can point at transcript lines or words instead of times. Lines keep their numbers when something is cut.
 - What was recorded into a take in place of something else isn't in the transcript it gets.
@@ -21,7 +28,11 @@ An AI program on this Mac can read transcripts and edit. The person can take all
 | 2026-12-07 | Two programs saving the same take could lose an edit, because the editor saves what it has in memory. | Only the app saves takes. The other program leaves notes. |
 | 2026-12-07 | Setting it up meant pasting a command or editing a file. | Connect and Disconnect. |
 | 2026-12-07 | Every cut had to be accepted by hand, also when the person had asked for it. | Agents edit directly unless that is turned off. |
+| 2026-12-07 | Claude could edit takes, but not make one. | It can record, import and attach a camera file. |
+| 2026-12-07 | A program that can turn on a camera has to be impossible to miss. | Off at first, and a countdown that must be seen. |
+| 2026-12-07 | Notes wait for the app to open. A recording must not. | Requests, which run out after seconds. |
+| 2026-12-07 | A wrong match puts the wrong picture in a take. | Any part that isn't sure leaves it to the person. |
 
 ## Code
 
-`AgentServer` in `Agents` has the tools, `AgentLibrary` reads the takes, and `AgentNote` is a note. `AppModel.takeNotes` takes them in. `AgentClient.swift` connects, and `AgentSettings.swift` is the part in Settings.
+`AgentServer` in `Agents` has the tools, `AgentLibrary` reads the takes, `AgentNote` is a note, and `AgentRequest` is a request. `AgentRequests.swift` in the app does what's asked, and has the countdown. `AppModel.takeNotes` takes notes in. `AgentClient.swift` connects, and `AgentSettings.swift` is the part in Settings.

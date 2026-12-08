@@ -37,7 +37,7 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 
 - It finds ums, slips and rambles, and tells you why. You say yes or no to each cut.
 - Use the Claude or ChatGPT plan you already pay for, with no API key. Or a free model on your Mac, with Ollama or Apple's AI.
-- Connect Claude, and ask it to read your takes and edit them. It works over MCP.
+- Connect Claude, and ask it to read your takes, edit them, and import videos. It can start a recording too, if you turn that on. It works over MCP.
 - Transcripts are made on your Mac.
 
 ![Who helps you, all in one place](docs/images/ai.png)

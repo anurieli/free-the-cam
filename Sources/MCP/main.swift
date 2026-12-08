@@ -13,7 +13,7 @@ func root() -> URL {
 }
 
 let notes = ProcessInfo.processInfo.environment["FREE_THE_CAM_NOTES"].map { URL(fileURLWithPath: $0) } ?? AgentNote.folder
-let server = AgentServer(library: { AgentLibrary(root: root()) }, folder: notes, mayCut: { settings.object(forKey: "agentsCanCut") as? Bool ?? true })
+let server = AgentServer(library: { AgentLibrary(root: root()) }, folder: notes, mayCut: { settings.object(forKey: "agentsCanCut") as? Bool ?? true }, mayRecord: { settings.bool(forKey: "agentsCanRecord") })
 while let line = readLine() {
     guard !line.allSatisfy(\.isWhitespace) else { continue }
     if let answer = await server.answer(line) { print(answer) }

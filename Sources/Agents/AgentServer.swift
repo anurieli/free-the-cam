@@ -4,19 +4,21 @@ import Foundation
 import Render
 import Transcription
 
-/// Speaks MCP, one JSON message per line, so an AI program on this Mac can read transcripts and suggest cuts.
+/// Speaks MCP, one JSON message per line, so an AI program on this Mac can read transcripts, edit, record and import.
 package final class AgentServer {
     private let library: () -> AgentLibrary
     private let folder: URL
     private let mayCut: () -> Bool
+    private let mayRecord: () -> Bool
     private let patience: Double
     private var client = "An AI"
 
     /// `patience`: seconds to wait for the app to pick a note up.
-    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, patience: Double = 5) {
+    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5) {
         self.library = library
         self.folder = folder
         self.mayCut = mayCut
+        self.mayRecord = mayRecord
         self.patience = patience
     }
 
@@ -59,7 +61,8 @@ package final class AgentServer {
 
     static let instructions = """
     Free the Cam is a recording app on this Mac. Its takes are videos of someone talking. Read a take's transcript with get_transcript, then cut with apply_cuts, or put it forward with suggest_cuts if the person wants to decide, or if cutting is turned off. \
-    What you cut is listed in the app with your reasons, and the person can undo it. For fillers, ask for words and point at them with first_word and last_word. Judge each by what's around it. Times are seconds in the recording. Recordings are never changed.
+    What you cut is listed in the app with your reasons, and the person can undo it. For fillers, ask for words and point at them with first_word and last_word. Judge each by what's around it. Times are seconds in the recording. Recordings are never changed. \
+    Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them.
     """
 
     private static var tools: [[String: Any]] {
@@ -89,6 +92,17 @@ package final class AgentServer {
             tool("restore", "Plays parts of a take again that were cut. The recording is never changed, so anything cut can come back.", ["take": take, "parts": ["type": "array", "items": part] as [String: Any]], ["take", "parts"], reads: false),
             tool("add_stars", "Marks good moments in a take.", ["take": take, "seconds": ["type": "array", "items": number] as [String: Any]], ["take", "seconds"], reads: false),
             tool("rename_take", "Gives a take another name. Its files keep theirs.", ["take": take, "title": string], ["take", "title"], reads: false),
+            tool("start_recording", "Starts a recording in Free the Cam, when the person asks for it. The app comes to the front and counts 3, 2, 1, and they can cancel. Works only while the app is open and they turned on Let agents start recordings.",
+                 ["project": about(string, "Which project it goes in, from list_projects. The one that's open if left out."), "title": about(string, "The take's name."),
+                  "camera_mode": ["type": "string", "enum": ["app", "own_card"], "description": "app: Free the Cam records the camera's picture. own_card: the camera records to its own card, and Free the Cam records the sound and a small picture. The person then has to press record on the camera too. As it's set if left out."] as [String: Any]], reads: false),
+            tool("pause_recording", "Pauses the recording. Needs Let agents start recordings.", reads: false),
+            tool("resume_recording", "Keeps recording after a pause. Needs Let agents start recordings.", reads: false),
+            tool("stop_recording", "Stops the recording and saves it, or cancels the countdown. Gives the new take's id. Needs Let agents start recordings.", reads: false),
+            tool("recording_status", "Whether Free the Cam is open, what it's doing, for how long, and whether agents may start recordings."),
+            tool("import_video", "Copies a video the person named into a project, as a new take. The original stays as it is. Gives the new take's id.",
+                 ["path": about(string, "The video's full path. MOV, MP4 or M4V."), "project": about(string, "Which project, from list_projects. The one that's open if left out.")], ["path"], reads: false),
+            tool("attach_camera_file", "Puts a camera's own video in place of a take's picture. It's lined up by sound, each part between pauses by itself, and you get how well each matched: sure, check or none. The person confirms it in the app, unless they let agents edit directly and every part is sure.",
+                 ["take": take, "path": about(string, "The camera video's full path.")], ["take", "path"], reads: false),
         ]
     }
 
@@ -117,8 +131,61 @@ package final class AgentServer {
                 guard note.name != nil else { throw Wrong(text: "Give a title.") }
             }
             return try await send(note) ? (name == "rename_take" ? "Renamed." : "Done. The person can undo it in Free the Cam.") : Self.later
+        case "start_recording", "pause_recording", "resume_recording", "stop_recording":
+            guard mayRecord() else { throw Wrong(text: "Recording is off for agents. Only the person can turn on Let agents start recordings, in Free the Cam's AI settings.") }
+            let what: [String: AgentRequest.What] = ["start_recording": .start, "pause_recording": .pause, "resume_recording": .resume, "stop_recording": .stop]
+            var r = request(what[name]!)
+            if name == "start_recording" {
+                r.project = given["project"] as? String
+                r.title = given["title"] as? String
+                r.camera = given["camera_mode"] as? String
+                guard r.camera == nil || ["app", "own_card"].contains(r.camera) else { throw Wrong(text: "camera_mode is app or own_card.") }
+            }
+            return try await ask(r, wait: 40)
+        case "recording_status": return try await ask(request(.status), wait: 5)
+        case "import_video":
+            var r = request(.bring)
+            r.path = try path(given)
+            r.project = given["project"] as? String
+            return try await ask(r, wait: 220)
+        case "attach_camera_file":
+            var r = request(.attach)
+            r.path = try path(given)
+            r.take = try find(given).1.id
+            return try await ask(r, wait: 220)
         default: throw Wrong(text: "There is no tool called \(name).")
         }
+    }
+
+    // MARK: What only the app can do
+
+    private func request(_ what: AgentRequest.What) -> AgentRequest { .init(from: client, what: what, until: Date().addingTimeInterval(patience + 1)) }
+
+    private func path(_ given: [String: Any]) throws -> String {
+        let path = ((given["path"] as? String ?? "") as NSString).expandingTildeInPath
+        guard path.hasPrefix("/") else { throw Wrong(text: "Give the file's full path.") }
+        return path
+    }
+
+    private func ask(_ request: AgentRequest, wait: Double) async throws -> String {
+        let requests = AgentRequest.folder(in: folder), url = try request.leave(in: requests), fm = FileManager.default
+        var until = Date().addingTimeInterval(patience)
+        while Date() < until, fm.fileExists(atPath: url.path) { try await Task.sleep(for: .milliseconds(100)) }
+        // Taken back, so it can't be done later. If that fails, the app has just taken it.
+        if (try? fm.removeItem(at: url)) != nil { throw Wrong(text: "Free the Cam isn't open, or it's busy. Ask the person to open it. Nothing was done.") }
+        until = Date().addingTimeInterval(wait)
+        let file = AgentAnswer.url(for: request.id, in: requests)
+        while Date() < until {
+            if let data = try? Data(contentsOf: file), let answer = try? JSONDecoder().decode(AgentAnswer.self, from: data) {
+                try? fm.removeItem(at: file)
+                guard answer.ok else { throw Wrong(text: answer.message) }
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                return String(decoding: try encoder.encode(answer), as: UTF8.self)
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw Wrong(text: "Free the Cam is still working on it. Look in the app before you try again.")
     }
 
     private func find(_ given: [String: Any]) throws -> (AgentLibrary, AgentLibrary.Take) {

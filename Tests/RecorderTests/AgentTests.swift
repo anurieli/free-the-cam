@@ -3,6 +3,7 @@
 @testable import Editing
 @testable import Recorder
 @testable import Transcription
+import SwiftUI
 import XCTest
 
 final class AgentTests: XCTestCase {
@@ -66,7 +67,99 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual((odd["error"] as? [String: Any])?["code"] as? Int, -32601)
         let tools = try await ask(s, "tools/list")
         let names = ((tools["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
-        XCTAssertEqual(names, ["list_projects", "list_takes", "get_transcript", "suggest_cuts", "apply_cuts", "restore", "add_stars", "rename_take"])
+        XCTAssertEqual(names, ["list_projects", "list_takes", "get_transcript", "suggest_cuts", "apply_cuts", "restore", "add_stars", "rename_take",
+                               "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file"])
+    }
+
+    /// What only the app can do is left for it, and taken back if it isn't open.
+    func testRequests() async throws {
+        let takes = root.appendingPathComponent("takes"), requests = AgentRequest.folder(in: notes), folder = notes
+        func server(_ record: Bool, _ patience: Double) -> AgentServer { AgentServer(library: { AgentLibrary(root: takes) }, folder: folder, mayCut: { true }, mayRecord: { record }, patience: patience) }
+        for tool in ["start_recording", "pause_recording", "resume_recording", "stop_recording"] {
+            let r = try await call(server(false, 0), tool)
+            XCTAssertTrue(r.wrong && r.text.contains("Let agents start recordings"), tool)
+        }
+        XCTAssertFalse(fm.fileExists(atPath: requests.path), "Off: the app isn't even asked")
+        for (tool, given) in [("start_recording", [:]), ("recording_status", [:]), ("import_video", ["path": "/a.mov"]), ("attach_camera_file", ["take": id, "path": "~/a.mov"])] as [(String, [String: Any])] {
+            let r = try await call(server(true, 0), tool, given)
+            XCTAssertTrue(r.wrong && r.text.contains("isn't open"), "\(tool): \(r.text)")
+        }
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: requests.path), [], "Nothing is left to start later")
+        for (tool, given) in [("start_recording", ["camera_mode": "x"]), ("import_video", ["path": "a.mov"]), ("import_video", [:]), ("attach_camera_file", ["take": "x", "path": "/a.mov"])] as [(String, [String: Any])] {
+            let r = try await call(server(true, 0), tool, given)
+            XCTAssertTrue(r.wrong && !r.text.contains("isn't open"), "\(tool): \(r.text)")
+        }
+
+        // The app, as far as the other program can tell.
+        let app = Task { () -> AgentRequest? in
+            while !Task.isCancelled {
+                if let r = AgentRequest.claim(in: requests).first {
+                    var a = AgentAnswer("Recording.")
+                    a.state = "recording"
+                    a.leave(for: r.id, in: requests)
+                    return r
+                }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return nil
+        }
+        let s = server(true, 5)
+        _ = try await ask(s, "initialize", ["clientInfo": ["name": "claude-code"]])
+        let r = try await call(s, "start_recording", ["project": "Trip", "title": "Day two", "camera_mode": "own_card"])
+        XCTAssertTrue(!r.wrong && r.text.contains(#""state" : "recording""#), r.text)
+        app.cancel()
+        let got = await app.value
+        XCTAssertEqual([got?.from, got?.project, got?.title, got?.camera], ["Claude", "Trip", "Day two", "own_card"])
+        XCTAssertEqual(got?.what, .start)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: requests.path), [])
+
+        // Too old, too far ahead, or junk: gone, and never done.
+        for until in [-1.0, 3600] { _ = try AgentRequest(from: "x", what: .start, until: Date().addingTimeInterval(until)).leave(in: requests) }
+        try Data("{}".utf8).write(to: requests.appendingPathComponent("x.json"))
+        XCTAssertEqual(AgentRequest.claim(in: requests), [])
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: requests.path), [])
+    }
+
+    /// The app says no by itself too. No camera: the app hasn't begun.
+    @MainActor
+    func testRecordingIsOff() async throws {
+        _ = NSApplication.shared
+        XCTAssertFalse(AppModel.agentsMayRecord, "Off until the person turns it on")
+        let model = AppModel.shared
+        func ask(_ what: AgentRequest.What, _ may: Bool) async -> AgentAnswer { await model.answer(.init(from: "Claude", what: what, until: Date()), mayRecord: may) }
+        for what in [AgentRequest.What.start, .pause, .resume, .stop] {
+            let off = await ask(what, false)
+            XCTAssertTrue(!off.ok && off.message.contains("Let agents start recordings"), "\(what)")
+            let on = await ask(what, true)
+            XCTAssertFalse(on.ok, "\(what)")
+        }
+        let status = await ask(.status, false)
+        XCTAssertTrue(status.ok && status.state == "idle" && status.mayRecord == false)
+        XCTAssertFalse(model.engine.session.isRunning)
+        // The countdown can be stopped from there.
+        model.asked = .init(by: "Claude", count: 2)
+        let counting = await ask(.status, true)
+        XCTAssertEqual(counting.state, "countdown")
+        let stopped = await ask(.stop, true)
+        XCTAssertTrue(stopped.ok)
+        XCTAssertNil(model.asked)
+        // It fits, and covers the window.
+        for size in [Fit.smallest, NSSize(width: 1280, height: 800)] {
+            let view = AskedOverlay(asked: .init(by: "A program with quite a long name in it", count: 3)) {}.environment(\.fit, Fit.of(size))
+            let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
+            XCTAssertEqual(needs.width, size.width, accuracy: 0.5)
+            XCTAssertEqual(needs.height, size.height, accuracy: 0.5)
+            guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { continue }
+            let host = NSHostingView(rootView: MainView(model: model, prompter: model.prompter).overlay { view }.environment(\.fit, Fit.of(size)).frame(width: size.width, height: size.height).preferredColorScheme(.dark))
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            try await Task.sleep(for: .seconds(0.7))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("asked-\(Int(size.width)).png"))
+        }
     }
 
     func testReading() async throws {
