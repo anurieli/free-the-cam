@@ -164,6 +164,11 @@ package struct Timeline: Codable, Equatable {
     package var blurs: [Blur]?
     /// New in 1.26.
     package var notes: [Note]?
+    /// The color of the take's picture, and of the second camera's. nil: as recorded. New in 1.29.
+    package var grade: Grade?
+    package var grade2: Grade?
+    /// Parts with a color of their own, for each recording's file, in its time. New in 1.29.
+    package var gradeParts: [String: [Grade.Part]]?
 
     package init() {}
 
