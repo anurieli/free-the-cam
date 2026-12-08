@@ -41,6 +41,12 @@ final class EditorModel: ObservableObject {
     let live = LiveBlur()
     let color = ColorState()
     let grip = EditTimeline.Grip()
+    /// The person's tags and template for notes. Shared, and it changes by itself.
+    let kits: NoteKitStore
+    /// The text of the notes for the whole video, while it is typed. Its own object, so typing does not redraw the editor.
+    let general = GeneralNotes()
+    /// The page for the notes for the whole video is open.
+    @Published var showGeneral = false
 
     @Published private(set) var media: EditMedia?
     @Published private(set) var timeline = Timeline()
@@ -106,13 +112,18 @@ final class EditorModel: ObservableObject {
     private var nextSeek: Double?
     private var observer: Any?
     private var ended: NSObjectProtocol?
+    private var quitting: NSObjectProtocol?
+    /// How the take was when the notes for the whole video began to be typed. One undo step for the whole session of typing.
+    private var generalBefore: Timeline?
+    private var generalSaving: Task<Void, Never>?
     private(set) var closed = false
     /// Where each recording's file has a jump in its frames, from reading it once.
     var frameGaps: [String: [(before: Double, after: Double)]] = [:]
     let cleaner = Cleaner(), fillerFinder = Cleaner()
 
-    init(_ take: TakeItem) {
+    init(_ take: TakeItem, kits: NoteKitStore = .shared) {
         self.take = take
+        self.kits = kits
         do {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks)
@@ -132,11 +143,17 @@ final class EditorModel: ObservableObject {
                 self.playing = false
             }
         }
+        quitting = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.endGeneral() }
+        }
         color.attach(self)
         Task { await load() }
     }
 
     func close() {
+        endGeneral()
+        if let quitting { NotificationCenter.default.removeObserver(quitting) }
+        quitting = nil
         color.task?.cancel()
         cleaner.stop()
         fillerFinder.stop()
@@ -686,6 +703,8 @@ final class EditorModel: ObservableObject {
         var a = old, b = new
         a.notes = nil
         b.notes = nil
+        a.generalNotes = nil
+        b.generalNotes = nil
         let color = !old.sameColor(new)
         if color {
             a.clearColor()
@@ -731,6 +750,7 @@ final class EditorModel: ObservableObject {
 
     private func travel(_ body: (inout Edit) -> String?) -> String? {
         guard dragStart == nil else { return nil }
+        endGeneral()
         var edit = Edit(timeline: timeline, more: more.isEmpty ? nil : more, history: history)
         guard let name = body(&edit) else { return nil }
         history = edit.history ?? History()
@@ -746,11 +766,14 @@ final class EditorModel: ObservableObject {
         var a = before, b = timeline
         a.notes = nil
         b.notes = nil
+        a.generalNotes = nil
+        b.generalNotes = nil
         a.clearColor()
         b.clearColor()
-        let color = !before.sameColor(timeline), quiet = color && a == b && !moreChanged
+        let color = !before.sameColor(timeline), general = before.generalNotes != timeline.generalNotes, quiet = (color || general) && a == b && !moreChanged
+        defer { syncGeneral() }
         changed(onlyNotes: quiet)
-        if quiet { colorChanged(now: true) }
+        if quiet, color { colorChanged(now: true) }
         return name
     }
 
@@ -1155,7 +1178,8 @@ final class EditorModel: ObservableObject {
     var raw: RawPackage? {
         var words: [Word]?
         if case let .ready(all) = self.words { words = all }
-        return media?.raw(timeline, name: take.name, title: take.title, fileTitle: ExportName.title(of: take.movie), words: words)
+        endGeneral()
+        return media?.raw(timeline, name: take.name, title: take.title, fileTitle: ExportName.title(of: take.movie), words: words, kit: kits.kit)
     }
 
     /// Hums that aren't in the words, in the time of the whole take.
@@ -1572,6 +1596,70 @@ final class EditorModel: ObservableObject {
         n.y = n.y + 0.03 > 1 - n.height ? max(0, n.y - 0.03) : n.y + 0.03
         change("Duplicate Note") { $0.notes = ($0.notes ?? []) + [n] }
         selection = .note(n.id)
+    }
+
+    // MARK: Notes for the whole video
+
+    /// What the page shows: this take's own words, or the template's.
+    var generalText: String { kits.kit.generalText(timeline.generalNotes) }
+    var hasOwnGeneral: Bool { timeline.generalNotes != nil }
+
+    /// When the page opens, and after anything that changes the words from outside, such as undo.
+    func syncGeneral() {
+        guard generalBefore == nil else { return }
+        general.own = hasOwnGeneral
+        general.text = generalText
+    }
+
+    /// Every change to the words. The first one makes them this take's own copy. The text is saved a moment after the last key, and the whole session is one undo step.
+    func typeGeneral(_ new: String) {
+        guard new != general.text else { return }
+        if generalBefore == nil { generalBefore = timeline }
+        general.text = new
+        general.own = true
+        generalSaving?.cancel()
+        generalSaving = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
+            self?.saveGeneral()
+        }
+    }
+
+    /// What was typed so far goes to the file. Not an undo step yet.
+    private func saveGeneral() {
+        guard generalBefore != nil, timeline.generalNotes != general.text else { return }
+        timeline.generalNotes = general.text
+        save()
+    }
+
+    /// The typing is over: the page closed, another take opened, the editor closed or the app is quitting. Nothing typed is lost.
+    func endGeneral() {
+        generalSaving?.cancel()
+        generalSaving = nil
+        guard let before = generalBefore else { return }
+        generalBefore = nil
+        var new = timeline
+        // Typed back to the template's own words: still none of its own.
+        new.generalNotes = before.generalNotes == nil && general.text == kits.kit.templateText ? nil : general.text
+        commit("General Notes", from: before, to: new)
+        if timeline.generalNotes != new.generalNotes {
+            timeline.generalNotes = new.generalNotes
+            save()
+        }
+        general.own = hasOwnGeneral
+    }
+
+    /// Back to the template: this take has no words of its own. One undo step.
+    func startOverGeneral() {
+        endGeneral()
+        guard hasOwnGeneral else { return }
+        change("Start Over from Template") { $0.generalNotes = nil }
+        syncGeneral()
+    }
+
+    func openGeneral() {
+        syncGeneral()
+        showGeneral = true
     }
 
     // MARK: The timeline on screen

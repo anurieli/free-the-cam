@@ -216,8 +216,9 @@ extension AppModel {
                 session.outputURL = Self.free(ScriptFile.fileName(take.title), "mp4", in: now.folder)
                 let job = ExportJob(session, name: take.name)
                 let notes = t.placedNotes(in: media.length, files: Set(media.fills.keys))
+                let kit = NoteKitStore.shared.kit, general = kit.exportedGeneral(t)
                 job.onEnd = { [weak self, weak job] in
-                    if let url = job?.done { self?.writeNotes(notes, take, besides: url) }
+                    if let url = job?.done { self?.writeNotes(notes, take, besides: url, general: general, kit: kit) }
                     self?.saved(take, job?.done, job?.problem)
                 }
                 export = job
@@ -256,20 +257,25 @@ extension AppModel {
 
     /// The finished video, with its notes and words. Made first if need be, by the ordinary export.
     func copyFinishedHandoff() {
-        guard let edit, edit.ready, !exporting else { return }
+        guard let edit, let package = finished(edit), !exporting else { return }
         let take = edit.take
         let place = Package.of(take.movie)?.appendingPathComponent("exports") ?? take.folder
         let document = TakeStore.url(for: take.movie) ?? Edit.url(for: take.movie)
-        let hasNotes = edit.media.map { !edit.timeline.placedNotes(in: $0.length, files: Set($0.fills.keys)).isEmpty } ?? false
-        if let ready = Handoff.latestFinished(take.name, in: place, after: document, notes: hasNotes, transcript: !edit.said.isEmpty) {
+        if let ready = Handoff.latestFinished(take.name, in: place, after: document, notes: package.notesFile, transcript: !package.spoken.isEmpty) {
             Self.copy(Handoff.finishedPrompt(title: take.title, folder: ready))
             return say("Copied")
         }
         checkLeftOut { [weak self] in self?.makeFinished(in: place) }
     }
 
+    private func finished(_ edit: EditorModel) -> FinishedPackage? {
+        guard edit.ready else { return nil }
+        edit.endGeneral()
+        return edit.media?.finished(edit.timeline, name: edit.take.name, title: edit.take.title, fileTitle: ExportName.title(of: edit.take.movie), words: edit.said.isEmpty ? nil : edit.said, kit: edit.kits.kit)
+    }
+
     private func makeFinished(in place: URL) {
-        guard let edit, let media = edit.media, edit.ready, !exporting else { return }
+        guard let edit, let media = edit.media, let package = finished(edit), !exporting else { return }
         let take = edit.take
         edit.pause()
         do {
@@ -277,7 +283,6 @@ extension AppModel {
             let session: AVAssetExportSession
             do { session = try ExportKind.mp4.session(media, edit.timeline) } catch { FinishedPackage.discard(work); throw error }
             session.outputURL = work.appendingPathComponent(ExportKind.mp4.target(for: media.movie).lastPathComponent)
-            let package = media.finished(edit.timeline, name: take.name, title: take.title, fileTitle: ExportName.title(of: take.movie), words: edit.said.isEmpty ? nil : edit.said)
             let job = ExportJob(session, name: take.name), started = Date()
             job.onEnd = { [weak self, weak job] in
                 self?.objectWillChange.send()
@@ -333,7 +338,7 @@ enum Handoff {
     }
 
     /// The newest folder with a finished video, if the take wasn't changed since, and it has what the take has now.
-    static func latestFinished(_ name: String, in place: URL, after document: URL, notes: Bool, transcript: Bool) -> URL? {
+    static func latestFinished(_ name: String, in place: URL, after document: URL, notes: String?, transcript: Bool) -> URL? {
         let fm = FileManager.default
         func date(_ url: URL) -> Date? { try? fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date }
         let found = ((try? fm.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? [])
@@ -341,7 +346,8 @@ enum Handoff {
             .compactMap { url in video(in: url).flatMap { date($0) }.map { (url, $0) } }
         guard let (url, made) = found.max(by: { $0.1 < $1.1 }) else { return nil }
         if let changed = date(document), changed > made { return nil }
-        if notes, !fm.fileExists(atPath: url.appendingPathComponent("notes.md").path) { return nil }
+        // The tags and the template are in the app's settings, so the notes can change when the take doesn't.
+        if notes != (try? String(contentsOf: url.appendingPathComponent("notes.md"), encoding: .utf8)) { return nil }
         if transcript, !fm.fileExists(atPath: url.appendingPathComponent("transcript.txt").path) { return nil }
         return url
     }
@@ -360,6 +366,7 @@ enum Handoff {
         if let video = video(in: folder) { lines.append("- The video: \(video.path)") }
         let notes = file("notes.md")
         if let notes { lines.append("- My notes for what to add, with times in this video: \(notes.path)" + (file("notes.json").map { " (same as data: \($0.path))" } ?? "")) }
+        if let notes, let text = try? String(contentsOf: notes, encoding: .utf8), text.contains("\n## Notes for the whole video\n") { lines.append("  Read the notes for the whole video first.") }
         if let said = file("transcript.txt") { lines.append("- What's said, with times: \(said.path)" + (file("transcript.json").map { " (each word: \($0.path))" } ?? "")) }
         let add = notes == nil ? "Ask me what to add." : "Add what my notes ask for."
         return (lines + ["", "The cuts and color are done. Keep them as they are, and don't change the timing. \(add) Save your version as a new file, and don't change these."]).joined(separator: "\n")

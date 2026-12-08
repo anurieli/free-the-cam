@@ -148,6 +148,8 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Tag a note, with a tooltip on each tag | Chips under the note, or right-click it | Tagging tested, chips and menu built |
 | End a note here, or duplicate it | Right-click it, on the picture or its bar | Tested through the editor, menu built |
 | Read a note's words on its bar | Hover the bar | White card built and looked at in a picture |
+| Write notes about editing the whole video, one for each take, with a template for new videos | Right-click Note, then Notes for the Whole Video | Saving, template and own copy, one undo step, nothing lost on close and the exports tested. The page is built |
+| Change what the tags are called and mean, add, delete, reorder, reset, and edit the template | Right-click Note, then Notes Settings, or Settings, Notes | Tag rules, saved settings and the exports tested. The tab is built |
 | Change how the picture looks with one click: a palette, shown on your own frame | Color, at the right | Picking, undo, saving and loading tested, how it looks needs the color engine |
 | Make a palette from a photo, save your own, import or export a LUT | From a photo, Advanced | Tested with a made-up engine, the real colors not checked yet |
 | Fix light and color in one click, and match camera 2 to camera 1 | Color | Tested with a made-up engine, the real result not checked yet |
@@ -358,10 +360,12 @@ Write on the picture for whoever edits the video later. A note is never in the e
 
 - **Note** (`W`): Double-click the picture, press W, or click Note. Type what should go there, like “photo of my dog”, then press Enter. Long words wrap and the box grows, so you see it all. Option or Shift Enter starts a new line. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words.
 - **End a note** (`Delete`): Click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead. Right-click a note and choose End Here to stop it at the playhead without ever removing it.
-- **Tag a note**: Tell whoever edits what to put there. Click a tag under the note while you type or after, or right-click it and pick one. Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound or Zoom. Hover a tag to see what it means. None is just a note: it still comes with the export, and whoever edits decides.
+- **Tag a note**: Tell whoever edits what to put there. Click a tag under the note while you type or after, or right-click it and pick one. Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound or Zoom, or tags you made in Notes Settings. Hover a tag to see what it means. None is just a note: it still comes with the export, and whoever edits decides.
 - **Duplicate a note**: Right-click a note, on the picture or on its bar, and choose Duplicate. The copy starts at the playhead, a little to the side, with the same words, tag, size and length. Cmd Z takes it back.
 - **Delete a note**: Right-click it, on the picture or on its bar, and choose Delete Note.
 - **Clear screen**: Shows when two or more notes are on. It ends all of them at the playhead, in one step.
+- **Notes for the whole video**: Right-click Note and choose Notes for the Whole Video. Write how the whole video should be edited, such as the style, captions and music. It is the first thing whoever edits next reads, and it is never in the picture. A video you have not written in shows your template. Click Template to read or change it, for all your new videos. The first change you make to a video becomes its own copy, and changing the template never changes a video that has its own. Start over from template goes back, and Cmd Z takes that back.
+- **Notes settings**: Right-click Note and choose Notes Settings. Rename each tag and say what it means, add tags, delete them, change their order, or reset to the standard ones. Notes keep their tag when you rename it, and a deleted tag keeps its last name on the notes that have it. Your template for notes about the whole video is here too.
 
 #### Color
 

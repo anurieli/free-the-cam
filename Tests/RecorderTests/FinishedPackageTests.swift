@@ -106,7 +106,7 @@ final class FinishedPackageTests: XCTestCase {
             try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: folder.appendingPathComponent("REC_1_edit_v\(n).mp4").path)
             return folder
         }
-        func latest(notes: Bool = true, words: Bool = true) -> String? { Handoff.latestFinished("REC_1", in: place, after: document, notes: notes, transcript: words)?.lastPathComponent }
+        func latest(notes: Bool = true, words: Bool = true) -> String? { Handoff.latestFinished("REC_1", in: place, after: document, notes: notes ? "" : nil, transcript: words)?.lastPathComponent }
         try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -50)], ofItemAtPath: document.path)
         XCTAssertNil(latest())
         _ = try make(1, age: 100)
@@ -116,6 +116,8 @@ final class FinishedPackageTests: XCTestCase {
         try fm.removeItem(at: two.appendingPathComponent("transcript.txt"))
         XCTAssertNil(latest(), "A transcript exists now, and it is not in the folder")
         XCTAssertNotNil(latest(words: false))
+        XCTAssertNil(latest(notes: false, words: false), "The notes were taken out")
+        XCTAssertNil(Handoff.latestFinished("REC_1", in: place, after: document, notes: "new", transcript: false), "The notes changed")
         XCTAssertNotNil(Handoff.video(in: two))
 
         let full = try make(3, age: 5)
@@ -173,5 +175,19 @@ final class FinishedPackageTests: XCTestCase {
         XCTAssertEqual(ExportKind.hevc.target(for: movie).lastPathComponent, "REC_1_edit_v2 - Intro part 1.mov")
         try Edit(title: "REC").save(for: movie)  // the name already begins with it
         XCTAssertEqual(ExportKind.mp4.target(for: movie).lastPathComponent, "REC_1_edit_v2.mp4")
+    }
+
+    func testGeneralNotesAlone() throws {
+        let root = try temp()
+        defer { try? fm.removeItem(at: root) }
+        let work = try FinishedPackage.makeWork(in: root)
+        try Data().write(to: work.appendingPathComponent("REC_1_edit_v1.mp4"))
+        let package = FinishedPackage(name: "REC_1", title: "Me", timeline: Timeline(), pieces: [], words: nil, notes: [], general: "Keep it calm.")
+        let folder = try package.finish(work, in: root)
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("notes.md"), encoding: .utf8), package.notesFile)
+        XCTAssertTrue(try String(contentsOf: folder.appendingPathComponent("notes.json"), encoding: .utf8).contains("Keep it calm."))
+        XCTAssertFalse(package.notesFile!.contains("Where each note goes"))
+        let prompt = Handoff.finishedPrompt(title: "Me", folder: folder)
+        XCTAssertTrue(prompt.contains("Read the notes for the whole video first.") && prompt.contains("Add what my notes ask for."))
     }
 }

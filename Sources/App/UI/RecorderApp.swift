@@ -143,6 +143,7 @@ struct SettingsView: View {
         TabView(selection: $tab) {
             general.tabItem { Label("General", systemImage: "gearshape") }.tag(SettingsTab.general)
             AISettings().tabItem { Label("AI", systemImage: "sparkles") }.tag(SettingsTab.ai)
+            NotesSettings(kits: .shared).tabItem { Label("Notes", systemImage: "note.text") }.tag(SettingsTab.notes)
         }
     }
 

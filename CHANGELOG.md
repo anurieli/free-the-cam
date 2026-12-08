@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.33 (2026-12-08)
+
+- Copy Finished Video for Claude, under Export. It hands over the video as you finished it, with your cuts and color in it, your notes timed to it, and what is said. No cut lists and no crossed-out words. The old one is still there as Copy Raw Files for Claude.
+- Exports end with the title you gave the video, so you can tell them apart. Exports you already have keep their names.
+- Notes for the whole video. Right-click Note and write how the whole video should be edited. Every video starts from your template, which you can read and change at the top. They go to Claude with the video.
+- Notes settings. Right-click Note to change the tags and what they mean, add your own, and write the template.
+
 ## 1.32 (2026-12-08)
 
 - Clean up and Cut Repeats find much more of what you said twice. The AI you picked now reads the whole take only for that: lines you started over, also in other words, and restarts in the middle of a sentence. It reads each cut again before making it. Your script, if you had one, helps it see what you meant to say.

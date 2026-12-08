@@ -168,6 +168,8 @@ package struct Timeline: Codable, Equatable {
     package var blurs: [Blur]?
     /// New in 1.26.
     package var notes: [Note]?
+    /// Free text about editing the whole video, for whoever edits it next. nil: the template's text, in settings. "" is none. New in 1.32.
+    package var generalNotes: String?
     /// The color of the take's picture, and of the second camera's. nil: as recorded. New in 1.29.
     package var grade: Grade?
     package var grade2: Grade?

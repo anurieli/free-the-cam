@@ -25,8 +25,14 @@ package struct FinishedPackage {
     /// Everything said, in the order it plays. nil: no transcript.
     package var words: [Word]?
     package var notes: [(note: Note, start: Double, end: Double)]
+    /// About editing the whole video. "" when there is none.
+    package var general: String
+    /// The tags' names and meanings now.
+    package var kit: NoteKit
 
-    package init(name: String, title: String, timeline: Timeline, pieces: [Timeline.Piece], words: [Word]?, notes: [(note: Note, start: Double, end: Double)], fileTitle: String? = nil) {
+    package init(name: String, title: String, timeline: Timeline, pieces: [Timeline.Piece], words: [Word]?, notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard, fileTitle: String? = nil) {
+        self.general = general
+        self.kit = kit
         self.fileTitle = fileTitle
         self.name = name
         self.title = title
@@ -79,13 +85,20 @@ package struct FinishedPackage {
     }
 
     /// One row for each note, with the times of the finished video.
-    static func notesText(title: String, _ notes: [(note: Note, start: Double, end: Double)]) -> String {
+    static func notesText(title: String, _ notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard) -> String {
         func cell(_ s: String) -> String { s.replacingOccurrences(of: "|", with: "/").replacingOccurrences(of: "\n", with: " ") }
         func clock(_ t: Double) -> String { String(format: "%d:%04.1f", Int(t) / 60, t - Double(Int(t) / 60 * 60)) }
         // The shot list is the shared one, so whatever it says to everyone who edits is said here too.
-        var out = RawPackage.shotList(title: title, notes) + "\n## Where each note goes\n\nTimes are in this finished video, in minutes:seconds.\n\n| From | To | Tag | Note | Where on the picture |\n|---|---|---|---|---|\n"
-        for n in notes { out += "| \(clock(n.start)) | \(clock(n.end)) | \(n.note.tag?.rawValue ?? "") | \(cell(n.note.text)) | \(place(n.note)) |\n" }
+        var out = RawPackage.shotList(title: title, notes, general: general, kit: kit)
+        if notes.isEmpty { return out }
+        out += "\n## Where each note goes\n\nTimes are in this finished video, in minutes:seconds.\n\n| From | To | Tag | Note | Where on the picture |\n|---|---|---|---|---|\n"
+        for n in notes { out += "| \(clock(n.start)) | \(clock(n.end)) | \(n.note.tag.map { cell(kit.name($0.rawValue)) } ?? "") | \(cell(n.note.text)) | \(place(n.note)) |\n" }
         return out
+    }
+
+    /// notes.md. nil: there are none.
+    package var notesFile: String? {
+        notes.isEmpty && general.isEmpty ? nil : Self.notesText(title: title, notes, general: general, kit: kit)
     }
 
     // MARK: Writing
@@ -119,9 +132,9 @@ package struct FinishedPackage {
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            if !notes.isEmpty {
-                try encoder.encode(RawPackage.NoteList(take: name, notes: RawPackage.noteItems(notes))).write(to: work.appendingPathComponent("notes.json"))
-                try Data(Self.notesText(title: title, notes).utf8).write(to: work.appendingPathComponent("notes.md"))
+            if let text = notesFile {
+                try encoder.encode(RawPackage.noteList(take: name, notes, general: general, kit: kit)).write(to: work.appendingPathComponent("notes.json"))
+                try Data(text.utf8).write(to: work.appendingPathComponent("notes.md"))
             }
             let said = spoken
             if !said.isEmpty {
@@ -140,7 +153,7 @@ package struct FinishedPackage {
 
 extension EditMedia {
     /// The finished video's notes and words, to go with it.
-    package func finished(_ t: Timeline, name: String, title: String, fileTitle: String? = nil, words: [Word]?) -> FinishedPackage {
-        FinishedPackage(name: name, title: title, timeline: t, pieces: pieces(t), words: words, notes: t.placedNotes(in: length, files: Set(fills.keys)), fileTitle: fileTitle)
+    package func finished(_ t: Timeline, name: String, title: String, fileTitle: String? = nil, words: [Word]?, kit: NoteKit = .standard) -> FinishedPackage {
+        FinishedPackage(name: name, title: title, timeline: t, pieces: pieces(t), words: words, notes: t.placedNotes(in: length, files: Set(fills.keys)), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle)
     }
 }

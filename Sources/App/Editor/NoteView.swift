@@ -2,58 +2,8 @@ import Document
 import Editing
 import SwiftUI
 
-extension Note.Tag {
-    var label: String {
-        switch self {
-        case .photo: return "Photo"
-        case .screenshot: return "Screenshot"
-        case .logo: return "Logo"
-        case .graphic: return "Graphic"
-        case .headline: return "Headline"
-        case .text: return "Text"
-        case .broll: return "B-roll"
-        case .sound: return "Sound"
-        case .zoom: return "Zoom"
-        }
-    }
-
-    /// One plain sentence, for a tooltip.
-    var tip: String {
-        switch self {
-        case .photo: return "Put a photo here."
-        case .screenshot: return "Show a web page, article or app."
-        case .logo: return "Show a logo here."
-        case .graphic: return "Show a drawing, chart or animation here."
-        case .headline: return "Big words on the screen."
-        case .text: return "Smaller words on the screen, such as a name or a caption."
-        case .broll: return "Show other video here while you keep talking."
-        case .sound: return "Add music or a sound effect here."
-        case .zoom: return "Move in on something."
-        }
-    }
-
-    /// Dark enough for white words on it.
-    var color: Color {
-        switch self {
-        case .photo: return Color(red: 0.0, green: 0.5, blue: 0.55)
-        case .screenshot: return Color(red: 0.15, green: 0.4, blue: 0.85)
-        case .logo: return Color(red: 0.8, green: 0.4, blue: 0.0)
-        case .graphic: return Color(red: 0.55, green: 0.3, blue: 0.8)
-        case .headline: return Color(red: 0.85, green: 0.2, blue: 0.45)
-        case .text: return Color(red: 0.4, green: 0.4, blue: 0.45)
-        case .broll: return Color(red: 0.3, green: 0.3, blue: 0.8)
-        case .sound: return Color(red: 0.15, green: 0.55, blue: 0.25)
-        case .zoom: return Color(red: 0.6, green: 0.4, blue: 0.2)
-        }
-    }
-}
-
 /// What None means, for a tooltip.
 let noTagTip = "Just a note. It still comes with the export, and whoever edits decides."
-
-extension Optional where Wrapped == Note.Tag {
-    var tipText: String { map(\.tip) ?? noTagTip }
-}
 
 /// Words in a note and on its bar. Typing and the finished note use the same, so the typed words don't move.
 enum NoteText {
@@ -201,6 +151,7 @@ private struct NoteSet: View {
 
 private struct NoteBox: View {
     @ObservedObject var edit: EditorModel
+    @ObservedObject var kits: NoteKitStore
     let note: Note
     let v: CGRect
     let typing: Bool
@@ -210,6 +161,7 @@ private struct NoteBox: View {
 
     init(edit: EditorModel, note: Note, v: CGRect, typing: Bool) {
         self.edit = edit
+        kits = edit.kits
         self.note = note
         self.v = v
         self.typing = typing
@@ -219,7 +171,10 @@ private struct NoteBox: View {
     private var on: Bool { edit.selection == .note(note.id) }
     private var twoLines: Bool { v.width < 510 }
     /// The room the tags take, with a little space.
-    private var chips: CGSize { twoLines ? CGSize(width: 270, height: 44) : CGSize(width: 500, height: 26) }
+    private var chips: CGSize {
+        let lines = Int((Double(kits.kit.tags.count + 1) / Double(TagChips.perLine(twoLines: twoLines))).rounded(.up))
+        return CGSize(width: twoLines ? 270 : 500, height: lines <= 1 ? 26 : Double(lines) * 22)
+    }
     /// No room under it for the tags.
     private var above: Bool { rect.maxY + chips.height > v.maxY }
 
@@ -231,7 +186,7 @@ private struct NoteBox: View {
         y = max(v.minY, min(y, v.maxY - h))
         return CGRect(x: v.minX + note.x * v.width, y: y, width: w, height: h)
     }
-    private var color: Color { note.tag?.color ?? .yellow }
+    private var color: Color { kits.kit.color(note.tag) }
     private static let corners = [(0, 0), (1, 0), (0, 1), (1, 1)]
 
     private func place(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - v.minX) / v.width, y: (p.y - v.minY) / v.height) }
@@ -250,8 +205,8 @@ private struct NoteBox: View {
                     .clipped()
             }
             if let tag = note.tag {
-                Text(tag.label).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                    .padding(.horizontal, 5).padding(.vertical, 1).background(tag.color, in: Capsule())
+                Text(kits.kit.label(tag)).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 5).padding(.vertical, 1).background(color, in: Capsule())
                     .offset(x: 4, y: -7).allowsHitTesting(false)
             }
         }
@@ -271,7 +226,7 @@ private struct NoteBox: View {
         }
         .overlay(alignment: above ? .top : .bottom) {
             if on || typing {
-                TagChips(tag: note.tag, twoLines: twoLines) { edit.tagNote(note.id, $0) }
+                TagChips(kit: kits.kit, tag: note.tag, twoLines: twoLines) { edit.tagNote(note.id, $0) }
                     .offset(x: min(max(r.midX, v.minX + chips.width / 2), max(v.maxX - chips.width / 2, v.midX)) - r.midX, y: above ? -chips.height : chips.height)
             }
         }
@@ -347,15 +302,19 @@ private struct NoteField: View {
 
 /// What a note asks for, one click each, with a tooltip on every one. A tag is set the moment the mouse goes down, so typing a note goes on.
 struct TagChips: View {
+    let kit: NoteKit
     let tag: Note.Tag?
     var twoLines = false
     let pick: (Note.Tag?) -> Void
 
+    /// How many chips are in a line.
+    static func perLine(twoLines: Bool) -> Int { twoLines ? 5 : 10 }
+
     var body: some View {
-        let all: [Note.Tag?] = Note.Tag.allCases.map { Optional($0) } + [nil]
+        let all: [Note.Tag?] = kit.tags.map { Note.Tag($0.id) } + [nil], size = Self.perLine(twoLines: twoLines)
         VStack(spacing: 3) {
-            ForEach(twoLines ? [0..<5, 5..<all.count] : [0..<all.count], id: \.lowerBound) { line in
-                HStack(spacing: 3) { ForEach(line, id: \.self) { chip(all[$0]) } }
+            ForEach(Array(stride(from: 0, to: all.count, by: size)), id: \.self) { from in
+                HStack(spacing: 3) { ForEach(Array(from..<min(from + size, all.count)), id: \.self) { chip(all[$0]) } }
             }
         }
         .fixedSize()
@@ -363,15 +322,15 @@ struct TagChips: View {
     }
 
     private func chip(_ t: Note.Tag?) -> some View {
-        let on = tag == t
-        return Text(t?.label ?? "None").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+        let on = tag == t, color = kit.color(t) == .yellow ? Color.gray : kit.color(t), name = t.map { kit.label($0) } ?? "None"
+        return Text(name).font(.system(size: 10, weight: .bold)).foregroundStyle(.white).lineLimit(1)
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(on ? (t?.color ?? Color.gray) : (t?.color ?? Color.gray).opacity(0.35), in: Capsule())
+            .background(on ? color : color.opacity(0.35), in: Capsule())
             .overlay(Capsule().stroke(.white, lineWidth: on ? 1.5 : 0))
             .contentShape(Capsule())
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if !on { pick(t) } })
-            .help(t.tipText)
-            .accessibilityLabel(t?.label ?? "None")
+            .help(kit.tip(t))
+            .accessibilityLabel(name)
     }
 }
 
@@ -381,14 +340,15 @@ struct NoteMenu: View {
     let id: UUID
 
     var body: some View {
-        let tag = edit.note(id)?.tag
+        let tag = edit.note(id)?.tag, kit = edit.kits.kit
         if edit.canEndNoteHere(id) { Button("End Here") { edit.endNoteHere(id) }.howTo("End a note") }
         Button("Edit Text") { edit.editNote(id) }.howTo("Note")
         Button("Duplicate") { edit.duplicateNote(id) }.howTo("Duplicate a note")
         Divider()
         // A menu may not show a tooltip, so each item says it in the item too.
-        ForEach(Note.Tag.allCases, id: \.self) { t in
-            Button { edit.tagNote(id, t) } label: { if tag == t { Label(t.label + ": " + t.tip, systemImage: "checkmark") } else { Text(t.label + ": " + t.tip) } }.help(t.tip).howTo("Tag a note")
+        ForEach(kit.tags) { t in
+            let words = t.name + ": " + t.meaning
+            Button { edit.tagNote(id, Note.Tag(t.id)) } label: { if tag?.rawValue == t.id { Label(words, systemImage: "checkmark") } else { Text(words) } }.help(t.meaning).howTo("Tag a note")
         }
         Button { edit.tagNote(id, nil) } label: { if tag == nil { Label("None: " + noTagTip, systemImage: "checkmark") } else { Text("None: " + noTagTip) } }.help(noTagTip).howTo("Tag a note")
         Divider()
@@ -399,6 +359,7 @@ struct NoteMenu: View {
 /// All the words of a note, on white, over its bar. It shows after a moment and never takes a click.
 struct NoteTip: View {
     let note: Note
+    let kit: NoteKit
     /// Where the mouse came onto the row, and how wide the row is.
     let at: Double, width: Double
     @State private var shown = false
@@ -415,8 +376,8 @@ struct NoteTip: View {
         let w = Self.cardWidth(note.text, row: width)
         VStack(alignment: .leading, spacing: 4) {
             if let tag = note.tag {
-                Text(tag.label).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                    .padding(.horizontal, 6).padding(.vertical, 1).background(tag.color, in: Capsule())
+                Text(kit.label(tag)).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1).background(kit.color(tag), in: Capsule())
             }
             Text(note.text).font(.system(size: 13)).foregroundStyle(.black).fixedSize(horizontal: false, vertical: true)
             Text("Double-click to edit. Cmd or Shift and drag to move it. Right-click for more.").fixedSize(horizontal: false, vertical: true).font(.system(size: 10)).foregroundStyle(.gray)

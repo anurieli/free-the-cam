@@ -154,10 +154,12 @@ enum HelpCatalog {
         .init(title: "Notes", group: "Editing", note: "Write on the picture for whoever edits the video later. A note is never in the exported picture, but every export comes with a list of them.", entries: [
             .init(name: "Note", keys: ["W"], text: "Double-click the picture, press W, or click Note. Type what should go there, like \u{201C}photo of my dog\u{201D}, then press Enter. Long words wrap and the box grows, so you see it all. Option or Shift Enter starts a new line. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words."),
             .init(name: "End a note", keys: ["Delete"], text: "Click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead. Right-click a note and choose End Here to stop it at the playhead without ever removing it."),
-            .init(name: "Tag a note", text: "Tell whoever edits what to put there. Click a tag under the note while you type or after, or right-click it and pick one. Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound or Zoom. Hover a tag to see what it means. None is just a note: it still comes with the export, and whoever edits decides."),
+            .init(name: "Tag a note", text: "Tell whoever edits what to put there. Click a tag under the note while you type or after, or right-click it and pick one. Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound or Zoom, or tags you made in Notes Settings. Hover a tag to see what it means. None is just a note: it still comes with the export, and whoever edits decides."),
             .init(name: "Duplicate a note", text: "Right-click a note, on the picture or on its bar, and choose Duplicate. The copy starts at the playhead, a little to the side, with the same words, tag, size and length. Cmd Z takes it back."),
             .init(name: "Delete a note", text: "Right-click it, on the picture or on its bar, and choose Delete Note."),
             .init(name: "Clear screen", text: "Shows when two or more notes are on. It ends all of them at the playhead, in one step."),
+            .init(name: "Notes for the whole video", text: "Right-click Note and choose Notes for the Whole Video. Write how the whole video should be edited, such as the style, captions and music. It is the first thing whoever edits next reads, and it is never in the picture. A video you have not written in shows your template. Click Template to read or change it, for all your new videos. The first change you make to a video becomes its own copy, and changing the template never changes a video that has its own. Start over from template goes back, and Cmd Z takes that back."),
+            .init(name: "Notes settings", text: "Right-click Note and choose Notes Settings. Rename each tag and say what it means, add tags, delete them, change their order, or reset to the standard ones. Notes keep their tag when you rename it, and a deleted tag keeps its last name on the notes that have it. Your template for notes about the whole video is here too."),
         ]),
         .init(title: "Color", group: "Editing", note: "Change how the picture looks. Only the picture changes, in the editor and in every export. Your recording never does, and Cmd Z takes any change back.", entries: [
             .init(name: "Color", text: "Opens Color at the right. Pick a palette and you are done. Everything else is under Advanced."),
@@ -245,12 +247,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.33", text: "Copy Finished Video for Claude, under Export, hands over the video with your cuts in it. Right-click Note to write notes for the whole video, and to change your tags and template. Exports end with the title you gave the video."),
             .init(name: "Version 1.32", text: "Finds much more of what you said twice, also in other words or in the middle of a sentence. You can pick the AI model, and a log shows which one read and what it cut."),
             .init(name: "Version 1.31", text: "Crossed-out words in the transcript are the ones that are really cut. If another app takes your camera in the middle of a take, nothing is stretched. To fix an older take, right-click the picture and choose Fix Stretched Picture."),
             .init(name: "Version 1.30", text: "Drag anywhere on the timeline to move the playhead. Hold Cmd or Shift to move a part. Notes wrap as you type, and right-clicking one can end it here or duplicate it."),
             .init(name: "Version 1.29", text: "Color. Click Color at the bottom and pick a palette. You can also make one from a photo you like. The sliders are under Advanced."),
             .init(name: "Version 1.28", text: "Record two cameras at once. Click Picture above the preview and choose a Second camera. In the editor, press 1 or 2 to choose which one shows."),
-            .init(name: "Version 1.27", text: "Two camera angles. Right-click a take, choose Add Second Camera and pick the other camera's video. In the editor, press 1 or 2 to choose which camera shows."),
         ]),
     ]
 

@@ -1067,20 +1067,22 @@ final class AppModel: ObservableObject {
     private func export(_ kind: ExportKind) {
         guard let edit, let media = edit.media, edit.ready, !exporting else { return }
         edit.pause()
+        edit.endGeneral()
         do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {
             problem = error.localizedDescription
         }
         // The job changes by itself; this makes the Export button notice.
         let notes = edit.timeline.placedNotes(in: media.length, files: Set(media.fills.keys)), take = edit.take
+        let kit = edit.kits.kit, general = kit.exportedGeneral(edit.timeline)
         export?.onEnd = { [weak self, weak job = export] in
             self?.objectWillChange.send()
-            if let url = job?.done { self?.writeNotes(notes, take, besides: url) }
+            if let url = job?.done { self?.writeNotes(notes, take, besides: url, general: general, kit: kit) }
         }
     }
 
     /// The notes go beside the video. If they can't, the export still stands, and this says so.
-    func writeNotes(_ notes: [(note: Note, start: Double, end: Double)], _ take: TakeItem, besides url: URL) {
-        do { try RawPackage.writeNotes(notes, take: take.name, title: take.title, besides: url) } catch {
+    func writeNotes(_ notes: [(note: Note, start: Double, end: Double)], _ take: TakeItem, besides url: URL, general: String = "", kit: NoteKit = .standard) {
+        do { try RawPackage.writeNotes(notes, take: take.name, title: take.title, besides: url, general: general, kit: kit) } catch {
             problem = "The video was saved, but not its notes: \(error.localizedDescription)"
         }
     }

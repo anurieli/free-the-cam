@@ -173,12 +173,15 @@ struct EditTimeline: View {
     var recorder: AppModel?
     var more: () -> Void = {}
     @ObservedObject private var grip: Grip
+    /// The tags' colors on the Notes row change with it.
+    @ObservedObject private var kits: NoteKitStore
 
     init(edit: EditorModel, recorder: AppModel? = nil, more: @escaping () -> Void = {}) {
         self.edit = edit
         self.recorder = recorder
         self.more = more
         grip = edit.grip
+        kits = edit.kits
     }
 
     /// What the mouse is doing.
@@ -352,7 +355,7 @@ struct EditTimeline: View {
     @ViewBuilder private func noteTip(_ width: Double) -> some View {
         if let tip = grip.tip, drag == nil, !edit.playing, let n = edit.note(tip.id), let row = noteRows.first(where: { $0.note.id == n.id })?.row {
             let top = notesTop + Double(row) * Self.blurRow
-            NoteTip(note: n, at: tip.x, width: width)
+            NoteTip(note: n, kit: kits.kit, at: tip.x, width: width)
                 .frame(width: width, height: max(top - 6, 0), alignment: .bottomLeading)
                 .allowsHitTesting(false)
         }
@@ -827,7 +830,7 @@ struct EditTimeline: View {
         for (n, row) in noteRows {
             for r in spans(n.start, n.end ?? edit.length, notesTop + Double(row) * Self.blurRow, Self.blurRow - 2) {
                 let on = edit.selection == .note(n.id)
-                c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((n.tag?.color ?? .yellow).opacity(on ? 1 : 0.75)))
+                c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(kits.kit.color(n.tag).opacity(on ? 1 : 0.75)))
                 if on { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
                 // The words stay inside the bar, on one line, from the left edge of what is shown. A bar too narrow has none.
                 let from = max(r.minX, 0) + 6, room = min(r.maxX, width) - from - 6
@@ -1099,6 +1102,7 @@ struct EditorBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var edit: EditorModel
     @Environment(\.fit) private var fit
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         HStack(spacing: 12 * fit * fit) {
@@ -1130,8 +1134,17 @@ struct EditorBar: View {
                     UserDefaults.standard.set("color", forKey: "editPanel")
                 }
                 .disabled(edit.frameSize == .zero)
-                ControlButton("Note", "W", "note.text", help: "Note") { edit.addNote() }
+                ControlButton("Note", "W", "note.text", help: "Note", tip: HelpCatalog.tip("Note") + " Right-click for notes for the whole video and notes settings.") { edit.addNote() }
                     .disabled(edit.frameSize == .zero)
+                    .contextMenu {
+                        Button("Notes for the Whole Video...") { edit.openGeneral() }.howTo("Notes for the whole video")
+                        Button("Notes Settings...") {
+                            SettingsTab.notes.pick()
+                            NSApp.activate(ignoringOtherApps: true)
+                            openSettings()
+                        }.howTo("Notes settings")
+                    }
+                    .popover(isPresented: $edit.showGeneral, arrowEdge: .top) { GeneralNotesPage(edit: edit, kits: edit.kits, general: edit.general) }
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
                 ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo an edit") { edit.undo() }.disabled(!edit.canUndo)
             }

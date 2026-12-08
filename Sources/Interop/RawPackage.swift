@@ -36,8 +36,17 @@ package struct RawPackage {
             var x: Double, y: Double, w: Double, h: Double
         }
 
+        /// What a tag the notes use means. The words are the person's, so they are here too.
+        package struct TagItem: Codable, Equatable {
+            var id: String, name: String, meaning: String
+        }
+
         var schema = "freethecam.notes/1"
         var take: String
+        /// About editing the whole video. "" when there is none.
+        var general = ""
+        /// The tags the notes use.
+        var tags: [TagItem] = []
         var notes: [Item]
     }
 
@@ -72,6 +81,10 @@ package struct RawPackage {
     var missing: [String] = []
     /// Written on the picture for whoever edits it, in the edited video's time. Never in a render.
     var notes: [(note: Note, start: Double, end: Double)] = []
+    /// Free text about editing the whole video, as exported: none when blank, or when it is the untouched starter.
+    var general = ""
+    /// The tags' names and meanings now.
+    var kit = NoteKit.standard
     /// The title the person gave the take, for the folder's name. nil: none.
     package var fileTitle: String?
     package var hasTranscript: Bool { transcript != nil }
@@ -109,8 +122,8 @@ package struct RawPackage {
             for (file, text) in [("edit.fcpxml", fcpxml()), ("edit-premiere.xml", premiere(in: target)), ("edit.edl", edl()), ("README.txt", readme())] {
                 try Data(text.utf8).write(to: work.appendingPathComponent(file))
             }
-            if !notes.isEmpty {
-                let list = NoteList(take: name, notes: noteItems)
+            if !notes.isEmpty || !general.isEmpty {
+                let list = Self.noteList(take: name, notes, general: general, kit: kit)
                 try encoder.encode(list).write(to: work.appendingPathComponent("notes.json"))
                 try Data(shotList().utf8).write(to: work.appendingPathComponent("shot-list.md"))
             }
@@ -146,31 +159,52 @@ package struct RawPackage {
     // MARK: Notes
 
     var noteItems: [NoteList.Item] { Self.noteItems(notes) }
-    func shotList() -> String { Self.shotList(title: title, notes) }
+    func shotList() -> String { Self.shotList(title: title, notes, general: general, kit: kit) }
 
     static func noteItems(_ notes: [(note: Note, start: Double, end: Double)]) -> [NoteList.Item] {
         func r(_ x: Double) -> Double { (x * 1000).rounded() / 1000 }
         return notes.map { .init(text: $0.note.text, tag: $0.note.tag?.rawValue, start: r($0.start), end: r($0.end), x: r($0.note.x), y: r($0.note.y), w: r($0.note.width), h: r($0.note.height)) }
     }
 
-    /// One row for each note, to read down while editing.
-    static func shotList(title: String, _ notes: [(note: Note, start: Double, end: Double)]) -> String {
+    /// The tags these notes use, in the person's order.
+    static func usedTags(_ notes: [(note: Note, start: Double, end: Double)], _ kit: NoteKit) -> [NoteTag] {
+        kit.used(by: notes.compactMap { $0.note.tag?.rawValue })
+    }
+
+    static func noteList(take: String, _ notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard) -> NoteList {
+        var list = NoteList(take: take, notes: noteItems(notes))
+        list.general = general
+        list.tags = usedTags(notes, kit).map { .init(id: $0.id, name: kit.name($0.id), meaning: $0.meaning) }
+        return list
+    }
+
+    /// The general notes, then what the used tags mean, then one row for each note, to read down while editing.
+    static func shotList(title: String, _ notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard) -> String {
         func cell(_ s: String) -> String { s.replacingOccurrences(of: "|", with: "/").replacingOccurrences(of: "\n", with: " ") }
-        var out = "# Shot list: \(title)\n\nTimes are in the edited video.\n\n| Time | Tag | Note |\n|---|---|---|\n"
-        for n in notes {
-            let s = Int(n.start)
-            out += String(format: "| %02d:%02d | ", s / 60, s % 60) + "\(n.note.tag?.rawValue ?? "") | \(cell(n.note.text)) |\n"
+        var out = "# Shot list: \(title)\n\n"
+        if !general.isEmpty { out += "## Notes for the whole video\n\n\(general)\n\n" }
+        let tags = usedTags(notes, kit)
+        if !tags.isEmpty {
+            out += "## What the tags mean\n\n" + tags.map { "- \(kit.name($0.id)): \($0.meaning)\n" }.joined() + "\n"
+        }
+        if !notes.isEmpty || general.isEmpty {
+            if !general.isEmpty || !tags.isEmpty { out += "## Notes on the picture\n\n" }
+            out += "Times are in the edited video.\n\n| Time | Tag | Note |\n|---|---|---|\n"
+            for n in notes {
+                let s = Int(n.start)
+                out += String(format: "| %02d:%02d | ", s / 60, s % 60) + "\(n.note.tag.map { cell(kit.name($0.rawValue)) } ?? "") | \(cell(n.note.text)) |\n"
+            }
         }
         return out
     }
 
-    /// `<name>.notes.json` and `<name>.shot-list.md` beside an exported video. Nothing for no notes, and an existing file is never replaced.
-    package static func writeNotes(_ notes: [(note: Note, start: Double, end: Double)], take: String, title: String, besides video: URL) throws {
-        guard !notes.isEmpty else { return }
+    /// `<name>.notes.json` and `<name>.shot-list.md` beside an exported video. Nothing for no notes and no general notes, and an existing file is never replaced.
+    package static func writeNotes(_ notes: [(note: Note, start: Double, end: Double)], take: String, title: String, besides video: URL, general: String = "", kit: NoteKit = .standard) throws {
+        guard !notes.isEmpty || !general.isEmpty else { return }
         let fm = FileManager.default, name = video.deletingPathExtension().lastPathComponent, folder = video.deletingLastPathComponent()
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let files = [("\(name).notes.json", try encoder.encode(NoteList(take: take, notes: noteItems(notes)))), ("\(name).shot-list.md", Data(shotList(title: title, notes).utf8))]
+        let files = [("\(name).notes.json", try encoder.encode(noteList(take: take, notes, general: general, kit: kit))), ("\(name).shot-list.md", Data(shotList(title: title, notes, general: general, kit: kit).utf8))]
         if let taken = files.first(where: { fm.fileExists(atPath: folder.appendingPathComponent($0.0).path) }) { throw RecorderError("\(taken.0) is already there, so the notes were not saved.") }
         for (file, data) in files {
             let temp = folder.appendingPathComponent(".\(UUID().uuidString)")
@@ -248,7 +282,7 @@ package struct RawPackage {
                 let at = frames(n.start)
                 guard at >= c.at, at < c.at + c.length || (last && at >= c.at) else { return nil }
                 let length = min(max(1, frames(n.end) - at), max(1, c.at + c.length - at))
-                let name = Self.xml((n.note.tag.map { "\($0.rawValue): " } ?? "") + n.note.text)
+                let name = Self.xml((n.note.tag.map { "\(kit.name($0.rawValue)): " } ?? "") + n.note.text)
                 return "              <marker start=\"\(t(local + at - c.at))\" duration=\"\(t(length))\" value=\"\(name)\"/>\n"
             }.joined()
         }
@@ -361,6 +395,7 @@ package struct RawPackage {
         if transcript != nil { lines.append("transcript.txt is what was said. Words in [brackets] were cut.") }
         if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
         if !notes.isEmpty { lines.append("notes.json and shot-list.md are what was written on the picture while editing, with times in the edited video. The notes are also markers in edit.fcpxml.") }
+        if !general.isEmpty { lines.append(notes.isEmpty ? "notes.json and shot-list.md hold notes about editing the whole video. Read them first." : "They also begin with notes about editing the whole video. Read them first.") }
         if edit.hasColor { lines.append("The raw files have no color change. color.json says what was set, and color-camera-1.cube and color-camera-2.cube are the same color as LUTs to put on each camera's clips.") }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
         if !missing.isEmpty { lines += ["", "Could not be found, and is not in here:"] + missing.map { "    \($0)" } }
