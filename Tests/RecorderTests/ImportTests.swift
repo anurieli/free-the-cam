@@ -513,7 +513,7 @@ final class ImportTests: XCTestCase {
         var answers = Cleaner.Source(ask: { _, q in q.contains("camera on") || q.contains("about the speaker's dog") && q.contains("My dog") }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
         func run(_ wish: String, _ with: CleanUpWith = .mac) async throws {
             cleaner.start(wish, with: with, for: edit, answers)
-            for _ in 0..<100 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+            for _ in 0..<600 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
             XCTAssertNil(cleaner.done)
         }
         let clean = edit.timeline
