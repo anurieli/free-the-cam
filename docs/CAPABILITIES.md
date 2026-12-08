@@ -468,12 +468,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.31**: Crossed-out words in the transcript are the ones that are really cut. If another app takes your camera in the middle of a take, nothing is stretched. To fix an older take, right-click the picture and choose Fix Stretched Picture.
 - **Version 1.30**: Drag anywhere on the timeline to move the playhead. Hold Cmd or Shift to move a part. Notes wrap as you type, and right-clicking one can end it here or duplicate it.
 - **Version 1.29**: Color. Click Color at the bottom and pick a palette. You can also make one from a photo you like. The sliders are under Advanced.
 - **Version 1.28**: Record two cameras at once. Click Picture above the preview and choose a Second camera. In the editor, press 1 or 2 to choose which one shows.
 - **Version 1.27**: Two camera angles. Right-click a take, choose Add Second Camera and pick the other camera's video. In the editor, press 1 or 2 to choose which camera shows.
 - **Version 1.26**: Write notes on the picture. Double-click it and type what should go there, and click the X when it should go away. Your export comes with a list of them, for whoever edits the video.
-- **Version 1.25**: More pauses are found. A click or a lip smack in the middle of a silence no longer hides it.
 
 ## Where a take goes
 
