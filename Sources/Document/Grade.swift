@@ -2,7 +2,37 @@ import Foundation
 
 /// Color. Only the camera's picture is changed, only while it plays and in exports, never the recording. Every slider is -1 to 1, and 0 changes nothing.
 package struct Grade: Codable, Equatable {
-    package enum Look: String, Codable, CaseIterable { case natural, warm, cool, punchy, film, mono }
+    /// A palette: the picture's darks lean to its dark colors, its lights to its light ones.
+    package enum Look: String, Codable, CaseIterable {
+        case natural, golden, tealOrange, moody, film, pastel, earth, noir
+
+        package var name: String {
+            switch self {
+            case .natural: return "Natural"
+            case .golden: return "Golden hour"
+            case .tealOrange: return "Teal and orange"
+            case .moody: return "Moody blue"
+            case .film: return "Film"
+            case .pastel: return "Pastel"
+            case .earth: return "Earth"
+            case .noir: return "Noir"
+            }
+        }
+
+        /// Five sRGB colors, 0 to 1, from dark to light.
+        package var swatches: [[Double]] {
+            switch self {
+            case .natural: return [[0.10, 0.10, 0.11], [0.30, 0.29, 0.29], [0.55, 0.52, 0.50], [0.78, 0.74, 0.70], [0.95, 0.93, 0.90]]
+            case .golden: return [[0.16, 0.10, 0.07], [0.40, 0.24, 0.13], [0.72, 0.46, 0.20], [0.93, 0.70, 0.37], [1.00, 0.92, 0.72]]
+            case .tealOrange: return [[0.04, 0.14, 0.17], [0.10, 0.30, 0.34], [0.50, 0.45, 0.40], [0.86, 0.55, 0.30], [1.00, 0.80, 0.58]]
+            case .moody: return [[0.05, 0.07, 0.13], [0.14, 0.20, 0.32], [0.34, 0.42, 0.54], [0.62, 0.68, 0.76], [0.88, 0.91, 0.95]]
+            case .film: return [[0.12, 0.15, 0.16], [0.32, 0.34, 0.32], [0.58, 0.54, 0.46], [0.82, 0.74, 0.60], [0.96, 0.91, 0.80]]
+            case .pastel: return [[0.52, 0.44, 0.56], [0.72, 0.62, 0.74], [0.88, 0.76, 0.80], [0.96, 0.86, 0.82], [1.00, 0.96, 0.92]]
+            case .earth: return [[0.13, 0.10, 0.07], [0.30, 0.24, 0.15], [0.50, 0.42, 0.28], [0.70, 0.62, 0.45], [0.90, 0.84, 0.68]]
+            case .noir: return [[0.02, 0.02, 0.02], [0.22, 0.22, 0.22], [0.50, 0.50, 0.50], [0.78, 0.78, 0.78], [0.97, 0.97, 0.97]]
+            }
+        }
+    }
 
     package var look: Look?
     /// How much of the look, or of the LUT, 0 to 1.
