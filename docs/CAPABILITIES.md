@@ -172,6 +172,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built |
 | Flip the picture left to right | Right-click a take, Flip Picture | Tested with generated video |
 | Save a small reference picture when the camera films on its own card | Automatic | Tested with generated video |
+| Add a second camera's file, lined up by sound, and switch between the two cameras for a part or from the playhead | Right-click a take or Picture, Add Second Camera. `1` and `2` in the editor | Tested with generated video |
 | Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video, and the sound of one real take with nine pauses |
 | Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
 | Save the finished video in any folder | Right-click, Save to Media | Opening it tested, the rest built |
@@ -278,6 +279,7 @@ Open a take to edit it. Edits save themselves, and your recording is never chang
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Remove noise**: The switch beside the timeline. Takes out rumble and room noise and evens out your voice. Turn it off to compare.
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
+- **Switch cameras** (`1`, `2`): With a second camera added, an Angle lane shows which one plays. Click a part of the timeline and press 1 or 2 to choose its camera. With nothing selected, 1 or 2 switches from the playhead until the next switch. Your voice always stays the mic Free the Cam recorded.
 - **Back to recording** (`R`): Goes back to the camera. Press it again to start a new take.
 
 #### Add and move parts
@@ -402,6 +404,7 @@ Filmed something with another camera? Bring it in. It's copied, and the original
 - **Reference picture**: What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound.
 - **Attach the camera file**: Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When Free the Cam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture.
 - **Replace the picture**: Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, part by part if you paused. Your cuts stay, and Undo brings the old picture back.
+- **Second camera**: Filmed with two cameras? Right-click the take or the Picture row and choose Add Second Camera, then pick the other camera's video. It's lined up by sound and nothing changes yet. Remove Second Camera in the same menu takes it away, and Undo brings it back.
 - **Flip the picture**: Is your picture the wrong way around? Right-click the take and choose Flip Picture. In the editor, it's in the Picture menu. Screen shares aren't flipped, and Undo takes it back. A raw package keeps the picture as it was recorded.
 
 #### Export
@@ -427,12 +430,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.27**: Two camera angles. Right-click a take, choose Add Second Camera and pick the other camera's video. In the editor, press 1 or 2 to choose which camera shows.
 - **Version 1.26**: Write notes on the picture. Double-click it and type what should go there, and click the X when it should go away. Your export comes with a list of them, for whoever edits the video.
 - **Version 1.25**: More pauses are found. A click or a lip smack in the middle of a silence no longer hides it.
 - **Version 1.24**: Cut pauses as short as you like, also where two parts meet. A strip above the timeline shows the whole take, and Cmd and scroll zooms. The Blur menu is now Masking, at the bottom.
 - **Version 1.23**: Cutting is simpler. Clean up cuts repeats, pauses and fillers in one click, and each cut has one button: Don't cut. No more switches, boxes or suggestions.
 - **Version 1.22**: When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges.
-- **Version 1.21**: When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button.
 
 ## Where a take goes
 

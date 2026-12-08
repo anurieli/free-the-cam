@@ -30,6 +30,8 @@ struct PictureMenu: View {
     var body: some View {
         Toggle("Flip Picture", isOn: Binding(get: { edit.timeline.flipped == true }, set: { _ in edit.flip() })).help(HelpCatalog.tip("Flip the picture"))
         Button("Replace Picture with Camera File...") { model.startLineUp(edit.take) }.help(HelpCatalog.tip("Replace the picture"))
+        Button("Add Second Camera...") { model.startLineUp(edit.take, second: true) }.help(HelpCatalog.tip("Second camera"))
+        if edit.hasSecondCamera { Button("Remove Second Camera") { edit.removeSecondCamera() }.help(HelpCatalog.tip("Second camera")) }
         if edit.timeline.pictures != nil {
             Button(edit.cameraSound ? "Use Free the Cam's Sound" : "Use the Camera's Sound") { edit.toggleCameraSound() }
             Button("Use Original Picture") { model.useOriginalPicture() }
@@ -158,7 +160,7 @@ struct LineUpSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Replace Picture with Camera File").font(.system(size: 17, weight: .bold))
+            Text(line.second ? "Add Second Camera" : "Replace Picture with Camera File").font(.system(size: 17, weight: .bold))
             switch line.step {
             case .pick: pick
             case .listening: wait("Listening to both to find where they match.")
@@ -173,7 +175,7 @@ struct LineUpSheet: View {
                 Spacer()
                 Button("Cancel") { line.stop(); model.lineUp = nil }.keyboardShortcut(.cancelAction)
                 if line.step == .found {
-                    Button("Use This Picture") { model.use(line) }
+                    Button(line.second ? "Use as Camera 2" : "Use This Picture") { model.use(line) }
                     .keyboardShortcut(.defaultAction)
                 }
             }
@@ -221,7 +223,7 @@ struct LineUpSheet: View {
                 Button("+10") { line.move(10) }.help("Ten frames later.")
                 if line.parts.count > 1 { Toggle("All parts", isOn: $line.together).help("Move every part, not just the one you picked.") }
                 Spacer()
-                Toggle("Use the camera's sound", isOn: $line.sound).help("Off, you hear the mic Free the Cam recorded.")
+                if !line.second { Toggle("Use the camera's sound", isOn: $line.sound).help("Off, you hear the mic Free the Cam recorded.") }
             }
         }
     }

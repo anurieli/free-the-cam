@@ -142,7 +142,7 @@ package struct EditMedia {
 
     /// Whose picture shows during `r` of `from`, which is this or one of its parts.
     package func shots(_ t: Timeline, of from: EditMedia, in r: Timeline.Range) -> [Shot] {
-        let all = (t.pictures?[from.movie.lastPathComponent] ?? []).reversed().compactMap { p -> Shot? in
+        let all = t.playing(from.movie.lastPathComponent).reversed().compactMap { p -> Shot? in
             guard let m = fills[p.file], m.hasPicture else { return nil }
             let a = max(r.start, p.start ?? 0, m.videoRange.start.seconds - p.offset), b = min(r.end, p.end ?? .infinity, m.videoRange.end.seconds - p.offset)
             return b - a > 0.001 ? Shot(range: .init(start: a, end: b), media: m, shift: p.offset, sound: p.sound && m.hasVoice) : nil

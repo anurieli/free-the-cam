@@ -1,0 +1,32 @@
+# Two camera angles
+
+Filmed with two cameras? Keep the second camera's file, and say which camera shows when.
+
+## Rules
+
+- Add Second Camera is in the take's menu and the right-click menu of Picture, beside Replace Picture. Remove Second Camera is in the Picture menu.
+- The file is lined up by sound, exactly as Replace Picture does it, part by part if you paused, and copied into the project. Adding it changes nothing that plays.
+- Camera 1 is the recording's own picture, or the file that replaced it. Camera 2 is the new file. A take has one camera 2.
+- With a camera 2, an Angle lane is the last row of the timeline. Orange marks where camera 2 plays.
+- Click a part of the timeline and press 1 or 2 to choose its camera. With nothing selected, 1 or 2 switches from the playhead until the next switch. Parts have Use Camera 1 and Use Camera 2 in their right-click menu.
+- 1 and 2 are only taken in the editor when the take has a camera 2. Recording still uses them for layouts.
+- The voice is always the take's own mic, in the preview, the export and the raw package.
+- The preview, the export and the raw package, with its FCPXML, follow the angle.
+- A part that was moved, copied or put in plays the same moment of the same recording, so it shows the same camera there.
+- Where camera 2's file doesn't reach, or can't be found, camera 1 shows.
+- Metadata only. Nothing is re-encoded, overwritten or moved. Each switch is one Undo step.
+- Camera 2's files count as used: they aren't offered as unused parts, and deleting a take counts them.
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-08 | Two cameras filmed one take, and only one picture could show. | Camera 2 is kept as a list of times in the take. Camera 1 plays everywhere else. |
+| 2026-12-08 | Camera 2's own sound would fight the mic when switching. | Camera 2 never brings its sound. |
+| 2026-12-08 | A switch kept as one list for the whole take broke when parts were moved. | Times are kept per recording, in that recording's time, so moved parts follow. |
+
+Not done yet: recording a second camera live, and showing the lane for a part recorded over by another take.
+
+## Code
+
+`Timeline.angles` and `Timeline.angleRanges` save it. `Timeline.playing` turns them into the pictures that play, and `EditMedia.shots` uses that, so playing, export and `raw` follow. `EditorModel.switchCamera` makes each switch. `LineUpModel` with `second` lines the file up.

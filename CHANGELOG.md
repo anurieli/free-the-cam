@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.27 (2026-12-08)
+
+- Two camera angles. Right-click a take and choose Add Second Camera, then pick the other camera's video. It's lined up by sound.
+- In the editor, press 1 or 2 to choose which camera shows, for the part you clicked or from the playhead to the next switch. An Angle lane under the timeline shows where camera 2 plays. Your voice always stays the mic Free the Cam recorded.
+
 ## 1.26 (2026-12-08)
 
 - Write notes on the picture. Double-click it, press W, or click Note, and type what should go there. The video waits while you type and goes on when you press Enter. Drag the note where you want it, and click its X when it should go away. Notes have their own row under the timeline, and a tag if you like: Photo, Logo, Headline, Text or B-roll.

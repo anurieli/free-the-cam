@@ -106,6 +106,7 @@ enum HelpCatalog {
                   text: "Silences the voice and keeps the picture, for the part you clicked or from Cut in to here."),
             .init(name: "Remove noise", text: "The switch beside the timeline. Takes out rumble and room noise and evens out your voice. Turn it off to compare."),
             .init(name: "Picture and Voice", text: "The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is."),
+            .init(name: "Switch cameras", keys: ["1", "2"], text: "With a second camera added, an Angle lane shows which one plays. Click a part of the timeline and press 1 or 2 to choose its camera. With nothing selected, 1 or 2 switches from the playhead until the next switch. Your voice always stays the mic Free the Cam recorded."),
             .init(name: "Back to recording", keys: ["R"], text: "Goes back to the camera. Press it again to start a new take."),
         ]),
         .init(title: "Add and move parts", group: "Editing", note: "Forgot something, or want to say it better? To move a part, split the take with S first.", entries: [
@@ -202,6 +203,7 @@ enum HelpCatalog {
             .init(name: "Reference picture", text: "What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound."),
             .init(name: "Attach the camera file", text: "Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When Free the Cam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture."),
             .init(name: "Replace the picture", text: "Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, part by part if you paused. Your cuts stay, and Undo brings the old picture back."),
+            .init(name: "Second camera", text: "Filmed with two cameras? Right-click the take or the Picture row and choose Add Second Camera, then pick the other camera's video. It's lined up by sound and nothing changes yet. Remove Second Camera in the same menu takes it away, and Undo brings it back."),
             .init(name: "Flip the picture", text: "Is your picture the wrong way around? Right-click the take and choose Flip Picture. In the editor, it's in the Picture menu. Screen shares aren't flipped, and Undo takes it back. A raw package keeps the picture as it was recorded."),
         ]),
         .init(title: "Export", group: "Saving", entries: [
@@ -218,12 +220,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.27", text: "Two camera angles. Right-click a take, choose Add Second Camera and pick the other camera's video. In the editor, press 1 or 2 to choose which camera shows."),
             .init(name: "Version 1.26", text: "Write notes on the picture. Double-click it and type what should go there, and click the X when it should go away. Your export comes with a list of them, for whoever edits the video."),
             .init(name: "Version 1.25", text: "More pauses are found. A click or a lip smack in the middle of a silence no longer hides it."),
             .init(name: "Version 1.24", text: "Cut pauses as short as you like, also where two parts meet. A strip above the timeline shows the whole take, and Cmd and scroll zooms. The Blur menu is now Masking, at the bottom."),
             .init(name: "Version 1.23", text: "Cutting is simpler. Clean up cuts repeats, pauses and fillers in one click, and each cut has one button: Don't cut. No more switches, boxes or suggestions."),
             .init(name: "Version 1.22", text: "When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges."),
-            .init(name: "Version 1.21", text: "When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button."),
         ]),
     ]
 

@@ -262,7 +262,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Opens every take recorded over this one. What can't be opened is left out.
-    private nonisolated static func openFills(_ files: Set<String>, near movie: URL, clean: Bool) async throws -> [String: EditMedia] {
+    nonisolated static func openFills(_ files: Set<String>, near movie: URL, clean: Bool) async throws -> [String: EditMedia] {
         var out: [String: EditMedia] = [:]
         for file in files {
             guard let url = EditMedia.find(file, near: movie) else { continue }
@@ -296,7 +296,7 @@ final class EditorModel: ObservableObject {
         return target
     }
 
-    private func loadPictures() async {
+    func loadPictures() async {
         guard !closed, media?.hasPicture == true else { return }
         // The ones from before stay until these are there.
         var found: [(time: Double, image: CGImage)] = []
@@ -654,7 +654,7 @@ final class EditorModel: ObservableObject {
     // MARK: Editing
 
     /// Every edit comes through here. `name` is what undo calls it.
-    private func change(_ name: String, _ body: (inout Timeline) -> Void) {
+    func change(_ name: String, _ body: (inout Timeline) -> Void) {
         var new = timeline
         body(&new)
         commit(name, from: timeline, to: new)
@@ -711,9 +711,9 @@ final class EditorModel: ObservableObject {
         var edit = Edit(timeline: timeline, more: more.isEmpty ? nil : more, history: history)
         guard let name = body(&edit) else { return nil }
         history = edit.history ?? History()
-        let pictures = timeline.pictures
+        let before = timeline
         timeline = edit.timeline ?? Timeline(marks: take.marks)
-        if timeline.pictures != pictures { Task { await loadPictures() } }
+        if timeline.pictures != before.pictures || timeline.angles != before.angles || timeline.angleRanges != before.angleRanges { Task { await loadPictures() } }
         let other = edit.more ?? []
         if other != more {  // the take is longer or shorter now
             more = other
@@ -983,6 +983,19 @@ final class EditorModel: ObservableObject {
             t.pictures = all
         }
         Task { await loadPictures() }
+    }
+
+    /// Adds the camera's file as camera 2. What plays does not change.
+    func addSecondCamera(with movie: URL, at places: [Place], from: String? = nil) async throws {
+        let file = movie.lastPathComponent
+        let added = try await Self.openFills([file], near: movie, clean: timeline.clean)
+        guard !closed, let length = added[file]?.ownLength else { throw CocoaError(.fileReadUnknown) }
+        media?.fills.merge(added) { $1 }
+        change("Add Second Camera") { t in
+            var all = (t.angles ?? [:]).mapValues { $0.filter { $0.file != file } }.filter { !$0.value.isEmpty }
+            for p in places { all[p.host, default: []].append(.init(file: file, offset: p.offset, length: length, from: from, start: p.start, end: p.end)) }
+            t.angles = all
+        }
     }
 
     func originalPicture() {

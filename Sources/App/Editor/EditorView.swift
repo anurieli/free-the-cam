@@ -222,15 +222,17 @@ struct EditTimeline: View {
         let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
         return blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0)
             + (noteLines > 0 ? Self.gap + Double(noteLines) * Self.blurRow : 0) + (edit.hasScreen ? Self.gap + Self.blurRow : 0)
+            + (edit.hasSecondCamera ? Self.gap + Self.blurRow : 0)
     }
     /// Several rows of notes have one label.
     private var noteGap: Double { Double(max(0, noteLines - 1)) * Self.blurRow }
     /// Several rows of blurs have one label.
     private var rowsGap: Double { Double(max(0, edit.timeline.blurRows.map(\.row).max() ?? 0)) * Self.blurRow }
-    private var screenTop: Double { edit.hasScreen ? height - Self.blurRow : .infinity }
+    private var angleTop: Double { edit.hasSecondCamera ? height - Self.blurRow : .infinity }
+    private var screenTop: Double { edit.hasScreen ? angleTop.isFinite ? angleTop - Self.gap - Self.blurRow : height - Self.blurRow : .infinity }
 
     private func screen(at p: CGPoint, _ per: Double) -> Drag? {
-        guard p.y >= screenTop else { return nil }
+        guard p.y >= screenTop, p.y < screenTop + Self.blurRow else { return nil }
         let t = edit.recorded(at: edit.left + p.x * per), slack = 6 * per
         guard let part = edit.screenParts.last(where: { t >= $0.range.start - slack && t <= $0.range.end + slack }) else { return .screenRow(t) }
         if abs(t - part.range.end) <= slack { return .screenEnd(part, false) }
@@ -326,6 +328,10 @@ struct EditTimeline: View {
 
     @ViewBuilder private func sectionMenu(_ s: Timeline.Section, _ width: Double) -> some View {
         Button("Duplicate") { edit.duplicate(s) }
+        if edit.hasSecondCamera {
+            Button("Use Camera 1") { edit.switchCamera(1, in: s) }
+            Button("Use Camera 2") { edit.switchCamera(2, in: s) }
+        }
         Button("Split Here") {
             edit.scrub(to: edit.left + mouse.x * perPoint(width))
             edit.split()
@@ -370,6 +376,7 @@ struct EditTimeline: View {
             if !edit.timeline.hidden.isEmpty { Text("Blur").frame(height: Self.blurRow).howTo("When it shows") }
             if noteLines > 0 { Text("Notes").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Note") }
             if edit.hasScreen { Text("Screen").frame(height: Self.blurRow).padding(.top, noteLines > 0 ? noteGap : rowsGap).howTo("Change it later") }
+            if edit.hasSecondCamera { Text("Angle").frame(height: Self.blurRow).padding(.top, edit.hasScreen ? 0 : noteLines > 0 ? noteGap : rowsGap).howTo("Switch cameras") }
             Spacer(minLength: 0)
         }
         .font(.system(size: tall < 60 ? 11 : 13)).controlSize(tall < 60 ? .small : .regular)
@@ -802,6 +809,15 @@ struct EditTimeline: View {
                 if seen.width > 100 {
                     c.draw(Text(part.shown.scene.mode == .overlay ? "Screen over me" : "Me over screen").font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
                 }
+            } }
+        }
+        if edit.hasSecondCamera {
+            let row = CGRect(x: 0, y: angleTop, width: width, height: Self.blurRow - 2)
+            c.fill(Path(roundedRect: row, cornerRadius: 4), with: .color(.gray.opacity(0.25)))
+            c.draw(Text("1").font(.system(size: 11)).foregroundColor(.secondary), at: CGPoint(x: row.minX + 8, y: row.midY))
+            for span in edit.secondCameraSpans { for r in spans(span.start, span.end, angleTop, Self.blurRow - 2) {
+                c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(.orange.opacity(0.85)))
+                if r.width > 14 { c.draw(Text("2").font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: r.midX, y: r.midY)) }
             } }
         }
         switch held {  // the edge that would move

@@ -31,6 +31,7 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 - Cut, move, silence and blur. Record over a part, or add one you forgot.
 - Your take becomes text: delete the words, and they're cut from the video.
 - Cut long pauses and things you said twice, and clean up your voice.
+- Add a second camera's video, lined up by sound, and switch between the two with `1` and `2`.
 - Write notes on the picture for whoever edits it. They come with the export, and never show in the video.
 - Undo anything, even after you quit. Your recording is never changed.
 

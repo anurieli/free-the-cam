@@ -178,6 +178,7 @@ final class TakeLibrary: ObservableObject {
         length += (edit?.more ?? []).reduce(0) { $0 + $1.length }
         let date = take?.startedAt ?? (try? movie.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
         let timeline = edit?.timeline ?? Timeline(marks: take?.marks ?? [])
+        let cameras = Set(Array((timeline.pictures ?? [:]).values.joined()).compactMap(\.from)).union(Array((timeline.angles ?? [:]).values.joined()).compactMap(\.from))
         return TakeItem(
             name: name, movie: movie, wav: wav, project: project,
             title: edit?.title ?? Self.plainTitle(date),
@@ -186,7 +187,7 @@ final class TakeLibrary: ObservableObject {
             cuts: timeline.cuts.filter { $0.on && $0.gone != true }.count, stars: timeline.stars.count,
             parts: Set((edit?.more ?? []).map(\.file) + timeline.files).subtracting([movie.lastPathComponent]),
             needs: edit?.files, partOf: edit?.partOf,
-            waiting: edit?.missing(movie.lastPathComponent) ?? [], cameraFiles: Set((edit?.timeline?.pictures ?? [:]).values.joined().compactMap(\.from)),
+            waiting: edit?.missing(movie.lastPathComponent) ?? [], cameraFiles: cameras,
             misfit: (take?.segments.count ?? 0) > 1 ? edit?.timeline?.pictures?[movie.lastPathComponent]?.last { $0.start == nil && $0.end == nil } : nil,
             imported: take?.camera == "Imported")
     }

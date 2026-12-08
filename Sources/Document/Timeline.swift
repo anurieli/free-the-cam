@@ -154,6 +154,10 @@ package struct Timeline: Codable, Equatable {
     package var scenes: [String: [SceneFile.Change]]?
     /// Camera files that play in place of a recording's own picture, for each recording. The last one that covers a moment is used.
     package var pictures: [String: [Picture]]?
+    /// A second camera's files, for each recording. They play only in `angleRanges`. See `playing`. New in 1.27.
+    package var angles: [String: [Picture]]?
+    /// Where, in each recording's own time, camera 2 plays. Everywhere else, camera 1 does. New in 1.27.
+    package var angleRanges: [String: [Range]]?
     /// The camera's picture is flipped left to right. New in 1.14.
     package var flipped: Bool?
     /// Parts of the picture that are hidden. See `hidden`.
@@ -192,7 +196,7 @@ package struct Timeline: Codable, Equatable {
     package func gone(in length: Double) -> [Range] { Self.merged(cuts.filter { $0.gone == true && $0.on }.map { .init(start: $0.start, end: $0.end) }, in: length) }
 
     /// The other takes it uses.
-    package var files: [String] { parts + (pictures ?? [:]).values.joined().map(\.file) }
+    package var files: [String] { parts + (pictures ?? [:]).values.joined().map(\.file) + (angles ?? [:]).values.joined().map(\.file) }
     /// The ones that were recorded into it.
     package var parts: [String] { cuts.compactMap { $0.fill.flatMap { $0.isHere ? nil : $0.file } } }
 

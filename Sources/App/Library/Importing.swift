@@ -99,7 +99,7 @@ extension AppModel {
         line.confirm {
             self.lineUp = nil
             self.library.reload()
-            self.say(line.edit.timeline.hidden.isEmpty ? "Picture replaced" : "Picture replaced. Check that your blurs still cover things.")
+            self.say(line.second ? "Second camera added. Press 1 or 2 to switch." : line.edit.timeline.hidden.isEmpty ? "Picture replaced" : "Picture replaced. Check that your blurs still cover things.")
             done()
         }
     }
@@ -134,13 +134,13 @@ extension AppModel {
 
     // MARK: Lining up
 
-    func startLineUp(_ take: TakeItem) {
+    func startLineUp(_ take: TakeItem, second: Bool = false) {
         guard state == .idle else { return say("Stop the take first") }
         guard Package.of(take.movie) != nil else { problem = "This take isn't in a project yet. Right-click it, choose Move to Project, and try again."; return }
         openEditor(take)
         guard let edit, edit.take.id == take.id else { return }
         edit.pause()
-        lineUp = LineUpModel(edit, imported: Self.importedClips(library.takes))
+        lineUp = LineUpModel(edit, imported: Self.importedClips(library.takes), second: second)
     }
 
     func pickCameraFile() -> URL? { pickVideos(several: false, message: "Pick the video your camera recorded.").first }
@@ -308,9 +308,12 @@ final class LineUpModel: ObservableObject, Identifiable {
     private var looking: Task<Void, Never>?
 
     private var called: String?
+    /// Keeps the file as camera 2, and changes nothing that plays.
+    let second: Bool
 
-    init(_ edit: EditorModel, imported: [FootageClip] = []) {
+    init(_ edit: EditorModel, imported: [FootageClip] = [], second: Bool = false) {
         self.edit = edit
+        self.second = second
         let take = edit.take
         Task { likely = await Task.detached { Self.overlap(imported.filter { $0.file != take.movie } + (await Self.clips(near: [take.date])), take.date, take.length) }.value }
     }
@@ -453,7 +456,7 @@ final class LineUpModel: ObservableObject, Identifiable {
                     return file
                 }.cancellableValue
                 try Task.checkCancellation()
-                try await edit.replacePicture(with: movie, at: all, sound: sound, from: name)
+                if second { try await edit.addSecondCamera(with: movie, at: all, from: name) } else { try await edit.replacePicture(with: movie, at: all, sound: sound, from: name) }
                 done()
             } catch {
                 if !Task.isCancelled { step = .failed(error.localizedDescription) }

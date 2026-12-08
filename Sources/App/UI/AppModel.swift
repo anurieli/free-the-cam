@@ -1753,6 +1753,8 @@ extension AppModel {
         case "w": action = { edit.addNote() }
         case "x": action = edit.cutPick
         case "b": action = { edit.startBlur(.box) }
+        case "1" where edit.hasSecondCamera: action = { edit.switchCamera(1) }
+        case "2" where edit.hasSecondCamera: action = { edit.switchCamera(2) }
         case "c": action = edit.toggleOriginal
         case "h": action = edit.toggleCuts
         default: return false
