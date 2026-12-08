@@ -23,7 +23,7 @@ let package = Package(
         .target(name: name, dependencies: core[name]!.map { .init(stringLiteral: $0) } + (name == "Transcription" ? [.product(name: "FluidAudio", package: "FluidAudio")] : []))
     } + [
         .executableTarget(name: "Recorder", dependencies: parts, path: "Sources/App"),
-        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents"], path: "Sources/MCP"),
+        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents", "Document"], path: "Sources/MCP"),
         .testTarget(name: "RecorderTests", dependencies: ["Recorder"] + parts),
     ],
     swiftLanguageModes: [.v5]

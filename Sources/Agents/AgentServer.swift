@@ -11,10 +11,12 @@ package final class AgentServer {
     private let mayCut: () -> Bool
     private let mayRecord: () -> Bool
     private let patience: Double
+    private let kit: () -> NoteKit
     private var client = "An AI"
 
     /// `patience`: seconds to wait for the app to pick a note up.
-    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5) {
+    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }) {
+        self.kit = kit
         self.library = library
         self.folder = folder
         self.mayCut = mayCut
@@ -41,7 +43,7 @@ package final class AgentServer {
             return reply(["protocolVersion": known.contains(asked) ? asked : "2025-06-18", "capabilities": ["tools": [String: Any]()],
                           "serverInfo": ["name": "free-the-cam", "version": "1"], "instructions": Self.instructions])
         case "ping": return reply([:])
-        case "tools/list": return reply(["tools": Self.tools])
+        case "tools/list": return reply(["tools": Self.tools(kit())])
         case "tools/call":
             let name = params["name"] as? String ?? "", given = params["arguments"] as? [String: Any] ?? [:]
             do {
@@ -65,7 +67,9 @@ package final class AgentServer {
     Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them.
     """
 
-    private static var tools: [[String: Any]] {
+    private static var tools: [[String: Any]] { tools(.standard) }
+
+    private static func tools(_ kit: NoteKit) -> [[String: Any]] {
         let string = ["type": "string"], number = ["type": "number"], int = ["type": "integer"], bool = ["type": "boolean"]
         func tool(_ name: String, _ about: String, _ properties: [String: Any] = [:], _ required: [String] = [], reads: Bool = true) -> [String: Any] {
             ["name": name, "description": about, "inputSchema": ["type": "object", "properties": properties, "required": required] as [String: Any],
@@ -92,10 +96,10 @@ package final class AgentServer {
             tool("restore", "Plays parts of a take again that were cut. The recording is never changed, so anything cut can come back.", ["take": take, "parts": ["type": "array", "items": part] as [String: Any]], ["take", "parts"], reads: false),
             tool("add_stars", "Marks good moments in a take.", ["take": take, "seconds": ["type": "array", "items": number] as [String: Any]], ["take", "seconds"], reads: false),
             tool("rename_take", "Gives a take another name. Its files keep theirs.", ["take": take, "title": string], ["take", "title"], reads: false),
-            tool("get_notes", "The notes written on a take's picture for whoever edits it later: text, a tag (photo, screenshot, logo, graphic, headline, text, broll, sound or zoom), when they show in the recording in seconds, and where they sit as shares of the frame from its top left. Never in an export's picture.", ["take": take], ["take"]),
+            tool("get_notes", "Notes for whoever edits the take later. general: free text about editing the whole video, which is the person's template if they didn't write their own for this take. notes: what is written on the picture, each with text, a tag, when it shows in the recording in seconds, and where it sits as shares of the frame from its top left. tags: what each tag in use means. Never in an export's picture.", ["take": take], ["take"]),
             tool("add_note", "Writes a note on a take's picture, such as what should be shown there. It is never in an export's picture. The person can undo it. Doesn't work if they turned off Let agents edit directly in Free the Cam's Settings.",
                  ["take": take, "text": about(string, "What it says, at most 300 characters."), "start": about(number, "When it shows, in seconds in the recording."), "end": about(number, "When it goes. Until the take ends if left out."),
-                  "tag": ["type": "string", "enum": ["photo", "screenshot", "logo", "graphic", "headline", "text", "broll", "sound", "zoom"], "description": "What it asks for. Photo: put a photo here. Screenshot: show a web page, article or app. Logo. Graphic: a drawing, chart or animation. Headline: big words. Text: smaller words such as a name or caption. Broll: other video while you keep talking. Sound: music or a sound effect. Zoom: move in on something."] as [String: Any],
+                  "tag": ["type": "string", "enum": kit.tags.map(\.id), "description": "What it asks for. " + kit.tags.map { "\($0.id): \($0.name). \($0.meaning)" }.joined(separator: " ")] as [String: Any],
                   "x": about(number, "Left edge, from 0 to 1 of the frame's width."), "y": about(number, "Top edge, from 0 to 1 of the frame's height."),
                   "w": about(number, "Width, from 0 to 1. 0.3 if left out."), "h": about(number, "Height, from 0 to 1. 0.12 if left out.")], ["take", "text", "start"], reads: false),
             tool("get_color", "The color of a take's camera picture: the look, its intensity, the sliders and the LUT for camera 1 and camera 2 (nothing if as recorded), and which looks and LUTs there are. Color is only in the preview and in exports, never in the recording.", ["take": take], ["take"]),
@@ -250,7 +254,9 @@ package final class AgentServer {
     private func notes(_ given: [String: Any]) throws -> String {
         let (_, take) = try find(given)
         func r(_ x: Double) -> NSDecimalNumber { .init(string: String(format: "%.3f", x)) }
-        return text(["take": take.id, "notes": (take.timeline.notes ?? []).sorted { $0.start < $1.start }.map { n -> [String: Any] in
+        let words = kit(), placed = (take.timeline.notes ?? []).sorted { $0.start < $1.start }
+        let used = words.used(by: placed.compactMap { $0.tag?.rawValue }).map { ["id": $0.id, "name": words.name($0.id), "meaning": $0.meaning] }
+        return text(["take": take.id, "general": words.exportedGeneral(take.timeline), "tags": used, "notes": placed.map { n -> [String: Any] in
             var out: [String: Any] = ["text": n.text, "start": r(n.start), "x": r(n.x), "y": r(n.y), "w": r(n.width), "h": r(n.height)]
             if let end = n.end { out["end"] = r(end) }
             if let tag = n.tag { out["tag"] = tag.rawValue }
@@ -310,7 +316,8 @@ package final class AgentServer {
         if let end, !(end.isFinite && end > start) { throw Wrong(text: "end must be later than start.") }
         var tag: Note.Tag?
         if let given = given["tag"] as? String {
-            guard let t = Note.Tag(rawValue: given) else { throw Wrong(text: "tag is " + Note.Tag.allCases.map(\.rawValue).joined(separator: ", ") + ".") }
+            let ids = kit().tags.map(\.id)
+            guard ids.contains(given), let t = Note.Tag(rawValue: given) else { throw Wrong(text: "tag is " + ids.joined(separator: ", ") + ".") }
             tag = t
         }
         func share(_ key: String, _ low: Double) throws -> Double? {

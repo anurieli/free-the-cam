@@ -215,8 +215,9 @@ extension AppModel {
                 session.outputURL = Self.free(ScriptFile.fileName(take.title), "mp4", in: now.folder)
                 let job = ExportJob(session, name: take.name)
                 let notes = t.placedNotes(in: media.length, files: Set(media.fills.keys))
+                let kit = NoteKitStore.shared.kit, general = kit.exportedGeneral(t)
                 job.onEnd = { [weak self, weak job] in
-                    if let url = job?.done { self?.writeNotes(notes, take, besides: url) }
+                    if let url = job?.done { self?.writeNotes(notes, take, besides: url, general: general, kit: kit) }
                     self?.saved(take, job?.done, job?.problem)
                 }
                 export = job

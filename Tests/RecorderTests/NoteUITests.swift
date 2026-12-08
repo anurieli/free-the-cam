@@ -288,13 +288,15 @@ final class NoteUITests: XCTestCase {
     }
 
     func testTipsAndBarLine() {
+        let kit = NoteKit.standard
         for t in Note.Tag.allCases {
-            XCTAssertFalse(t.tip.isEmpty)
-            XCTAssertFalse((t.label + t.tip).contains(";") || (t.label + t.tip).contains("\u{2014}") || (t.label + t.tip).contains("\u{2013}"), t.rawValue)
+            XCTAssertFalse(kit.tip(t).isEmpty)
+            let words = kit.label(t) + kit.tip(t)
+            XCTAssertFalse(words.contains(";") || words.contains("\u{2014}") || words.contains("\u{2013}"), t.rawValue)
         }
-        XCTAssertEqual(Set(Note.Tag.allCases.map(\.tip)).count, 9)
-        XCTAssertEqual(Note.Tag?.none.tipText, noTagTip)
-        XCTAssertEqual(Optional(Note.Tag.photo).tipText, "Put a photo here.")
+        XCTAssertEqual(Set(Note.Tag.allCases.map { kit.tip($0) }).count, 9)
+        XCTAssertEqual(kit.tip(nil), noTagTip)
+        XCTAssertEqual(kit.tip(.photo), "Put a photo here.")
         // A bar's words are one line that fits, with an ellipsis.
         XCTAssertEqual(NoteText.line("Hi", width: 100), "Hi")
         let cut = NoteText.line("A long long long long note text that cannot fit", width: 80)

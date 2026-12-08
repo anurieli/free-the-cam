@@ -4,7 +4,7 @@ import Render
 
 extension EditMedia {
     /// Every recording, and how they are cut together.
-    package func raw(_ t: Timeline, name: String, title: String, words: [Word]?) -> RawPackage {
+    package func raw(_ t: Timeline, name: String, title: String, words: [Word]?, kit: NoteKit = .standard) -> RawPackage {
         // Parts that are switched off too.
         var all = [self] + more.compactMap(\.media), missing: [String] = []
         for file in Set(t.files).sorted() {
@@ -49,6 +49,6 @@ extension EditMedia {
             audios: all.compactMap { m in Self.wav(of: m.movie).map { source($0, m.ownLength) } },
             screens: all.flatMap { $0.screens.compactMap { $0 } }.map { source($0.url, $0.range.end.seconds, $0.size) },
             parts: parts, edit: t, transcript: words.map { RawPackage.transcript($0, t, pieces) }, missing: missing,
-            notes: t.placedNotes(in: length, files: Set(fills.keys)))
+            notes: t.placedNotes(in: length, files: Set(fills.keys)), general: kit.exportedGeneral(t), kit: kit)
     }
 }

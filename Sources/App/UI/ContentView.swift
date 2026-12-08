@@ -447,6 +447,8 @@ struct ControlButton: View {
     let title: String, key: String, icon: String
     /// The name of its entry in the help catalog.
     let help: String
+    /// The tooltip, when it is not the catalog's words as they are.
+    var tip: String?
     let tint: Color
     let filled: Bool
     let action: () -> Void
@@ -455,8 +457,9 @@ struct ControlButton: View {
 
     static func height(_ fit: Double) -> Double { max(58, 64 * fit) }
 
-    init(_ title: String, _ key: String, _ icon: String, help: String, tint: Color = .white, filled: Bool = false,
+    init(_ title: String, _ key: String, _ icon: String, help: String, tip: String? = nil, tint: Color = .white, filled: Bool = false,
          action: @escaping () -> Void) {
+        self.tip = tip
         self.title = title
         self.key = key
         self.icon = icon
@@ -471,7 +474,7 @@ struct ControlButton: View {
             .buttonStyle(PressStyle())
             .focusable(false)
             .opacity(enabled ? 1 : 0.35)
-            .howTo(help)
+            .howTo(help, tip)
     }
 }
 

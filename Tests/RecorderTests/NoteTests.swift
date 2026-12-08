@@ -83,13 +83,13 @@ final class NoteTests: XCTestCase {
         XCTAssertEqual(list.notes[1].end, 6)
         XCTAssertEqual(list.notes[0].w, 0.3)
         let shots = try String(contentsOf: dir.appendingPathComponent("shot-list.md"), encoding: .utf8)
-        XCTAssertTrue(shots.contains("| 00:01 | logo | Show <logo> / now |"), shots)
-        XCTAssertTrue(shots.contains("| 00:03 | photo | Photo of the beach |"), shots)
+        XCTAssertTrue(shots.contains("| 00:01 | Logo | Show <logo> / now |"), shots)
+        XCTAssertTrue(shots.contains("| 00:03 | Photo | Photo of the beach |"), shots)
         // Markers are in the clip each note starts in, in that file's own time.
         let doc = try XMLDocument(xmlString: String(contentsOf: dir.appendingPathComponent("edit.fcpxml"), encoding: .utf8))
         XCTAssertEqual(try doc.nodes(forXPath: "//spine/asset-clip[1]/marker/@start").map(\.stringValue), ["3000/3000s"])
         XCTAssertEqual(try doc.nodes(forXPath: "//spine/asset-clip[2]/marker/@start").map(\.stringValue), ["15000/3000s"])
-        XCTAssertEqual(try doc.nodes(forXPath: "//marker/@value").map(\.stringValue), ["logo: Show <logo> | now", "photo: Photo of the beach"])
+        XCTAssertEqual(try doc.nodes(forXPath: "//marker/@value").map(\.stringValue), ["Logo: Show <logo> | now", "Photo: Photo of the beach"])
         XCTAssertNoThrow(try JSONDecoder().decode(RawPackage.CutList.self, from: Data(contentsOf: dir.appendingPathComponent("cuts.json"))))
     }
 
@@ -102,7 +102,7 @@ final class NoteTests: XCTestCase {
         try RawPackage.writeNotes(notes, take: "REC_1", title: "Me", besides: video)
         let list = try JSONDecoder().decode(RawPackage.NoteList.self, from: Data(contentsOf: root.appendingPathComponent("My take.notes.json")))
         XCTAssertEqual(list.notes.map(\.text), ["Logo"])
-        XCTAssertTrue(try String(contentsOf: root.appendingPathComponent("My take.shot-list.md"), encoding: .utf8).contains("| 00:01 | logo | Logo |"))
+        XCTAssertTrue(try String(contentsOf: root.appendingPathComponent("My take.shot-list.md"), encoding: .utf8).contains("| 00:01 | Logo | Logo |"))
         // Never over one that is there.
         try Data("mine".utf8).write(to: root.appendingPathComponent("My take.notes.json"))
         XCTAssertThrowsError(try RawPackage.writeNotes(notes, take: "REC_1", title: "Me", besides: video))
@@ -208,16 +208,16 @@ final class NoteTests: XCTestCase {
         t.addNote(Note("b", tag: .photo, start: 1, x: 0, y: 0))
         let data = try JSONEncoder().encode(t)
         XCTAssertEqual(try JSONDecoder().decode(Timeline.self, from: data), t)
-        // A tag this version doesn't know is none, and the note stays.
+        // A tag this version doesn't know keeps its id: the person may have added it, or deleted it. The note stays.
         let n = Note("Keep me", tag: .logo, start: 1, x: 0, y: 0)
         var obj = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(n)) as? [String: Any])
         obj["tag"] = "hologram"
         let unknown = try JSONDecoder().decode(Note.self, from: JSONSerialization.data(withJSONObject: obj))
         XCTAssertEqual(unknown.text, "Keep me")
-        XCTAssertNil(unknown.tag)
+        XCTAssertEqual(unknown.tag?.rawValue, "hologram")
         obj["tag"] = nil
         obj["newTag"] = "teleport"
-        XCTAssertNil(try JSONDecoder().decode(Note.self, from: JSONSerialization.data(withJSONObject: obj)).tag)
+        XCTAssertEqual(try JSONDecoder().decode(Note.self, from: JSONSerialization.data(withJSONObject: obj)).tag?.rawValue, "teleport")
         // A file with no tag at all, as written by 1.26.
         obj["newTag"] = nil
         XCTAssertNil(try JSONDecoder().decode(Note.self, from: JSONSerialization.data(withJSONObject: obj)).tag)
