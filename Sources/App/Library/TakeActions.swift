@@ -278,7 +278,7 @@ extension AppModel {
             do { session = try ExportKind.mp4.session(media, edit.timeline) } catch { FinishedPackage.discard(work); throw error }
             session.outputURL = work.appendingPathComponent(ExportKind.mp4.target(for: media.movie).lastPathComponent)
             let package = media.finished(edit.timeline, name: take.name, title: take.title, fileTitle: ExportName.title(of: take.movie), words: edit.said.isEmpty ? nil : edit.said)
-            let job = ExportJob(session, name: take.name)
+            let job = ExportJob(session, name: take.name), started = Date()
             job.onEnd = { [weak self, weak job] in
                 self?.objectWillChange.send()
                 guard job?.done != nil else {
@@ -286,6 +286,8 @@ extension AppModel {
                     return
                 }
                 do {
+                    // An edit made while it was exporting isn't in it, so it counts as older than that edit.
+                    if let video = Handoff.video(in: work) { try? FileManager.default.setAttributes([.modificationDate: started], ofItemAtPath: video.path) }
                     let folder = try package.finish(work, in: place)
                     Self.copy(Handoff.finishedPrompt(title: take.title, folder: folder))
                     self?.say("Copied")
