@@ -138,7 +138,7 @@ enum HelpCatalog {
             .init(name: "Cut it or not", text: "Everything crossed out is cut. Click one to hear it play from a second before. Click Don't cut to keep that part in the video. If one has a dashed edge, it isn't cut yet, and you click Cut it or Don't cut."),
             .init(name: "Cut long pauses", text: "Under Pauses. Pick how long a silence has to be, then cut them all. It listens to the video as it is now, so a silence where two parts meet counts too. Cut something else and the number is counted again."),
             .init(name: "Shorten or remove", text: "Shorten leaves a little of each pause, so it sounds natural. Remove takes out almost all of it."),
-            .init(name: "Cut repeats", text: "Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It cuts the earlier tries and keeps the last whole one. The gear sets how close together and how alike they have to be."),
+            .init(name: "Cut repeats", text: "Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over, or said it again in other words. It cuts the earlier tries and keeps the last whole one. With Claude, ChatGPT or Ollama picked, a model reads your words for them too. The gear sets how close together and how alike the rule has to be."),
         ]),
         .init(title: "Blur", group: "Editing", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
             .init(name: "Masking", keys: ["B"], text: "Press B and drag over what to hide. For an oval or your own shape, use the Masking button at the bottom."),
@@ -187,6 +187,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Set up AI", group: "AI", note: "All of this is optional. Use the AI you already have, or a free one on your Mac.", entries: [
             .init(name: "AI settings", text: "Click the gear at the top, then AI. Pick who helps you, see what is ready to use, and connect Claude."),
+            .init(name: "Show the run log", text: "In the AI settings, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac."),
             .init(name: "Pick who cleans up", text: "Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more."),
             .init(name: "Pick who listens", text: "For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac."),
             .init(name: "Connect Claude", text: "In the AI settings, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out."),

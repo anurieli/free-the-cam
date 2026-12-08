@@ -115,6 +115,9 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Clean up in one click, or cut what you ask for, with Apple's AI on this Mac | Items panel | Tested |
 | The same with Claude, with your own API key | Settings, then Items panel | Tested without calling Claude |
 | The same with ChatGPT and your ChatGPT plan, or a model in Ollama | Settings, then Items panel | Tested with both, on a few made-up sentences |
+| Find what was said twice, also in other words or half way through a long run, with Claude, ChatGPT or Ollama, in Clean up and Cut repeats | Items panel | Tested with made-up answers, not yet with a real model on a real take |
+| Pick which Claude or ChatGPT model reads, and see which one did | Settings, then the note after a run | Tested with a made-up Codex. Not tried against a real Codex |
+| A log of every Clean up, Cut fillers and Cut repeats, on this Mac | Show log, in Settings and under the result | Tested |
 | Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in the AI settings | Tested without an AI program. Changing settings files tested, the buttons built |
 | Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
 | Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
@@ -330,7 +333,7 @@ Everything you did to a take is listed at the right: cuts, blurs, stars and more
 - **Cut it or not**: Everything crossed out is cut. Click one to hear it play from a second before. Click Don't cut to keep that part in the video. If one has a dashed edge, it isn't cut yet, and you click Cut it or Don't cut.
 - **Cut long pauses**: Under Pauses. Pick how long a silence has to be, then cut them all. It listens to the video as it is now, so a silence where two parts meet counts too. Cut something else and the number is counted again.
 - **Shorten or remove**: Shorten leaves a little of each pause, so it sounds natural. Remove takes out almost all of it.
-- **Cut repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It cuts the earlier tries and keeps the last whole one. The gear sets how close together and how alike they have to be.
+- **Cut repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over, or said it again in other words. It cuts the earlier tries and keeps the last whole one. With Claude, ChatGPT or Ollama picked, a model reads your words for them too. The gear sets how close together and how alike the rule has to be.
 
 #### Blur
 
@@ -396,6 +399,7 @@ It reads your transcript and cuts what you don't need. Cmd Z brings it all back,
 All of this is optional. Use the AI you already have, or a free one on your Mac.
 
 - **AI settings**: Click the gear at the top, then AI. Pick who helps you, see what is ready to use, and connect Claude.
+- **Show the run log**: In the AI settings, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac.
 - **Pick who cleans up**: Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more.
 - **Pick who listens**: For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac.
 - **Connect Claude**: In the AI settings, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out.
