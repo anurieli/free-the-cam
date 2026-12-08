@@ -261,7 +261,7 @@ extension AppModel {
         let take = edit.take
         let place = Package.of(take.movie)?.appendingPathComponent("exports") ?? take.folder
         let document = TakeStore.url(for: take.movie) ?? Edit.url(for: take.movie)
-        if let ready = Handoff.latestFinished(take.name, in: place, after: document, notes: package.notesFile, transcript: !package.spoken.isEmpty) {
+        if let ready = Handoff.latestFinished(take.name, in: place, after: document, notes: package.notesFile, transcript: !package.spoken.isEmpty, said: FinishedPackage.readable(package.spoken)) {
             Self.copy(Handoff.finishedPrompt(title: take.title, folder: ready))
             return say("Copied")
         }
@@ -340,7 +340,7 @@ enum Handoff {
     }
 
     /// The newest folder with a finished video, if the take wasn't changed since, and it has what the take has now.
-    static func latestFinished(_ name: String, in place: URL, after document: URL, notes: String?, transcript: Bool) -> URL? {
+    static func latestFinished(_ name: String, in place: URL, after document: URL, notes: String?, transcript: Bool, said: String? = nil) -> URL? {
         let fm = FileManager.default
         func date(_ url: URL) -> Date? { try? fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date }
         let found = ((try? fm.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? [])
@@ -351,6 +351,8 @@ enum Handoff {
         // The tags and the template are in the app's settings, so the notes can change when the take doesn't.
         if !sameNotes(notes, try? String(contentsOf: url.appendingPathComponent("notes.md"), encoding: .utf8)) { return nil }
         if transcript, !fm.fileExists(atPath: url.appendingPathComponent("transcript.txt").path) { return nil }
+        // The words to get right can change too.
+        if transcript, let said, said != (try? String(contentsOf: url.appendingPathComponent("transcript.txt"), encoding: .utf8)) { return nil }
         return url
     }
 

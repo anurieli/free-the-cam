@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.34 (2026-12-08)
+
+- Say where a note goes: Full screen, Beside me, On me or You decide. They're under the tags.
+- Put a link on a note, to the article or photo you want shown. Click Link under the note.
+- Copy Finished Video for Claude also makes a picture of your video for each note, with the note's box drawn on it.
+- A very short note lasts at least 2 seconds in exports. Change it in Notes settings.
+- Words to get right, under Settings, AI. List names the transcript gets wrong, and they're fixed in every take. If you read from a script, it's used to fix misheard words too.
+
 ## 1.33 (2026-12-08)
 
 - Copy Finished Video for Claude, under Export. It hands over the video as you finished it, with your cuts and color in it, your notes timed to it, and what is said. No cut lists and no crossed-out words. The old one is still there as Copy Raw Files for Claude.

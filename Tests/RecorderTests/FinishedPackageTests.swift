@@ -113,6 +113,7 @@ final class FinishedPackageTests: XCTestCase {
         XCTAssertNil(latest(), "The take changed after it was made")
         let two = try make(2, age: 10)
         XCTAssertEqual(latest(), "REC_1_for-claude_v2", "Unchanged since: reused")
+        XCTAssertNil(Handoff.latestFinished("REC_1", in: place, after: document, notes: "", transcript: true, said: "new words"), "The words changed")
         try fm.removeItem(at: two.appendingPathComponent("transcript.txt"))
         XCTAssertNil(latest(), "A transcript exists now, and it is not in the folder")
         XCTAssertNotNil(latest(words: false))
