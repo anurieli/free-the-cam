@@ -62,7 +62,7 @@ package final class AgentServer {
     static let instructions = """
     Free the Cam is a recording app on this Mac. Its takes are videos of someone talking. Read a take's transcript with get_transcript, then cut with apply_cuts, or put it forward with suggest_cuts if the person wants to decide, or if cutting is turned off. \
     What you cut is listed in the app with your reasons, and the person can undo it. For fillers, ask for words and point at them with first_word and last_word. Judge each by what's around it. Times are seconds in the recording. Recordings are never changed. \
-    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them.
+    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them.
     """
 
     private static var tools: [[String: Any]] {
@@ -98,6 +98,13 @@ package final class AgentServer {
                   "tag": ["type": "string", "enum": ["photo", "logo", "headline", "text", "broll"], "description": "What it asks for."] as [String: Any],
                   "x": about(number, "Left edge, from 0 to 1 of the frame's width."), "y": about(number, "Top edge, from 0 to 1 of the frame's height."),
                   "w": about(number, "Width, from 0 to 1. 0.3 if left out."), "h": about(number, "Height, from 0 to 1. 0.12 if left out.")], ["take", "text", "start"], reads: false),
+            tool("get_color", "The color of a take's camera picture: the look, its intensity, the sliders and the LUT for camera 1 and camera 2 (nothing if as recorded), and which looks and LUTs there are. Color is only in the preview and in exports, never in the recording.", ["take": take], ["take"]),
+            tool("set_color", "Changes a camera's color in a take. Only what you give changes, the rest stays. The person can undo it. Doesn't work if they turned off Let agents edit directly in Free the Cam's Settings.",
+                 ["take": take, "camera": about(int, "1 or 2. 1 if left out."), "reset": about(bool, "Back to as recorded, before anything else you give."),
+                  "look": ["type": "string", "enum": Grade.Look.allCases.map(\.rawValue) + ["none"], "description": "A palette, or none."] as [String: Any],
+                  "lut": about(string, "A LUT's file name from get_color, or an empty string for none."), "intensity": about(number, "How much of the look and LUT, 0 to 1."),
+                  "exposure": about(number, "-1 to 1."), "contrast": about(number, "-1 to 1."), "highlights": about(number, "-1 to 1."), "shadows": about(number, "-1 to 1."),
+                  "warmth": about(number, "-1 cooler to 1 warmer."), "tint": about(number, "-1 greener to 1 more magenta."), "saturation": about(number, "-1 to 1.")], ["take"], reads: false),
             tool("start_recording", "Starts a recording in Free the Cam, when the person asks for it. The app comes to the front and counts 3, 2, 1, and they can cancel. Works only while the app is open and they turned on Let agents start recordings.",
                  ["project": about(string, "Which project it goes in, from list_projects. The one that's open if left out."), "title": about(string, "The take's name."),
                   "camera_mode": ["type": "string", "enum": ["app", "own_card"], "description": "app: Free the Cam records the camera's picture. own_card: the camera records to its own card, and Free the Cam records the sound and a small picture. The person then has to press record on the camera too. As it's set if left out."] as [String: Any]], reads: false),
@@ -123,7 +130,8 @@ package final class AgentServer {
         case "get_transcript": return try await transcript(given)
         case "suggest_cuts": return try await leave(given, apply: false)
         case "get_notes": return try notes(given)
-        case "apply_cuts", "restore", "add_stars", "rename_take", "add_note":
+        case "get_color": return try color(given)
+        case "apply_cuts", "restore", "add_stars", "rename_take", "add_note", "set_color":
             guard mayCut() else { throw Wrong(text: "Editing without asking is off. The person can turn on Let agents edit directly in Free the Cam's Settings. Use suggest_cuts instead.") }
             if name == "apply_cuts" { return try await leave(given, apply: true) }
             let (all, take) = try find(given)
@@ -131,6 +139,7 @@ package final class AgentServer {
             switch name {
             case "restore": note.keep = try await ranges(given["parts"], all, take)
             case "add_note": note.notes = [try newNote(given, length: take.length)]
+            case "set_color": note.color = try newColor(given, take.timeline)
             case "add_stars":
                 note.stars = (given["seconds"] as? [Any] ?? []).compactMap(Self.double).filter { $0.isFinite && $0 >= 0 }
                 guard note.stars?.isEmpty == false else { throw Wrong(text: "Give one or more times, in seconds.") }
@@ -138,7 +147,7 @@ package final class AgentServer {
                 note.title = given["title"] as? String
                 guard note.name != nil else { throw Wrong(text: "Give a title.") }
             }
-            return try await send(note) ? (name == "rename_take" ? "Renamed." : name == "add_note" ? "Added. The person can undo it in Free the Cam." : "Done. The person can undo it in Free the Cam.") : Self.later
+            return try await send(note) ? (name == "rename_take" ? "Renamed." : name == "add_note" ? "Added. The person can undo it in Free the Cam." : name == "set_color" ? "Changed. The person can undo it in Free the Cam." : "Done. The person can undo it in Free the Cam.") : Self.later
         case "start_recording", "pause_recording", "resume_recording", "stop_recording":
             guard mayRecord() else { throw Wrong(text: "Recording is off for agents. Only the person can turn on Let agents start recordings, in Free the Cam's AI settings.") }
             let what: [String: AgentRequest.What] = ["start_recording": .start, "pause_recording": .pause, "resume_recording": .resume, "stop_recording": .stop]
@@ -247,6 +256,50 @@ package final class AgentServer {
             if let tag = n.tag { out["tag"] = tag.rawValue }
             return out
         }], pretty: true)
+    }
+
+    private func color(_ given: [String: Any]) throws -> String {
+        let (_, take) = try find(given), t = take.timeline
+        func show(_ g: Grade?) -> Any {
+            guard let g, !g.isNone else { return NSNull() }
+            var out: [String: Any] = ["intensity": g.intensity]
+            if let look = g.look { out["look"] = look.rawValue }
+            if let lut = g.lut { out["lut"] = lut }
+            for (k, v) in [("exposure", g.exposure), ("contrast", g.contrast), ("highlights", g.highlights), ("shadows", g.shadows), ("warmth", g.warmth), ("tint", g.tint), ("saturation", g.saturation)] where v != 0 { out[k] = v }
+            return out
+        }
+        return text(["take": take.id, "camera1": show(t.grade), "camera2": show(t.grade2), "has_second_camera": t.hasSecondCamera,
+                     "looks": Grade.Look.allCases.map { ["id": $0.rawValue, "name": $0.name] }, "luts": LUTs.names], pretty: true)
+    }
+
+    private func newColor(_ given: [String: Any], _ t: Timeline) throws -> AgentNote.ColorChange {
+        let camera = Self.int(given["camera"]) ?? 1
+        guard camera == 1 || (camera == 2 && t.hasSecondCamera) else { throw Wrong(text: camera == 2 ? "This take has no second camera." : "camera is 1 or 2.") }
+        var g = given["reset"] as? Bool == true ? Grade() : (camera == 1 ? t.grade : t.grade2) ?? Grade()
+        if let look = given["look"] as? String {
+            if look == "none" { g.look = nil } else {
+                guard let l = Grade.Look(rawValue: look) else { throw Wrong(text: "look is one of \(Grade.Look.allCases.map(\.rawValue).joined(separator: ", ")), or none.") }
+                g.look = l
+            }
+        }
+        if let lut = given["lut"] as? String {
+            guard lut.isEmpty || LUTs.names.contains(lut) else { throw Wrong(text: "There is no LUT called \(lut). get_color lists them.") }
+            g.lut = lut.isEmpty ? nil : lut
+        }
+        func slider(_ key: String, _ low: Double) throws -> Double? {
+            guard let v = Self.double(given[key]) else { return nil }
+            guard v.isFinite, v >= low, v <= 1 else { throw Wrong(text: "\(key) is from \(Int(low)) to 1.") }
+            return v
+        }
+        g.intensity = try slider("intensity", 0) ?? g.intensity
+        g.exposure = try slider("exposure", -1) ?? g.exposure
+        g.contrast = try slider("contrast", -1) ?? g.contrast
+        g.highlights = try slider("highlights", -1) ?? g.highlights
+        g.shadows = try slider("shadows", -1) ?? g.shadows
+        g.warmth = try slider("warmth", -1) ?? g.warmth
+        g.tint = try slider("tint", -1) ?? g.tint
+        g.saturation = try slider("saturation", -1) ?? g.saturation
+        return .init(camera: camera, grade: g.isNone ? nil : g)
     }
 
     private func newNote(_ given: [String: Any], length: Double) throws -> Note {

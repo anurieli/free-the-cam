@@ -2,6 +2,7 @@ import CoreMedia
 import Document
 import Editing
 import Foundation
+import Render
 
 /// A folder with everything recorded for a take, and its edit in formats other editing programs open.
 package struct RawPackage {
@@ -38,6 +39,18 @@ package struct RawPackage {
         var schema = "freethecam.notes/1"
         var take: String
         var notes: [Item]
+    }
+
+    /// color.json. What the cameras' color is, for a program that grades. The cameras' own files are never graded.
+    struct ColorList: Codable {
+        struct Item: Codable { var start: Double, end: Double, grade: Grade }
+        var schema = "freethecam.color/1"
+        var take: String
+        var camera1: Grade?, camera2: Grade?
+        /// Parts with a color of their own, by the recording's file name, in that recording's seconds.
+        var parts: [String: [Item]]?
+        /// Cubes written beside it, as 33 point .cube files of the color above.
+        var cubes: [String: String]
     }
 
     package struct Source: Equatable {
@@ -99,6 +112,7 @@ package struct RawPackage {
                 try encoder.encode(list).write(to: work.appendingPathComponent("notes.json"))
                 try Data(shotList().utf8).write(to: work.appendingPathComponent("shot-list.md"))
             }
+            if edit.hasColor { try writeColor(in: work, encoder) }
             if let transcript { try Data(transcript.utf8).write(to: work.appendingPathComponent("transcript.txt")) }
             try fm.moveItem(at: work, to: target)  // refuses a name that is taken
             return target
@@ -106,6 +120,25 @@ package struct RawPackage {
             try? fm.removeItem(at: work)
             throw error
         }
+    }
+
+    // MARK: Color
+
+    /// Never over a file that is there: the folder is new.
+    func writeColor(in work: URL, _ encoder: JSONEncoder) throws {
+        var cubes: [String: String] = [:]
+        for (n, g) in [(1, edit.grade), (2, edit.grade2)] {
+            guard let g, !g.isNone else { continue }
+            let name = "color-camera-\(n).cube"
+            guard !FileManager.default.fileExists(atPath: work.appendingPathComponent(name).path) else { continue }
+            try Data(GradeTools.cubeText(g).utf8).write(to: work.appendingPathComponent(name))
+            cubes["camera\(n)"] = name
+        }
+        let parts = (edit.gradeParts ?? [:]).mapValues { $0.filter { !$0.grade.isNone }.map { ColorList.Item(start: $0.range.start, end: $0.range.end, grade: $0.grade) } }.filter { !$0.value.isEmpty }
+        let list = ColorList(take: name, camera1: edit.grade.flatMap { $0.isNone ? nil : $0 }, camera2: edit.grade2.flatMap { $0.isNone ? nil : $0 }, parts: parts.isEmpty ? nil : parts, cubes: cubes)
+        let url = work.appendingPathComponent("color.json")
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        try encoder.encode(list).write(to: url)
     }
 
     // MARK: Notes
@@ -326,6 +359,7 @@ package struct RawPackage {
         if transcript != nil { lines.append("transcript.txt is what was said. Words in [brackets] were cut.") }
         if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
         if !notes.isEmpty { lines.append("notes.json and shot-list.md are what was written on the picture while editing, with times in the edited video. The notes are also markers in edit.fcpxml.") }
+        if edit.hasColor { lines.append("The raw files have no color change. color.json says what was set, and color-camera-1.cube and color-camera-2.cube are the same color as LUTs to put on each camera's clips.") }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
         if !missing.isEmpty { lines += ["", "Could not be found, and is not in here:"] + missing.map { "    \($0)" } }
         return lines.joined(separator: "\n") + "\n"

@@ -179,6 +179,7 @@ package struct EditMedia {
         let hasScreen = everything.contains(where: \.hasScreen)
         let screenOut = videoOut != nil && hasScreen ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         var scenes: [SceneFile.Change] = []
+        var colors: [(at: Double, grade: Grade?)] = []
         // Placed by running total, so picture and voice cannot drift apart.
         var total = 0.0
         for piece in pieces {
@@ -198,6 +199,7 @@ package struct EditMedia {
                     if m.hasPicture {
                         turns.append((total + shot.range.start - r.start, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
                         if t.flipped == true || m.size != base.size || m.transform != base.transform { mixed = true }
+                        if t.hasColor, let from { colors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: t.angles?[from.movie.lastPathComponent]?.contains { $0.file == m.movie.lastPathComponent } == true, in: shot.range, at: total + shot.range.start - r.start) }
                     }
                 }
                 let plan = from?.layouts(t) ?? SceneFile()
@@ -215,14 +217,18 @@ package struct EditMedia {
             }
         }
         var video: AVMutableVideoComposition?
-        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty || mixed {
+        let colored = colors.contains { $0.grade != nil }
+        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty || mixed || colored {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = frameSize(t)
             v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(min(max(base.fps.rounded(), 24), 60)))
             v.instructions = [SceneInstruction(
                 CMTimeRange(start: .zero, end: max(out.duration, Self.time(total))), camera: videoOut.trackID, screen: screenOut?.trackID,
-                turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces)]
+                turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces, colors: colored ? colors : [])]
+            v.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+            v.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+            v.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
             video = v
         }
         guard let voiceOut else { return Built(asset: out, mix: nil, video: video) }
@@ -240,6 +246,20 @@ package struct EditMedia {
         let mix = AVMutableAudioMix()
         mix.inputParameters = [input]
         return Built(asset: out, mix: mix, video: video)
+    }
+
+    /// The color of a stretch of a recording, split wherever it changes. `at` is where the stretch starts in the edited video.
+    static func colorRuns(_ t: Timeline, file: String, camera2: Bool, in r: Timeline.Range, at: Double) -> [(at: Double, grade: Grade?)] {
+        let parts = t.gradeParts?[file] ?? []
+        let marks = Set([r.start, r.end] + parts.flatMap { [$0.range.start, $0.range.end] }.filter { $0 > r.start && $0 < r.end }).sorted()
+        var out: [(at: Double, grade: Grade?)] = []
+        for (a, b) in zip(marks, marks.dropFirst()) where b > a {
+            let g = parts.last { $0.range.contains((a + b) / 2) }?.grade ?? (camera2 ? t.grade2 : t.grade)
+            let used = g?.isNone == false ? g : nil
+            if let last = out.last, last.grade == used { continue }
+            out.append((at + a - r.start, used))
+        }
+        return out
     }
 
     package static func time(_ seconds: Double) -> CMTime { CMTime(seconds: seconds, preferredTimescale: 48000) }

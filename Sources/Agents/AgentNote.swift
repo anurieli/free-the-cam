@@ -35,8 +35,22 @@ package struct AgentNote: Codable, Equatable {
     package var fillers: Bool?
     /// Written on the picture. Needs `apply` too, since a note has no suggested state.
     package var notes: [Note]?
+    /// The camera's color. Needs `apply` too.
+    package var color: ColorChange?
 
-    package init(take: String, from: String, apply: Bool = false, replace: Bool = false, cuts: [Cut] = [], keep: [Cut]? = nil, stars: [Double]? = nil, title: String? = nil, fillers: Bool? = nil, notes: [Note]? = nil) {
+    package struct ColorChange: Codable, Equatable {
+        package var camera: Int
+        /// nil: back to as recorded.
+        package var grade: Grade?
+
+        package init(camera: Int, grade: Grade?) {
+            self.camera = camera
+            self.grade = grade
+        }
+    }
+
+    package init(take: String, from: String, apply: Bool = false, replace: Bool = false, cuts: [Cut] = [], keep: [Cut]? = nil, stars: [Double]? = nil, title: String? = nil, fillers: Bool? = nil, notes: [Note]? = nil, color: ColorChange? = nil) {
+        self.color = color
         self.notes = notes
         self.keep = keep
         self.stars = stars
@@ -62,6 +76,7 @@ package struct AgentNote: Codable, Equatable {
         if !cut { return "\(name): Suggest \(n) \(n == 1 ? "Cut" : "Cuts")" }
         if n > 0 { return "\(name): Cut \(n) \(what)\(n == 1 ? "" : "s")" }
         if notes?.isEmpty == false { return "\(name): Add \(notes?.count == 1 ? "Note" : "Notes")" }
+        if color != nil { return "\(name): Change Color" }
         return "\(name): " + (keep?.isEmpty == false ? "Put Back" : "Star")
     }
 
@@ -97,6 +112,11 @@ package struct AgentNote: Codable, Equatable {
             note.y = min(max(note.y, 0), 1 - note.height)
             guard !(t.notes ?? []).contains(where: { $0.text == note.text && $0.start == note.start }) else { continue }
             t.addNote(note)
+            n += 1
+        }
+        if let c = color, c.camera == 1 || c.camera == 2 {
+            let g = c.grade.flatMap { $0.isNone ? nil : $0 }
+            if c.camera == 1 { t.grade = g } else { t.grade2 = g }
             n += 1
         }
         return n

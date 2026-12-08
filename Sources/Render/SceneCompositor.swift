@@ -15,10 +15,13 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let scenes: [SceneFile.Change]
     let blurs: [Blur]
     let pieces: [Timeline.Piece]
+    /// The camera's color cube from when, in the edited video's time. nil: as it is. Made once, here.
+    let cubes: [(at: Double, cube: Data?)]
 
     /// `scenes` in time order, in the edited video's time.
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
-         blurs: [Blur] = [], pieces: [Timeline.Piece] = []) {
+         blurs: [Blur] = [], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = []) {
+        cubes = colors.map { ($0.at, $0.grade.flatMap { GradeTools.cube($0) }) }
         self.blurs = blurs
         self.pieces = pieces
         timeRange = range
@@ -30,6 +33,8 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     }
 
     func turn(at t: Double) -> CGAffineTransform { turns.last { $0.at <= t + 0.0005 }?.transform ?? turns.first?.transform ?? .identity }
+
+    func cube(at t: Double) -> Data? { cubes.last { $0.at <= t + 0.0005 }?.cube }
 
     func scene(at t: Double) -> SceneLayout {
         var low = 0, high = scenes.count  // the first one after t
@@ -58,14 +63,22 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             }
             let size = request.renderContext.size
             let image = { (id: CMPersistentTrackID?) in id.flatMap { request.sourceFrame(byTrackID: $0) }.map { CIImage(cvPixelBuffer: $0) } }
-            let scene = plan.scene(at: request.compositionTime.seconds)
-            var picture = Self.draw(scene, size: size, camera: image(plan.camera).map { Self.upright($0, plan.turn(at: request.compositionTime.seconds)) }, screen: image(plan.screen))
+            let now = request.compositionTime.seconds, scene = plan.scene(at: now)
+            var camera = image(plan.camera).map { Self.upright($0, plan.turn(at: now)) }
+            if let cube = plan.cube(at: now), let c = camera { camera = GradeTools.apply(cube: cube, to: c) }
+            var picture = Self.draw(scene, size: size, camera: camera, screen: image(plan.screen))
             if !plan.blurs.isEmpty {
                 picture = Blur.draw(plan.blurs, at: Timeline.recorded(request.compositionTime.seconds, plan.pieces), on: picture, size: size)
             }
-            context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: CGColorSpace(name: CGColorSpace.itur_709))
+            context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: Self.space(of: request.sourceFrame(byTrackID: plan.camera)))
             request.finish(withComposedVideoFrame: out)
         }
+    }
+
+    /// The color the camera's frames are in, so writing them back moves nothing. Frames without a tag are read as sRGB.
+    private static func space(of frame: CVPixelBuffer?) -> CGColorSpace {
+        if let frame, let tags = CVBufferCopyAttachments(frame, .shouldPropagate), let space = CVImageBufferCreateColorSpaceFromAttachments(tags)?.takeRetainedValue() { return space }
+        return CGColorSpace(name: CGColorSpace.sRGB)!
     }
 
     /// The track's rotation, which counts from the top left. Core Image counts from the bottom left.
