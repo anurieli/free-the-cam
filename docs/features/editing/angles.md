@@ -25,8 +25,13 @@ Filmed with two cameras? Keep the second camera's file, and say which camera sho
 | 2026-12-08 | Camera 2's own sound would fight the mic when switching. | Camera 2 never brings its sound. |
 | 2026-12-08 | A switch kept as one list for the whole take broke when parts were moved. | Times are kept per recording, in that recording's time, so moved parts follow. |
 
-Not done yet: recording a second camera live, and showing the lane for a part recorded over by another take.
+| 2026-12-08 | Lining up by sound is needed only when the second camera filmed on its own. | A second camera chosen in Picture records with the take. Its place is worked out from the first frames of both, on one clock, so pauses are kept in step. |
+| 2026-12-08 | A second camera that fails must not hurt the take. | The take goes on, a message says so, and what camera 2 filmed is kept and added. |
+
+Not done yet: showing the lane for a part recorded over by another take. Live recording of camera 2 works for new takes, continued parts and recorded-over parts, and is skipped when the camera records to its own card.
 
 ## Code
+
+Live: `SecondCapture` runs the second camera's own session, `SecondWriter` writes its movie on the first writer's timeline, and `SecondResult.attach` and `keep` add it to the take.
 
 `Timeline.angles` and `Timeline.angleRanges` save it. `Timeline.playing` turns them into the pictures that play, and `EditMedia.shots` uses that, so playing, export and `raw` follow. `EditorModel.switchCamera` makes each switch. `LineUpModel` with `second` lines the file up.

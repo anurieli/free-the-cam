@@ -53,6 +53,8 @@ package struct TakeResult {
     package let sampleRate: Int
     /// nil when clean. Otherwise why the take ended early (camera unplugged, writer error).
     package let problem: String?
+    /// What the second camera recorded, if one was on.
+    package var second: SecondResult? = nil
 }
 
 package enum EngineState: Equatable { case idle, recording, paused, finishing }

@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.28 (2026-12-08)
+
+- Record two cameras at once. Click Picture and choose a Second camera. It films at its own full size, without sound, and is added to the take as camera 2. In the editor, press 1 or 2 to choose which one shows.
+- A small live picture of camera 2 is in the corner while you record. It's never in your video. If camera 2 fails, the take goes on without it.
+
 ## 1.27 (2026-12-08)
 
 - Two camera angles. Right-click a take and choose Add Second Camera, then pick the other camera's video. It's lined up by sound.

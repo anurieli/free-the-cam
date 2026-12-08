@@ -204,6 +204,12 @@ struct PreviewArea: View {
                     if model.cutting { Badge("Cutting...", color: .orange) }
                     Spacer()
                     if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
+                    // Only to look at. It is not recorded here.
+                    if model.isTaking, let image = model.secondPicture {
+                        Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
+                            .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
+                            .accessibilityLabel("Camera 2, live")
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, model.muted ? 0 : 16)

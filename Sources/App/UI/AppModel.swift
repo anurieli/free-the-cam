@@ -101,6 +101,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var mics: [DeviceInfo] = []
     @Published private(set) var cameraID: String?
     @Published private(set) var ownCard = false
+    /// The second camera, and a small live picture of it while recording.
+    @Published private(set) var secondID: String?
+    @Published private(set) var secondPicture: CGImage?
     @Published private(set) var noReference = false
     /// The reminder was dismissed.
     @Published var reminded = false
@@ -317,6 +320,12 @@ final class AppModel: ObservableObject {
         engine.pictureTap = { [weak self] image, t in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.addPicture(image, t) } }
         }
+        if let camera = engine as? CaptureEngine {
+            camera.onSecondProblem = { [weak self] why in DispatchQueue.main.async { MainActor.assumeIsolated { self?.problem = why } } }
+            camera.secondPicture = { [weak self] image in
+                DispatchQueue.main.async { MainActor.assumeIsolated { if let self, self.isTaking { self.secondPicture = image } } }
+            }
+        }
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
         scene.onProblem = { [weak self] in self?.problem = $0 }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
@@ -507,6 +516,7 @@ final class AppModel: ObservableObject {
         cameras = engine.videoDevices
         mics = engine.audioDevices
         cameraID = engine.selectedVideoID
+        secondID = (engine as? CaptureEngine)?.secondID
         micID = engine.selectedAudioID
         formats = engine.formats
         if format != engine.activeFormat { lastFrame = Date() }
@@ -516,6 +526,13 @@ final class AppModel: ObservableObject {
     func selectCamera(_ id: String) {
         if id == Self.card { engine.setOwnCard(true, camera: nil) } else if ownCard { engine.setOwnCard(false, camera: id) } else { engine.selectVideo(id) }
         turnOn()
+    }
+
+    /// nil is none. Not the camera that is already the first.
+    func selectSecond(_ id: String?) {
+        (engine as? CaptureEngine)?.selectSecond(id)
+        refreshDevices()
+        if id != nil { turnOn() }
     }
 
     /// In the camera menu: the camera records to its own card.
@@ -692,6 +709,7 @@ final class AppModel: ObservableObject {
             codec: result.codec.jsonName, droppedFrames: result.droppedFrames, camera: result.cameraName,
             mic: result.micName, sampleRate: result.sampleRate)
         let take = done.session.take(at: result.durationSeconds)
+        secondPicture = nil
         active = nil
         drag = nil
         selection = nil
@@ -710,6 +728,7 @@ final class AppModel: ObservableObject {
         do { json = try done.writer.save(take) } catch {
             problem = "Could not write the take file: \(error.localizedDescription)"
         }
+        let second = keepSecond(result, marks: take.marks)
         let waits = ownCard && !throwAway && result.durationSeconds > 0
         if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks) }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
@@ -765,13 +784,14 @@ final class AppModel: ObservableObject {
                     library.reload()
                 }
                 do {
-                    try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks, waiting: waits) }.value
+                    try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks, waiting: waits, second: second) }.value
                     guard self.over == over else { return }
                     if let edit, edit.take.id == over.take.id { await edit.landed(movie.lastPathComponent, after: length) { if self.over == over { self.over = nil } } }
                     if self.over == over { self.over = nil }
                 } catch {
                     self.over = nil
                     problem = "Could not record over the take: \(error.localizedDescription) Your new recording is in the Takes list."
+                    if let second { attempt { try second.keep(partOf: id, startedAt: result.startedAt, camera: "Second camera"); try second.attach(to: movie, marks: marks) } }
                 }
             }
         }
@@ -791,6 +811,25 @@ final class AppModel: ObservableObject {
         tellFinished()
         // The engine is still telling everyone it is done.
         DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if again { self?.record() } else { self?.restCamera() } } }
+    }
+
+    /// What the second camera recorded is kept with the take, and added as its camera 2. Nothing switches by itself.
+    /// Returns it when the take goes into another one, which does the same.
+    private func keepSecond(_ result: TakeResult, marks: [Mark]) -> SecondResult? {
+        guard let two = result.second else { return nil }
+        guard two.duration > 0 else {
+            if !throwAway { problem = "The second camera recorded nothing, so there is no camera 2. " + (two.problem ?? "") }
+            return nil
+        }
+        if throwAway { try? FileManager.default.trashItem(at: two.file, resultingItemURL: nil); return nil }
+        guard result.durationSeconds > 0 else { return nil }  // its file stays, as a take of its own
+        if over != nil { return two }
+        let name = cameras.first { $0.id == secondID }?.name ?? "Second camera"
+        attempt {
+            try two.keep(partOf: result.files.baseName, startedAt: result.startedAt, camera: name)
+            try two.attach(to: result.files.movie, marks: marks)
+        }
+        return nil
     }
 
     private func mirror(_ movie: URL, _ marks: [Mark]) {

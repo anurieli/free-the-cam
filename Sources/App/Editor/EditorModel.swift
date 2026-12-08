@@ -1,6 +1,7 @@
 import AVFoundation
 import Agents
 import AppKit
+import Capture
 import Document
 import Editing
 import Interop
@@ -1004,7 +1005,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Saves a new recording into a take. If it is open, nothing else may change it, and `landed` shows it.
-    nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark], waiting: Bool = false) async throws {
+    nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark], waiting: Bool = false, second: SecondResult? = nil) async throws {
         let take = over.take
         let old = try await EditMedia.open(movie: take.movie, wav: take.wav)
         let new = try await EditMedia.open(movie: movie, wav: EditMedia.wav(of: movie))
@@ -1041,6 +1042,7 @@ final class EditorModel: ObservableObject {
                 t.recordOver(at: over.place ?? Timeline.output(start, t.pieces(in: length, files: files)), with: fill, in: length, files: files)
             }
         }
+        if let second { t.angles = (t.angles ?? [:]).merging([movie.lastPathComponent: [second.picture]]) { $1 } }
         edit.step(over.kind.name)
         edit.timeline = t
         edit.more = after
@@ -1049,6 +1051,7 @@ final class EditorModel: ObservableObject {
         var part = (try? Edit.load(for: movie)) ?? Edit()
         part.partOf = take.name
         try part.save(for: movie)
+        try second?.keep(partOf: take.name, startedAt: Date(), camera: "Second camera")
     }
 
     // MARK: Transcript

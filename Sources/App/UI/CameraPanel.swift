@@ -31,12 +31,31 @@ struct CameraPanel: View {
                 Toggle("Mirror: flip new takes left to right", isOn: Binding(get: { model.isMirrored(model.cameraID) }, set: { model.setMirrored($0) }))
                     .howTo("Mirror")
             }
+            if !model.ownCard, model.cameraID != nil { second }
             if !model.ownCard || model.cameraID != nil { settings }
         }
         .focusable(false)
         .padding(18)
         .frame(width: 350)
         .disabled(model.state != .idle)
+    }
+
+    /// Another camera, filmed at the same time. Each take gets its file, and nothing is switched for you.
+    @ViewBuilder private var second: some View {
+        HStack {
+            Text("Second camera")
+            Spacer()
+            Picker("Second camera", selection: Binding(get: { model.secondID ?? "" }, set: { model.selectSecond($0.isEmpty ? nil : $0) })) {
+                Text("None").tag("")
+                ForEach(model.cameras.filter { $0.id != model.cameraID }) { Text($0.name).tag($0.id) }
+            }
+            .labelsHidden().frame(width: 190)
+        }
+        .howTo("Second camera while recording")
+        if model.secondID != nil {
+            Text("Records a second picture at the same time, with no sound. It is added to the take as camera 2. Press 1 or 2 in the editor to switch.")
+                .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     @ViewBuilder private var reference: some View {
