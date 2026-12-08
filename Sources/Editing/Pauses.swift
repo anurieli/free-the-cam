@@ -48,6 +48,7 @@ package extension Timeline {
                 into += r.length
             }
         }
+        Self.ignoreClicks(&quiet, rate: rate)
         var out: [Pause] = [], start: Int?, next = 0
         for i in 0...quiet.count {
             if i < quiet.count, quiet[i] {
@@ -75,6 +76,18 @@ package extension Timeline {
             if !pause.places.isEmpty { out.append(pause) }
         }
         return out
+    }
+
+    /// A click or a lip smack in a silence doesn't end it. A short sound close to a word, like the T in "it", is part of the word.
+    private static func ignoreClicks(_ quiet: inout [Bool], rate: Double) {
+        let click = Int(0.08 * rate), around = Int(0.15 * rate)
+        var runs: [(quiet: Bool, from: Int, count: Int)] = []
+        for (i, q) in quiet.enumerated() {
+            if runs.last?.quiet == q { runs[runs.count - 1].count += 1 } else { runs.append((q, i, 1)) }
+        }
+        for i in runs.indices.dropFirst().dropLast() where !runs[i].quiet && runs[i].count <= click && runs[i - 1].count >= around && runs[i + 1].count >= around {
+            for k in runs[i].from..<runs[i].from + runs[i].count { quiet[k] = true }
+        }
     }
 
     private static func floor(_ peaks: [Float]) -> Float {

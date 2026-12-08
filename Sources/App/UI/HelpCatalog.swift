@@ -211,12 +211,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.25", text: "More pauses are found. A click or a lip smack in the middle of a silence no longer hides it."),
             .init(name: "Version 1.24", text: "Cut pauses as short as you like, also where two parts meet. A strip above the timeline shows the whole take, and Cmd and scroll zooms. The Blur menu is now Masking, at the bottom."),
             .init(name: "Version 1.23", text: "Cutting is simpler. Clean up cuts repeats, pauses and fillers in one click, and each cut has one button: Don't cut. No more switches, boxes or suggestions."),
             .init(name: "Version 1.22", text: "When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges."),
             .init(name: "Version 1.21", text: "When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button."),
             .init(name: "Version 1.20", text: "Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings."),
-            .init(name: "Version 1.19", text: "Everything about AI is in one place: click the gear, then AI. This help is shorter and easier to find your way in."),
         ]),
     ]
 

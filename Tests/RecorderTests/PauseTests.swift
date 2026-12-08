@@ -57,6 +57,18 @@ final class PauseTests: XCTestCase {
         XCTAssertEqual(find(Timeline(), .init(), own, [:]), [])
     }
 
+    func testAClickDoesNotEndASilence() {
+        var own = sound(10, 2...3.2)
+        for i in 255..<260 { own[i] = 0.5 }
+        XCTAssertEqual(find(.init(), .init(atLeast: 1), own).count, 1)
+        // A word does, and so does the end of one.
+        for i in 255..<275 { own[i] = 0.5 }
+        XCTAssertEqual(find(.init(), .init(atLeast: 1), own).count, 0)
+        own = sound(10, 2...3)
+        for i in 206..<210 { own[i] = 0.5 }
+        XCTAssertEqual(find(.init(), .init(atLeast: 0.95), own).count, 0)
+    }
+
     @MainActor func testCommandScrollZooms() throws {
         let view = Wheel.Catcher()
         var got: [(x: Double, y: Double, pinch: Double)] = []

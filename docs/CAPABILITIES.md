@@ -412,12 +412,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.25**: More pauses are found. A click or a lip smack in the middle of a silence no longer hides it.
 - **Version 1.24**: Cut pauses as short as you like, also where two parts meet. A strip above the timeline shows the whole take, and Cmd and scroll zooms. The Blur menu is now Masking, at the bottom.
 - **Version 1.23**: Cutting is simpler. Clean up cuts repeats, pauses and fillers in one click, and each cut has one button: Don't cut. No more switches, boxes or suggestions.
 - **Version 1.22**: When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges.
 - **Version 1.21**: When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button.
 - **Version 1.20**: Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings.
-- **Version 1.19**: Everything about AI is in one place: click the gear, then AI. This help is shorter and easier to find your way in.
 
 ## Where a take goes
 

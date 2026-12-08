@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.25 (2026-12-08)
+
+- More pauses are found. A click or a lip smack in the middle of a silence no longer hides it.
+
 ## 1.24 (2026-12-08)
 
 - Pauses are found in the video as it is now. A silence where two parts meet counts as one pause, so it's no longer missed. The button says how many there are and how long they are, and counts again after every edit.
