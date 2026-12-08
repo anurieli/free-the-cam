@@ -113,6 +113,7 @@ final class EditorModel: ObservableObject {
     private var observer: Any?
     private var ended: NSObjectProtocol?
     private var quitting: NSObjectProtocol?
+    private var wordList: NSObjectProtocol?
     /// How the take was when the notes for the whole video began to be typed. One undo step for the whole session of typing.
     private var generalBefore: Timeline?
     private var generalSaving: Task<Void, Never>?
@@ -146,6 +147,9 @@ final class EditorModel: ObservableObject {
         quitting = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.endGeneral() }
         }
+        wordList = NotificationCenter.default.addObserver(forName: WordsToGetRight.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.listChanged() }
+        }
         color.attach(self)
         Task { await load() }
     }
@@ -154,6 +158,8 @@ final class EditorModel: ObservableObject {
         endGeneral()
         if let quitting { NotificationCenter.default.removeObserver(quitting) }
         quitting = nil
+        if let wordList { NotificationCenter.default.removeObserver(wordList) }
+        wordList = nil
         color.task?.cancel()
         cleaner.stop()
         fillerFinder.stop()
@@ -1141,14 +1147,28 @@ final class EditorModel: ObservableObject {
     }
 
     private func useSavedWords() {
+        hearSaved()
+        words = .ready(timeline.transcript(mainWords, parts: partWords))
+    }
+
+    /// What is saved, with the words to get right put in. The saved transcript is not changed, so a change to the list shows at once.
+    private func hearSaved() {
+        let script = Document.Take.load(for: take.movie)?.script?.lines
+        func saved(_ wav: URL) -> [Word]? { Transcript.saved(for: wav).map { WordsToGetRight.apply($0, script: script) } }
         heardMain = voices.flatMap { voice -> [Word] in
-            (voice.wav.flatMap(Transcript.saved) ?? []).filter { $0.start < voice.length }.map {
+            (voice.wav.flatMap(saved) ?? []).filter { $0.start < voice.length }.map {
                 Word(text: $0.text, start: $0.start + voice.start, end: min($0.end, voice.length) + voice.start)
             }
         }
-        heardParts = media?.fills.compactMapValues { EditMedia.wav(of: $0.movie).flatMap(Transcript.saved) } ?? [:]
+        heardParts = media?.fills.compactMapValues { EditMedia.wav(of: $0.movie).flatMap(saved) } ?? [:]
         settleWords()
-        words = .ready(timeline.transcript(mainWords, parts: partWords))
+    }
+
+    /// The list of words to get right changed.
+    private func listChanged() {
+        guard !closed, case .ready = words else { return }
+        hearSaved()
+        refreshWords()
     }
 
     /// Words go onto the sound they are. Whichever comes later, the sound or the words, does it.

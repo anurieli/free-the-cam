@@ -72,6 +72,7 @@ package final class LiveWords: @unchecked Sendable {
             locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [.audioTimeRange])
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else { return }
         let analyzer = SpeechAnalyzer(modules: [module])
+        await WordsToGetRight.give(analyzer)
         let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
         do { try await analyzer.start(inputSequence: stream) } catch { return }
 

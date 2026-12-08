@@ -41,6 +41,7 @@ package enum Transcriber {
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) { try await request.downloadAndInstall() }
         let file = try AVAudioFile(forReading: wav)
         let analyzer = SpeechAnalyzer(modules: [module])
+        await WordsToGetRight.give(analyzer)
         let heard = Task {
             var out: [Word] = []
             for try await result in module.results where result.isFinal {

@@ -65,9 +65,12 @@ package struct AgentLibrary {
             for m in more { files.append((EditMedia.find(m.file, near: take.movie) ?? take.movie.deletingLastPathComponent().appendingPathComponent(m.file), m.length)) }
         }
         var at = 0.0, out: [Word] = [], any = false
+        let script = take.recording?.script?.lines
         for (movie, length) in files {
-            if let wav = EditMedia.wav(of: movie), let words = Transcript.saved(for: wav) {
+            if let wav = EditMedia.wav(of: movie), let saved = Transcript.saved(for: wav) {
                 any = true
+                // With the person's words to get right, as in the editor.
+                let words = WordsToGetRight.apply(saved, script: script)
                 // Onto the sound, as in the editor.
                 let heard = WordTimes.settled(words, peaks: (try? EditMedia.peaks(of: wav)) ?? [], rate: EditMedia.peakRate)
                 out += heard.filter { $0.start < length }.map { Word(text: $0.text, start: $0.start + at, end: min($0.end, length) + at) }

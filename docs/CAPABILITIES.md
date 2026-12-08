@@ -127,6 +127,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Go back to recording | `R` | Built |
 | Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take. Downloading the model from inside the app built |
 | Words are moved onto their sound, so a crossed-out word never still plays, and a filler cut takes the filler's sound | Transcript tab, automatic, not saved | Tested with made-up sound. Not yet on a real take |
+| Fix names the speech model mishears, from a list in Settings and from the take's script. Only the text of a word changes, and the saved transcript never does | AI settings, under Words to get right, and the take's script | Tested with made-up sentences, in the editor, the settings rows and the agent tools. The hints to Apple's speech model are built, not heard. Bark takes no hints |
 | Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
 | Make its text smaller or larger | Buttons beside Search | Tested |
 | Find fillers by what is around them, and ums in the sound | Items, under Fillers | Tested, and counted on one real 17-minute take with Claude. Cutting them by ear not checked yet |
@@ -328,6 +329,7 @@ Cut your video by deleting words. Open a take and click Transcript at the top ri
 - **Search**: Type in the box and press Return for the next match. Esc goes back.
 - **Transcript text size**: The two letter buttons beside Search make the words smaller or larger. Your size is kept.
 - **Make it again**: Listens to this take again and replaces the transcript. Your cuts stay. Use it for takes you made a transcript of before version 1.18.
+- **Words to get right**: In the AI settings, under Words to get right. For names the speech model mishears, like Claude written as cloth. Type the right word, and in Also heard as what it writes instead, with commas between. Everything in Also heard as is replaced wherever it is heard, so leave out words you really use. The ones that came with the app are only replaced when the take's script has the right word. It changes the words you see and export, never the times or your cuts, and takes you already made are fixed too.
 
 #### Items
 

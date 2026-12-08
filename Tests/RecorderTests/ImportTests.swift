@@ -457,6 +457,36 @@ final class ImportTests: XCTestCase {
         edit.close()
     }
 
+    /// The words to get right reach the editor's words, change with the list, and leave the saved transcript and the cuts alone.
+    @MainActor func testWordsToGetRightInTheEditor() async throws {
+        _ = NSApplication.shared
+        let suite = "words-" + UUID().uuidString, defaults = UserDefaults(suiteName: suite)!, before = WordsToGetRight.home
+        WordsToGetRight.home = defaults
+        defer { WordsToGetRight.home = before; defaults.removePersistentDomain(forName: suite) }
+        let source = try await movie("talk.mov", 320, 180, green: 30, sound: talk(9, seed: 5), seconds: 9)
+        let take = try await Importer.bring(source, into: Package.url("W", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        let raw = RepeatsTests.words("ask cloth about fishing today / and then cloth again")
+        Transcript.save(raw, for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        WordsToGetRight.save([.init(word: "Claude", alsoHeard: "cloth")])
+        let edit = EditorModel(await TakeLibrary.item(take))
+        defer { edit.close() }
+        for _ in 0..<100 { if case .ready = edit.words { break }; try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(edit.said.map(\.text), ["ask", "Claude", "about", "fishing", "today", "and", "then", "Claude", "again"])
+        XCTAssertEqual(edit.said.count, raw.count)
+        // A cut made on the corrected words is a time, and stays on the same words when the list changes.
+        edit.cut([1..<2], why: "Words")
+        let cutTimes = edit.timeline.cuts.map { [$0.start, $0.end] }
+        XCTAssertTrue(edit.timeline.isCut(edit.said[1]))
+        WordsToGetRight.save([.init(word: "Claude", alsoHeard: "cloth"), .init(word: "phishing", alsoHeard: "fishing")])
+        XCTAssertEqual(edit.said.map(\.text), ["ask", "Claude", "about", "phishing", "today", "and", "then", "Claude", "again"])
+        XCTAssertEqual(edit.timeline.cuts.map { [$0.start, $0.end] }, cutTimes)
+        XCTAssertEqual(edit.said.map(\.text).indices.filter { edit.timeline.isCut(edit.said[$0]) }, [1])
+        WordsToGetRight.save([])
+        XCTAssertEqual(edit.said.map(\.text), raw.map(\.text), "With nothing listed it is as heard")
+        XCTAssertEqual(Transcript.saved(for: wav), raw, "The saved transcript is never rewritten")
+    }
+
     @MainActor func testRepeatsInTheEditor() async throws {
         _ = NSApplication.shared
         let source = try await movie("talk.mov", 320, 180, green: 30, sound: talk(9, seed: 3), seconds: 9)

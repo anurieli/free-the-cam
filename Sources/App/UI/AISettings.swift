@@ -44,6 +44,8 @@ struct AISettings: View {
                 heading("Transcripts").padding(.top, 14)
                 TranscriptSettings()
             }
+            heading("Words to get right").padding(.top, 14)
+            WordsSettings()
             heading("Let Claude edit").padding(.top, 14)
             AgentSettings()
         }

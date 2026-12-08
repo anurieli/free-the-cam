@@ -131,6 +131,7 @@ enum HelpCatalog {
             .init(name: "Search", text: "Type in the box and press Return for the next match. Esc goes back."),
             .init(name: "Transcript text size", text: "The two letter buttons beside Search make the words smaller or larger. Your size is kept."),
             .init(name: "Make it again", text: "Listens to this take again and replaces the transcript. Your cuts stay. Use it for takes you made a transcript of before version 1.18."),
+            .init(name: "Words to get right", text: "In the AI settings, under Words to get right. For names the speech model mishears, like Claude written as cloth. Type the right word, and in Also heard as what it writes instead, with commas between. Everything in Also heard as is replaced wherever it is heard, so leave out words you really use. The ones that came with the app are only replaced when the take's script has the right word. It changes the words you see and export, never the times or your cuts, and takes you already made are fixed too."),
         ]),
         .init(title: "Items", group: "Editing", note: "Everything you did to a take is listed at the right: cuts, blurs, stars and more.", entries: [
             .init(name: "Pick a type", text: "Repeats, Pauses and Fillers are what was cut for you. My cuts are the ones you made. Slips shows up when Clean up or Claude cut something else. Below them are blurs, stars and parts you added. Click one to see its list."),

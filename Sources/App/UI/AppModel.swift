@@ -640,7 +640,7 @@ final class AppModel: ObservableObject {
         showHelp = false
         clock.bar = RecordingBar(words: clock.bar.words)
         if !clock.place.whole { clock.place.live() }
-        live.start { [weak self] words in MainActor.assumeIsolated { self?.clock.bar.said = words } }
+        live.start { [weak self] words in MainActor.assumeIsolated { self?.clock.bar.said = WordsToGetRight.apply(words, script: nil) } }
         Task { clock.bar.words = await Transcriber.ready(.apple) }
         clock.time = 0
         clock.fileSize = 0

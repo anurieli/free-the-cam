@@ -107,3 +107,7 @@ Before projects, each take was files side by side in an ordinary folder: `.mov`,
 ## Note tags and the template, in the app's settings
 
 Not in a take. One key, `noteKit`, in the app's settings, holds JSON with `tags` (in order: `id`, `name`, `meaning`, `color` as `RRGGBB`, and `symbol`, an SF Symbol name), `retired` (tags the person deleted, with the same fields, kept out of sight so notes that still have one keep its last name) and `template` (the starter text for general notes, missing while it is the untouched starter, which is never exported). The key is missing when everything is standard. New in 1.32.
+
+## Words to get right, in the app's settings
+
+Not in a take, and the saved transcript is never changed by it. One key, `wordsToGetRight`, in the app's settings, holds JSON: a list of `word` (the right word or phrase), `alsoHeard` (single words with commas between, what the speech model writes instead), `typed` (true when the person wrote `alsoHeard`, so it is replaced everywhere, and false for the values that came with the app, which only count when the take's script has the word) and `id`. The key is missing until the person changes the list, and then the prefilled list is used. Older readers ignore the key. New after 1.33.
