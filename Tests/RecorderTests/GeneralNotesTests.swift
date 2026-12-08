@@ -180,7 +180,7 @@ final class GeneralNotesTests: XCTestCase {
         XCTAssertEqual(list.tags.count, 0)
         var shots = try String(contentsOf: root.appendingPathComponent("g.shot-list.md"), encoding: .utf8)
         XCTAssertTrue(shots.hasPrefix("# Shot list: Me\n\n## Notes for the whole video\n\nKeep it calm.\n"), shots)
-        XCTAssertFalse(shots.contains("| Time |") || shots.contains("What the tags mean"), shots)
+        XCTAssertFalse(shots.contains("| From |") || shots.contains("What the tags mean"), shots)
         // Timed only: no general heading, and the tags used.
         try RawPackage.writeNotes(notes(), take: "REC_1", title: "Me", besides: video("t"), kit: kit)
         list = try read("t.notes.json")
@@ -189,11 +189,11 @@ final class GeneralNotesTests: XCTestCase {
         XCTAssertEqual(list.notes.map(\.tag), ["logo", nil])
         shots = try String(contentsOf: root.appendingPathComponent("t.shot-list.md"), encoding: .utf8)
         XCTAssertFalse(shots.contains("Notes for the whole video"), shots)
-        XCTAssertTrue(shots.contains("- Brand mark: Put our brand mark here.") && shots.contains("| 00:01 | Brand mark | Show the logo |"), shots)
+        XCTAssertTrue(shots.contains("- Brand mark: Put our brand mark here.") && shots.contains("| 1 | 0:01.0 |"), shots)
         // Both, in order: general, then the tags, then the notes as before.
         try RawPackage.writeNotes(notes(), take: "REC_1", title: "Me", besides: video("b"), general: "Keep it calm.", kit: kit)
         shots = try String(contentsOf: root.appendingPathComponent("b.shot-list.md"), encoding: .utf8)
-        let at = ["Notes for the whole video", "Keep it calm.", "What the tags mean", "Put our brand mark here.", "| Time | Tag | Note |", "| 00:04 |  | Plain |"].map { shots.range(of: $0)?.lowerBound }
+        let at = ["Notes for the whole video", "Keep it calm.", "What the tags mean", "Put our brand mark here.", "| # | From | To | Tag | Placement | Link | Note |", "| 2 | 0:04.0 |"].map { shots.range(of: $0)?.lowerBound }
         XCTAssertFalse(at.contains { $0 == nil }, shots)
         XCTAssertEqual(at.compactMap { $0 }, at.compactMap { $0 }.sorted())
         // A tag deleted while a note has it: the last known name and meaning stay in the export.
@@ -206,7 +206,7 @@ final class GeneralNotesTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: root.appendingPathComponent("n.notes.json").path))
         // The old call, with no new words, still works the way it did.
         try RawPackage.writeNotes(notes(), take: "REC_1", title: "Me", besides: video("o"))
-        XCTAssertTrue(try String(contentsOf: root.appendingPathComponent("o.shot-list.md"), encoding: .utf8).contains("| 00:01 | Logo | Show the logo |"))
+        XCTAssertTrue(try String(contentsOf: root.appendingPathComponent("o.shot-list.md"), encoding: .utf8).contains(" | Logo | You decide |  | Show the logo |"))
     }
 
     func testRawPackage() throws {

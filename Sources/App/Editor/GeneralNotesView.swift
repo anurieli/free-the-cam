@@ -90,6 +90,18 @@ struct NotesSettings: View {
                         .help("Brings back the nine standard tags with their own words. Tags you added are hidden, and notes that have them keep their names.")
                 }
                 .padding(.top, 4)
+                Text("Shortest note").font(.headline).padding(.top, 14)
+                Text("A note shorter than this is shown for this long in exports, so whoever edits has time to read it. It never goes past the end of the video, and the note itself is not changed. 0 turns it off.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Stepper(value: Binding(get: { kits.kit.minimumNoteLength }, set: { kits.setMinimum($0) }), in: 0...NoteKit.longestMinimum, step: 0.5) {
+                        Text(kits.kit.minimumNoteLength == 0 ? "Off" : kits.kit.minimumText).monospacedDigit().frame(minWidth: 48, alignment: .leading)
+                    }
+                    .fixedSize()
+                    .help("How long a short note lasts in an exported video and in its list of notes.")
+                    .accessibilityLabel("Shortest note, in seconds")
+                    Button("Use 2 s") { kits.setMinimum(NoteKit.defaultMinimum) }.disabled(kits.kit.minimumNoteLength == NoteKit.defaultMinimum)
+                }
                 Text("Template").font(.headline).padding(.top, 14)
                 Text("A starting point for the notes about the whole video, for all your new videos. A video shows it until you change something, and then keeps its own copy. Changing it here never changes a video that has its own notes.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

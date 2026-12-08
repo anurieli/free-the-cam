@@ -44,7 +44,7 @@ final class FinishedPackageTests: XCTestCase {
         XCTAssertEqual(notes.map(\.start), [1, 2, 4.8])
         XCTAssertEqual(notes.map(\.end), [2, 3.8, 6.8])
         let text = FinishedPackage.notesText(title: "My video", notes)
-        XCTAssertTrue(text.contains("| 0:01.0 | 0:02.0 | Logo | Logo here | top left"), text)
+        XCTAssertTrue(text.contains("| 1 | 0:01.0 | 0:02.0 | Logo | You decide |  |  | Logo here | top left"), text)
         XCTAssertTrue(text.contains("Over the cut / and more"), text)
         XCTAssertTrue(text.contains("bottom right"), text)
     }

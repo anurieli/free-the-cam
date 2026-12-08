@@ -94,6 +94,8 @@ final class EditorModel: ObservableObject {
     /// The note being typed. A new one is only in the timeline once it has words.
     @Published private(set) var typing: Note?
     private(set) var typingNew = false
+    /// The note whose link is being typed, in its own small field. Only one at a time.
+    @Published private(set) var linkNote: UUID?
     private var resumes = false
     /// When typing a note ended, so the click that ended it does not also play or pause.
     private(set) var notedAt = Date.distantPast
@@ -900,6 +902,7 @@ final class EditorModel: ObservableObject {
 
     /// Something was selected on the timeline or the picture: the Items panel follows.
     private func selected() {
+        if let id = linkNote, selection != .note(id) { linkNote = nil }
         guard !picking else { return }
         switch selection {
         case let .cut(id)?:
@@ -1500,10 +1503,12 @@ final class EditorModel: ObservableObject {
         } else if let was = note(n.id) {
             let now = words.isEmpty ? was.text : words
             let tall = height.map { $0 > was.height + 0.0005 } ?? false
-            if now != was.text || n.tag != was.tag || tall {
+            if now != was.text || n.tag != was.tag || n.placement != was.placement || n.link != was.link || tall {
                 changeNote(n.id, "Change Note") {
                     $0.text = now
                     $0.tag = n.tag
+                    $0.placement = n.placement
+                    $0.link = n.link
                     $0.fit(height: height)
                 }
             }
@@ -1569,6 +1574,31 @@ final class EditorModel: ObservableObject {
     /// A note being typed has its tag kept with the words, as one step.
     func tagNote(_ id: UUID, _ tag: Note.Tag?) {
         if typing?.id == id { typing?.tag = tag } else { changeNote(id, "Tag Note") { $0.tag = tag } }
+    }
+
+    /// Where on the screen the picture goes. nil: whoever edits decides. A note being typed keeps it with the words, as one step.
+    func placeNote(_ id: UUID, _ placement: Note.Placement?) {
+        if typing?.id == id { typing?.placement = placement } else { changeNote(id, "Place Note") { $0.placement = placement } }
+    }
+
+    /// Opens the small field for the note's link, with the note on the picture and selected.
+    func editLink(_ id: UUID) {
+        guard note(id) != nil || typing?.id == id else { return }
+        if let n = note(id), !n.shows(at: head.recorded) { seek(n.start) }
+        selection = .note(id)
+        linkNote = id
+    }
+
+    func closeLink() { linkNote = nil }
+
+    /// Sets the link from what was typed. Blank takes it off. Gives false, and changes nothing, if it is not a web address.
+    @discardableResult func setLink(_ id: UUID, _ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let link = trimmed.isEmpty ? nil : Note.web(trimmed)
+        guard trimmed.isEmpty || link != nil else { return false }
+        if typing?.id == id { typing?.link = link } else if note(id)?.link != link { changeNote(id, link == nil ? "Remove Link" : "Link Note") { $0.link = link } }
+        if linkNote == id { linkNote = nil }
+        return true
     }
 
     /// Not at the note's very start, or a note of no length would be left.
@@ -1753,6 +1783,10 @@ final class ExportJob: ObservableObject {
     @Published private(set) var problem: String?
     let name: String
     var onEnd: (() -> Void)?
+    /// Something to do with the finished video before the job counts as done, such as making pictures from it. Cancelling the job cancels it.
+    var afterwards: ((URL) async -> Void)?
+    private var finishing: Task<Void, Never>?
+    private var cancelled = false
     private let session: AVAssetExportSession?
     private var copying: Task<Void, Never>?
     private var timer: Timer?
@@ -1791,7 +1825,13 @@ final class ExportJob: ObservableObject {
             await session.export()
             self.timer?.invalidate()
             if session.status == .completed {
-                done = session.outputURL
+                if let url = session.outputURL, let afterwards, !cancelled {
+                    let task = Task { await afterwards(url) }
+                    finishing = task
+                    await task.value
+                    finishing = nil
+                }
+                if cancelled { problem = "Export cancelled." } else { done = session.outputURL }
             } else {
                 problem = session.status == .cancelled ? "Export cancelled."
                     : "Export failed: \(session.error?.localizedDescription ?? "unknown reason")"
@@ -1801,7 +1841,9 @@ final class ExportJob: ObservableObject {
     }
 
     func cancel() {
+        cancelled = true
         session?.cancelExport()
         copying?.cancel()
+        finishing?.cancel()
     }
 }

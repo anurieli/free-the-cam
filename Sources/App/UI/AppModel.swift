@@ -1072,8 +1072,9 @@ final class AppModel: ObservableObject {
             problem = error.localizedDescription
         }
         // The job changes by itself; this makes the Export button notice.
-        let notes = edit.timeline.placedNotes(in: media.length, files: Set(media.fills.keys)), take = edit.take
-        let kit = edit.kits.kit, general = kit.exportedGeneral(edit.timeline)
+        let kit = edit.kits.kit, take = edit.take
+        let notes = edit.timeline.placedNotes(in: media.length, files: Set(media.fills.keys), minimum: kit.minimumNoteLength)
+        let general = kit.exportedGeneral(edit.timeline)
         export?.onEnd = { [weak self, weak job = export] in
             self?.objectWillChange.send()
             if let url = job?.done { self?.writeNotes(notes, take, besides: url, general: general, kit: kit) }

@@ -37,9 +37,32 @@ enum NoteText {
     }
 }
 
+extension Note.Placement {
+    /// A small mark for the note's corner.
+    var symbol: String {
+        switch self {
+        case .full: "arrow.up.left.and.arrow.down.right"
+        case .beside: "rectangle.lefthalf.inset.filled"
+        case .on: "person.crop.square"
+        }
+    }
+}
+
 extension Note {
     /// A note without an end lasts until the take ends.
     func shows(at t: Double) -> Bool { t >= start && (end.map { t < $0 } ?? true) }
+
+    /// An export shows it longer than it is, because it is shorter than the shortest note the person set. Never one without an end.
+    func isShort(_ minimum: Double, length: Double) -> Bool {
+        guard minimum > 0, let end, start < length else { return false }
+        return end - start < minimum - 0.001
+    }
+
+    /// Where an export has it end: as long as the shortest note, but not past the end of the take.
+    func exportedEnd(_ minimum: Double, length: Double) -> Double? {
+        guard let end, isShort(minimum, length: length) else { return nil }
+        return min(start + minimum, length)
+    }
 
     /// Which row each note is on, so none overlap on the timeline.
     static func rows(_ notes: [Note], length: Double) -> [(note: Note, row: Int)] {
@@ -170,10 +193,12 @@ private struct NoteBox: View {
 
     private var on: Bool { edit.selection == .note(note.id) }
     private var twoLines: Bool { v.width < 510 }
-    /// The room the tags take, with a little space.
+    /// The room the tags and the placements take, with a little space. A link in the small field takes less.
     private var chips: CGSize {
         let lines = Int((Double(kits.kit.tags.count + 1) / Double(TagChips.perLine(twoLines: twoLines))).rounded(.up))
-        return CGSize(width: twoLines ? 270 : 500, height: lines <= 1 ? 26 : Double(lines) * 22)
+        let tags = lines <= 1 ? 26.0 : Double(lines) * 22
+        if edit.linkNote == note.id { return CGSize(width: LinkField.width, height: 32) }
+        return CGSize(width: twoLines ? 300 : 500, height: tags + 25)
     }
     /// No room under it for the tags.
     private var above: Bool { rect.maxY + chips.height > v.maxY }
@@ -204,11 +229,22 @@ private struct NoteBox: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .clipped()
             }
-            if let tag = note.tag {
-                Text(kits.kit.label(tag)).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                    .padding(.horizontal, 5).padding(.vertical, 1).background(color, in: Capsule())
-                    .offset(x: 4, y: -7).allowsHitTesting(false)
+            HStack(spacing: 3) {
+                if let tag = note.tag {
+                    Text(kits.kit.label(tag)).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                        .padding(.horizontal, 5).padding(.vertical, 1).background(color, in: Capsule())
+                }
+                // Small marks, so the badges never run into the X: where it goes, and a link.
+                if note.placement != nil || note.link != nil {
+                    HStack(spacing: 3) {
+                        if let place = note.placement { Image(systemName: place.symbol) }
+                        if note.link != nil { Image(systemName: "link") }
+                    }
+                    .font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 5).padding(.vertical, 2).background(.gray.opacity(0.85), in: Capsule())
+                }
             }
+            .offset(x: 4, y: -7).allowsHitTesting(false)
         }
         .frame(width: r.width, height: r.height)
         .contentShape(Rectangle())
@@ -226,8 +262,18 @@ private struct NoteBox: View {
         }
         .overlay(alignment: above ? .top : .bottom) {
             if on || typing {
-                TagChips(kit: kits.kit, tag: note.tag, twoLines: twoLines) { edit.tagNote(note.id, $0) }
-                    .offset(x: min(max(r.midX, v.minX + chips.width / 2), max(v.maxX - chips.width / 2, v.midX)) - r.midX, y: above ? -chips.height : chips.height)
+                Group {
+                    if edit.linkNote == note.id {
+                        LinkField(edit: edit, id: note.id, link: note.link)
+                    } else {
+                        NoteChips(kit: kits.kit, note: note, twoLines: twoLines, pick: { edit.tagNote(note.id, $0) }, place: { edit.placeNote(note.id, $0) }, link: {
+                            // The words are kept, and the small field takes the typing.
+                            if typing { edit.finishNote(draft, height: r.height / v.height) }
+                            edit.editLink(note.id)
+                        })
+                    }
+                }
+                .offset(x: min(max(r.midX, v.minX + chips.width / 2), max(v.maxX - chips.width / 2, v.midX)) - r.midX, y: above ? -chips.height : chips.height)
             }
         }
         .position(x: r.midX, y: r.midY)
@@ -318,7 +364,6 @@ struct TagChips: View {
             }
         }
         .fixedSize()
-        .padding(3).background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 11))
     }
 
     private func chip(_ t: Note.Tag?) -> some View {
@@ -334,13 +379,96 @@ struct TagChips: View {
     }
 }
 
+/// The tags, and under them where the picture goes and the link, in one dark strip. Each is set the moment the mouse goes down.
+struct NoteChips: View {
+    let kit: NoteKit
+    let note: Note
+    var twoLines = false
+    let pick: (Note.Tag?) -> Void
+    let place: (Note.Placement?) -> Void
+    let link: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            TagChips(kit: kit, tag: note.tag, twoLines: twoLines, pick: pick)
+            HStack(spacing: 3) {
+                ForEach(Note.Placement.allCases, id: \.self) { p in chip(p.name, p.meaning, note.placement == p) { place(p) } }
+                chip(Note.Placement.youDecide, Note.Placement.youDecideMeaning, note.placement == nil) { place(nil) }
+                Rectangle().fill(.white.opacity(0.35)).frame(width: 1, height: 12).padding(.horizontal, 2)
+                chip("Link", note.link ?? "Add the web address of an article or photo to show here.", note.link != nil, symbol: "link") { link() }
+            }
+        }
+        .fixedSize()
+        .padding(3).background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 11))
+    }
+
+    private func chip(_ name: String, _ tip: String, _ on: Bool, symbol: String? = nil, _ act: @escaping () -> Void) -> some View {
+        HStack(spacing: 3) {
+            if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .bold)) }
+            Text(name).font(.system(size: 10, weight: .bold)).lineLimit(1)
+        }
+        .foregroundStyle(on ? Color.black : Color.white)
+        .padding(.horizontal, 6).padding(.vertical, 2)
+        .background(on ? Color.white : Color.white.opacity(0.18), in: Capsule())
+        .contentShape(Capsule())
+        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if !on || symbol != nil { act() } })
+        .help(tip)
+        .accessibilityLabel(name)
+    }
+}
+
+/// One small line for a note's link, in place of the chips. Enter keeps it, Esc leaves it as it was, and empty takes it off.
+struct LinkField: View {
+    let edit: EditorModel
+    let id: UUID
+    let link: String?
+    @State private var text: String
+    @State private var bad = false
+    @State private var over = false
+    @FocusState private var focused: Bool
+
+    static let width: CGFloat = 330
+
+    init(edit: EditorModel, id: UUID, link: String?) {
+        self.edit = edit
+        self.id = id
+        self.link = link
+        _text = State(initialValue: link ?? "")
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "link").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+            TextField("Web address of the article or photo", text: $text)
+                .textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(.white)
+                .focused($focused)
+                .onSubmit { keep() }
+                .onExitCommand { over = true; edit.closeLink() }
+                .onChange(of: text) { _, _ in bad = false }
+                .onChange(of: focused) { _, now in if !now, !over { keep(quiet: true) } }
+                .help("Paste the web address of the article or photo to show here. Empty takes the link off.")
+            if bad { Text("Not a web address").font(.system(size: 10, weight: .bold)).foregroundStyle(.red.opacity(0.9)).fixedSize() }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .frame(width: Self.width)
+        .background(.black.opacity(0.85), in: Capsule())
+        .overlay(Capsule().stroke(bad ? Color.red : Color.white.opacity(0.6), lineWidth: 1))
+        .onAppear { focused = true }
+    }
+
+    private func keep(quiet: Bool = false) {
+        if edit.setLink(id, text) { over = true; return }
+        if quiet { over = true; edit.closeLink() } else { bad = true }
+    }
+}
+
 /// The same menu on the picture and on the Notes row.
 struct NoteMenu: View {
     let edit: EditorModel
     let id: UUID
 
     var body: some View {
-        let tag = edit.note(id)?.tag, kit = edit.kits.kit
+        let tag = edit.note(id)?.tag, place = edit.note(id)?.placement, link = edit.note(id)?.link, kit = edit.kits.kit
         if edit.canEndNoteHere(id) { Button("End Here") { edit.endNoteHere(id) }.howTo("End a note") }
         Button("Edit Text") { edit.editNote(id) }.howTo("Note")
         Button("Duplicate") { edit.duplicateNote(id) }.howTo("Duplicate a note")
@@ -352,6 +480,16 @@ struct NoteMenu: View {
         }
         Button { edit.tagNote(id, nil) } label: { if tag == nil { Label("None: " + noTagTip, systemImage: "checkmark") } else { Text("None: " + noTagTip) } }.help(noTagTip).howTo("Tag a note")
         Divider()
+        // A menu may not show a tooltip, so each item says it in the item too.
+        Menu("Where It Goes") {
+            ForEach(Note.Placement.allCases, id: \.self) { p in
+                Button { edit.placeNote(id, p) } label: { if place == p { Label(p.name + ": " + p.meaning, systemImage: "checkmark") } else { Text(p.name + ": " + p.meaning) } }.help(p.meaning)
+            }
+            Button { edit.placeNote(id, nil) } label: { if place == nil { Label(Note.Placement.youDecide + ": " + Note.Placement.youDecideMeaning, systemImage: "checkmark") } else { Text(Note.Placement.youDecide + ": " + Note.Placement.youDecideMeaning) } }
+        }.howTo("Where a note goes")
+        Button(link == nil ? "Add Link..." : "Change Link...") { edit.editLink(id) }.howTo("Link a note")
+        if link != nil { Button("Remove Link") { edit.setLink(id, "") }.howTo("Link a note") }
+        Divider()
         Button("Delete Note") { edit.deleteNote(id) }.howTo("Delete a note")
     }
 }
@@ -360,6 +498,8 @@ struct NoteMenu: View {
 struct NoteTip: View {
     let note: Note
     let kit: NoteKit
+    /// How long the take is, to tell if the note is shorter than the shortest.
+    var length: Double = .infinity
     /// Where the mouse came onto the row, and how wide the row is.
     let at: Double, width: Double
     @State private var shown = false
@@ -380,6 +520,11 @@ struct NoteTip: View {
                     .padding(.horizontal, 6).padding(.vertical, 1).background(kit.color(tag), in: Capsule())
             }
             Text(note.text).font(.system(size: 13)).foregroundStyle(.black).fixedSize(horizontal: false, vertical: true)
+            if let place = note.placement { Label(place.name, systemImage: "rectangle.on.rectangle").font(.system(size: 11)).foregroundStyle(.black.opacity(0.7)) }
+            if let link = note.link { Label(link, systemImage: "link").font(.system(size: 11)).foregroundStyle(.black.opacity(0.7)).lineLimit(1).truncationMode(.middle) }
+            if note.isShort(kit.minimumNoteLength, length: length) {
+                Text("Short note: it will last \(kit.minimumText) in exports. This note itself is not changed.").font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
+            }
             Text("Double-click to edit. Cmd or Shift and drag to move it. Right-click for more.").fixedSize(horizontal: false, vertical: true).font(.system(size: 10)).foregroundStyle(.gray)
         }
         .padding(8)

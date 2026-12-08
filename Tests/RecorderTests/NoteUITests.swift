@@ -332,4 +332,117 @@ final class NoteUITests: XCTestCase {
         edit.undo()
         XCTAssertNil(edit.timeline.notes, "words and tag were one step")
     }
+
+    func testPlacementAndLink() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        edit.seek(1)
+        edit.addNote(x: 0.5, y: 0.5); edit.finishNote("Article")
+        let id = try XCTUnwrap(edit.selectedNote?.id)
+        XCTAssertNil(edit.note(id)?.placement, "You decide is nothing saved")
+        edit.placeNote(id, .full)
+        XCTAssertEqual(edit.note(id)?.placement, .full)
+        edit.placeNote(id, nil)
+        XCTAssertNil(edit.note(id)?.placement)
+        edit.undo()
+        XCTAssertEqual(edit.note(id)?.placement, .full)
+        edit.undo()
+        XCTAssertNil(edit.note(id)?.placement)
+        // A link: a bad one changes nothing, a good one is kept as a web address, blank takes it off.
+        XCTAssertFalse(edit.setLink(id, "not a link"))
+        XCTAssertNil(edit.note(id)?.link)
+        XCTAssertTrue(edit.setLink(id, " example.com/story "))
+        XCTAssertEqual(edit.note(id)?.link, "https://example.com/story")
+        edit.undo()
+        XCTAssertNil(edit.note(id)?.link)
+        XCTAssertTrue(edit.setLink(id, "https://example.com/story"))
+        XCTAssertTrue(edit.setLink(id, "https://example.com/story"), "the same is no new step")
+        XCTAssertTrue(edit.setLink(id, ""))
+        XCTAssertNil(edit.note(id)?.link)
+        // The small field is for one selected note, and goes when the selection does.
+        edit.seek(5)
+        edit.dragNote(id) { $0.end = 2 }
+        edit.endDrag("Move Note")
+        edit.editLink(id)
+        XCTAssertEqual(edit.linkNote, id)
+        XCTAssertEqual(edit.selectedNote?.id, id)
+        XCTAssertEqual(edit.head.recorded, 1, accuracy: 0.05, "The playhead goes to the note, so it is on the picture")
+        edit.clearSelection()
+        XCTAssertNil(edit.linkNote)
+        edit.editLink(id)
+        XCTAssertTrue(edit.setLink(id, "example.com/a"))
+        XCTAssertNil(edit.linkNote, "Done closes it")
+        // A copy keeps both.
+        edit.placeNote(id, .beside)
+        edit.duplicateNote(id)
+        let copy = try XCTUnwrap(edit.selectedNote)
+        XCTAssertEqual([copy.placement?.rawValue, copy.link], ["beside", "https://example.com/a"])
+        edit.undo()
+        // Typing: the placement and the link are kept with the words, as one step.
+        edit.seek(3)
+        edit.addNote(x: 0.5, y: 0.8)
+        let typingID = try XCTUnwrap(edit.typing?.id)
+        edit.placeNote(typingID, .on)
+        XCTAssertTrue(edit.setLink(typingID, "example.org/photo"))
+        edit.finishNote("Photo")
+        let made = try XCTUnwrap(edit.selectedNote)
+        XCTAssertEqual([made.placement?.rawValue, made.link], ["on", "https://example.org/photo"])
+        edit.undo()
+        XCTAssertNil(edit.timeline.notes?.first { $0.text == "Photo" })
+        // Editing the words of one that is there keeps them too.
+        edit.editNote(id)
+        edit.placeNote(id, .full)
+        edit.finishNote("Article")
+        XCTAssertEqual(edit.note(id)?.placement, .full)
+        XCTAssertEqual(try TakeStore.read(dir.appendingPathComponent("Test.ftc/media/REC_1.mov")).edit?.timeline?.notes?.first?.placement, .full)
+    }
+
+    func testMinimumInSettingsAndHint() async throws {
+        let name = "test-notes-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = NoteKitStore(defaults: defaults)
+        XCTAssertEqual(store.kit.minimumNoteLength, 2)
+        store.setMinimum(3)
+        XCTAssertEqual(NoteKitStore(defaults: defaults).kit.minimumNoteLength, 3)
+        store.setMinimum(-1)
+        XCTAssertEqual(store.kit.minimumNoteLength, 0)
+        store.setMinimum(500)
+        XCTAssertEqual(store.kit.minimumNoteLength, NoteKit.longestMinimum)
+        store.setMinimum(.nan)
+        XCTAssertEqual(store.kit.minimumNoteLength, 2)
+        try await shot(NotesSettings(kits: store).background(Color(white: 0.2)), CGSize(width: 640, height: 600), "notes-settings-minimum")
+    }
+
+    func testPlacementShots() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        edit.seek(1)
+        edit.addNote(x: 0.4, y: 0.35); edit.finishNote("Article about the lake trip")
+        let id = try XCTUnwrap(edit.selectedNote?.id)
+        edit.tagNote(id, .screenshot)
+        edit.placeNote(id, .beside)
+        edit.setLink(id, "https://example.com/the-lake-trip")
+        edit.dragNote(id) { $0.start = 0.8; $0.end = 1.4 }
+        edit.endDrag("Move Note")
+        edit.seek(1)
+        edit.selection = .note(id)
+        let back = Color(white: 0.2)
+        for (w, h) in [(640.0, 360.0), (480.0, 270.0), (560.0, 315.0)] {
+            try await shot(NoteLayer(edit: edit).background(back), CGSize(width: w, height: h), "note-chips-\(Int(w))")
+        }
+        edit.editLink(id)
+        try await shot(NoteLayer(edit: edit).background(back), CGSize(width: 640, height: 360), "note-link-field")
+        edit.closeLink()
+        // A note low in the picture has them above it.
+        edit.dragNote(id) { $0.y = 0.85 }
+        edit.endDrag("Move Note")
+        try await shot(NoteLayer(edit: edit).background(back), CGSize(width: 560, height: 315), "note-chips-low")
+        // The row, with the short note's dashed end, and the card.
+        edit.seek(1)
+        edit.grip.tip = (id, 120)
+        try await shot(EditTimeline(edit: edit).background(Color.panel), CGSize(width: 800, height: 330), "notes-row-short", wait: 1)
+        edit.grip.tip = nil
+        XCTAssertTrue(try XCTUnwrap(edit.note(id)).isShort(edit.kits.kit.minimumNoteLength, length: edit.length))
+    }
 }

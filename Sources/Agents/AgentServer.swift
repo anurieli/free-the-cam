@@ -96,10 +96,12 @@ package final class AgentServer {
             tool("restore", "Plays parts of a take again that were cut. The recording is never changed, so anything cut can come back.", ["take": take, "parts": ["type": "array", "items": part] as [String: Any]], ["take", "parts"], reads: false),
             tool("add_stars", "Marks good moments in a take.", ["take": take, "seconds": ["type": "array", "items": number] as [String: Any]], ["take", "seconds"], reads: false),
             tool("rename_take", "Gives a take another name. Its files keep theirs.", ["take": take, "title": string], ["take", "title"], reads: false),
-            tool("get_notes", "Notes for whoever edits the take later. general: free text about editing the whole video, which is the person's template if they didn't write their own for this take. notes: what is written on the picture, each with text, a tag, when it shows in the recording in seconds, and where it sits as shares of the frame from its top left. tags: what each tag in use means. Never in an export's picture.", ["take": take], ["take"]),
+            tool("get_notes", "Notes for whoever edits the take later. general: free text about editing the whole video, which is the person's template if they didn't write their own for this take. notes: what is written on the picture, each with text, a tag, a link (a web address: the article or photo to show), a placement (full, beside, on, or none if whoever edits decides: full is full screen, beside is beside the person, on is on top of the person), when it shows in the recording in seconds, and where it sits as shares of the frame from its top left. tags: what each tag in use means. Never in an export's picture.", ["take": take], ["take"]),
             tool("add_note", "Writes a note on a take's picture, such as what should be shown there. It is never in an export's picture. The person can undo it. Doesn't work if they turned off Let agents edit directly in Free the Cam's Settings.",
                  ["take": take, "text": about(string, "What it says, at most 300 characters."), "start": about(number, "When it shows, in seconds in the recording."), "end": about(number, "When it goes. Until the take ends if left out."),
                   "tag": ["type": "string", "enum": kit.tags.map(\.id), "description": "What it asks for. " + kit.tags.map { "\($0.id): \($0.name). \($0.meaning)" }.joined(separator: " ")] as [String: Any],
+                  "link": about(string, "A web address (http or https): the article or photo to show."),
+                  "placement": ["type": "string", "enum": Note.Placement.allCases.map(\.rawValue), "description": "Where on the screen the picture goes. " + Note.Placement.allCases.map { "\($0.rawValue): \($0.name). \($0.meaning)" }.joined(separator: " ") + " Leave it out if whoever edits decides."] as [String: Any],
                   "x": about(number, "Left edge, from 0 to 1 of the frame's width."), "y": about(number, "Top edge, from 0 to 1 of the frame's height."),
                   "w": about(number, "Width, from 0 to 1. 0.3 if left out."), "h": about(number, "Height, from 0 to 1. 0.12 if left out.")], ["take", "text", "start"], reads: false),
             tool("get_color", "The color of a take's camera picture: the look, its intensity, the sliders and the LUT for camera 1 and camera 2 (nothing if as recorded), and which looks and LUTs there are. Color is only in the preview and in exports, never in the recording.", ["take": take], ["take"]),
@@ -260,6 +262,8 @@ package final class AgentServer {
             var out: [String: Any] = ["text": n.text, "start": r(n.start), "x": r(n.x), "y": r(n.y), "w": r(n.width), "h": r(n.height)]
             if let end = n.end { out["end"] = r(end) }
             if let tag = n.tag { out["tag"] = tag.rawValue }
+            if let link = n.link { out["link"] = link }
+            if let place = n.placement { out["placement"] = place.rawValue }
             return out
         }], pretty: true)
     }
@@ -320,6 +324,16 @@ package final class AgentServer {
             guard ids.contains(given), let t = Note.Tag(rawValue: given) else { throw Wrong(text: "tag is " + ids.joined(separator: ", ") + ".") }
             tag = t
         }
+        var link: String?
+        if let given = given["link"] as? String, !given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard let web = Note.web(given) else { throw Wrong(text: "link is a web address that starts with http or https.") }
+            link = web
+        }
+        var placement: Note.Placement?
+        if let given = given["placement"] as? String {
+            guard let p = Note.Placement(rawValue: given) else { throw Wrong(text: "placement is " + Note.Placement.allCases.map(\.rawValue).joined(separator: ", ") + ".") }
+            placement = p
+        }
         func share(_ key: String, _ low: Double) throws -> Double? {
             guard let v = Self.double(given[key]) else { return nil }
             guard v.isFinite, v >= low, v <= 1 else { throw Wrong(text: "\(key) is a share of the frame, from \(low == 0 ? "0" : "0.02") to 1.") }
@@ -327,7 +341,10 @@ package final class AgentServer {
         }
         let w = try share("w", 0.02) ?? 0.3, h = try share("h", 0.02) ?? 0.12
         let x = try share("x", 0) ?? (1 - w) / 2, y = try share("y", 0) ?? 0.75
-        return Note(words, tag: tag, start: start, end: end, x: min(x, 1 - w), y: min(y, 1 - h), width: w, height: h)
+        var note = Note(words, tag: tag, start: start, end: end, x: min(x, 1 - w), y: min(y, 1 - h), width: w, height: h)
+        note.link = link
+        note.placement = placement
+        return note
     }
 
     private static func double(_ x: Any?) -> Double? { (x as? NSNumber)?.doubleValue }
