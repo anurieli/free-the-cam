@@ -167,6 +167,8 @@ final class AppModel: ObservableObject {
     }
     @Published private(set) var lowDisk = false
     @Published var problem: String?
+    /// Another app changed the camera's picture in the middle of a take. Goes away when it is back.
+    @Published var pictureNotice: String?
     @Published var showHelp = false {
         didSet { if !showHelp { helpEntry = nil } }
     }
@@ -322,6 +324,7 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.addPicture(image, t) } }
         }
         if let camera = engine as? CaptureEngine {
+            camera.onPictureChange = { [weak self] text in DispatchQueue.main.async { MainActor.assumeIsolated { self?.pictureNotice = text } } }
             camera.onSecondProblem = { [weak self] why in DispatchQueue.main.async { MainActor.assumeIsolated { self?.problem = why } } }
             camera.secondPicture = { [weak self] image in
                 DispatchQueue.main.async { MainActor.assumeIsolated { if let self, self.isTaking { self.secondPicture = image } } }
@@ -736,6 +739,7 @@ final class AppModel: ObservableObject {
         let second = keepSecond(result, marks: take.marks)
         let waits = ownCard && !throwAway && result.durationSeconds > 0
         if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks) }
+        if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks) }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
         if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
         askedTitle = nil
@@ -835,6 +839,19 @@ final class AppModel: ObservableObject {
             try two.attach(to: result.files.movie, marks: marks)
         }
         return nil
+    }
+
+    /// Editor notes where the camera's picture changed size, so whoever edits knows why it is smaller there. Notes are never in an export.
+    private func notePictureChanges(_ result: TakeResult, marks: [Mark]) {
+        attempt {
+            var edit = try Edit.load(for: result.files.movie)
+            var timeline = edit.timeline ?? Timeline(marks: marks)
+            timeline.notes = (timeline.notes ?? []) + result.pictureNotes.map {
+                Note($0.text, start: min($0.at, result.durationSeconds), end: min($0.at + 4, result.durationSeconds), x: 0.03, y: 0.03, width: 0.4, height: 0.1)
+            }
+            edit.timeline = timeline
+            try edit.save(for: result.files.movie)
+        }
     }
 
     private func mirror(_ movie: URL, _ marks: [Mark]) {

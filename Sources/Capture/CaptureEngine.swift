@@ -31,6 +31,11 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package var onSecondProblem: ((String) -> Void)?
     /// A small live picture of the second camera, on a background queue.
     package var secondPicture: ((CGImage) -> Void)?
+    /// Tells people, in a few words, that the camera's picture changed size in the middle of a take, and nil when it is back. No sound.
+    package var onPictureChange: ((String?) -> Void)?
+    private var watch: PictureWatch?  // main, only in a take
+    private var pictureNotes: [PictureNote] = []  // main
+    private var chosen: Choice?  // main: the format the person chose, set again when another app changes it
     private var second: SecondCapture?  // main, only once a second camera is chosen
     private var secondResult: SecondResult?
 
@@ -201,8 +206,49 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         if standIn == nil, selectedVideoID != nil, Self.givesUp(ownCard: ownCard, isOn: isOn, waiting: state == .idle || isTaking && writer?.hasStarted == false, silent: Date().timeIntervalSince(lastFrames)) { giveUp() }
         delegate?.engine(didUpdateVideoStats: Double(count) / max(dt, 0.1), dropped: writer?.dropped ?? 0,
                          width: live ? size.w : 0, height: live ? size.h : 0)
+        if isTaking { watchPicture(live ? size : (0, 0)) }
         if state == .recording, let w = writer, !w.hasStarted, Date().timeIntervalSince(startedAt) > 5 {
             end(problem: "No video arrived from the camera")
+        }
+    }
+
+    /// Another app can change the camera's size under a take (it opens the same camera). The take keeps its shape and goes on;
+    /// this says so, notes it for the timeline, and sets the chosen format again a few times, off the capture thread.
+    private func watchPicture(_ size: (w: Int, h: Int)) {
+        guard var w = watch else { return }
+        let events = w.update(size: size, now: ProcessInfo.processInfo.systemUptime)
+        watch = w
+        for event in events {
+            let at = writer?.seconds(at: now) ?? 0
+            switch event {
+            case let .changed(width, height, smaller):
+                let other = Self.cameras().first { $0.uniqueID == selectedVideoID }?.isInUseByAnotherApplication == true
+                CameraReport.note("Picture changed to \(width)x\(height) in a take\(other ? ", another app has the camera" : "")")
+                pictureNotes.append(PictureNote(at: at, text: PictureWatch.noteText(w: width, h: height)))
+                onPictureChange?(PictureWatch.notice(w: width, h: height, smaller: smaller, anotherApp: other))
+            case let .retry(number):
+                putPictureBack(number)
+            case let .back(width, height):
+                CameraReport.note("Picture is back at \(width)x\(height)")
+                pictureNotes.append(PictureNote(at: at, text: PictureWatch.backText(w: width, h: height)))
+                onPictureChange?(nil)
+            }
+        }
+    }
+
+    /// Sets the chosen format again under the device lock. The session is not reconfigured, so no frame is lost; if it fails, the take goes on.
+    private func putPictureBack(_ number: Int) {
+        guard let choice = chosen else { return }
+        CameraReport.note("Setting \(choice.info.label) again (try \(number) of \(PictureWatch.maxTries))")
+        sessionQueue.async { [self] in
+            guard let device = videoInput?.device else { return }
+            do { try device.lockForConfiguration() } catch {
+                return CameraReport.note("Could not set it again: \(error.localizedDescription)")
+            }
+            defer { device.unlockForConfiguration() }
+            if device.activeFormat != choice.format { device.activeFormat = choice.format }
+            device.activeVideoMinFrameDuration = choice.duration
+            device.activeVideoMaxFrameDuration = choice.duration
         }
     }
 
@@ -420,6 +466,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         // Older versions saved only the size.
         let choice = all.first { $0.info.id == name } ?? all.first { $0.info.size == name } ?? all.first
         activeFormat = choice?.info
+        chosen = choice
         guard isOn else { return }
         sessionQueue.async { [self] in
             lock.withLock { arriving = (0, 0); camera = CameraReport() }
@@ -510,6 +557,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         let take = TakeWriter(files: files, codec: codec, fps: activeFormat?.fps ?? 30, channels: ch, small: small)
         take.onProblem = { [weak self] msg in DispatchQueue.main.async { self?.end(problem: msg) } }
         if isMuted { take.setMuted(true, at: now) }
+        let first = lock.withLock { arriving }
+        watch = PictureWatch(native: (first.w, first.h))
+        pictureNotes = []
         startedAt = date
         takeCodec = codec
         endingProblem = nil
@@ -563,6 +613,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private func end(problem: String?) {
         guard isTaking, let take = writer, let files = currentFiles else { return }
         take.pause(at: now)  // nothing after this moment is kept
+        watch = nil
+        onPictureChange?(nil)
         endingProblem = problem
         state = .finishing
         let name = { (list: [DeviceInfo], id: String?) in list.first { $0.id == id }?.name }
@@ -579,10 +631,12 @@ package final class CaptureEngine: NSObject, CaptureControlling {
                         self.writer = nil
                         self.currentFiles = nil
                         self.state = .idle
-                        let result = TakeResult(
+                        var result = TakeResult(
                             files: files, startedAt: began, durationSeconds: s.duration, width: s.width, height: s.height,
                             fps: fps, droppedFrames: s.dropped, codec: codec, cameraName: camera, micName: mic,
                             sampleRate: 48000, problem: self.endingProblem ?? s.problem, second: other)
+                        result.pictureNotes = self.pictureNotes
+                        self.pictureNotes = []
                         self.delegate?.engine(didFinishTake: result)
                         self.devicesChanged()
                     }

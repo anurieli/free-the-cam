@@ -77,6 +77,8 @@ package final class SecondWriter {
         let scale = Double(size.w * size.h) * fps / (3840 * 2160 * 30)
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: size.w, AVVideoHeightKey: size.h,
+            // A frame of another size is fitted, never stretched.
+            AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: Int(max(8_000_000, 40_000_000 * scale)),
                 AVVideoExpectedSourceFrameRateKey: Int(fps.rounded()), AVVideoMaxKeyFrameIntervalDurationKey: 1,

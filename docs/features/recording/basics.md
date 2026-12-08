@@ -17,6 +17,10 @@ Record, pause, stop, mute, throw away.
 - Second camera: in Picture, choose another camera than the first. None is the default, it is remembered, and the same camera can't be both. It films at its own best size, with no sound, and is only for takes, not when the camera records to its own card. Both cameras go off when the first one does.
 - Its file is saved beside the take and added as camera 2. Nothing switches by itself: see [Two camera angles](../editing/angles.md). It works for new takes, for continued parts and for parts recorded over.
 - A small live picture of it shows in the corner while you record. It isn't recorded.
+- If another app changes the camera's size during a take, the take goes on at its first size. A frame of another size is fitted into the file's size, centered with black bars, and never stretched. Frames of the usual size go in untouched. The second camera's file does the same.
+- While it lasts, a message on the recording bar says so and how big the picture is now. It says another app only when macOS says another app has the camera. It goes away when the size is back. No sound.
+- The app sets the chosen format again, at most 3 times in a take, about 4 seconds apart, without stopping the session, and stops when the size is back. Each try and the change are in `camera.log`. A rotated picture, pause and resume are not changes.
+- A note on the take's timeline marks where it changed and where it came back. Notes are never in an export. Recording over part of a take adds none.
 - If the second camera fails (unplugged, no picture, no room), a short message says so, the take goes on, and what it filmed is kept.
 
 ## Decisions
@@ -31,6 +35,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-07 | Only the size could be picked, and a missing picture gave no way on. | Camera settings with size, speed and type, Reconnect, and Auto goes down a size when nothing arrives. Every combination can be picked by hand, also ones Auto avoids. |
 | 2026-12-07 | The camera and mic ran the whole time the app was open, also while editing, and used battery. | They are off unless you record or turn them on. |
 | 2026-12-08 | Two cameras filmed one take, and the second one's file had to be lined up by sound afterwards. | A second camera can record at the same time, on the same clock, so its place is known exactly. With None, recording is as before. |
+| 2026-12-08 | Another app opened the same camera in the middle of a take and macOS changed its size. The new frames were stretched into the file for the rest of the take, and nobody was told. | Frames of another size are fitted with bars, never stretched. A message, tries to set the format again, and notes on the timeline. |
 | 2026-12-07 | ProRes made a 17 minute take 35 GB, and nothing said the setting was why. | Someone on ProRes is asked once whether to switch to HEVC. The setting never changes by itself. |
 
 ## Code

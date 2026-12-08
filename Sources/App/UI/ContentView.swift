@@ -247,6 +247,9 @@ private struct Notices: View {
                     Button("Dismiss") { model.problem = nil }.focusable(false).help("Hides this message.")
                 }
             }
+            if let text = model.pictureNotice {
+                notice(text, .orange) { EmptyView() }
+            }
             if let trashed = model.trashed {
                 notice(trashed.message, .gray, text: .white) {
                     if !trashed.copies.isEmpty {

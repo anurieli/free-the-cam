@@ -25,6 +25,7 @@ The one list of what the app does today. Updated with every change. Last updated
 | Go down a size when nothing arrives | Automatic, in Auto | Which size is tested, the rest built |
 | Camera and mic off when not recording | Automatic, click the picture to turn on | When they go off is tested, with a real camera built |
 | Mirror a camera for new takes | Picture panel | Built |
+| Keep the take's shape when another app changes the camera's size: bars instead of stretching, a message, tries to set your size again, notes on the timeline | Automatic | Fitting and the tries tested with generated video. Not tried with a real camera or a second app |
 | Say when no picture arrives, and copy the camera details | Message, Help menu | Built |
 
 ## See what is happening
@@ -220,6 +221,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
 - **Camera on and off**: To save battery, the camera and mic are only on when you need them. Click the black picture to see yourself, or just press R. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
 - **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. A green dot means the picture is arriving.
+- **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.

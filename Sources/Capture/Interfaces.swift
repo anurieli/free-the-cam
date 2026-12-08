@@ -55,6 +55,14 @@ package struct TakeResult {
     package let problem: String?
     /// What the second camera recorded, if one was on.
     package var second: SecondResult? = nil
+    /// Where the camera's picture changed size on its own and where it came back, in the take's time. Empty when it never did.
+    package var pictureNotes: [PictureNote] = []
+}
+
+/// A moment the camera's picture changed size in the middle of a take, for a note on its timeline.
+package struct PictureNote: Equatable {
+    package let at: Double
+    package let text: String
 }
 
 package enum EngineState: Equatable { case idle, recording, paused, finishing }

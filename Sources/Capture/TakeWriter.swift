@@ -196,7 +196,11 @@ package final class TakeWriter {
         let w = try AVAssetWriter(outputURL: files.movie, fileType: .mov)
         w.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
 
-        var settings: [String: Any] = [AVVideoWidthKey: size.w, AVVideoHeightKey: size.h]
+        var settings: [String: Any] = [
+            AVVideoWidthKey: size.w, AVVideoHeightKey: size.h,
+            // A frame of another size (another app changed the camera) is fitted into the file's size with bars, never stretched.
+            AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
+        ]
         switch codec {
         case .hevc:
             settings[AVVideoCodecKey] = AVVideoCodecType.hevc
