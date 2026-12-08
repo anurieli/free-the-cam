@@ -176,12 +176,12 @@ package enum WordsToGetRight {
         var how = [UInt8](repeating: 0, count: (n + 1) * width)
         var prev = [Int32](repeating: 0, count: width), row = prev
         for i in 1...n {
-            row[0] = Int32(i)
+            row[0] = Int32(i) * 2
             how[i * width] = 1
             for j in 1...m {
-                let same = a[i - 1] == b[j - 1]
-                let across = prev[j - 1] + (same ? 0 : sounds(a[i - 1], b[j - 1]) ? 1 : 2)
-                let above = prev[j] + 1, left = row[j - 1] + 1
+                // Another word counts less than one left out and one put in. How words sound is only looked at afterward: here it would take seconds.
+                let across = prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 3)
+                let above = prev[j] + 2, left = row[j - 1] + 2
                 if across <= above, across <= left { row[j] = across; how[i * width + j] = 0 }
                 else if above <= left { row[j] = above; how[i * width + j] = 1 }
                 else { row[j] = left; how[i * width + j] = 2 }

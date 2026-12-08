@@ -35,22 +35,24 @@ extension AISettingsButton where Label == Image {
 /// Everything about AI, in one place.
 struct AISettings: View {
     var body: some View {
-        Form {
-            heading("Clean up")
-            CleanUpSettings()
-            heading("What's ready on this Mac").padding(.top, 14)
-            AIState()
-            if Bark.works {
-                heading("Transcripts").padding(.top, 14)
-                TranscriptSettings()
+        ScrollView {
+            Form {
+                heading("Clean up")
+                CleanUpSettings()
+                heading("What's ready on this Mac").padding(.top, 14)
+                AIState()
+                if Bark.works {
+                    heading("Transcripts").padding(.top, 14)
+                    TranscriptSettings()
+                }
+                heading("Words to get right").padding(.top, 14)
+                WordsSettings()
+                heading("Let Claude edit").padding(.top, 14)
+                AgentSettings()
             }
-            heading("Words to get right").padding(.top, 14)
-            WordsSettings()
-            heading("Let Claude edit").padding(.top, 14)
-            AgentSettings()
+            .padding(24)
         }
-        .padding(24)
-        .frame(width: 640)
+        .frame(width: 640, height: 560)
     }
 
     private func heading(_ title: String) -> some View { Text(title).font(.headline).accessibilityAddTraits(.isHeader) }
