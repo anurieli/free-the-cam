@@ -205,12 +205,12 @@ final class BlurTests: XCTestCase {
         edit.selection = .blur(edit.timeline.hidden[0].id)
         XCTAssertEqual(edit.kind, .blurs)
         XCTAssertEqual(edit.picked, [.blur(edit.timeline.hidden[0].id)])
-        edit.pickAll(true)
+        edit.items(edit.kind).forEach { edit.pick($0.id, add: !edit.picked.contains($0.id) && !edit.picked.isEmpty) }
         XCTAssertNil(edit.selection)
         edit.changeBlurs(edit.pickedBlurs.map(\.id)) { $0.strength = 0.9 }
         XCTAssertTrue(edit.timeline.hidden.allSatisfy { $0.strength == 0.9 })
         edit.undo()
-        edit.pickAll(true)
+        edit.items(edit.kind).forEach { edit.pick($0.id, add: !edit.picked.contains($0.id) && !edit.picked.isEmpty) }
         edit.deleteSelection()
         XCTAssertTrue(edit.timeline.hidden.isEmpty)
         XCTAssertTrue(edit.picked.isEmpty)
@@ -225,8 +225,7 @@ final class BlurTests: XCTestCase {
         XCTAssertEqual(edit.selectedSection, nil)
         edit.pick(cuts[1], through: true)
         XCTAssertEqual(edit.picked, Set(cuts))
-        edit.setPicked(on: false)
-        XCTAssertTrue(edit.timeline.cuts.allSatisfy { !$0.on })
+        edit.star()
         edit.select(at: 2)  // a click on the timeline lets them go
         XCTAssertTrue(edit.picked.isEmpty)
         edit.clearSelection()

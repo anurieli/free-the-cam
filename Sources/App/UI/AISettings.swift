@@ -36,7 +36,7 @@ extension AISettingsButton where Label == Image {
 struct AISettings: View {
     var body: some View {
         Form {
-            heading("Cut suggestions")
+            heading("Clean up")
             CleanUpSettings()
             heading("What's ready on this Mac").padding(.top, 14)
             AIState()

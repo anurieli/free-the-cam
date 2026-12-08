@@ -865,7 +865,6 @@ final class EditorModel: ObservableObject {
     }
 
     func clearPicks() { if !picked.isEmpty, selectedBlur == nil { choose([]) } }
-    func pickAll(_ all: Bool) { choose(all ? Set(items(kind).map(\.id)) : []) }
 
     /// `add` keeps the others. `through` takes everything from the last one to this one.
     func pick(_ id: ItemID, add: Bool = false, through: Bool = false) {
@@ -877,26 +876,18 @@ final class EditorModel: ObservableObject {
         choose(add ? picked.symmetricDifference([id]) : [id])
     }
 
-    private var pickedCuts: [UUID] { picked.compactMap { if case let .cut(id) = $0 { return id } else { return nil } } }
     var pickedBlurs: [Blur] { timeline.hidden.filter { picked.contains(.blur($0.id)) } }
-    var pickedCanToggle: Bool { timeline.cuts.contains { picked.contains(.cut($0.id)) && $0.settled != true } }
-
-    func setPicked(on: Bool) {
-        let ids = Set(pickedCuts)
-        change(on ? "Turn On" : "Turn Off") { t in
-            for i in t.cuts.indices where ids.contains(t.cuts[i].id) && t.cuts[i].settled != true { t.cuts[i].on = on }
-        }
-    }
-
     /// Cuts are put back, and everything else is deleted.
-    func removePicked() {
-        let gone = picked, length = length
+    func removePicked() { remove(picked) }
+
+    func remove(_ gone: Set<ItemID>) {
+        let length = length
         let name: String
         switch kind {
         case .blurs: name = "Remove Blur"
         case .stars: name = "Remove Star"
         case .parts: name = "Delete Part"
-        default: name = "Put Back"
+        default: name = "Don't Cut"
         }
         choose([])
         change(name) { t in
@@ -927,11 +918,7 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    func restore(_ id: UUID) { change("Put Back") { $0.cuts.removeAll { $0.id == id } } }
-
-    func setCut(_ id: UUID, on: Bool) {
-        change(on ? "Cut" : "Put Back") { t in if let i = t.cuts.firstIndex(where: { $0.id == id }) { t.cuts[i].on = on } }
-    }
+    func restore(_ id: UUID) { change("Don't Cut") { $0.cuts.removeAll { $0.id == id } } }
 
     /// Cut in to here, or the selected clip.
     func silence() {
@@ -1160,20 +1147,37 @@ final class EditorModel: ObservableObject {
 
     // MARK: Suggestions
 
-    /// How many were found.
-    func findRepeats(_ rule: Repeats.Rule) -> Int {
-        suggest(timeline.repeats(in: said, rule), why: ItemKind.repeats.why)
+    struct Found {
+        /// What was said twice, and other parts to leave out.
+        var parts: [Timeline.Suggestion] = [], fillers: [Timeline.Suggestion] = []
+        /// How long a pause has to be. nil: they stay.
+        var pause: Double?
     }
 
-    func suggest(_ all: [Timeline.Suggestion], why: String) -> Int {
-        var n = 0
-        change(why == ItemKind.repeats.why ? "Find Repeats" : why == ItemKind.fillers.why ? "Find Fillers" : "Clean Up") { n = $0.suggest(all, why: why, in: length) }
+    func cutRepeats(_ rule: Repeats.Rule) -> Int { cut(.init(parts: timeline.repeats(in: said, rule)), "Cut Repeats")[.repeats] ?? 0 }
+
+    /// Cuts all of it, as one undo, and says how many of each kind. What is cut already doesn't count.
+    func cut(_ found: Found, _ name: String) -> [ItemKind: Int] {
+        var n: [ItemKind: Int] = [:]
+        change(name) { t in
+            for (kind, all) in [(ItemKind.repeats, found.parts.filter(Self.isRepeat)), (.slips, found.parts.filter { !Self.isRepeat($0) }), (.fillers, found.fillers)] {
+                n[kind] = t.suggest(all, why: kind == .slips ? "Clean up" : kind.why, in: length, replace: false, on: true)
+            }
+            // Earlier ones that were never answered.
+            if n.values.contains(where: { $0 > 0 }) { t.cuts.removeAll { $0.isSuggestion && $0.hint?.by == nil } }
+            if let pause = found.pause { n[.pauses] = cutPauses(&t, pause) }
+        }
         return n
+    }
+
+    private static func isRepeat(_ s: Timeline.Suggestion) -> Bool {
+        s.hint.keep != nil || s.hint.reason.range(of: #"\b(repeat\w*|again|twice|retake|duplicate\w*|false start|restart\w*|redo\w*)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// It can take in what another program suggests: it's open, and nothing is being dragged.
     var isSettled: Bool { length > 0 && dragStart == nil && canSave }
 
+    var agentCuts: Int { timeline.cuts.filter { $0.hint?.done == true && $0.gone != true }.count }
     func undoAgents() { change("Undo Claude's Edits") { $0.cuts.removeAll { $0.hint?.done == true } } }
 
     func take(_ note: AgentNote, cut: Bool) -> Int {
@@ -1187,12 +1191,22 @@ final class EditorModel: ObservableObject {
 
     func accept(_ ids: [UUID]) {
         pause()
-        change(ids.count == 1 ? "Cut" : "Cut \(ids.count) Suggestions") { t in for i in t.cuts.indices where ids.contains(t.cuts[i].id) { t.cuts[i].on = true } }
+        change("Cut") { t in for i in t.cuts.indices where ids.contains(t.cuts[i].id) { t.cuts[i].on = true } }
     }
 
-    func dismiss(_ ids: [UUID]) { change("Keep It") { $0.cuts.removeAll { ids.contains($0.id) && $0.isSuggestion } } }
+    func dontCut(_ ids: [UUID]) {
+        pause()
+        change("Don't Cut") { $0.cuts.removeAll { ids.contains($0.id) && $0.fill == nil } }
+    }
 
     func keepInstead(_ id: UUID) { change("Keep This One") { $0.keepInstead(id) } }
+
+    /// Plays from just before a cut.
+    func hear(_ t: Double) {
+        pause()
+        seek(max(0, t - 1))
+        togglePlay()
+    }
 
     /// Plays a stretch of the recording and stops.
     func play(_ r: Timeline.Range) {
@@ -1214,11 +1228,16 @@ final class EditorModel: ObservableObject {
     func setVolume(_ v: Double) { change("Volume") { $0.volume = v } }
 
     func cutPauses(atLeast seconds: Double = 1) -> Int {
-        let found = Timeline.pauses(in: peaks, rate: EditMedia.peakRate, atLeast: seconds)
+        var n = 0
+        change("Cut Pauses") { n = cutPauses(&$0, seconds) }
+        return n
+    }
+
+    private func cutPauses(_ t: inout Timeline, _ seconds: Double) -> Int {
         // Only the parts that are still in.
-        let new = found.filter { r in timeline.kept(in: length).contains { $0.start <= r.start && $0.end >= r.end } }
-        change("Cut Pauses") { t in for r in new { _ = t.addCut(r.start, r.end, why: "Pause", in: length) } }
-        return new.count
+        let kept = t.kept(in: length)
+        let new = Timeline.pauses(in: peaks, rate: EditMedia.peakRate, atLeast: seconds).filter { r in kept.contains { $0.start <= r.start && $0.end >= r.end } }
+        return new.filter { t.addCut($0.start, $0.end, why: "Pause", in: length) != nil }.count
     }
 
     // MARK: Blur

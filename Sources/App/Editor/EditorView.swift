@@ -274,7 +274,7 @@ struct EditTimeline: View {
                         Button("Show Screen Over Me Here") { edit.showScreen(at: t, .overlay) }.disabled(!edit.canShowScreen(at: t))
                         Button("Show Me Over Screen Here") { edit.showScreen(at: t, .background) }.disabled(!edit.canShowScreen(at: t))
                     case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
-                    case let .edge(id, _)?: Button("Put Back") { edit.restore(id) }
+                    case let .edge(id, _)?: Button("Don't Cut") { edit.restore(id) }
                     default: Button(edit.hidesCuts ? "Show Cuts" : "Hide Cuts") { edit.toggleCuts() }
                     }
                 }
@@ -914,7 +914,7 @@ struct EditorBar: View {
                 ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                 ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
                 ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
-                ControlButton(isCut ? "Put back" : edit.selectedBlur != nil ? "Unblur" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : "trash", help: "Delete or Put back") { edit.deleteSelection() }
+                ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unblur" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : "trash", help: "Delete or Don't cut") { edit.deleteSelection() }
                     .disabled(edit.selection == nil && edit.picked.isEmpty)
                 ControlButton("Record over", "N", "record.circle", help: "Record over", tint: .red) { model.recordOver() }
                 ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
@@ -956,5 +956,5 @@ struct EditorBar: View {
     }
 
     /// A cut, and not a part that was recorded in.
-    private var isCut: Bool { if edit.picked.count > 1 { return ![.blurs, .stars, .parts].contains(edit.kind) }; if case let .cut(id)? = edit.selection { return edit.timeline.cuts.first { $0.id == id }?.fill == nil } else { return false } }
+    private var isCut: Bool { if edit.picked.count > 1 { return edit.kind.isCut }; if case let .cut(id)? = edit.selection { return edit.timeline.cuts.first { $0.id == id }?.fill == nil } else { return false } }
 }

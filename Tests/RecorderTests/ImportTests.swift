@@ -465,9 +465,11 @@ final class ImportTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
         let edit = EditorModel(await TakeLibrary.item(take))
         for _ in 0..<100 { if case .ready = edit.words { break }; try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertEqual(edit.findRepeats(.init()), 1)
+        XCTAssertEqual(edit.cutRepeats(.init()), 1)
+        XCTAssertEqual(edit.cutRepeats(.init()), 0, "it is cut already")
         XCTAssertEqual(edit.count(.repeats), 1)
-        let id = try XCTUnwrap(edit.suggestions(.repeats).first)
+        let cut = try XCTUnwrap(edit.items(.repeats).first?.cut), id = cut.id
+        XCTAssertTrue(cut.on)
         XCTAssertEqual(try Edit.load(for: take).timeline, edit.timeline)
         edit.show(.repeats)
         if let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
@@ -482,19 +484,20 @@ final class ImportTests: XCTestCase {
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("items-repeats.png"))
         }
         XCTAssertTrue(edit.player.isMuted)
-        edit.play(.init(start: 0.1, end: 1))
+        edit.play(try XCTUnwrap(cut.hint?.keep))
         XCTAssertTrue(edit.playing)
         for _ in 0..<60 where edit.playing { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertFalse(edit.playing)
-        XCTAssertLessThan(edit.head.time, 2)
-        edit.accept([id])
-        XCTAssertEqual(edit.suggestions(.repeats), [])
-        XCTAssertEqual(edit.timeline.cuts.filter(\.on).count, 1)
-        XCTAssertEqual(edit.undo(), "Cut")
-        edit.dismiss([id])
+        let kept = try XCTUnwrap(cut.hint?.keep)
+        edit.keepInstead(id)
+        XCTAssertEqual(edit.items(.repeats).first?.cut?.start, kept.start)
+        XCTAssertEqual(edit.undo(), "Keep This One")
+        edit.dontCut([id])
         XCTAssertEqual(edit.count(.repeats), 0)
-        XCTAssertEqual(edit.undo(), "Keep It")
+        XCTAssertEqual(edit.undo(), "Don't Cut")
         XCTAssertEqual(edit.count(.repeats), 1)
+        XCTAssertEqual(edit.undo(), "Cut Repeats")
+        XCTAssertEqual(edit.timeline.cuts, [])
         edit.close()
     }
 
@@ -513,11 +516,14 @@ final class ImportTests: XCTestCase {
             for _ in 0..<100 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
             XCTAssertNil(cleaner.done)
         }
+        let clean = edit.timeline
         try await run("")
-        XCTAssertEqual(edit.suggestions(.suggested).count, 2, "a repeat, and the filming")
-        XCTAssertTrue(edit.timeline.cuts.allSatisfy { !$0.on }, "nothing is cut yet")
+        XCTAssertEqual(edit.count(.repeats), 1)
+        XCTAssertEqual(edit.items(.slips).count, 1, "the filming")
+        XCTAssertTrue(edit.timeline.cuts.allSatisfy(\.on), "a clean up cuts")
+        XCTAssertTrue(cleaner.note.hasPrefix("Cut 1 repeat"), cleaner.note)
         XCTAssertEqual(try Edit.load(for: take).timeline, edit.timeline)
-        edit.show(.suggested)
+        edit.show(.slips)
         if let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
             let host = NSHostingView(rootView: ItemsPanel(model: .shared, edit: edit).preferredColorScheme(.dark).environment(\.colorScheme, .dark))
             host.frame = NSRect(x: 0, y: 0, width: 300, height: 640)
@@ -527,37 +533,35 @@ final class ImportTests: XCTestCase {
             try await Task.sleep(for: .seconds(1))
             let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: rep)
-            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("items-suggested.png"))
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("items-cuts.png"))
         }
-        // Asking for something else takes their place.
-        try await run("cut everything about my dog")
-        XCTAssertEqual(edit.suggestions(.suggested).count, 1)
-        edit.accept(edit.suggestions(.suggested))
-        XCTAssertEqual(edit.timeline.cuts.filter(\.on).count, 1)
-        XCTAssertEqual(edit.undo(), "Cut")
         XCTAssertEqual(edit.undo(), "Clean Up")
-        XCTAssertEqual(edit.suggestions(.suggested).count, 2)
+        XCTAssertEqual(edit.timeline, clean, "one undo takes back all of it")
+        // Only what was asked for.
+        try await run("cut everything about my dog")
+        XCTAssertEqual(edit.timeline.cuts.count, 1)
+        XCTAssertEqual(edit.undo(), "Clean Up")
         // Fillers, with another strength from what was read already.
         answers.run = { _, text, _ in text.contains("0:The") ? Data(#"{"fillers":[{"first":0,"last":0,"reason":"a","level":1},{"first":2,"last":2,"reason":"b","level":3}]}"#.utf8) : Data() }
         for (strength, count) in [(Fillers.Strength.light, 1), (.tight, 2)] {
             edit.fillerFinder.fillers(strength, breaths: true, with: .plan, for: edit, answers)
             for _ in 0..<200 where edit.fillerFinder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
-            XCTAssertEqual(edit.suggestions(.fillers).filter { id in ["a", "b"].contains(edit.timeline.cuts.first { $0.id == id }?.hint?.reason) }.count, count, edit.fillerFinder.note)
+            XCTAssertEqual(edit.timeline.cuts.filter { $0.on && ["a", "b"].contains($0.hint?.reason) }.count, count, edit.fillerFinder.note)
+            XCTAssertEqual(edit.undo(), "Cut Fillers")
         }
-        XCTAssertEqual(edit.undo(), "Find Fillers")
-        XCTAssertEqual(edit.undo(), "Find Fillers")
-        XCTAssertEqual(edit.suggestions(.suggested).count, 2)
+        while edit.undo() != nil {}
+        XCTAssertEqual(edit.timeline, clean)
         // Claude, without a key and without the internet: it says so, and what was there stays.
         try await run("", .claude)
         XCTAssertTrue(cleaner.note.contains("AI settings"), cleaner.note)
         answers.key = { "k" }
         try await run("", .claude)
         XCTAssertEqual(cleaner.note, "offline")
-        XCTAssertEqual(edit.suggestions(.suggested).count, 2)
+        XCTAssertEqual(edit.timeline, clean)
         // Without Apple's model, it still finds what it can.
         answers.problem = { "No AI here." }
         try await run("")
-        XCTAssertEqual(edit.suggestions(.suggested).count, 1)
+        XCTAssertEqual(edit.count(.repeats), 1)
         XCTAssertTrue(cleaner.note.contains("No AI here."))
         XCTAssertEqual(try Data(contentsOf: take), before)
         edit.close()

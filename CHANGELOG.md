@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.23 (2026-12-08)
+
+- Cutting is much simpler. The list has four kinds of cuts: Repeats, Pauses, Fillers and My cuts. A fifth, Slips, shows up only when Clean up or Claude cut something else. Click a cut to hear it. Each cut has one button, Don't cut. The on and off switches, select boxes, Turn on, Turn off, Put back and the Suggested list are gone.
+- Clean up cuts right away: repeats, long pauses, fillers and slips, in one click. One Cmd Z brings it all back. Cut repeats and Cut fillers also cut right away.
+
 ## 1.22 (2026-12-08)
 
 - When the script is over the picture, it's a box. Drag it anywhere, and drag its corners and edges to make it wider, taller or smaller. It sticks to the sides and the middle, stays where you put it, and is never in your video. Double-click its top bar to put it back.

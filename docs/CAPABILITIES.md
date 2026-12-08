@@ -110,13 +110,13 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Clean the voice | Clean, beside the timeline | Tested with generated sound, not a real voice |
 | List cuts, words, fillers, pauses, blurs, stars or added parts, and change several at once | Items panel | Selecting and changing tested, panel built |
-| Suggest cuts from the transcript, or what you ask for, with Apple's AI on this Mac | Items panel, under Suggested | Tested |
-| The same with Claude, with your own API key | Settings, then Items panel under Suggested | Tested without calling Claude |
-| The same with ChatGPT and your ChatGPT plan, or a model in Ollama | Settings, then Items panel under Suggested or Fillers | Tested with both, on a few made-up sentences |
+| Clean up in one click, or cut what you ask for, with Apple's AI on this Mac | Items panel | Tested |
+| The same with Claude, with your own API key | Settings, then Items panel | Tested without calling Claude |
+| The same with ChatGPT and your ChatGPT plan, or a model in Ollama | Settings, then Items panel | Tested with both, on a few made-up sentences |
 | Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in the AI settings | Tested without an AI program. Changing settings files tested, the buttons built |
 | Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
 | Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
-| Find sentences said more than once, and suggest which to cut | Items panel, under Repeats | Tested |
+| Cut sentences said more than once | Items panel, under Repeats | Tested |
 | Cut long pauses | Items panel, under Pauses | Finding pauses tested, button built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
@@ -184,7 +184,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **1. Record** (`R`): Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop.
 - **2. Messed up? Mark it** (`X`): Press X, then say it again. The sentence you just said is marked to cut. Or press E to go back and fix it right away, then E again to keep recording.
 - **3. Fix it**: Click a take to open it. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo.
-- **4. Get help with the cuts**: Click Transcript, then Make transcript. Then Clean up and Find fillers show you what to cut, and you say yes or no.
+- **4. Get help with the cuts**: Click Transcript, then Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back.
 - **5. Send it off**: Click Export. Final video is ready to post. Raw package is for an editor.
 - **Not sure what something does?** (`?`): Rest the mouse on it to find out. Then press ? to read more about it here.
 
@@ -260,9 +260,9 @@ Record your screen while you talk. There are two ways to show it, and you can sw
 
 Open a take to edit it. Edits save themselves, and your recording is never changed.
 
-- **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut, or turn it off in the Items panel.
+- **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut. To keep that part after all, click Don't cut in the Items panel.
 - **Split** (`S`): Splits the take where you are, so you can select one side.
-- **Delete or Put back** (`Delete`): Deletes the part you clicked. If you clicked a red cut, puts it back.
+- **Delete or Don't cut** (`Delete`): Deletes the part you clicked. If you clicked a red cut, that part stays in the video after all.
 - **Undo an edit** (`Cmd Z`): Takes back your last change, even one you recorded over, and even after you quit. Shift Cmd Z does it again. You get 10 steps, or more in Settings.
 - **Play, Pause** (`Space`): Plays the take with the cuts taken out.
 - **Show original** (`C`): Plays everything you recorded, cuts included.
@@ -303,11 +303,11 @@ Cut your video by deleting words. Open a take and click Transcript at the top ri
 
 Everything you did to a take is listed at the right: cuts, blurs, stars and more.
 
-- **Pick a type**: Click Cuts, Fillers, Blurs or another one at the top. You see one type at a time, with its own buttons and settings.
-- **Pick one or many** (`Cmd click`, `Shift click`): Click one to go there. Tick more boxes, or Select all, to change several at once. Then turn them off, put them back or delete them. Undo takes it back.
-- **Turn one off**: The switch beside a cut plays that part again without losing the cut. Turn it on to cut it again.
+- **Pick a type**: Repeats, Pauses and Fillers are what was cut for you. My cuts are the ones you made. Slips shows up when Clean up or Claude cut something else. Below them are blurs, stars and parts you added. Click one to see its list.
+- **Pick several** (`Cmd click`, `Shift click`): Click one to go there. Hold Cmd or Shift and click more, then press Delete.
+- **Cut it or not**: Everything crossed out is cut. Click one to hear it play from a second before. Click Don't cut to keep that part in the video. If one has a dashed edge, it isn't cut yet, and you click Cut it or Don't cut.
 - **Cut long pauses**: Under Pauses. Finds every silence as long as you pick, and cuts it.
-- **Find repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It suggests cutting the earlier tries and keeping the last whole one. The gear sets how close together and how alike they have to be.
+- **Cut repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over. It cuts the earlier tries and keeps the last whole one. The gear sets how close together and how alike they have to be.
 
 #### Blur
 
@@ -320,21 +320,20 @@ Hide a face, a name or anything else in the picture. It's hidden in the videos y
 - **How it looks**: Click the blur, or choose Blur Settings in the Blur menu. At the right you can set how strong it is, how soft its edge is, or squares instead.
 - **It moves**: Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two.
 - **Duplicate a blur**: Right-click the blur, on the picture or on its purple bar, and choose Duplicate.
-- **Change several blurs**: Under Blurs, select the ones you want. How strong they are, the soft edge and squares change for all of them.
+- **Change several blurs**: Under Blurs, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them.
 - **Unblur** (`Delete`): Removes the blur you clicked. Or right-click it and choose Delete.
 
 ### AI
 
 #### Cut with AI
 
-It reads your transcript and shows you what to cut. Nothing is cut until you say so. Make a transcript first.
+It reads your transcript and cuts what you don't need. Cmd Z brings it all back, and your recording is never changed. Make a transcript first.
 
-- **Clean up**: In Items, under Suggested. Reads your transcript and suggests what to cut, like things you said twice and slips. Each one says why.
-- **Tell it what to cut**: Under Suggested. Write it in your own words before you click Clean up, like “cut everything about my dog” or “keep only the part about sleep”. Leave it empty for a normal clean up.
-- **Find fillers**: Under Fillers. Finds ums, stammers, restarts and words like "you know", but only where they mean nothing. It also listens for ums the transcript left out. Play each one, then cut it or keep it.
-- **How tight**: Light finds only what anyone would cut. Normal adds filler words. Tight adds small ones, like a So that opens a sentence. Click Find fillers again after you change it.
+- **Clean up**: At the top of Items. One click cuts repeats, long pauses, fillers and slips. Then look through the lists and click Don't cut on anything you want to keep.
+- **Tell it what to cut**: Under the Clean up button. Write it in your own words before you click it, like “cut everything about my dog” or “keep only the part about sleep”. It cuts only that. Leave it empty for a normal clean up.
+- **Cut fillers**: Under Fillers. Cuts ums, stammers, restarts and words like "you know", but only where they mean nothing. It also listens for ums the transcript left out.
+- **How tight**: Light cuts only what anyone would. Normal adds filler words. Tight adds small ones, like a So that opens a sentence. Click Cut fillers again after you change it.
 - **Keep breaths**: On, the pause after a filler stays, which sounds natural. Off, it's cut too.
-- **Check a suggestion**: Suggestions are dashed here and on the timeline, and nothing is cut yet. Play it, then click Cut it or Keep it. Cut all suggested does the whole list at once, and one Undo takes it back.
 
 #### Set up AI
 
@@ -345,11 +344,11 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Pick who listens**: For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac.
 - **Connect Claude**: In the AI settings, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out.
 - **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in Free the Cam and cut the fillers”. The transcript goes to Claude. Your video and sound don't.
-- **Check what Claude suggests**: It shows up by itself in Items, under Suggested, with a reason. Nothing is cut until you click Cut it. If Free the Cam is closed, the suggestions wait until you open it.
-- **Let agents edit directly**: In the AI settings. On, Claude can cut by itself when you ask. Everything it cuts is in Items, under Edited by Claude, and Undo takes it back. Off, it can only suggest.
+- **Check what Claude suggests**: It shows up by itself in Items, with a dashed edge and a reason. Nothing is cut until you click Cut it. If Free the Cam is closed, the suggestions wait until you open it.
+- **Let agents edit directly**: In the AI settings. On, Claude can cut by itself when you ask. Everything it cuts is in Items, with its name, and Undo takes it back. Off, it can only suggest.
 - **Let agents start recordings**: In the AI settings. It's off until you turn it on. On, you can ask Claude to record while Free the Cam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
 - **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
-- **Edited by Claude**: What Claude cut by itself, with its reasons. It shows up once there is some. Turn one off to play it again, or click Undo all of these.
+- **Cuts by Claude**: What Claude cut by itself says Claude, and why. Click Don't cut to keep one, or Undo Claude's cuts to keep all of them.
 - **Copy handoff prompt**: Copies a message you can paste to an AI agent. It says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first.
 
 ### Saving
@@ -410,12 +409,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.23**: Cutting is simpler. Clean up cuts repeats, pauses and fillers in one click, and each cut has one button: Don't cut. No more switches, boxes or suggestions.
 - **Version 1.22**: When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges.
 - **Version 1.21**: When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button.
 - **Version 1.20**: Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings.
 - **Version 1.19**: Everything about AI is in one place: click the gear, then AI. This help is shorter and easier to find your way in.
 - **Version 1.18**: Transcripts are better. They keep your ums and repeats, so you can cut them, and a 17-minute take takes seconds. For an older take, click Make it again above its transcript.
-- **Version 1.17**: When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere.
 
 ## Where a take goes
 

@@ -61,16 +61,8 @@ struct TranscriptPanel: View {
         }
         if !search.isEmpty { hint(matches.isEmpty ? "Not found" : "\(match + 1) of \(matches.count). Return for the next one.") }
         Flow {
-            Button("Clean up...") {
-                edit.show(.suggested)
-                panel = "cuts"
-            }
+            Button("Clean up...") { panel = "cuts" }
             .howTo("Clean up")
-            Button("Find fillers...") {
-                edit.show(.fillers)
-                panel = "cuts"
-            }
-            .howTo("Find fillers")
             Button("Make it again") { edit.transcribe(again: true) }.howTo("Make it again")
             AISettingsButton.gear
         }

@@ -258,7 +258,7 @@ final class AgentTests: XCTestCase {
         try await go("apply_cuts", ["fillers": true, "cuts": [["first_word": 1, "last_word": 2, "reason": "Filler"]]])
         var edit = try Edit.load(for: movie)
         let cut = try XCTUnwrap(edit.timeline?.cuts.first)
-        XCTAssertTrue(cut.on && cut.why == "Filler" && ItemKind(cut) == .agents)
+        XCTAssertTrue(cut.on && cut.why == "Filler" && ItemKind(cut) == .fillers)
         XCTAssertGreaterThan(cut.start, 0.8)
         XCTAssertLessThan(cut.end, 3)
         try await go("restore", ["parts": [["first_word": 0, "last_word": 4]]])
@@ -289,7 +289,7 @@ final class AgentTests: XCTestCase {
         _ = try AgentNote(take: id, from: "Claude", cuts: [.init(start: 0.2, end: 1, reason: "Slow start")]).leave(in: notes)
         for _ in 0..<100 where !e.isSettled { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertEqual(AppModel.takeNotes(in: notes, for: [take], open: e, mayCut: false).count, 1)
-        XCTAssertEqual(e.suggestions(.suggested).count, 1)
+        XCTAssertEqual(e.items(.slips).filter { $0.cut?.isSuggestion == true }.count, 1)
         XCTAssertEqual(try Edit.load(for: movie).timeline?.cuts.count, 1)
         XCTAssertEqual(e.undo(), "Claude: Suggest 1 Cut")
         XCTAssertEqual(e.timeline.cuts.count, 0)

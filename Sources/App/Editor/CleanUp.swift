@@ -45,7 +45,7 @@ enum CleanUpWith: String, CaseIterable {
     }
 }
 
-/// Reads a take's transcript and suggests cuts. How far it is changes often, so it's apart from the editor.
+/// Reads a take's transcript and cuts what it finds. How far it is changes often, so it's apart from the editor.
 @MainActor
 final class Cleaner: ObservableObject {
     /// From 0 to 1. nil: it isn't running.
@@ -89,8 +89,11 @@ final class Cleaner: ObservableObject {
         done = 0
         let progress: @Sendable (Double) async -> Void = { [weak self] p in await self?.reached(p) }
         task = Task { [weak self, weak edit] in
-            var found: [Timeline.Suggestion] = [], aside = ""
             do {
+                guard let self, let edit else { return }
+                let whole = request.isEmpty
+                async let also = whole ? self.read(words, with: with, for: edit, source, progress: nil) : nil
+                var found: [Timeline.Suggestion] = [], aside = ""
                 switch with {
                 case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with), progress: progress), of: lines)
                 case .claude:
@@ -100,18 +103,31 @@ final class Cleaner: ObservableObject {
                     if let problem = source.problem() {
                         guard wish == .tidy else { throw Trouble(problem) }
                         found = Tidy.suggestions(Tidy.slips(lines), of: lines)
-                        aside = " Only repeats and slips were looked for. " + problem
+                        aside = " Only repeats, slips, pauses and sure fillers were looked for. " + problem
                     } else {
                         let all = try await OnThisMac.find(wish, in: lines, ask: source.ask, progress: progress)
                         found = Tidy.suggestions(all.picks, of: lines)
                         if all.missed > 0 { aside = " It couldn't read \(all.missed) of \(all.asked) lines." }
                     }
-                    if wish == .tidy, let edit { found = Tidy.join(edit.timeline.repeats(in: edit.said, .init()), found) }
+                }
+                let defaults = UserDefaults.standard
+                var out = EditorModel.Found(parts: found)
+                if whole {
+                    out.parts = Tidy.join(edit.timeline.repeats(in: edit.said, .init(within: defaults.object(forKey: "repeatWithin") as? Double ?? 60, alike: defaults.object(forKey: "repeatAlike") as? Double ?? 0.7)), found)
+                    out.pause = defaults.object(forKey: "pauseLength") as? Double ?? 1
+                    if let heard = try await also {
+                        self.last = heard
+                        let strength = Fillers.Strength(rawValue: defaults.object(forKey: "fillerStrength") as? Int ?? Fillers.Strength.normal.rawValue) ?? .normal
+                        out.fillers = Fillers.suggestions(heard.found, sounds: heard.sounds, in: words, strength, breaths: defaults.object(forKey: "keepBreaths") as? Bool ?? true, peaks: edit.peaks, rate: EditMedia.peakRate)
+                    }
                 }
                 try Task.checkCancellation()
-                guard let self, let edit else { return }
-                let n = edit.suggest(found, why: ItemKind.suggested.why)
-                self.finish((n == 0 ? "Nothing to cut was found." : "\(n) \(n == 1 ? "part" : "parts") to check. Nothing is cut yet.") + " Read by \(with.short)." + aside)
+                let n = edit.cut(out, "Clean Up")
+                let said = [(ItemKind.repeats, "repeat", "repeats"), (.pauses, "pause", "pauses"), (.fillers, "filler", "fillers"), (.slips, "slip", "slips")].compactMap { kind, one, many in
+                    (n[kind] ?? 0) == 0 ? nil : "\(n[kind] ?? 0) \(n[kind] == 1 ? one : many)"
+                }
+                if (n[edit.kind] ?? 0) == 0, let first = ItemKind.cutting.first(where: { (n[$0] ?? 0) > 0 }) { edit.show(first) }
+                self.finish((said.isEmpty ? "Nothing to cut was found." : "Cut \(said.formatted(.list(type: .and).locale(.init(identifier: "en_US")))). Cmd Z brings it all back.") + " Read by \(with.short)." + aside)
             } catch {
                 guard !Task.isCancelled else { return }
                 self?.finish((error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)")
@@ -119,43 +135,51 @@ final class Cleaner: ObservableObject {
         }
     }
 
+    private typealias Heard = (key: String, found: [Fillers.Found], sounds: [Timeline.Range], aside: String)
     /// What was found the last time, so another strength needs no reading.
-    private var last: (key: String, found: [Fillers.Found], sounds: [Timeline.Range], aside: String)?
+    private var last: Heard?
 
-    /// Suggests cutting fillers.
+    private func key(_ words: [Word], _ with: CleanUpWith) -> String {
+        with.rawValue + (UserDefaults.standard.string(forKey: "ollamaModel") ?? "") + words.map { "\($0.start)\($0.text)" }.joined()
+    }
+
+    private func read(_ words: [Word], with: CleanUpWith, for edit: EditorModel, _ source: Source, progress: (@Sendable (Double) async -> Void)?) async throws -> Heard? {
+        let progress = progress ?? { _ in }
+        let sounds = await edit.hums()
+        var found: [Fillers.Found], aside = " Read by \(with.short)."
+        if with == .mac {
+            if let problem = source.problem() {
+                found = Fillers.maybe(words).map { .init(first: $0.lowerBound, last: $0.upperBound - 1, reason: "May mean something, so listen first", level: 3) }
+                aside = " Only a list of words was used. " + problem
+            } else {
+                found = try await FillerReader.mac(words, ask: source.ask, progress: progress)
+            }
+        } else {
+            found = try await FillerReader.read(words, run: source.reader(with), size: with == .ollama ? Ollama.words : 1500, progress: progress)
+        }
+        return (key(words, with), Fillers.join(found, Fillers.sure(words), in: words.count), sounds, aside)
+    }
+
+    /// Cuts fillers.
     func fillers(_ strength: Fillers.Strength, breaths: Bool, with: CleanUpWith, for edit: EditorModel, _ source: Source = .init()) {
         guard done == nil else { return }
         let words = edit.said.filter { $0.cut == nil && !edit.timeline.isCut($0) }
         guard !words.isEmpty else { return note = "There are no words left to read." }
-        let key = with.rawValue + (UserDefaults.standard.string(forKey: "ollamaModel") ?? "") + words.map { "\($0.start)\($0.text)" }.joined()
-        func put(_ found: [Fillers.Found], _ sounds: [Timeline.Range], _ aside: String) {
-            let all = Fillers.suggestions(found, sounds: sounds, in: words, strength, breaths: breaths, peaks: edit.peaks, rate: EditMedia.peakRate)
-            let n = edit.suggest(all, why: ItemKind.fillers.why)
-            finish((n == 0 ? "No fillers were found." : "\(n) to check. Nothing is cut yet.") + aside)
+        func put(_ heard: Heard) {
+            last = heard
+            let all = Fillers.suggestions(heard.found, sounds: heard.sounds, in: words, strength, breaths: breaths, peaks: edit.peaks, rate: EditMedia.peakRate)
+            let n = edit.cut(.init(fillers: all), "Cut Fillers")[.fillers] ?? 0
+            finish((n == 0 ? "No fillers were found." : "Cut \(n) \(n == 1 ? "filler" : "fillers"). Cmd Z brings \(n == 1 ? "it" : "them") back.") + heard.aside)
         }
-        if let last, last.key == key { return put(last.found, last.sounds, last.aside) }
+        if let last, last.key == key(words, with) { return put(last) }
         note = ""
         done = 0
         let progress: @Sendable (Double) async -> Void = { [weak self] p in await self?.reached(p) }
-        task = Task { [weak self, weak edit] in
+        task = Task { [weak self] in
             do {
-                let sounds = await edit?.hums() ?? []
-                var found: [Fillers.Found], aside = " Read by \(with.short)."
-                if with == .mac {
-                    if let problem = source.problem() {
-                        found = Fillers.maybe(words).map { .init(first: $0.lowerBound, last: $0.upperBound - 1, reason: "May mean something, so listen first", level: 3) }
-                        aside = " Only a list of words was used. " + problem
-                    } else {
-                        found = try await FillerReader.mac(words, ask: source.ask, progress: progress)
-                    }
-                } else {
-                    found = try await FillerReader.read(words, run: source.reader(with), size: with == .ollama ? Ollama.words : 1500, progress: progress)
-                }
-                found = Fillers.join(found, Fillers.sure(words), in: words.count)
+                guard let self, let heard = try await self.read(words, with: with, for: edit, source, progress: progress) else { return }
                 try Task.checkCancellation()
-                guard let self, edit != nil else { return }
-                self.last = (key, found, sounds, aside)
-                put(found, sounds, aside)
+                put(heard)
             } catch {
                 guard !Task.isCancelled else { return }
                 self?.finish((error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)")
@@ -181,19 +205,19 @@ struct CleanUpTools: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Tell it what to cut (optional)", text: $request, axis: .vertical)
-                .textFieldStyle(.roundedBorder).lineLimit(1...4).font(.system(size: 13))
-                .howTo("Tell it what to cut")
-                .onSubmit(go)
             Flow {
                 if cleaner.done != nil {
-                    Button("Stop") { cleaner.stop() }.howTo("Clean up", "Stops reading. Nothing is suggested.")
+                    Button("Stop") { cleaner.stop() }.howTo("Clean up", "Stops reading. Nothing is cut.")
                 } else {
-                    Button("Clean up", action: go).howTo("Clean up")
+                    Button("Clean up", action: go).buttonStyle(.borderedProminent).howTo("Clean up")
                 }
                 AISettingsButton { Text("Uses \(with.short)") }
                     .howTo("Pick who cleans up", "Opens the AI settings, where you pick Claude, ChatGPT, Ollama or Apple's AI.")
             }
+            TextField("Or say what to cut", text: $request, axis: .vertical)
+                .textFieldStyle(.roundedBorder).lineLimit(1...4).font(.system(size: 13))
+                .howTo("Tell it what to cut")
+                .onSubmit(go)
             ReaderState(cleaner: cleaner, with: with)
         }
     }
@@ -236,13 +260,13 @@ struct FillerTools: View {
                 Text("Normal").tag(Fillers.Strength.normal.rawValue)
                 Text("Tight").tag(Fillers.Strength.tight.rawValue)
             }
-            .pickerStyle(.segmented).labelsHidden().accessibilityLabel("How many fillers to find").howTo("How tight")
+            .pickerStyle(.segmented).labelsHidden().accessibilityLabel("How many fillers to cut").howTo("How tight")
             Toggle("Keep breaths", isOn: $breaths).howTo("Keep breaths")
             Flow {
                 if cleaner.done != nil {
-                    Button("Stop") { cleaner.stop() }.howTo("Find fillers", "Stops reading. Nothing is suggested.")
+                    Button("Stop") { cleaner.stop() }.howTo("Cut fillers", "Stops reading. Nothing is cut.")
                 } else {
-                    Button("Find fillers") { cleaner.fillers(.init(rawValue: strength) ?? .normal, breaths: breaths, with: with, for: edit) }.howTo("Find fillers")
+                    Button("Cut fillers") { cleaner.fillers(.init(rawValue: strength) ?? .normal, breaths: breaths, with: with, for: edit) }.howTo("Cut fillers")
                 }
                 AISettingsButton { Text("Uses \(with.short)") }
                     .howTo("Pick who cleans up", "Opens the AI settings, where you pick Claude, ChatGPT, Ollama or Apple's AI.")
@@ -265,7 +289,7 @@ struct CleanUpSettings: View {
             Divider()
             Text(CleanUpWith.claude.label).tag(CleanUpWith.claude)
         }
-            .help("Who reads your transcript and suggests cuts.")
+            .help("Who reads your transcript and finds what to cut.")
         if with == .mac {
             Text(OnThisMac.problem ?? "Apple's AI. It finds repeats, slips and one subject you name. Nothing leaves this Mac.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if with == .chatgpt {
