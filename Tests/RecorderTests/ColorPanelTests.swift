@@ -33,7 +33,7 @@ final class ColorPanelTests: XCTestCase {
         return buffer
     }
 
-    private func open() async throws -> (EditorModel, URL) {
+    private func open(_ prepare: (URL) throws -> Void = { _ in }) async throws -> (EditorModel, URL) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let url = dir.appendingPathComponent("Test.ftc/media/REC_1.mov")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -45,6 +45,7 @@ final class ColorPanelTests: XCTestCase {
         let problem: String? = await withCheckedContinuation { c in w.finish(at: 6) { c.resume(returning: $0) } }
         XCTAssertNil(problem)
         try Package.create(dir.appendingPathComponent("Test.ftc"))
+        try prepare(url)
         let edit = EditorModel(await TakeLibrary.item(url))
         edit.color.source = Self.fake
         XCTAssertTrue(edit.player.isMuted, "tests make no sound")
@@ -99,10 +100,15 @@ final class ColorPanelTests: XCTestCase {
     }
 
     func testPerCamera() async throws {
-        let (edit, dir) = try await open()
+        let (edit, dir) = try await open { url in
+            try FileManager.default.copyItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent("second.mov"))
+            var saved = try Edit.load(for: url), t = Timeline()
+            t.angles = [url.lastPathComponent: [.init(file: "second.mov", offset: 0)]]
+            saved.timeline = t
+            try saved.save(for: url)
+        }
         defer { done(edit, dir) }
         let host = edit.take.movie.lastPathComponent
-        edit.change("Add Second Camera") { $0.angles = [host: [.init(file: "second.mov", offset: 0)]] }
         XCTAssertTrue(edit.hasSecondCamera)
         edit.color.camera = 2
         edit.choose(look: .tealOrange)

@@ -240,12 +240,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.29", text: "Color. Click Color at the bottom and pick a palette. You can also make one from a photo you like. The sliders are under Advanced."),
             .init(name: "Version 1.28", text: "Record two cameras at once. Click Picture above the preview and choose a Second camera. In the editor, press 1 or 2 to choose which one shows."),
             .init(name: "Version 1.27", text: "Two camera angles. Right-click a take, choose Add Second Camera and pick the other camera's video. In the editor, press 1 or 2 to choose which camera shows."),
             .init(name: "Version 1.26", text: "Write notes on the picture. Double-click it and type what should go there, and click the X when it should go away. Your export comes with a list of them, for whoever edits the video."),
             .init(name: "Version 1.25", text: "More pauses are found. A click or a lip smack in the middle of a silence no longer hides it."),
             .init(name: "Version 1.24", text: "Cut pauses as short as you like, also where two parts meet. A strip above the timeline shows the whole take, and Cmd and scroll zooms. The Blur menu is now Masking, at the bottom."),
-            .init(name: "Version 1.23", text: "Cutting is simpler. Clean up cuts repeats, pauses and fillers in one click, and each cut has one button: Don't cut. No more switches, boxes or suggestions."),
         ]),
     ]
 

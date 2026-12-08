@@ -30,6 +30,7 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 
 - Cut, move, silence and blur. Record over a part, or add one you forgot.
 - Your take becomes text: delete the words, and they're cut from the video.
+- Change the color with one click. Pick a palette, or make one from a photo.
 - Cut long pauses and things you said twice, and clean up your voice.
 - Record a second camera at the same time, or add its video later, lined up by sound. Switch between the two with `1` and `2`.
 - Write notes on the picture for whoever edits it. They come with the export, and never show in the video.

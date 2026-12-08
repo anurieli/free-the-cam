@@ -520,6 +520,16 @@ final class GradeTests: XCTestCase {
         XCTAssertEqual(c.z, 0.6, accuracy: 0.05)  // as filmed, with no grade
         let none = await media.cameraFrame(t, at: 1, camera: 2)
         XCTAssertNil(none)
+        // A recording that goes on in a second file: the take's time runs through both.
+        let next = dir.appendingPathComponent("REC_on.mov")
+        try await write(next, buffer(320, 180, 0.8, 0.2, 0.1), times: (0..<60).map { Double($0) / 30 }, end: 2)
+        let other = try await EditMedia.open(movie: next, wav: nil)
+        var both = media
+        both.more = [(other.ownLength, other)]
+        let later = await both.cameraFrame(Timeline(), at: media.ownLength + 1, camera: 1)
+        XCTAssertGreaterThan(pixel(try XCTUnwrap(later), 0.5, 0.5).x, 0.6)
+        let named = await both.cameraFrame(Timeline(), file: "REC_on.mov", at: 1, camera: 1)
+        XCTAssertGreaterThan(pixel(try XCTUnwrap(named), 0.5, 0.5).x, 0.6)
     }
 
     func testRawPackageKeepsOriginalsAndWritesColor() async throws {
@@ -589,9 +599,9 @@ final class GradeTests: XCTestCase {
     // MARK: The contact sheet
 
     func testContactSheet() throws {
-        guard ProcessInfo.processInfo.environment["RECORDER_SHOTS"] != nil else { return }
+        guard let shots = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { return }
         let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let source = try XCTUnwrap(CGImageSourceCreateWithURL(here.appendingPathComponent("docs/images/1.28/cam1.png") as CFURL, nil))
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL((ProcessInfo.processInfo.environment["RECORDER_FRAME"].map { URL(fileURLWithPath: $0) } ?? here.appendingPathComponent("docs/images/1.28/cam1.png")) as CFURL, nil))
         let photo = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
         let tile = CGSize(width: 320, height: 180), label: CGFloat = 22, gap: CGFloat = 6
         var cells: [(String, Grade)] = [("original", Grade())]
@@ -619,7 +629,7 @@ final class GradeTests: XCTestCase {
             sheet.textPosition = CGPoint(x: x + 2, y: y + tile.height + 5)
             CTLineDraw(CTLineCreateWithAttributedString(text), sheet)
         }
-        let out = URL(fileURLWithPath: "/private/tmp/claude-502/s/968243804084/scratchpad/looks.png")
+        let out = URL(fileURLWithPath: shots).appendingPathComponent("looks.png")
         let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(out as CFURL, "public.png" as CFString, 1, nil))
         CGImageDestinationAddImage(destination, try XCTUnwrap(sheet.makeImage()), nil)
         XCTAssertTrue(CGImageDestinationFinalize(destination))

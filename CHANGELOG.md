@@ -2,6 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.29 (2026-12-08)
+
+- Color. Click Color at the bottom and pick a palette: Natural, Golden hour, Teal and orange, Moody blue, Film, Pastel, Earth or Noir. Each one is shown on your own picture. Strength sets how much of it you want.
+- Make a palette from a photo. Drop any picture on From a photo, and its colors become a palette you keep. It all happens on your Mac.
+- Fix light and color does the basics in one click. With two cameras, camera 2 can be matched to camera 1.
+- Sliders, LUT files, your own palettes and color for only one part are under Advanced. Hold \ to see the picture without color.
+- Colors stay true in videos with a screen, a mask, a flip or a shape. Their middle tones came out a little too bright before.
+- The raw package says what color you chose, with LUT files for your editor. The raw recordings never change. Claude can read and set color over MCP, if agents may edit.
+
 ## 1.28 (2026-12-08)
 
 - Record two cameras at once. Click Picture and choose a Second camera. It films at its own full size, without sound, and is added to the take as camera 2. In the editor, press 1 or 2 to choose which one shows.

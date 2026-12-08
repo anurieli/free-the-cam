@@ -132,8 +132,8 @@ extension EditorModel {
 
     /// The camera that plays at the playhead.
     var cameraAtHead: Int {
-        guard hasSecondCamera, let media, let m = media.files(in: .init(start: head.recorded, end: head.recorded + 0.01)).first?.media else { return 1 }
-        return timeline.camera(m.movie.lastPathComponent, at: head.recorded)
+        guard hasSecondCamera, let media, let place = media.files(in: .init(start: head.recorded, end: head.recorded + 0.01)).first, let m = place.media else { return 1 }
+        return timeline.camera(m.movie.lastPathComponent, at: place.range.start)
     }
 
     func grade(_ target: ColorTarget) -> Grade {
@@ -258,15 +258,17 @@ extension EditorModel {
     /// A frame of the camera as recorded, for what is shown now.
     func colorFrame(_ target: ColorTarget) async -> CGImage? {
         guard let media, canColor else { return nil }
-        var t = head.recorded, camera = 1
         switch target {
-        case let .take(c): camera = c
+        case let .take(c): return await media.cameraFrame(timeline, at: head.recorded, camera: c)
         case let .part(runs):
-            guard let r = runs.first(where: { $0.range.contains(t) }) ?? runs.first else { return nil }
-            if !r.range.contains(t) { t = r.range.start }
-            camera = timeline.camera(r.file, at: t)
+            // A part's stretches are in their own recordings' time.
+            let place = media.files(in: .init(start: head.recorded, end: head.recorded + 0.01)).first
+            let file = place?.media?.movie.lastPathComponent, at = place?.range.start ?? 0
+            let here = runs.first { $0.file == file && $0.range.contains(at) }
+            guard let r = here ?? runs.first else { return nil }
+            let t = here == nil ? r.range.start : at
+            return await media.cameraFrame(timeline, file: r.file, at: t, camera: timeline.camera(r.file, at: t))
         }
-        return await media.cameraFrame(timeline, at: t, camera: camera)
     }
 
     /// A frame with what the grade does to it.
@@ -280,7 +282,7 @@ extension EditorModel {
         let thumbs = color.thumbs
         thumbs.task?.cancel()
         guard canColor else { return thumbs.images = [:] }
-        let target = colorTarget, luts = color.luts, source = color.source
+        let target = colorTarget, luts = color.luts
         thumbs.task = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(Int(wait * 1000)))
             guard let self, !Task.isCancelled, !self.playing else { return }
@@ -290,7 +292,6 @@ extension EditorModel {
             var grades: [(String, Grade?)] = [("none", nil)]
             for look in Grade.Look.allCases { var g = Grade(); g.look = look; grades.append((look.rawValue, g)) }
             for name in luts { var g = Grade(); g.lut = name; grades.append(("lut:\(name)", g)) }
-            _ = source
             let made = await Task.detached(priority: .utility) { ColorThumbs.render(frame, grades) }.value
             guard !Task.isCancelled else { return }
             thumbs.renders += 1

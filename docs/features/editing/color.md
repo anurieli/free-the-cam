@@ -20,6 +20,12 @@ Change how the picture looks. Only the picture changes: while it plays and in ev
 - Everything is saved with the edit and can be undone. Nothing is done when there is no picture.
 - Nothing is sent anywhere. Palettes, photos and frames stay on this Mac.
 
+- The order is LUT, then palette, then sliders. Strength is for the LUT and the palette. A LUT that is missing or broken is not used.
+- Only the camera is colored, before the layout and the masks. The screen is never colored.
+- Imported and saved palettes are copied in and never written over. Faces are changed less than the rest.
+- The raw package has ungraded recordings, with `color.json` and a `.cube` for each camera that has color.
+- Agents read color with `get_color`. `set_color` needs Let agents edit directly.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
@@ -28,6 +34,7 @@ Change how the picture looks. Only the picture changes: while it plays and in ev
 | 2026-12-08 | A panel of sliders asks people to know what they want. | Pick by palette, one click. Sliders and files are under Advanced. |
 | 2026-12-08 | A dragged slider rebuilding the player would stall or jump. | Only the video composition is replaced, at most 20 times a second, and the drag is kept apart from the edit until it ends. |
 | 2026-12-08 | A part's own color must survive moves and copies. | Kept per recording, in that recording's time. |
+| 2026-12-08 | Videos that went through the compositor came out a little bright in the middle tones. | It writes frames back in the color space they came in. |
 
 ## Code
 

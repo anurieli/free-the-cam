@@ -2,9 +2,22 @@ import AVFoundation
 import Document
 
 extension EditMedia {
-    /// An upright frame of one camera at a time of the recording, as it was filmed: no color, no blur, no layout. At most 640 pixels wide.
+    /// An upright frame of one camera at a time of the whole take, with what was recorded on after it.
     package func cameraFrame(_ t: Timeline, at time: Double, camera: Int) async -> CGImage? {
-        let file = movie.lastPathComponent
+        guard let place = files(in: .init(start: time, end: time + 0.01)).first ?? files(in: .init(start: max(0, length - 0.05), end: length)).first else { return nil }
+        guard let host = place.media else { return nil }
+        return await cameraFrame(t, of: host, at: place.range.start, camera: camera)
+    }
+
+    /// The same, in the time of one of the take's recordings.
+    package func cameraFrame(_ t: Timeline, file: String, at time: Double, camera: Int) async -> CGImage? {
+        guard let host = ([self] + more.compactMap(\.media) + fills.values).first(where: { $0.movie.lastPathComponent == file }) else { return nil }
+        return await cameraFrame(t, of: host, at: time, camera: camera)
+    }
+
+    /// An upright frame of one camera at a time of the recording `host`, as it was filmed: no color, no blur, no layout. At most 640 pixels wide.
+    private func cameraFrame(_ t: Timeline, of host: EditMedia, at time: Double, camera: Int) async -> CGImage? {
+        let file = host.movie.lastPathComponent
         func covers(_ p: Timeline.Picture) -> Bool { time >= (p.start ?? 0) && time < (p.end ?? .infinity) }
         var found: (media: EditMedia, shift: Double)?
         if camera == 2 {
@@ -12,8 +25,8 @@ extension EditMedia {
             found = (m, p.offset)
         } else if let p = (t.pictures?[file] ?? []).last(where: covers), let m = fills[p.file], m.hasPicture {
             found = (m, p.offset)
-        } else if hasPicture {
-            found = (self, 0)
+        } else if host.hasPicture {
+            found = (host, 0)
         }
         guard let (media, shift) = found else { return nil }
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: media.movie))

@@ -489,7 +489,7 @@ struct ControlFace: View {
                 }
                 VStack(spacing: 2) {
                     Image(systemName: icon).font(.system(size: 13)).frame(height: 14).foregroundStyle(filled ? textColor : tint)
-                    Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
             if key.isEmpty { KeyCap("M").hidden() } else { KeyCap(key) }
