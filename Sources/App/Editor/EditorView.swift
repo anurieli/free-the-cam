@@ -27,6 +27,7 @@ struct EditorView: View {
                 .overlay { NoteClicks(edit: edit) }
                 .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
                 .overlay { NoteLayer(edit: edit) }
+                .contextMenu { PictureMenu(model: model, edit: edit) }
                 EditTimeline(edit: edit) { model.recordMore() }
             }
             ItemsPanel(model: model, edit: edit).frame(width: Self.side(fit))
@@ -367,6 +368,7 @@ struct EditTimeline: View {
             edit.scrub(to: edit.left + mouse.x * perPoint(width))
             edit.split()
         }
+        ShapeMenu(edit: edit) { edit.recorded(at: edit.left + mouse.x * perPoint(width)) }
         let all = edit.sections
         Button("Move to Start") { edit.move(s, before: all.first?.section) }.disabled(all.first?.section == s)
         Button("Move to End") { edit.move(s, before: nil) }.disabled(all.last?.section == s)

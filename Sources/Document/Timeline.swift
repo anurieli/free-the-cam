@@ -169,6 +169,8 @@ package struct Timeline: Codable, Equatable {
     package var grade2: Grade?
     /// Parts with a color of their own, for each recording's file, in its time. New in 1.29.
     package var gradeParts: [String: [Grade.Part]]?
+    /// Stretches of a recording's file whose frames were stretched to its size, for each recording, in the file's own time. New in 1.30.
+    package var shapes: [String: [ShapeFix]]?
 
     package init() {}
 

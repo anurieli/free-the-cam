@@ -32,6 +32,7 @@ struct PictureMenu: View {
         Button("Replace Picture with Camera File...") { model.startLineUp(edit.take) }.help(HelpCatalog.tip("Replace the picture"))
         Button("Add Second Camera...") { model.startLineUp(edit.take, second: true) }.help(HelpCatalog.tip("Second camera"))
         if edit.hasSecondCamera { Button("Remove Second Camera") { edit.removeSecondCamera() }.help(HelpCatalog.tip("Second camera")) }
+        ShapeMenu(edit: edit)
         if edit.timeline.pictures != nil {
             Button(edit.cameraSound ? "Use Free the Cam's Sound" : "Use the Camera's Sound") { edit.toggleCameraSound() }
             Button("Use Original Picture") { model.useOriginalPicture() }

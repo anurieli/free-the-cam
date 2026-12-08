@@ -106,7 +106,9 @@ final class EditorModel: ObservableObject {
     private var nextSeek: Double?
     private var observer: Any?
     private var ended: NSObjectProtocol?
-    private var closed = false
+    private(set) var closed = false
+    /// Where each recording's file has a jump in its frames, from reading it once.
+    var frameGaps: [String: [(before: Double, after: Double)]] = [:]
     let cleaner = Cleaner(), fillerFinder = Cleaner()
 
     init(_ take: TakeItem) {

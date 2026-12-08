@@ -50,6 +50,17 @@ package struct EditMedia {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    /// When each frame of the camera file shows, in its own time, in order. Reads no pictures, and takes as long as the file has frames.
+    package func frameTimes() async -> [Double] {
+        guard let video else { return [] }
+        return await Task.detached(priority: .utility) {
+            guard let cursor = video.makeSampleCursor(presentationTimeStamp: .zero) ?? video.makeSampleCursor(presentationTimeStamp: video.timeRange.start) else { return [] }
+            var out: [Double] = [cursor.presentationTimeStamp.seconds]
+            while !Task.isCancelled, cursor.stepInPresentationOrder(byCount: 1) == 1 { out.append(cursor.presentationTimeStamp.seconds) }
+            return out
+        }.value
+    }
+
     package var hasPicture: Bool { video != nil }
     package var hasVoice: Bool { voice != nil }
 
@@ -180,6 +191,7 @@ package struct EditMedia {
         let screenOut = videoOut != nil && hasScreen ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         var scenes: [SceneFile.Change] = []
         var colors: [(at: Double, grade: Grade?)] = []
+        var stretched: [ShapeRun] = []
         // Placed by running total, so picture and voice cannot drift apart.
         var total = 0.0
         for piece in pieces {
@@ -199,6 +211,11 @@ package struct EditMedia {
                     if m.hasPicture {
                         turns.append((total + shot.range.start - r.start, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
                         if t.flipped == true || m.size != base.size || m.transform != base.transform { mixed = true }
+                        // Only the recording's own frames: they are in its file's time. Another camera's file is not stretched.
+                        if let from, m.movie == from.movie, let fixes = t.shapes?[from.movie.lastPathComponent], !fixes.isEmpty {
+                            let begin = total + shot.range.start - r.start
+                            stretched.append(ShapeRun(at: begin, end: begin + shot.range.length, fileStart: shot.range.start, fixes: fixes))
+                        }
                         if t.hasColor, let from { colors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: t.angles?[from.movie.lastPathComponent]?.contains { $0.file == m.movie.lastPathComponent } == true, in: shot.range, at: total + shot.range.start - r.start) }
                     }
                 }
@@ -218,14 +235,43 @@ package struct EditMedia {
         }
         var video: AVMutableVideoComposition?
         let colored = colors.contains { $0.grade != nil }
-        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty || mixed || colored {
+        stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
+        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = frameSize(t)
             v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(min(max(base.fps.rounded(), 24), 60)))
-            v.instructions = [SceneInstruction(
-                CMTimeRange(start: .zero, end: max(out.duration, Self.time(total))), camera: videoOut.trackID, screen: screenOut?.trackID,
-                turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces, colors: colored ? colors : [])]
+            let end = max(out.duration, Self.time(total))
+            func instruction(_ range: CMTimeRange, passthrough: Bool = false) -> SceneInstruction {
+                SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces,
+                                 colors: colored ? colors : [], shapes: stretched, passthrough: passthrough ? videoOut.trackID : nil)
+            }
+            // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
+            let plain = !hasScreen && shape == .native && t.hidden.isEmpty && !mixed && !colored && base.transform == .identity
+            if plain, !stretched.isEmpty {
+                var parts: [CMTimeRange] = []
+                for run in stretched {
+                    for fix in run.fixes where fix.ratio != nil {
+                        let a = max(run.at, run.at + fix.from - Timeline.ShapeFix.slack - run.fileStart), b = min(run.end, fix.to.map { run.at + $0 - Timeline.ShapeFix.slack - run.fileStart } ?? run.end)
+                        if b > a { parts.append(CMTimeRange(start: Self.time(a), end: Self.time(b))) }
+                    }
+                }
+                parts.sort { $0.start < $1.start }
+                var merged: [CMTimeRange] = []
+                for p in parts { if let last = merged.last, p.start <= last.end { merged[merged.count - 1] = last.union(p) } else { merged.append(p) } }
+                var at = CMTime.zero, list: [SceneInstruction] = []
+                for p in merged {
+                    let start = max(p.start, at), stop = min(p.end, end)
+                    guard stop > start else { continue }
+                    if start > at { list.append(instruction(CMTimeRange(start: at, end: start), passthrough: true)) }
+                    list.append(instruction(CMTimeRange(start: start, end: stop)))
+                    at = stop
+                }
+                if at < end { list.append(instruction(CMTimeRange(start: at, end: end), passthrough: true)) }
+                v.instructions = list
+            } else {
+                v.instructions = [instruction(CMTimeRange(start: .zero, end: end))]
+            }
             v.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
             v.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
             v.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2

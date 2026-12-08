@@ -2,13 +2,31 @@ import AVFoundation
 import CoreImage
 import Document
 
+/// One stretch of the edited video that plays one recording's file, whose frames were stretched to the file's size from some moment on.
+struct ShapeRun {
+    /// In the edited video's time.
+    var at: Double, end: Double
+    /// Where `at` is in the file.
+    var fileStart: Double
+    var fixes: [Timeline.ShapeFix]
+
+    /// The true shape of the frame shown at `t`, if it was stretched.
+    func ratio(at t: Double) -> Double? {
+        guard t >= at - ShapeRun.slack, t < end - ShapeRun.slack else { return nil }
+        let fileTime = fileStart + t - at
+        return fixes.last { $0.ratio != nil && $0.covers(fileTime) }?.ratio
+    }
+
+    static let slack = 0.0005
+}
+
 /// What to draw when, for one edited video.
 package final class SceneInstruction: NSObject, AVVideoCompositionInstructionProtocol {
     package let timeRange: CMTimeRange
     package let enablePostProcessing = false
     package let containsTweening = true
     package let requiredSourceTrackIDs: [NSValue]?
-    package let passthroughTrackID = kCMPersistentTrackID_Invalid
+    package let passthroughTrackID: CMPersistentTrackID
     let camera: CMPersistentTrackID, screen: CMPersistentTrackID?
     /// How the camera is turned, from when. In time order.
     let turns: [(at: Double, transform: CGAffineTransform)]
@@ -17,10 +35,14 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let pieces: [Timeline.Piece]
     /// The camera's color cube from when, in the edited video's time. nil: as it is. Made once, here.
     let cubes: [(at: Double, cube: Data?)]
+    /// Where the camera's frames were stretched. Empty: nowhere.
+    let shapes: [ShapeRun]
 
     /// `scenes` in time order, in the edited video's time.
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
-         blurs: [Blur] = [], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = []) {
+         blurs: [Blur] = [], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], passthrough: CMPersistentTrackID? = nil) {
+        self.shapes = shapes
+        passthroughTrackID = passthrough ?? kCMPersistentTrackID_Invalid
         cubes = colors.map { ($0.at, $0.grade.flatMap { GradeTools.cube($0) }) }
         self.blurs = blurs
         self.pieces = pieces
@@ -29,8 +51,11 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
         self.screen = screen
         self.turns = turns
         self.scenes = scenes
-        requiredSourceTrackIDs = [camera, screen].compactMap { $0 }.map { NSNumber(value: $0) }
+        requiredSourceTrackIDs = passthrough == nil ? [camera, screen].compactMap { $0 }.map { NSNumber(value: $0) } : nil
     }
+
+    /// The true shape of the camera's frame at `t` of the edited video, if the file stretched it.
+    func shapeRatio(at t: Double) -> Double? { shapes.lazy.compactMap { $0.ratio(at: t) }.first }
 
     func turn(at t: Double) -> CGAffineTransform { turns.last { $0.at <= t + 0.0005 }?.transform ?? turns.first?.transform ?? .identity }
 
@@ -65,6 +90,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             let image = { (id: CMPersistentTrackID?) in id.flatMap { request.sourceFrame(byTrackID: $0) }.map { CIImage(cvPixelBuffer: $0) } }
             let now = request.compositionTime.seconds, scene = plan.scene(at: now)
             var camera = image(plan.camera).map { Self.upright($0, plan.turn(at: now)) }
+            if let ratio = plan.shapeRatio(at: now), let c = camera { camera = Self.unstretched(c, to: ratio) }
             if let cube = plan.cube(at: now), let c = camera { camera = GradeTools.apply(cube: cube, to: c) }
             var picture = Self.draw(scene, size: size, camera: camera, screen: image(plan.screen))
             if !plan.blurs.isEmpty {
@@ -87,6 +113,15 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         let flip = CGAffineTransform(scaleX: 1, y: -1)
         let turned = image.transformed(by: flip.concatenating(t).concatenating(flip))
         return turned.transformed(by: CGAffineTransform(translationX: -turned.extent.minX, y: -turned.extent.minY))
+    }
+
+    /// A frame that was stretched to the file's size, back to the shape it had. Whatever frames it next fills the frame with it, as with any camera of that shape.
+    static func unstretched(_ image: CIImage, to ratio: Double) -> CIImage {
+        let w = image.extent.width, h = image.extent.height
+        guard w > 0, h > 0, ratio > 0, abs(w / h - ratio) > 0.001 else { return image }
+        let size = ratio > w / h ? CGSize(width: w, height: max(1, (w / ratio).rounded())) : CGSize(width: max(1, (h * ratio).rounded()), height: h)
+        let scaled = image.transformed(by: CGAffineTransform(scaleX: size.width / w, y: size.height / h))
+        return scaled.transformed(by: CGAffineTransform(translationX: -scaled.extent.minX, y: -scaled.extent.minY))
     }
 
     static func draw(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?) -> CIImage {

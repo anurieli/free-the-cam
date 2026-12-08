@@ -180,6 +180,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Send every take to Footage by itself | Settings. Off by default | Built |
 | Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built |
 | Flip the picture left to right | Right-click a take, Flip Picture | Tested with generated video |
+| Fix a picture a camera stretched when it switched shape in the middle of a recording, from one moment on, snapped to the switch | Right-click the picture, the Picture row or a part, Fix Stretched Picture | Drawing, times with cuts and several recordings, snapping and undo tested with generated video. Real camera files not tried |
 | Save a small reference picture when the camera films on its own card | Automatic | Tested with generated video |
 | Record a second camera at the same time, no sound, added as camera 2 | Picture, Second camera | Writing both files on one clock, through pauses and failures, tested with generated video. Real cameras built, not tried |
 | Add a second camera's file, lined up by sound, and switch between the two cameras for a part or from the playhead | Right-click a take or Picture, Add Second Camera. `1` and `2` in the editor | Tested with generated video |
@@ -441,6 +442,7 @@ Filmed something with another camera? Bring it in. It's copied, and the original
 - **Second camera while recording**: Click Picture and choose a Second camera, a different camera from the first. It films at the same time with no sound, and is added to the take as camera 2. A small live picture of it shows in the corner while you record, and is not recorded. If it fails, your take goes on and what it filmed is kept. It isn't used when your camera records to its own card. Press 1 or 2 in the editor to switch.
 - **Second camera**: Filmed with two cameras? Right-click the take or the Picture row and choose Add Second Camera, then pick the other camera's video. It's lined up by sound and nothing changes yet. Remove Second Camera in the same menu takes it away, and Undo brings it back.
 - **Flip the picture**: Is your picture the wrong way around? Right-click the take and choose Flip Picture. In the editor, it's in the Picture menu. Screen shares aren't flipped, and Undo takes it back. A raw package keeps the picture as it was recorded.
+- **Fix a stretched picture**: Did another app switch your camera to a different shape in the middle of a take, so faces look too tall from one moment on? Move the playhead there, right-click the picture and choose Fix Stretched Picture. Pick the shape the camera had, Wide (16:9) or 4:3. It sticks to the moment the camera switched if that was close. It fixes that recording from there to its end, and the picture fills the frame. Remove the Fix and Undo take it back. The recording isn't changed.
 
 #### Export
 
