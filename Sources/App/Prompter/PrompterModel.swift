@@ -45,10 +45,13 @@ final class PrompterModel: ObservableObject {
     /// For the voice follower, sent after the change. nil means the script was replaced, or starts over.
     let changes = PassthroughSubject<PrompterMove?, Never>()
 
+    /// Where it is over the picture.
+    let place: PrompterPlace
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        place = PrompterPlace(defaults: defaults)
         layout = defaults.string(forKey: Self.layoutKey).flatMap(PrompterLayout.init) ?? .side
         let saved = defaults.double(forKey: Self.fontKey)
         fontSize = saved > 0 ? Self.clamp(saved) : Self.defaultFontSize

@@ -46,7 +46,7 @@ struct PrompterView: View {
                         row(lines[i], index: i)
                     }
                 }
-                .padding(.horizontal, overlay ? 40 : 24)
+                .padding(.horizontal, overlay ? 20 : 24)
                 // Lets the last line scroll all the way up to the anchor.
                 .padding(.bottom, size.height)
                 .frame(maxWidth: .infinity, alignment: .leading)

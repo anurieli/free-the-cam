@@ -427,13 +427,13 @@ struct ControlBar: View {
         ControlButton("Back line", "B", "backward.end.fill", help: "Back line") { model.back() }
             .disabled(prompter.script == nil)
             .settings(.back, model.markSettings)
-        ControlButton(layoutName, "T", "text.alignleft", help: "Script: side, top, off") { model.nextLayout() }
+        ControlButton(layoutName, "T", "text.alignleft", help: "Script: side, box, off") { model.nextLayout() }
     }
 
     private var layoutName: String {
         switch prompter.layout {
         case .side: return "Script: side"
-        case .overlay: return "Script: top"
+        case .overlay: return "Script: box"
         case .hidden: return "Script: off"
         }
     }

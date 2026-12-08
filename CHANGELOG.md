@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.22 (2026-12-08)
+
+- When the script is over the picture, it's a box. Drag it anywhere, and drag its corners and edges to make it wider, taller or smaller. It sticks to the sides and the middle, stays where you put it, and is never in your video. Double-click its top bar to put it back.
+
 ## 1.21 (2026-12-08)
 
 - When your camera records to its own card, you can always record. If the reference picture doesn't come, for example because the Mac's lid is closed, the take has a black one. No more red warning about a missing picture.

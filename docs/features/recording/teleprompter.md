@@ -4,7 +4,10 @@ Read while you record. To write or change the words, see [Script](../editing/scr
 
 ## Rules
 
-- The script is beside the picture, over it, or off: `T` goes through them.
+- The script is beside the picture, in a box over it, or off: `T` goes through them.
+- The box can be dragged anywhere on the picture, and resized both ways by its corners and edges. The text wraps to the box and keeps its size.
+- The box is always all inside the picture and big enough to grab, at any window size. It stays where it was put, also after a restart. Double-clicking its top bar puts it back.
+- The box is never in the recording.
 - Its text can be 12 to 96 points, with the buttons above it or `+` and `-`.
 - Moving through the script never marks a cut. Only Back line does.
 - Follow Voice never starts, stops or changes a recording. It listens on the Mac only.
@@ -18,7 +21,8 @@ Read while you record. To write or change the words, see [Script](../editing/scr
 | 2026-12-06 | A switch called Voice did not say what it did. | It is called Follow Voice, and sits above the script. |
 | 2026-12-07 | The text was very big. Only keys changed its size, and not below 20 points. | Buttons above the script, down to 12 points. |
 | 2026-12-07 | After Restart or Cancel, the script was not at the top: it stayed, or went back to where the take began. | It always goes to the top. |
+| 2026-12-08 | Over the picture, the script was stuck across the top third. | It's a box to drag and resize, kept as parts of the picture so that it fits any window. |
 
 ## Code
 
-`PrompterModel`, `PrompterView`, `VoiceFollower` and `LineMatcher` in `Sources/App/Prompter`.
+`PrompterModel`, `PrompterView`, `ScriptBox`, `VoiceFollower` and `LineMatcher` in `Sources/App/Prompter`.

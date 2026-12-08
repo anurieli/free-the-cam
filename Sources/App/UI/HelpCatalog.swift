@@ -71,8 +71,9 @@ enum HelpCatalog {
             .init(name: "Open Script", keys: ["Cmd O"],
                   text: "Opens a text or Markdown file. Recent ones are in the Script menu."),
             .init(name: "Name a script", text: "Click its name, above the script. Files you keep in other folders can't be renamed here."),
-            .init(name: "Script: side, top, off", keys: ["T"],
-                  text: "Shows the script beside the picture, over the top of it, or not at all."),
+            .init(name: "Script: side, box, off", keys: ["T"],
+                  text: "Shows the script beside the picture, in a box over it, or not at all."),
+            .init(name: "Move the script box", text: "Drag the box anywhere on the picture. Drag a corner or an edge to make it wider, taller or smaller. Double-click its top bar to put it back. The box is never in your video."),
             .init(name: "Move a line", keys: ["Up", "Down"], text: "Moves without marking a cut. You can also click a line."),
             .init(name: "Text size", keys: ["+", "-"], text: "Makes the script larger or smaller. The two letter buttons above the script do the same."),
             .init(name: "Follow Voice", keys: ["V"], text: "Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are paused or muted. It only moves forward, and it never changes the recording."),
@@ -209,12 +210,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.22", text: "When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges."),
             .init(name: "Version 1.21", text: "When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button."),
             .init(name: "Version 1.20", text: "Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings."),
             .init(name: "Version 1.19", text: "Everything about AI is in one place: click the gear, then AI. This help is shorter and easier to find your way in."),
             .init(name: "Version 1.18", text: "Transcripts are better. They keep your ums and repeats, so you can cut them, and a 17-minute take takes seconds. For an older take, click Make it again above its transcript."),
             .init(name: "Version 1.17", text: "When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere."),
-            .init(name: "Version 1.16", text: "Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in the AI settings."),
         ]),
     ]
 

@@ -72,7 +72,7 @@ Here's how I use it. I record in here and get it to the most ideal raw footage f
 | `Cmd+Z` | Undo the last mark |
 | `Option+Left`, `Option+Right` | Move the mark you just made (add `Shift` for its end) |
 | `Cmd+N`, `Cmd+E`, `Cmd+O` | Write, edit or open a script. Double-click a line to edit it, even while recording |
-| `T` | Teleprompter at the side, on top, or off |
+| `T` | Teleprompter at the side, in a box over the picture that you can move and resize, or off |
 | `Up`, `Down` | Move the script a line |
 | `+`, `-` | Teleprompter text size |
 | `V` | Follow Voice: the script scrolls as you read, on your Mac only |

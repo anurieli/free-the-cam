@@ -41,7 +41,8 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Reopen a recent script | Script menu | Built |
 | Choose where new scripts are saved | Settings | Built |
 | Open a `.md` or `.txt` script, with formatting removed | `Cmd+O` | Tested |
-| Show it at the side, over the top of the picture, or not at all | `T` | Built |
+| Show it at the side, in a box over the picture, or not at all | `T` | Built |
+| Move the box and resize it, both ways | Drag it, its corners or its edges | Tested without a camera |
 | Move one line | `Up`, `Down` | Built |
 | Jump to a line | Click it | Built |
 | Change the script's text size | Buttons above the script, or `+`, `-` | Sizes tested, buttons built |
@@ -232,7 +233,8 @@ Read from a script while you record. You can fix the words as you go.
 - **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
 - **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
 - **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.
-- **Script: side, top, off** (`T`): Shows the script beside the picture, over the top of it, or not at all.
+- **Script: side, box, off** (`T`): Shows the script beside the picture, in a box over it, or not at all.
+- **Move the script box**: Drag the box anywhere on the picture. Drag a corner or an edge to make it wider, taller or smaller. Double-click its top bar to put it back. The box is never in your video.
 - **Move a line** (`Up`, `Down`): Moves without marking a cut. You can also click a line.
 - **Text size** (`+`, `-`): Makes the script larger or smaller. The two letter buttons above the script do the same.
 - **Follow Voice** (`V`): Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are paused or muted. It only moves forward, and it never changes the recording.
@@ -408,12 +410,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.22**: When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges.
 - **Version 1.21**: When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button.
 - **Version 1.20**: Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings.
 - **Version 1.19**: Everything about AI is in one place: click the gear, then AI. This help is shorter and easier to find your way in.
 - **Version 1.18**: Transcripts are better. They keep your ums and repeats, so you can cut them, and a 17-minute take takes seconds. For an older take, click Make it again above its transcript.
 - **Version 1.17**: When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere.
-- **Version 1.16**: Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in the AI settings.
 
 ## Where a take goes
 

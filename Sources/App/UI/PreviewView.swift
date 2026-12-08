@@ -188,12 +188,7 @@ struct PreviewArea: View {
             emptyMessage
             GeometryReader { geo in
                 if prompter.layout == .overlay, prompter.script != nil {
-                    VStack(spacing: 0) {
-                        PrompterHeader(model: model)
-                        PrompterView(model: prompter, overlay: true)
-                    }
-                        .frame(width: geo.size.width, height: geo.size.height / 3)
-                        .background(Color.black.opacity(0.6))
+                    ScriptBox(model: model, prompter: prompter, area: geo.size)
                 }
             }
             VStack(spacing: 12) {
