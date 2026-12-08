@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.31 (2026-12-08)
+
+- Crossed out means cut. Some words in the transcript were crossed out but still played, because the speech model had timed them a little off, inside a pause. Words are now lined up with the sound, and removing pauses never crosses out a word.
+- Fillers are cut where you say them. A few cuts took out the silence next to the filler instead.
+- If another app takes your camera in the middle of a take and changes its picture, the recording keeps its shape and nothing is stretched. A message says so right away, the app tries to get your size back, and a note on the timeline marks the spot.
+- Fix Stretched Picture, for a take where that already happened. Move the playhead to where it starts, right-click the picture and choose Fix Stretched Picture, then Wide (16:9) or 4:3.
+
 ## 1.30 (2026-12-08)
 
 - Drag anywhere on the timeline to move the playhead. To move a part, a note or a blur, hold Cmd or Shift and drag it.

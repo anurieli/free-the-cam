@@ -243,12 +243,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.31", text: "Crossed-out words in the transcript are the ones that are really cut. If another app takes your camera in the middle of a take, nothing is stretched. To fix an older take, right-click the picture and choose Fix Stretched Picture."),
             .init(name: "Version 1.30", text: "Drag anywhere on the timeline to move the playhead. Hold Cmd or Shift to move a part. Notes wrap as you type, and right-clicking one can end it here or duplicate it."),
             .init(name: "Version 1.29", text: "Color. Click Color at the bottom and pick a palette. You can also make one from a photo you like. The sliders are under Advanced."),
             .init(name: "Version 1.28", text: "Record two cameras at once. Click Picture above the preview and choose a Second camera. In the editor, press 1 or 2 to choose which one shows."),
             .init(name: "Version 1.27", text: "Two camera angles. Right-click a take, choose Add Second Camera and pick the other camera's video. In the editor, press 1 or 2 to choose which camera shows."),
             .init(name: "Version 1.26", text: "Write notes on the picture. Double-click it and type what should go there, and click the X when it should go away. Your export comes with a list of them, for whoever edits the video."),
-            .init(name: "Version 1.25", text: "More pauses are found. A click or a lip smack in the middle of a silence no longer hides it."),
         ]),
     ]
 
