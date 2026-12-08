@@ -117,7 +117,7 @@ struct DragHint: View {
     let text: String
 
     var body: some View {
-        Text(text).font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(.white).fixedSize()
+        Text(text).font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(.black.opacity(0.85), in: Capsule())
             .allowsHitTesting(false)

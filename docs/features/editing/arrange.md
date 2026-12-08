@@ -6,7 +6,7 @@ Change the order of a take, copy a part of it, or make a part shorter.
 
 - A plain drag anywhere on the timeline moves the playhead, over parts, gaps, the ruler and the empty rows. It follows the mouse and stops at both ends.
 - Hold Cmd or Shift and drag a part to move it. The key counts when the drag starts. Letting go of it mid-drag does not turn the drag into a playhead drag. The part goes between two other parts, or to the start or end. A yellow line shows where.
-- Hovering a part says so. The open hand shows while Cmd or Shift is held over it.
+- Hovering a part says so. The open hand shows while Cmd or Shift is held over it. The bars of notes and blurs work the same way. Only their ends are dragged without a key.
 - Clicking only selects, and still moves the playhead to the click.
 - A copy goes right after the original, with a visible gap between them.
 - Drag a part's left or right edge to make it shorter or longer. On the recording itself that makes a cut, so it can be dragged back. Copies and moved parts are trimmed on their own.

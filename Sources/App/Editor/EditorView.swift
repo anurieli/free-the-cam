@@ -312,7 +312,8 @@ struct EditTimeline: View {
                     }
                 }
                 .overlay(alignment: .topLeading) {
-                    if let text = hint { DragHint(text: text).position(x: min(max(mouse.x, text.count > 40 ? 250 : 120), max(width - (text.count > 40 ? 250 : 120), 120)), y: 11) }
+                    if let text = hint { let half = min(text.count > 40 ? 210.0 : 120, width / 2)
+                        DragHint(text: text).position(x: min(max(mouse.x, half), width - half), y: 11) }
                 }
                 .overlay(Wheel { x, y, pinch, at in wheel(x, y, pinch, at, width) })
                 .clipped()
@@ -407,9 +408,8 @@ struct EditTimeline: View {
     private var pointer: Pointer? {
         switch held {
         case .edge?, .blurEnd?, .noteEnd?, .screenEnd?, .trim?: return .sideways
-        case .blur?, .note?: return .move
-        case .section? where moving || armed: return .move
-        case .head?, .section?, .screen?, .screenRow?, nil: return nil
+        case .blur? where drag != nil || armed, .note? where drag != nil || armed, .section? where moving || armed: return .move
+        case .blur?, .note?, .head?, .section?, .screen?, .screenRow?, nil: return nil
         }
     }
 
@@ -440,13 +440,13 @@ struct EditTimeline: View {
             if drag != nil { return time(start ? b?.start : b?.end) }
             return start ? "Drag to change when the blur starts" : "Drag to change when the blur ends"
         case let .blur(id)?:
-            return drag != nil ? time(edit.timeline.blur(id)?.start) : "Drag to move. Right-click for more."
+            return drag != nil ? time(edit.timeline.blur(id)?.start) : armed ? "Drag to move it" : "Drag: playhead. Cmd or Shift and drag: move it. Right-click for more."
         case let .noteEnd(id, start)?:
             let n = edit.note(id)
             if drag != nil { return time(start ? n?.start : n?.end) }
             return start ? "Drag to change when the note starts" : "Drag to change when the note ends"
         case let .note(id)?:
-            return drag != nil ? time(edit.note(id)?.start) : "Drag to move. Right-click for more."
+            return drag != nil ? time(edit.note(id)?.start) : armed ? "Drag to move it" : "Drag: playhead. Cmd or Shift and drag: move it. Right-click for more."
         case let .screenEnd(_, start)?: return start ? "Drag to change when the screen shows up" : "Drag to change when the screen goes away"
         case .screen?: return "Right-click to change how the screen shows"
         case .screenRow?: return "Right-click to show the screen here"
@@ -454,7 +454,7 @@ struct EditTimeline: View {
             if drag == nil || abs(trimmed) < 0.005 { return "Drag to make this part shorter or longer" }
             return String(format: "%@%.2f s", trimmed > 0 ? "+" : "\u{2212}", abs(trimmed))
         case .section? where moving: return "Drop it between two parts"
-        case .section?: return "Drag to move the playhead. Hold Cmd or Shift and drag to move this part."
+        case .section?: return armed ? "Drag to move this part" : "Drag: playhead. Cmd or Shift and drag: move this part."
         case .head?, nil: return nil
         }
     }
@@ -499,13 +499,19 @@ struct EditTimeline: View {
                 edit.pause()
             } else if let hit = note(at: press, per) {
                 drag = hit
-                if case let .note(id) = hit { edit.selection = .note(id) }
+                if case let .note(id) = hit {
+                    edit.selection = .note(id)
+                    if PressAction.at(.part, keys) != .move { edit.pause(); drag = .head }
+                }
                 if case let .noteEnd(id, _) = hit { edit.selection = .note(id) }
             } else if let hit = blur(at: press, per) {
                 drag = hit
                 edit.pause()
                 edit.prepareLive()
-                if case let .blur(id) = hit { edit.selection = .blur(id) }
+                if case let .blur(id) = hit {
+                    edit.selection = .blur(id)
+                    if PressAction.at(.part, keys) != .move { drag = .head }
+                }
                 if case let .blurEnd(id, _) = hit { edit.selection = .blur(id) }
             } else {
                 drag = grab(press, per) ?? .head
@@ -550,9 +556,10 @@ struct EditTimeline: View {
     }
 
     func dropped(_ press: CGPoint, _ now: CGPoint, _ width: Double) {
-        let v = edit.left + Double(now.x) * perPoint(width)
+        let per = perPoint(width), v = edit.left + Double(now.x) * per
         defer { moving = false; trimmed = 0 }
         switch drag {
+        case .head? where abs(now.x - press.x) < 3 && (note(at: press, per) ?? blur(at: press, per)) != nil: break  // it was selected by the press
         case .head? where abs(now.x - press.x) < 3, .section? where !moving: edit.select(view: v)
         case .trim? where trimmed == 0:
             edit.scrub(to: v)
