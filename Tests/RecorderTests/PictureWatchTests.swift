@@ -60,6 +60,15 @@ final class PictureWatchTests: XCTestCase {
         for t in stride(from: 0.0, to: 20, by: 0.5) { XCTAssertEqual(w.update(size: (1280, 720), now: t, asked: (1280, 720)), []) }
     }
 
+    /// The camera was off when the take began, so its size wasn't known yet.
+    func testTheFirstPictureSetsTheSize() {
+        var w = PictureWatch(native: (0, 0))
+        XCTAssertEqual(run(&w, (0, 0), from: 0, to: 2), [])
+        XCTAssertEqual(run(&w, (1920, 1440), from: 2.5, to: 9), [])
+        _ = w.update(size: (1280, 720), now: 10)
+        XCTAssertEqual(w.update(size: (1280, 720), now: 11), [.changed(w: 1280, h: 720, smaller: true), .retry(number: 1)])
+    }
+
     func testTheWords() {
         XCTAssertEqual(PictureWatch.notice(w: 1280, h: 720, smaller: true, anotherApp: true), "Another app took the camera. Picture dropped to 1280 x 720. Still recording.")
         XCTAssertEqual(PictureWatch.notice(w: 1280, h: 720, smaller: true, anotherApp: false), "The camera's picture changed to 1280 x 720. Still recording.")

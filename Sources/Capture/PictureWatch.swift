@@ -24,13 +24,13 @@ struct PictureWatch {
     /// Seconds between tries, the first one included.
     static let spacing = 4.0
 
-    private let native: Size
+    private var native: Size
     private(set) var tries = 0
     private var differentSince: Double?
     private var lastTry: Double?
     private(set) var changed = false
 
-    /// `native` is the size the take started at, which is the size of its file.
+    /// `native` is the size the take started at, which is the size of its file. (0, 0) when no picture has come yet: the first one sets it.
     init(native: Size) { self.native = native }
 
     /// Another size with the same pixels turned a quarter: a rotation, not a change.
@@ -39,7 +39,8 @@ struct PictureWatch {
     /// `size` is what arrives now, (0, 0) when nothing does. `now` is any steady clock, in seconds.
     /// `asked` is a size the app itself just asked for: arriving at it is not a change.
     mutating func update(size: Size, now: Double, asked: Size? = nil) -> [Event] {
-        guard size.w > 0, size.h > 0, native.w > 0 else { return [] }
+        guard size.w > 0, size.h > 0 else { return [] }
+        if native.w == 0 { native = size }
         if same(size) || (asked.map { $0.w == size.w && $0.h == size.h } ?? false) {
             differentSince = nil
             guard changed else { return [] }
