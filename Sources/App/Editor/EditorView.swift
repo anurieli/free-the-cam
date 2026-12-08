@@ -188,12 +188,15 @@ struct EditTimeline: View {
         fileprivate var mouse = CGPoint.zero
         /// A section being moved, or how far an end was dragged.
         @Published fileprivate var moving = false
+        /// Command or Shift is held, so a part can be moved.
+        @Published fileprivate var armed = false
         @Published fileprivate var trimmed = 0.0
     }
 
     private var drag: Drag? { get { grip.drag } nonmutating set { if newValue != grip.drag { grip.drag = newValue } } }
     private var over: Drag? { get { grip.over } nonmutating set { if newValue != grip.over { grip.over = newValue } } }
     private var moving: Bool { get { grip.moving } nonmutating set { if newValue != grip.moving { grip.moving = newValue } } }
+    private var armed: Bool { get { grip.armed } nonmutating set { if newValue != grip.armed { grip.armed = newValue } } }
     private var trimmed: Double { get { grip.trimmed } nonmutating set { if newValue != grip.trimmed { grip.trimmed = newValue } } }
     private var mouse: CGPoint {
         get { grip.mouse }
@@ -282,6 +285,7 @@ struct EditTimeline: View {
                 .onContinuousHover { phase in
                     if case let .active(p) = phase {
                         mouse = p
+                        armed = !NSEvent.modifierFlags.isDisjoint(with: [.command, .shift])
                         let new = grab(p, perPoint(width))
                         if new != over { over = new }
                         if case .blur? = new { edit.prepareLive() }
@@ -308,7 +312,7 @@ struct EditTimeline: View {
                     }
                 }
                 .overlay(alignment: .topLeading) {
-                    if let text = hint { DragHint(text: text).position(x: min(max(mouse.x, 120), max(width - 120, 120)), y: 11) }
+                    if let text = hint { DragHint(text: text).position(x: min(max(mouse.x, text.count > 40 ? 250 : 120), max(width - (text.count > 40 ? 250 : 120), 120)), y: 11) }
                 }
                 .overlay(Wheel { x, y, pinch, at in wheel(x, y, pinch, at, width) })
                 .clipped()
@@ -404,7 +408,7 @@ struct EditTimeline: View {
         switch held {
         case .edge?, .blurEnd?, .noteEnd?, .screenEnd?, .trim?: return .sideways
         case .blur?, .note?: return .move
-        case .section? where moving: return .move
+        case .section? where moving || armed: return .move
         case .head?, .section?, .screen?, .screenRow?, nil: return nil
         }
     }
@@ -450,7 +454,8 @@ struct EditTimeline: View {
             if drag == nil || abs(trimmed) < 0.005 { return "Drag to make this part shorter or longer" }
             return String(format: "%@%.2f s", trimmed > 0 ? "+" : "\u{2212}", abs(trimmed))
         case .section? where moving: return "Drop it between two parts"
-        case .head?, .section?, nil: return nil
+        case .section?: return "Drag to move the playhead. Hold Cmd or Shift and drag to move this part."
+        case .head?, nil: return nil
         }
     }
 
@@ -482,7 +487,8 @@ struct EditTimeline: View {
             .onEnded { dropped($0.startLocation, $0.location, width) }
     }
 
-    func dragged(_ press: CGPoint, _ now: CGPoint, _ width: Double) {
+    /// Only the keys held as the drag starts count.
+    func dragged(_ press: CGPoint, _ now: CGPoint, _ width: Double, keys: NSEvent.ModifierFlags = NSEvent.modifierFlags) {
         let per = perPoint(width)
         let axis = edit.axis
         mouse = now
@@ -508,7 +514,8 @@ struct EditTimeline: View {
                 case let .edge(id, _)?: edit.selection = .cut(id)
                 case .section?:
                     edit.scrub(to: edit.left + Double(press.x) * per)
-                    if edit.sections.count < 2 { drag = .head }  // nowhere to move it
+                    // Dragging a part moves the playhead, unless Cmd or Shift is held.
+                    if edit.sections.count < 2 || PressAction.at(.part, keys) != .move { drag = .head }
                 default: break
                 }
             }
