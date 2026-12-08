@@ -7,13 +7,13 @@ package extension Timeline {
 
     func isCut(_ word: Word) -> Bool {
         if word.cut != nil { return fill(of: word)?.parts.contains { $0.contains(word.middle) } != true }
-        return cuts.contains { $0.on && $0.start <= word.middle && word.middle < $0.end }
+        return cuts.contains { $0.on && !$0.isPause && $0.start <= word.middle && word.middle < $0.end }
     }
 
     /// Everything said, in the order it plays. What was recorded over comes just before what replaced it.
     func transcript(_ main: [Word], parts: [String: [Word]]) -> [Word] {
         var all: [(at: Double, rank: Int, word: Word)] = main.filter { w in
-            !cuts.contains { $0.on && ($0.gone == true || $0.settled == true) && $0.start <= w.middle && w.middle < $0.end }
+            !cuts.contains { $0.on && !$0.isPause && ($0.gone == true || $0.settled == true) && $0.start <= w.middle && w.middle < $0.end }
         }.map { ($0.middle, 1, $0) }
         for cut in cuts where cut.on {
             for var word in cut.fill.map({ $0.isHere ? main : parts[$0.file] ?? [] }) ?? [] where cut.fill?.whole?.contains(word.middle) != false {

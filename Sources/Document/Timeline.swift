@@ -16,6 +16,10 @@ package struct Timeline: Codable, Equatable {
         package var settled: Bool?
         /// Found for you. While the cut is off, it is only a suggestion.
         package var hint: Hint?
+        /// What cuts that were found in silence are called.
+        package static let pause = "Pause"
+        /// Cut out of a silence, measured from sound. It holds no speech, so it never strikes a word.
+        package var isPause: Bool { why == Self.pause && fill == nil }
         package var isInsert: Bool { fill != nil && start == end }
         package var isSuggestion: Bool { hint != nil && !on && gone != true }
 

@@ -90,7 +90,7 @@ package extension Timeline {
         }
     }
 
-    private static func floor(_ peaks: [Float]) -> Float {
+    package static func floor(_ peaks: [Float]) -> Float {
         let sorted = peaks.sorted()
         guard let loud = sorted.isEmpty ? nil : sorted[Int(Double(sorted.count - 1) * 0.95)], loud > 0 else { return 0 }
         return max(loud * 0.06, 0.002)
@@ -100,7 +100,7 @@ package extension Timeline {
         // From the end, so what is taken out of a part doesn't move what comes earlier.
         for place in pauses.flatMap(\.places).reversed() {
             switch place {
-            case let .recording(r): _ = addCut(r.start, r.end, why: "Pause", in: length)
+            case let .recording(r): _ = addCut(r.start, r.end, why: Cut.pause, in: length)
             case let .part(id, r): cutPart(id, from: r.start, to: r.end)
             }
         }
