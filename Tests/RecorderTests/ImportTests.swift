@@ -511,6 +511,7 @@ final class ImportTests: XCTestCase {
         let edit = EditorModel(await TakeLibrary.item(take)), cleaner = edit.cleaner
         for _ in 0..<100 { if case .ready = edit.words { break }; try await Task.sleep(for: .milliseconds(100)) }
         var answers = Cleaner.Source(ask: { _, q in q.contains("camera on") || q.contains("about the speaker's dog") && q.contains("My dog") }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("clean-up.log")
         func run(_ wish: String, _ with: CleanUpWith = .mac) async throws {
             cleaner.start(wish, with: with, for: edit, answers)
             for _ in 0..<100 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
@@ -570,6 +571,55 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(edit.count(.repeats), 1)
         XCTAssertTrue(cleaner.note.contains("No AI here."))
         XCTAssertEqual(try Data(contentsOf: take), before)
+        edit.close()
+    }
+
+    /// What was said twice in the three ways that were missed, cut through Clean Up with a made-up ChatGPT.
+    @MainActor func testSaidTwiceInTheEditor() async throws {
+        _ = NSApplication.shared
+        let source = try await movie("twice.mov", 320, 180, green: 30, sound: talk(30, seed: 5), seconds: 30)
+        let take = try await Importer.bring(source, into: Package.url("T2", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        let text = "The third thing is tools get tricked. And the third thing is just tools doing what they think they should. / So the main thing I want people to know and then there's the main thing people need to know today is practice. / Just making another another mess."
+        Transcript.save(RepeatsTests.words(text), for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let edit = EditorModel(await TakeLibrary.item(take)), cleaner = edit.cleaner
+        for _ in 0..<100 { if case .ready = edit.words { break }; try await Task.sleep(for: .milliseconds(100)) }
+        let said = edit.said, plain = said.map { $0.text.lowercased().filter { $0.isLetter || $0 == "'" } }
+        func at(_ phrase: String, after: Int = 0) -> Int { let p = phrase.split(separator: " ").map(String.init); return (after..<plain.count).first { i in i + p.count <= plain.count && Array(plain[i..<i + p.count]) == p }! }
+        let a = at("the third thing is tools"), a2 = at("and the third thing"), aEnd = at("they should") + 1
+        let b = at("so the main thing"), b2 = at("the main thing people"), bEnd = at("is practice") + 1
+        let c = at("another another"), cEnd = at("mess")
+        func one(_ f: Int, _ l: Int, _ kf: Int, _ kl: Int, _ why: String) -> String { #"{"first":\#(f),"last":\#(l),"keepFirst":\#(kf),"keepLast":\#(kl),"kind":"retake","confidence":"sure","reason":"\#(why)"}"# }
+        let proposed = [one(a, a2 - 1, a2, aEnd, "Rephrased restart"), one(b, b2 - 1, b2, bEnd, "Restart in a long run"), one(c, c, c + 1, cEnd, "Said twice")]
+        var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("said-twice.log")
+        answers.info = { _ in ("gpt-x", "high") }
+        answers.chatgpt = { system, text, _ in
+            if system.contains("checking cuts") { return Data(#"{"checks":["#.utf8) + Data((0..<3).map { #"{"number":\#($0),"verdict":"keep","first":-1,"last":-1}"# }.joined(separator: ",").utf8) + Data("]}".utf8) }
+            if system.contains("experienced video editor, cutting") { return Data(("{\"retakes\":[" + proposed.joined(separator: ",") + "]}").utf8) }
+            return Data(system.contains("You find filler") ? #"{"fillers":[]}"#.utf8 : #"{"cuts":[]}"#.utf8)
+        }
+        cleaner.start("", with: .chatgpt, for: edit, answers)
+        for _ in 0..<200 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNil(cleaner.done)
+        XCTAssertTrue(cleaner.note.contains("Read by ChatGPT (gpt-x, high)."), cleaner.note)
+        let t = edit.timeline
+        for i in [a, a + 3, b, b + 4, c] { XCTAssertTrue(t.isCut(said[i]), "word \(i) \(said[i].text) is cut") }
+        for i in [a2, aEnd, b2, bEnd, c + 1, cEnd] { XCTAssertFalse(t.isCut(said[i]), "word \(i) \(said[i].text) stays") }
+        XCTAssertTrue(t.cuts.filter(\.on).contains { $0.hint?.reason == "Rephrased restart" && $0.hint?.keep != nil })
+        let log = try String(contentsOf: answers.log, encoding: .utf8)
+        XCTAssertTrue(log.contains("Clean Up") && log.contains("model: gpt-x, effort: high") && log.contains("Rephrased restart | The third thing is tools get tricked."), log)
+        XCTAssertFalse(log.contains("/Users"))
+        // The same through the Repeats button, with Apple's AI left out: only the rules.
+        while edit.undo() != nil {}
+        cleaner.repeats(.init(), with: .chatgpt, for: edit, answers)
+        for _ in 0..<200 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(edit.timeline.isCut(said[b]), cleaner.note)
+        XCTAssertTrue(cleaner.note.hasPrefix("Cut "), cleaner.note)
+        while edit.undo() != nil {}
+        cleaner.repeats(.init(), with: .mac, for: edit, answers)
+        XCTAssertFalse(edit.timeline.isCut(said[b]), "the rules alone miss the rephrased one")
+        XCTAssertTrue((try String(contentsOf: answers.log, encoding: .utf8)).contains("Cut Repeats"))
         edit.close()
     }
 

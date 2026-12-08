@@ -13,9 +13,36 @@ package enum ClaudeCode {
             .first { FileManager.default.isExecutableFile(atPath: $0) }.map { URL(fileURLWithPath: $0) }
     }
 
-    package static func arguments(system: String, schema: String) -> [String] {
-        ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--model", "opus", "--output-format", "json", "--json-schema", schema, "--system-prompt", system]
+    /// Which model Claude Code uses: "opus", "sonnet" or "haiku".
+    package static let models = ["opus", "sonnet", "haiku"]
+    package static var model: String {
+        let picked = UserDefaults.standard.string(forKey: "claudeModel") ?? ""
+        return models.contains(picked) ? picked : "opus"
     }
+
+    package static func arguments(system: String, schema: String, model: String = "opus", effort: String? = nil) -> [String] {
+        ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--model", model] + (effort.map { ["--effort", $0] } ?? [])
+            + ["--output-format", "json", "--json-schema", schema, "--system-prompt", system]
+    }
+
+    /// "--effort" is only passed if this version of Claude Code has it.
+    package static func hasEffort(_ help: String) -> Bool { help.contains("--effort") }
+
+    private static let effortLock = NSLock()
+    nonisolated(unsafe) private static var effortKnown: Bool?
+
+    package static func effort(_ program: URL) async -> String? {
+        let known = effortLock.withLock { effortKnown }
+        if let known { return known ? "high" : nil }
+        let help = (try? await output(of: program, ["--help"], limit: 20)).map { String(decoding: $0.data, as: UTF8.self) } ?? ""
+        let has = hasEffort(help)
+        if !help.isEmpty { effortLock.withLock { effortKnown = has } }
+        return has ? "high" : nil
+    }
+
+    /// What ran last, for the log.
+    package static var last: (model: String, effort: String?)? { effortLock.withLock { ran } }
+    nonisolated(unsafe) private static var ran: (model: String, effort: String?)?
 
     package static func answer(_ data: Data) throws -> Data {
         guard let all = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw Trouble("Claude Code gave no answer. Open it in Terminal to check that it works.") }
@@ -54,14 +81,15 @@ package enum ClaudeCode {
     }
 
     /// What a program prints, and how it ended. It's stopped when the task is, or after some minutes.
-    package static func output(of program: URL, _ arguments: [String], input: Data = Data(), limit: Double = 600) async throws -> (data: Data, status: Int32) {
+    package static func output(of program: URL, _ arguments: [String], input: Data = Data(), limit: Double = 600) async throws -> (data: Data, status: Int32, errors: Data) {
         let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent("ftc-" + UUID().uuidString)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: dir) }
         // Files, because a full pipe would stop it.
-        let from = dir.appendingPathComponent("in"), to = dir.appendingPathComponent("out")
+        let from = dir.appendingPathComponent("in"), to = dir.appendingPathComponent("out"), problems = dir.appendingPathComponent("err")
         try input.write(to: from)
         try Data().write(to: to)
+        try Data().write(to: problems)
         let started = Started(), p = started.process, work = dir.appendingPathComponent("empty")
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         p.executableURL = program
@@ -70,7 +98,7 @@ package enum ClaudeCode {
         p.environment = environment(ProcessInfo.processInfo.environment)
         p.standardInput = try FileHandle(forReadingFrom: from)
         p.standardOutput = try FileHandle(forWritingTo: to)
-        p.standardError = FileHandle.nullDevice
+        p.standardError = try FileHandle(forWritingTo: problems)
         let late = Task {
             try await Task.sleep(for: .seconds(limit))
             started.stop()
@@ -86,12 +114,15 @@ package enum ClaudeCode {
             }
         } onCancel: { started.stop() }
         try Task.checkCancellation()
-        return (try Data(contentsOf: to), p.terminationStatus)
+        return (try Data(contentsOf: to), p.terminationStatus, (try? FileHandle(forReadingFrom: problems).read(upToCount: 65_536)) ?? Data())
     }
 
     package static let run: Run = { system, text, schema in
         guard let program else { throw Trouble("Claude Code isn't on this Mac. Install it, or pick something else in the AI settings.") }
-        return try answer(await output(of: program, arguments(system: system, schema: schema), input: Data(text.utf8)).data)
+        let model = model, effort = await effort(program)
+        let out = try await output(of: program, arguments(system: system, schema: schema, model: model, effort: effort), input: Data(text.utf8), limit: 1200)
+        effortLock.withLock { ran = (model, effort) }
+        return try answer(out.data)
     }
 
     // MARK: What it's asked

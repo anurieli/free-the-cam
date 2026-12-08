@@ -84,9 +84,6 @@ struct ItemsPanel: View {
     let model: AppModel
     @ObservedObject var edit: EditorModel
     @AppStorage("editPanel") private var panel = "cuts"
-    @AppStorage("repeatWithin") private var within = 60.0
-    @AppStorage("repeatAlike") private var alike = 0.7
-    @State private var rules = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -161,23 +158,7 @@ struct ItemsPanel: View {
             case .pauses: if !edit.peaks.isEmpty { PauseTools(model: model, edit: edit) }
             case .repeats:
                 if case .ready = edit.words {
-                    Flow {
-                        Button("Cut repeats") {
-                            let n = edit.cutRepeats(.init(within: within, alike: alike))
-                            model.say(n == 0 ? "Nothing said twice was found" : "Cut \(n) \(n == 1 ? "repeat" : "repeats")")
-                        }
-                        .howTo("Cut repeats")
-                        Button { rules = true } label: { Image(systemName: "gearshape") }
-                            .howTo("Cut repeats", "How close together, and how alike, two tries have to be.").accessibilityLabel("Repeat settings")
-                            .popover(isPresented: $rules, arrowEdge: .leading) {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Stepper("Within \(Int(within)) seconds", value: $within, in: 10...300, step: 10)
-                                    Stepper("\(Int((alike * 100).rounded()))% the same words", value: $alike, in: 0.5...1, step: 0.05)
-                                    AISettingsButton { Text("AI settings...") }
-                                }
-                                .padding(16)
-                            }
-                    }
+                    RepeatTools(edit: edit, cleaner: edit.cleaner)
                 }
             case .blurs: BlurButton(edit: edit)
             case .stars: Button("Star this spot") { edit.star() }.howTo("Star")

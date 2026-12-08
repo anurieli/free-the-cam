@@ -8,6 +8,17 @@ package enum Claude {
     package typealias Send = @Sendable (URLRequest) async throws -> (Data, Int)
 
     static let model = "claude-opus-5-5"
+    /// What the settings offer for a key. The first is what it used before there was a choice.
+    package static let keyModels: [(name: String, id: String)] = [("Opus", "claude-opus-5-5"), ("Sonnet", "claude-sonnet-5-5")]
+    static var chosen: String {
+        let picked = UserDefaults.standard.string(forKey: "claudeKeyModel") ?? ""
+        return keyModels.first { $0.id == picked }?.id ?? model
+    }
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var ran: (model: String, effort: String)?
+    /// What ran last, for the log.
+    package static var last: (model: String, effort: String)? { lock.withLock { ran } }
 
     static func system(_ wish: String) -> String {
         let usual = """
@@ -39,13 +50,13 @@ package enum Claude {
         try request(system(wish), text(lines, r, wish), schema, key: key)
     }
 
-    static func request(_ system: String, _ text: String, _ schema: [String: Any], key: String) throws -> URLRequest {
+    static func request(_ system: String, _ text: String, _ schema: [String: Any], key: String, effort: String = "medium", model: String = Claude.model) throws -> URLRequest {
         let body: [String: Any] = [
             "model": model, "max_tokens": 16000, "system": system, "fallbacks": "default",
-            "output_config": ["effort": "medium", "format": ["type": "json_schema", "schema": schema] as [String: Any]] as [String: Any],
+            "output_config": ["effort": effort, "format": ["type": "json_schema", "schema": schema] as [String: Any]] as [String: Any],
             "messages": [["role": "user", "content": text]],
         ]
-        var out = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 600)
+        var out = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 900)
         out.httpMethod = "POST"
         out.setValue("application/json", forHTTPHeaderField: "Content-Type")
         out.setValue(key, forHTTPHeaderField: "x-api-key")
@@ -70,11 +81,14 @@ package enum Claude {
     }
 
     /// The same as Claude Code, with a key.
-    package static func run(key: String, send: @escaping Send) -> ClaudeCode.Run {
+    package static func run(key: String, send: @escaping Send, effort: String = "medium") -> ClaudeCode.Run {
         { system, text, schema in
             let shape = try JSONSerialization.jsonObject(with: Data(schema.utf8)) as? [String: Any] ?? [:]
-            let (data, status) = try await send(request(system, text, shape, key: key))
-            return try answer(data, status: status)
+            let model = chosen
+            let (data, status) = try await send(request(system, text, shape, key: key, effort: effort, model: model))
+            let out = try answer(data, status: status)
+            lock.withLock { ran = (model, effort) }
+            return out
         }
     }
 

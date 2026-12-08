@@ -1233,7 +1233,7 @@ final class EditorModel: ObservableObject {
         return n
     }
 
-    private static func isRepeat(_ s: Timeline.Suggestion) -> Bool {
+    static func isRepeat(_ s: Timeline.Suggestion) -> Bool {
         s.hint.keep != nil || s.hint.reason.range(of: #"\b(repeat\w*|again|twice|retake|duplicate\w*|false start|restart\w*|redo\w*)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 

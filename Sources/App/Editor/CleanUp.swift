@@ -29,7 +29,18 @@ enum CleanUpWith: String, CaseIterable {
         }
     }
 
-    var name: String { self == .chatgpt ? "ChatGPT" : self == .ollama ? "Ollama" : "Claude" }
+    var name: String { self == .chatgpt ? "ChatGPT" : self == .ollama ? "Ollama" : self == .mac ? "Apple's AI" : "Claude" }
+
+    /// For the log.
+    var engine: String {
+        switch self {
+        case .plan: return "Claude plan"
+        case .chatgpt: return "ChatGPT plan"
+        case .ollama: return "Ollama"
+        case .mac: return "Apple's AI"
+        case .claude: return "Claude key"
+        }
+    }
 
     /// What it uses until someone picks.
     static let first: Self = ClaudeCode.program == nil ? .mac : .plan
@@ -62,14 +73,32 @@ final class Cleaner: ObservableObject {
         var run = ClaudeCode.run
         var chatgpt = Codex.run
         var ollama = Ollama.run(model: UserDefaults.standard.string(forKey: "ollamaModel") ?? "")
+        /// Where the run log goes.
+        var log = CleanUpLog.url
+        /// The lines of the take's prompter script, if it had one.
+        var script: (URL) -> [String]? = { Take.load(for: $0)?.script?.lines }
+        /// Which model read, if it's known.
+        var info: (CleanUpWith) -> (model: String?, effort: String?) = Source.known
+        /// Something to tell the person once, like a model that was swapped.
+        var notice: () -> String? = { Codex.Memory.shared.notice() }
 
-        /// The one that was picked.
-        func reader(_ with: CleanUpWith) throws -> ClaudeCode.Run {
+        /// The one that was picked. `deep` is for reading all of it for what was said twice.
+        func reader(_ with: CleanUpWith, deep: Bool = false) throws -> ClaudeCode.Run {
             if with == .plan { return run }
             if with == .chatgpt { return chatgpt }
             if with == .ollama { return ollama }
             guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in the AI settings, or pick something else there.") }
-            return Claude.run(key: key, send: send)
+            return Claude.run(key: key, send: send, effort: deep ? "high" : "medium")
+        }
+
+        static func known(_ with: CleanUpWith) -> (model: String?, effort: String?) {
+            switch with {
+            case .chatgpt: return (Codex.Memory.shared.last?.model, Codex.Memory.shared.last?.effort)
+            case .plan: return (ClaudeCode.last?.model, ClaudeCode.last?.effort)
+            case .claude: return (Claude.last?.model, Claude.last?.effort)
+            case .ollama: return ((UserDefaults.standard.string(forKey: "ollamaModel") ?? "").isEmpty ? nil : UserDefaults.standard.string(forKey: "ollamaModel"), nil)
+            case .mac: return (nil, nil)
+            }
         }
     }
 
@@ -80,6 +109,50 @@ final class Cleaner: ObservableObject {
         note = ""
     }
 
+    /// How far each of the readings that run together is.
+    private final class Slots: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [Double]
+        init(_ count: Int) { values = Array(repeating: 0, count: count) }
+        func set(_ i: Int, _ p: Double) -> Double { lock.withLock { values[i] = p; return values.reduce(0, +) / Double(values.count) } }
+    }
+
+    private func progress(_ slots: Slots, _ i: Int) -> @Sendable (Double) async -> Void { { [weak self] p in await self?.reached(slots.set(i, p)) } }
+
+    /// "Read by ChatGPT (gpt-x, high)."
+    private func readBy(_ with: CleanUpWith, _ source: Source) -> String {
+        let i = source.info(with), extra = [i.model, i.effort].compactMap { $0 }.joined(separator: ", ")
+        return " Read by \(with.name)" + (with == .mac || extra.isEmpty ? "" : " (\(extra))") + "." + (source.notice().map { " " + $0 } ?? "")
+    }
+
+    private func record(_ what: String, _ with: CleanUpWith, _ edit: EditorModel, _ source: Source, words: [Word], began: Date, parts: [Timeline.Suggestion] = [], fillers: [Timeline.Suggestion] = [], error: String? = nil, notes: [String] = []) {
+        let i = source.info(with)
+        func cut(_ s: Timeline.Suggestion, _ kind: String) -> CleanUpLog.Cut {
+            .init(start: s.range.start, end: s.range.end, kind: kind, reason: s.hint.reason, words: CleanUpLog.said(words, from: s.range.start, to: s.range.end))
+        }
+        let cuts = (parts.map { cut($0, EditorModel.isRepeat($0) ? "repeat" : "slip") } + fillers.map { cut($0, "filler") }).sorted { $0.start < $1.start }
+        CleanUpLog.append(CleanUpLog.entry(take: edit.take.name, what: what, engine: with.engine, model: i.model, effort: i.effort, words: words.count,
+                                           seconds: Date().timeIntervalSince(began), cuts: cuts, error: error, notes: notes), to: source.log)
+    }
+
+    /// What was said twice, read by the model, and why it didn't work if it didn't. Never throws except when stopped.
+    private func retakes(_ words: [Word], with: CleanUpWith, for edit: EditorModel, _ source: Source, progress: @escaping @Sendable (Double) async -> Void) async throws -> (RetakeReader.Result?, String?) {
+        guard with != .mac else { return (nil, nil) }
+        do {
+            let result = try await RetakeReader.read(words, script: source.script(edit.take.movie), run: source.reader(with, deep: true), size: with == .ollama ? Ollama.words : RetakeReader.words,
+                                                      check: with != .ollama, progress: progress)
+            return (result, nil)
+        } catch is CancellationError { throw CancellationError() } catch {
+            return (nil, (error as? Trouble)?.errorDescription ?? error.localizedDescription)
+        }
+    }
+
+    private func retakeNotes(_ r: RetakeReader.Result?, _ problem: String?) -> (aside: String, notes: [String]) {
+        if let problem { return (" The pass for what was said twice didn't work: \(problem) Only the repeats found by the words were used.", ["said twice: error: \(problem)"]) }
+        guard let r else { return ("", []) }
+        return (r.checked ? "" : " The cuts weren't checked a second time.", ["said twice: \(r.found.count) found, " + (r.checked ? "checked" : "not checked")])
+    }
+
     func start(_ request: String, with: CleanUpWith, for edit: EditorModel, _ source: Source = .init()) {
         guard done == nil else { return }
         let request = request.trimmingCharacters(in: .whitespacesAndNewlines), wish = Tidy.Wish(request)
@@ -87,12 +160,13 @@ final class Cleaner: ObservableObject {
         guard !lines.isEmpty else { return note = "There are no words left to read." }
         note = ""
         done = 0
-        let progress: @Sendable (Double) async -> Void = { [weak self] p in await self?.reached(p) }
+        let whole = request.isEmpty, slots = Slots(whole ? 3 : 1), began = Date()
+        let progress = progress(slots, 0), fillerProgress = self.progress(slots, 1), retakeProgress = self.progress(slots, 2)
         task = Task { [weak self, weak edit] in
             do {
                 guard let self, let edit else { return }
-                let whole = request.isEmpty
-                async let also = whole ? self.read(words, with: with, for: edit, source, progress: nil) : nil
+                async let also = whole ? self.read(words, with: with, for: edit, source, progress: fillerProgress) : nil
+                async let twiceRead = whole ? self.retakes(words, with: with, for: edit, source, progress: retakeProgress) : (nil, nil)
                 var found: [Timeline.Suggestion] = [], aside = ""
                 switch with {
                 case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with), progress: progress), of: lines)
@@ -111,12 +185,19 @@ final class Cleaner: ObservableObject {
                     }
                 }
                 let defaults = UserDefaults.standard
-                var out = EditorModel.Found(parts: found)
+                var out = EditorModel.Found(parts: found), notes: [String] = []
                 if whole {
-                    out.parts = Tidy.join(edit.timeline.repeats(in: edit.said, .init(within: defaults.object(forKey: "repeatWithin") as? Double ?? 60, alike: defaults.object(forKey: "repeatAlike") as? Double ?? 0.7)), found)
+                    let rules = edit.timeline.repeats(in: edit.said, .init(within: defaults.object(forKey: "repeatWithin") as? Double ?? 60, alike: defaults.object(forKey: "repeatAlike") as? Double ?? 0.7))
+                    let (twice, problem) = try await twiceRead
+                    let extra = self.retakeNotes(twice, problem)
+                    aside += extra.aside
+                    notes += extra.notes
+                    let ai = twice.map { RetakeReader.suggestions($0.found, in: words, peaks: edit.peaks, rate: EditMedia.peakRate) } ?? []
+                    out.parts = Tidy.join(Tidy.join(rules, ai), found)
                     out.pause = PauseRule(defaults)
                     if let heard = try await also {
                         self.last = heard
+                        aside += heard.aside
                         let strength = Fillers.Strength(rawValue: defaults.object(forKey: "fillerStrength") as? Int ?? Fillers.Strength.normal.rawValue) ?? .normal
                         out.fillers = Fillers.suggestions(heard.found, sounds: heard.sounds, in: words, strength, breaths: defaults.object(forKey: "keepBreaths") as? Bool ?? true, peaks: edit.peaks, rate: EditMedia.peakRate)
                     }
@@ -127,10 +208,43 @@ final class Cleaner: ObservableObject {
                     (n[kind] ?? 0) == 0 ? nil : "\(n[kind] ?? 0) \(n[kind] == 1 ? one : many)"
                 }
                 if (n[edit.kind] ?? 0) == 0, let first = ItemKind.cutting.first(where: { (n[$0] ?? 0) > 0 }) { edit.show(first) }
-                self.finish((said.isEmpty ? "Nothing to cut was found." : "Cut \(said.formatted(.list(type: .and).locale(.init(identifier: "en_US")))). Cmd Z brings it all back.") + " Read by \(with.short)." + aside)
+                self.record("Clean Up", with, edit, source, words: words, began: began, parts: out.parts, fillers: out.fillers, notes: notes)
+                self.finish((said.isEmpty ? "Nothing to cut was found." : "Cut \(said.formatted(.list(type: .and).locale(.init(identifier: "en_US")))). Cmd Z brings it all back.") + self.readBy(with, source) + aside)
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.finish((error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)")
+                let why = (error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)"
+                if let self, let edit { self.record("Clean Up", with, edit, source, words: words, began: began, error: why) }
+                self?.finish(why)
+            }
+        }
+    }
+
+    /// Cuts what was said twice, with the rules and, if a model that reads is picked, with it.
+    func repeats(_ rule: Repeats.Rule, with: CleanUpWith, for edit: EditorModel, _ source: Source = .init()) {
+        guard done == nil else { return }
+        let words = edit.said.filter { $0.cut == nil && !edit.timeline.isCut($0) }
+        guard !words.isEmpty else { return note = "There are no words left to read." }
+        note = ""
+        let rules = edit.timeline.repeats(in: edit.said, rule), began = Date()
+        func cutAll(_ ai: [Timeline.Suggestion], _ extra: (aside: String, notes: [String]), _ me: Cleaner) {
+            let parts = Tidy.join(rules, ai), n = edit.cut(.init(parts: parts), "Cut Repeats")[.repeats] ?? 0
+            me.record("Cut Repeats", with, edit, source, words: words, began: began, parts: parts, notes: extra.notes)
+            me.finish((n == 0 ? "Nothing said twice was found." : "Cut \(n) \(n == 1 ? "repeat" : "repeats"). Cmd Z brings \(n == 1 ? "it" : "them") back.") + me.readBy(with, source) + extra.aside)
+        }
+        guard with != .mac else { return cutAll([], ("", []), self) }
+        done = 0
+        let slots = Slots(1), progress = progress(slots, 0)
+        task = Task { [weak self, weak edit] in
+            do {
+                guard let self, let edit else { return }
+                let (twice, problem) = try await self.retakes(words, with: with, for: edit, source, progress: progress)
+                try Task.checkCancellation()
+                cutAll(twice.map { RetakeReader.suggestions($0.found, in: words, peaks: edit.peaks, rate: EditMedia.peakRate) } ?? [], self.retakeNotes(twice, problem), self)
+            } catch {
+                guard !Task.isCancelled else { return }
+                let why = (error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)"
+                if let self, let edit { self.record("Cut Repeats", with, edit, source, words: words, began: began, error: why) }
+                self?.finish(why)
             }
         }
     }
@@ -146,7 +260,7 @@ final class Cleaner: ObservableObject {
     private func read(_ words: [Word], with: CleanUpWith, for edit: EditorModel, _ source: Source, progress: (@Sendable (Double) async -> Void)?) async throws -> Heard? {
         let progress = progress ?? { _ in }
         let sounds = await edit.hums()
-        var found: [Fillers.Found], aside = " Read by \(with.short)."
+        var found: [Fillers.Found], aside = ""
         if with == .mac {
             if let problem = source.problem() {
                 found = Fillers.maybe(words).map { .init(first: $0.lowerBound, last: $0.upperBound - 1, reason: "May mean something, so listen first", level: 3) }
@@ -163,18 +277,19 @@ final class Cleaner: ObservableObject {
     /// Cuts fillers.
     func fillers(_ strength: Fillers.Strength, breaths: Bool, with: CleanUpWith, for edit: EditorModel, _ source: Source = .init()) {
         guard done == nil else { return }
-        let words = edit.said.filter { $0.cut == nil && !edit.timeline.isCut($0) }
+        let words = edit.said.filter { $0.cut == nil && !edit.timeline.isCut($0) }, began = Date()
         guard !words.isEmpty else { return note = "There are no words left to read." }
         func put(_ heard: Heard) {
             last = heard
             let all = Fillers.suggestions(heard.found, sounds: heard.sounds, in: words, strength, breaths: breaths, peaks: edit.peaks, rate: EditMedia.peakRate)
             let n = edit.cut(.init(fillers: all), "Cut Fillers")[.fillers] ?? 0
-            finish((n == 0 ? "No fillers were found." : "Cut \(n) \(n == 1 ? "filler" : "fillers"). Cmd Z brings \(n == 1 ? "it" : "them") back.") + heard.aside)
+            record("Cut Fillers", with, edit, source, words: words, began: began, fillers: all)
+            finish((n == 0 ? "No fillers were found." : "Cut \(n) \(n == 1 ? "filler" : "fillers"). Cmd Z brings \(n == 1 ? "it" : "them") back.") + readBy(with, source) + heard.aside)
         }
         if let last, last.key == key(words, with) { return put(last) }
         note = ""
         done = 0
-        let progress: @Sendable (Double) async -> Void = { [weak self] p in await self?.reached(p) }
+        let progress = progress(Slots(1), 0)
         task = Task { [weak self] in
             do {
                 guard let self, let heard = try await self.read(words, with: with, for: edit, source, progress: progress) else { return }
@@ -182,7 +297,9 @@ final class Cleaner: ObservableObject {
                 put(heard)
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.finish((error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)")
+                let why = (error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)"
+                if let self { self.record("Cut Fillers", with, edit, source, words: words, began: began, error: why) }
+                self?.finish(why)
             }
         }
     }
@@ -295,9 +412,45 @@ struct ReaderState: View {
                     HStack(spacing: 8) { ProgressView().controlSize(.small); Text("\(with.name) is reading...").font(.system(size: 12)) }
                 }
             }
-            if !cleaner.note.isEmpty { Text(cleaner.note).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true) }
+            if !cleaner.note.isEmpty {
+                Text(cleaner.note).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+                if with != .mac { ShowLog().controlSize(.small) }
+            }
             Text(with.fine)
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Under Repeats.
+struct RepeatTools: View {
+    @ObservedObject var edit: EditorModel
+    @ObservedObject var cleaner: Cleaner
+    @AppStorage("cleanUpWith") private var with = CleanUpWith.first
+    @AppStorage("repeatWithin") private var within = 60.0
+    @AppStorage("repeatAlike") private var alike = 0.7
+    @State private var rules = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Flow {
+                if cleaner.done != nil {
+                    Button("Stop") { cleaner.stop() }.howTo("Cut repeats", "Stops reading. Nothing is cut.")
+                } else {
+                    Button("Cut repeats") { cleaner.repeats(.init(within: within, alike: alike), with: with, for: edit) }.howTo("Cut repeats")
+                }
+                Button { rules = true } label: { Image(systemName: "gearshape") }
+                    .howTo("Cut repeats", "How close together, and how alike, two tries have to be.").accessibilityLabel("Repeat settings")
+                    .popover(isPresented: $rules, arrowEdge: .leading) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Stepper("Within \(Int(within)) seconds", value: $within, in: 10...300, step: 10)
+                            Stepper("\(Int((alike * 100).rounded()))% the same words", value: $alike, in: 0.5...1, step: 0.05)
+                            AISettingsButton { Text("AI settings...") }
+                        }
+                        .padding(16)
+                    }
+            }
+            ReaderState(cleaner: cleaner, with: with)
         }
     }
 }
@@ -336,6 +489,8 @@ struct FillerTools: View {
 /// In Settings.
 struct CleanUpSettings: View {
     @AppStorage("cleanUpWith") private var with = CleanUpWith.first
+    @AppStorage("claudeModel") private var claudeModel = "opus"
+    @AppStorage("claudeKeyModel") private var keyModel = Claude.keyModels[0].id
     @State private var key = ""
     @State private var there = false
     @State private var problem = ""
@@ -353,13 +508,24 @@ struct CleanUpSettings: View {
             Text(Codex.program == nil ? "This needs Codex, OpenAI's program, on this Mac. In Terminal, type brew install codex, then codex login, and sign in with ChatGPT."
                  : "Uses Codex, which is on this Mac, and the ChatGPT plan it's signed in with. No key needed, and it counts toward your plan's limits. The transcript's text is sent to OpenAI, not your video or sound.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if Codex.program != nil { CodexModelPicker() }
         } else if with == .ollama {
             OllamaSettings()
         } else if with == .plan {
             Text(ClaudeCode.program == nil ? "This needs Claude Code on this Mac. Install it from claude.com/claude-code and sign in."
                  : "Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. The transcript's text is sent to Anthropic, not your video or sound.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if ClaudeCode.program != nil {
+                Picker("Claude model", selection: $claudeModel) {
+                    ForEach(ClaudeCode.models, id: \.self) { Text($0.capitalized).tag($0) }
+                }
+                .help("Which Claude reads your transcript. Opus finds the most.")
+            }
         } else {
+            Picker("Claude model", selection: $keyModel) {
+                ForEach(Claude.keyModels, id: \.id) { Text($0.name).tag($0.id) }
+            }
+            .help("Which Claude reads your transcript. Opus finds the most.")
             LabeledContent("Anthropic API key") {
                 HStack {
                     if there { Text("Saved in your keychain").foregroundStyle(.secondary) } else {
@@ -377,6 +543,9 @@ struct CleanUpSettings: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .onAppear { there = ClaudeKey.there }
         }
+        LabeledContent("Run log") { ShowLog() }
+        Text("Every Clean Up, Cut Fillers and Cut Repeats adds what it found and which model read it. It stays on this Mac.")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     private func save() {
@@ -384,6 +553,35 @@ struct CleanUpSettings: View {
         there = ClaudeKey.save(key)
         problem = there ? "" : "The key couldn't be saved in your keychain."
         if there { key = "" }
+    }
+}
+
+/// The models Codex offers.
+struct CodexModelPicker: View {
+    @AppStorage("codexModel") private var model = Codex.best
+    @State private var models: [Codex.Model] = []
+
+    var body: some View {
+        Picker("ChatGPT model", selection: $model) {
+            Text(Codex.best).tag(Codex.best)
+            ForEach(models.map(\.slug), id: \.self) { Text($0).tag($0) }
+            if model != Codex.best, !models.contains(where: { $0.slug == model }) { Text(model).tag(model) }
+        }
+        .help("Which model Codex uses. Best available uses the one in your Codex settings, or the best one it offers.")
+        .task { models = await Codex.listed() }
+    }
+}
+
+/// Shows the run log in Finder.
+struct ShowLog: View {
+    var body: some View {
+        Button("Show log") {
+            if FileManager.default.fileExists(atPath: CleanUpLog.url.path) { NSWorkspace.shared.activateFileViewerSelecting([CleanUpLog.url]) } else {
+                try? FileManager.default.createDirectory(at: CleanUpLog.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                NSWorkspace.shared.open(CleanUpLog.url.deletingLastPathComponent())
+            }
+        }
+        .howTo("Show the run log")
     }
 }
 
