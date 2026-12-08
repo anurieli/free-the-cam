@@ -396,7 +396,10 @@ package struct RawPackage {
         if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
         if !notes.isEmpty { lines.append("notes.json and shot-list.md are what was written on the picture while editing, with times in the edited video. The notes are also markers in edit.fcpxml.") }
         if !general.isEmpty { lines.append(notes.isEmpty ? "notes.json and shot-list.md hold notes about editing the whole video. Read them first." : "They also begin with notes about editing the whole video. Read them first.") }
-        if edit.hasColor { lines.append("The raw files have no color change. color.json says what was set, and color-camera-1.cube and color-camera-2.cube are the same color as LUTs to put on each camera's clips.") }
+        if edit.hasColor {
+            let cubes = [edit.grade, edit.grade2].enumerated().compactMap { i, g in g.map { !$0.isNone } == true ? "color-camera-\(i + 1).cube" : nil }
+            lines.append("The raw files have no color change. color.json says what was set" + (cubes.isEmpty ? "." : ", and \(cubes.joined(separator: " and ")) \(cubes.count == 1 ? "is" : "are") the same color, to put on that camera's clips."))
+        }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
         if !missing.isEmpty { lines += ["", "Could not be found, and is not in here:"] + missing.map { "    \($0)" } }
         return lines.joined(separator: "\n") + "\n"

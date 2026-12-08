@@ -166,8 +166,8 @@ final class NoteUITests: XCTestCase {
         let page = NSHostingView(rootView: GeneralNotesPage(edit: edit, kits: edit.kits, general: edit.general))
         XCTAssertEqual(page.fittingSize.width, 540, accuracy: 1)
         XCTAssertLessThan(page.fittingSize.height, 600)
-        try await shot(GeneralNotesPage(edit: edit, kits: edit.kits, general: edit.general), CGSize(width: 540, height: 460), "notes-general")
-        try await shot(NotesSettings(kits: edit.kits), CGSize(width: 600, height: 600), "notes-settings")
+        try await shot(GeneralNotesPage(edit: edit, kits: edit.kits, general: edit.general).background(Color(white: 0.2)), CGSize(width: 540, height: 460), "notes-general")
+        try await shot(NotesSettings(kits: edit.kits).background(Color(white: 0.2)), CGSize(width: 640, height: 600), "notes-settings")
     }
 
     func testTypingWraps() async throws {

@@ -78,33 +78,36 @@ struct NotesSettings: View {
     @ObservedObject var kits: NoteKitStore
 
     var body: some View {
-        Form {
-            Text("Tags").font(.headline)
-            Text("A tag tells whoever edits what a note asks for. Its name and meaning are in every export. Renaming a tag changes the notes that have it. A tag you delete is hidden, and notes that have it keep its last name.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            ForEach(kits.kit.tags) { tag in row(tag.id) }
-            HStack {
-                Button("Add Tag") { kits.add() }
-                Button("Reset to Standard Tags") { kits.resetTags() }.disabled(kits.kit.tags == NoteKit.standardTags)
-                    .help("Brings back the nine standard tags with their own words. Tags you added are hidden, and notes that have them keep their names.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Tags").font(.headline)
+                Text("A tag tells whoever edits what a note asks for. Its name and meaning are in every export. Renaming a tag changes the notes that have it. A tag you delete is hidden, and notes that have it keep its last name.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                ForEach(kits.kit.tags) { tag in row(tag.id) }
+                HStack {
+                    Button("Add Tag") { kits.add() }
+                    Button("Reset to Standard Tags") { kits.resetTags() }.disabled(kits.kit.tags == NoteKit.standardTags)
+                        .help("Brings back the nine standard tags with their own words. Tags you added are hidden, and notes that have them keep their names.")
+                }
+                .padding(.top, 4)
+                Text("Template").font(.headline).padding(.top, 14)
+                Text("A starting point for the notes about the whole video, for all your new videos. A video shows it until you change something, and then keeps its own copy. Changing it here never changes a video that has its own notes.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                TextEditor(text: Binding(get: { kits.kit.templateText }, set: { kits.setTemplate($0) }))
+                    .font(.system(size: 13)).scrollContentBackground(.hidden).padding(6)
+                    .frame(height: 150)
+                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(0.4)))
+                    .accessibilityLabel("Template for notes about the whole video")
+                HStack {
+                    Button("Use the Starter Again") { kits.setTemplate(nil) }.disabled(kits.kit.templateIsStarter)
+                    if kits.kit.templateIsStarter { Text("This is the starter, so it is not exported until you change it.").font(.callout).foregroundStyle(.secondary) }
+                }
             }
-            .padding(.top, 4)
-            Text("Template").font(.headline).padding(.top, 14)
-            Text("A starting point for the notes about the whole video, for all your new videos. A video shows it until you change something, and then keeps its own copy. Changing it here never changes a video that has its own notes.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            TextEditor(text: Binding(get: { kits.kit.templateText }, set: { kits.setTemplate($0) }))
-                .font(.system(size: 13)).scrollContentBackground(.hidden).padding(6)
-                .frame(height: 150)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(0.4)))
-                .accessibilityLabel("Template for notes about the whole video")
-            HStack {
-                Button("Use the Starter Again") { kits.setTemplate(nil) }.disabled(kits.kit.templateIsStarter)
-                if kits.kit.templateIsStarter { Text("This is the starter, so it is not exported until you change it.").font(.callout).foregroundStyle(.secondary) }
-            }
+            .textFieldStyle(.roundedBorder)
+            .padding(24)
         }
-        .padding(24)
-        .frame(width: 640)
+        .frame(width: 640, height: 540)
     }
 
     @ViewBuilder private func row(_ id: String) -> some View {
@@ -113,8 +116,8 @@ struct NotesSettings: View {
             HStack(spacing: 8) {
                 Image(systemName: tag.symbol).frame(width: 22, height: 22).foregroundStyle(.white).background(tag.swiftColor, in: RoundedRectangle(cornerRadius: 5))
                 TextField("Name", text: Binding(get: { kits.kit.tags.first { $0.id == id }?.name ?? "" }, set: { new in edit(id) { $0.name = new } }))
-                    .frame(width: 120)
-                TextField("What it means", text: Binding(get: { kits.kit.tags.first { $0.id == id }?.meaning ?? "" }, set: { new in edit(id) { $0.meaning = new } }))
+                    .labelsHidden().frame(width: 120)
+                TextField("What it means", text: Binding(get: { kits.kit.tags.first { $0.id == id }?.meaning ?? "" }, set: { new in edit(id) { $0.meaning = new } })).labelsHidden()
                 Button { kits.move(id, by: -1) } label: { Image(systemName: "chevron.up") }.disabled(i == 0).help("Move up")
                 Button { kits.move(id, by: 1) } label: { Image(systemName: "chevron.down") }.disabled(i == kits.kit.tags.count - 1).help("Move down")
                 Button { kits.delete(id) } label: { Image(systemName: "trash") }.help("Delete this tag. Notes that have it keep its name.")
