@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Document
 import Editing
 import Interop
@@ -253,18 +254,60 @@ extension AppModel {
 
     // MARK: For an agent
 
+    /// The finished video, with its notes and words. Made first if need be, by the ordinary export.
+    func copyFinishedHandoff() {
+        guard let edit, edit.ready, !exporting else { return }
+        let take = edit.take
+        let place = Package.of(take.movie)?.appendingPathComponent("exports") ?? take.folder
+        let document = TakeStore.url(for: take.movie) ?? Edit.url(for: take.movie)
+        let hasNotes = edit.media.map { !edit.timeline.placedNotes(in: $0.length, files: Set($0.fills.keys)).isEmpty } ?? false
+        if let ready = Handoff.latestFinished(take.name, in: place, after: document, notes: hasNotes, transcript: !edit.said.isEmpty) {
+            Self.copy(Handoff.finishedPrompt(title: take.title, folder: ready))
+            return say("Copied")
+        }
+        checkLeftOut { [weak self] in self?.makeFinished(in: place) }
+    }
+
+    private func makeFinished(in place: URL) {
+        guard let edit, let media = edit.media, edit.ready, !exporting else { return }
+        let take = edit.take
+        edit.pause()
+        do {
+            let work = try FinishedPackage.makeWork(in: place)
+            let session: AVAssetExportSession
+            do { session = try ExportKind.mp4.session(media, edit.timeline) } catch { FinishedPackage.discard(work); throw error }
+            session.outputURL = work.appendingPathComponent(ExportKind.mp4.target(for: media.movie).lastPathComponent)
+            let package = media.finished(edit.timeline, name: take.name, title: take.title, fileTitle: ExportName.title(of: take.movie), words: edit.said.isEmpty ? nil : edit.said)
+            let job = ExportJob(session, name: take.name)
+            job.onEnd = { [weak self, weak job] in
+                self?.objectWillChange.send()
+                guard job?.done != nil else {
+                    FinishedPackage.discard(work)
+                    return
+                }
+                do {
+                    let folder = try package.finish(work, in: place)
+                    Self.copy(Handoff.finishedPrompt(title: take.title, folder: folder))
+                    self?.say("Copied")
+                } catch { self?.problem = "Could not get the video ready for Claude: \(error.localizedDescription)" }
+            }
+            export = job
+            say("Getting the video ready")
+        } catch { problem = error.localizedDescription }
+    }
+
     /// With an up to date raw package, made first if need be.
-    func copyHandoff() {
+    func copyRawHandoff() {
         guard let edit, let raw = edit.raw, !exporting else { return }
         let take = edit.take
         let place = Package.of(take.movie)?.appendingPathComponent("exports") ?? take.folder
         let document = TakeStore.url(for: take.movie) ?? Edit.url(for: take.movie)
-        if let ready = Handoff.latest(take.name, in: place, after: document, transcript: raw.hasTranscript) { return copyHandoff(take, ready) }
+        if let ready = Handoff.latest(take.name, in: place, after: document, transcript: raw.hasTranscript) { return copyRawHandoff(take, ready) }
         say("Getting the files ready")
-        startRaw(elsewhere: false) { [weak self] in self?.copyHandoff(take, $0) }
+        startRaw(elsewhere: false) { [weak self] in self?.copyRawHandoff(take, $0) }
     }
 
-    private func copyHandoff(_ take: TakeItem, _ raw: URL) {
+    private func copyRawHandoff(_ take: TakeItem, _ raw: URL) {
         Self.copy(Handoff.prompt(title: take.title, movie: take.movie, raw: raw))
         say("Copied")
     }
@@ -285,6 +328,39 @@ enum Handoff {
         if let changed = date(document), changed > made { return nil }
         if transcript, !fm.fileExists(atPath: url.appendingPathComponent("transcript.txt").path) { return nil }
         return url
+    }
+
+    /// The newest folder with a finished video, if the take wasn't changed since, and it has what the take has now.
+    static func latestFinished(_ name: String, in place: URL, after document: URL, notes: Bool, transcript: Bool) -> URL? {
+        let fm = FileManager.default
+        func date(_ url: URL) -> Date? { try? fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date }
+        let found = ((try? fm.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix(name + "_for-claude_v") }
+            .compactMap { url in video(in: url).flatMap { date($0) }.map { (url, $0) } }
+        guard let (url, made) = found.max(by: { $0.1 < $1.1 }) else { return nil }
+        if let changed = date(document), changed > made { return nil }
+        if notes, !fm.fileExists(atPath: url.appendingPathComponent("notes.md").path) { return nil }
+        if transcript, !fm.fileExists(atPath: url.appendingPathComponent("transcript.txt").path) { return nil }
+        return url
+    }
+
+    /// The video in a finished package.
+    static func video(in folder: URL) -> URL? {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .filter { ["mp4", "mov"].contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent }.first
+    }
+
+    /// For a finished video: no cut lists, and no raw files.
+    static func finishedPrompt(title: String, folder: URL) -> String {
+        let fm = FileManager.default
+        func file(_ name: String) -> URL? { fm.fileExists(atPath: folder.appendingPathComponent(name).path) ? folder.appendingPathComponent(name) : nil }
+        var lines = ["This is my finished video: \(title)", ""]
+        if let video = video(in: folder) { lines.append("- The video: \(video.path)") }
+        let notes = file("notes.md")
+        if let notes { lines.append("- My notes for what to add, with times in this video: \(notes.path)" + (file("notes.json").map { " (same as data: \($0.path))" } ?? "")) }
+        if let said = file("transcript.txt") { lines.append("- What's said, with times: \(said.path)" + (file("transcript.json").map { " (each word: \($0.path))" } ?? "")) }
+        let add = notes == nil ? "Ask me what to add." : "Add what my notes ask for."
+        return (lines + ["", "The cuts and color are done. Keep them as they are, and don't change the timing. \(add) Save your version as a new file, and don't change these."]).joined(separator: "\n")
     }
 
     static func prompt(title: String, movie: URL, raw: URL) -> String {

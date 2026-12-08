@@ -49,6 +49,7 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 
 - Export a finished video or just the voice.
 - Or a raw package, with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
+- Or copy the finished video, with your notes and what is said, for Claude to add graphics, b-roll and captions.
 
 ## This is not video editing software
 

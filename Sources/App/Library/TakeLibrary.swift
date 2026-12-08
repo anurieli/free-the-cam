@@ -276,7 +276,7 @@ final class TakeLibrary: ObservableObject {
         return try folders.flatMap { folder in
             // The cache can be deleted at any time.
             try FileManager.default.fileExists(atPath: folder.path) ? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter {
-                $0.lastPathComponent.hasPrefix(name + ".") || $0.lastPathComponent.hasPrefix(name + "_edit_v") || $0.lastPathComponent.hasPrefix(name + "_raw_v")
+                $0.lastPathComponent.hasPrefix(name + ".") || $0.lastPathComponent.hasPrefix(name + "_edit_v") || $0.lastPathComponent.hasPrefix(name + "_raw_v") || $0.lastPathComponent.hasPrefix(name + "_for-claude_v")
             } : []
         }
     }

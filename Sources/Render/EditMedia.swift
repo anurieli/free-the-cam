@@ -376,18 +376,15 @@ package enum ExportKind: CaseIterable {
         }
     }
 
-    /// In the project's exports, or beside the take. The next number nobody has used.
-    func target(for movie: URL) -> URL {
+    /// In the project's exports, or beside the take. The next number nobody has used, then the title if the take has one.
+    package func target(for movie: URL) -> URL {
         let base = (Package.of(movie)?.appendingPathComponent("exports/\(movie.lastPathComponent)") ?? movie).deletingPathExtension()
-        var n = 1
-        while true {
-            let name = "\(base.lastPathComponent)_edit_v\(n)"
-            let taken = ExportKind.allCases.contains {
-                FileManager.default.fileExists(atPath: base.deletingLastPathComponent().appendingPathComponent("\(name).\($0.suffix)").path)
-            }
-            if !taken { return base.deletingLastPathComponent().appendingPathComponent("\(name).\(suffix)") }
-            n += 1
-        }
+        let take = base.lastPathComponent, folder = base.deletingLastPathComponent()
+        let title = ExportName.safe(ExportName.title(of: movie), take: take)
+        let n = ExportName.next("\(take)_edit_v", in: folder)
+        // Not twice, if the name already starts with it.
+        let words = title.map { take.lowercased().hasPrefix($0.lowercased()) ? "" : " - \($0)" } ?? ""
+        return folder.appendingPathComponent("\(take)_edit_v\(n)\(words).\(suffix)")
     }
 
     package func session(_ media: EditMedia, _ t: Timeline) throws -> AVAssetExportSession {

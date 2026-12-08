@@ -1144,7 +1144,8 @@ struct EditorBar: View {
                     Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
                 }
                 Section("For an AI agent") {
-                    Button("Copy Handoff Prompt for an Agent") { model.copyHandoff() }.help(HelpCatalog.tip("Copy handoff prompt"))
+                    Button("Copy Finished Video for Claude") { model.copyFinishedHandoff() }.help(HelpCatalog.tip("Copy finished video for Claude"))
+                    Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
                     AISettingsButton { Text("AI Settings...") }
                 }
             } label: {

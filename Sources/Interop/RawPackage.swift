@@ -72,15 +72,17 @@ package struct RawPackage {
     var missing: [String] = []
     /// Written on the picture for whoever edits it, in the edited video's time. Never in a render.
     var notes: [(note: Note, start: Double, end: Double)] = []
+    /// The title the person gave the take, for the folder's name. nil: none.
+    package var fileTitle: String?
     package var hasTranscript: Bool { transcript != nil }
 
     // MARK: Writing
 
     /// The next name nobody has used.
-    static func folder(_ name: String, in place: URL) -> URL {
-        var n = 1
+    static func folder(_ name: String, title: String?, in place: URL) -> URL {
+        var n = ExportName.next("\(name)_raw_v", in: place)
         while true {
-            let url = place.appendingPathComponent("\(name)_raw_v\(n)", isDirectory: true)
+            let url = place.appendingPathComponent("\(name)_raw_v\(n)\(ExportName.suffix(title, take: name))", isDirectory: true)
             if !FileManager.default.fileExists(atPath: url.path) { return url }
             n += 1
         }
@@ -99,7 +101,7 @@ package struct RawPackage {
                     try fm.copyItem(at: f.url, to: to.appendingPathComponent(f.file))
                 }
             }
-            let target = Self.folder(name, in: place)
+            let target = Self.folder(name, title: fileTitle, in: place)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             let list = CutList(take: name, fps: fps, width: Int(size.width), height: Int(size.height), parts: parts, edit: edit)

@@ -134,6 +134,9 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Delete a part outright | `Delete` | Tested |
 | Move unused parts to the Trash | Clean up unused parts | Finding them tested, button built |
 | Export a raw package for an editor | Export | Files tested, not yet opened in other editing programs |
+| Copy the finished video, with notes and words in its time, for Claude | Export, Copy Finished Video for Claude | Folder, times, reuse, cancel and prompt tested with made-up data. The export itself not run from the menu |
+| Copy the raw files handoff for Claude | Export, Copy Raw Files for Claude | Prompt tested |
+| Export names end with the take's title | Export | Tested |
 | Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Masking | Export tested with generated video, drawing on the picture built |
 | Drag a blur and see it change in the picture | Drag it, or a dot | Tested with generated video |
 | Duplicate or delete a blur | Right-click it | Duplicating tested, menu built |
@@ -409,7 +412,8 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Let agents start recordings**: In the AI settings. It's off until you turn it on. On, you can ask Claude to record while Free the Cam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
 - **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
 - **Cuts by Claude**: What Claude cut by itself says Claude, and why. Click Don't cut to keep one, or Undo Claude's cuts to keep all of them.
-- **Copy handoff prompt**: Copies a message you can paste to an AI agent. It says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first.
+- **Copy finished video for Claude**: For when you are done editing. It saves your finished video in a new folder in the exports folder, with your notes and what is said, and copies a message to paste to Claude. Your cuts and color are already in the video, so Claude can add graphics, b-roll and captions on top. It uses the folder it made before if you haven't changed the take.
+- **Copy raw files for Claude**: For when you want Claude to edit from the original files. It copies a message that says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first.
 
 ### Saving
 
@@ -451,7 +455,7 @@ Filmed something with another camera? Bring it in. It's copied, and the original
 
 #### Export
 
-- **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder. For older takes, they're next to the recording.
+- **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
 - **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it.
 - **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 

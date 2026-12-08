@@ -1155,7 +1155,7 @@ final class EditorModel: ObservableObject {
     var raw: RawPackage? {
         var words: [Word]?
         if case let .ready(all) = self.words { words = all }
-        return media?.raw(timeline, name: take.name, title: take.title, words: words)
+        return media?.raw(timeline, name: take.name, title: take.title, fileTitle: ExportName.title(of: take.movie), words: words)
     }
 
     /// Hums that aren't in the words, in the time of the whole take.
