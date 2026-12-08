@@ -188,7 +188,7 @@ enum HelpCatalog {
         .init(title: "Set up AI", group: "AI", note: "All of this is optional. Use the AI you already have, or a free one on your Mac.", entries: [
             .init(name: "AI settings", text: "Click the gear at the top, then AI. Pick who helps you, see what is ready to use, and connect Claude."),
             .init(name: "Show the run log", text: "In the AI settings, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac."),
-            .init(name: "Pick who cleans up", text: "Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more."),
+            .init(name: "Pick who cleans up", text: "Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more."),
             .init(name: "Pick who listens", text: "For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac."),
             .init(name: "Connect Claude", text: "In the AI settings, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out."),
             .init(name: "Ask Claude", text: "Make a transcript of your take first. Then ask Claude something like \u{201C}read my newest take in Free the Cam and cut the fillers\u{201D}. The transcript goes to Claude. Your video and sound don't."),
@@ -244,12 +244,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.32", text: "Finds much more of what you said twice, also in other words or in the middle of a sentence. You can pick the AI model, and a log shows which one read and what it cut."),
             .init(name: "Version 1.31", text: "Crossed-out words in the transcript are the ones that are really cut. If another app takes your camera in the middle of a take, nothing is stretched. To fix an older take, right-click the picture and choose Fix Stretched Picture."),
             .init(name: "Version 1.30", text: "Drag anywhere on the timeline to move the playhead. Hold Cmd or Shift to move a part. Notes wrap as you type, and right-clicking one can end it here or duplicate it."),
             .init(name: "Version 1.29", text: "Color. Click Color at the bottom and pick a palette. You can also make one from a photo you like. The sliders are under Advanced."),
             .init(name: "Version 1.28", text: "Record two cameras at once. Click Picture above the preview and choose a Second camera. In the editor, press 1 or 2 to choose which one shows."),
             .init(name: "Version 1.27", text: "Two camera angles. Right-click a take, choose Add Second Camera and pick the other camera's video. In the editor, press 1 or 2 to choose which camera shows."),
-            .init(name: "Version 1.26", text: "Write notes on the picture. Double-click it and type what should go there, and click the X when it should go away. Your export comes with a list of them, for whoever edits the video."),
         ]),
     ]
 

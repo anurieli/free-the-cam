@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.32 (2026-12-08)
+
+- Clean up and Cut Repeats find much more of what you said twice. The AI you picked now reads the whole take only for that: lines you started over, also in other words, and restarts in the middle of a sentence. It reads each cut again before making it. Your script, if you had one, helps it see what you meant to say.
+- Pick the AI model under Settings, AI. ChatGPT and Claude now take more time to think.
+- A log shows each clean up: which model read, how long it took, and what it cut and why. Click Show log. It stays on your Mac.
+
 ## 1.31 (2026-12-08)
 
 - Crossed out means cut. Some words in the transcript were crossed out but still played, because the speech model had timed them a little off, inside a pause. Words are now lined up with the sound, and removing pauses never crosses out a word.

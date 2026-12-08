@@ -49,9 +49,9 @@ enum CleanUpWith: String, CaseIterable {
         switch self {
         case .mac: return "Read by Apple's AI on this Mac. Nothing leaves it."
         case .ollama: return "Read by your own model in Ollama, on this Mac. Nothing leaves it."
-        case .chatgpt: return "Read by ChatGPT, through Codex and your ChatGPT plan. The transcript's text is sent to OpenAI, not your video or sound."
-        case .plan: return "Read by Claude, through Claude Code and your Claude plan. The transcript's text is sent to Anthropic, not your video or sound."
-        case .claude: return "Read by Claude, with your API key. The transcript's text is sent to Anthropic, not your video or sound."
+        case .chatgpt: return "Read by ChatGPT, through Codex and your ChatGPT plan. The text of the transcript, and of your script if you had one, is sent to OpenAI, not your video or sound."
+        case .plan: return "Read by Claude, through Claude Code and your Claude plan. The text of the transcript, and of your script if you had one, is sent to Anthropic, not your video or sound."
+        case .claude: return "Read by Claude, with your API key. The text of the transcript, and of your script if you had one, is sent to Anthropic, not your video or sound."
         }
     }
 }
@@ -229,7 +229,7 @@ final class Cleaner: ObservableObject {
         func cutAll(_ ai: [Timeline.Suggestion], _ extra: (aside: String, notes: [String]), _ me: Cleaner) {
             let parts = Tidy.join(rules, ai), n = edit.cut(.init(parts: parts), "Cut Repeats")[.repeats] ?? 0
             me.record("Cut Repeats", with, edit, source, words: words, began: began, parts: parts, notes: extra.notes)
-            me.finish((n == 0 ? "Nothing said twice was found." : "Cut \(n) \(n == 1 ? "repeat" : "repeats"). Cmd Z brings \(n == 1 ? "it" : "them") back.") + me.readBy(with, source) + extra.aside)
+            me.finish((n == 0 ? "Nothing said twice was found." : "Cut \(n) \(n == 1 ? "repeat" : "repeats"). Cmd Z brings \(n == 1 ? "it" : "them") back.") + (with == .mac ? "" : me.readBy(with, source)) + extra.aside)
         }
         guard with != .mac else { return cutAll([], ("", []), self) }
         done = 0
@@ -506,14 +506,14 @@ struct CleanUpSettings: View {
             Text(OnThisMac.problem ?? "Apple's AI. It finds repeats, slips and one subject you name. Nothing leaves this Mac.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if with == .chatgpt {
             Text(Codex.program == nil ? "This needs Codex, OpenAI's program, on this Mac. In Terminal, type brew install codex, then codex login, and sign in with ChatGPT."
-                 : "Uses Codex, which is on this Mac, and the ChatGPT plan it's signed in with. No key needed, and it counts toward your plan's limits. The transcript's text is sent to OpenAI, not your video or sound.")
+                 : "Uses Codex, which is on this Mac, and the ChatGPT plan it's signed in with. No key needed, and it counts toward your plan's limits. The text of the transcript, and of your script if you had one, is sent to OpenAI, not your video or sound.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if Codex.program != nil { CodexModelPicker() }
         } else if with == .ollama {
             OllamaSettings()
         } else if with == .plan {
             Text(ClaudeCode.program == nil ? "This needs Claude Code on this Mac. Install it from claude.com/claude-code and sign in."
-                 : "Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. The transcript's text is sent to Anthropic, not your video or sound.")
+                 : "Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. The text of the transcript, and of your script if you had one, is sent to Anthropic, not your video or sound.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if ClaudeCode.program != nil {
                 Picker("Claude model", selection: $claudeModel) {
@@ -539,7 +539,7 @@ struct CleanUpSettings: View {
                 }
             }
             if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(.yellow) }
-            Text("Better with rambles, tangents and longer requests. The transcript's text is sent to Anthropic, not your video or sound, and Anthropic charges your key. Make one at platform.claude.com.")
+            Text("Better with rambles, tangents and longer requests. The text of the transcript, and of your script if you had one, is sent to Anthropic, not your video or sound, and Anthropic charges your key. Make one at platform.claude.com.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .onAppear { there = ClaudeKey.there }
         }

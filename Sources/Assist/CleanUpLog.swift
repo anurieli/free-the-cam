@@ -3,7 +3,9 @@ import Foundation
 
 /// What Clean up, Cut Fillers and Cut Repeats did, one entry for each run, so a miss can be looked into. It stays on this Mac.
 package enum CleanUpLog {
-    package static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Recorder/clean-up.log")
+    /// Tests never write in the person's own log.
+    package static let url = NSClassFromString("XCTestCase") == nil ? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Recorder/clean-up.log")
+        : FileManager.default.temporaryDirectory.appendingPathComponent("ftc-test-clean-up.log")
     package static let limit = 1_000_000
 
     package struct Cut: Equatable, Sendable {
