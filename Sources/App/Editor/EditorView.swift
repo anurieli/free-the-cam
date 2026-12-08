@@ -185,6 +185,8 @@ struct EditTimeline: View {
         @Published fileprivate var drag: Drag?
         /// What a press would grab, and where the mouse is.
         @Published fileprivate var over: Drag?
+        /// The note whose full words show over its bar, and where along the row the mouse came in.
+        @Published var tip: (id: UUID, x: Double)?
         fileprivate var mouse = CGPoint.zero
         /// A section being moved, or how far an end was dragged.
         @Published fileprivate var moving = false
@@ -282,16 +284,26 @@ struct EditTimeline: View {
                 }
                 .contentShape(Rectangle())
                 .gesture(gesture(width))
+                // Double-click a note's bar to change its words. Apart from the drags above.
+                .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { g in
+                    switch grab(g.location, perPoint(width)) {
+                    case let .note(id)?, let .noteEnd(id, _)?: edit.editNote(id)
+                    default: break
+                    }
+                })
                 .onContinuousHover { phase in
                     if case let .active(p) = phase {
                         mouse = p
                         armed = !NSEvent.modifierFlags.isDisjoint(with: [.command, .shift])
                         let new = grab(p, perPoint(width))
                         if new != over { over = new }
+                        let tip = overNote
+                        if tip != grip.tip?.id { grip.tip = tip.map { ($0, p.x) } }
                         if case .blur? = new { edit.prepareLive() }
                         if case .blurEnd? = new { edit.prepareLive() }
                     } else {
                         over = nil
+                        if grip.tip != nil { grip.tip = nil }
                     }
                 }
                 .pointer(pointer)
@@ -315,8 +327,12 @@ struct EditTimeline: View {
                     if let text = hint { let half = min(text.count > 40 ? 210.0 : 120, width / 2)
                         DragHint(text: text).position(x: min(max(mouse.x, half), width - half), y: 11) }
                 }
-                .overlay(Wheel { x, y, pinch, at in wheel(x, y, pinch, at, width) })
+                .overlay(Wheel { x, y, pinch, at in
+                    if grip.tip != nil { grip.tip = nil }
+                    wheel(x, y, pinch, at, width)
+                })
                 .clipped()
+                .overlay(alignment: .topLeading) { noteTip(width) }
             }
             .frame(height: height)
             Button { more() } label: {
@@ -328,6 +344,16 @@ struct EditTimeline: View {
             .buttonStyle(.plain).focusable(false).disabled(edit.media == nil)
             .howTo("Continue recording", "Records more, from the end of this take.")
             .padding(.top, Self.ruler).frame(height: height, alignment: .top)
+        }
+    }
+
+    /// A white card with all of a note's words, over its bar. Drawn here, quick, and above the row, so nothing clips it.
+    @ViewBuilder private func noteTip(_ width: Double) -> some View {
+        if let tip = grip.tip, drag == nil, !edit.playing, let n = edit.note(tip.id), let row = noteRows.first(where: { $0.note.id == n.id })?.row {
+            let top = notesTop + Double(row) * Self.blurRow
+            NoteTip(note: n, at: tip.x, width: width)
+                .frame(width: width, height: max(top - 6, 0), alignment: .bottomLeading)
+                .allowsHitTesting(false)
         }
     }
 
@@ -444,9 +470,9 @@ struct EditTimeline: View {
         case let .noteEnd(id, start)?:
             let n = edit.note(id)
             if drag != nil { return time(start ? n?.start : n?.end) }
-            return start ? "Drag to change when the note starts" : "Drag to change when the note ends"
+            return nil
         case let .note(id)?:
-            return drag != nil ? time(edit.note(id)?.start) : armed ? "Drag to move it" : "Drag: playhead. Cmd or Shift and drag: move it. Right-click for more."
+            return drag != nil ? time(edit.note(id)?.start) : nil
         case let .screenEnd(_, start)?: return start ? "Drag to change when the screen shows up" : "Drag to change when the screen goes away"
         case .screen?: return "Right-click to change how the screen shows"
         case .screenRow?: return "Right-click to show the screen here"
@@ -801,7 +827,13 @@ struct EditTimeline: View {
                 let on = edit.selection == .note(n.id)
                 c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((n.tag?.color ?? .yellow).opacity(on ? 1 : 0.75)))
                 if on { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
-                if r.width > 40 { c.draw(Text(n.text).font(.system(size: 11, weight: .semibold)).foregroundColor(.black), at: CGPoint(x: r.minX + 6, y: r.midY), anchor: .leading) }
+                // The words stay inside the bar, on one line, from the left edge of what is shown. A bar too narrow has none.
+                let from = max(r.minX, 0) + 6, room = min(r.maxX, width) - from - 6
+                if room >= 24 {
+                    var inside = c
+                    inside.clip(to: Path(roundedRect: r, cornerRadius: 4))
+                    inside.draw(Text(NoteText.line(n.text, width: room)).font(.system(size: 11, weight: .semibold)).foregroundColor(n.tag == nil ? .black : .white), at: CGPoint(x: from, y: r.midY), anchor: .leading)
+                }
             }
         }
         for (b, row) in t.blurRows {

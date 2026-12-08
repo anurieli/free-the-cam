@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.30 (2026-12-08)
+
+- Drag anywhere on the timeline to move the playhead. To move a part, a note or a blur, hold Cmd or Shift and drag it.
+- Notes wrap while you type, and the box grows, so you always see all of it.
+- On the timeline, a note's words stay inside its bar. Point at it to read all of it on a white card, and double-click it to change it.
+- Right-click a note, on the picture or on the timeline: End Here ends it at the playhead, and Duplicate makes a copy that starts there.
+- Four new tags: Screenshot, Graphic, Sound and Zoom. The tags show under a note you click, and each one says what it means. A tag is never needed.
+
 ## 1.29 (2026-12-08)
 
 - Color. Click Color at the bottom and pick a palette: Natural, Golden hour, Teal and orange, Moody blue, Film, Pastel, Earth or Noir. Each one is shown on your own picture. Strength sets how much of it you want.

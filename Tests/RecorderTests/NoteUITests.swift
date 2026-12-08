@@ -1,4 +1,5 @@
 import AVFoundation
+import SwiftUI
 import XCTest
 @testable import Capture
 @testable import Document
@@ -141,5 +142,181 @@ final class NoteUITests: XCTestCase {
         XCTAssertTrue(edit.showing.isEmpty)
         edit.undo()
         XCTAssertEqual(edit.showing.count, 2)
+    }
+
+    // MARK: Typing, bars, menu
+
+    private func shot(_ view: some View, _ size: CGSize, _ name: String, wait: Double = 0.6) async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { return }
+        let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).environment(\.colorScheme, .dark))
+        host.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = host
+        try await Task.sleep(for: .seconds(wait))
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(name).png"))
+    }
+
+    func testTypingWraps() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        edit.seek(1)
+        edit.addNote(x: 0.5, y: 0.9)
+        let long = "Put the photo of the beach here and keep it up while I talk about the trip, then Supercalifragilisticexpialidocious_and_a_very_long_word_with_no_spaces_at_all and one more line."
+        edit.finishNote(long)
+        let id = try XCTUnwrap(edit.selectedNote?.id)
+        XCTAssertEqual(edit.note(id)?.height ?? 0, 0.12, accuracy: 1e-9, "no height given, none grown")
+        // The words need more than the box: taller, and still in the picture.
+        let v = CGRect(x: 0, y: 0, width: 640, height: 360)
+        let need = NoteText.height(long, width: 0.3 * v.width, picture: v.height)
+        XCTAssertGreaterThan(need, 0.12 * v.height * 2)
+        XCTAssertEqual(NoteText.height("", width: 200, picture: 360), NoteText.height("A", width: 200, picture: 360))
+        XCTAssertLessThan(NoteText.height("one two", width: 200, picture: 360), NoteText.height("one two\nthree\nfour", width: 200, picture: 360))
+        edit.editNote(id)
+        try await shot(NoteLayer(edit: edit).background(Color(white: 0.25)), CGSize(width: 640, height: 360), "note-typing-long")
+        // Enter keeps it with the height the words needed, inside the picture, as one step.
+        edit.finishNote(long, height: need / v.height)
+        let n = try XCTUnwrap(edit.note(id))
+        XCTAssertEqual(n.height, need / v.height, accuracy: 1e-9)
+        XCTAssertLessThanOrEqual(n.y + n.height, 1 + 1e-9)
+        XCTAssertGreaterThan(n.height, 0.12)
+        XCTAssertEqual(n.text, long)
+        edit.undo()
+        XCTAssertEqual(edit.note(id)?.height ?? 0, 0.12, accuracy: 1e-9)
+        XCTAssertEqual(edit.note(id)?.text, long, "the undo was one step: the first, before the box grew, is what is left")
+        // More than the whole picture is capped at the picture.
+        var big = Note("x", start: 0, x: 0.5, y: 0.8)
+        big.fit(height: 4)
+        XCTAssertEqual(big.height, 1)
+        XCTAssertEqual(big.y, 0)
+        // A small picture.
+        XCTAssertGreaterThanOrEqual(NoteText.size(100), 10)
+        XCTAssertLessThanOrEqual(NoteText.size(2000), 20)
+        try await shot(NoteLayer(edit: edit).background(Color(white: 0.25)), CGSize(width: 320, height: 180), "note-typing-small")
+    }
+
+    func testBarsAndMenu() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        let words = ["Photo of the beach with the whole family in it", "Screenshot of the article", "Logo", "Chart of the numbers going up", "Big words: it works", "Name and title of the guest", "Other video", "Music swells", "Move in on the screen", "No tag, just a note to whoever edits this, with many words that run on and on"]
+        for (i, t) in ([nil] + Note.Tag.allCases.map { Optional($0) }).enumerated() {
+            edit.addNote(x: 0.5, y: 0.5)
+            edit.finishNote(words[i])
+            let id = try XCTUnwrap(edit.selectedNote?.id)
+            edit.tagNote(id, t)
+            edit.dragNote(id) { $0.start = Double(i) * 0.45; $0.end = Double(i) * 0.45 + (i % 3 == 0 ? 0.12 : 1.4) }
+            edit.endDrag("Move Note")
+        }
+        XCTAssertEqual(edit.timeline.notes?.count, 10)
+        edit.seek(1)
+        let wide = edit.timeline.notes![0].id
+        try await shot(EditTimeline(edit: edit).background(Color.panel), CGSize(width: 800, height: 330), "notes-row")
+        edit.selection = .note(try XCTUnwrap(edit.timeline.notes?[1].id))
+        edit.grip.tip = (edit.timeline.notes![1].id, 300)
+        try await shot(EditTimeline(edit: edit).background(Color.panel), CGSize(width: 800, height: 330), "notes-row-tip", wait: 1)
+        edit.grip.tip = nil
+        _ = wide
+    }
+
+    func testEndHereAndDuplicate() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        edit.seek(1)
+        edit.addNote(x: 0.5, y: 0.5); edit.finishNote("Hello")
+        let id = try XCTUnwrap(edit.selectedNote?.id)
+        // At its very start: none.
+        XCTAssertFalse(edit.canEndNoteHere(id))
+        edit.endNoteHere(id)
+        XCTAssertNil(edit.note(id)?.end)
+        // Before it: none.
+        edit.seek(0.5)
+        XCTAssertFalse(edit.canEndNoteHere(id))
+        // Inside: ends it, one undo step, never removes it.
+        edit.seek(3)
+        XCTAssertTrue(edit.canEndNoteHere(id))
+        edit.endNoteHere(id)
+        XCTAssertEqual(try XCTUnwrap(edit.note(id)?.end), 3, accuracy: 0.05)
+        XCTAssertFalse(edit.canEndNoteHere(id), "not past its end")
+        edit.undo()
+        XCTAssertNil(edit.note(id)?.end)
+        XCTAssertNotNil(edit.note(id))
+        // With a cut between the start and the playhead it still ends where the playhead is.
+        edit.seek(2)
+        edit.change("Cut") { _ = $0.addCut(1.4, 1.8, why: "Cut", in: edit.length) }
+        edit.seek(4)
+        XCTAssertTrue(edit.canEndNoteHere(id))
+        edit.endNoteHere(id)
+        XCTAssertEqual(try XCTUnwrap(edit.note(id)?.end), edit.head.recorded, accuracy: 1e-9)
+        edit.undo()
+
+        // Duplicate.
+        edit.tagNote(id, .zoom)
+        edit.seek(2)
+        edit.duplicateNote(id)
+        XCTAssertEqual(edit.timeline.notes?.count, 2)
+        let copy = try XCTUnwrap(edit.selectedNote)
+        let first = try XCTUnwrap(edit.note(id))
+        XCTAssertNotEqual(copy.id, id)
+        XCTAssertEqual([copy.text, copy.tag?.rawValue], [first.text, "zoom"])
+        XCTAssertEqual([copy.width, copy.height], [first.width, first.height])
+        XCTAssertEqual(copy.start, 2, accuracy: 0.05)
+        XCTAssertNil(copy.end, "no end stays none")
+        XCTAssertNotEqual(copy.x, first.x)
+        XCTAssertLessThanOrEqual(copy.x + copy.width, 1 + 1e-9)
+        XCTAssertLessThanOrEqual(copy.y + copy.height, 1 + 1e-9)
+        edit.undo()
+        XCTAssertEqual(edit.timeline.notes?.count, 1)
+        // A note with an end keeps its length, clamped to the take.
+        edit.dragNote(id) { $0.start = 1; $0.end = 3 }
+        edit.endDrag("Move Note")
+        edit.seek(edit.length)
+        edit.duplicateNote(id)
+        let late = try XCTUnwrap(edit.selectedNote)
+        XCTAssertLessThan(late.start, edit.length, "starts early enough to show")
+        XCTAssertLessThanOrEqual(try XCTUnwrap(late.end), edit.length + 0.11)
+        XCTAssertGreaterThan(try XCTUnwrap(late.end), late.start)
+        // Near the corner it still stays inside.
+        edit.dragNote(id) { $0.x = 1 - $0.width; $0.y = 1 - $0.height }
+        edit.endDrag("Move Note")
+        edit.duplicateNote(id)
+        let corner = try XCTUnwrap(edit.selectedNote)
+        XCTAssertLessThanOrEqual(corner.x + corner.width, 1 + 1e-9)
+        XCTAssertLessThanOrEqual(corner.y + corner.height, 1 + 1e-9)
+        XCTAssertNotEqual([corner.x, corner.y], [edit.note(id)!.x, edit.note(id)!.y])
+    }
+
+    func testTipsAndBarLine() {
+        for t in Note.Tag.allCases {
+            XCTAssertFalse(t.tip.isEmpty)
+            XCTAssertFalse((t.label + t.tip).contains(";") || (t.label + t.tip).contains("\u{2014}") || (t.label + t.tip).contains("\u{2013}"), t.rawValue)
+        }
+        XCTAssertEqual(Set(Note.Tag.allCases.map(\.tip)).count, 9)
+        XCTAssertEqual(Note.Tag?.none.tipText, noTagTip)
+        XCTAssertEqual(Optional(Note.Tag.photo).tipText, "Put a photo here.")
+        // A bar's words are one line that fits, with an ellipsis.
+        XCTAssertEqual(NoteText.line("Hi", width: 100), "Hi")
+        let cut = NoteText.line("A long long long long note text that cannot fit", width: 80)
+        XCTAssertTrue(cut.hasSuffix("\u{2026}"), cut)
+        XCTAssertLessThan(cut.count, 20)
+        XCTAssertEqual(NoteText.line("one\ntwo", width: 200), "one two")
+        XCTAssertEqual(NoteText.line("Wide", width: 4), "")
+        XCTAssertGreaterThanOrEqual(NoteTip.cardWidth("Hi", row: 800), 130)
+        XCTAssertLessThanOrEqual(NoteTip.cardWidth(String(repeating: "word ", count: 80), row: 800), 320)
+        XCTAssertLessThanOrEqual(NoteTip.cardWidth(String(repeating: "word ", count: 80), row: 200), 192)
+    }
+
+    func testTagWhileTyping() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        edit.seek(1)
+        edit.addNote(x: 0.5, y: 0.5)
+        edit.tagNote(edit.typing!.id, .sound)
+        edit.finishNote("Music here")
+        XCTAssertEqual(edit.selectedNote?.tag, .sound)
+        XCTAssertEqual(edit.timeline.notes?.count, 1)
+        edit.undo()
+        XCTAssertNil(edit.timeline.notes, "words and tag were one step")
     }
 }

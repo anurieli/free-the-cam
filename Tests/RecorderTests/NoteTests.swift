@@ -183,4 +183,45 @@ final class NoteTests: XCTestCase {
         let wrong = try await call(on, "get_notes", ["take": "nope"])
         XCTAssertTrue(wrong.wrong)
     }
+
+    /// What version 1.28 reads a note as: a tag it doesn't know would fail the whole edit.
+    private struct OldNote: Codable {
+        enum Tag: String, Codable { case photo, logo, headline, text, broll }
+        var id: UUID, text: String, tag: Tag?, start: Double, end: Double?, x: Double, y: Double, width: Double, height: Double
+    }
+
+    func testNewTagsAndOldVersions() throws {
+        for tag in Note.Tag.allCases {
+            let n = Note("Words", tag: tag, start: 1, end: 2, x: 0.1, y: 0.2)
+            let json = try JSONEncoder().encode(n)
+            XCTAssertEqual(try JSONDecoder().decode(Note.self, from: json), n, tag.rawValue)
+            // The older version opens it, with the older tags only.
+            let old = try JSONDecoder().decode(OldNote.self, from: json)
+            XCTAssertEqual(old.tag?.rawValue, tag.isOld ? tag.rawValue : nil, tag.rawValue)
+            XCTAssertEqual(old.text, "Words")
+        }
+        XCTAssertEqual(Note.Tag.allCases.count, 9)
+        XCTAssertEqual(Set(Note.Tag.allCases.filter { !$0.isOld }.map(\.rawValue)), ["screenshot", "graphic", "sound", "zoom"])
+        // A whole edit with a new tag still opens in the older version.
+        var t = Timeline()
+        t.addNote(Note("a", tag: .screenshot, start: 0, x: 0, y: 0))
+        t.addNote(Note("b", tag: .photo, start: 1, x: 0, y: 0))
+        let data = try JSONEncoder().encode(t)
+        XCTAssertEqual(try JSONDecoder().decode(Timeline.self, from: data), t)
+        // A tag this version doesn't know is none, and the note stays.
+        let n = Note("Keep me", tag: .logo, start: 1, x: 0, y: 0)
+        var obj = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(n)) as? [String: Any])
+        obj["tag"] = "hologram"
+        let unknown = try JSONDecoder().decode(Note.self, from: JSONSerialization.data(withJSONObject: obj))
+        XCTAssertEqual(unknown.text, "Keep me")
+        XCTAssertNil(unknown.tag)
+        obj["tag"] = nil
+        obj["newTag"] = "teleport"
+        XCTAssertNil(try JSONDecoder().decode(Note.self, from: JSONSerialization.data(withJSONObject: obj)).tag)
+        // A file with no tag at all, as written by 1.26.
+        obj["newTag"] = nil
+        XCTAssertNil(try JSONDecoder().decode(Note.self, from: JSONSerialization.data(withJSONObject: obj)).tag)
+        // Distinct on screen, and each says something.
+        XCTAssertEqual(Set(Note.Tag.allCases.map(\.rawValue)).count, 9)
+    }
 }

@@ -1441,7 +1441,8 @@ final class EditorModel: ObservableObject {
     }
 
     /// Enter, or clicking away. Words make a new note. Nothing makes none.
-    func finishNote(_ text: String) {
+    /// `height` is how tall the box had to be for the words, as a share of the frame.
+    func finishNote(_ text: String, height: Double? = nil) {
         guard var n = typing else { return }
         typing = nil
         notedAt = Date()
@@ -1449,11 +1450,20 @@ final class EditorModel: ObservableObject {
         if typingNew {
             if !words.isEmpty {
                 n.text = words
+                n.fit(height: height)
                 change("Note") { $0.notes = ($0.notes ?? []) + [n] }
                 selection = .note(n.id)
             }
-        } else if !words.isEmpty, words != n.text {
-            changeNote(n.id, "Change Note") { $0.text = words }
+        } else if let was = note(n.id) {
+            let now = words.isEmpty ? was.text : words
+            let tall = height.map { $0 > was.height + 0.0005 } ?? false
+            if now != was.text || n.tag != was.tag || tall {
+                changeNote(n.id, "Change Note") {
+                    $0.text = now
+                    $0.tag = n.tag
+                    $0.fit(height: height)
+                }
+            }
         }
         resume()
     }
@@ -1513,7 +1523,37 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    func tagNote(_ id: UUID, _ tag: Note.Tag?) { changeNote(id, "Tag Note") { $0.tag = tag } }
+    /// A note being typed has its tag kept with the words, as one step.
+    func tagNote(_ id: UUID, _ tag: Note.Tag?) {
+        if typing?.id == id { typing?.tag = tag } else { changeNote(id, "Tag Note") { $0.tag = tag } }
+    }
+
+    /// Not at the note's very start, or a note of no length would be left.
+    func canEndNoteHere(_ id: UUID) -> Bool {
+        guard let n = note(id) else { return false }
+        let t = head.recorded
+        return t > n.start + 0.05 && t < (n.end ?? length)
+    }
+
+    /// Ends it at the playhead and keeps it. Never removes it, unlike X right after it starts.
+    func endNoteHere(_ id: UUID) {
+        guard canEndNoteHere(id) else { return }
+        let t = head.recorded
+        changeNote(id, "End Note") { $0.end = t }
+    }
+
+    /// A copy from the playhead, a little to the side, selected. The same words, tag, size and length.
+    func duplicateNote(_ id: UUID) {
+        guard var n = note(id) else { return }
+        let was = n, last = max(0, length - 0.5)
+        n.id = UUID()
+        n.start = min(max(head.recorded, 0), last)
+        if let end = was.end { n.end = min(max(n.start + (end - was.start), n.start + 0.1), max(length, n.start + 0.1)) }
+        n.x = n.x + 0.03 > 1 - n.width ? max(0, n.x - 0.03) : n.x + 0.03
+        n.y = n.y + 0.03 > 1 - n.height ? max(0, n.y - 0.03) : n.y + 0.03
+        change("Duplicate Note") { $0.notes = ($0.notes ?? []) + [n] }
+        selection = .note(n.id)
+    }
 
     // MARK: The timeline on screen
 

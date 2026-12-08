@@ -137,7 +137,9 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Drag a note, resize it by a corner, or drag its edges on the Notes row | Drag it, or a dot, or its bar | Tested through the editor, mouse handling built |
 | End a note at the playhead, or remove one just started | X on the note, or Delete | Tested |
 | Clear every showing note at once | Clear screen | Tested |
-| Tag or delete a note | Right-click it | Tagging and deleting tested, menu built |
+| Tag a note, with a tooltip on each tag | Chips under the note, or right-click it | Tagging tested, chips and menu built |
+| End a note here, or duplicate it | Right-click it, on the picture or its bar | Tested through the editor, menu built |
+| Read a note's words on its bar | Hover the bar | White card built and looked at in a picture |
 | Change how the picture looks with one click: a palette, shown on your own frame | Color, at the right | Picking, undo, saving and loading tested, how it looks needs the color engine |
 | Make a palette from a photo, save your own, import or export a LUT | From a photo, Advanced | Tested with a made-up engine, the real colors not checked yet |
 | Fix light and color in one click, and match camera 2 to camera 1 | Color | Tested with a made-up engine, the real result not checked yet |
@@ -344,9 +346,10 @@ Hide a face, a name or anything else in the picture. It's hidden in the videos y
 
 Write on the picture for whoever edits the video later. A note is never in the exported picture, but every export comes with a list of them.
 
-- **Note** (`W`): Double-click the picture, press W, or click Note. Type what should go there, like “photo of my dog”, then press Enter. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words.
-- **End a note** (`Delete`): Click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead.
-- **Tag a note**: Right-click it and pick Photo, Logo, Headline, Text or B-roll. None takes the tag off.
+- **Note** (`W`): Double-click the picture, press W, or click Note. Type what should go there, like “photo of my dog”, then press Enter. Long words wrap and the box grows, so you see it all. Option or Shift Enter starts a new line. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words.
+- **End a note** (`Delete`): Click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead. Right-click a note and choose End Here to stop it at the playhead without ever removing it.
+- **Tag a note**: Tell whoever edits what to put there. Click a tag under the note while you type or after, or right-click it and pick one. Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound or Zoom. Hover a tag to see what it means. None is just a note: it still comes with the export, and whoever edits decides.
+- **Duplicate a note**: Right-click a note, on the picture or on its bar, and choose Duplicate. The copy starts at the playhead, a little to the side, with the same words, tag, size and length. Cmd Z takes it back.
 - **Delete a note**: Right-click it, on the picture or on its bar, and choose Delete Note.
 - **Clear screen**: Shows when two or more notes are on. It ends all of them at the playhead, in one step.
 
@@ -460,12 +463,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.30**: Drag anywhere on the timeline to move the playhead. Hold Cmd or Shift to move a part. Notes wrap as you type, and right-clicking one can end it here or duplicate it.
 - **Version 1.29**: Color. Click Color at the bottom and pick a palette. You can also make one from a photo you like. The sliders are under Advanced.
 - **Version 1.28**: Record two cameras at once. Click Picture above the preview and choose a Second camera. In the editor, press 1 or 2 to choose which one shows.
 - **Version 1.27**: Two camera angles. Right-click a take, choose Add Second Camera and pick the other camera's video. In the editor, press 1 or 2 to choose which camera shows.
 - **Version 1.26**: Write notes on the picture. Double-click it and type what should go there, and click the X when it should go away. Your export comes with a list of them, for whoever edits the video.
 - **Version 1.25**: More pauses are found. A click or a lip smack in the middle of a silence no longer hides it.
-- **Version 1.24**: Cut pauses as short as you like, also where two parts meet. A strip above the timeline shows the whole take, and Cmd and scroll zooms. The Blur menu is now Masking, at the bottom.
 
 ## Where a take goes
 
