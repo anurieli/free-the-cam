@@ -20,6 +20,10 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package private(set) var isMuted = false
     package private(set) var ownCard = UserDefaults.standard.bool(forKey: "ownCard")
     private var standIn: StandIn?
+    /// The camera for reference that sends nothing. The Mac's own does that when its lid is closed.
+    private var quiet: String?  // main
+    private var lastFrames = Date()  // main
+    package var noReference: Bool { ownCard && quiet != nil }
     package private(set) var currentFiles: TakeFiles?
 
     /// Where takes go. Tests point this elsewhere.
@@ -120,7 +124,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         }
         nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: .main) { [weak self] _ in
             CameraReport.note("Interrupted")
-            guard self?.isOn == true else { return }
+            guard self?.isOn == true, self?.ownCard == false else { return }
             self?.delegate?.engine(didFail: RecorderError("macOS interrupted the camera. Another app may be using it."))
         }
         lastTick = Date()
@@ -141,7 +145,12 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package func turnOn() {
         guard !isOn, timer != nil else { return }
         isOn = true
-        useCamera(Self.cameras().first { $0.uniqueID == selectedVideoID }, format: activeFormat?.id)
+        if ownCard {
+            quiet = nil
+            useCamera(pickCamera(cameraOK ? Self.cameras() : []))
+        } else {
+            useCamera(Self.cameras().first { $0.uniqueID == selectedVideoID }, format: activeFormat?.id)
+        }
         useMic(Self.mics().first { $0.uniqueID == selectedAudioID })
         updateStandIn()
         delegate?.engineDevicesChanged()
@@ -177,11 +186,25 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             return (frameCount, arriving)
         }
         let live = count > 0
+        if live { lastFrames = Date() }
+        if standIn == nil, selectedVideoID != nil, Self.givesUp(ownCard: ownCard, isOn: isOn, waiting: state == .idle || isTaking && writer?.hasStarted == false, silent: Date().timeIntervalSince(lastFrames)) { giveUp() }
         delegate?.engine(didUpdateVideoStats: Double(count) / max(dt, 0.1), dropped: writer?.dropped ?? 0,
                          width: live ? size.w : 0, height: live ? size.h : 0)
         if state == .recording, let w = writer, !w.hasStarted, Date().timeIntervalSince(startedAt) > 5 {
             end(problem: "No video arrived from the camera")
         }
+    }
+
+    /// When a picture that's only for reference doesn't come, the take goes without it.
+    static func givesUp(ownCard: Bool, isOn: Bool, waiting: Bool, silent: Double) -> Bool { ownCard && isOn && waiting && silent > 3 }
+
+    /// Black instead.
+    private func giveUp() {
+        CameraReport.note("No reference picture, going on without")
+        quiet = selectedVideoID ?? quiet
+        useCamera(nil)
+        updateStandIn()
+        delegate?.engineDevicesChanged()
     }
 
     // MARK: devices
@@ -205,8 +228,11 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     private func pickCamera(_ all: [AVCaptureDevice]) -> AVCaptureDevice? {
         if ownCard {
-            guard let saved = UserDefaults.standard.string(forKey: "referenceID") else { return all.first { $0.deviceType == .builtInWideAngleCamera } }
-            return all.first { $0.uniqueID == saved }
+            let saved = UserDefaults.standard.string(forKey: "referenceID")
+            let found = all.first { saved == nil ? $0.deviceType == .builtInWideAngleCamera : $0.uniqueID == saved }
+            // Its lid is closed.
+            if let found, found.isSuspended { quiet = found.uniqueID }
+            return found?.uniqueID == quiet ? nil : found
         }
         let saved = UserDefaults.standard.string(forKey: "videoID")
         return all.first { $0.uniqueID == saved } ?? all.first { Self.isOsmo($0.localizedName) }
@@ -234,7 +260,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         videoDevices = cams.map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) }
         audioDevices = mics.map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) }
         if isTaking {
-            if let gone, gone == selectedVideoID { end(problem: "The camera was unplugged") }
+            // A picture for reference isn't worth ending a take for.
+            if let gone, gone == selectedVideoID, !ownCard { end(problem: "The camera was unplugged") }
             else if let gone, gone == selectedAudioID { end(problem: "The mic was unplugged") }
         } else if state == .idle {
             let cam = pickCamera(cams), mic = pickMic(mics)
@@ -248,6 +275,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package func setOwnCard(_ on: Bool, camera: String?) {
         guard state == .idle else { return }
         ownCard = on
+        quiet = nil
         UserDefaults.standard.set(on, forKey: "ownCard")
         if let camera { UserDefaults.standard.set(camera, forKey: on ? "referenceID" : "videoID") }
         devicesChanged()
@@ -350,7 +378,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     /// In Auto, when nothing has arrived some seconds after a size was set.
     private func trySmaller(after attempt: Int) {
-        guard attempt == cameraAttempt, isOn, state == .idle, isAuto, lock.withLock({ camera.frames }) == 0,
+        guard attempt == cameraAttempt, isOn, !ownCard, state == .idle, isAuto, lock.withLock({ camera.frames }) == 0,
               let from = activeFormat, let to = smaller, let device = Self.cameras().first(where: { $0.uniqueID == selectedVideoID }) else { return }
         CameraReport.note("Nothing arrived at \(from.label), trying \(to.label)")
         useCamera(device, format: to.id)
@@ -370,6 +398,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         cameraAttempt += 1
         let attempt = cameraAttempt
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.trySmaller(after: attempt) }
+        lastFrames = Date()
         selectedVideoID = device?.uniqueID
         let all = device.map(Self.choices) ?? []
         formats = all.map(\.info)
@@ -455,10 +484,11 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     @discardableResult package func start(codec wanted: VideoCodecChoice, small: Bool = false) throws -> TakeFiles {
         guard state == .idle else { throw RecorderError("Already recording") }
+        if ownCard, isOn, standIn == nil, lock.withLock({ arriving.w }) == 0 || Date().timeIntervalSince(lastFrames) > 2 { giveUp() }
         guard standIn != nil || videoDevices.contains(where: { $0.id == selectedVideoID }) else { throw RecorderError("No camera connected") }
         guard selectedAudioID != nil else { throw RecorderError("No mic connected") }
         let (ch, w, heard) = lock.withLock { (micChannels, arriving.w, lastAudioAt) }
-        guard w > 0 else { throw RecorderError("The camera is not sending video yet. Wait a moment or replug it.") }
+        guard w > 0 || standIn != nil else { throw RecorderError("The camera is not sending video yet. Wait a moment or replug it.") }
         guard ch > 0, Date().timeIntervalSince(heard) < 2 else {
             throw RecorderError("The mic is not sending sound yet. Pick another mic or replug it.")
         }

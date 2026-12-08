@@ -7,6 +7,8 @@ Use the script, the mic and the marks here, while the picture is recorded by a c
 - It is off until it is picked, at the bottom of the camera menu. Picking a camera turns it off.
 - Recording, Record over, Insert and all marks work as always. A one-line reminder says to press record on the camera first. Nothing makes a sound.
 - The picture here is for reference only, and says so. It is the Mac's own camera, another one, or none. With Off, the take has a black picture.
+- A reference picture that doesn't come never stops a recording. After 3 seconds of nothing, or at once when the Mac's lid is closed, the take gets a black picture. A grey line says so, and nothing red. Unplugging it doesn't end the take. Turning the camera on again tries again.
+- The reminder can be dismissed, until the app is opened again.
 - The reference picture is saved small: HEVC that fits in 720p, whatever the codec setting. This is the only picture that is scaled. A part recorded into a bigger take is saved at the camera's size, to fit it.
 - Each take made this way says Waiting for camera file until its whole length has the camera's picture. A part recorded into a take counts too.
 - When a clip from the time of a waiting take turns up, imported, in Footage or on a card, a message offers to attach it. It opens [Replace the picture](../editing/replace-picture.md), which lines it up by sound and asks before anything changes.
@@ -25,6 +27,7 @@ Use the script, the mic and the marks here, while the picture is recorded by a c
 | 2026-12-07 | Nothing said which takes still needed the camera's file. | A label on the take, and an offer when the file turns up. |
 | 2026-12-07 | Two messages about the same clip, Attach and Import. Importing made a second take. | One message. An imported video can be attached, without another copy. |
 | 2026-12-07 | A picture only meant for reference took 35 GB. | It is saved small. |
+| 2026-12-08 | With the Mac's lid closed, its camera sent nothing, and recording was refused with a red warning about the picture. | It goes on with a black picture. |
 
 ## Code
 

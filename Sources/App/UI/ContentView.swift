@@ -270,9 +270,12 @@ private struct Notices: View {
                     Button("Not this one") { model.notNow(offer) }.focusable(false).help("Stops asking about this clip until you open Free the Cam again.")
                 }
             }
-            if model.ownCard, model.state == .idle, model.edit == nil || model.over != nil {
-                notice("Press record on your camera first.", .yellow) { EmptyView() }
+            if model.ownCard, !model.reminded, model.state == .idle, model.edit == nil || model.over != nil {
+                notice("Press record on your camera first.", .gray, text: .white) {
+                    Button("Dismiss") { model.reminded = true }.focusable(false).help("Hides this until you open Free the Cam again.")
+                }
             }
+            UpdateNotice(model: model, updater: model.updater)
             if let saving = model.saving {
                 if saving.running {
                     notice("Saving video \(min(saving.done.count + saving.problems.count + 1, saving.count)) of \(saving.count) in \(saving.folder.lastPathComponent)", .gray, text: .white) {

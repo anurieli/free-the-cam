@@ -82,7 +82,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    func applicationWillTerminate(_ notification: Notification) { AppModel.shared.willQuit() }
+    func applicationWillTerminate(_ notification: Notification) { 
+        AppModel.shared.willQuit()
+        AppModel.shared.updater.willQuit()
+    }
 }
 
 private struct TimelineMenu: View {

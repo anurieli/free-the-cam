@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.21 (2026-12-08)
+
+- When your camera records to its own card, you can always record. If the reference picture doesn't come, for example because the Mac's lid is closed, the take has a black one. No more red warning about a missing picture.
+- The reminder to press record on your camera can be dismissed.
+- When a newer version is ready on your Mac, a Restart now button switches to it. So does quitting.
+
 ## 1.20 (2026-12-07)
 
 - Claude can record for you, over MCP: start, pause, resume and stop. It's off until you turn on Let agents start recordings in the AI settings. The window always comes to the front and counts down from 3, and Esc cancels.

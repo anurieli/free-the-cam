@@ -401,18 +401,19 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 - **After each take**: Copy every take to a second drive, run your own command, or do nothing.
 - **Video codec**: How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more.
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
+- **Restart now**: Shows up when a newer Free the Cam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.
 - **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.
 
 #### What's new
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.21**: When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button.
 - **Version 1.20**: Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings.
 - **Version 1.19**: Everything about AI is in one place: click the gear, then AI. This help is shorter and easier to find your way in.
 - **Version 1.18**: Transcripts are better. They keep your ums and repeats, so you can cut them, and a 17-minute take takes seconds. For an older take, click Make it again above its transcript.
 - **Version 1.17**: When you delete a take that Footage has too, you pick whether it goes only from Free the Cam or everywhere.
 - **Version 1.16**: Clean up and Find fillers can use your ChatGPT plan, with no key, or your own models in Ollama. Pick one in the AI settings.
-- **Version 1.15**: Find fillers now understands what you said, instead of using a list of words. Clean up and fillers can use your Claude plan, with no key. And Settings can connect Claude with one click.
 
 ## Where a take goes
 

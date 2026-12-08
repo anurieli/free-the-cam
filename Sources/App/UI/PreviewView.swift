@@ -245,6 +245,7 @@ struct PreviewArea: View {
             VStack(spacing: 10) {
                 Image(systemName: "sdcard").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
                 message(model.isTaking ? "Your camera is recording to its card" : "Your camera records to its own card")
+                if model.noReference { Text("The Mac's camera isn't sending a picture. Is the lid closed? You can record without it.").font(.system(size: 15)).foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.center) }
             }
         } else if !model.prepared {
             message("Starting the camera...")

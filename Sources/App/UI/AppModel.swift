@@ -101,6 +101,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var mics: [DeviceInfo] = []
     @Published private(set) var cameraID: String?
     @Published private(set) var ownCard = false
+    @Published private(set) var noReference = false
+    /// The reminder was dismissed.
+    @Published var reminded = false
+    let updater = Updater()
     @Published private(set) var micID: String?
     @Published private(set) var formats: [FormatInfo] = []
     @Published private(set) var format: FormatInfo?
@@ -348,6 +352,7 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated { self?.restCamera() }
         }
         checkDisk()
+        updater.begin()
         engine.prepare { [weak self] camera, mic in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -498,6 +503,7 @@ final class AppModel: ObservableObject {
     private func refreshDevices() {
         if cameraOn != engine.isOn { cameraOn = engine.isOn }
         if ownCard != engine.ownCard { ownCard = engine.ownCard }
+        if noReference != engine.noReference { noReference = engine.noReference }
         cameras = engine.videoDevices
         mics = engine.audioDevices
         cameraID = engine.selectedVideoID
@@ -1756,7 +1762,7 @@ extension AppModel: CaptureEngineDelegate {
             if clock.fps != fps { clock.fps = fps }
             if clock.width != width { clock.width = width }
             if clock.height != height { clock.height = height }
-            if width > 0 || format == nil || !engine.isOn { lastFrame = Date() }
+            if width > 0 || format == nil || !engine.isOn || engine.ownCard { lastFrame = Date() }
             let none = Date().timeIntervalSince(lastFrame) > 4
             if none != noPicture { noPicture = none }
             guard let session = active?.session else { return }

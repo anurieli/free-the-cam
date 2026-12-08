@@ -114,6 +114,8 @@ package protocol CaptureControlling: AnyObject {
     func selectVideo(_ id: String)
     /// The real picture is recorded on a camera's own card. A camera here is only for reference, or there is none.
     var ownCard: Bool { get }
+    /// The camera for reference sends nothing, so takes have a black picture.
+    var noReference: Bool { get }
     /// `camera`: the one to use for reference ("" for none), or to record with when off. nil: as it was.
     func setOwnCard(_ on: Bool, camera: String?)
     /// nil = automatic best format.
