@@ -149,6 +149,13 @@ enum HelpCatalog {
             .init(name: "Change several blurs", text: "Under Blurs, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them."),
             .init(name: "Unblur", keys: ["Delete"], text: "Removes the blur you clicked. Or right-click it and choose Delete."),
         ]),
+        .init(title: "Notes", group: "Editing", note: "Write on the picture for whoever edits the video later. A note is never in the exported picture, but every export comes with a list of them.", entries: [
+            .init(name: "Note", keys: ["W"], text: "Double-click the picture, press W, or click Note. Type what should go there, like \u{201C}photo of my dog\u{201D}, then press Enter. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words."),
+            .init(name: "End a note", keys: ["Delete"], text: "Click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead."),
+            .init(name: "Tag a note", text: "Right-click it and pick Photo, Logo, Headline, Text or B-roll. None takes the tag off."),
+            .init(name: "Delete a note", text: "Right-click it, on the picture or on its bar, and choose Delete Note."),
+            .init(name: "Clear screen", text: "Shows when two or more notes are on. It ends all of them at the playhead, in one step."),
+        ]),
         .init(title: "Cut with AI", group: "AI", note: "It reads your transcript and cuts what you don't need. Cmd Z brings it all back, and your recording is never changed. Make a transcript first.", entries: [
             .init(name: "Clean up", text: "At the top of Items. One click cuts repeats, long pauses, fillers and slips. Then look through the lists and click Don't cut on anything you want to keep."),
             .init(name: "Tell it what to cut", text: "Under the Clean up button. Write it in your own words before you click it, like \u{201C}cut everything about my dog\u{201D} or \u{201C}keep only the part about sleep\u{201D}. It cuts only that. Leave it empty for a normal clean up."),
@@ -211,12 +218,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.26", text: "Write notes on the picture. Double-click it and type what should go there, and click the X when it should go away. Your export comes with a list of them, for whoever edits the video."),
             .init(name: "Version 1.25", text: "More pauses are found. A click or a lip smack in the middle of a silence no longer hides it."),
             .init(name: "Version 1.24", text: "Cut pauses as short as you like, also where two parts meet. A strip above the timeline shows the whole take, and Cmd and scroll zooms. The Blur menu is now Masking, at the bottom."),
             .init(name: "Version 1.23", text: "Cutting is simpler. Clean up cuts repeats, pauses and fillers in one click, and each cut has one button: Don't cut. No more switches, boxes or suggestions."),
             .init(name: "Version 1.22", text: "When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges."),
             .init(name: "Version 1.21", text: "When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button."),
-            .init(name: "Version 1.20", text: "Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings."),
         ]),
     ]
 

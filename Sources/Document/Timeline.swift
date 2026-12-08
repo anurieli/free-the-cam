@@ -158,7 +158,7 @@ package struct Timeline: Codable, Equatable {
     package var flipped: Bool?
     /// Parts of the picture that are hidden. See `hidden`.
     package var blurs: [Blur]?
-    /// New in 1.25.
+    /// New in 1.26.
     package var notes: [Note]?
 
     package init() {}

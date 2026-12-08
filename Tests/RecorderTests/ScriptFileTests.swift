@@ -220,6 +220,11 @@ final class ScriptFileTests: XCTestCase {
                 EditorBar(model: model, edit: edit)
             }), NSSize(width: 1500, height: 820))]
             // The whole window fits at every size, in the editor and the recorder.
+            edit.seek(5.5)
+            edit.addNote(x: 0.7, y: 0.2); edit.finishNote("Photo of the desk")
+            if let id = edit.selectedNote?.id { edit.tagNote(id, .photo) }
+            edit.addNote(x: 0.7, y: 0.4); edit.finishNote("Logo bottom left")
+            XCTAssertEqual(edit.timeline.notes?.count, 2)
             edit.seek(6); edit.addBlur(.box, .init(x: 0.2, y: 0.2, width: 0.2, height: 0.2))
             edit.renamed("A take with quite a long name for a small window")
             model.edit = edit

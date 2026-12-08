@@ -1,6 +1,6 @@
 import Foundation
 
-/// Something written on the picture, for whoever edits the video later. It is never in an export's picture. New in 1.25.
+/// Something written on the picture, for whoever edits the video later. It is never in an export's picture. New in 1.26.
 package struct Note: Codable, Equatable, Identifiable {
     package enum Tag: String, Codable, CaseIterable { case photo, logo, headline, text, broll }
 

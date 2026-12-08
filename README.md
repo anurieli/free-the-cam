@@ -31,6 +31,7 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 - Cut, move, silence and blur. Record over a part, or add one you forgot.
 - Your take becomes text: delete the words, and they're cut from the video.
 - Cut long pauses and things you said twice, and clean up your voice.
+- Write notes on the picture for whoever edits it. They come with the export, and never show in the video.
 - Undo anything, even after you quit. Your recording is never changed.
 
 **Let AI help, if you want**
@@ -94,6 +95,7 @@ Click a saved take to edit it:
 | `N` | Record over it from where you are |
 | `A` | Insert: split the take where you are and add a new part. Nothing is removed |
 | `B` | Blur part of the picture |
+| `W` | Write a note on the picture |
 | `C` | Show the original |
 | `E` | Continue recording from the end of this take, or click the + at the end of the timeline |
 | `R` | Back to the camera, for a new take |

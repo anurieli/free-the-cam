@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.26 (2026-12-08)
+
+- Write notes on the picture. Double-click it, press W, or click Note, and type what should go there. The video waits while you type and goes on when you press Enter. Drag the note where you want it, and click its X when it should go away. Notes have their own row under the timeline, and a tag if you like: Photo, Logo, Headline, Text or B-roll.
+- Every export of a take with notes comes with two files: the notes with their times and places, for programs, and a shot list to read. In the raw package they're also markers in Final Cut Pro. Notes are never in the video's picture.
+- Claude can read your notes over MCP, and add some if agents may edit.
+
 ## 1.25 (2026-12-08)
 
 - More pauses are found. A click or a lip smack in the middle of a silence no longer hides it.

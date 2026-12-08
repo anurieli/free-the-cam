@@ -10,7 +10,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Recording:** [Basic controls](recording/basics.md) · [Camera records to its own card](recording/own-card.md) · [Screen sharing](recording/screen-sharing.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md)
 
-**Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Items](editing/items.md) · [Transcript](editing/transcript.md) · [Blur](editing/blur.md) · [Script](editing/script.md) · [Agents](editing/agents.md)
+**Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Items](editing/items.md) · [Transcript](editing/transcript.md) · [Blur](editing/blur.md) · [Notes](editing/notes.md) · [Script](editing/script.md) · [Agents](editing/agents.md)
 
 **Saving:** [Takes and projects](saving/takes.md) · [Import](saving/import.md) · [Export](saving/export.md)
 

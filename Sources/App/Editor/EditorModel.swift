@@ -27,7 +27,7 @@ final class Playhead: ObservableObject {
 /// One take, open in the editor.
 @MainActor
 final class EditorModel: ObservableObject {
-    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID) }
+    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID), note(UUID) }
 
     @Published private(set) var take: TakeItem
     /// The only thing in the app that makes sound. Tests must never be heard.
@@ -80,6 +80,15 @@ final class EditorModel: ObservableObject {
     var span: Double { held?.total ?? axis.total }
 
     var onSaved: (() -> Void)?
+    /// Tells the person something short.
+    var onSay: ((String) -> Void)?
+    private(set) var told: String?
+    /// The note being typed. A new one is only in the timeline once it has words.
+    @Published private(set) var typing: Note?
+    private(set) var typingNew = false
+    private var resumes = false
+    /// When typing a note ended, so the click that ended it does not also play or pause.
+    private(set) var notedAt = Date.distantPast
 
     @Published private(set) var history = History()
     private var dragStart: Timeline?
@@ -657,13 +666,18 @@ final class EditorModel: ObservableObject {
         edit.step(name)
         history = edit.history ?? history
         timeline = new
-        changed()
+        var a = old, b = new
+        a.notes = nil
+        b.notes = nil
+        changed(onlyNotes: a == b)
     }
 
-    private func changed() {
+    private func changed(onlyNotes: Bool = false) {
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }) { selection = nil }
         if case let .blur(id)? = selection, timeline.blur(id) == nil { selection = nil }
+        if case let .note(id)? = selection, note(id) == nil { selection = nil }
         if case let .clip(r)? = selection, !clips.contains(r) { selection = nil }
+        if onlyNotes { return save() }  // the picture and sound are the same, so playback goes on
         if !picked.isEmpty {
             let left = picked.intersection(items(kind).map(\.id))
             if left != picked { choose(left) }
@@ -753,6 +767,7 @@ final class EditorModel: ObservableObject {
         case let .cut(id)? where timeline.cuts.first { $0.id == id }?.fill != nil: deletePart(id)
         case let .cut(id)?: restore(id)
         case let .blur(id)?: change("Remove Blur") { $0.removeBlur(id) }
+        case let .note(id)?: endNote(id)
         case nil: break
         }
     }
@@ -767,7 +782,7 @@ final class EditorModel: ObservableObject {
         switch selection {
         case let .clip(r)?: return .clip(r)
         case let .cut(id)?: return timeline.cuts.contains { $0.id == id && $0.fill != nil } ? .part(id) : nil
-        case .blur?, nil: return nil
+        case .blur?, .note?, nil: return nil
         }
     }
 
@@ -843,7 +858,7 @@ final class EditorModel: ObservableObject {
             kind = .blurs
             picked = [.blur(id)]
             lastPick = .blur(id)
-        case .clip?, nil: if !picked.isEmpty { picked = [] }
+        case .clip?, .note?, nil: if !picked.isEmpty { picked = [] }
         }
     }
 
@@ -1344,6 +1359,119 @@ final class EditorModel: ObservableObject {
         changeBlur(id) { $0.moveEnd(start: start, to: t, in: length) }
     }
 
+    // MARK: Notes
+
+    func note(_ id: UUID) -> Note? { timeline.notes?.first { $0.id == id } }
+    var selectedNote: Note? { if case let .note(id)? = selection { return note(id) } else { return nil } }
+
+    static func with(note id: UUID, in t: inout Timeline, _ body: (inout Note) -> Void) {
+        guard let i = t.notes?.firstIndex(where: { $0.id == id }) else { return }
+        body(&t.notes![i])
+    }
+
+    /// Starts a new note, centred here (shares of the frame), from the playhead now. Playback waits while it is typed.
+    func addNote(x: Double = 0.5, y: Double = 0.5, playing was: Bool? = nil) {
+        guard frameSize != .zero, !original, typing == nil, blurTool == nil else { return }
+        let start = max(0, min(head.recorded, length))
+        resumes = was ?? playing
+        pause()
+        var n = Note(start: start, x: 0, y: 0)
+        n.x = min(max(x - n.width / 2, 0), 1 - n.width)
+        n.y = min(max(y - n.height / 2, 0), 1 - n.height)
+        // Not exactly on top of one that shows now.
+        for _ in 0..<12 where (timeline.notes ?? []).contains(where: { $0.shows(at: start) && abs($0.x - n.x) < 0.01 && abs($0.y - n.y) < 0.01 }) {
+            n.x = n.x + 0.03 > 1 - n.width ? max(0, n.x - 0.06) : n.x + 0.03
+            n.y = n.y + 0.03 > 1 - n.height ? max(0, n.y - 0.06) : n.y + 0.03
+        }
+        typing = n
+        typingNew = true
+        selection = nil
+    }
+
+    func editNote(_ id: UUID) {
+        guard typing == nil, let n = note(id) else { return }
+        resumes = playing
+        pause()
+        typing = n
+        typingNew = false
+        selection = .note(id)
+    }
+
+    /// Enter, or clicking away. Words make a new note. Nothing makes none.
+    func finishNote(_ text: String) {
+        guard var n = typing else { return }
+        typing = nil
+        notedAt = Date()
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typingNew {
+            if !words.isEmpty {
+                n.text = words
+                change("Note") { $0.notes = ($0.notes ?? []) + [n] }
+                selection = .note(n.id)
+            }
+        } else if !words.isEmpty, words != n.text {
+            changeNote(n.id, "Change Note") { $0.text = words }
+        }
+        resume()
+    }
+
+    func cancelNote() {
+        guard typing != nil else { return }
+        typing = nil
+        notedAt = Date()
+        resume()
+    }
+
+    private func resume() {
+        if resumes, !playing { togglePlay() }
+        resumes = false
+    }
+
+    func changeNote(_ id: UUID, _ name: String = "Change Note", _ body: (inout Note) -> Void) {
+        change(name) { Self.with(note: id, in: &$0, body) }
+    }
+
+    /// Playing goes on while a note is dragged.
+    func dragNote(_ id: UUID, _ body: (inout Note) -> Void) { drag(pausing: false) { Self.with(note: id, in: &$0, body) } }
+
+    private func tell(_ text: String) {
+        told = text
+        onSay?(text)
+    }
+
+    /// Just after it starts, it was a mistake and it goes. Later, it stops at the playhead and stays. Playing goes on.
+    @discardableResult func endNote(_ id: UUID) -> Bool {
+        guard let n = note(id) else { return false }
+        let t = head.recorded
+        if t <= n.start + 0.5 {
+            deleteNote(id)
+        } else {
+            changeNote(id, "End Note") { $0.end = min(t, length) }
+            tell("Note ends here. Right-click it to delete it.")
+        }
+        return true
+    }
+
+    /// The notes showing now.
+    var showing: [Note] { (timeline.notes ?? []).filter { $0.shows(at: head.recorded) } }
+
+    /// Every note that shows now stops here, as one undo step.
+    func clearScreen() {
+        let t = head.recorded, ids = Set(showing.map(\.id))
+        guard !ids.isEmpty else { return }
+        change("Clear Screen") { tl in for id in ids { Self.with(note: id, in: &tl) { if t > $0.start { $0.end = min(t, length) } } } }
+    }
+
+    func deleteNote(_ id: UUID) {
+        if selection == .note(id) { selection = nil }
+        change("Remove Note") {
+            $0.notes?.removeAll { $0.id == id }
+            if $0.notes?.isEmpty == true { $0.notes = nil }
+        }
+    }
+
+    func tagNote(_ id: UUID, _ tag: Note.Tag?) { changeNote(id, "Tag Note") { $0.tag = tag } }
+
     // MARK: The timeline on screen
 
     /// In the timeline's time.
@@ -1378,8 +1506,8 @@ final class EditorModel: ObservableObject {
     }
 
     /// Shows a change while the mouse moves. `endDrag` makes it real, as one undo.
-    func drag(_ body: (inout Timeline) -> Void) {
-        if dragStart == nil { dragStart = timeline; pause() }
+    func drag(pausing: Bool = true, _ body: (inout Timeline) -> Void) {
+        if dragStart == nil { dragStart = timeline; if pausing { pause() } }
         guard var new = dragStart else { return }
         body(&new)
         timeline = new

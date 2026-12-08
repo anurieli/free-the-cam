@@ -911,6 +911,7 @@ final class AppModel: ObservableObject {
         stopWarming()
         restCamera()
         new.onSaved = { [weak self] in self?.library.reload() }
+        new.onSay = { [weak self] in self?.say($0) }
         edit = new
     }
 
@@ -1726,6 +1727,8 @@ final class AppModel: ObservableObject {
 
 extension AppModel {
     private func editKey(_ event: NSEvent, _ key: String, _ edit: EditorModel) -> Bool {
+        // Meant for the note, which is about to have the focus.
+        if edit.typing != nil { return true }
         let shift = event.modifierFlags.contains(.shift)
         switch event.keyCode {
         case 123: edit.step(shift ? -1 : -1.0 / 30); return true
@@ -1747,6 +1750,7 @@ extension AppModel {
         case "a": action = insertHere
         case "e": action = recordMore
         case "k": action = edit.star
+        case "w": action = { edit.addNote() }
         case "x": action = edit.cutPick
         case "b": action = { edit.startBlur(.box) }
         case "c": action = edit.toggleOriginal

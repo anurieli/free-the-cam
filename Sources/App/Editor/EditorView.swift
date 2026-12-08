@@ -24,8 +24,9 @@ struct EditorView: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { if case .blur? = edit.selection { edit.clearSelection() } else { edit.togglePlay() } }
+                .overlay { NoteClicks(edit: edit) }
                 .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
+                .overlay { NoteLayer(edit: edit) }
                 EditTimeline(edit: edit) { model.recordMore() }
             }
             ItemsPanel(model: model, edit: edit).frame(width: Self.side(fit))
@@ -206,15 +207,24 @@ struct EditTimeline: View {
     @AppStorage("timelineSize") private var scale = 1.0
     @State private var scaleStart: Double?
 
-    fileprivate enum Drag: Equatable { case head, section(Timeline.Section), trim(Timeline.Section, Bool), edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), screen(EditorModel.ScreenPart), screenEnd(EditorModel.ScreenPart, Bool), screenRow(Double) }
+    fileprivate enum Drag: Equatable { case head, section(Timeline.Section), trim(Timeline.Section, Bool), edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), note(UUID), noteEnd(UUID, Bool), screen(EditorModel.ScreenPart), screenEnd(EditorModel.ScreenPart, Bool), screenRow(Double) }
     private static let ruler = 22.0, gap = 4.0, blurRow = 20.0
     @Environment(\.fit) private var fit
     private var tall: Double { max(34, 62 * fit * min(max(scale, 0.6), 2)) }
     private var blurTop: Double { Self.ruler + tall * 2 + Self.gap * 2 }
+    private var noteRows: [(note: Note, row: Int)] { Note.rows(edit.timeline.notes ?? [], length: edit.length) }
+    private var noteLines: Int { (noteRows.map(\.row).max() ?? -1) + 1 }
+    private var notesTop: Double {
+        let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
+        return blurTop + Double(rows) * Self.blurRow + (rows > 0 ? Self.gap : 0)
+    }
     private var height: Double {
         let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
-        return blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0) + (edit.hasScreen ? Self.gap + Self.blurRow : 0)
+        return blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0)
+            + (noteLines > 0 ? Self.gap + Double(noteLines) * Self.blurRow : 0) + (edit.hasScreen ? Self.gap + Self.blurRow : 0)
     }
+    /// Several rows of notes have one label.
+    private var noteGap: Double { Double(max(0, noteLines - 1)) * Self.blurRow }
     /// Several rows of blurs have one label.
     private var rowsGap: Double { Double(max(0, edit.timeline.blurRows.map(\.row).max() ?? 0)) * Self.blurRow }
     private var screenTop: Double { edit.hasScreen ? height - Self.blurRow : .infinity }
@@ -281,6 +291,7 @@ struct EditTimeline: View {
                 .pointer(pointer)
                 .contextMenu {
                     if let id = overBlur { BlurMenu(edit: edit, id: id) }
+                    if let id = overNote { NoteMenu(edit: edit, id: id) }
                     switch over {
                     case let .screen(part)?, let .screenEnd(part, _)?:
                         Button("Screen Over Me") { edit.setScreen(part, .overlay) }
@@ -357,7 +368,8 @@ struct EditTimeline: View {
             }
             .frame(height: tall)
             if !edit.timeline.hidden.isEmpty { Text("Blur").frame(height: Self.blurRow).howTo("When it shows") }
-            if edit.hasScreen { Text("Screen").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Change it later") }
+            if noteLines > 0 { Text("Notes").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Note") }
+            if edit.hasScreen { Text("Screen").frame(height: Self.blurRow).padding(.top, noteLines > 0 ? noteGap : rowsGap).howTo("Change it later") }
             Spacer(minLength: 0)
         }
         .font(.system(size: tall < 60 ? 11 : 13)).controlSize(tall < 60 ? .small : .regular)
@@ -366,8 +378,8 @@ struct EditTimeline: View {
     }
 
     private func grab(_ p: CGPoint, _ per: Double) -> Drag? {
-        if let hit = screen(at: p, per) ?? blur(at: p, per) { return hit }
-        guard p.y >= Self.ruler, p.y < blurTop else { return nil }
+        if let hit = screen(at: p, per) ?? note(at: p, per) ?? blur(at: p, per) { return hit }
+        guard p.y >= Self.ruler, p.y < blurTop else { return nil }  // above the blurs
         let v = edit.left + p.x * per, axis = edit.axis
         if let b = edit.section(at: v) {
             let slack = min(6 * per, b.length / 4)
@@ -383,10 +395,17 @@ struct EditTimeline: View {
 
     private var pointer: Pointer? {
         switch held {
-        case .edge?, .blurEnd?, .screenEnd?, .trim?: return .sideways
-        case .blur?: return .move
+        case .edge?, .blurEnd?, .noteEnd?, .screenEnd?, .trim?: return .sideways
+        case .blur?, .note?: return .move
         case .section? where moving: return .move
         case .head?, .section?, .screen?, .screenRow?, nil: return nil
+        }
+    }
+
+    private var overNote: UUID? {
+        switch over {
+        case let .note(id)?, let .noteEnd(id, _)?: return id
+        default: return nil
         }
     }
 
@@ -411,6 +430,12 @@ struct EditTimeline: View {
             return start ? "Drag to change when the blur starts" : "Drag to change when the blur ends"
         case let .blur(id)?:
             return drag != nil ? time(edit.timeline.blur(id)?.start) : "Drag to move. Right-click for more."
+        case let .noteEnd(id, start)?:
+            let n = edit.note(id)
+            if drag != nil { return time(start ? n?.start : n?.end) }
+            return start ? "Drag to change when the note starts" : "Drag to change when the note ends"
+        case let .note(id)?:
+            return drag != nil ? time(edit.note(id)?.start) : "Drag to move. Right-click for more."
         case let .screenEnd(_, start)?: return start ? "Drag to change when the screen shows up" : "Drag to change when the screen goes away"
         case .screen?: return "Right-click to change how the screen shows"
         case .screenRow?: return "Right-click to show the screen here"
@@ -420,6 +445,16 @@ struct EditTimeline: View {
         case .section? where moving: return "Drop it between two parts"
         case .head?, .section?, nil: return nil
         }
+    }
+
+    /// The note under the mouse, and which end of it.
+    private func note(at p: CGPoint, _ per: Double) -> Drag? {
+        guard noteLines > 0, p.y >= notesTop, p.y < notesTop + Double(noteLines) * Self.blurRow else { return nil }
+        let t = edit.recorded(at: edit.left + p.x * per), slack = 6 * per
+        guard let n = noteRows.last(where: { $0.row == Int((p.y - notesTop) / Self.blurRow) && t >= $0.note.start - slack && t <= ($0.note.end ?? edit.length) + slack })?.note
+        else { return nil }
+        if n.end != nil, abs(t - n.end!) <= slack { return .noteEnd(n.id, false) }
+        return abs(t - n.start) <= slack ? .noteEnd(n.id, true) : .note(n.id)
     }
 
     /// The blur under the mouse, and which end of it.
@@ -449,6 +484,10 @@ struct EditTimeline: View {
             if let hit = screen(at: press, per) {
                 if case .screenEnd = hit { drag = hit } else { drag = .head }
                 edit.pause()
+            } else if let hit = note(at: press, per) {
+                drag = hit
+                if case let .note(id) = hit { edit.selection = .note(id) }
+                if case let .noteEnd(id, _) = hit { edit.selection = .note(id) }
             } else if let hit = blur(at: press, per) {
                 drag = hit
                 edit.pause()
@@ -471,6 +510,16 @@ struct EditTimeline: View {
         case let .edge(id, start)? where abs(now.x - press.x) >= 2: edit.dragEdge(id, start: start, to: at(now.x))
         case let .blurEnd(id, start)? where abs(now.x - press.x) >= 2:
             edit.drag { $0.changeBlur(id) { $0.moveEnd(start: start, to: edit.recorded(at: edit.left + Double(now.x) * per), in: edit.length) } }
+        case let .noteEnd(id, start)? where abs(now.x - press.x) >= 2:
+            let to = edit.recorded(at: edit.left + Double(now.x) * per)
+            edit.dragNote(id) { if start { $0.start = max(0, min(to, ($0.end ?? edit.length) - 0.1)) } else { $0.end = min(edit.length, max(to, $0.start + 0.1)) } }
+        case let .note(id)? where abs(now.x - press.x) >= 2:
+            let by = Double(now.x - press.x) * per
+            edit.dragNote(id) {
+                let span = ($0.end ?? edit.length) - $0.start, start = max(0, min($0.start + by, edit.length - span))
+                if $0.end != nil { $0.end = start + span }
+                $0.start = start
+            }
         case let .blur(id)? where abs(now.x - press.x) >= 2:
             edit.drag { $0.changeBlur(id) { $0.shift(Double(now.x - press.x) * per, in: edit.length) } }
         case let .screenEnd(part, start)? where abs(now.x - press.x) >= 2: edit.dragScreen(part, start: start, to: edit.recorded(at: edit.left + Double(now.x) * per))
@@ -497,7 +546,7 @@ struct EditTimeline: View {
         case let .section(s)?: if let to = edit.drop(s, at: v) { edit.move(s, before: to.before) }
         default: break
         }
-        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .screenEnd? = drag { edit.endDrag("Move Screen") } else { edit.endDrag("Move Blur") }
+        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .screenEnd? = drag { edit.endDrag("Move Screen") } else if case .note? = drag { edit.endDrag("Move Note") } else if case .noteEnd? = drag { edit.endDrag("Move Note") } else { edit.endDrag("Move Blur") }
         drag = nil
     }
 
@@ -724,7 +773,15 @@ struct EditTimeline: View {
         switch edit.selection {
         case let .clip(r)?: selected = r
         case let .cut(id)?: selected = t.cuts.first { $0.id == id }.map { .init(start: $0.start, end: $0.end) }
-        case .blur?, nil: break
+        case .blur?, .note?, nil: break
+        }
+        for (n, row) in noteRows {
+            for r in spans(n.start, n.end ?? edit.length, notesTop + Double(row) * Self.blurRow, Self.blurRow - 2) {
+                let on = edit.selection == .note(n.id)
+                c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((n.tag?.color ?? .yellow).opacity(on ? 1 : 0.75)))
+                if on { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
+                if r.width > 40 { c.draw(Text(n.text).font(.system(size: 11, weight: .semibold)).foregroundColor(.black), at: CGPoint(x: r.minX + 6, y: r.midY), anchor: .leading) }
+            }
         }
         for (b, row) in t.blurRows {
           for r in spans(b.start, b.end, blurTop + Double(row) * Self.blurRow, Self.blurRow - 2) {
@@ -770,6 +827,10 @@ struct EditTimeline: View {
         case let .edge(id, start)?:
             if let cut = t.cuts.first(where: { $0.id == id }) {
                 c.fill(Path(roundedRect: CGRect(x: x(start ? cut.start : cut.end) - 3, y: top, width: 6, height: both), cornerRadius: 3), with: .color(.yellow))
+            }
+        case let .noteEnd(id, start)?:
+            if let (n, row) = noteRows.first(where: { $0.note.id == id }) {
+                c.fill(Path(roundedRect: CGRect(x: x(start ? n.start : (n.end ?? edit.length)) - 3, y: notesTop + Double(row) * Self.blurRow, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
             }
         case let .blurEnd(id, start)?:
             if let (b, row) = t.blurRows.first(where: { $0.blur.id == id }) {
@@ -986,7 +1047,7 @@ struct EditorBar: View {
                 ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                 ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
                 ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
-                ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unblur" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : "trash", help: "Delete or Don't cut") { edit.deleteSelection() }
+                ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unblur" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
                     .disabled(edit.selection == nil && edit.picked.isEmpty)
                 ControlButton("Record over", "N", "record.circle", help: "Record over", tint: .red) { model.recordOver() }
                 ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
@@ -1001,6 +1062,8 @@ struct EditorBar: View {
                 } label: { ControlFace(title: "Masking", key: "B", icon: "eye.slash", filled: edit.blurTool != nil) }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                     .focusable(false).disabled(edit.frameSize == .zero).opacity(edit.frameSize == .zero ? 0.35 : 1).howTo("Masking")
+                ControlButton("Note", "W", "note.text", help: "Note") { edit.addNote() }
+                    .disabled(edit.frameSize == .zero)
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
                 ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo an edit") { edit.undo() }.disabled(!edit.canUndo)
             }

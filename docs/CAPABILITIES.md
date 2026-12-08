@@ -133,6 +133,11 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Drag a blur and see it change in the picture | Drag it, or a dot | Tested with generated video |
 | Duplicate or delete a blur | Right-click it | Duplicating tested, menu built |
 | Show which edges can be dragged, and the time while dragging | Mouse over a cut's edge or a blur | Built |
+| Write a note on the picture at the playhead, with an optional tag | Double-click the picture, `W`, or Note | Adding, undo and the empty and Esc cases tested, typing on the picture built |
+| Drag a note, resize it by a corner, or drag its edges on the Notes row | Drag it, or a dot, or its bar | Tested through the editor, mouse handling built |
+| End a note at the playhead, or remove one just started | X on the note, or Delete | Tested |
+| Clear every showing note at once | Clear screen | Tested |
+| Tag or delete a note | Right-click it | Tagging and deleting tested, menu built |
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
@@ -326,6 +331,16 @@ Hide a face, a name or anything else in the picture. It's hidden in the videos y
 - **Change several blurs**: Under Blurs, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them.
 - **Unblur** (`Delete`): Removes the blur you clicked. Or right-click it and choose Delete.
 
+#### Notes
+
+Write on the picture for whoever edits the video later. A note is never in the exported picture, but every export comes with a list of them.
+
+- **Note** (`W`): Double-click the picture, press W, or click Note. Type what should go there, like “photo of my dog”, then press Enter. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words.
+- **End a note** (`Delete`): Click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead.
+- **Tag a note**: Right-click it and pick Photo, Logo, Headline, Text or B-roll. None takes the tag off.
+- **Delete a note**: Right-click it, on the picture or on its bar, and choose Delete Note.
+- **Clear screen**: Shows when two or more notes are on. It ends all of them at the playhead, in one step.
+
 ### AI
 
 #### Cut with AI
@@ -412,12 +427,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.26**: Write notes on the picture. Double-click it and type what should go there, and click the X when it should go away. Your export comes with a list of them, for whoever edits the video.
 - **Version 1.25**: More pauses are found. A click or a lip smack in the middle of a silence no longer hides it.
 - **Version 1.24**: Cut pauses as short as you like, also where two parts meet. A strip above the timeline shows the whole take, and Cmd and scroll zooms. The Blur menu is now Masking, at the bottom.
 - **Version 1.23**: Cutting is simpler. Clean up cuts repeats, pauses and fillers in one click, and each cut has one button: Don't cut. No more switches, boxes or suggestions.
 - **Version 1.22**: When the script is over the picture, it's a box you can drag anywhere and resize from its corners and edges.
 - **Version 1.21**: When your camera records to its own card, a closed lid or a missing picture never stops you from recording. And when an update is on your Mac, there's a Restart now button.
-- **Version 1.20**: Claude can import videos and attach camera files when you ask. It can also record, if you turn on Let agents start recordings in the AI settings.
 
 ## Where a take goes
 
