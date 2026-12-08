@@ -92,10 +92,10 @@ package final class AgentServer {
             tool("restore", "Plays parts of a take again that were cut. The recording is never changed, so anything cut can come back.", ["take": take, "parts": ["type": "array", "items": part] as [String: Any]], ["take", "parts"], reads: false),
             tool("add_stars", "Marks good moments in a take.", ["take": take, "seconds": ["type": "array", "items": number] as [String: Any]], ["take", "seconds"], reads: false),
             tool("rename_take", "Gives a take another name. Its files keep theirs.", ["take": take, "title": string], ["take", "title"], reads: false),
-            tool("get_notes", "The notes written on a take's picture for whoever edits it later: text, a tag (photo, logo, headline, text or broll), when they show in the recording in seconds, and where they sit as shares of the frame from its top left. Never in an export's picture.", ["take": take], ["take"]),
+            tool("get_notes", "The notes written on a take's picture for whoever edits it later: text, a tag (photo, screenshot, logo, graphic, headline, text, broll, sound or zoom), when they show in the recording in seconds, and where they sit as shares of the frame from its top left. Never in an export's picture.", ["take": take], ["take"]),
             tool("add_note", "Writes a note on a take's picture, such as what should be shown there. It is never in an export's picture. The person can undo it. Doesn't work if they turned off Let agents edit directly in Free the Cam's Settings.",
                  ["take": take, "text": about(string, "What it says, at most 300 characters."), "start": about(number, "When it shows, in seconds in the recording."), "end": about(number, "When it goes. Until the take ends if left out."),
-                  "tag": ["type": "string", "enum": ["photo", "logo", "headline", "text", "broll"], "description": "What it asks for."] as [String: Any],
+                  "tag": ["type": "string", "enum": ["photo", "screenshot", "logo", "graphic", "headline", "text", "broll", "sound", "zoom"], "description": "What it asks for. Photo: put a photo here. Screenshot: show a web page, article or app. Logo. Graphic: a drawing, chart or animation. Headline: big words. Text: smaller words such as a name or caption. Broll: other video while you keep talking. Sound: music or a sound effect. Zoom: move in on something."] as [String: Any],
                   "x": about(number, "Left edge, from 0 to 1 of the frame's width."), "y": about(number, "Top edge, from 0 to 1 of the frame's height."),
                   "w": about(number, "Width, from 0 to 1. 0.3 if left out."), "h": about(number, "Height, from 0 to 1. 0.12 if left out.")], ["take", "text", "start"], reads: false),
             tool("get_color", "The color of a take's camera picture: the look, its intensity, the sliders and the LUT for camera 1 and camera 2 (nothing if as recorded), and which looks and LUTs there are. Color is only in the preview and in exports, never in the recording.", ["take": take], ["take"]),
@@ -310,7 +310,7 @@ package final class AgentServer {
         if let end, !(end.isFinite && end > start) { throw Wrong(text: "end must be later than start.") }
         var tag: Note.Tag?
         if let given = given["tag"] as? String {
-            guard let t = Note.Tag(rawValue: given) else { throw Wrong(text: "tag is photo, logo, headline, text or broll.") }
+            guard let t = Note.Tag(rawValue: given) else { throw Wrong(text: "tag is " + Note.Tag.allCases.map(\.rawValue).joined(separator: ", ") + ".") }
             tag = t
         }
         func share(_ key: String, _ low: Double) throws -> Double? {
