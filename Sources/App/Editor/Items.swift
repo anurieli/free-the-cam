@@ -13,7 +13,7 @@ enum ItemKind: String, CaseIterable {
     var isCut: Bool { Self.cutting.contains(self) }
 
     /// What its cuts are called.
-    var why: String { self == .repeats ? "Repeat" : self == .fillers ? "Filler" : self == .pauses ? "Pause" : label }
+    var why: String { self == .repeats ? "Repeat" : self == .fillers ? "Filler" : self == .pauses ? Timeline.Cut.pause : label }
 
     var label: String { self == .cuts ? "My cuts" : self == .parts ? "Added parts" : rawValue.capitalized }
     var color: Color {
@@ -29,7 +29,7 @@ enum ItemKind: String, CaseIterable {
         if cut.fill != nil { self = .parts } else {
             switch cut.why {
             case "Filler": self = .fillers
-            case "Pause": self = .pauses
+            case Timeline.Cut.pause: self = .pauses
             case "Repeat": self = .repeats
             default: self = cut.hint == nil ? .cuts : .slips
             }

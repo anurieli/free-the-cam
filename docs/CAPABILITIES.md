@@ -122,6 +122,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
 | Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take. Downloading the model from inside the app built |
+| Words are moved onto their sound, so a crossed-out word never still plays, and a filler cut takes the filler's sound | Transcript tab, automatic, not saved | Tested with made-up sound. Not yet on a real take |
 | Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
 | Make its text smaller or larger | Buttons beside Search | Tested |
 | Find fillers by what is around them, and ums in the sound | Items, under Fillers | Tested, and counted on one real 17-minute take with Claude. Cutting them by ear not checked yet |

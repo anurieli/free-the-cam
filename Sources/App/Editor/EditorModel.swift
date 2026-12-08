@@ -45,10 +45,10 @@ final class EditorModel: ObservableObject {
     @Published private(set) var media: EditMedia?
     @Published private(set) var timeline = Timeline()
     @Published private(set) var playing = false
-    @Published private(set) var peaks: [Float] = []
+    @Published private(set) var peaks: [Float] = [] { didSet { resettleWords() } }
     @Published private(set) var pictures: [(time: Double, image: CGImage)] = []
     /// The same for the parts that were added, by file, in their own time.
-    @Published private(set) var partPeaks: [String: [Float]] = [:]
+    @Published private(set) var partPeaks: [String: [Float]] = [:] { didSet { resettleWords() } }
     @Published private(set) var partPictures: [String: [(time: Double, image: CGImage)]] = [:]
     @Published private(set) var cleaning = false
     @Published var problem: String?
@@ -1083,6 +1083,8 @@ final class EditorModel: ObservableObject {
 
     // MARK: Transcript
 
+    /// As the speech model gave them, and then moved onto the sound. Never saved: the saved transcript keeps its own times.
+    private var heardMain: [Word]?, heardParts: [String: [Word]] = [:]
     private var mainWords: [Word] = [], partWords: [String: [Word]] = [:]
     var said: [Word] { if case let .ready(words) = words { return words } else { return [] } }
 
@@ -1114,13 +1116,28 @@ final class EditorModel: ObservableObject {
     }
 
     private func useSavedWords() {
-        mainWords = voices.flatMap { voice -> [Word] in
+        heardMain = voices.flatMap { voice -> [Word] in
             (voice.wav.flatMap(Transcript.saved) ?? []).filter { $0.start < voice.length }.map {
                 Word(text: $0.text, start: $0.start + voice.start, end: min($0.end, voice.length) + voice.start)
             }
         }
-        partWords = media?.fills.compactMapValues { EditMedia.wav(of: $0.movie).flatMap(Transcript.saved) } ?? [:]
+        heardParts = media?.fills.compactMapValues { EditMedia.wav(of: $0.movie).flatMap(Transcript.saved) } ?? [:]
+        settleWords()
         words = .ready(timeline.transcript(mainWords, parts: partWords))
+    }
+
+    /// Words go onto the sound they are. Whichever comes later, the sound or the words, does it.
+    private func settleWords() {
+        guard let heard = heardMain else { return }
+        let rate = EditMedia.peakRate
+        mainWords = WordTimes.settled(heard, peaks: peaks, rate: rate)
+        partWords = heardParts.reduce(into: [:]) { out, part in out[part.key] = WordTimes.settled(part.value, peaks: partPeaks[part.key] ?? [], rate: rate) }
+    }
+
+    private func resettleWords() {
+        guard heardMain != nil else { return }
+        settleWords()
+        refreshWords()
     }
 
     /// Parts come and go with edits.

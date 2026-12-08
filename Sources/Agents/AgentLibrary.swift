@@ -68,7 +68,9 @@ package struct AgentLibrary {
         for (movie, length) in files {
             if let wav = EditMedia.wav(of: movie), let words = Transcript.saved(for: wav) {
                 any = true
-                out += words.filter { $0.start < length }.map { Word(text: $0.text, start: $0.start + at, end: min($0.end, length) + at) }
+                // Onto the sound, as in the editor.
+                let heard = WordTimes.settled(words, peaks: (try? EditMedia.peaks(of: wav)) ?? [], rate: EditMedia.peakRate)
+                out += heard.filter { $0.start < length }.map { Word(text: $0.text, start: $0.start + at, end: min($0.end, length) + at) }
             }
             at += length
         }
