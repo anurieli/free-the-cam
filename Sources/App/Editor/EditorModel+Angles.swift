@@ -19,7 +19,7 @@ extension EditorModel {
         if timeline != before { Task { await loadPictures() } }
     }
 
-    private func cameraRuns(_ camera: Int, _ section: Timeline.Section?, _ media: EditMedia) -> [(file: String, range: Timeline.Range, length: Double)]? {
+    func cameraRuns(_ camera: Int, _ section: Timeline.Section?, _ media: EditMedia) -> [(file: String, range: Timeline.Range, length: Double)]? {
         var out: [(file: String, range: Timeline.Range, length: Double)] = []
         func add(_ host: EditMedia, _ r: Timeline.Range) {
             for p in host.files(in: r) { if let m = p.media { out.append((m.movie.lastPathComponent, p.range, m.ownLength)) } }

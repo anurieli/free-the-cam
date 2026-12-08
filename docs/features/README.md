@@ -10,7 +10,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Recording:** [Basic controls](recording/basics.md) · [Camera records to its own card](recording/own-card.md) · [Screen sharing](recording/screen-sharing.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md)
 
-**Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Two camera angles](editing/angles.md) · [Items](editing/items.md) · [Transcript](editing/transcript.md) · [Blur](editing/blur.md) · [Notes](editing/notes.md) · [Script](editing/script.md) · [Agents](editing/agents.md)
+**Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Two camera angles](editing/angles.md) · [Items](editing/items.md) · [Transcript](editing/transcript.md) · [Blur](editing/blur.md) · [Notes](editing/notes.md) · [Color](editing/color.md) · [Script](editing/script.md) · [Agents](editing/agents.md)
 
 **Saving:** [Takes and projects](saving/takes.md) · [Import](saving/import.md) · [Export](saving/export.md)
 
@@ -28,6 +28,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Reading a script, Follow Voice | Finding your place | Real speech |
 | Marking mistakes | All marks, words from a recording | Words from a live mic, dragging marks with a mouse |
 | Two camera angles | Adding by sound, switching a part or from the playhead, export, raw package, undo, save | Switching with a mouse, a moved part with its own cameras |
+| Color | Palettes, per camera, per part, undo, save, the held key, no new player while it plays | How it looks with the real color engine, dragging by hand |
 | Editing basics | Cuts, undo, playing, clean voice | Dragging with a mouse |
 | Arrange | Moving, copying, trimming, hiding cuts, playing, raw package | Using a real mouse, and how it feels |
 | Add to a take | Saving, playing, export, where the new part goes | Recording with a live camera |

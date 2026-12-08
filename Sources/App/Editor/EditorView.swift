@@ -1078,6 +1078,10 @@ struct EditorBar: View {
                 } label: { ControlFace(title: "Masking", key: "B", icon: "eye.slash", filled: edit.blurTool != nil) }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                     .focusable(false).disabled(edit.frameSize == .zero).opacity(edit.frameSize == .zero ? 0.35 : 1).howTo("Masking")
+                ControlButton("Color", "", "camera.filters", help: "Color") {
+                    UserDefaults.standard.set("color", forKey: "editPanel")
+                }
+                .disabled(edit.frameSize == .zero)
                 ControlButton("Note", "W", "note.text", help: "Note") { edit.addNote() }
                     .disabled(edit.frameSize == .zero)
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }

@@ -267,6 +267,7 @@ final class AppModel: ObservableObject {
     private var diskTimer: Timer?
     private var noteTimer: Timer?
     private var keyMonitor: Any?
+    private var peekMonitor: Any?
     private var flashCount = 0
     private var selection: MarkRef?
     private var selectedUntil = Date.distantPast
@@ -350,8 +351,12 @@ final class AppModel: ObservableObject {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
+        peekMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
+            if event.charactersIgnoringModifiers == "\\" { MainActor.assumeIsolated { self?.edit?.peek(false) } }
+            return event
+        }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
-        requestTimer = repeating(0.5) { [weak self] in self?.takeRequests() }
+        requestTimer = repeating(0.5) { [weak self] in self?.takeRequests(); self?.edit?.checkPeek() }
         noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera() }
         useMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
             MainActor.assumeIsolated { self?.lastUse = Date() }
@@ -1776,6 +1781,11 @@ extension AppModel {
         case 53: edit.clearSelection(); return true
         case 36, 76: if edit.blurTool != nil { edit.finishDrawing(); return true }
         default: break
+        }
+        // Held: the picture shows without color until it is let go.
+        if key == "\\" {
+            if !event.isARepeat { edit.peek(true, key: event.keyCode) }
+            return true
         }
         let action: () -> Void
         switch key {

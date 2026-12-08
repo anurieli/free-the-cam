@@ -492,7 +492,7 @@ struct ControlFace: View {
                     Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
-            KeyCap(key)
+            if key.isEmpty { KeyCap("M").hidden() } else { KeyCap(key) }
         }
         .foregroundStyle(textColor)
         .padding(.horizontal, 4)

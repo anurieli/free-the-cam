@@ -138,6 +138,12 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | End a note at the playhead, or remove one just started | X on the note, or Delete | Tested |
 | Clear every showing note at once | Clear screen | Tested |
 | Tag or delete a note | Right-click it | Tagging and deleting tested, menu built |
+| Change how the picture looks with one click: a palette, shown on your own frame | Color, at the right | Picking, undo, saving and loading tested, how it looks needs the color engine |
+| Make a palette from a photo, save your own, import or export a LUT | From a photo, Advanced | Tested with a made-up engine, the real colors not checked yet |
+| Fix light and color in one click, and match camera 2 to camera 1 | Color | Tested with a made-up engine, the real result not checked yet |
+| Exposure, contrast, highlights, shadows, warmth, tint and saturation, live while it plays | Advanced, under Color | Updates at most 20 times a second without a new player, tested. Looking at it needs the color engine |
+| Color for one camera, or only for the selected part, which follows the part | Advanced, camera tabs | Tested, mouse not tried by hand |
+| See the picture without color while a key is held | `\` | Tested, including losing focus |
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
@@ -343,6 +349,28 @@ Write on the picture for whoever edits the video later. A note is never in the e
 - **Tag a note**: Right-click it and pick Photo, Logo, Headline, Text or B-roll. None takes the tag off.
 - **Delete a note**: Right-click it, on the picture or on its bar, and choose Delete Note.
 - **Clear screen**: Shows when two or more notes are on. It ends all of them at the playhead, in one step.
+
+#### Color
+
+Change how the picture looks. Only the picture changes, in the editor and in every export. Your recording never does, and Cmd Z takes any change back.
+
+- **Color**: Opens Color at the right. Pick a palette and you are done. Everything else is under Advanced.
+- **Palettes**: Each tile is your own picture with that palette on, and its five colors under it. Click one to use it. Click None to take it off.
+- **Your palettes**: Palettes you saved, imported or made from a photo. They are kept on this Mac for every take.
+- **Palette from a photo**: Drop a photo here, paste one with right-click and Paste a Photo, or click to choose one. Your picture gets that photo's colors, and they are kept as a palette. The photo stays on this Mac.
+- **Strength**: How much of the palette shows. Double-click to put it back to full.
+- **Fix light and color**: Looks at the picture on screen and sets exposure, contrast and color so it looks right. You can change it after.
+- **Match camera 2**: With two cameras, gives camera 2 the look camera 1 has where the playhead is, so cutting between them doesn't jump.
+- **Color for a camera**: With two cameras, each has its own color. It follows the camera at the playhead, and you can click the other one.
+- **See it without color** (`\`): Hold the backslash key to see the picture without color. Let go and it comes back. Nothing is changed or saved.
+- **Advanced color**: Sliders for light and color, LUT files, and color for only a part of the take. Closed until you open it, and it stays as you leave it.
+- **Color sliders**: Exposure, Contrast, Highlights, Shadows, Warmth, Tint and Saturation, from minus 100 to 100. The picture changes as you drag, also while it plays. Double-click one to put it back to 0. One drag is one undo.
+- **Whole take or this part**: Select a part on the timeline, then pick This part to give only it its own color. Pick Whole take to go back to the take's color.
+- **Own color**: This part has a color of its own, in place of the take's. It follows the part if you move or copy it. Use the take's color takes it off.
+- **Import LUT**: Brings in a .cube file, for example from a colorist. It is kept as one of your palettes and used right away.
+- **Export LUT**: Saves the color as a .cube file, to use in another editor.
+- **Save palette**: Gives the color you made a name, and puts it with your palettes for every take.
+- **Reset color**: Takes the palette and the sliders off, for what the panel is for now.
 
 ### AI
 

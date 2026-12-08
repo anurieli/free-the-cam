@@ -39,6 +39,7 @@ final class EditorModel: ObservableObject {
     }()
     let head = Playhead()
     let live = LiveBlur()
+    let color = ColorState()
     let grip = EditTimeline.Grip()
 
     @Published private(set) var media: EditMedia?
@@ -129,10 +130,12 @@ final class EditorModel: ObservableObject {
                 self.playing = false
             }
         }
+        color.attach(self)
         Task { await load() }
     }
 
     func close() {
+        color.task?.cancel()
         cleaner.stop()
         fillerFinder.stop()
         closed = true
@@ -390,7 +393,7 @@ final class EditorModel: ObservableObject {
         do {
             let built = original
                 ? try media.build(Timeline(), pieces: pieces, picture: true, voice: true)
-                : try media.build(timeline, pieces: pieces, picture: timeline.pictureOn, voice: timeline.voiceOn)
+                : try media.build(color.peeking ? timeline.withoutColor : timeline, pieces: pieces, picture: timeline.pictureOn, voice: timeline.voiceOn)
             if built.asset.tracks.isEmpty || pieces.isEmpty {
                 player.replaceCurrentItem(with: nil)
                 playing = false
@@ -409,6 +412,17 @@ final class EditorModel: ObservableObject {
         if playing { player.play() }
         switchVoice()
         if live.image != nil { hideLive() }
+    }
+
+    /// Only color changed: the same item gets a new video composition, so playing goes on without a jump.
+    func applyColor() {
+        guard let media, !closed, !original, let item = player.currentItem else { return }
+        color.applied += 1
+        var t = color.shown ?? timeline
+        if color.peeking { t.clearColor() }
+        guard let built = try? media.build(t, pieces: pieces, picture: timeline.pictureOn, voice: timeline.voiceOn),
+              built.asset.tracks.map(\.trackID) == item.asset.tracks.map(\.trackID), built.asset.duration == item.asset.duration else { return rebuild() }
+        item.videoComposition = built.video
     }
 
     private func played(to output: Double) {
@@ -670,7 +684,13 @@ final class EditorModel: ObservableObject {
         var a = old, b = new
         a.notes = nil
         b.notes = nil
+        let color = !old.sameColor(new)
+        if color {
+            a.clearColor()
+            b.clearColor()
+        }
         changed(onlyNotes: a == b)
+        if color, a == b { colorChanged(now: true) }
     }
 
     private func changed(onlyNotes: Bool = false) {
@@ -715,13 +735,20 @@ final class EditorModel: ObservableObject {
         let before = timeline
         timeline = edit.timeline ?? Timeline(marks: take.marks)
         if timeline.pictures != before.pictures || timeline.angles != before.angles || timeline.angleRanges != before.angleRanges { Task { await loadPictures() } }
-        let other = edit.more ?? []
-        if other != more {  // the take is longer or shorter now
+        let other = edit.more ?? [], moreChanged = other != more
+        if moreChanged {  // the take is longer or shorter now
             more = other
             firstSeek = nil
             Task { await load() }
         }
-        changed()
+        var a = before, b = timeline
+        a.notes = nil
+        b.notes = nil
+        a.clearColor()
+        b.clearColor()
+        let color = !before.sameColor(timeline), quiet = color && a == b && !moreChanged
+        changed(onlyNotes: quiet)
+        if quiet { colorChanged(now: true) }
         return name
     }
 

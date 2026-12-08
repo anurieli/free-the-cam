@@ -93,12 +93,15 @@ struct ItemsPanel: View {
             Picker("", selection: $panel) {
                 Text("Items").tag("cuts")
                 Text("Transcript").tag("transcript")
+                Text("Color").tag("color")
             }
             .pickerStyle(.segmented).labelsHidden().focusable(false)
-            .howTo("Pick a type", "Items lists your cuts, blurs, stars and more. Transcript lets you cut by deleting words.")
+            .howTo("Pick a type", "Items lists your cuts, blurs, stars and more. Transcript lets you cut by deleting words. Color changes how the picture looks.")
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
             if panel == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
+            } else if panel == "color" {
+                ColorPanel(edit: edit, color: edit.color)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
