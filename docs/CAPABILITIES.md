@@ -99,8 +99,8 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Go back and edit in the middle of recording | `E` | Built |
 | See the new part grow inside the take while you record it | On the editor's timeline | Where it goes is tested, the view is built |
 | Continue recording, as one video | `E` in the editor, or the + at the end of the timeline | Saving, playing and exporting tested, recording it in the app built |
-| Add a new part, and drag it to move it | `A` | Saving, playing and exporting tested, recording and dragging built |
-| Move a part to the start, the end or between two others | Drag it, or right-click | Logic, playing and raw package tested, not tried by hand with a mouse |
+| Add a new part, and hold Cmd or Shift and drag it to move it | `A` | Saving, playing and exporting tested, recording and dragging built |
+| Move a part to the start, the end or between two others | Hold Cmd or Shift and drag it, or right-click | Logic, playing and raw package tested, not tried by hand with a mouse |
 | Duplicate a part | `Cmd+D`, or right-click | Logic and playing tested, menu built |
 | Make a part shorter or longer | Drag its edges | Logic tested, not tried by hand with a mouse |
 | Show or hide the cuts | `H`, or Show cuts | Timeline tested, switch built |
@@ -296,7 +296,7 @@ Forgot something, or want to say it better? To move a part, split the take with 
 - **Record over** (`N`): Replaces the take from where you are, for as long as you record. It asks first. You stay in the editor, hear the last 2 seconds, and see the new part grow on the timeline. Press Cmd . when done, or Esc to cancel. The original is kept, so you can undo.
 - **Insert** (`A`): Splits the take where you are and adds a new part there, right on the timeline. It asks first, and nothing is removed.
 - **Continue recording** (`E`): Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline.
-- **Move a part**: Drag it on the timeline. The yellow line shows where it lands. Or right-click it and choose Move to Start or Move to End.
+- **Move a part**: Hold Cmd or Shift and drag it on the timeline. The yellow line shows where it lands. A plain drag moves the playhead. Or right-click it and choose Move to Start or Move to End.
 - **Duplicate a part** (`Cmd D`): Click a part and press Cmd D, or right-click it. The copy goes right after it.
 - **Shorten a part**: Drag its left or right edge. Drag it back out to get the rest again.
 - **Delete a part** (`Delete`): Click a part and press Delete. It's gone from the video. For a part you recorded over, click it: the Items panel can go back to the original, or delete the original and keep the new one.

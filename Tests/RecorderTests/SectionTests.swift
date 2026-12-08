@@ -9,6 +9,16 @@ import XCTest
 @testable import Recorder
 
 final class SectionTests: XCTestCase {
+    func testPressActions() {
+        for spot in [PressAction.Spot.part, .partEdge, .elsewhere] {
+            for keys: NSEvent.ModifierFlags in [[], .command, .shift, [.command, .shift], .option, .control] {
+                let moves = spot == .part && !keys.isDisjoint(with: [.command, .shift])
+                let expected: PressAction = spot == .partEdge ? .trim : moves ? .move : .scrub
+                XCTAssertEqual(PressAction.at(spot, keys), expected, "\(spot) \(keys)")
+            }
+        }
+    }
+
     private func r(_ a: Double, _ b: Double) -> Timeline.Range { .init(start: a, end: b) }
 
     /// What plays, in recording time.
@@ -298,13 +308,17 @@ final class SectionTests: XCTestCase {
         // With the mouse: the first part to the end, then its left edge inward.
         do {
             let view = EditTimeline(edit: e), width = 900.0, per = e.axis.total / width
-            func drag(_ from: Double, _ to: Double, y: Double = 60) {
+            func drag(_ from: Double, _ to: Double, y: Double = 60, keys: NSEvent.ModifierFlags = []) {
                 let a = CGPoint(x: from / per, y: y)
-                for i in 0...10 { view.dragged(a, CGPoint(x: a.x + (to - from) / per * Double(i) / 10, y: y), width) }
+                for i in 0...10 { view.dragged(a, CGPoint(x: a.x + (to - from) / per * Double(i) / 10, y: y), width, keys: keys) }
                 view.dropped(a, CGPoint(x: to / per, y: y), width)
             }
             let first = e.sections[0].section, total = e.editedLength
-            drag(1, e.axis.total - 0.3)
+            drag(1, 3)  // a plain drag over a part only moves the playhead
+            XCTAssertEqual(e.sections[0].section, first)
+            XCTAssertEqual(e.axis.view(e.head.time) + e.head.inside, 3, accuracy: 0.1)
+            XCTAssertNotEqual(e.undoName, "Move")
+            drag(1, e.axis.total - 0.3, keys: .command)
             XCTAssertEqual(e.sections.last?.section, first)
             XCTAssertEqual(e.editedLength, total, accuracy: 0.02)
             XCTAssertEqual(e.undo(), "Move")

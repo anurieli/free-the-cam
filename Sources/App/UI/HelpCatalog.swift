@@ -115,7 +115,7 @@ enum HelpCatalog {
                       + "Press Cmd . when done, or Esc to cancel. The original is kept, so you can undo."),
             .init(name: "Insert", keys: ["A"], text: "Splits the take where you are and adds a new part there, right on the timeline. It asks first, and nothing is removed."),
             .init(name: "Continue recording", keys: ["E"], text: "Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline."),
-            .init(name: "Move a part", text: "Drag it on the timeline. The yellow line shows where it lands. Or right-click it and choose Move to Start or Move to End."),
+            .init(name: "Move a part", text: "Hold Cmd or Shift and drag it on the timeline. The yellow line shows where it lands. A plain drag moves the playhead. Or right-click it and choose Move to Start or Move to End."),
             .init(name: "Duplicate a part", keys: ["Cmd D"], text: "Click a part and press Cmd D, or right-click it. The copy goes right after it."),
             .init(name: "Shorten a part", text: "Drag its left or right edge. Drag it back out to get the rest again."),
             .init(name: "Delete a part", keys: ["Delete"], text: "Click a part and press Delete. It's gone from the video. For a part you recorded over, click it: the Items panel can go back to the original, or delete the original and keep the new one."),
