@@ -1009,7 +1009,18 @@ final class AppModel: ObservableObject {
             problem = error.localizedDescription
         }
         // The job changes by itself; this makes the Export button notice.
-        export?.onEnd = { [weak self] in self?.objectWillChange.send() }
+        let notes = edit.timeline.placedNotes(in: media.length, files: Set(media.fills.keys)), take = edit.take
+        export?.onEnd = { [weak self, weak job = export] in
+            self?.objectWillChange.send()
+            if let url = job?.done { self?.writeNotes(notes, take, besides: url) }
+        }
+    }
+
+    /// The notes go beside the video. If they can't, the export still stands, and this says so.
+    func writeNotes(_ notes: [(note: Note, start: Double, end: Double)], _ take: TakeItem, besides url: URL) {
+        do { try RawPackage.writeNotes(notes, take: take.name, title: take.title, besides: url) } catch {
+            problem = "The video was saved, but not its notes: \(error.localizedDescription)"
+        }
     }
 
     /// In the project's exports or beside the take, unless `elsewhere`.

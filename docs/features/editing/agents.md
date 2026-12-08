@@ -5,10 +5,11 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 ## Rules
 
 - `free-the-cam-mcp` is inside the app. It speaks MCP over standard input and output, opens no port, and ends with the program that started it.
-- Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars`, `rename_take`, `start_recording`, `pause_recording`, `resume_recording`, `stop_recording`, `recording_status`, `import_video` and `attach_camera_file`. It never gives out or changes video or sound.
+- Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars`, `rename_take`, `get_notes`, `add_note`, `start_recording`, `pause_recording`, `resume_recording`, `stop_recording`, `recording_status`, `import_video` and `attach_camera_file`. It never gives out or changes video or sound.
 - It never changes a take. It leaves a note in `~/Library/Application Support/Free the Cam/Agents`, and the app takes it in within a few seconds, whether the take is open or not. While recording, or when the app is closed, notes wait. After a week, a note for a take that can't be found is thrown away.
 - Suggestions are dashed and not cut yet, and say who they are from. One Undo takes back one note.
-- `apply_cuts`, `restore`, `add_stars` and `rename_take` work only with Let agents edit directly on in Settings. It is on at first, but nothing can use it until the person clicks Connect. What was cut that way is in Items, with its name and reasons and one button to put all of it back. The app checks again when it takes the note in, and turns the cuts into suggestions if it was turned off meanwhile.
+- `apply_cuts`, `restore`, `add_stars`, `rename_take` and `add_note` work only with Let agents edit directly on in Settings. It is on at first, but nothing can use it until the person clicks Connect. What was cut that way is in Items, with its name and reasons and one button to put all of it back. The app checks again when it takes the note in, and turns the cuts into suggestions if it was turned off meanwhile.
+- `get_notes` lists the [notes](notes.md) on a take, and only looks. `add_note` writes one, with its text, a start, and optionally an end, a tag and a place in the frame. A note can't be a suggestion, so with Let agents edit directly off it is refused and nothing is left for the app.
 - Recording and importing is done by the app, and only now. The program leaves a request in `Agents/Requests`, and the app takes it out and leaves an answer. If the app doesn't take it within 5 seconds, the program takes it back. The app throws away a request that is too old, so a recording never starts later.
 - `start_recording`, `pause_recording`, `resume_recording` and `stop_recording` need Let agents start recordings, in the AI settings. It is off at first. The program and the app both check it. `recording_status` only looks.
 - A recording never starts unseen. The window comes to the front, above others, and a red cover counts 3, 2, 1 and says who asked. Esc or Cancel stops it. If the window can't be seen at any moment of it, or the screen is locked, nothing is recorded. After that it looks like any recording.
@@ -32,6 +33,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 | 2026-12-07 | A program that can turn on a camera has to be impossible to miss. | Off at first, and a countdown that must be seen. |
 | 2026-12-07 | Notes wait for the app to open. A recording must not. | Requests, which run out after seconds. |
 | 2026-12-07 | A wrong match puts the wrong picture in a take. | Any part that isn't sure leaves it to the person. |
+| 2026-12-08 | An agent that knew what a video needed on screen had no way to say so. | `get_notes` and `add_note`, under the same switch as the other edits. |
 
 ## Code
 

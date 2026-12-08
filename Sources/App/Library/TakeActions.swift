@@ -214,7 +214,11 @@ extension AppModel {
                 let session = try ExportKind.mp4.session(media, t)
                 session.outputURL = Self.free(ScriptFile.fileName(take.title), "mp4", in: now.folder)
                 let job = ExportJob(session, name: take.name)
-                job.onEnd = { [weak self, weak job] in self?.saved(take, job?.done, job?.problem) }
+                let notes = t.placedNotes(in: media.length, files: Set(media.fills.keys))
+                job.onEnd = { [weak self, weak job] in
+                    if let url = job?.done { self?.writeNotes(notes, take, besides: url) }
+                    self?.saved(take, job?.done, job?.problem)
+                }
                 export = job
             } catch { saved(take, nil, error.localizedDescription) }
         }
@@ -293,6 +297,7 @@ enum Handoff {
         if fm.fileExists(atPath: document.path) { lines.append("- The take: \(document.path)") }
         lines.append("- The original recording, which must not be changed: \(movie.path)")
         lines.append("- Raw files to work from: \(raw.path) (\(folders.joined(separator: ", ")))")
+        if fm.fileExists(atPath: file("notes.json").path) { lines.append("- Notes I wrote on the picture, for you to act on, with times in the edited video: \(file("notes.json").path) and \(file("shot-list.md").path). They are not part of any export's picture.") }
         lines.append("- My cut list: \(file("edit.fcpxml").path), \(file("edit.edl").path), and \(file("cuts.json").path)")
         if fm.fileExists(atPath: file("transcript.txt").path) { lines.append("- The transcript, with cut words in brackets: \(file("transcript.txt").path)") }
         return (lines + ["", "Read this for the format: \(format)"]).joined(separator: "\n")

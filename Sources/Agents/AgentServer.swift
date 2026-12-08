@@ -62,7 +62,7 @@ package final class AgentServer {
     static let instructions = """
     Free the Cam is a recording app on this Mac. Its takes are videos of someone talking. Read a take's transcript with get_transcript, then cut with apply_cuts, or put it forward with suggest_cuts if the person wants to decide, or if cutting is turned off. \
     What you cut is listed in the app with your reasons, and the person can undo it. For fillers, ask for words and point at them with first_word and last_word. Judge each by what's around it. Times are seconds in the recording. Recordings are never changed. \
-    Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them.
+    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them.
     """
 
     private static var tools: [[String: Any]] {
@@ -92,6 +92,12 @@ package final class AgentServer {
             tool("restore", "Plays parts of a take again that were cut. The recording is never changed, so anything cut can come back.", ["take": take, "parts": ["type": "array", "items": part] as [String: Any]], ["take", "parts"], reads: false),
             tool("add_stars", "Marks good moments in a take.", ["take": take, "seconds": ["type": "array", "items": number] as [String: Any]], ["take", "seconds"], reads: false),
             tool("rename_take", "Gives a take another name. Its files keep theirs.", ["take": take, "title": string], ["take", "title"], reads: false),
+            tool("get_notes", "The notes written on a take's picture for whoever edits it later: text, a tag (photo, logo, headline, text or broll), when they show in the recording in seconds, and where they sit as shares of the frame from its top left. Never in an export's picture.", ["take": take], ["take"]),
+            tool("add_note", "Writes a note on a take's picture, such as what should be shown there. It is never in an export's picture. The person can undo it. Doesn't work if they turned off Let agents edit directly in Free the Cam's Settings.",
+                 ["take": take, "text": about(string, "What it says, at most 300 characters."), "start": about(number, "When it shows, in seconds in the recording."), "end": about(number, "When it goes. Until the take ends if left out."),
+                  "tag": ["type": "string", "enum": ["photo", "logo", "headline", "text", "broll"], "description": "What it asks for."] as [String: Any],
+                  "x": about(number, "Left edge, from 0 to 1 of the frame's width."), "y": about(number, "Top edge, from 0 to 1 of the frame's height."),
+                  "w": about(number, "Width, from 0 to 1. 0.3 if left out."), "h": about(number, "Height, from 0 to 1. 0.12 if left out.")], ["take", "text", "start"], reads: false),
             tool("start_recording", "Starts a recording in Free the Cam, when the person asks for it. The app comes to the front and counts 3, 2, 1, and they can cancel. Works only while the app is open and they turned on Let agents start recordings.",
                  ["project": about(string, "Which project it goes in, from list_projects. The one that's open if left out."), "title": about(string, "The take's name."),
                   "camera_mode": ["type": "string", "enum": ["app", "own_card"], "description": "app: Free the Cam records the camera's picture. own_card: the camera records to its own card, and Free the Cam records the sound and a small picture. The person then has to press record on the camera too. As it's set if left out."] as [String: Any]], reads: false),
@@ -116,13 +122,15 @@ package final class AgentServer {
             }], pretty: true)
         case "get_transcript": return try await transcript(given)
         case "suggest_cuts": return try await leave(given, apply: false)
-        case "apply_cuts", "restore", "add_stars", "rename_take":
+        case "get_notes": return try notes(given)
+        case "apply_cuts", "restore", "add_stars", "rename_take", "add_note":
             guard mayCut() else { throw Wrong(text: "Editing without asking is off. The person can turn on Let agents edit directly in Free the Cam's Settings. Use suggest_cuts instead.") }
             if name == "apply_cuts" { return try await leave(given, apply: true) }
             let (all, take) = try find(given)
             var note = AgentNote(take: take.id, from: client, apply: true)
             switch name {
             case "restore": note.keep = try await ranges(given["parts"], all, take)
+            case "add_note": note.notes = [try newNote(given, length: take.length)]
             case "add_stars":
                 note.stars = (given["seconds"] as? [Any] ?? []).compactMap(Self.double).filter { $0.isFinite && $0 >= 0 }
                 guard note.stars?.isEmpty == false else { throw Wrong(text: "Give one or more times, in seconds.") }
@@ -130,7 +138,7 @@ package final class AgentServer {
                 note.title = given["title"] as? String
                 guard note.name != nil else { throw Wrong(text: "Give a title.") }
             }
-            return try await send(note) ? (name == "rename_take" ? "Renamed." : "Done. The person can undo it in Free the Cam.") : Self.later
+            return try await send(note) ? (name == "rename_take" ? "Renamed." : name == "add_note" ? "Added. The person can undo it in Free the Cam." : "Done. The person can undo it in Free the Cam.") : Self.later
         case "start_recording", "pause_recording", "resume_recording", "stop_recording":
             guard mayRecord() else { throw Wrong(text: "Recording is off for agents. Only the person can turn on Let agents start recordings, in Free the Cam's AI settings.") }
             let what: [String: AgentRequest.What] = ["start_recording": .start, "pause_recording": .pause, "resume_recording": .resume, "stop_recording": .stop]
@@ -228,6 +236,38 @@ package final class AgentServer {
         }
         if given["words"] as? Bool == true { out["words"] = words.enumerated().filter { inside($1.start, $1.end) }.map { [$0, r($1.start), r($1.end), $1.text] as [Any] } }
         return text(out)
+    }
+
+    private func notes(_ given: [String: Any]) throws -> String {
+        let (_, take) = try find(given)
+        func r(_ x: Double) -> NSDecimalNumber { .init(string: String(format: "%.3f", x)) }
+        return text(["take": take.id, "notes": (take.timeline.notes ?? []).sorted { $0.start < $1.start }.map { n -> [String: Any] in
+            var out: [String: Any] = ["text": n.text, "start": r(n.start), "x": r(n.x), "y": r(n.y), "w": r(n.width), "h": r(n.height)]
+            if let end = n.end { out["end"] = r(end) }
+            if let tag = n.tag { out["tag"] = tag.rawValue }
+            return out
+        }], pretty: true)
+    }
+
+    private func newNote(_ given: [String: Any], length: Double) throws -> Note {
+        let words = (given["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty, words.count <= Timeline.longestNote else { throw Wrong(text: "Give the note's text, in at most \(Timeline.longestNote) characters.") }
+        guard let start = Self.double(given["start"]), start.isFinite, start >= 0, length == 0 || start <= length else { throw Wrong(text: "Give start in seconds, inside the recording.") }
+        let end = Self.double(given["end"])
+        if let end, !(end.isFinite && end > start) { throw Wrong(text: "end must be later than start.") }
+        var tag: Note.Tag?
+        if let given = given["tag"] as? String {
+            guard let t = Note.Tag(rawValue: given) else { throw Wrong(text: "tag is photo, logo, headline, text or broll.") }
+            tag = t
+        }
+        func share(_ key: String, _ low: Double) throws -> Double? {
+            guard let v = Self.double(given[key]) else { return nil }
+            guard v.isFinite, v >= low, v <= 1 else { throw Wrong(text: "\(key) is a share of the frame, from \(low == 0 ? "0" : "0.02") to 1.") }
+            return v
+        }
+        let w = try share("w", 0.02) ?? 0.3, h = try share("h", 0.02) ?? 0.12
+        let x = try share("x", 0) ?? (1 - w) / 2, y = try share("y", 0) ?? 0.75
+        return Note(words, tag: tag, start: start, end: end, x: min(x, 1 - w), y: min(y, 1 - h), width: w, height: h)
     }
 
     private static func double(_ x: Any?) -> Double? { (x as? NSNumber)?.doubleValue }

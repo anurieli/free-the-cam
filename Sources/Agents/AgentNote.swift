@@ -33,8 +33,11 @@ package struct AgentNote: Codable, Equatable {
     package var title: String?
     /// The cuts are fillers.
     package var fillers: Bool?
+    /// Written on the picture. Needs `apply` too, since a note has no suggested state.
+    package var notes: [Note]?
 
-    package init(take: String, from: String, apply: Bool = false, replace: Bool = false, cuts: [Cut] = [], keep: [Cut]? = nil, stars: [Double]? = nil, title: String? = nil, fillers: Bool? = nil) {
+    package init(take: String, from: String, apply: Bool = false, replace: Bool = false, cuts: [Cut] = [], keep: [Cut]? = nil, stars: [Double]? = nil, title: String? = nil, fillers: Bool? = nil, notes: [Note]? = nil) {
+        self.notes = notes
         self.keep = keep
         self.stars = stars
         self.title = title
@@ -58,6 +61,7 @@ package struct AgentNote: Codable, Equatable {
         let n = suggestions.count, name = String(from.prefix(40)), what = fillers == true ? "Filler" : "Part"
         if !cut { return "\(name): Suggest \(n) \(n == 1 ? "Cut" : "Cuts")" }
         if n > 0 { return "\(name): Cut \(n) \(what)\(n == 1 ? "" : "s")" }
+        if notes?.isEmpty == false { return "\(name): Add \(notes?.count == 1 ? "Note" : "Notes")" }
         return "\(name): " + (keep?.isEmpty == false ? "Put Back" : "Star")
     }
 
@@ -80,6 +84,19 @@ package struct AgentNote: Codable, Equatable {
         }
         for s in stars ?? [] where s.isFinite && s >= 0 && s <= length && !t.stars.contains(where: { abs($0 - s) < 0.3 }) {
             t.stars = (t.stars + [s]).sorted()
+            n += 1
+        }
+        for var note in (notes ?? []).prefix(100) {
+            note.text = String(note.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Timeline.longestNote))
+            let values = [note.start, note.x, note.y, note.width, note.height] + (note.end.map { [$0] } ?? [])
+            guard !note.text.isEmpty, values.allSatisfy(\.isFinite), note.start >= 0, note.start <= length, note.end.map({ $0 > note.start }) ?? true, (t.notes ?? []).count < 500 else { continue }
+            note.end = note.end.map { min($0, length) }
+            note.width = min(max(note.width, 0.02), 1)
+            note.height = min(max(note.height, 0.02), 1)
+            note.x = min(max(note.x, 0), 1 - note.width)
+            note.y = min(max(note.y, 0), 1 - note.height)
+            guard !(t.notes ?? []).contains(where: { $0.text == note.text && $0.start == note.start }) else { continue }
+            t.addNote(note)
             n += 1
         }
         return n

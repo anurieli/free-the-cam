@@ -27,6 +27,19 @@ package struct RawPackage {
         var edit: Timeline
     }
 
+    /// notes.json. Times are in the edited video, and x, y, w and h are shares of the frame from its top left.
+    package struct NoteList: Codable {
+        package struct Item: Codable, Equatable {
+            var text: String, tag: String?
+            var start: Double, end: Double
+            var x: Double, y: Double, w: Double, h: Double
+        }
+
+        var schema = "freethecam.notes/1"
+        var take: String
+        var notes: [Item]
+    }
+
     package struct Source: Equatable {
         var file: String
         var url: URL
@@ -44,6 +57,8 @@ package struct RawPackage {
     /// With cut words in brackets. nil: not made yet.
     var transcript: String?
     var missing: [String] = []
+    /// Written on the picture for whoever edits it, in the edited video's time. Never in a render.
+    var notes: [(note: Note, start: Double, end: Double)] = []
     package var hasTranscript: Bool { transcript != nil }
 
     // MARK: Writing
@@ -79,12 +94,53 @@ package struct RawPackage {
             for (file, text) in [("edit.fcpxml", fcpxml()), ("edit-premiere.xml", premiere(in: target)), ("edit.edl", edl()), ("README.txt", readme())] {
                 try Data(text.utf8).write(to: work.appendingPathComponent(file))
             }
+            if !notes.isEmpty {
+                let list = NoteList(take: name, notes: noteItems)
+                try encoder.encode(list).write(to: work.appendingPathComponent("notes.json"))
+                try Data(shotList().utf8).write(to: work.appendingPathComponent("shot-list.md"))
+            }
             if let transcript { try Data(transcript.utf8).write(to: work.appendingPathComponent("transcript.txt")) }
             try fm.moveItem(at: work, to: target)  // refuses a name that is taken
             return target
         } catch {
             try? fm.removeItem(at: work)
             throw error
+        }
+    }
+
+    // MARK: Notes
+
+    var noteItems: [NoteList.Item] { Self.noteItems(notes) }
+    func shotList() -> String { Self.shotList(title: title, notes) }
+
+    static func noteItems(_ notes: [(note: Note, start: Double, end: Double)]) -> [NoteList.Item] {
+        func r(_ x: Double) -> Double { (x * 1000).rounded() / 1000 }
+        return notes.map { .init(text: $0.note.text, tag: $0.note.tag?.rawValue, start: r($0.start), end: r($0.end), x: r($0.note.x), y: r($0.note.y), w: r($0.note.width), h: r($0.note.height)) }
+    }
+
+    /// One row for each note, to read down while editing.
+    static func shotList(title: String, _ notes: [(note: Note, start: Double, end: Double)]) -> String {
+        func cell(_ s: String) -> String { s.replacingOccurrences(of: "|", with: "/").replacingOccurrences(of: "\n", with: " ") }
+        var out = "# Shot list: \(title)\n\nTimes are in the edited video.\n\n| Time | Tag | Note |\n|---|---|---|\n"
+        for n in notes {
+            let s = Int(n.start)
+            out += String(format: "| %02d:%02d | ", s / 60, s % 60) + "\(n.note.tag?.rawValue ?? "") | \(cell(n.note.text)) |\n"
+        }
+        return out
+    }
+
+    /// `<name>.notes.json` and `<name>.shot-list.md` beside an exported video. Nothing for no notes, and an existing file is never replaced.
+    package static func writeNotes(_ notes: [(note: Note, start: Double, end: Double)], take: String, title: String, besides video: URL) throws {
+        guard !notes.isEmpty else { return }
+        let fm = FileManager.default, name = video.deletingPathExtension().lastPathComponent, folder = video.deletingLastPathComponent()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let files = [("\(name).notes.json", try encoder.encode(NoteList(take: take, notes: noteItems(notes)))), ("\(name).shot-list.md", Data(shotList(title: title, notes).utf8))]
+        if let taken = files.first(where: { fm.fileExists(atPath: folder.appendingPathComponent($0.0).path) }) { throw RecorderError("\(taken.0) is already there, so the notes were not saved.") }
+        for (file, data) in files {
+            let temp = folder.appendingPathComponent(".\(UUID().uuidString)")
+            try data.write(to: temp)
+            do { try fm.moveItem(at: temp, to: folder.appendingPathComponent(file)) } catch { try? fm.removeItem(at: temp); throw error }
         }
     }
 
@@ -150,11 +206,23 @@ package struct RawPackage {
                 out += "    <asset \(about)>\n      <media-rep kind=\"original-media\" src=\"\(path(folder, f.file))\"/>\n    </asset>\n"
             }
         }
+        // A note is a marker in the clip it starts in. `local` is that clip's time at its first frame.
+        func marks(in c: Clip, local: Int) -> String {
+            let last = c.at + c.length == total
+            return notes.compactMap { n -> String? in
+                let at = frames(n.start)
+                guard at >= c.at, at < c.at + c.length || (last && at >= c.at) else { return nil }
+                let length = min(max(1, frames(n.end) - at), max(1, c.at + c.length - at))
+                let name = Self.xml((n.note.tag.map { "\($0.rawValue): " } ?? "") + n.note.text)
+                return "              <marker start=\"\(t(local + at - c.at))\" duration=\"\(t(length))\" value=\"\(name)\"/>\n"
+            }.joined()
+        }
         out += "  </resources>\n  <library>\n    <event name=\"\(Self.xml(title))\">\n      <project name=\"\(Self.xml(title))\">\n"
         out += "        <sequence format=\"frame\" duration=\"\(t(total))\" tcStart=\"0s\" tcFormat=\"NDF\" audioLayout=\"stereo\" audioRate=\"48k\">\n          <spine>\n"
         for c in clips {
             guard let id = ids["Video/\(c.part.video)"] else {
-                out += "            <gap name=\"Missing\" offset=\"\(t(c.at))\" start=\"0s\" duration=\"\(t(c.length))\"/>\n"
+                let inside = marks(in: c, local: 0)
+                out += "            <gap name=\"Missing\" offset=\"\(t(c.at))\" start=\"0s\" duration=\"\(t(c.length))\"" + (inside.isEmpty ? "/>\n" : ">\n\(inside)            </gap>\n")
                 continue
             }
             let own = c.part.audio == nil ? "" : " srcEnable=\"video\""
@@ -165,7 +233,7 @@ package struct RawPackage {
             }
             if let s = c.part.screen { over("Screen/\(s)", s, 1, c.from, c.length) }
             if let a = c.part.audio { for h in c.heard { over("Audio/\(a)", a, -1, h.from, h.length, c.audio) } }
-            out += "            </asset-clip>\n"
+            out += marks(in: c, local: c.from + c.video) + "            </asset-clip>\n"
         }
         return out + "          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n"
     }
@@ -257,6 +325,7 @@ package struct RawPackage {
         ]
         if transcript != nil { lines.append("transcript.txt is what was said. Words in [brackets] were cut.") }
         if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
+        if !notes.isEmpty { lines.append("notes.json and shot-list.md are what was written on the picture while editing, with times in the edited video. The notes are also markers in edit.fcpxml.") }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
         if !missing.isEmpty { lines += ["", "Could not be found, and is not in here:"] + missing.map { "    \($0)" } }
         return lines.joined(separator: "\n") + "\n"
