@@ -1,3 +1,5 @@
+import AVFoundation
+import CoreText
 import Document
 import Editing
 import Foundation
@@ -84,21 +86,95 @@ package struct FinishedPackage {
         return "\(where_) (x \(r(n.x)), y \(r(n.y)), width \(r(n.width)), height \(r(n.height)), as shares of the frame from its top left)"
     }
 
-    /// One row for each note, with the times of the finished video.
-    static func notesText(title: String, _ notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard) -> String {
-        func cell(_ s: String) -> String { s.replacingOccurrences(of: "|", with: "/").replacingOccurrences(of: "\n", with: " ") }
-        func clock(_ t: Double) -> String { String(format: "%d:%04.1f", Int(t) / 60, t - Double(Int(t) / 60 * 60)) }
+    /// One row for each note, with the times of the finished video. `stills`: the numbers that have a picture in the folder.
+    static func notesText(title: String, _ notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard, stills: Set<Int> = []) -> String {
         // The shot list is the shared one, so whatever it says to everyone who edits is said here too.
-        var out = RawPackage.shotList(title: title, notes, general: general, kit: kit)
+        var out = RawPackage.shotList(title: title, notes, general: general, kit: kit, stills: stills)
         if notes.isEmpty { return out }
-        out += "\n## Where each note goes\n\nTimes are in this finished video, in minutes:seconds.\n\n| From | To | Tag | Note | Where on the picture |\n|---|---|---|---|---|\n"
-        for n in notes { out += "| \(clock(n.start)) | \(clock(n.end)) | \(n.note.tag.map { cell(kit.name($0.rawValue)) } ?? "") | \(cell(n.note.text)) | \(place(n.note)) |\n" }
+        out += "\n## Where each note goes\n\nTimes are in this finished video, in minutes:seconds. A still is a picture of this video at the note's start, with the note's box outlined. Its cell is empty if it could not be made.\n\n"
+        out += "| # | From | To | Tag | Placement | Link | Still | Note | Where on the picture |\n|---|---|---|---|---|---|---|---|---|\n"
+        for (i, n) in notes.enumerated() {
+            out += "| \(i + 1) | \(RawPackage.clock(n.start)) | \(RawPackage.clock(n.end)) | \(n.note.tag.map { RawPackage.cell(kit.name($0.rawValue)) } ?? "") | \(Note.Placement.words(n.note.placement)) | \(n.note.link.map(RawPackage.cell) ?? "") | \(stills.contains(i + 1) ? RawPackage.stillPath(i + 1) : "") | \(RawPackage.cell(n.note.text)) | \(place(n.note)) |\n"
+        }
         return out
     }
 
     /// notes.md. nil: there are none.
-    package var notesFile: String? {
-        notes.isEmpty && general.isEmpty ? nil : Self.notesText(title: title, notes, general: general, kit: kit)
+    package var notesFile: String? { notesFile(stills: []) }
+
+    func notesFile(stills: Set<Int>) -> String? {
+        notes.isEmpty && general.isEmpty ? nil : Self.notesText(title: title, notes, general: general, kit: kit, stills: stills)
+    }
+
+    // MARK: Stills
+
+    /// A picture of the finished video at the start of each note, with the note's box outlined, in `folder`, as `note-01.png` and so on.
+    /// One at a time, off the caller's thread. One that can't be made is skipped. Gives the numbers that were made, from 1, in the order of the notes.
+    package func makeStills(of video: URL, into folder: URL) async -> Set<Int> {
+        guard !notes.isEmpty else { return [] }
+        let notes = notes
+        let work = Task.detached(priority: .utility) { await Self.stills(of: video, notes, into: folder) }
+        return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+    }
+
+    private static func stills(of video: URL, _ notes: [(note: Note, start: Double, end: Double)], into folder: URL) async -> Set<Int> {
+        let asset = AVURLAsset(url: video)
+        guard let duration = try? await asset.load(.duration).seconds, duration.isFinite, duration > 0 else { return [] }
+        guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { return [] }
+        let maker = AVAssetImageGenerator(asset: asset)
+        maker.appliesPreferredTrackTransform = true
+        maker.maximumSize = CGSize(width: 1920, height: 1920)
+        maker.requestedTimeToleranceBefore = .zero
+        maker.requestedTimeToleranceAfter = .zero
+        var made: Set<Int> = []
+        for (i, n) in notes.enumerated() {
+            if Task.isCancelled { break }
+            // Nothing is drawn at the very end.
+            let at = min(max(n.start, 0), max(0, duration - 0.05))
+            guard let frame = try? await maker.image(at: CMTime(seconds: at, preferredTimescale: 600)).image,
+                  let drawn = outlined(frame, n.note, number: i + 1), let png = pngData(drawn),
+                  (try? png.write(to: folder.appendingPathComponent(String(format: "note-%02d.png", i + 1)), options: .atomic)) != nil else { continue }
+            made.insert(i + 1)
+        }
+        return made
+    }
+
+    /// The picture with the note's box drawn on it, and its number at the box's corner.
+    static func outlined(_ image: CGImage, _ note: Note, number: Int) -> CGImage? {
+        let w = image.width, h = image.height
+        guard w > 0, h > 0, let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let fw = Double(w), fh = Double(h), line = max(3, fw / 320)
+        // Shares of the frame from its top left.
+        let box = CGRect(x: note.x * fw, y: fh - (note.y + note.height) * fh, width: note.width * fw, height: note.height * fh)
+        c.setLineJoin(.round)
+        c.setStrokeColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.9))
+        c.setLineWidth(line * 2)
+        c.stroke(box)
+        c.setStrokeColor(CGColor(red: 1, green: 0.85, blue: 0, alpha: 1))
+        c.setLineWidth(line)
+        c.stroke(box)
+        // The number, on a small badge at the top left of the box, inside the picture.
+        let size = max(14, fw / 45)
+        let font = CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
+        let text = CFAttributedStringCreateMutable(nil, 0)!
+        CFAttributedStringReplaceString(text, CFRangeMake(0, 0), "\(number)" as CFString)
+        CFAttributedStringSetAttribute(text, CFRangeMake(0, CFAttributedStringGetLength(text)), kCTFontAttributeName, font)
+        CFAttributedStringSetAttribute(text, CFRangeMake(0, CFAttributedStringGetLength(text)), kCTForegroundColorAttributeName, CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+        let words = CTLineCreateWithAttributedString(text), width = CTLineGetBoundsWithOptions(words, []).width
+        let badge = CGRect(x: min(max(box.minX, 0), fw - width - size * 0.8), y: min(max(box.maxY - size * 1.4, 0), fh - size * 1.4), width: width + size * 0.8, height: size * 1.4)
+        c.setFillColor(CGColor(red: 1, green: 0.85, blue: 0, alpha: 1))
+        c.fill(badge)
+        c.textPosition = CGPoint(x: badge.minX + size * 0.4, y: badge.minY + size * 0.35)
+        CTLineDraw(words, c)
+        return c.makeImage()
+    }
+
+    private static func pngData(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let out = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(out, image, nil)
+        return CGImageDestinationFinalize(out) ? data as Data : nil
     }
 
     // MARK: Writing
@@ -132,8 +208,11 @@ package struct FinishedPackage {
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            if let text = notesFile {
-                try encoder.encode(RawPackage.noteList(take: name, notes, general: general, kit: kit)).write(to: work.appendingPathComponent("notes.json"))
+            // Only the pictures that are really there are named, whatever happened while they were made.
+            let stills = Set(notes.indices.map { $0 + 1 }.filter { fm.fileExists(atPath: work.appendingPathComponent(RawPackage.stillPath($0)).path) })
+            if stills.isEmpty { try? fm.removeItem(at: work.appendingPathComponent("stills", isDirectory: true)) }
+            if let text = notesFile(stills: stills) {
+                try encoder.encode(RawPackage.noteList(take: name, notes, general: general, kit: kit, stills: stills)).write(to: work.appendingPathComponent("notes.json"))
                 try Data(text.utf8).write(to: work.appendingPathComponent("notes.md"))
             }
             let said = spoken
@@ -154,6 +233,6 @@ package struct FinishedPackage {
 extension EditMedia {
     /// The finished video's notes and words, to go with it.
     package func finished(_ t: Timeline, name: String, title: String, fileTitle: String? = nil, words: [Word]?, kit: NoteKit = .standard) -> FinishedPackage {
-        FinishedPackage(name: name, title: title, timeline: t, pieces: pieces(t), words: words, notes: t.placedNotes(in: length, files: Set(fills.keys)), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle)
+        FinishedPackage(name: name, title: title, timeline: t, pieces: pieces(t), words: words, notes: t.placedNotes(in: length, files: Set(fills.keys), minimum: kit.minimumNoteLength), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle)
     }
 }

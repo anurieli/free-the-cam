@@ -31,7 +31,15 @@ package struct RawPackage {
     /// notes.json. Times are in the edited video, and x, y, w and h are shares of the frame from its top left.
     package struct NoteList: Codable {
         package struct Item: Codable, Equatable {
+            /// From 1, in the order of the list. The same number is in the still's name.
+            var number: Int
             var text: String, tag: String?
+            /// A web address: the article or photo to show. Left out when there is none.
+            var link: String?
+            /// In words: Full screen, Beside me, On me or You decide.
+            var placement: String
+            /// A picture of the finished video at the note's start with its box outlined, in the folder that has this file. Only in a finished video's folder, and left out when it could not be made.
+            var still: String?
             var start: Double, end: Double
             var x: Double, y: Double, w: Double, h: Double
         }
@@ -47,6 +55,8 @@ package struct RawPackage {
         var general = ""
         /// The tags the notes use.
         var tags: [TagItem] = []
+        /// What the placements the notes use mean. `id` is full, beside, on or none.
+        var placements: [TagItem] = []
         var notes: [Item]
     }
 
@@ -161,9 +171,16 @@ package struct RawPackage {
     var noteItems: [NoteList.Item] { Self.noteItems(notes) }
     func shotList() -> String { Self.shotList(title: title, notes, general: general, kit: kit) }
 
-    static func noteItems(_ notes: [(note: Note, start: Double, end: Double)]) -> [NoteList.Item] {
+    /// Where the still of the nth note is, from 1, in the folder of a finished video.
+    package static func stillPath(_ number: Int) -> String { String(format: "stills/note-%02d.png", number) }
+
+    /// `stills`: the numbers that have one.
+    static func noteItems(_ notes: [(note: Note, start: Double, end: Double)], stills: Set<Int> = []) -> [NoteList.Item] {
         func r(_ x: Double) -> Double { (x * 1000).rounded() / 1000 }
-        return notes.map { .init(text: $0.note.text, tag: $0.note.tag?.rawValue, start: r($0.start), end: r($0.end), x: r($0.note.x), y: r($0.note.y), w: r($0.note.width), h: r($0.note.height)) }
+        return notes.enumerated().map { i, n in
+            .init(number: i + 1, text: n.note.text, tag: n.note.tag?.rawValue, link: n.note.link, placement: Note.Placement.words(n.note.placement), still: stills.contains(i + 1) ? stillPath(i + 1) : nil,
+                  start: r(n.start), end: r(n.end), x: r(n.note.x), y: r(n.note.y), w: r(n.note.width), h: r(n.note.height))
+        }
     }
 
     /// The tags these notes use, in the person's order.
@@ -171,28 +188,46 @@ package struct RawPackage {
         kit.used(by: notes.compactMap { $0.note.tag?.rawValue })
     }
 
-    static func noteList(take: String, _ notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard) -> NoteList {
-        var list = NoteList(take: take, notes: noteItems(notes))
+    /// The placements these notes use, in a fixed order, with You decide last. None when no note has chosen one.
+    static func usedPlacements(_ notes: [(note: Note, start: Double, end: Double)]) -> [(id: String, name: String, meaning: String)] {
+        guard notes.contains(where: { $0.note.placement != nil }) else { return [] }
+        let used = Set(notes.map { $0.note.placement })
+        return Note.Placement.allCases.filter { used.contains($0) }.map { ($0.rawValue, $0.name, $0.meaning) }
+            + (used.contains(nil) ? [("none", Note.Placement.youDecide, Note.Placement.youDecideMeaning)] : [])
+    }
+
+    static func noteList(take: String, _ notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard, stills: Set<Int> = []) -> NoteList {
+        var list = NoteList(take: take, notes: noteItems(notes, stills: stills))
         list.general = general
         list.tags = usedTags(notes, kit).map { .init(id: $0.id, name: kit.name($0.id), meaning: $0.meaning) }
+        list.placements = usedPlacements(notes).map { .init(id: $0.id, name: $0.name, meaning: $0.meaning) }
         return list
     }
 
-    /// The general notes, then what the used tags mean, then one row for each note, to read down while editing.
-    static func shotList(title: String, _ notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard) -> String {
-        func cell(_ s: String) -> String { s.replacingOccurrences(of: "|", with: "/").replacingOccurrences(of: "\n", with: " ") }
+    /// A time as minutes:seconds.
+    static func clock(_ t: Double) -> String { String(format: "%d:%04.1f", Int(t) / 60, t - Double(Int(t) / 60 * 60)) }
+
+    /// A table cell: no bar and no line break.
+    static func cell(_ s: String) -> String { s.replacingOccurrences(of: "|", with: "/").replacingOccurrences(of: "\n", with: " ") }
+
+    /// The general notes, then what the used tags and placements mean, then one row for each note, to read down while editing.
+    /// `stills`: the numbers that have a picture. nil: this list has no pictures, so no column for them.
+    static func shotList(title: String, _ notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard, stills: Set<Int>? = nil) -> String {
         var out = "# Shot list: \(title)\n\n"
         if !general.isEmpty { out += "## Notes for the whole video\n\n\(general)\n\n" }
-        let tags = usedTags(notes, kit)
+        let tags = usedTags(notes, kit), places = usedPlacements(notes)
         if !tags.isEmpty {
             out += "## What the tags mean\n\n" + tags.map { "- \(kit.name($0.id)): \($0.meaning)\n" }.joined() + "\n"
         }
+        if !places.isEmpty {
+            out += "## What the placements mean\n\n" + places.map { "- \($0.name): \($0.meaning)\n" }.joined() + "\n"
+        }
         if !notes.isEmpty || general.isEmpty {
             if !general.isEmpty || !tags.isEmpty { out += "## Notes on the picture\n\n" }
-            out += "Times are in the edited video.\n\n| Time | Tag | Note |\n|---|---|---|\n"
-            for n in notes {
-                let s = Int(n.start)
-                out += String(format: "| %02d:%02d | ", s / 60, s % 60) + "\(n.note.tag.map { cell(kit.name($0.rawValue)) } ?? "") | \(cell(n.note.text)) |\n"
+            out += "Times are in the edited video, in minutes:seconds.\n\n| # | From | To | Tag | Placement | Link |" + (stills == nil ? "" : " Still |") + " Note |\n|---|---|---|---|---|---|" + (stills == nil ? "" : "---|") + "---|\n"
+            for (i, n) in notes.enumerated() {
+                let still = stills.map { $0.contains(i + 1) ? stillPath(i + 1) : "" }.map { " \($0) |" } ?? ""
+                out += "| \(i + 1) | \(clock(n.start)) | \(clock(n.end)) | \(n.note.tag.map { cell(kit.name($0.rawValue)) } ?? "") | \(Note.Placement.words(n.note.placement)) | \(n.note.link.map(cell) ?? "") |\(still) \(cell(n.note.text)) |\n"
             }
         }
         return out

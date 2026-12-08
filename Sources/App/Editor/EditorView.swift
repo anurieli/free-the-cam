@@ -355,7 +355,7 @@ struct EditTimeline: View {
     @ViewBuilder private func noteTip(_ width: Double) -> some View {
         if let tip = grip.tip, drag == nil, !edit.playing, let n = edit.note(tip.id), let row = noteRows.first(where: { $0.note.id == n.id })?.row {
             let top = notesTop + Double(row) * Self.blurRow
-            NoteTip(note: n, kit: kits.kit, at: tip.x, width: width)
+            NoteTip(note: n, kit: kits.kit, length: edit.length, at: tip.x, width: width)
                 .frame(width: width, height: max(top - 6, 0), alignment: .bottomLeading)
                 .allowsHitTesting(false)
         }
@@ -832,6 +832,12 @@ struct EditTimeline: View {
                 let on = edit.selection == .note(n.id)
                 c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(kits.kit.color(n.tag).opacity(on ? 1 : 0.75)))
                 if on { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
+                // A short note lasts longer in exports. A dashed ghost shows how far, and the hover card says so.
+                if let end = n.end, let longer = n.exportedEnd(kits.kit.minimumNoteLength, length: edit.length) {
+                    for g in spans(end, longer, notesTop + Double(row) * Self.blurRow, Self.blurRow - 2) {
+                        c.stroke(Path(roundedRect: g.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 4), with: .color(kits.kit.color(n.tag).opacity(0.9)), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    }
+                }
                 // The words stay inside the bar, on one line, from the left edge of what is shown. A bar too narrow has none.
                 let from = max(r.minX, 0) + 6, room = min(r.maxX, width) - from - 6
                 if room >= 24 {

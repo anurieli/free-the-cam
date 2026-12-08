@@ -24,15 +24,48 @@ package struct Note: Codable, Equatable, Identifiable {
         package var isOld: Bool { [Self.photo, .logo, .headline, .text, .broll].contains(self) }
     }
 
+    /// Where on the screen the picture goes. nil: whoever edits decides. Saved under `placement`, and left out when nil.
+    package enum Placement: String, CaseIterable, Sendable {
+        case full, beside, on
+
+        /// What the person sees, and what an export says.
+        package var name: String {
+            switch self {
+            case .full: "Full screen"
+            case .beside: "Beside me"
+            case .on: "On me"
+            }
+        }
+
+        /// A plain sentence, for a tooltip and for whoever edits next.
+        package var meaning: String {
+            switch self {
+            case .full: "The picture fills the whole screen for a moment."
+            case .beside: "The picture sits next to me while I keep talking."
+            case .on: "The picture sits on top of me, small, like a sticker."
+            }
+        }
+
+        package static let youDecide = "You decide"
+        package static let youDecideMeaning = "Leave it to whoever edits."
+
+        /// An export's words for a note: nil is You decide.
+        package static func words(_ p: Placement?) -> String { p?.name ?? youDecide }
+        package static func meaning(_ p: Placement?) -> String { p?.meaning ?? youDecideMeaning }
+    }
+
     package var id = UUID()
     package var text: String
     package var tag: Tag?
+    /// A web address: the article or photo to show. nil: none. Saved under `link`, and left out when nil.
+    package var link: String?
+    package var placement: Placement?
     /// In the recording's time, like blurs. nil: until the take ends.
     package var start: Double, end: Double?
     /// Shares of the frame, from its top left.
     package var x: Double, y: Double, width: Double, height: Double
 
-    private enum Keys: String, CodingKey { case id, text, tag, newTag, start, end, x, y, width, height }
+    private enum Keys: String, CodingKey { case id, text, tag, newTag, link, placement, start, end, x, y, width, height }
 
     package init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -40,6 +73,9 @@ package struct Note: Codable, Equatable, Identifiable {
         text = try c.decode(String.self, forKey: .text)
         // An id nobody knows is kept: it may be one the person added, or deleted.
         tag = (try? c.decodeIfPresent(String.self, forKey: .newTag)).flatMap { $0 }.flatMap(Tag.init) ?? (try? c.decodeIfPresent(String.self, forKey: .tag)).flatMap { $0 }.flatMap(Tag.init)
+        link = (try? c.decodeIfPresent(String.self, forKey: .link)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : $0 }
+        // A placement a newer version made, which this one doesn't know, is none.
+        placement = (try? c.decodeIfPresent(String.self, forKey: .placement)).flatMap { $0 }.flatMap(Placement.init(rawValue:))
         start = try c.decode(Double.self, forKey: .start)
         end = try c.decodeIfPresent(Double.self, forKey: .end)
         x = try c.decode(Double.self, forKey: .x)
@@ -53,6 +89,8 @@ package struct Note: Codable, Equatable, Identifiable {
         try c.encode(id, forKey: .id)
         try c.encode(text, forKey: .text)
         if let tag { try c.encode(tag.rawValue, forKey: tag.isOld ? .tag : .newTag) }
+        try c.encodeIfPresent(link, forKey: .link)
+        try c.encodeIfPresent(placement?.rawValue, forKey: .placement)
         try c.encode(start, forKey: .start)
         try c.encodeIfPresent(end, forKey: .end)
         try c.encode(x, forKey: .x)
@@ -77,5 +115,17 @@ package struct Note: Codable, Equatable, Identifiable {
         guard let needed else { return }
         height = min(max(height, needed), 1)
         y = min(y, 1 - height)
+    }
+
+    /// A web address, as it will be saved: http or https, with a host. A bare "example.com/page" gets https. nil: it isn't one.
+    package static func web(_ text: String) -> String? {
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t.count <= 2000, !t.contains(where: \.isWhitespace) else { return nil }
+        if !t.lowercased().hasPrefix("http://"), !t.lowercased().hasPrefix("https://") {
+            guard !t.contains("://"), t.contains(".") else { return nil }
+            t = "https://" + t
+        }
+        guard let url = URL(string: t), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host, host.contains(".") || host == "localhost" else { return nil }
+        return t
     }
 }

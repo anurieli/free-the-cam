@@ -83,8 +83,8 @@ final class NoteTests: XCTestCase {
         XCTAssertEqual(list.notes[1].end, 6)
         XCTAssertEqual(list.notes[0].w, 0.3)
         let shots = try String(contentsOf: dir.appendingPathComponent("shot-list.md"), encoding: .utf8)
-        XCTAssertTrue(shots.contains("| 00:01 | Logo | Show <logo> / now |"), shots)
-        XCTAssertTrue(shots.contains("| 00:03 | Photo | Photo of the beach |"), shots)
+        XCTAssertTrue(shots.contains("| 1 | 0:01.0 | 0:01.5 | Logo | You decide |  | Show <logo> / now |"), shots)
+        XCTAssertTrue(shots.contains("| 2 | 0:03.0 | 0:06.0 | Photo | You decide |  | Photo of the beach |"), shots)
         // Markers are in the clip each note starts in, in that file's own time.
         let doc = try XMLDocument(xmlString: String(contentsOf: dir.appendingPathComponent("edit.fcpxml"), encoding: .utf8))
         XCTAssertEqual(try doc.nodes(forXPath: "//spine/asset-clip[1]/marker/@start").map(\.stringValue), ["3000/3000s"])
@@ -102,7 +102,7 @@ final class NoteTests: XCTestCase {
         try RawPackage.writeNotes(notes, take: "REC_1", title: "Me", besides: video)
         let list = try JSONDecoder().decode(RawPackage.NoteList.self, from: Data(contentsOf: root.appendingPathComponent("My take.notes.json")))
         XCTAssertEqual(list.notes.map(\.text), ["Logo"])
-        XCTAssertTrue(try String(contentsOf: root.appendingPathComponent("My take.shot-list.md"), encoding: .utf8).contains("| 00:01 | Logo | Logo |"))
+        XCTAssertTrue(try String(contentsOf: root.appendingPathComponent("My take.shot-list.md"), encoding: .utf8).contains("| 1 | 0:01.0 | 0:02.0 | Logo | You decide |  | Logo |"))
         // Never over one that is there.
         try Data("mine".utf8).write(to: root.appendingPathComponent("My take.notes.json"))
         XCTAssertThrowsError(try RawPackage.writeNotes(notes, take: "REC_1", title: "Me", besides: video))

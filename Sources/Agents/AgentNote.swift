@@ -105,6 +105,8 @@ package struct AgentNote: Codable, Equatable {
             note.text = String(note.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Timeline.longestNote))
             let values = [note.start, note.x, note.y, note.width, note.height] + (note.end.map { [$0] } ?? [])
             guard !note.text.isEmpty, values.allSatisfy(\.isFinite), note.start >= 0, note.start <= length, note.end.map({ $0 > note.start }) ?? true, (t.notes ?? []).count < 500 else { continue }
+            // Only a web address is kept, as it will be shown.
+            note.link = note.link.flatMap(Note.web)
             note.end = note.end.map { min($0, length) }
             note.width = min(max(note.width, 0.02), 1)
             note.height = min(max(note.height, 0.02), 1)

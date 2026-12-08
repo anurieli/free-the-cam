@@ -32,6 +32,7 @@ final class NoteKitStore: ObservableObject {
         kit.moveTag(from: i, to: i + step)
     }
     func resetTags() { kit.resetTags() }
+    func setMinimum(_ seconds: Double) { kit.minimumNoteLength = min(max(seconds.isFinite ? seconds : NoteKit.defaultMinimum, 0), NoteKit.longestMinimum) }
     /// nil: the starter again.
     func setTemplate(_ text: String?) { kit.template = text }
 }

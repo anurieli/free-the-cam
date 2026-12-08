@@ -29,6 +29,17 @@ package struct NoteKit: Codable, Equatable, Sendable {
     package var retired: [NoteTag] = []
     /// nil: the starter, untouched. It counts as nothing, and is never exported.
     package var template: String?
+    /// In seconds. An export shows a shorter note this long, never past the video's end. The note itself is never changed. 0: off.
+    package var minimumNoteLength: Double = NoteKit.defaultMinimum
+
+    /// "2 s", "1.5 s".
+    package var minimumText: String {
+        let m = minimumNoteLength
+        return (m == m.rounded() ? String(Int(m)) : String(format: "%.1f", m)) + " s"
+    }
+
+    package static let defaultMinimum = 2.0
+    package static let longestMinimum = 10.0
 
     package static let defaults = "noteKit"
 
@@ -52,10 +63,32 @@ package struct NoteKit: Codable, Equatable, Sendable {
 
     package static let standard = NoteKit(tags: standardTags)
 
-    package init(tags: [NoteTag] = NoteKit.standardTags, retired: [NoteTag] = [], template: String? = nil) {
+    package init(tags: [NoteTag] = NoteKit.standardTags, retired: [NoteTag] = [], template: String? = nil, minimumNoteLength: Double = NoteKit.defaultMinimum) {
         self.tags = tags
         self.retired = retired
         self.template = template
+        self.minimumNoteLength = minimumNoteLength
+    }
+
+    private enum Keys: String, CodingKey { case tags, retired, template, minimumNoteLength }
+
+    /// Settings saved before this was added have no `minimumNoteLength`, and decode with the default.
+    package init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        tags = try c.decode([NoteTag].self, forKey: .tags)
+        retired = try c.decodeIfPresent([NoteTag].self, forKey: .retired) ?? []
+        template = try c.decodeIfPresent(String.self, forKey: .template)
+        let m = (try? c.decodeIfPresent(Double.self, forKey: .minimumNoteLength)).flatMap { $0 } ?? Self.defaultMinimum
+        minimumNoteLength = m.isFinite ? min(max(m, 0), Self.longestMinimum) : Self.defaultMinimum
+    }
+
+    /// Left out while it is the default, so settings stay as they were.
+    package func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(tags, forKey: .tags)
+        try c.encode(retired, forKey: .retired)
+        try c.encodeIfPresent(template, forKey: .template)
+        if minimumNoteLength != Self.defaultMinimum { try c.encode(minimumNoteLength, forKey: .minimumNoteLength) }
     }
 
     // MARK: Reading tags

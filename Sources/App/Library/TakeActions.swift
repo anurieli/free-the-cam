@@ -215,8 +215,8 @@ extension AppModel {
                 let session = try ExportKind.mp4.session(media, t)
                 session.outputURL = Self.free(ScriptFile.fileName(take.title), "mp4", in: now.folder)
                 let job = ExportJob(session, name: take.name)
-                let notes = t.placedNotes(in: media.length, files: Set(media.fills.keys))
                 let kit = NoteKitStore.shared.kit, general = kit.exportedGeneral(t)
+                let notes = t.placedNotes(in: media.length, files: Set(media.fills.keys), minimum: kit.minimumNoteLength)
                 job.onEnd = { [weak self, weak job] in
                     if let url = job?.done { self?.writeNotes(notes, take, besides: url, general: general, kit: kit) }
                     self?.saved(take, job?.done, job?.problem)
@@ -284,6 +284,8 @@ extension AppModel {
             do { session = try ExportKind.mp4.session(media, edit.timeline) } catch { FinishedPackage.discard(work); throw error }
             session.outputURL = work.appendingPathComponent(ExportKind.mp4.target(for: media.movie).lastPathComponent)
             let job = ExportJob(session, name: take.name), started = Date()
+            // Pictures of the finished video, made from the file itself once it is written, one at a time and off the main thread.
+            job.afterwards = { video in _ = await package.makeStills(of: video, into: work.appendingPathComponent("stills", isDirectory: true)) }
             job.onEnd = { [weak self, weak job] in
                 self?.objectWillChange.send()
                 guard job?.done != nil else {
@@ -347,9 +349,15 @@ enum Handoff {
         guard let (url, made) = found.max(by: { $0.1 < $1.1 }) else { return nil }
         if let changed = date(document), changed > made { return nil }
         // The tags and the template are in the app's settings, so the notes can change when the take doesn't.
-        if notes != (try? String(contentsOf: url.appendingPathComponent("notes.md"), encoding: .utf8)) { return nil }
+        if !sameNotes(notes, try? String(contentsOf: url.appendingPathComponent("notes.md"), encoding: .utf8)) { return nil }
         if transcript, !fm.fileExists(atPath: url.appendingPathComponent("transcript.txt").path) { return nil }
         return url
+    }
+
+    /// The same notes, whether or not the pictures of them could be made: where a still is named is left out of both.
+    static func sameNotes(_ made: String?, _ saved: String?) -> Bool {
+        func plain(_ s: String?) -> String? { s?.replacingOccurrences(of: #"stills/note-\d+\.png"#, with: "", options: .regularExpression) }
+        return plain(made) == plain(saved)
     }
 
     /// The video in a finished package.
@@ -367,6 +375,10 @@ enum Handoff {
         let notes = file("notes.md")
         if let notes { lines.append("- My notes for what to add, with times in this video: \(notes.path)" + (file("notes.json").map { " (same as data: \($0.path))" } ?? "")) }
         if let notes, let text = try? String(contentsOf: notes, encoding: .utf8), text.contains("\n## Notes for the whole video\n") { lines.append("  Read the notes for the whole video first.") }
+        if notes != nil, fm.fileExists(atPath: folder.appendingPathComponent("stills", isDirectory: true).path) {
+            lines.append("- A picture of this video at the start of each note, with the note's box outlined: \(folder.appendingPathComponent("stills").path)/ (note-01.png and so on, numbered as in the notes).")
+        }
+        if let notes, let text = try? String(contentsOf: notes, encoding: .utf8), text.contains("| http") { lines.append("  Where a note has a link, that is the article or photo to show.") }
         if let said = file("transcript.txt") { lines.append("- What's said, with times: \(said.path)" + (file("transcript.json").map { " (each word: \($0.path))" } ?? "")) }
         let add = notes == nil ? "Ask me what to add." : "Add what my notes ask for."
         return (lines + ["", "The cuts and color are done. Keep them as they are, and don't change the timing. \(add) Save your version as a new file, and don't change these."]).joined(separator: "\n")
