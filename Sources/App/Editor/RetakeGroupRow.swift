@@ -78,7 +78,7 @@ struct RetakeGroupRow: View {
     private func hear(_ t: Retakes.Try) {
         edit.pick(group)
         heard = t.id
-        // A try that is cut out of the video can't play by itself, so it plays from just before where it was.
-        if done && !t.kept { edit.hear(t.range.start) } else { edit.play(t.range) }
+        // A try that is cut out of the video plays from the original recording, then the video is as it was.
+        if done && !t.kept { edit.playOriginal(t.range) } else { edit.play(t.range) }
     }
 }

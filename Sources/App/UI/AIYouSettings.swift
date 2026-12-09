@@ -73,6 +73,7 @@ struct AIYouSettings: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("What the AI is told to look for. Only the instructions can be changed. How it answers stays the same, so an edit can't break it.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .howTo("Edit the AI's instructions")
             ForEach(AIAction.allCases, id: \.self) { action in row(action) }
         }
     }

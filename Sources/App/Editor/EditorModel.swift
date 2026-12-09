@@ -182,6 +182,7 @@ final class EditorModel: ObservableObject {
         cleaner.stop()
         finder.stop()
         closed = true
+        previewing = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
         if let observer { player.removeTimeObserver(observer) }
@@ -644,9 +645,35 @@ final class EditorModel: ObservableObject {
             player.play()
             playing = true
         }
+        endPreview()
     }
 
-    func pause() { if playing { togglePlay() } }
+    func pause() { if playing { togglePlay() } else { endPreview() } }
+
+    /// A stretch is playing from the uncut recording, and Show original is only on for as long as that takes.
+    private var previewing: Double?
+
+    /// Plays this stretch of the original recording, even if it is cut out of the video, then stops and puts the video back as it was. The edit is not touched.
+    func playOriginal(_ r: Timeline.Range) {
+        pause()
+        guard media != nil, r.end > r.start else { return }
+        let back = head.time, wasOriginal = original
+        if !wasOriginal { toggleOriginal() }
+        guard player.currentItem != nil else { if !wasOriginal { toggleOriginal() }; return }
+        go(to: r.start)
+        stopAt = r.end
+        previewing = wasOriginal ? nil : back
+        player.play()
+        playing = true
+    }
+
+    /// Ends a play of the original: the video is the edited one again, at the place it was.
+    private func endPreview() {
+        guard let back = previewing else { return }
+        previewing = nil
+        if original { toggleOriginal() }
+        seek(back)
+    }
     /// Where in the cut video to stop by itself.
     private var stopAt: Double?
 
@@ -670,6 +697,7 @@ final class EditorModel: ObservableObject {
     }
 
     func go(to output: Double) {
+        endPreview()
         if abs(output - place) > 0.001 { live.hide() }
         stopAt = nil
         place = output
@@ -726,6 +754,7 @@ final class EditorModel: ObservableObject {
 
     private func commit(_ name: String, from old: Timeline, to new: Timeline) {
         guard new != old else { return }
+        endPreview()
         var edit = Edit(timeline: old, more: more, history: history)
         edit.step(name)
         history = edit.history ?? history
@@ -1314,6 +1343,8 @@ final class EditorModel: ObservableObject {
         var parts: [Timeline.Suggestion] = [], fillers: [Timeline.Suggestion] = []
         /// Which pauses. nil: they stay.
         var pause: PauseRule?
+        /// A Clean Up also takes the finds at joins. Off when the caller already decided which.
+        var joins = true
     }
 
     func cutRepeats(_ rule: Repeats.Rule) -> Int { cut(.init(parts: timeline.repeats(in: said, rule)), "Cut Repeats")[.repeats] ?? 0 }
@@ -1321,7 +1352,7 @@ final class EditorModel: ObservableObject {
     /// Cuts all of it, as one undo, and says how many of each kind. What is cut already doesn't count.
     func cut(_ found: Found, _ name: String) -> [ItemKind: Int] {
         var n: [ItemKind: Int] = [:], found = found
-        if name == "Clean Up" { found.parts = Tidy.join(found.parts, joinParts()) }
+        if name == "Clean Up", found.joins { found.parts = Tidy.join(found.parts, joinParts()) }
         change(name) { t in
             for (kind, all) in [(ItemKind.repeats, found.parts.filter(Self.isRepeat)), (.slips, found.parts.filter { !Self.isRepeat($0) }), (.fillers, found.fillers)] {
                 let why = kind == .slips ? "Clean up" : kind.why

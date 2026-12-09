@@ -191,7 +191,7 @@ final class Cleaner: ObservableObject {
                 async let twiceRead = whole && kinds.repeats && kept == nil ? self.retakes(words, with: with, for: edit, source, progress: retakeProgress) : (nil, nil)
                 // Repeats and slips come from the same reading, and the ones that are off are left out of it.
                 var (found, aside) = kept == nil && (kinds.repeats || kinds.slips) ? try await self.general(request, wish: wish, lines: lines, with: with, source, progress: progress) : ([], "")
-                var out = EditorModel.Found(parts: found), notes: [String] = []
+                var out = EditorModel.Found(parts: found, joins: false), notes: [String] = []
                 if whole {
                     let rules = kinds.repeats ? edit.timeline.repeats(in: edit.said, Self.rule(defaults)) : []
                     let (twice, problem) = try await twiceRead
@@ -199,7 +199,7 @@ final class Cleaner: ObservableObject {
                     aside += kinds.repeats ? extra.aside : ""
                     notes += kinds.repeats ? extra.notes : []
                     let ai = twice.map { RetakeReader.suggestions($0.found, in: words, peaks: edit.peaks, rate: EditMedia.peakRate) } ?? []
-                    out.parts = (kept ?? Tidy.join(Tidy.join(rules, ai), found)).filter { EditorModel.isRepeat($0) ? kinds.repeats : kinds.slips }
+                    out.parts = Tidy.join(kept ?? Tidy.join(Tidy.join(rules, ai), found), edit.joinParts()).filter { EditorModel.isRepeat($0) ? kinds.repeats : kinds.slips }
                     out.pause = kinds.pauses ? PauseRule(defaults) : nil
                     if !kinds.off.isEmpty { notes.append("left off: " + kinds.off) }
                     if let heard = try await also {
@@ -291,7 +291,7 @@ struct PauseTools: View {
                     Text("Shorten to").tag(false)
                     Text("Remove").tag(true)
                 }
-                .pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityLabel("What happens to a pause")
+                .pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: note, vertical: false).accessibilityLabel("What happens to a pause")
                 .howTo("Shorten or remove")
                 if !remove { seconds(Binding(get: { leave }, set: { leave = min(max($0, PauseRule.remove), 5) }), "How much of a pause stays, in seconds") }
             }

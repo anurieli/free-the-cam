@@ -841,6 +841,18 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(done.tries.map(\.kept), [true, false, false])
         XCTAssertFalse(edit.timeline.isCut(edit.said[0]), "the first try plays")
         XCTAssertTrue(edit.timeline.isCut(edit.said[12]), "the last try is cut")
+        // Hearing a try that is cut plays it from the original, and afterwards the video is as it was.
+        XCTAssertTrue(edit.player.isMuted)
+        let gone = try XCTUnwrap(done.tries.first { !$0.kept }), edited = edit.timeline
+        edit.playOriginal(gone.range)
+        XCTAssertTrue(edit.original && edit.playing)
+        XCTAssertEqual(edit.timeline, edited)
+        edit.pause()
+        XCTAssertFalse(edit.original || edit.playing, "Show original is not left on")
+        XCTAssertEqual(edit.timeline, edited)
+        edit.playOriginal(gone.range)
+        edit.seek(0)
+        XCTAssertFalse(edit.original, "moving away ends it")
         // Keep another one after cutting: one undo step, and the cuts move.
         let cutSteps = edit.history.past.count, last = try XCTUnwrap(done.cuts.first { $0.end > 8 })
         edit.keepInstead(last.id)
@@ -945,6 +957,50 @@ final class ImportTests: XCTestCase {
         edit.close()
     }
 
+    /// A find at a join has no try to keep: it is a row of its own with its reason, counted, cut by Cut all, declined by Don't cut, and left alone by Clean up when its kind is off.
+    @MainActor func testJoinFindsNextToGroups() async throws {
+        let picks = UserDefaults(suiteName: "joinrows-" + UUID().uuidString)!
+        let answers = mac(picks)
+        let text = "Put the phone by a window every time. / Then we talk about the sound in the room."
+        let (edit, wav) = try await retakeEditor("J", text, sound: talk(12, seed: 6), seconds: 12, answers: answers)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let end = edit.said[6].end
+        edit.change("Insert") { $0.cuts.append(.init(start: end + 0.2, end: end + 0.2, why: "Added", fill: .init(file: Timeline.Fill.here, parts: [.init(start: 0, end: end + 0.1)]))) }
+        for _ in 0..<40 { try await Task.sleep(for: .milliseconds(50)) }
+        guard case let .one(join)? = edit.foundRows(.repeats).first else { return XCTFail("a plain row") }
+        XCTAssertEqual(edit.foundRows(.repeats).count, 1)
+        XCTAssertNil(join.hint?.keep)
+        XCTAssertEqual(join.hint?.join, true)
+        XCTAssertTrue(edit.item(join).detail.contains("Said again after the insert"), edit.item(join).detail)
+        XCTAssertEqual(edit.left(.repeats), 1, "counted in Repeats")
+        // Clean up with Repeats and Slips off leaves it. With Repeats on it is cut, as one undo.
+        let cleaner = edit.cleaner
+        func run() async throws {
+            cleaner.start("", with: .mac, for: edit, answers)
+            for _ in 0..<600 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        }
+        for key in [CleanUpKinds.repeatsKey, CleanUpKinds.slipsKey] { picks.set(false, forKey: key) }
+        try await run()
+        XCTAssertFalse(edit.timeline.cuts.contains { $0.on && $0.hint?.join == true }, "its kind is off: " + cleaner.note)
+        XCTAssertEqual(edit.left(.repeats), 1)
+        picks.removeObject(forKey: CleanUpKinds.slipsKey)
+        picks.set(false, forKey: CleanUpKinds.repeatsKey)
+        try await run()
+        XCTAssertFalse(edit.timeline.cuts.contains { $0.on && $0.hint?.join == true }, "Repeats is off, and this is a repeat")
+        picks.removeObject(forKey: CleanUpKinds.repeatsKey)
+        try await run()
+        XCTAssertEqual(edit.cutOnes(.repeats).count, 1, cleaner.note)
+        XCTAssertEqual(edit.undo(), "Clean Up")
+        // Cut all and Don't cut act on it.
+        edit.accept(edit.found(.repeats).map(\.id))
+        XCTAssertEqual(edit.cutRows(.repeats).count, 1)
+        XCTAssertEqual(edit.left(.repeats), 0)
+        XCTAssertEqual(edit.undo(), "Cut")
+        edit.dontCut(edit.found(.repeats).map(\.id))
+        XCTAssertEqual(edit.left(.repeats), 0)
+        edit.close()
+    }
+
     /// Pictures of a group of tries and of the gear next to Clean up, when RECORDER_SHOTS names a folder.
     @MainActor func testRetakePanelShots() async throws {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
@@ -989,7 +1045,7 @@ final class ImportTests: XCTestCase {
         // The gear.
         picks.set(false, forKey: CleanUpKinds.pausesKey)
         for (name, opened) in [("r5-gear", Set<String>()), ("r5-gear-open", Set(["Repeats", "Fillers", "Pauses"]))] {
-            try await shot(CleanUpGear(request: .constant(""), opened: opened).frame(maxHeight: .infinity, alignment: .top).background(Color.panel), name, 260, opened.isEmpty ? 330 : 900)
+            try await shot(CleanUpGear(request: .constant(""), opened: opened).frame(maxHeight: .infinity, alignment: .top).background(Color.panel), name, 280, opened.isEmpty ? 330 : 900)
         }
         edit.close()
     }

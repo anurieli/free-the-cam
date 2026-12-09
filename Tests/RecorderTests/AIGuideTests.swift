@@ -389,5 +389,9 @@ final class AIGuideTests: XCTestCase {
         try await shot(box(AIYouSettings(guide: g, learning: log, aboutOpen: true, instructionsOpen: true)), CGSize(width: pad.width, height: 640), "ai-open")
         try await shot(box(AIYouSettings(guide: g, learning: log, instructionsOpen: true, editing: .fillers)), CGSize(width: pad.width, height: 720), "ai-editing")
         try await shot(AISettings(), CGSize(width: 640, height: 560), "ai-tab")
+        // The whole tab at its real width, closed, with nothing of the person's own.
+        let stub = UserDefaults(suiteName: "ai-tab-" + UUID().uuidString)!
+        stub.set("plan", forKey: "cleanUpWith")
+        try await shot(AISettings(height: 1100).environment(\.stubbed, stub).defaultAppStorage(stub), CGSize(width: 640, height: 1100), "ai-tab-whole")
     }
 }
