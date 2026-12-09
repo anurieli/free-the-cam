@@ -51,7 +51,7 @@ final class EditorModel: ObservableObject {
     @Published private(set) var media: EditMedia?
     @Published private(set) var timeline = Timeline()
     @Published private(set) var playing = false
-    @Published private(set) var peaks: [Float] = [] { didSet { resettleWords() } }
+    @Published private(set) var peaks: [Float] = [] { didSet { resettleWords(); if oldValue.isEmpty { autoFind() } } }
     @Published private(set) var pictures: [(time: Double, image: CGImage)] = []
     /// The same for the parts that were added, by file, in their own time.
     @Published private(set) var partPeaks: [String: [Float]] = [:] { didSet { resettleWords() } }
@@ -60,7 +60,7 @@ final class EditorModel: ObservableObject {
     @Published var problem: String?
     @Published var selection: Selection? { didSet { selected() } }
     /// What the Items panel shows, and what is selected in it.
-    @Published private(set) var kind = ItemKind(rawValue: UserDefaults.standard.string(forKey: "itemKind") ?? "") ?? .cuts {
+    @Published private(set) var kind = ItemKind(rawValue: UserDefaults.standard.string(forKey: "itemKind") ?? "").flatMap { $0 == .parts ? nil : $0 } ?? .repeats {
         didSet { UserDefaults.standard.set(kind.rawValue, forKey: "itemKind") }
     }
     @Published private(set) var picked: Set<ItemID> = []
@@ -122,7 +122,13 @@ final class EditorModel: ObservableObject {
     private(set) var closed = false
     /// Where each recording's file has a jump in its frames, from reading it once.
     var frameGaps: [String: [(before: Double, after: Double)]] = [:]
-    let cleaner = Cleaner(), fillerFinder = Cleaner()
+    /// Clean up, which cuts. The finder only looks, and puts what it finds in the lists.
+    let cleaner = Cleaner(), finder = Cleaner()
+    /// What was looked for in the transcript already.
+    @Published private(set) var finds: Edit.Finds?
+    /// Where the answers come from, and whether it may look now. Tests change it.
+    var finderSource = Cleaner.Source()
+    var mayFind: () -> Bool = { !AppModel.shared.recording }
 
     init(_ take: TakeItem, kits: NoteKitStore = .shared) {
         self.take = take
@@ -132,6 +138,7 @@ final class EditorModel: ObservableObject {
             timeline = edit.timeline ?? Timeline(marks: take.marks)
             more = edit.more ?? []
             history = edit.history ?? History()
+            finds = edit.finds
         } catch {
             timeline = Timeline(marks: take.marks)
             canSave = false
@@ -164,7 +171,7 @@ final class EditorModel: ObservableObject {
         wordList = nil
         color.task?.cancel()
         cleaner.stop()
-        fillerFinder.stop()
+        finder.stop()
         closed = true
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -702,6 +709,15 @@ final class EditorModel: ObservableObject {
         commit(name, from: timeline, to: new)
     }
 
+    /// What was found, kept with the take. It is not a step to undo, and the picture and sound stay as they are.
+    func keep(finds new: Edit.Finds?, _ body: (inout Timeline) -> Void) {
+        var t = timeline
+        body(&t)
+        if t != timeline { timeline = t }
+        finds = new
+        changed(onlyNotes: true)
+    }
+
     private func commit(_ name: String, from old: Timeline, to new: Timeline) {
         guard new != old else { return }
         var edit = Edit(timeline: old, more: more, history: history)
@@ -745,6 +761,7 @@ final class EditorModel: ObservableObject {
             edit.timeline = timeline
             edit.more = more.isEmpty ? nil : more
             edit.history = history
+            edit.finds = finds
             try edit.save(for: take.movie)
             onSaved?()
         } catch {
@@ -962,7 +979,9 @@ final class EditorModel: ObservableObject {
     func remove(_ gone: Set<ItemID>) {
         let length = length
         let name: String
+        let parts = gone.contains { if case let .cut(id) = $0 { return timeline.cuts.first { $0.id == id }?.fill != nil } else { return false } }
         switch kind {
+        case _ where parts: name = "Delete Part"
         case .blurs: name = "Remove Blur"
         case .stars: name = "Remove Star"
         case .parts: name = "Delete Part"
@@ -1152,6 +1171,7 @@ final class EditorModel: ObservableObject {
     private func useSavedWords() {
         hearSaved()
         words = .ready(timeline.transcript(mainWords, parts: partWords))
+        autoFind()
     }
 
     /// What is saved, with the words to get right put in. The saved transcript is not changed, so a change to the list shows at once.
@@ -1368,6 +1388,12 @@ final class EditorModel: ObservableObject {
             pausesLeft = pauses(rule, in: timeline)
         }
         return pausesLeft
+    }
+
+    /// Measures the silences again, also when nothing else changed.
+    func forgetPauses() {
+        pauseKey = nil
+        objectWillChange.send()
     }
 
     private struct PauseKey: Equatable { var rule: PauseRule, timeline: Timeline, peaks: Int, parts: [String: Int] }

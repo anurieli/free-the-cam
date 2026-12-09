@@ -580,13 +580,21 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(edit.undo(), "Clean Up")
         // Fillers, with another strength from what was read already.
         answers.run = { _, text, _ in text.contains("0:The") ? Data(#"{"fillers":[{"first":0,"last":0,"reason":"a","level":1},{"first":2,"last":2,"reason":"b","level":3}]}"#.utf8) : Data() }
+        let picks = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
+        picks.set("plan", forKey: "cleanUpWith")
+        answers.defaults = picks
         for (strength, count) in [(Fillers.Strength.light, 1), (.tight, 2)] {
-            edit.fillerFinder.fillers(strength, breaths: true, with: .plan, for: edit, answers)
-            for _ in 0..<200 where edit.fillerFinder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
-            XCTAssertEqual(edit.timeline.cuts.filter { $0.on && ["a", "b"].contains($0.hint?.reason) }.count, count, edit.fillerFinder.note)
-            XCTAssertEqual(edit.undo(), "Cut Fillers")
+            picks.set(strength.rawValue, forKey: "fillerStrength")
+            edit.lookAgain(.fillers, answers)
+            for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+            let found = edit.found(.fillers).filter { ["a", "b"].contains($0.hint?.reason) }
+            XCTAssertEqual(found.count, count, edit.finder.note)
+            XCTAssertFalse(edit.timeline.cuts.contains { $0.on && ["a", "b"].contains($0.hint?.reason) }, "finding cuts nothing")
+            edit.accept(found.map(\.id))
+            XCTAssertEqual(edit.undo(), "Cut")
         }
         while edit.undo() != nil {}
+        edit.dontCut(edit.found(.fillers).map(\.id))
         XCTAssertEqual(edit.timeline, clean)
         // Claude, without a key and without the internet: it says so, and what was there stays.
         try await run("", .claude)
@@ -640,17 +648,206 @@ final class ImportTests: XCTestCase {
         let log = try String(contentsOf: answers.log, encoding: .utf8)
         XCTAssertTrue(log.contains("Clean Up") && log.contains("model: gpt-x, effort: high") && log.contains("Rephrased restart | The third thing is tools get tricked."), log)
         XCTAssertFalse(log.contains("/Users"))
-        // The same through the Repeats button, with Apple's AI left out: only the rules.
+        // The same through Check again on Repeats, and with Apple's AI left out: only the rules.
         while edit.undo() != nil {}
-        cleaner.repeats(.init(), with: .chatgpt, for: edit, answers)
-        for _ in 0..<200 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
-        XCTAssertTrue(edit.timeline.isCut(said[b]), cleaner.note)
-        XCTAssertTrue(cleaner.note.hasPrefix("Cut "), cleaner.note)
+        let picks = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
+        picks.set("chatgpt", forKey: "cleanUpWith")
+        answers.defaults = picks
+        edit.lookAgain(.repeats, answers)
+        for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(edit.timeline.isCut(said[b]), "finding cuts nothing")
+        XCTAssertTrue(edit.found(.repeats).contains { $0.start <= said[b].start && $0.end >= said[b].end }, edit.finder.note)
+        XCTAssertTrue(edit.finder.note.hasPrefix("Found "), edit.finder.note)
+        edit.accept(edit.found(.repeats).map(\.id))
+        XCTAssertTrue(edit.timeline.isCut(said[b]))
+        XCTAssertEqual(edit.finds?.ai, edit.fingerprint)
         while edit.undo() != nil {}
-        cleaner.repeats(.init(), with: .mac, for: edit, answers)
-        XCTAssertFalse(edit.timeline.isCut(said[b]), "the rules alone miss the rephrased one")
-        XCTAssertTrue((try String(contentsOf: answers.log, encoding: .utf8)).contains("Cut Repeats"))
+        picks.set("mac", forKey: "cleanUpWith")
+        edit.lookAgain(.repeats, answers)
+        for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(edit.found(.repeats).contains { $0.start <= said[b].start && $0.end >= said[b].end }, "the rules alone miss the rephrased one")
+        XCTAssertTrue((try String(contentsOf: answers.log, encoding: .utf8)).contains("Check again"))
         edit.close()
+    }
+
+    final class Calls: @unchecked Sendable {
+        private let lock = NSLock()
+        private var n: [String: Int] = [:]
+        func add(_ what: String) { lock.withLock { n[what, default: 0] += 1 } }
+        subscript(_ what: String) -> Int { lock.withLock { n[what] ?? 0 } }
+    }
+
+    /// Finds that run by themselves, and are kept with the take, and are not asked twice.
+    @MainActor func testFindsByThemselves() async throws {
+        _ = NSApplication.shared
+        let source = try await movie("finds.mov", 320, 180, green: 30, sound: talk(30, seed: 5), seconds: 30)
+        let take = try await Importer.bring(source, into: Package.url("T3", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        let text = "Most people think you need a big camera. / Most people think you need an expensive camera. / And that is the whole story of my day."
+        Transcript.save(RepeatsTests.words(text), for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let picks = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
+        picks.set("chatgpt", forKey: "cleanUpWith")
+        let calls = Calls()
+        var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("finds.log")
+        answers.defaults = picks
+        answers.chatgpt = { system, _, _ in
+            if system.contains("experienced video editor, cutting") { calls.add("retakes"); return Data(#"{"retakes":[]}"#.utf8) }
+            calls.add("other")
+            return Data(system.contains("You find filler") ? #"{"fillers":[]}"#.utf8 : #"{"cuts":[]}"#.utf8)
+        }
+        func open() async throws -> EditorModel {
+            let edit = EditorModel(await TakeLibrary.item(take))
+            edit.mayFind = { true }
+            edit.finderSource = answers
+            for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
+            return edit
+        }
+        func settle(_ edit: EditorModel) async throws {
+            try await Task.sleep(for: .milliseconds(100))
+            for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        }
+        // The switch is off: a model that sends text asks nothing, and the rules still find.
+        picks.set(false, forKey: "findRepeatsAuto")
+        var edit = try await open()
+        edit.autoFind()
+        try await settle(edit)
+        XCTAssertEqual(calls["retakes"], 0)
+        XCTAssertNotNil(edit.finds?.local)
+        XCTAssertNil(edit.finds?.ai)
+        XCTAssertFalse(edit.found(.repeats).isEmpty, "the rules found the plain repeat")
+        // On: it asks once, quietly, and cuts nothing.
+        picks.set(true, forKey: "findRepeatsAuto")
+        edit.autoFind()
+        try await settle(edit)
+        XCTAssertEqual(calls["retakes"], 1)
+        XCTAssertEqual(edit.finds?.ai, edit.fingerprint)
+        XCTAssertEqual(edit.finds?.by, "ChatGPT plan")
+        XCTAssertFalse(edit.timeline.cuts.contains(where: \.on))
+        XCTAssertFalse(edit.canUndo, "finding is not a step")
+        XCTAssertNil(edit.finder.note.nilIfEmpty, "it stays quiet")
+        let kept = edit.found(.repeats).map { [$0.start, $0.end] }
+        XCTAssertFalse(kept.isEmpty)
+        XCTAssertEqual(edit.left(.repeats), kept.count)
+        edit.autoFind()
+        try await settle(edit)
+        XCTAssertEqual(calls["retakes"], 1, "not asked twice")
+        edit.close()
+        // Kept with the take.
+        XCTAssertEqual(try Edit.load(for: take).finds?.ai, edit.fingerprint)
+        edit = try await open()
+        XCTAssertEqual(edit.found(.repeats).map { [$0.start, $0.end] }, kept)
+        edit.autoFind()
+        try await settle(edit)
+        XCTAssertEqual(calls["retakes"], 1, "not asked again when the take is opened")
+        // Clean up uses what was found, and cuts all of it.
+        let cleaner = edit.cleaner
+        cleaner.start("", with: .chatgpt, for: edit, answers)
+        for _ in 0..<200 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(calls["retakes"], 1, "Clean up reused it")
+        XCTAssertTrue(edit.found(.repeats).isEmpty)
+        XCTAssertEqual(edit.cutOnes(.repeats).map { [$0.start, $0.end] }, kept)
+        XCTAssertEqual(edit.undo(), "Clean Up")
+        XCTAssertEqual(edit.found(.repeats).map { [$0.start, $0.end] }, kept, "one undo gives the finds back")
+        // Put back: what was found goes back to the list.
+        edit.accept([edit.found(.repeats)[0].id])
+        let id = try XCTUnwrap(edit.cutOnes(.repeats).first).id
+        edit.putBack([id])
+        XCTAssertEqual(edit.found(.repeats).count, kept.count)
+        // A pause is cut one at a time, and put back by Undo.
+        edit.cutPause(.init(places: [.recording(.init(start: 20, end: 21))], length: 1))
+        XCTAssertEqual(edit.cutOnes(.pauses).count, 1)
+        XCTAssertEqual(edit.undo(), "Cut Pause")
+        edit.cutPause(.init(places: [.recording(.init(start: 20, end: 21))], length: 1))
+        edit.putBack(edit.cutOnes(.pauses).map(\.id))
+        XCTAssertTrue(edit.cutOnes(.pauses).isEmpty, "a pause is found again by the sound, not kept in the list")
+        // A change in the words makes the finds out of date.
+        let before = edit.fingerprint
+        XCTAssertNotEqual(before, Edit.Finds.fingerprint(["other"]))
+        edit.close()
+    }
+
+    /// Pictures of the panel, when RECORDER_SHOTS names a folder.
+    @MainActor func testPanelShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let source = try await movie("shots.mov", 320, 180, green: 30, sound: talk(30, seed: 5), seconds: 30)
+        let take = try await Importer.bring(source, into: Package.url("T4", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        let text = "Most people think you need a big camera. / Most people think you need an expensive camera. / Um so the thing is I like um light. / Actually the light by a window is the best light for your face. / Actually the light by a window is the best light for your whole face and that is all. / Um okay."
+        Transcript.save(RepeatsTests.words(text), for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let picks = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
+        picks.set("mac", forKey: "cleanUpWith")
+        var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("shots.log")
+        answers.defaults = picks
+        let edit = EditorModel(await TakeLibrary.item(take))
+        edit.finderSource = answers
+        for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
+        func shot(_ name: String, _ width: Double, open: Bool = false) async throws {
+            let host = NSHostingView(rootView: ItemsPanel(model: .shared, edit: edit, cutsOpen: open).environment(\.colorScheme, .dark))
+            host.frame = NSRect(x: 0, y: 0, width: width, height: 600)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            try await Task.sleep(for: .seconds(1))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+        }
+        edit.show(.repeats)
+        try await shot("1-nothing-found", 294)
+        edit.mayFind = { true }
+        edit.autoFind()
+        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        try await shot("2-finds-left", 294)
+        try await shot("2-finds-left-narrow", 220)
+        edit.show(.fillers)
+        try await shot("2-fillers-left", 294)
+        edit.show(.pauses)
+        try await shot("2-pauses-left", 294)
+        edit.show(.repeats)
+        edit.accept([edit.found(.repeats)[0].id])
+        try await shot("3-one-cut-open", 294, open: true)
+        edit.accept(edit.found(.repeats).map(\.id))
+        try await shot("4-all-cut", 294)
+        try await shot("4-all-cut-open", 294, open: true)
+        try await shot("4-all-cut-open-narrow", 220, open: true)
+        edit.show(.cuts)
+        try await shot("5-my-cuts", 294)
+        edit.close()
+    }
+
+    @MainActor func testWhoReadsByItself() {
+        let d = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
+        let source = { () -> Cleaner.Source in var s = Cleaner.Source(); s.defaults = d; return s }()
+        XCTAssertTrue(Cleaner.automatic(d), "the switch starts on")
+        XCTAssertTrue(Cleaner.mayReadByItself(.mac, source))
+        XCTAssertTrue(Cleaner.mayReadByItself(.ollama, source))
+        XCTAssertFalse(Cleaner.mayReadByItself(.plan, source), "nobody picked it yet")
+        d.set("plan", forKey: "cleanUpWith")
+        XCTAssertTrue(Cleaner.mayReadByItself(.plan, source))
+        let fresh = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
+        var other = Cleaner.Source()
+        other.defaults = fresh
+        XCTAssertFalse(Cleaner.mayReadByItself(.chatgpt, other), "never picked, never used")
+        Cleaner.markUsed(.chatgpt, other)
+        XCTAssertTrue(Cleaner.mayReadByItself(.chatgpt, other), "used once")
+        XCTAssertFalse(Cleaner.mayReadByItself(.plan, other), "only the one that was used")
+        d.set(false, forKey: "findRepeatsAuto")
+        XCTAssertFalse(Cleaner.mayReadByItself(.plan, source))
+        XCTAssertTrue(Cleaner.mayReadByItself(.mac, source), "nothing leaves this Mac")
+        XCTAssertEqual(Edit.Finds.fingerprint(["a", "b"]), Edit.Finds.fingerprint(["a", "b"]))
+        XCTAssertNotEqual(Edit.Finds.fingerprint(["a", "b"]), Edit.Finds.fingerprint(["a", "c"]))
+    }
+
+    func testFindsFile() throws {
+        var e = Edit(timeline: Timeline())
+        let plain = try JSONEncoder().encode(e)
+        XCTAssertFalse(String(decoding: plain, as: UTF8.self).contains("finds"), "old files and old apps see nothing new")
+        XCTAssertNil(try JSONDecoder().decode(Edit.self, from: plain).finds)
+        e.finds = .init(local: "a", ai: "b", by: "Claude plan")
+        XCTAssertEqual(try JSONDecoder().decode(Edit.self, from: JSONEncoder().encode(e)).finds, e.finds)
     }
 
     func testPiecesThatDoNotMatch() {
@@ -693,3 +890,5 @@ final class ImportTests: XCTestCase {
         _ = try await color(built, at: take.length / 2)
     }
 }
+
+private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }

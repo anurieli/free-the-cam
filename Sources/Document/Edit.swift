@@ -14,6 +14,29 @@ package struct Edit: Codable, Equatable {
     package var partOf: String?
     /// Recordings whose real picture is on a camera's own card.
     package var waiting: [More]?
+    /// What was looked for in the transcript already, so it is not asked twice. Not part of undo. New in 1.35.
+    package var finds: Finds?
+
+    /// Which transcript each look was made on, as a fingerprint of its words. A look made on other words is out of date.
+    package struct Finds: Codable, Equatable {
+        /// Repeats, slips and fillers found on this Mac.
+        package var local: String?
+        /// Repeats and slips found by a model that reads. `by` is which one.
+        package var ai: String?, by: String?
+
+        package init(local: String? = nil, ai: String? = nil, by: String? = nil) {
+            self.local = local
+            self.ai = ai
+            self.by = by
+        }
+
+        /// The same words, whatever the times, give the same fingerprint.
+        package static func fingerprint(_ words: [String]) -> String {
+            var h: UInt64 = 0xcbf29ce484222325
+            for byte in words.joined(separator: " ").utf8 { h = (h ^ UInt64(byte)) &* 0x100000001b3 }
+            return String(h, radix: 16)
+        }
+    }
 
     /// Those that still need it, for the take named `movie`.
     package func missing(_ movie: String) -> [More] {

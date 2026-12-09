@@ -111,18 +111,20 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | See the picture and sound of every part, also added ones | Editor timeline | Tested with generated video |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Remove noise from the voice | Remove noise, beside the timeline | Tested with generated sound, not a real voice |
-| List cuts, words, fillers, pauses, blurs, stars or added parts, and change several at once | Items panel | Selecting and changing tested, panel built |
+| List what is found and not cut yet, and what is cut, for repeats, pauses, fillers and slips, with a count of only what is left. Cut one or all, Undo one or all, Check again | Items panel | Tested, panel pictures looked at |
+| Your own cuts, blurs and stars, and change several at once | Items panel, My cuts below it | Selecting and changing tested, panel built |
+| Repeats, slips and fillers are found by themselves once a take has a transcript, kept with the take, and used by Clean up. A model that sends text off the Mac does it only with the switch on (it starts on) and after it was picked or used once | Items panel, and Find repeats as soon as a take is ready in the AI settings | Tested with made-up answers, not with a real model |
 | Clean up in one click, or cut what you ask for, with Apple's AI on this Mac | Items panel | Tested |
 | The same with Claude, with your own API key | Settings, then Items panel | Tested without calling Claude |
 | The same with ChatGPT and your ChatGPT plan, or a model in Ollama | Settings, then Items panel | Tested with both, on a few made-up sentences |
-| Find what was said twice, also in other words or half way through a long run, with Claude, ChatGPT or Ollama, in Clean up and Cut repeats | Items panel | Tested with made-up answers, not yet with a real model on a real take |
+| Find what was said twice, also in other words or half way through a long run, with Claude, ChatGPT or Ollama, in Clean up and Check again | Items panel | Tested with made-up answers, not yet with a real model on a real take |
 | Pick which Claude or ChatGPT model reads, and see which one did | Settings, then the note after a run | Tested with a made-up Codex. Not tried against a real Codex |
-| A log of every Clean up, Cut fillers and Cut repeats, on this Mac | Show log, in Settings and under the result | Tested |
+| A log of every Clean up, Check again and find by itself, on this Mac | Show log, in Settings and under the result | Tested |
 | Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in the AI settings | Tested without an AI program. Changing settings files tested, the buttons built |
 | Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
 | Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
-| Cut sentences said more than once | Items panel, under Repeats | Tested |
-| Shorten or remove pauses, also where two parts meet, down to 0.2 seconds | Items panel, under Pauses | Finding and cutting tested, finding also on real takes, buttons built |
+| Find sentences said more than once, and cut them | Items panel, under Repeats | Tested |
+| Shorten or remove pauses, also where two parts meet, down to 0.2 seconds | Items panel, under Pauses | Finding and cutting tested, finding also on real takes, one pause at a time tested, buttons built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
 | Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take. Downloading the model from inside the app built |
@@ -339,12 +341,17 @@ Cut your video by deleting words. Open a take and click Transcript at the top ri
 
 Everything you did to a take is listed at the right: cuts, blurs, stars and more.
 
-- **Pick a type**: Repeats, Pauses and Fillers are what was cut for you. My cuts are the ones you made. Slips shows up when Clean up or Claude cut something else. Below them are blurs, stars and parts you added. Click one to see its list.
+- **Pick a type**: Repeats, Pauses, Fillers and Slips list what was found to cut, with a number for how many are still left. Under each is Already cut. My cuts, the ones you made, is its own section below, next to Show cuts. Blurs and stars are above it. Click one to see its list.
 - **Pick several** (`Cmd click`, `Shift click`): Click one to go there. Hold Cmd or Shift and click more, then press Delete.
-- **Cut it or not**: Everything crossed out is cut. Click one to hear it play from a second before. Click Don't cut to keep that part in the video. If one has a dashed edge, it isn't cut yet, and you click Cut it or Don't cut.
-- **Cut long pauses**: Under Pauses. Pick how long a silence has to be, then cut them all. It listens to the video as it is now, so a silence where two parts meet counts too. Cut something else and the number is counted again.
+- **Cut it or not**: A part with a dashed edge was found and is not cut yet. Click Cut to take it out of the video, or Don't cut to keep it and drop it from the list. Click a row to hear it play from a second before.
+- **Cut long pauses**: Under Pauses. The gear sets how long a silence has to be. They are found by themselves in the video as it is now, so a silence where two parts meet counts too. Click Cut on one, or Cut all. The number counts only the ones left.
 - **Shorten or remove**: Shorten leaves a little of each pause, so it sounds natural. Remove takes out almost all of it.
-- **Cut repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over, or said it again in other words. It cuts the earlier tries and keeps the last whole one. With Claude, ChatGPT or Ollama picked, a model reads your words for them too. The gear sets how close together and how alike the rule has to be.
+- **Cut repeats**: Under Repeats. Sentences you said more than once are found by themselves, also when you stopped halfway and started over. Click Cut on one, or Cut all. The earlier tries are cut and the last whole one stays. With Claude, ChatGPT or Ollama picked, a model reads your words for them too. The gear sets how close together and how alike the rule has to be.
+- **Cut all**: Cuts every find in this list that is not cut yet, as one undo step.
+- **Already cut**: Under each list. Shows what is cut of that kind. Undo puts one back in the video, and Undo all puts every one back, as one step. A cut that was found goes back to the list of finds.
+- **Undo a cut**: Takes a cut out of the video again. If it was found, it goes back to the list of finds. A cut you made yourself is just removed.
+- **Check again**: Looks again at the video as it is now, for this list only. Repeats and slips use the AI you picked, so the text of your transcript goes to it when that is Claude or ChatGPT. Pauses are counted again.
+- **My cuts**: The cuts you made yourself, by hand or by deleting words in the transcript. Open it to see them. Show cuts hides or shows the red cuts on the timeline.
 
 #### Blur
 
@@ -404,10 +411,10 @@ Change how the picture looks. Only the picture changes, in the editor and in eve
 
 It reads your transcript and cuts what you don't need. Cmd Z brings it all back, and your recording is never changed. Make a transcript first.
 
-- **Clean up**: At the top of Items. One click cuts repeats, long pauses, fillers and slips. Then look through the lists and click Don't cut on anything you want to keep.
-- **Tell it what to cut**: Under the Clean up button. Write it in your own words before you click it, like “cut everything about my dog” or “keep only the part about sleep”. It cuts only that. Leave it empty for a normal clean up.
-- **Cut fillers**: Under Fillers. Cuts ums, stammers, restarts and words like "you know", but only where they mean nothing. It also listens for ums the transcript left out.
-- **How tight**: Light cuts only what anyone would. Normal adds filler words. Tight adds small ones, like a So that opens a sentence. Click Cut fillers again after you change it.
+- **Clean up**: At the top of Items. One click cuts what was found and what is missing: repeats, long pauses, fillers and slips. Then look through Already cut and click Undo on anything you want back.
+- **Tell it what to cut**: The gear next to Clean up. Write it in your own words, like “cut everything about my dog” or “keep only the part about sleep”, then click Clean up. It cuts only that. Leave it empty for a normal clean up.
+- **Cut fillers**: Under Fillers. Ums, stammers, restarts and words like "you know" are found, but only where they mean nothing. It also listens for ums the transcript left out. Click Cut on one, or Cut all.
+- **How tight**: The gear under Fillers. Light finds only what anyone would. Normal adds filler words. Tight adds small ones, like a So that opens a sentence. Click Check again after you change it.
 - **Keep breaths**: On, the pause after a filler stays, which sounds natural. Off, it's cut too.
 
 #### Set up AI
@@ -416,11 +423,12 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 
 - **AI settings**: Click the gear at the top, then AI. Pick who helps you, see what is ready to use, and connect Claude.
 - **Show the run log**: In the AI settings, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac.
-- **Pick who cleans up**: Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more.
+- **Pick who cleans up**: Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more. Under Clean up, the question mark opens these settings.
+- **Find repeats by themselves**: In the AI settings. On, repeats and slips are looked for as soon as a take has a transcript, and listed in Items. Nothing is cut. With Claude or ChatGPT, the text of your transcript and script is then sent by itself to the AI you picked, never your video or sound. It starts after you pick that AI, or use Clean up with it once. Pauses and fillers are always found on this Mac.
 - **Pick who listens**: For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac.
 - **Connect Claude**: In the AI settings, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out.
 - **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in Free the Cam and cut the fillers”. The transcript goes to Claude. Your video and sound don't.
-- **Check what Claude suggests**: It shows up by itself in Items, with a dashed edge and a reason. Nothing is cut until you click Cut it. If Free the Cam is closed, the suggestions wait until you open it.
+- **Check what Claude suggests**: It shows up by itself in Items, with a dashed edge and a reason. Nothing is cut until you click Cut. If Free the Cam is closed, the suggestions wait until you open it.
 - **Let agents edit directly**: In the AI settings. On, Claude can cut by itself when you ask. Everything it cuts is in Items, with its name, and Undo takes it back. Off, it can only suggest.
 - **Let agents start recordings**: In the AI settings. It's off until you turn it on. On, you can ask Claude to record while Free the Cam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
 - **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
