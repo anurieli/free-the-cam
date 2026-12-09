@@ -10,12 +10,17 @@ Everything fits, at any size.
 - Anything that changes many times a second (levels, clocks, the playhead) must not make the window measure itself again: put it in `apart()` or `SteadyText`. Hidden views get no updates.
 - Every control has a tooltip, and `?` explains what the mouse is on.
 - A newer app in `~/Library/Application Support/Free the Cam/Update` is an update. It must have the same bundle id, a higher version and a whole signature. A Restart now button switches to it, and so does quitting. The old one stays in `Update/Old`. Nothing is downloaded, and nobody is asked: someone has to put it there.
+- A first-run tour walks over the window: it dims it, lights the real part and shows a small card with a title, a sentence or two, Back, Next, Skip, "3 of 8" and Learn more. Parts are marked with `.tourStop(area)`, never with fixed positions, and a stop whose part is not on screen is skipped. It is drawn over the window like the How to card, so the hotkeys keep working. While it is open the arrow keys, Return and Esc drive it and no other key reaches the recording commands.
+- The recording tour shows once by itself, and the editor tour shows once, the first time a take is opened. People who update get each once too. Skip and finishing count the same, and each tour remembers on its own. It comes before the How to card, never on top of it. It never turns the camera on, starts a recording or changes a take, and it closes if a recording starts. Show Tour and Show Notes Tour are in the Help menu, and Show Tour is on the How to card.
+- The words of every stop are in `HelpCatalog.tourStops`, with the entry Learn more opens. They are written for the new Items panel: what is left to check at the top of each kind, Already cut below it, and My cuts next to Show cuts.
+- The How to card starts with What you can do: every feature by area, each row a link to its section. It has a search field over names, text and keys. Typing in it never fires a hotkey, and Esc clears it before it closes the card. Settings, General has a How to button.
 - Everything about AI is in one tab of Settings. Every place that uses AI has a button to it. It shows whether Claude Code, Codex and Ollama are ready, by asking each program and keeping only yes or no.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-08 | Nothing showed a new person what the areas of the window were for, and the How to card only listed keys. | A tour of the recording screen and one of the editor, a short one for notes, a What you can do list and a search in the How to card. |
 | 2026-12-08 | An update waited for the app to be closed, with nothing to show for it, and then gave up. Opening the app again brought back the old version. | The app switches by itself, and shows a button. |
 | 2026-12-07 | Help had grown to seventeen lists, and AI was spread over several of them. The AI settings were in between the others. | The How to card has five steps, then Recording, Editing, AI and Saving. Settings has an AI tab. |
 | 2026-12-07 | In a window of 1180 points, the side panels were cut off, and the take's name disappeared. | `Fit` and `Flow`, and a test of the whole window at six sizes. |
@@ -24,4 +29,4 @@ Everything fits, at any size.
 
 ## Code
 
-`Fit.swift`. Views read `fit` from the environment: 1 in a big window, 0.6 in the smallest. `testShots` checks the sizes. `apart()` and `SteadyText` are in `MetersView.swift`. `Updater.swift` switches versions. `AISettings.swift` has the AI tab and `AISettingsButton`.
+`Fit.swift`. Views read `fit` from the environment: 1 in a big window, 0.6 in the smallest. `testShots` checks the sizes. `apart()` and `SteadyText` are in `MetersView.swift`. `Updater.swift` switches versions. `Tour.swift` has the tour and `.tourStop`. `AISettings.swift` has the AI tab and `AISettingsButton`.

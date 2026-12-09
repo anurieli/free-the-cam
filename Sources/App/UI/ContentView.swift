@@ -29,7 +29,7 @@ struct MainView: View {
             TopBar(model: model, prompter: prompter)
             Notices(model: model)
             HStack(spacing: 1) {
-                if model.showTakes { TakesList(model: model, library: model.library).frame(width: max(150, 240 * fit)) }
+                if model.showTakes { TakesList(model: model, library: model.library).frame(width: max(150, 240 * fit)).tourStop(.takes) }
                 ZStack {
                     recorder.opacity(model.recording ? 1 : 0)
                     if let edit = model.edit {
@@ -40,11 +40,13 @@ struct MainView: View {
             if let edit = model.edit, model.over == nil {
                 EditorBar(model: model, edit: edit)
             } else {
-                ControlBar(model: model, prompter: prompter)
+                ControlBar(model: model, prompter: prompter).tourStop(.controls)
             }
         }
         .background(Color.windowBack)
         .overlay { if model.showHelp { HowToOverlay(model: model) } }
+        .tourLayer(model.tour, hidden: model.showHelp) { model.explain($0) }
+        .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }
         .overlay { if let asked = model.asked { AskedOverlay(asked: asked) { model.asked = nil } } }
         .confirmationDialog(model.asking?.question ?? "", isPresented: Binding(get: { model.asking != nil }, set: { if !$0 { model.asking = nil } }),
                             presenting: model.asking) { over in
@@ -74,6 +76,7 @@ struct MainView: View {
                 if model.over != nil, let edit = model.edit { EditorHeader(model: model, edit: edit).disabled(true) }
                 PreviewArea(model: model, prompter: prompter)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .tourStop(.picture)
                     .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
                 if model.over != nil, let edit = model.edit { EditTimeline(edit: edit, recorder: model).allowsHitTesting(false) } else { panels }
             }
@@ -90,7 +93,7 @@ struct MainView: View {
     }
 
     @ViewBuilder private var panels: some View {
-                TimelineStrip(model: model, clock: model.clock)
+                TimelineStrip(model: model, clock: model.clock).tourStop(.recordingBar)
                 let small = fit < 0.8, panels = small ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 1))
                 panels {
                     VideoPanel(clock: model.clock, lowDisk: model.lowDisk).apart()
@@ -128,7 +131,7 @@ private struct TopBar: View {
         Button { model.showTakes.toggle() } label: { Image(systemName: "sidebar.left") }
             .howTo("Open a take", "Shows or hides your takes.")
             .focusable(false)
-        pickers
+        pickers.tourStop(.pickers)
     }
 
     @ViewBuilder private var right: some View {
@@ -148,6 +151,7 @@ private struct TopBar: View {
         .fixedSize()
         .focusable(false)
         .howTo("New Script", "Write, open or close a script to read from.")
+        .tourStop(.script)
         SettingsLink { Image(systemName: "gearshape") }
             .howTo("Where takes go", "Settings: where takes go, what happens after each one, and more.")
             .focusable(false)

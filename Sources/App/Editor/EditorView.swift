@@ -28,9 +28,10 @@ struct EditorView: View {
                 .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
                 .overlay { NoteLayer(edit: edit) }
                 .contextMenu { PictureMenu(model: model, edit: edit) }
-                EditTimeline(edit: edit) { model.recordMore() }
+                .tourStop(.editorPicture)
+                EditTimeline(edit: edit) { model.recordMore() }.tourStop(.timeline)
             }
-            ItemsPanel(model: model, edit: edit).frame(width: Self.side(fit))
+            ItemsPanel(model: model, edit: edit).frame(width: Self.side(fit)).tourStop(.panel)
         }
         .background(Color.windowBack)
     }
@@ -1118,6 +1119,7 @@ struct EditorBar: View {
                           tint: .green) { edit.togglePlay() }
                 .frame(maxWidth: 110 * fit * fit + 20)
             HStack(spacing: 8 * fit * fit) {
+                HStack(spacing: 8 * fit * fit) {
                 ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                 ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
                 ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
@@ -1126,6 +1128,7 @@ struct EditorBar: View {
                 ControlButton("Record over", "N", "record.circle", help: "Record over", tint: .red) { model.recordOver() }
                 ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
                 ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
+                }.tourStop(.editTools)
                 Menu {
                     BlurShapes(edit: edit)
                     Divider()
@@ -1136,12 +1139,14 @@ struct EditorBar: View {
                 } label: { ControlFace(title: "Masking", key: "B", icon: "eye.slash", filled: edit.blurTool != nil) }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                     .focusable(false).disabled(edit.frameSize == .zero).opacity(edit.frameSize == .zero ? 0.35 : 1).howTo("Masking")
+                    .tourStop(.masking)
                 ControlButton("Color", "", "camera.filters", help: "Color") {
                     UserDefaults.standard.set("color", forKey: "editPanel")
                 }
                 .disabled(edit.frameSize == .zero)
                 ControlButton("Note", "W", "note.text", help: "Note", tip: HelpCatalog.tip("Note") + " Right-click for notes for the whole video and notes settings.") { edit.addNote() }
                     .disabled(edit.frameSize == .zero)
+                    .tourStop(.note)
                     .contextMenu {
                         Button("Notes for the Whole Video...") { edit.openGeneral() }.howTo("Notes for the whole video")
                         Button("Notes Settings...") {
@@ -1183,6 +1188,7 @@ struct EditorBar: View {
             .disabled(!edit.ready || model.exporting)
             .focusable(false)
             .howTo("Export")
+            .tourStop(.export)
         }
         .padding(10)
         .background(Color.panel)
