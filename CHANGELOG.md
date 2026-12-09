@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.36 (2026-12-08)
+
+- Retakes are one group. It says "Said 3 times, kept the last". Click a try to hear it, and Keep this one to keep it instead, also after cutting. If the AI thinks an earlier one was better, it tells you but doesn't change it.
+- Choose what Clean up runs. Click the gear beside it to turn Repeats, Slips, Fillers or Pauses off, or change how strong each is.
+- After Insert, Record over or Keep recording, the app checks the words on both sides. It finds what you said again and sentences that were cut off.
+- Tell the AI about you, under Settings, AI. What you write goes along with every AI action. You can also change the instructions, and put them back.
+- Learn from my edits. The app keeps what you cut and what you didn't on your Mac. After 20 choices of a kind, a few go to the AI you picked as examples, with the words they're about. Turn it off or clear it under Settings, AI.
+
 ## 1.35 (2026-12-08)
 
 - A cleaner Items panel. The numbers show only what is left to cut. What is cut already is under Already cut, with Undo.
