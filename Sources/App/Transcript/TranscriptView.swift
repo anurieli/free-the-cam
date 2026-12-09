@@ -102,15 +102,16 @@ private struct ListeningState: View {
 /// In Settings.
 struct TranscriptSettings: View {
     @AppStorage(Transcriber.Ear.key) private var ear = Transcriber.Ear.bark
+    @Environment(\.stubbed) private var stubbed
 
     var body: some View {
-        if Bark.works {
+        if stubbed != nil || Bark.works {
             Picker("Transcripts use", selection: $ear) {
                 Text("Bark 3 (best)").tag(Transcriber.Ear.bark)
                 Text("Apple's").tag(Transcriber.Ear.apple)
             }
             .help("What turns your voice into text.")
-            Text(ear == .bark ? "Keeps your ums and repeats, so you can cut them. Free, in English, and nothing you say leaves this Mac.\(Bark.isHere ? "" : " It downloads 420 MB the first time.")" : "Built into macOS 26. It leaves out most ums and repeats. Nothing you say leaves this Mac.")
+            Text(ear == .bark ? "Keeps your ums and repeats, so you can cut them. Free, in English, and nothing you say leaves this Mac.\(stubbed != nil || Bark.isHere ? "" : " It downloads 420 MB the first time.")" : "Built into macOS 26. It leaves out most ums and repeats. Nothing you say leaves this Mac.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

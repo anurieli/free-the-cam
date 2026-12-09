@@ -2,6 +2,16 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.35 (2026-12-08)
+
+- A cleaner Items panel. The numbers show only what is left to cut. What is cut already is under Already cut, with Undo.
+- Repeats, pauses, fillers and slips are found by themselves once a take has a transcript. Nothing is cut until you say so. With Claude or ChatGPT, the words are sent by themselves only if you picked that AI or used it once. Turn it off under Settings, AI.
+- Don't cut sticks. What you said no to isn't found again.
+- Your own cuts are in My cuts, next to Show cuts.
+- A tour shows you around the window, the editor and notes. Open it again with Show Tour, in the Help menu.
+- How to, under the question mark, starts with everything the app can do.
+- Every feature is listed in docs/FEATURES.md, and the README has a part for each.
+
 ## 1.34 (2026-12-08)
 
 - Say where a note goes: Full screen, Beside me, On me or You decide. They're under the tags.

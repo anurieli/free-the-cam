@@ -50,7 +50,10 @@ final class EditorModel: ObservableObject {
     @Published var showGeneral = false
 
     @Published private(set) var media: EditMedia?
-    @Published private(set) var timeline = Timeline()
+    @Published private(set) var timeline = Timeline() { didSet { findVersion &+= 1 } }
+    /// Counts changes to what decides what is left to cut, so the lists are worked out once for each.
+    var findVersion = 0
+    var findCache: (version: Int, found: [ItemKind: [Timeline.Cut]])?
     @Published private(set) var playing = false
     @Published private(set) var peaks: [Float] = [] { didSet { resettleWords(); if oldValue.isEmpty { autoFind() } } }
     @Published private(set) var pictures: [(time: Double, image: CGImage)] = []
@@ -126,7 +129,7 @@ final class EditorModel: ObservableObject {
     /// Clean up, which cuts. The finder only looks, and puts what it finds in the lists.
     let cleaner = Cleaner(), finder = Cleaner()
     /// What was looked for in the transcript already.
-    @Published private(set) var finds: Edit.Finds?
+    @Published private(set) var finds: Edit.Finds? { didSet { findVersion &+= 1 } }
     /// Where the answers come from, and whether it may look now. Tests change it.
     var finderSource = Cleaner.Source()
     /// What the person decided about the finds, kept to teach the AI their taste. Tests give it a file of their own.
@@ -713,10 +716,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// What was found, kept with the take. It is not a step to undo, and the picture and sound stay as they are.
-    func keep(finds new: Edit.Finds?, _ body: (inout Timeline) -> Void) {
-        var t = timeline
-        body(&t)
-        if t != timeline { timeline = t }
+    func keep(finds new: Edit.Finds?) {
         finds = new
         changed(onlyNotes: true)
     }
@@ -742,7 +742,7 @@ final class EditorModel: ObservableObject {
     }
 
     private func changed(onlyNotes: Bool = false) {
-        if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }) { selection = nil }
+        if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }), finds?.cuts?.contains(where: { $0.id == id }) != true { selection = nil }
         if case let .blur(id)? = selection, timeline.blur(id) == nil { selection = nil }
         if case let .note(id)? = selection, note(id) == nil { selection = nil }
         if case let .clip(r)? = selection, !clips.contains(r) { selection = nil }
@@ -851,8 +851,8 @@ final class EditorModel: ObservableObject {
         switch selection {
         case let .clip(r)?: change("Delete Part") { $0.delete(r, in: length) }
         case let .cut(id)? where timeline.cuts.first { $0.id == id }?.fill != nil: deletePart(id)
-        case let .cut(id)?: restore(id)
-        case let .blur(id)?: change("Remove Blur") { $0.removeBlur(id) }
+        case let .cut(id)?: dontCut([id])
+        case let .blur(id)?: change("Remove Masking") { $0.removeBlur(id) }
         case let .note(id)?: endNote(id)
         case nil: break
         }
@@ -937,7 +937,7 @@ final class EditorModel: ObservableObject {
         guard !picking else { return }
         switch selection {
         case let .cut(id)?:
-            guard let cut = timeline.cuts.first(where: { $0.id == id }) else { return picked = [] }
+            guard let cut = timeline.cuts.first(where: { $0.id == id }) ?? finds?.cuts?.first(where: { $0.id == id }) else { return picked = [] }
             kind = ItemKind(cut)
             picked = [.cut(id)]
             lastPick = .cut(id)
@@ -990,16 +990,18 @@ final class EditorModel: ObservableObject {
         let parts = gone.contains { if case let .cut(id) = $0 { return timeline.cuts.first { $0.id == id }?.fill != nil } else { return false } }
         switch kind {
         case _ where parts: name = "Delete Part"
-        case .blurs: name = "Remove Blur"
+        case .blurs: name = "Remove Masking"
         case .stars: name = "Remove Star"
         case .parts: name = "Delete Part"
         default: name = "Don't Cut"
         }
         choose([])
+        let stored = finds?.cuts ?? []
         change(name) { t in
             for id in gone {
                 switch id {
                 case let .cut(id):
+                    if let c = t.cuts.first(where: { $0.id == id }) ?? stored.first(where: { $0.id == id }), c.isSuggestion { t.decline(c.start, c.end, c.why) }
                     if t.cuts.first(where: { $0.id == id })?.fill != nil { t.deletePart(id, in: length) } else { t.cuts.removeAll { $0.id == id } }
                 case let .blur(id): t.removeBlur(id)
                 case let .star(s): t.stars.removeAll { $0 == s }
@@ -1008,7 +1010,7 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    func changeBlurs(_ ids: [UUID], _ body: (inout Blur) -> Void) { change("Change Blur") { for id in ids { $0.changeBlur(id, body) } } }
+    func changeBlurs(_ ids: [UUID], _ body: (inout Blur) -> Void) { change("Change Masking") { for id in ids { $0.changeBlur(id, body) } } }
 
     func renamed(_ title: String) { take.title = title }
 
@@ -1316,6 +1318,7 @@ final class EditorModel: ObservableObject {
         var n: [ItemKind: Int] = [:]
         change(name) { t in
             for (kind, all) in [(ItemKind.repeats, found.parts.filter(Self.isRepeat)), (.slips, found.parts.filter { !Self.isRepeat($0) }), (.fillers, found.fillers)] {
+                let all = all.filter { s in !(t.declined ?? []).contains { $0.covers(s.range.start, s.range.end, kind == .slips ? "Clean up" : kind.why) } }
                 n[kind] = t.suggest(all, why: kind == .slips ? "Clean up" : kind.why, in: length, replace: false, on: true)
             }
             // Earlier ones that were never answered.
@@ -1344,23 +1347,6 @@ final class EditorModel: ObservableObject {
     }
 
     func suggestions(_ kind: ItemKind) -> [UUID] { timeline.cuts.filter { $0.isSuggestion && ItemKind($0) == kind }.map(\.id) }
-
-    func accept(_ ids: [UUID]) {
-        learn(.kept, ids, step: "Cut")
-        pause()
-        change("Cut") { t in for i in t.cuts.indices where ids.contains(t.cuts[i].id) { t.cuts[i].on = true } }
-    }
-
-    func dontCut(_ ids: [UUID]) {
-        learn(.declined, ids, step: "Don't Cut")
-        pause()
-        change("Don't Cut") { $0.cuts.removeAll { ids.contains($0.id) && $0.fill == nil } }
-    }
-
-    func keepInstead(_ id: UUID) {
-        learnSwap(id)
-        change("Keep This One") { $0.keepInstead(id) }
-    }
 
     /// Plays from just before a cut.
     func hear(_ t: Double) {
@@ -1413,7 +1399,10 @@ final class EditorModel: ObservableObject {
     private struct PauseKey: Equatable { var rule: PauseRule, timeline: Timeline, peaks: Int, parts: [String: Int] }
 
     private func pauses(_ rule: PauseRule, in t: Timeline) -> [Timeline.Pause] {
-        t.pauses(rule, in: length, files: Set(media?.fills.keys.map { $0 } ?? []), rate: EditMedia.peakRate) { $0.map(peaks(of:)) ?? peaks }
+        t.pauses(rule, in: length, files: Set(media?.fills.keys.map { $0 } ?? []), rate: EditMedia.peakRate) { $0.map(peaks(of:)) ?? peaks }.filter { p in
+            guard case let .recording(r)? = p.places.first else { return true }
+            return !(t.declined ?? []).contains { $0.covers(r.start, r.end, Timeline.Cut.pause) }
+        }
     }
 
     private func cutPauses(_ t: inout Timeline, _ rule: PauseRule) -> Int {
@@ -1446,7 +1435,7 @@ final class EditorModel: ObservableObject {
         stopDrawing()
         let start = max(0, min(head.recorded, length - 0.5))
         let blur = make(start, min(length, start + 5))
-        change("Blur") { $0.blurs = $0.hidden + [blur] }
+        change("Masking") { $0.blurs = $0.hidden + [blur] }
         showLive()
         hideLive()
         selection = .blur(blur.id)
@@ -1469,7 +1458,7 @@ final class EditorModel: ObservableObject {
     func duplicateBlur(_ id: UUID) {
         pause()
         var new: UUID?
-        change("Duplicate Blur") { new = $0.duplicateBlur(id) }
+        change("Duplicate Masking") { new = $0.duplicateBlur(id) }
         if let new { selection = .blur(new) }
     }
 
@@ -1501,7 +1490,7 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    func changeBlur(_ id: UUID, _ body: (inout Blur) -> Void) { change("Change Blur") { $0.changeBlur(id, body) } }
+    func changeBlur(_ id: UUID, _ body: (inout Blur) -> Void) { change("Change Masking") { $0.changeBlur(id, body) } }
 
     func endBlur(_ id: UUID, start: Bool) {
         let t = head.recorded

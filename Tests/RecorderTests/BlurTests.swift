@@ -183,7 +183,7 @@ final class BlurTests: XCTestCase {
             XCTAssertLessThan(contrast(image, 0.35 + x, 0.4), 60)
             XCTAssertGreaterThan(contrast(image, 0.2 + x - 0.12, 0.4), 150)
         }
-        edit.endDrag("Move Blur")
+        edit.endDrag("Move Masking")
         XCTAssertEqual(edit.selectedBlur!.box(at: 2).x, 0.5, accuracy: 0.001)
         XCTAssertEqual(try TakeStore.read(url).edit?.timeline?.hidden.count, 1)
         edit.undo()
@@ -214,7 +214,7 @@ final class BlurTests: XCTestCase {
         edit.deleteSelection()
         XCTAssertTrue(edit.timeline.hidden.isEmpty)
         XCTAssertTrue(edit.picked.isEmpty)
-        XCTAssertEqual(edit.undo(), "Remove Blur")
+        XCTAssertEqual(edit.undo(), "Remove Masking")
         XCTAssertEqual(edit.items(.blurs).map(\.id), ids)
         edit.seek(0.5); edit.markIn(); edit.seek(0.8); edit.markOut()
         edit.seek(1.2); edit.markIn(); edit.seek(1.5); edit.markOut()

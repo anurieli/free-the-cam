@@ -315,9 +315,10 @@ struct CleanUpTools: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 if cleaner.done != nil {
-                    Button("Stop") { cleaner.stop() }.howTo("Clean up", "Stops reading. Nothing is cut.")
+                    Button(action: { cleaner.stop() }) { Text("Stop").frame(maxWidth: .infinity) }.controlSize(.large).howTo("Clean up", "Stops reading. Nothing is cut.")
                 } else {
-                    Button("Clean up", action: go).buttonStyle(.borderedProminent).howTo("Clean up")
+                    Button(action: go) { Text("Clean up").font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent).controlSize(.large).howTo("Clean up")
                 }
                 Button { saying = true } label: { Image(systemName: request.isEmpty ? "gearshape" : "gearshape.fill") }
                     .buttonStyle(.borderless).focusable(false).howTo("Tell it what to cut").accessibilityLabel("Say what to cut")
@@ -375,6 +376,7 @@ struct CleanUpSettings: View {
     @State private var there = false
     @State private var problem = ""
     @AppStorage("findRepeatsAuto") private var auto = true
+    @Environment(\.stubbed) private var stubbed
 
     var body: some View {
         Picker("Clean up and fillers use", selection: $with) {
@@ -393,10 +395,10 @@ struct CleanUpSettings: View {
         } else if with == .ollama {
             OllamaSettings()
         } else if with == .plan {
-            Text(ClaudeCode.program == nil ? "This needs Claude Code on this Mac. Install it from claude.com/claude-code and sign in."
+            Text(stubbed == nil && ClaudeCode.program == nil ? "This needs Claude Code on this Mac. Install it from claude.com/claude-code and sign in."
                  : "Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. The text of the transcript, and of your script if you had one, is sent to Anthropic, not your video or sound.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if ClaudeCode.program != nil {
+            if stubbed != nil || ClaudeCode.program != nil {
                 Picker("Claude model", selection: $claudeModel) {
                     ForEach(ClaudeCode.models, id: \.self) { Text($0.capitalized).tag($0) }
                 }

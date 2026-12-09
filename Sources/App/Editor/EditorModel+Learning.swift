@@ -16,7 +16,7 @@ extension EditorModel {
 
     /// Finds of the app's own AI, not what another program suggested or the person cut.
     private func aiFinds(_ ids: [UUID], cut: Bool?) -> [(cut: Timeline.Cut, action: AIAction)] {
-        timeline.cuts.compactMap { c in
+        (timeline.cuts + (finds?.cuts ?? [])).compactMap { c in
             guard ids.contains(c.id), c.fill == nil, c.hint != nil, c.hint?.by == nil, cut == nil || c.on == cut, let a = action(c) else { return nil }
             return (c, a)
         }
@@ -36,7 +36,7 @@ extension EditorModel {
     func learnSwap(_ id: UUID) {
         guard learning.on else { return }
         var all: [Decision] = []
-        if let c = timeline.cuts.first(where: { $0.id == id }), c.fill == nil, c.hint?.by == nil, let keep = c.hint?.keep {
+        if let c = (timeline.cuts + (finds?.cuts ?? [])).first(where: { $0.id == id }), c.fill == nil, c.hint?.by == nil, let keep = c.hint?.keep {
             let chosen = spoken(c.start, c.end), instead = spoken(keep.start, keep.end)
             if !chosen.isEmpty, !instead.isEmpty {
                 all = [Decision(action: AIAction.repeats.rawValue, choice: .swapped, take: take.name, start: c.start, end: c.end, words: chosen, other: instead, by: finds?.by,

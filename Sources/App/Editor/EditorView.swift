@@ -101,6 +101,7 @@ struct EditorHeader: View {
         Toggle(isOn: Binding(get: { !edit.hidesCuts }, set: { _ in edit.toggleCuts() })) { Text("Show cuts").fixedSize() }
             .toggleStyle(.switch).focusable(false)
             .howTo("Show or hide cuts")
+        MyCutsButton(edit: edit)
     }
 
     @ViewBuilder private var send: some View {
@@ -599,7 +600,7 @@ struct EditTimeline: View {
         case let .section(s)?: if let to = edit.drop(s, at: v) { edit.move(s, before: to.before) }
         default: break
         }
-        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .screenEnd? = drag { edit.endDrag("Move Screen") } else if case .note? = drag { edit.endDrag("Move Note") } else if case .noteEnd? = drag { edit.endDrag("Move Note") } else { edit.endDrag("Move Blur") }
+        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .screenEnd? = drag { edit.endDrag("Move Screen") } else if case .note? = drag { edit.endDrag("Move Note") } else if case .noteEnd? = drag { edit.endDrag("Move Note") } else { edit.endDrag("Move Masking") }
         drag = nil
     }
 
@@ -815,7 +816,7 @@ struct EditTimeline: View {
             c.fill(Path(r), with: .color(.red.opacity(0.4)))
             for edge in [r.minX, r.maxX - 3] { c.fill(Path(CGRect(x: edge, y: r.minY, width: 3, height: r.height)), with: .color(.red)) }
         }
-        for cut in t.cuts where cut.isSuggestion && cut.end >= left && cut.start < right && !edit.hidesCuts {
+        for cut in edit.suggested where cut.end >= left && cut.start < right && !edit.hidesCuts {
             for r in spans(cut.start, cut.end, top, both) {
                 let p = Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4)
                 c.fill(p, with: .color(.orange.opacity(0.2)))
@@ -825,7 +826,7 @@ struct EditTimeline: View {
         var selected: Timeline.Range?
         switch edit.selection {
         case let .clip(r)?: selected = r
-        case let .cut(id)?: selected = t.cuts.first { $0.id == id }.map { .init(start: $0.start, end: $0.end) }
+        case let .cut(id)?: selected = (t.cuts.first { $0.id == id } ?? edit.finds?.cuts?.first { $0.id == id }).map { .init(start: $0.start, end: $0.end) }
         case .blur?, .note?, nil: break
         }
         for (n, row) in noteRows {
@@ -1123,7 +1124,7 @@ struct EditorBar: View {
                 ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                 ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
                 ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
-                ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unblur" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
+                ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
                     .disabled(edit.selection == nil && edit.picked.isEmpty)
                 ControlButton("Record over", "N", "record.circle", help: "Record over", tint: .red) { model.recordOver() }
                 ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
@@ -1132,7 +1133,7 @@ struct EditorBar: View {
                 Menu {
                     BlurShapes(edit: edit)
                     Divider()
-                    Button("Blur Settings") {
+                    Button("Masking Settings") {
                         UserDefaults.standard.set("cuts", forKey: "editPanel")
                         edit.show(.blurs)
                     }

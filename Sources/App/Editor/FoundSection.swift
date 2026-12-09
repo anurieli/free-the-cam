@@ -24,15 +24,11 @@ struct FoundSection: View {
         let pauses = kind == .pauses ? edit.remainingPauses() : [], found = kind == .pauses ? [] : edit.found(kind)
         let left = pauses.count + found.count, cut = edit.cutOnes(kind)
         VStack(alignment: .leading, spacing: 8) {
-            header
+            header(left: left, found: found, pauses: pauses)
             FinderState(finder: finder)
             if left == 0 {
                 Text(empty).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Flow(spacing: 6) {
-                    Button("Cut all \(left)") { cutAll(found, pauses) }.howTo("Cut all")
-                }
-                .controlSize(.small).focusable(false)
                 LazyVStack(spacing: 6) {
                     if kind == .pauses {
                         ForEach(Array(pauses.enumerated()), id: \.offset) { PauseRow(edit: edit, pause: $0.element) }
@@ -45,20 +41,22 @@ struct FoundSection: View {
         }
     }
 
-    private var header: some View {
+    /// Cut all on the left, then the gear and Check again.
+    private func header(left: Int, found: [Timeline.Cut], pauses: [Timeline.Pause]) -> some View {
         HStack(spacing: 8) {
+            if left > 0 { Button("Cut all \(left)") { cutAll(found, pauses) }.howTo("Cut all") }
             Spacer(minLength: 0)
-            if kind != .slips {
-                Button { rules = true } label: { Image(systemName: "gearshape") }
-                    .buttonStyle(.borderless).controlSize(.small).focusable(false)
-                    .howTo(settingsHelp.0, settingsHelp.1).accessibilityLabel("\(kind.label) settings")
-                    .popover(isPresented: $rules, arrowEdge: .leading) { settings.padding(16).frame(width: 260) }
-            }
-            Button("Check again") { edit.lookAgain(kind) }
-                .controlSize(.small).focusable(false)
+            Button { rules = true } label: { Image(systemName: "gearshape") }
+                .buttonStyle(.borderless).focusable(false)
+                .howTo(settingsHelp.0, settingsHelp.1).accessibilityLabel("\(kind.label) settings")
+                .popover(isPresented: $rules, arrowEdge: .leading) { VStack(alignment: .leading, spacing: 12) { settings; declined }.padding(16).frame(width: 260) }
+            Button { edit.lookAgain(kind) } label: { Image(systemName: "arrow.clockwise") }
+                .buttonStyle(.borderless).focusable(false)
                 .disabled(finder.done != nil || edit.cleaner.done != nil)
+                .help("Check again").accessibilityLabel("Check again")
                 .howTo("Check again")
         }
+        .controlSize(.small)
     }
 
     private func cutAll(_ found: [Timeline.Cut], _ pauses: [Timeline.Pause]) {
@@ -67,23 +65,21 @@ struct FoundSection: View {
 
     private func alreadyCut(_ cut: [Timeline.Cut]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button { open.toggle() } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold)).frame(width: 10)
-                    Text("Already cut (\(cut.count))").font(.system(size: 12, weight: .semibold))
-                    Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Button { open.toggle() } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold)).frame(width: 10)
+                        Text("Already cut (\(cut.count))").font(.system(size: 12, weight: .semibold))
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain).focusable(false).howTo("Already cut")
+                .accessibilityLabel("Already cut, \(cut.count)").accessibilityValue(open ? "Open" : "Closed")
+                Button("Undo all") { edit.putBack(cut.map(\.id)) }.controlSize(.small).focusable(false)
+                    .howTo("Undo a cut", "Takes every cut in this list out of the video again, as one undo step. They go back to the list of what was found.")
             }
-            .buttonStyle(.plain).focusable(false).howTo("Already cut")
-            .accessibilityLabel("Already cut, \(cut.count)").accessibilityValue(open ? "Open" : "Closed")
-            if open {
-                Flow(spacing: 6) {
-                    Button("Undo all") { edit.putBack(cut.map(\.id)) }.howTo("Undo a cut", "Takes every cut in this list out of the video again, as one undo step. They go back to the list of what was found.")
-                }
-                .controlSize(.small).focusable(false)
-                LazyVStack(spacing: 6) { ForEach(cut) { Done(edit: edit, cut: $0) } }
-            }
+            if open { LazyVStack(spacing: 6) { ForEach(cut) { Done(edit: edit, cut: $0) } } }
         }
     }
 
@@ -114,6 +110,15 @@ struct FoundSection: View {
         }
     }
 
+    /// Under every gear: bring back what was said no to.
+    @ViewBuilder private var declined: some View {
+        let n = edit.declinedCount(kind)
+        if n > 0 {
+            Button("Show declined (\(n))") { edit.showDeclined(kind); rules = false }.controlSize(.small)
+                .howTo("Show declined", "Finds you said Don't cut to are not found again. This puts them back in the list.")
+        }
+    }
+
     /// A find that is not cut yet.
     private struct Found: View {
         @ObservedObject var edit: EditorModel
@@ -141,13 +146,15 @@ struct PauseRow: View {
             case let .part(_, r): return r.start
             }
         } ?? 0
-        HStack(alignment: .top, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Pause").font(.system(size: 13, weight: .semibold))
                 Text("\(clockText(first)), \(String(format: "%.1f s", pause.length))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
-            Button("Cut") { edit.cutPause(pause) }.howTo("Cut it or not", "Takes this pause out of the video.")
+            Flow(spacing: 6) {
+                Button("Cut") { edit.cutPause(pause) }.howTo("Cut it or not", "Takes this pause out of the video.")
+                Button("Don't cut") { edit.dontCut(pause) }.howTo("Cut it or not", "This pause stays in the video, and it is not found again. Show declined, in the gear, brings it back.")
+            }
         }
         .controlSize(.small).focusable(false)
         .padding(8)

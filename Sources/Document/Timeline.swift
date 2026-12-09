@@ -140,6 +140,25 @@ package struct Timeline: Codable, Equatable {
         }
     }
 
+    /// A stretch the person said not to cut, of one kind of find.
+    package struct Declined: Codable, Equatable {
+        package var start: Double, end: Double
+        package var why: String
+
+        package init(start: Double, end: Double, why: String) {
+            self.start = start
+            self.end = end
+            self.why = why
+        }
+
+        /// Does a find of this kind, at this place, count as the same one. Mostly the same stretch.
+        package func covers(_ start: Double, _ end: Double, _ why: String) -> Bool {
+            guard why == self.why else { return false }
+            let both = min(end, self.end) - max(start, self.start), mine = max(end - start, 0.001)
+            return both >= mine * 0.5 || both >= max(self.end - self.start, 0.001) * 0.5
+        }
+    }
+
     /// Pieces shorter than this are not worth a cut.
     package static let shortest = 0.04
 
@@ -173,6 +192,8 @@ package struct Timeline: Codable, Equatable {
     /// The color of the take's picture, and of the second camera's. nil: as recorded. New in 1.29.
     package var grade: Grade?
     package var grade2: Grade?
+    /// Finds the person said no to, so they are not found again. `why` is the kind, as in a cut's `why`. In undo, like any edit. New in 1.35.
+    package var declined: [Declined]?
     /// Parts with a color of their own, for each recording's file, in its time. New in 1.29.
     package var gradeParts: [String: [Grade.Part]]?
     /// Stretches of a recording's file whose frames were stretched to its size, for each recording, in the file's own time. New in 1.31.

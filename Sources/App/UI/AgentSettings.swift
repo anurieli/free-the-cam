@@ -7,6 +7,7 @@ struct AgentSettings: View {
     @State private var connected: [AgentClient: String] = [:]
     @State private var busy: AgentClient?
     @State private var said = ""
+    @Environment(\.stubbed) private var stubbed
 
     /// The program it starts. It comes inside the app.
     static var program: String { Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/free-the-cam-mcp").path }
@@ -15,9 +16,9 @@ struct AgentSettings: View {
         ForEach(AgentClient.allCases, id: \.self) { client in
             LabeledContent(client.label) {
                 HStack(spacing: 8) {
-                    if busy == client { ProgressView().controlSize(.small) } else if !client.isInstalled {
+                    if busy == client { ProgressView().controlSize(.small) } else if stubbed == nil, !client.isInstalled {
                         Text("Not on this Mac").foregroundStyle(.secondary)
-                    } else if connected[client] == Self.program {
+                    } else if stubbed != nil || connected[client] == Self.program {
                         Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         Button("Disconnect") { set(client, nil) }.help("Takes Free the Cam out of \(client.label)'s settings.").accessibilityLabel("Disconnect \(client.label)")
                     } else {
@@ -36,7 +37,7 @@ struct AgentSettings: View {
             .help(HelpCatalog.tip("Let agents start recordings"))
     }
 
-    private func look() { connected = AgentClient.allCases.reduce(into: [:]) { $0[$1] = $1.connected } }
+    private func look() { if stubbed != nil { return }; connected = AgentClient.allCases.reduce(into: [:]) { $0[$1] = $1.connected } }
 
     private func set(_ client: AgentClient, _ program: String?) {
         busy = client
