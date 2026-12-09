@@ -39,6 +39,8 @@ struct AISettings: View {
             Form {
                 heading("Clean up")
                 CleanUpSettings()
+                heading("Make it fit you").padding(.top, 14)
+                AIYouSettings()
                 heading("What's ready on this Mac").padding(.top, 14)
                 AIState()
                 if Bark.works {

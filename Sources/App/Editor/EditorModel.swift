@@ -1,5 +1,6 @@
 import AVFoundation
 import Agents
+import Assist
 import AppKit
 import Capture
 import Document
@@ -128,6 +129,8 @@ final class EditorModel: ObservableObject {
     @Published private(set) var finds: Edit.Finds?
     /// Where the answers come from, and whether it may look now. Tests change it.
     var finderSource = Cleaner.Source()
+    /// What the person decided about the finds, kept to teach the AI their taste. Tests give it a file of their own.
+    var learning = Learning.live
     var mayFind: () -> Bool = { !AppModel.shared.recording }
 
     init(_ take: TakeItem, kits: NoteKitStore = .shared) {
@@ -770,7 +773,11 @@ final class EditorModel: ObservableObject {
     }
 
     /// What was undone.
-    @discardableResult func undo() -> String? { travel { $0.undo() } }
+    @discardableResult func undo() -> String? {
+        let name = travel { $0.undo() }
+        if let name { learning.undone(step: name) }
+        return name
+    }
     @discardableResult func redo() -> String? { travel { $0.redo() } }
 
     private func travel(_ body: (inout Edit) -> String?) -> String? {
@@ -822,6 +829,7 @@ final class EditorModel: ObservableObject {
         }
         let end = head.time
         change("Cut") { t in _ = t.addCut(start, end, why: "Cut", in: length) }
+        learnByHand(min(start, end), max(start, end), step: "Cut")
     }
 
     func split() {
@@ -1273,6 +1281,7 @@ final class EditorModel: ObservableObject {
     }
 
     func cut(_ picked: [Range<Int>], why: String) {
+        learnWords(picked)
         change("Cut Words") { t in for r in picked { t.cutWords(r, of: said, why: why, in: length) } }
     }
 
@@ -1337,16 +1346,21 @@ final class EditorModel: ObservableObject {
     func suggestions(_ kind: ItemKind) -> [UUID] { timeline.cuts.filter { $0.isSuggestion && ItemKind($0) == kind }.map(\.id) }
 
     func accept(_ ids: [UUID]) {
+        learn(.kept, ids, step: "Cut")
         pause()
         change("Cut") { t in for i in t.cuts.indices where ids.contains(t.cuts[i].id) { t.cuts[i].on = true } }
     }
 
     func dontCut(_ ids: [UUID]) {
+        learn(.declined, ids, step: "Don't Cut")
         pause()
         change("Don't Cut") { $0.cuts.removeAll { ids.contains($0.id) && $0.fill == nil } }
     }
 
-    func keepInstead(_ id: UUID) { change("Keep This One") { $0.keepInstead(id) } }
+    func keepInstead(_ id: UUID) {
+        learnSwap(id)
+        change("Keep This One") { $0.keepInstead(id) }
+    }
 
     /// Plays from just before a cut.
     func hear(_ t: Double) {

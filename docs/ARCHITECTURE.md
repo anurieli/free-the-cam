@@ -14,7 +14,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
 | `Render` | Turns an edit into something that plays or exports, color included | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
-| `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, and keeps the Clean up run log | `Document`, `Editing` |
+| `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, and builds each prompt from the app's instructions, the person's own, and what they decided before | `Document`, `Editing` |
 | `Agents` | What an AI program on this Mac may read, and the notes it leaves | `Document`, `Editing`, `Render`, `Transcription` |
 | `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents` |
 | `App` | Windows, the models behind them, and the prompter | All of them |

@@ -873,6 +873,94 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(AppModel.fresh([clip("a", 0, 1, imported: 5), clip("b", 0, 1, imported: -5), clip("REC_1", 0, 1, imported: 5)], since: start).map(\.id), ["a"])
     }
 
+    /// What the person decides about the finds is kept as plain words, once, and undo takes it back.
+    @MainActor func testDecisionsAreKept() async throws {
+        _ = NSApplication.shared
+        let source = try await movie("decide.mov", 320, 180, green: 30, sound: talk(30, seed: 7), seconds: 30)
+        let take = try await Importer.bring(source, into: Package.url("T9", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        Transcript.save(RepeatsTests.words("Most people think you need a big camera. / Most people think you need an expensive camera. / And that is the whole story of my day."), for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let picks = UserDefaults(suiteName: "decide-" + UUID().uuidString)!
+        picks.set("mac", forKey: "cleanUpWith")
+        var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("decide.log")
+        answers.defaults = picks
+        let edit = EditorModel(await TakeLibrary.item(take))
+        edit.mayFind = { true }
+        edit.finderSource = answers
+        let learning = Learning(file: dir.appendingPathComponent("learning.jsonl"), defaults: picks)
+        edit.learning = learning
+        for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
+        edit.autoFind()
+        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        let id = try XCTUnwrap(edit.found(.repeats).first).id
+        XCTAssertEqual(learning.all(), [], "finding decides nothing")
+        // Cut keeps it, and Cmd Z takes it back.
+        edit.accept([id])
+        var all = learning.all()
+        XCTAssertEqual(all.map(\.choice), [.kept])
+        XCTAssertEqual(all[0].action, "repeats")
+        XCTAssertTrue(all[0].words.hasPrefix("Most people think"), all[0].words)
+        XCTAssertEqual(edit.undo(), "Cut")
+        XCTAssertEqual(learning.all(), [])
+        // Put back from Already cut is a no.
+        edit.accept([id])
+        edit.putBack([id])
+        XCTAssertEqual(learning.all().map(\.choice), [.declined], "the same stretch, decided again")
+        edit.dontCut([id])
+        XCTAssertEqual(learning.all().map(\.choice), [.declined], "once")
+        XCTAssertEqual(edit.undo(), "Don't Cut")
+        XCTAssertEqual(learning.all(), [], "undo takes back what that step kept")
+        // Keeping the other try is remembered with both tries.
+        let swap = try XCTUnwrap(edit.found(.repeats).first)
+        XCTAssertNotNil(swap.hint?.keep)
+        edit.keepInstead(swap.id)
+        all = learning.all()
+        XCTAssertEqual(all.filter { $0.choice == .swapped }.count, 1)
+        let swapped = try XCTUnwrap(all.first { $0.choice == .swapped })
+        XCTAssertTrue(swapped.words.contains("an expensive") || swapped.words.contains("a big"), swapped.words)
+        XCTAssertNotNil(swapped.other)
+        XCTAssertEqual(all.count, 1, "the same stretch again: one line")
+        // Words cut in the transcript are a decision by hand.
+        edit.cut([17..<22], why: "Words")
+        let hand = try XCTUnwrap(learning.all().first { $0.choice == .byHand })
+        XCTAssertEqual(hand.words, edit.said[17..<22].map(\.text).joined(separator: " "))
+        XCTAssertEqual(edit.undo(), "Cut Words")
+        XCTAssertFalse(learning.all().contains { $0.choice == .byHand })
+        // Off: nothing is kept.
+        picks.set(false, forKey: Learning.key)
+        edit.cut([17..<22], why: "Words")
+        edit.dontCut(edit.found(.repeats).map(\.id))
+        XCTAssertFalse(learning.all().contains { $0.choice == .byHand })
+        XCTAssertEqual(learning.all().count, 1)
+        // The Clean up log says which instructions and About you were used, and never what they say.
+        let guide = AIGuide(folder: dir.appendingPathComponent("instructions"), defaults: picks, spellings: { ["Free the Cam"] })
+        guide.save("Private words for repeats.", for: .repeats)
+        picks.set("Private note about me.", forKey: AIGuide.aboutKey)
+        let heard = Calls()
+        answers.guide = guide
+        answers.chatgpt = { system, _, _ in
+            if system.contains("Private words for repeats.") && system.contains("Private note about me.") && system.contains("Free the Cam") { heard.add("edited") }
+            return Data((system.contains("You find filler") ? #"{"fillers":[]}"# : system.contains("experienced video editor, cutting") ? #"{"retakes":[]}"# : #"{"cuts":[]}"#).utf8)
+        }
+        picks.set("chatgpt", forKey: "cleanUpWith")
+        edit.finderSource = answers
+        edit.lookAgain(.repeats, answers)
+        for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(heard["edited"], 1, "Repeats got its edit, About you and the spellings")
+        edit.lookAgain(.fillers, answers)
+        for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(heard["edited"], 1, "Fillers is not edited")
+        let log = try String(contentsOf: answers.log, encoding: .utf8)
+        XCTAssertTrue(log.contains("instructions: Repeats edited. about you: used"), log)
+        XCTAssertTrue(log.contains("instructions: Fillers default. about you: used"), log)
+        XCTAssertFalse(log.contains("Private"))
+        // The real file was never touched.
+        XCTAssertNotEqual(edit.learning.file, Learning.live.file)
+        edit.close()
+    }
+
     /// A real camera's file, only read.
     func testRealFile() async throws {
         guard let path = ProcessInfo.processInfo.environment["RECORDER_IMPORT"] else { throw XCTSkip("no RECORDER_IMPORT") }

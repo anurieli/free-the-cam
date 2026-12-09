@@ -36,7 +36,7 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 ![Notes on the picture: a headline, a photo and a logo](docs/images/notes.png)
 
-**Clean up and Items.** Clean up cuts the pauses, repeats, ums and slips for you. Each kind has its own list in Items, where you can play a cut, keep it, or undo it. You can also write what to cut in your own words.
+**Clean up and Items.** Clean up cuts the pauses, repeats, ums and slips for you. Each kind has its own list in Items, where you can play a cut, keep it, or undo it. You can also write what to cut in your own words. In the AI settings you can tell the AI about yourself, change what it is told to look for, and let it learn from what you keep and put back. That stays on your Mac, and only words go to the AI you picked.
 
 **Transcript.** Your take becomes text on your Mac. Delete the words and they're cut from the video. Add names the transcript gets wrong to Words to get right, and they're fixed in every take.
 

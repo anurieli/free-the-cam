@@ -11,10 +11,10 @@ extension Cleaner {
     func general(_ request: String, wish: Tidy.Wish, lines: [Tidy.Line], with: CleanUpWith, _ source: Source, progress: @escaping @Sendable (Double) async -> Void) async throws -> ([Timeline.Suggestion], String) {
         var found: [Timeline.Suggestion] = [], aside = ""
         switch with {
-        case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with), progress: progress), of: lines)
+        case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with), guide: source.guide, progress: progress), of: lines)
         case .claude:
             guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in the AI settings, or pick something else there.") }
-            found = Tidy.suggestions(try await Claude.find(request, in: lines, key: key, send: source.send, progress: progress), of: lines)
+            found = Tidy.suggestions(try await Claude.find(request, in: lines, key: key, send: source.send, guide: source.guide, progress: progress), of: lines)
         case .mac:
             if let problem = source.problem() {
                 guard wish == .tidy else { throw Trouble(problem) }
@@ -143,7 +143,7 @@ extension Cleaner {
                 }
                 let info = source.info(with)
                 CleanUpLog.append(CleanUpLog.entry(take: edit.take.name, what: explicit ? "Check again" : "Find by itself", engine: with.engine, model: info.model, effort: info.effort, words: words.count,
-                                                   seconds: Date().timeIntervalSince(began), cuts: [], error: nil, notes: made.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue): \($0.value) found" }), to: source.log)
+                                                   seconds: Date().timeIntervalSince(began), cuts: [], error: nil, notes: made.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue): \($0.value) found" } + (with == .mac ? [] : [source.guide.logNote(Self.actions(for: kinds, ask: ask, explicit: explicit))].compactMap { $0 })), to: source.log)
                 finish(explicit ? Self.said(made) + readBy(with, source) : "")
             } catch {
                 guard !Task.isCancelled else { return }
@@ -151,6 +151,11 @@ extension Cleaner {
                 finish(explicit ? ((error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)") : "")
             }
         }
+    }
+
+    /// Which of the AI's instructions a look used.
+    static func actions(for kinds: Set<ItemKind>, ask: Bool, explicit: Bool) -> [AIAction] {
+        (explicit && kinds == [.fillers] ? [.fillers] : []) + (ask && kinds.contains(.repeats) ? [.repeats] : []) + (ask && (kinds.contains(.slips) || kinds.contains(.repeats) && !explicit) ? [.cleanUp] : [])
     }
 
     private static func said(_ n: [ItemKind: Int]) -> String {

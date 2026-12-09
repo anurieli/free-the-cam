@@ -138,6 +138,9 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Pick who helps](features/editing/items.md) | Claude or ChatGPT with the plan you already pay for, no API key. Or Ollama or Apple's AI, free and on your Mac. Or Claude with an API key | Built |
+| [About you](features/editing/ai-instructions.md) | A note about your habits, what to never cut and words the transcript gets wrong, sent with every AI action | Built |
+| [Edit the AI's instructions](features/editing/ai-instructions.md) | Change what Clean up, Cut what I ask, Repeats and Fillers are told to look for, with Reset to default. The answer format can't be edited | Built |
+| [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch | Built |
 | [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
 | [Agents edit](features/editing/agents.md) | Let agents edit directly. What Claude cut is in Items, with one button to undo it all | Built |
 | [Agents record](features/editing/agents.md) | Let agents start recordings, off until you turn it on. The window comes to the front and counts down from 3 | Built |

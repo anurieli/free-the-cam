@@ -83,6 +83,8 @@ final class Cleaner: ObservableObject {
         var info: (CleanUpWith) -> (model: String?, effort: String?) = Source.known
         /// Where the person's choices are kept.
         var defaults = UserDefaults.standard
+        /// The person's own instructions, About you and earlier choices that go to the AI with the app's.
+        var guide: AIGuide = Source.guided()
         /// Something to tell the person once, like a model that was swapped.
         var notice: () -> String? = { Codex.Memory.shared.notice() }
 
@@ -93,6 +95,12 @@ final class Cleaner: ObservableObject {
             if with == .ollama { return ollama }
             guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in the AI settings, or pick something else there.") }
             return Claude.run(key: key, send: send, effort: deep ? "high" : "medium")
+        }
+
+        static func guided() -> AIGuide {
+            var guide = AIGuide.live
+            guide.spellings = { WordsToGetRight.hints() }
+            return guide
         }
 
         static func known(_ with: CleanUpWith) -> (model: String?, effort: String?) {
@@ -129,8 +137,8 @@ final class Cleaner: ObservableObject {
         return " Read by \(with.name)" + (with == .mac || extra.isEmpty ? "" : " (\(extra))") + "." + (source.notice().map { " " + $0 } ?? "")
     }
 
-    func record(_ what: String, _ with: CleanUpWith, _ edit: EditorModel, _ source: Source, words: [Word], began: Date, parts: [Timeline.Suggestion] = [], fillers: [Timeline.Suggestion] = [], error: String? = nil, notes: [String] = []) {
-        let i = source.info(with)
+    func record(_ what: String, _ with: CleanUpWith, _ edit: EditorModel, _ source: Source, words: [Word], began: Date, parts: [Timeline.Suggestion] = [], fillers: [Timeline.Suggestion] = [], error: String? = nil, notes: [String] = [], actions: [AIAction] = []) {
+        let i = source.info(with), notes = notes + (with == .mac ? [] : [source.guide.logNote(actions)].compactMap { $0 })
         func cut(_ s: Timeline.Suggestion, _ kind: String) -> CleanUpLog.Cut {
             .init(start: s.range.start, end: s.range.end, kind: kind, reason: s.hint.reason, words: CleanUpLog.said(words, from: s.range.start, to: s.range.end))
         }
@@ -144,7 +152,7 @@ final class Cleaner: ObservableObject {
         guard with != .mac else { return (nil, nil) }
         do {
             let result = try await RetakeReader.read(words, script: source.script(edit.take.movie), run: source.reader(with, deep: true), size: with == .ollama ? Ollama.words : RetakeReader.words,
-                                                      check: with != .ollama, progress: progress)
+                                                      check: with != .ollama, guide: source.guide, progress: progress)
             return (result, nil)
         } catch is CancellationError { throw CancellationError() } catch {
             return (nil, (error as? Trouble)?.errorDescription ?? error.localizedDescription)
@@ -198,12 +206,12 @@ final class Cleaner: ObservableObject {
                     (n[kind] ?? 0) == 0 ? nil : "\(n[kind] ?? 0) \(n[kind] == 1 ? one : many)"
                 }
                 if (n[edit.kind] ?? 0) == 0, let first = ItemKind.cutting.first(where: { (n[$0] ?? 0) > 0 }) { edit.show(first) }
-                self.record("Clean Up", with, edit, source, words: words, began: began, parts: out.parts, fillers: out.fillers, notes: notes)
+                self.record("Clean Up", with, edit, source, words: words, began: began, parts: out.parts, fillers: out.fillers, notes: notes, actions: whole ? [.cleanUp, .fillers, .repeats] : [.cutAsked])
                 self.finish((said.isEmpty ? "Nothing to cut was found." : "Cut \(said.formatted(.list(type: .and).locale(.init(identifier: "en_US")))). Cmd Z brings it all back.") + self.readBy(with, source) + aside)
             } catch {
                 guard !Task.isCancelled else { return }
                 let why = (error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)"
-                if let self, let edit { self.record("Clean Up", with, edit, source, words: words, began: began, error: why) }
+                if let self, let edit { self.record("Clean Up", with, edit, source, words: words, began: began, error: why, actions: whole ? [.cleanUp, .fillers, .repeats] : [.cutAsked]) }
                 self?.finish(why)
             }
         }
@@ -229,7 +237,7 @@ final class Cleaner: ObservableObject {
                 found = try await FillerReader.mac(words, ask: source.ask, progress: progress)
             }
         } else {
-            found = try await FillerReader.read(words, run: source.reader(with), size: with == .ollama ? Ollama.words : 1500, progress: progress)
+            found = try await FillerReader.read(words, run: source.reader(with), size: with == .ollama ? Ollama.words : 1500, guide: source.guide, progress: progress)
         }
         return (key(words, with), Fillers.join(found, Fillers.sure(words), in: words.count), sounds, aside)
     }
@@ -422,7 +430,7 @@ struct CleanUpSettings: View {
              : "Off. With Claude or ChatGPT, nothing is sent by itself: repeats and slips are looked for when you click Clean up or Check again. Apple's AI and Ollama still look by themselves, because nothing leaves this Mac.")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         LabeledContent("Run log") { ShowLog() }
-        Text("Every Clean Up, Cut Fillers and Cut Repeats adds what it found and which model read it. It stays on this Mac.")
+        Text("Every Clean Up, Cut Fillers and Cut Repeats adds what it found, which model read it, and whether your own instructions were used. It stays on this Mac.")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 

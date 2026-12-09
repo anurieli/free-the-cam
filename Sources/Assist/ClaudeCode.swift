@@ -129,11 +129,11 @@ package enum ClaudeCode {
 
     private struct Cuts: Decodable { let cuts: [Tidy.Pick] }
 
-    package static func find(_ wish: String, in lines: [Tidy.Line], limit: Int = 200_000, run: Run, progress: @Sendable (Double) async -> Void) async throws -> [Tidy.Pick] {
+    package static func find(_ wish: String, in lines: [Tidy.Line], limit: Int = 200_000, run: Run, guide: AIGuide? = nil, progress: @Sendable (Double) async -> Void) async throws -> [Tidy.Pick] {
         var out: [Tidy.Pick] = []
         let chunks = Tidy.chunks(lines, limit: limit), schema = String(decoding: try JSONSerialization.data(withJSONObject: Claude.schema), as: UTF8.self)
         for (n, r) in chunks.enumerated() {
-            let data = try await run(Claude.system(wish), Claude.text(lines, r, wish), schema)
+            let data = try await run(Claude.system(wish, guide: guide), Claude.text(lines, r, wish), schema)
             guard let all = try? JSONDecoder().decode(Cuts.self, from: data) else { throw Trouble("The answer couldn't be read. Try again.") }
             out += all.cuts.filter { r.contains($0.first) && r.contains($0.last) }
             await progress(Double(n + 1) / Double(chunks.count))

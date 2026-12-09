@@ -62,6 +62,7 @@ extension EditorModel {
 
     /// Takes these cuts out of the video again. What was found goes back to the list, and what was made by hand is gone.
     func putBack(_ ids: [UUID]) {
+        learn(.declined, ids, step: ids.count == 1 ? "Undo Cut" : "Undo Cuts", cutOnly: true)
         pause()
         change(ids.count == 1 ? "Undo Cut" : "Undo Cuts") { t in
             for i in t.cuts.indices.reversed() where ids.contains(t.cuts[i].id) && t.cuts[i].fill == nil && t.cuts[i].on {

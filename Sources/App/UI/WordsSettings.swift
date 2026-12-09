@@ -1,3 +1,4 @@
+import Assist
 import SwiftUI
 import Transcription
 
@@ -5,10 +6,12 @@ import Transcription
 @MainActor
 final class WordsList: ObservableObject {
     private let defaults: UserDefaults
+    private let learning: Learning
     @Published private(set) var list: [WordToGetRight]
 
-    init(defaults: UserDefaults = WordsToGetRight.home) {
+    init(defaults: UserDefaults = WordsToGetRight.home, learning: Learning = .live) {
         self.defaults = defaults
+        self.learning = learning
         list = WordsToGetRight.load(defaults)
     }
 
@@ -17,19 +20,35 @@ final class WordsList: ObservableObject {
         WordsToGetRight.save(new, to: defaults)
     }
 
+    /// A word the person added or fixed is kept as a choice. One with nothing to correct, or one that was taken out, is not.
+    private func learn(_ id: UUID) {
+        guard let e = list.first(where: { $0.id == id }) else { return }
+        let word = e.word.trimmingCharacters(in: .whitespacesAndNewlines), heard = e.alsoHeard.trimmingCharacters(in: .whitespacesAndNewlines), key = "word|\(id)"
+        guard !word.isEmpty, !heard.isEmpty else { return learning.forget([key]) }
+        learning.record([Decision(action: "words", choice: .word, words: word, other: heard, key: key)], step: "Words")
+    }
+
     func add() { change(list + [WordToGetRight(word: "")]) }
 
-    func remove(_ id: UUID) { change(list.filter { $0.id != id }) }
+    func remove(_ id: UUID) {
+        change(list.filter { $0.id != id })
+        learning.forget(["word|\(id)"])
+    }
 
-    func reset() { change(WordsToGetRight.prefilled) }
+    func reset() {
+        learning.forget(list.map { "word|\($0.id)" })
+        change(WordsToGetRight.prefilled)
+    }
 
     func setWord(_ id: UUID, _ text: String) {
         change(list.map { var e = $0; if e.id == id { e.word = text }; return e })
+        learn(id)
     }
 
     /// Typing in it makes it the person's own, so it is replaced everywhere.
     func setAlsoHeard(_ id: UUID, _ text: String) {
         change(list.map { var e = $0; if e.id == id { e.alsoHeard = text; e.typed = !text.trimmingCharacters(in: .whitespaces).isEmpty }; return e })
+        learn(id)
     }
 }
 
@@ -37,7 +56,7 @@ final class WordsList: ObservableObject {
 struct WordsSettings: View {
     @StateObject private var store: WordsList
 
-    init(defaults: UserDefaults = WordsToGetRight.home) { _store = StateObject(wrappedValue: WordsList(defaults: defaults)) }
+    init(defaults: UserDefaults = WordsToGetRight.home, learning: Learning = .live) { _store = StateObject(wrappedValue: WordsList(defaults: defaults, learning: learning)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
