@@ -16,40 +16,39 @@ So here it is. Download it, change it up, do whatever you want with it. I'm goin
 
 ## What it does
 
-**Record**
+Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short how to for each on its page.
 
-- Records your camera at its own size, with your mic in a separate file. Pause and continue, all in one video.
-- Flub a sentence? Press `X`, say it again, and the bad one is marked to cut. Or go back and fix it right there.
-- Share your screen, over you or behind you, and switch while you record.
-- Read from a teleprompter that can follow your voice.
-- Filming on a real camera? Bring in its file, and it's lined up with your take by sound.
+**Record.** Free the Cam records your camera at its own size, with your mic in a separate file. Pause and continue, and it's all one video. Your camera and mic only run when you need them. You can also record a second camera at the same time, or let your own camera film to its own card while you record your voice here.
+
+**Fix it while you record.** Flub a sentence? Press `X`, say it again, and the bad one is marked to cut. Mark a longer bad part with `I` and `O`, star a good moment with `K`, or scroll back and cut an older sentence. Press `E` to go back and fix a part right there, then `E` again to keep recording, all in one video.
+
+**Script and screen.** Read from a teleprompter, beside you or in a box over the picture, and let Follow Voice scroll it as you read. Share a screen, a window or an app, over you or behind you, and switch while you record.
 
 ![On macOS 26, your words show up as you talk. The red part is cut.](docs/images/recording-bar.png)
 
-**Edit**
+**Bring in a video filmed somewhere else.** Filmed on a real camera? Import its file, or attach it to the take you recorded here. It's lined up with your mic by sound, part by part if you paused, and your cuts stay. The original is never moved.
 
-- Cut, move, silence and blur. Record over a part, or add one you forgot.
-- Your take becomes text: delete the words, and they're cut from the video.
-- Change the color with one click. Pick a palette, or make one from a photo.
-- Cut long pauses and things you said twice, and clean up your voice.
-- Record a second camera at the same time, or add its video later, lined up by sound. Switch between the two with `1` and `2`.
-- Write notes on the picture for whoever edits it. They come with the export, and never show in the video.
-- Undo anything, even after you quit. Your recording is never changed.
+**Edit.** Open a take to play it with the cuts skipped. Cut, split, move a part, make it shorter, duplicate it, silence the voice, and clean up the sound. Record over a part, insert one you forgot, or continue from the end. Undo anything, even after you quit. Your recording is never changed.
 
-**Let AI help, if you want**
+**Masking.** Hide a face, a name or anything else with a box, an oval or a shape you draw. It can stay still or follow the thing. It's hidden in the videos you export, and your recording is not changed.
 
-- It finds ums, slips and rambles, and tells you why. You say yes or no to each cut.
-- Use the Claude or ChatGPT plan you already pay for, with no API key. Or a free model on your Mac, with Ollama or Apple's AI.
-- Connect Claude, and ask it to read your takes, edit them, and import videos. It can start a recording too, if you turn that on. It works over MCP.
-- Transcripts are made on your Mac.
+**Notes.** Write on the picture for whoever edits it. Give a note a tag, say where it goes (full screen, beside you, or on you), and add a link to the photo or article. Add a note about the whole video, and keep a template for new ones. Notes come with every export and never show in the video.
+
+![Notes on the picture: a headline, a photo and a logo](docs/images/notes.png)
+
+**Clean up and Items.** Clean up cuts the pauses, repeats, ums and slips for you. Each kind has its own list in Items, where you can play a cut, keep it, or undo it. You can also write what to cut in your own words.
+
+**Transcript.** Your take becomes text on your Mac. Delete the words and they're cut from the video. Add names the transcript gets wrong to Words to get right, and they're fixed in every take.
+
+**Color.** Pick a palette and it's shown on your own picture. Make a palette from a photo, fix the light in one click, or use sliders and LUT files. Only the picture changes, and the raw recordings never do.
+
+**Two angles.** Add a second camera's video, lined up by sound, or record two cameras at once. Press `1` or `2` to choose which one shows. Your voice stays the mic you recorded here.
+
+**Send it off.** Export a finished video or just the voice. Or a raw package with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro. Or copy the finished video for Claude, with your notes and what is said, to add graphics, b-roll and captions.
+
+**Let AI help, if you want.** It finds ums, slips and rambles and tells you why. Use the Claude or ChatGPT plan you already pay for, with no API key, or a free model on your Mac with Ollama or Apple's AI. Connect Claude over MCP and ask it to read your takes, edit them and import videos. It can start a recording too, if you turn that on. Transcripts are made on your Mac.
 
 ![Who helps you, all in one place](docs/images/ai.png)
-
-**Send it off**
-
-- Export a finished video or just the voice.
-- Or a raw package, with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
-- Or copy the finished video, with your notes and what is said, for Claude to add graphics, b-roll and captions.
 
 ## This is not video editing software
 
@@ -97,17 +96,21 @@ Click a saved take to edit it:
 | `M` | Silence the voice and keep the picture |
 | `N` | Record over it from where you are |
 | `A` | Insert: split the take where you are and add a new part. Nothing is removed |
-| `B` | Blur part of the picture |
+| `B` | Masking: hide part of the picture |
 | `W` | Write a note on the picture |
 | `C` | Show the original |
 | `E` | Continue recording from the end of this take, or click the + at the end of the timeline |
+| `Left`, `Right` | One frame back or forward. Add `Shift` for a second |
+| `X` | Cut the words you selected in the transcript |
+| `1`, `2` | With two cameras: choose which one shows, for the part you clicked or from here |
+| `\` | Hold it to see the picture without color |
 | `R` | Back to the camera, for a new take |
 
-Click a take's name to rename it. The Items panel at the right lists your cuts, blurs, stars and more, one type at a time, and you can change several at once.
+Click a take's name to rename it. The panel at the right has Items, Transcript and Color. Items lists your cuts, masks, stars and more, one type at a time, and you can change several at once.
 
 Marks are notes for your edit. Marks and edits never change your recording.
 
-Click the question mark at the top left for what every button does. The full list is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
+Click the question mark at the top left for what every button does. Every feature is in [docs/FEATURES.md](docs/FEATURES.md), and the full list of what it does and what is checked is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
 ## What you need
 
@@ -153,6 +156,7 @@ Found a bug? Open an issue. Fixed it? Send a pull request. `swift test` runs the
 - [How it's built, and why](docs/ARCHITECTURE.md)
 - [How every feature works, and why it works that way](docs/features/README.md)
 - [What gets saved on your Mac](docs/FORMAT.md)
+- [Every feature, one line each](docs/FEATURES.md)
 - [Everything it can do](docs/CAPABILITIES.md)
 - [What changed](CHANGELOG.md)
 

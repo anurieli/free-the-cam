@@ -6,7 +6,7 @@ Everything fits, at any size.
 
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
 - When there is less room, in this order: text, buttons and panels shrink, then rows of controls go onto more lines. The picture gives up its room first.
-- Only lists and long texts scroll.
+- Only lists and long texts scroll. So do the AI and Notes tabs of Settings.
 - Anything that changes many times a second (levels, clocks, the playhead) must not make the window measure itself again: put it in `apart()` or `SteadyText`. Hidden views get no updates.
 - Every control has a tooltip, and `?` explains what the mouse is on.
 - A newer app in `~/Library/Application Support/Free the Cam/Update` is an update. It must have the same bundle id, a higher version and a whole signature. A Restart now button switches to it, and so does quitting. The old one stays in `Update/Old`. Nothing is downloaded, and nobody is asked: someone has to put it there.

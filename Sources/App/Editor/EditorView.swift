@@ -410,7 +410,7 @@ struct EditTimeline: View {
                 LetGoSlider(value: edit.timeline.volume) { edit.setVolume($0) }.controlSize(.mini).howTo("Picture and Voice", "Voice volume")
             }
             .frame(height: tall)
-            if !edit.timeline.hidden.isEmpty { Text("Blur").frame(height: Self.blurRow).howTo("When it shows") }
+            if !edit.timeline.hidden.isEmpty { Text("Masking").frame(height: Self.blurRow).howTo("When it shows") }
             if noteLines > 0 { Text("Notes").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Note") }
             if edit.hasScreen { Text("Screen").frame(height: Self.blurRow).padding(.top, noteLines > 0 ? noteGap : rowsGap).howTo("Change it later") }
             if edit.hasSecondCamera { Text("Angle").frame(height: Self.blurRow).padding(.top, edit.hasScreen ? 0 : noteLines > 0 ? noteGap : rowsGap).howTo("Switch cameras") }

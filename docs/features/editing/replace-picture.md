@@ -18,6 +18,13 @@ Record here for the script, the mic and the marks. Let a better camera film it t
 - The finished video is the size of the camera's picture.
 - The camera's file is copied into the project. Undo and Use Original Picture bring the old picture back.
 
+## How to
+
+1. Right-click the take and choose Replace Picture with Camera File.
+2. Pick the camera's video. It is lined up with the mic recorded here by sound, part by part if you paused.
+3. Each part says Matched, Check this one, or No match. Look at the two pictures side by side, and move the camera's picture a frame at a time if needed.
+4. Click Use This Picture. Your cuts stay. Undo, or Use Original Picture, brings the old picture back.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

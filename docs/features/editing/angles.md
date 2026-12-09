@@ -17,6 +17,13 @@ Filmed with two cameras? Keep the second camera's file, and say which camera sho
 - Metadata only. Nothing is re-encoded, overwritten or moved. Each switch is one Undo step.
 - Camera 2's files count as used: they aren't offered as unused parts, and deleting a take counts them.
 
+## How to
+
+1. Right-click the take and choose Add Second Camera, then pick the other camera's video. Or record two cameras at once.
+2. Click a part of the timeline and press `1` or `2` to choose its camera.
+3. With nothing selected, `1` or `2` switches from the playhead until the next switch.
+4. Check the Angle lane under the timeline to see where camera 2 plays.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

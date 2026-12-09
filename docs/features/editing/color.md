@@ -26,6 +26,14 @@ Change how the picture looks. Only the picture changes: while it plays and in ev
 - The raw package has ungraded recordings, with `color.json` and a `.cube` for each camera that has color.
 - Agents read color with `get_color`. `set_color` needs Let agents edit directly.
 
+## How to
+
+1. Open a take and click Color at the bottom.
+2. Click a palette. Use Strength to set how much of it shows.
+3. To make a palette from a picture, drop a photo on From a photo.
+4. Click Fix light and color for the basics. Open Advanced for sliders and LUT files.
+5. Hold `\` to see the picture without color.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

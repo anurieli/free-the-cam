@@ -15,6 +15,13 @@ Three ways to record more. It must be obvious whether something gets replaced.
 - `Esc` cancels. The take stays as it was, what was recorded goes to the Trash, and Put it back undoes that.
 - A recorded part is as wide as it is long, however much it replaced. It looks like any other part.
 
+## How to
+
+1. To replace a part, move the playhead there and press `N`. Talk, then press `Cmd+.`. Only as much as you record is replaced.
+2. To add a part, press `A` where it should go. Nothing is removed.
+3. To carry on from the end, press `E`, or click the + at the end of the timeline.
+4. Press `Esc` to cancel. Undo brings the original back.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

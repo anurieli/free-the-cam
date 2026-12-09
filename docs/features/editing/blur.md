@@ -9,6 +9,13 @@ Hide something in the picture.
 - Right-click duplicates or deletes it.
 - It is in the export only. The recording still shows everything, and the app says so.
 
+## How to
+
+1. Press `B` and drag over what to hide. For an oval or your own shape, use the Masking button at the bottom.
+2. Drag it, or its dots, to change it. Drag the ends of its purple bar to change when it shows.
+3. Click it, or choose Blur Settings under Masking, to set how strong it is.
+4. To follow something that moves, turn on It moves, go to another moment, and drag it to where the thing is now.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

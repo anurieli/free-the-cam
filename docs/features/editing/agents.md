@@ -22,6 +22,14 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 - What was recorded into a take in place of something else isn't in the transcript it gets.
 - `get_color` shows the color of both cameras, the looks and the LUTs there are, and only looks. `set_color` changes one camera's color, and only what it is given. It needs Let agents edit directly, like every other edit, and the person can undo it. Color is never in the recording.
 
+## How to
+
+1. Open Settings, then AI, and click Connect beside Claude Code or the Claude app.
+2. Start a new Claude Code session, or quit and open the Claude app again.
+3. Make a transcript of a take, then ask Claude to read it and cut the fillers.
+4. Look at what it did in Items. Undo takes it all back.
+5. To let Claude start recordings, turn on Let agents start recordings.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
