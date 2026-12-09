@@ -48,9 +48,12 @@ package struct Timeline: Codable, Equatable {
         package var done: Bool?
         /// The AI thinks an earlier try was better, and says why in a few words. It changes nothing. New in 1.36.
         package var better: String?
+        /// Found where a part that was added meets the recording. Looking again replaces these and nothing else. New in 1.36.
+        package var join: Bool?
 
-        package init(reason: String, keep: Range? = nil, group: UUID? = nil, by: String? = nil, done: Bool? = nil, better: String? = nil) {
+        package init(reason: String, keep: Range? = nil, group: UUID? = nil, by: String? = nil, done: Bool? = nil, better: String? = nil, join: Bool? = nil) {
             self.better = better
+            self.join = join
             self.done = done
             self.by = by
             self.reason = reason
