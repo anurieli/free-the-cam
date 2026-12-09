@@ -280,12 +280,12 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.35", text: "A cleaner Items panel. Repeats, pauses and fillers are found by themselves, and the numbers show only what is left. Your own cuts are in My cuts, next to Show cuts. Show Tour, in the Help menu, shows you around."),
             .init(name: "Version 1.34", text: "Notes can say where they go, such as Full screen or Beside me, and can have a link. Claude also gets a picture for each note. Words to get right, in the AI settings, fixes names the transcript gets wrong."),
             .init(name: "Version 1.33", text: "Copy Finished Video for Claude, under Export, hands over the video with your cuts in it. Right-click Note to write notes for the whole video, and to change your tags and template. Exports end with the title you gave the video."),
             .init(name: "Version 1.32", text: "Finds much more of what you said twice, also in other words or in the middle of a sentence. You can pick the AI model, and a log shows which one read and what it cut."),
             .init(name: "Version 1.31", text: "Crossed-out words in the transcript are the ones that are really cut. If another app takes your camera in the middle of a take, nothing is stretched. To fix an older take, right-click the picture and choose Fix Stretched Picture."),
             .init(name: "Version 1.30", text: "Drag anywhere on the timeline to move the playhead. Hold Cmd or Shift to move a part. Notes wrap as you type, and right-clicking one can end it here or duplicate it."),
-            .init(name: "Version 1.29", text: "Color. Click Color at the bottom and pick a palette. You can also make one from a photo you like. The sliders are under Advanced."),
         ]),
     ]
 

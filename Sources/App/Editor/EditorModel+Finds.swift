@@ -66,6 +66,8 @@ extension EditorModel {
     /// Puts what was found in the list of finds. Not a step to undo, and not a cut. nil leaves that kind as it is. What was declined is kept, so Show declined can bring it back, but it is not listed or counted.
     @discardableResult func put(repeats: [Timeline.Suggestion]?, slips: [Timeline.Suggestion]?, fillers: [Timeline.Suggestion]?, finds new: Edit.Finds?) -> [ItemKind: Int] {
         var n: [ItemKind: Int] = [:], store = new ?? finds ?? Edit.Finds()
+        // `new` was copied before the look began, so what is listed now wins.
+        store.cuts = finds?.cuts
         let declined = timeline.declined ?? []
         for (kind, all) in [(ItemKind.repeats, repeats), (.slips, slips), (.fillers, fillers)] {
             guard let all else { continue }

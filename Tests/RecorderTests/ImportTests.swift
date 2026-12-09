@@ -686,7 +686,7 @@ final class ImportTests: XCTestCase {
         _ = NSApplication.shared
         let source = try await movie("finds.mov", 320, 180, green: 30, sound: talk(30, seed: 5), seconds: 30)
         let take = try await Importer.bring(source, into: Package.url("T3", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
-        let text = "Most people think you need a big camera. / Most people think you need an expensive camera. / And that is the whole story of my day."
+        let text = "Most people think you need a big camera. / Most people think you need an expensive camera. / Um, and that is the whole story of my day."
         Transcript.save(RepeatsTests.words(text), for: wav)
         defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
         let picks = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
@@ -720,12 +720,15 @@ final class ImportTests: XCTestCase {
         XCTAssertNotNil(edit.finds?.local)
         XCTAssertNil(edit.finds?.ai)
         XCTAssertFalse(edit.found(.repeats).isEmpty, "the rules found the plain repeat")
+        let fillers = edit.found(.fillers).count
+        XCTAssertGreaterThan(fillers, 0)
         // On: it asks once, quietly, and cuts nothing.
         picks.set(true, forKey: "findRepeatsAuto")
         edit.autoFind()
         try await settle(edit)
         XCTAssertEqual(calls["retakes"], 1)
         XCTAssertEqual(edit.finds?.ai, edit.fingerprint)
+        XCTAssertEqual(edit.found(.fillers).count, fillers, "the AI's answer leaves the fillers in the list")
         XCTAssertEqual(edit.finds?.by, "ChatGPT plan")
         XCTAssertFalse(edit.timeline.cuts.contains(where: \.on))
         XCTAssertFalse(edit.canUndo, "finding is not a step")
