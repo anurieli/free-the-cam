@@ -774,6 +774,226 @@ final class ImportTests: XCTestCase {
         edit.close()
     }
 
+    /// Loud all the way, with silence between `quiet` seconds, 48 kHz.
+    private func steady(_ seconds: Double, quiet: [ClosedRange<Double>], seed: UInt64) -> [Float] {
+        var r = Random(s: seed)
+        return (0..<Int(seconds * 48000)).map { i in
+            let t = Double(i) / 48000
+            return quiet.contains { $0.contains(t) } ? 0 : Float.random(in: -0.3...0.3, using: &r)
+        }
+    }
+
+    /// A take with a transcript, in a folder of its own, and an editor on it.
+    @MainActor private func retakeEditor(_ name: String, _ text: String, sound: [Float], seconds: Double, answers: Cleaner.Source) async throws -> (EditorModel, URL) {
+        _ = NSApplication.shared
+        let source = try await movie(name + ".mov", 320, 180, green: 30, sound: sound, seconds: seconds)
+        let take = try await Importer.bring(source, into: Package.url(name, in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        Transcript.save(RepeatsTests.words(text), for: wav)
+        let edit = EditorModel(await TakeLibrary.item(take))
+        edit.mayFind = { true }
+        edit.finderSource = answers
+        for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
+        return (edit, wav)
+    }
+
+    private func mac(_ picks: UserDefaults, ask: @escaping @Sendable (String, String) async -> Bool = { _, _ in false }) -> Cleaner.Source {
+        picks.set("mac", forKey: "cleanUpWith")
+        var answers = Cleaner.Source(ask: ask, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("retakes.log")
+        answers.defaults = picks
+        return answers
+    }
+
+    /// Three tries at one line are one row, before they are cut and after, and Keep this one works in both.
+    @MainActor func testRetakeGroupsInTheEditor() async throws {
+        let picks = UserDefaults(suiteName: "groups-" + UUID().uuidString)!
+        let answers = mac(picks)
+        let (edit, wav) = try await retakeEditor("G", "The first rule is to sleep. / The first rule is sleep. / The first rule is to sleep more. / Then go outside and walk for a while. / Most people think you need a big camera. / Most people think you need an expensive camera.",
+                                                  sound: talk(40, seed: 8), seconds: 40, answers: answers)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let learning = Learning(file: dir.appendingPathComponent("learning.jsonl"), defaults: picks)
+        edit.learning = learning
+        edit.autoFind()
+        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(edit.found(.repeats).count, 3, "three cuts, two lines")
+        let rows = edit.foundRows(.repeats)
+        XCTAssertEqual(rows.count, 2, "two rows")
+        XCTAssertEqual(edit.left(.repeats), 2, "the chip counts rows")
+        guard case let .group(three) = rows[0], case let .group(two) = rows[1] else { return XCTFail("groups") }
+        XCTAssertEqual(three.title, "Said 3 times, kept the last")
+        XCTAssertEqual(two.title, "Said twice, kept the last")
+        // Keep this one before cutting: a find changes in the list, and it is not a step to undo.
+        let steps = edit.history.past.count
+        edit.keepInstead(three.cuts[0].id)
+        XCTAssertEqual(edit.history.past.count, steps)
+        guard case let .group(swapped) = edit.foundRows(.repeats)[0] else { return XCTFail("still a group") }
+        XCTAssertEqual(swapped.tries.map(\.kept), [true, false, false])
+        XCTAssertEqual(swapped.title, "Said 3 times, kept the first")
+        XCTAssertEqual(edit.left(.repeats), 2)
+        XCTAssertEqual(learning.all().filter { $0.choice == .swapped }.count, 1, "the choice is remembered")
+        XCTAssertEqual(edit.timeline.cuts.filter(\.on).count, 0)
+        // Cut the group: one step, and the others are cut.
+        let before = edit.timeline
+        edit.accept(swapped.cuts.map(\.id))
+        XCTAssertEqual(edit.cutOnes(.repeats).count, 2)
+        XCTAssertEqual(edit.left(.repeats), 1, "one group left")
+        guard case let .group(done) = edit.cutRows(.repeats)[0] else { return XCTFail("a group in Already cut") }
+        XCTAssertEqual(done.tries.map(\.kept), [true, false, false])
+        XCTAssertFalse(edit.timeline.isCut(edit.said[0]), "the first try plays")
+        XCTAssertTrue(edit.timeline.isCut(edit.said[12]), "the last try is cut")
+        // Keep another one after cutting: one undo step, and the cuts move.
+        let cutSteps = edit.history.past.count, last = try XCTUnwrap(done.cuts.first { $0.end > 8 })
+        edit.keepInstead(last.id)
+        XCTAssertEqual(edit.history.past.count, cutSteps + 1)
+        guard case let .group(again) = edit.cutRows(.repeats)[0] else { return XCTFail("still one group") }
+        XCTAssertEqual(again.tries.map(\.kept), [false, false, true], "the last one stays again")
+        XCTAssertEqual(edit.cutOnes(.repeats).count, 2)
+        XCTAssertFalse(edit.timeline.isCut(edit.said[12]))
+        XCTAssertTrue(edit.timeline.isCut(edit.said[0]))
+        XCTAssertEqual(edit.left(.repeats), 1, "swapping what is cut makes no find come back")
+        XCTAssertEqual(edit.undo(), "Keep This One")
+        XCTAssertTrue(edit.timeline.isCut(edit.said[12]))
+        XCTAssertEqual(edit.left(.repeats), 1)
+        XCTAssertEqual(edit.undo(), "Cut")
+        XCTAssertEqual(edit.timeline.cuts.filter(\.on).count, before.cuts.filter(\.on).count)
+        XCTAssertEqual(edit.left(.repeats), 2)
+        // Don't cut acts on the group, and Undo all gives it back.
+        guard case let .group(g) = edit.foundRows(.repeats)[0] else { return XCTFail() }
+        edit.dontCut(g.cuts.map(\.id))
+        XCTAssertEqual(edit.left(.repeats), 1)
+        XCTAssertEqual(edit.undo(), "Don't Cut")
+        edit.close()
+    }
+
+    /// The gear next to Clean up: each kind on or off, in order, and nothing that was said no to or cut by hand.
+    @MainActor func testCleanUpKindsInTheEditor() async throws {
+        let picks = UserDefaults(suiteName: "kinds-" + UUID().uuidString)!
+        let answers = mac(picks, ask: { _, q in q.contains("camera on") || q.contains("about the speaker's dog") && q.contains("My dog") })
+        let text = "Most people think you need a big camera. / Most people think you need an expensive camera. / Is this camera on? / Um okay so the light is good. / My dog is loud. / Then go outside."
+        // About 14 seconds of words, then a silence of 3 seconds.
+        let (edit, wav) = try await retakeEditor("K", text, sound: steady(30, quiet: [18...21], seed: 3), seconds: 30, answers: answers)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let cleaner = edit.cleaner, clean = edit.timeline
+        func run(_ wish: String = "") async throws {
+            cleaner.start(wish, with: .mac, for: edit, answers)
+            for _ in 0..<600 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertNil(cleaner.done)
+        }
+        func counts() -> [ItemKind: Int] { Dictionary(uniqueKeysWithValues: ItemKind.cutting.filter { $0 != .cuts }.map { ($0, edit.cutOnes($0).count) }) }
+        XCTAssertEqual(CleanUpKinds.read(picks), CleanUpKinds(), "all on at first")
+        // All on is what it always was, in this order, as one undo step.
+        try await run()
+        let all = counts()
+        XCTAssertEqual(all[.repeats], 1)
+        XCTAssertEqual(all[.slips], 1)
+        XCTAssertGreaterThan(all[.fillers] ?? 0, 0)
+        XCTAssertGreaterThan(all[.pauses] ?? 0, 0)
+        let order = ["repeat", "slip", "filler", "pause"].compactMap { cleaner.note.range(of: $0)?.lowerBound }
+        XCTAssertEqual(order.count, 4, cleaner.note)
+        XCTAssertEqual(order, order.sorted(), "repeats, slips, fillers, pauses: " + cleaner.note)
+        XCTAssertEqual(edit.undo(), "Clean Up")
+        XCTAssertEqual(edit.timeline, clean, "one undo takes it all back")
+        // Each switch, alone.
+        for (kind, key) in [(ItemKind.repeats, CleanUpKinds.repeatsKey), (.slips, CleanUpKinds.slipsKey), (.fillers, CleanUpKinds.fillersKey), (.pauses, CleanUpKinds.pausesKey)] {
+            picks.set(false, forKey: key)
+            let line = CleanUpKinds.read(picks).line
+            XCTAssertEqual(line, kind.label + " off")
+            try await run()
+            let n = counts()
+            XCTAssertEqual(n[kind], 0, "\(kind) is off: " + cleaner.note)
+            for other in [ItemKind.repeats, .slips, .fillers, .pauses] where other != kind { XCTAssertGreaterThan(n[other] ?? 0, 0, "\(other) stays on") }
+            XCTAssertEqual(edit.undo(), "Clean Up")
+            picks.removeObject(forKey: key)
+        }
+        XCTAssertEqual(CleanUpKinds(repeats: true, slips: true, fillers: false, pauses: false).line, "Fillers and pauses off")
+        XCTAssertEqual(CleanUpKinds(repeats: false, slips: false, fillers: false, pauses: false).line, "Everything is off")
+        XCTAssertEqual(CleanUpKinds(repeats: false, slips: false, fillers: true, pauses: false).line, "Repeats, slips and pauses off")
+        // Everything off cuts nothing, and says so.
+        for key in [CleanUpKinds.repeatsKey, CleanUpKinds.slipsKey, CleanUpKinds.fillersKey, CleanUpKinds.pausesKey] { picks.set(false, forKey: key) }
+        try await run()
+        XCTAssertEqual(edit.timeline, clean)
+        XCTAssertTrue(cleaner.note.contains("Everything is off"), cleaner.note)
+        // What was typed is not about the switches.
+        try await run("cut everything about my dog")
+        XCTAssertTrue(edit.timeline.cuts.filter(\.on).contains { $0.why == "Clean up" } && !edit.timeline.cuts.contains { $0.on && $0.why == "Pause" }, "it cuts what was asked, whatever the switches say: " + cleaner.note)
+        while edit.undo() != nil {}
+        for key in [CleanUpKinds.repeatsKey, CleanUpKinds.slipsKey, CleanUpKinds.fillersKey, CleanUpKinds.pausesKey] { picks.removeObject(forKey: key) }
+        // The strength of a kind is the one saved for it: a longer pause leaves this one in.
+        picks.set(5.0, forKey: "pauseLength")
+        try await run()
+        XCTAssertEqual(counts()[.pauses], 0, "pauses of 5 seconds or more only")
+        XCTAssertGreaterThan(counts()[.repeats] ?? 0, 0)
+        XCTAssertEqual(edit.undo(), "Clean Up")
+        picks.removeObject(forKey: "pauseLength")
+        // A cut by hand and a find that was declined stay as they are.
+        let words = edit.said, handStart = words[0].start, handEnd = words[2].end
+        edit.change("Cut") { $0.cuts.append(.init(start: handStart, end: handEnd, why: "By hand")) }
+        let hand = try XCTUnwrap(edit.timeline.cuts.first { $0.why == "By hand" })
+        edit.autoFind()
+        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        let slip = try XCTUnwrap(edit.found(.slips).first)
+        edit.dontCut([slip.id])
+        let declined = edit.timeline.declined
+        try await run()
+        XCTAssertEqual(edit.timeline.cuts.first { $0.id == hand.id }, hand, "the hand cut is as it was")
+        XCTAssertEqual(edit.timeline.declined, declined)
+        XCTAssertEqual(counts()[.slips], 0, "the slip was declined")
+        let others = edit.timeline.cuts.filter { $0.on && $0.id != hand.id && $0.fill == nil }
+        XCTAssertFalse(others.isEmpty)
+        for c in others { XCTAssertFalse(c.start < hand.end - 0.001 && c.end > hand.start + 0.001, "\(c.why) \(c.start)-\(c.end) is over the hand cut \(hand.start)-\(hand.end)") }
+        XCTAssertEqual(edit.undo(), "Clean Up")
+        edit.close()
+    }
+
+    /// Pictures of a group of tries and of the gear next to Clean up, when RECORDER_SHOTS names a folder.
+    @MainActor func testRetakePanelShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        let picks = UserDefaults(suiteName: "retake-shots-" + UUID().uuidString)!
+        let answers = mac(picks)
+        let (edit, wav) = try await retakeEditor("S", "The first rule is to sleep. / The first rule is sleep. / The first rule is to sleep more. / Then go outside and walk for a while. / Most people think you need a big camera. / Most people think you need an expensive camera.",
+                                                  sound: talk(40, seed: 8), seconds: 40, answers: answers)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        edit.autoFind()
+        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        func shot<V: View>(_ view: V, _ name: String, _ width: Double, _ height: Double = 600) async throws {
+            let host = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
+            host.frame = NSRect(x: 0, y: 0, width: width, height: height)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            try await Task.sleep(for: .seconds(1))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+        }
+        func panel(_ open: Bool = false) -> some View { ItemsPanel(model: .shared, edit: edit, cutsOpen: open) }
+        edit.show(.repeats)
+        guard case let .group(three) = edit.foundRows(.repeats)[0] else { return XCTFail("a group") }
+        try await shot(panel(), "r1-group-found", 294)
+        try await shot(panel(), "r1-group-found-narrow", 220)
+        // One try was heard: it offers Keep this one. And a note from the AI.
+        var store = try XCTUnwrap(edit.finds)
+        for i in store.cuts?.indices ?? 0..<0 where store.cuts?[i].hint?.keep != nil { store.cuts?[i].hint?.better = "The first try is shorter and clearer" }
+        edit.keep(finds: store)
+        guard case let .group(noted) = edit.foundRows(.repeats)[0] else { return XCTFail("a group") }
+        for width in [294.0, 220.0] {
+            try await shot(RetakeGroupRow(edit: edit, group: noted, done: false, heard: noted.tries[0].id).padding(10).frame(width: width).background(Color.panel), "r2-group-heard-\(Int(width))", width, 330)
+        }
+        edit.accept(three.cuts.map(\.id))
+        guard case let .group(done) = edit.cutRows(.repeats)[0] else { return XCTFail("a group") }
+        try await shot(panel(true), "r3-group-cut", 294)
+        for width in [294.0, 220.0] {
+            try await shot(RetakeGroupRow(edit: edit, group: done, done: true, heard: done.tries.first { !$0.kept }?.id).padding(10).frame(width: width).background(Color.panel), "r4-group-cut-heard-\(width == 294 ? "294" : "220")", width, 300)
+        }
+        try await shot(panel(true), "r3-group-cut-narrow", 220)
+        // The gear.
+        picks.set(false, forKey: CleanUpKinds.pausesKey)
+        for (name, opened) in [("r5-gear", Set<String>()), ("r5-gear-open", Set(["Repeats", "Fillers", "Pauses"]))] {
+            try await shot(CleanUpGear(request: .constant(""), opened: opened).frame(maxHeight: .infinity, alignment: .top).background(Color.panel), name, 260, opened.isEmpty ? 330 : 900)
+        }
+        edit.close()
+    }
+
     /// Pictures of the panel, when RECORDER_SHOTS names a folder.
     @MainActor func testPanelShots() async throws {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }

@@ -169,49 +169,57 @@ final class Cleaner: ObservableObject {
         guard done == nil else { return }
         let request = request.trimmingCharacters(in: .whitespacesAndNewlines), wish = Tidy.Wish(request)
         let words = edit.said.filter { $0.cut == nil && !edit.timeline.isCut($0) }, lines = Tidy.lines(words)
+        // What it is asked to do is only the gear's switches when nothing is typed.
+        let whole = request.isEmpty, kinds = whole ? CleanUpKinds.read(source.defaults) : CleanUpKinds()
+        guard kinds.any else { return note = "Everything is off. Turn a kind on in the gear next to Clean up." }
         guard !lines.isEmpty else { return note = "There are no words left to read." }
         note = ""
         done = 0
         edit.finder.stop()
         Self.markUsed(with, source)
-        let whole = request.isEmpty, kept = request.isEmpty ? edit.keptParts() : nil, slots = Slots(whole ? 3 : 1), began = Date()
+        let kept = whole ? edit.keptParts() : nil, slots = Slots(whole ? 3 : 1), began = Date(), defaults = source.defaults
         let progress = progress(slots, 0), fillerProgress = self.progress(slots, 1), retakeProgress = self.progress(slots, 2)
+        if whole {
+            if !kinds.fillers { _ = slots.set(1, 1) }
+            if !kinds.repeats || kept != nil { _ = slots.set(2, 1) }
+        }
+        let actions: [AIAction] = whole ? (kinds.repeats || kinds.slips ? [.cleanUp] : []) + (kinds.fillers ? [.fillers] : []) + (kinds.repeats ? [.repeats] : []) : [.cutAsked]
         task = Task { [weak self, weak edit] in
             do {
                 guard let self, let edit else { return }
-                async let also = whole ? self.read(words, with: with, for: edit, source, progress: fillerProgress) : nil
-                async let twiceRead = whole && kept == nil ? self.retakes(words, with: with, for: edit, source, progress: retakeProgress) : (nil, nil)
-                var (found, aside) = kept == nil ? try await self.general(request, wish: wish, lines: lines, with: with, source, progress: progress) : ([], "")
-                let defaults = UserDefaults.standard
+                async let also = whole && kinds.fillers ? self.read(words, with: with, for: edit, source, progress: fillerProgress) : nil
+                async let twiceRead = whole && kinds.repeats && kept == nil ? self.retakes(words, with: with, for: edit, source, progress: retakeProgress) : (nil, nil)
+                // Repeats and slips come from the same reading, and the ones that are off are left out of it.
+                var (found, aside) = kept == nil && (kinds.repeats || kinds.slips) ? try await self.general(request, wish: wish, lines: lines, with: with, source, progress: progress) : ([], "")
                 var out = EditorModel.Found(parts: found), notes: [String] = []
                 if whole {
-                    let rules = edit.timeline.repeats(in: edit.said, .init(within: defaults.object(forKey: "repeatWithin") as? Double ?? 60, alike: defaults.object(forKey: "repeatAlike") as? Double ?? 0.7))
+                    let rules = kinds.repeats ? edit.timeline.repeats(in: edit.said, Self.rule(defaults)) : []
                     let (twice, problem) = try await twiceRead
                     let extra = self.retakeNotes(twice, problem)
-                    aside += extra.aside
-                    notes += extra.notes
+                    aside += kinds.repeats ? extra.aside : ""
+                    notes += kinds.repeats ? extra.notes : []
                     let ai = twice.map { RetakeReader.suggestions($0.found, in: words, peaks: edit.peaks, rate: EditMedia.peakRate) } ?? []
-                    out.parts = kept ?? Tidy.join(Tidy.join(rules, ai), found)
-                    out.pause = PauseRule(defaults)
+                    out.parts = (kept ?? Tidy.join(Tidy.join(rules, ai), found)).filter { EditorModel.isRepeat($0) ? kinds.repeats : kinds.slips }
+                    out.pause = kinds.pauses ? PauseRule(defaults) : nil
+                    if !kinds.off.isEmpty { notes.append("left off: " + kinds.off) }
                     if let heard = try await also {
                         self.last = heard
                         aside += heard.aside
-                        let strength = Fillers.Strength(rawValue: defaults.object(forKey: "fillerStrength") as? Int ?? Fillers.Strength.normal.rawValue) ?? .normal
-                        out.fillers = Fillers.suggestions(heard.found, sounds: heard.sounds, in: words, strength, breaths: defaults.object(forKey: "keepBreaths") as? Bool ?? true, peaks: edit.peaks, rate: EditMedia.peakRate)
+                        out.fillers = Fillers.suggestions(heard.found, sounds: heard.sounds, in: words, Self.strength(defaults), breaths: Self.breaths(defaults), peaks: edit.peaks, rate: EditMedia.peakRate)
                     }
                 }
                 try Task.checkCancellation()
                 let n = edit.cut(out, "Clean Up")
-                let said = [(ItemKind.repeats, "repeat", "repeats"), (.pauses, "pause", "pauses"), (.fillers, "filler", "fillers"), (.slips, "slip", "slips")].compactMap { kind, one, many in
+                let said = [(ItemKind.repeats, "repeat", "repeats"), (.slips, "slip", "slips"), (.fillers, "filler", "fillers"), (.pauses, "pause", "pauses")].compactMap { kind, one, many in
                     (n[kind] ?? 0) == 0 ? nil : "\(n[kind] ?? 0) \(n[kind] == 1 ? one : many)"
                 }
                 if (n[edit.kind] ?? 0) == 0, let first = ItemKind.cutting.first(where: { (n[$0] ?? 0) > 0 }) { edit.show(first) }
-                self.record("Clean Up", with, edit, source, words: words, began: began, parts: out.parts, fillers: out.fillers, notes: notes, actions: whole ? [.cleanUp, .fillers, .repeats] : [.cutAsked])
+                self.record("Clean Up", with, edit, source, words: words, began: began, parts: out.parts, fillers: out.fillers, notes: notes, actions: actions)
                 self.finish((said.isEmpty ? "Nothing to cut was found." : "Cut \(said.formatted(.list(type: .and).locale(.init(identifier: "en_US")))). Cmd Z brings it all back.") + self.readBy(with, source) + aside)
             } catch {
                 guard !Task.isCancelled else { return }
                 let why = (error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)"
-                if let self, let edit { self.record("Clean Up", with, edit, source, words: words, began: began, error: why, actions: whole ? [.cleanUp, .fillers, .repeats] : [.cutAsked]) }
+                if let self, let edit { self.record("Clean Up", with, edit, source, words: words, began: began, error: why, actions: actions) }
                 self?.finish(why)
             }
         }
@@ -261,8 +269,8 @@ extension PauseRule {
 
 /// Under Pauses.
 struct PauseTools: View {
-    let model: AppModel
-    @ObservedObject var edit: EditorModel
+    /// The line about Check again belongs to the gear under Pauses.
+    var note = true
     @AppStorage("pauseLength") private var length = 0.7
     @AppStorage("pauseLeave") private var leave = 0.2
     @AppStorage("pauseRemove") private var remove = false
@@ -287,7 +295,7 @@ struct PauseTools: View {
                 .howTo("Shorten or remove")
                 if !remove { seconds(Binding(get: { leave }, set: { leave = min(max($0, PauseRule.remove), 5) }), "How much of a pause stays, in seconds") }
             }
-            Text("Click Check again to count them again.").font(.system(size: 11)).foregroundStyle(.secondary)
+            if note { Text("Click Check again to count them again.").font(.system(size: 11)).foregroundStyle(.secondary) }
         }
         .focusable(false)
     }
@@ -308,10 +316,15 @@ struct CleanUpTools: View {
     @ObservedObject var edit: EditorModel
     @ObservedObject var cleaner: Cleaner
     @AppStorage("cleanUpWith") private var with = CleanUpWith.first
+    @AppStorage(CleanUpKinds.repeatsKey) private var repeats = true
+    @AppStorage(CleanUpKinds.slipsKey) private var slips = true
+    @AppStorage(CleanUpKinds.fillersKey) private var fillers = true
+    @AppStorage(CleanUpKinds.pausesKey) private var pauses = true
     @State private var request = ""
     @State private var saying = false
 
     var body: some View {
+        let kinds = CleanUpKinds(repeats: repeats, slips: slips, fillers: fillers, pauses: pauses)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 if cleaner.done != nil {
@@ -319,18 +332,12 @@ struct CleanUpTools: View {
                 } else {
                     Button(action: go) { Text("Clean up").font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent).controlSize(.large).howTo("Clean up")
+                        .disabled(request.isEmpty && !kinds.any)
                 }
-                Button { saying = true } label: { Image(systemName: request.isEmpty ? "gearshape" : "gearshape.fill") }
-                    .buttonStyle(.borderless).focusable(false).howTo("Tell it what to cut").accessibilityLabel("Say what to cut")
+                Button { saying = true } label: { Image(systemName: request.isEmpty && kinds.off.isEmpty ? "gearshape" : "gearshape.fill") }
+                    .buttonStyle(.borderless).focusable(false).howTo("Tell it what to cut").accessibilityLabel("What Clean up does")
                     .popover(isPresented: $saying, arrowEdge: .leading) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            TextField("Or say what to cut", text: $request, axis: .vertical)
-                                .textFieldStyle(.roundedBorder).lineLimit(1...4).font(.system(size: 13))
-                                .onSubmit { saying = false; go() }
-                            Text("Leave it empty for a normal clean up.").font(.system(size: 11)).foregroundStyle(.secondary)
-                            Button("Clean up") { saying = false; go() }.disabled(cleaner.done != nil)
-                        }
-                        .padding(16).frame(width: 260)
+                        CleanUpGear(request: $request, busy: cleaner.done != nil) { saying = false; go() }
                     }
             }
             HStack(spacing: 4) {
@@ -339,6 +346,7 @@ struct CleanUpTools: View {
                     .buttonStyle(.borderless).focusable(false).foregroundStyle(.secondary)
                     .help(with.fine).accessibilityLabel("What \(with.name) is sent. Opens the AI settings.")
             }
+            if !kinds.line.isEmpty, request.isEmpty { Text(kinds.line).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             ReaderState(cleaner: cleaner, with: with)
         }
     }

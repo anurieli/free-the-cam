@@ -33,10 +33,10 @@ extension EditorModel {
     }
 
     /// Before the other try is kept instead. The person preferred one, so that is what is remembered.
-    func learnSwap(_ id: UUID) {
+    func learnSwap(_ id: UUID, instead kept: Timeline.Range? = nil) {
         guard learning.on else { return }
         var all: [Decision] = []
-        if let c = (timeline.cuts + (finds?.cuts ?? [])).first(where: { $0.id == id }), c.fill == nil, c.hint?.by == nil, let keep = c.hint?.keep {
+        if let c = (timeline.cuts + (finds?.cuts ?? [])).first(where: { $0.id == id }), c.fill == nil, c.hint?.by == nil, let keep = kept ?? c.hint?.keep {
             let chosen = spoken(c.start, c.end), instead = spoken(keep.start, keep.end)
             if !chosen.isEmpty, !instead.isEmpty {
                 all = [Decision(action: AIAction.repeats.rawValue, choice: .swapped, take: take.name, start: c.start, end: c.end, words: chosen, other: instead, by: finds?.by,

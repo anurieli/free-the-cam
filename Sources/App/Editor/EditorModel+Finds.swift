@@ -35,6 +35,8 @@ extension EditorModel {
         for c in inTimeline + (finds?.cuts ?? []).filter({ s in !inTimeline.contains { $0.why == s.why && abs($0.start - s.start) < 0.05 && abs($0.end - s.end) < 0.05 } }) where c.fill == nil {
             let kind = ItemKind(c)
             guard kind != .cuts, !covered(c), !declined.contains(where: { $0.covers(c.start, c.end, c.why) }) else { continue }
+            // Its try that stays was cut since, by a cut or by keeping another one: it is not a find any more.
+            if let keep = c.hint?.keep, covered(.init(start: keep.start, end: keep.end, why: c.why)) { continue }
             out[kind, default: []].append(c)
         }
         for kind in out.keys { out[kind]?.sort { $0.start < $1.start } }
@@ -43,6 +45,12 @@ extension EditorModel {
     }
 
     func found(_ kind: ItemKind) -> [Timeline.Cut] { allFound[kind] ?? [] }
+
+    /// What the list of finds shows. Tries at one line are one row.
+    func foundRows(_ kind: ItemKind) -> [Retakes.Row] { kind == .repeats ? Retakes.rows(found(kind)) : found(kind).map { .one($0) } }
+
+    /// What Already cut shows.
+    func cutRows(_ kind: ItemKind) -> [Retakes.Row] { kind == .repeats ? Retakes.rows(cutOnes(kind)) : cutOnes(kind).map { .one($0) } }
 
     /// Every find that is left, of any kind, for the timeline to show.
     var suggested: [Timeline.Cut] { allFound.values.flatMap { $0 } }
@@ -58,7 +66,8 @@ extension EditorModel {
     func left(_ kind: ItemKind) -> Int {
         switch kind {
         case .pauses: return remainingPauses().count
-        case .repeats, .fillers, .slips: return found(kind).count
+        case .repeats: return foundRows(.repeats).count
+        case .fillers, .slips: return found(kind).count
         default: return count(kind)
         }
     }
@@ -135,19 +144,26 @@ extension EditorModel {
         change("Show Declined") { $0.declined = $0.declined?.filter { $0.why != why }.nilIfEmpty }
     }
 
-    /// Of several tries, this one stays and the other is cut. A find that is not cut yet changes in the list.
+    /// Of several tries, this one stays and the others are cut. A find that is not cut yet changes in the list. One step to undo when it changes cuts.
     func keepInstead(_ id: UUID) {
-        learnSwap(id)
-        if var all = finds?.cuts, all.contains(where: { $0.id == id }) {
-            var t = Timeline()
-            t.cuts = all
-            t.keepInstead(id)
-            all = t.cuts
+        let found = finds?.cuts?.contains { $0.id == id } == true
+        var pool = found ? finds?.cuts ?? [] : timeline.cuts
+        learnSwap(id, instead: Retakes.groups(pool).first { $0.cuts.contains { $0.id == id } }?.kept)
+        guard Retakes.keep(id, in: &pool) != nil else { return }
+        if found {
             var store = finds ?? Edit.Finds()
-            store.cuts = all
+            store.cuts = pool
             return keep(finds: store)
         }
-        change("Keep This One") { $0.keepInstead(id) }
+        change("Keep This One") { $0.cuts = pool }
+    }
+
+    /// Selects all the tries of a group, here and on the timeline.
+    func pick(_ group: Retakes.Group, add: Bool = false) {
+        let ids = Set(group.cuts.map { ItemID.cut($0.id) })
+        pause()
+        choose(add ? picked.union(ids) : ids)
+        pickedTries = group.ranges
     }
 
     /// Cuts one pause.
@@ -164,7 +180,9 @@ extension EditorModel {
         change(ids.count == 1 ? "Undo Cut" : "Undo Cuts") { t in
             for i in t.cuts.indices.reversed() where ids.contains(t.cuts[i].id) && t.cuts[i].fill == nil && t.cuts[i].on {
                 let c = t.cuts[i]
-                if c.hint != nil, !kept.contains(where: { $0.why == c.why && abs($0.start - c.start) < 0.05 && abs($0.end - c.end) < 0.05 }) {
+                // A cut that took the other try's place has no find of its own, but the find of that try is there.
+                let swapped = c.hint?.keep.map { k in kept.contains { $0.why == c.why && $0.start < k.end && k.start < $0.end } } ?? false
+                if c.hint != nil, !swapped, !kept.contains(where: { $0.why == c.why && abs($0.start - c.start) < 0.05 && abs($0.end - c.end) < 0.05 }) {
                     t.cuts[i].on = false
                     t.cuts[i].hint?.done = nil
                 } else {

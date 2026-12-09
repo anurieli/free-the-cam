@@ -46,8 +46,11 @@ package struct Timeline: Codable, Equatable {
         package var by: String?
         /// That program cut it itself. New in 1.15.
         package var done: Bool?
+        /// The AI thinks an earlier try was better, and says why in a few words. It changes nothing. New in 1.36.
+        package var better: String?
 
-        package init(reason: String, keep: Range? = nil, group: UUID? = nil, by: String? = nil, done: Bool? = nil) {
+        package init(reason: String, keep: Range? = nil, group: UUID? = nil, by: String? = nil, done: Bool? = nil, better: String? = nil) {
+            self.better = better
             self.done = done
             self.by = by
             self.reason = reason

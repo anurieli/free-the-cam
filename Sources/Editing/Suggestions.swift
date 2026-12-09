@@ -36,15 +36,8 @@ package extension Timeline {
         }
     }
 
-    /// Of several tries, this one stays, and the one that would have is cut instead.
-    mutating func keepInstead(_ id: UUID) {
-        guard let i = cuts.firstIndex(where: { $0.id == id }), let hint = cuts[i].hint, let keep = hint.keep else { return }
-        let mine = Range(start: cuts[i].start, end: cuts[i].end)
-        cuts[i].start = keep.start
-        cuts[i].end = keep.end
-        for j in cuts.indices where j == i || hint.group != nil && cuts[j].hint?.group == hint.group { cuts[j].hint?.keep = mine }
-        cuts.sort { $0.start < $1.start }
-    }
+    /// Of several tries, this one stays, and the one that would have is cut instead. All the tries of that line follow.
+    mutating func keepInstead(_ id: UUID) { Retakes.keep(id, in: &cuts) }
 
     /// What was said more than once, without what is cut already.
     func repeats(in words: [Word], _ rule: Repeats.Rule) -> [Suggestion] {

@@ -15,8 +15,11 @@ package enum RetakeReader {
         package var kind: Kind
         package var confidence: Confidence
         package var reason: String
+        /// A few words on why an earlier try was better, when it was. Empty or missing: none. It changes nothing that is cut.
+        package var better: String?
 
-        package init(first: Int, last: Int, keepFirst: Int, keepLast: Int, kind: Kind, confidence: Confidence, reason: String) {
+        package init(first: Int, last: Int, keepFirst: Int, keepLast: Int, kind: Kind, confidence: Confidence, reason: String, better: String? = nil) {
+            self.better = better
             self.first = first
             self.last = last
             self.keepFirst = keepFirst
@@ -64,6 +67,8 @@ package enum RetakeReader {
 
     Kinds: retake (the same sentence or thought said again, whole), restart (a sentence broken off and started over), stumble (a short stammer or a word said twice by mistake), samePoint (the same point again in other words). Confidence: sure if anyone would cut it, likely if it is probable but a person should look. Give a reason of at most ten plain words.
 
+    If you think a try that is cut was better than the one that stays, for example because the last one is shorter, trips over a word or leaves something out, say so in better, in at most twelve plain words, and still give the last whole version as the one that stays. When the one that stays is the best, better is an empty string.
+
     Go through the transcript from the start to the end and do not stop early. A long take often has many. Cuts never overlap. If there are none, the list is empty.
     """
     static var system: String { [head, standard, tail].joined(separator: "\n\n") }
@@ -79,8 +84,8 @@ package enum RetakeReader {
         let one: [String: Any] = [
             "type": "object",
             "properties": ["first": int, "last": int, "keepFirst": int, "keepLast": int, "kind": ["type": "string", "enum": Kind.allCases.map(\.rawValue)] as [String: Any],
-                           "confidence": ["type": "string", "enum": ["sure", "likely"]] as [String: Any], "reason": text] as [String: Any],
-            "required": ["first", "last", "keepFirst", "keepLast", "kind", "confidence", "reason"], "additionalProperties": false,
+                           "confidence": ["type": "string", "enum": ["sure", "likely"]] as [String: Any], "reason": text, "better": text] as [String: Any],
+            "required": ["first", "last", "keepFirst", "keepLast", "kind", "confidence", "reason", "better"], "additionalProperties": false,
         ]
         return ["type": "object", "properties": ["retakes": ["type": "array", "items": one] as [String: Any]], "required": ["retakes"], "additionalProperties": false]
     }
@@ -242,7 +247,8 @@ package enum RetakeReader {
             let end = words[f.keepLast].end
             let keep = Timeline.Range(start: words[f.keepFirst].start, end: f.keepLast + 1 < words.count ? max(end, min(words[f.keepLast + 1].start, end + 0.15)) : end)
             let why = f.reason.trimmingCharacters(in: .whitespacesAndNewlines)
-            return .init(range: range, hint: .init(reason: why.isEmpty ? "Said again" : String(why.prefix(160)), keep: keep, group: UUID()))
+            let better = f.better?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return .init(range: range, hint: .init(reason: why.isEmpty ? "Said again" : String(why.prefix(160)), keep: keep, group: UUID(), better: better.isEmpty ? nil : String(better.prefix(120))))
         }
     }
 }

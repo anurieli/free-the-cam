@@ -913,6 +913,10 @@ struct EditTimeline: View {
             }
         default: break
         }
+        // The tries of a group of retakes, each as a selected cut is marked.
+        for r in edit.pickedTries + edit.hoveredTries where r.end > r.start && r.end >= left && r.start < right {
+            c.stroke(Path(roundedRect: rect(r.start, r.end, top, both), cornerRadius: 3), with: .color(.white), lineWidth: 3)
+        }
         if edit.picked.count > 1 {
             for cut in t.cuts where edit.picked.contains(.cut(cut.id)) && cut.end > cut.start {
                 c.stroke(Path(roundedRect: rect(cut.start, cut.end, top, both), cornerRadius: 3), with: .color(.white), lineWidth: 3)

@@ -68,6 +68,9 @@ final class EditorModel: ObservableObject {
         didSet { UserDefaults.standard.set(kind.rawValue, forKey: "itemKind") }
     }
     @Published private(set) var picked: Set<ItemID> = []
+    /// The tries of the group that is selected or under the mouse in Items, for the timeline to mark.
+    @Published var pickedTries: [Timeline.Range] = []
+    @Published var hoveredTries: [Timeline.Range] = []
     private var lastPick: ItemID?
     private var picking = false
     @Published private(set) var cutIn: Double?
@@ -935,6 +938,7 @@ final class EditorModel: ObservableObject {
     private func selected() {
         if let id = linkNote, selection != .note(id) { linkNote = nil }
         guard !picking else { return }
+        pickedTries = []
         switch selection {
         case let .cut(id)?:
             guard let cut = timeline.cuts.first(where: { $0.id == id }) ?? finds?.cuts?.first(where: { $0.id == id }) else { return picked = [] }
@@ -950,10 +954,11 @@ final class EditorModel: ObservableObject {
     }
 
     /// One of them is also selected on the timeline and the picture.
-    private func choose(_ new: Set<ItemID>) {
+    func choose(_ new: Set<ItemID>) {
         picking = true
         defer { picking = false }
         picked = new
+        pickedTries = []
         wordPick = nil
         switch new.count == 1 ? new.first : nil {
         case let .cut(id)?: selection = .cut(id)
@@ -1318,7 +1323,13 @@ final class EditorModel: ObservableObject {
         var n: [ItemKind: Int] = [:]
         change(name) { t in
             for (kind, all) in [(ItemKind.repeats, found.parts.filter(Self.isRepeat)), (.slips, found.parts.filter { !Self.isRepeat($0) }), (.fillers, found.fillers)] {
-                let all = all.filter { s in !(t.declined ?? []).contains { $0.covers(s.range.start, s.range.end, kind == .slips ? "Clean up" : kind.why) } }
+                let why = kind == .slips ? "Clean up" : kind.why
+                // Not what was declined, and never over a cut that is made already, one made by hand included.
+                let made = Timeline.merged(t.cuts.filter { $0.on && $0.gone != true && $0.fill == nil }.map { .init(start: $0.start, end: $0.end) }, in: length)
+                let all = all.filter { s in !(t.declined ?? []).contains { $0.covers(s.range.start, s.range.end, why) } }.flatMap { s -> [Timeline.Suggestion] in
+                    let pieces = Timeline.subtract(made, from: [s.range])
+                    return pieces == [s.range] ? [s] : pieces.filter { $0.length >= Timeline.shortest }.map { .init(range: $0, hint: s.hint) }
+                }
                 n[kind] = t.suggest(all, why: kind == .slips ? "Clean up" : kind.why, in: length, replace: false, on: true)
             }
             // Earlier ones that were never answered.

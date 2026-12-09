@@ -21,8 +21,8 @@ struct FoundSection: View {
     }
 
     var body: some View {
-        let pauses = kind == .pauses ? edit.remainingPauses() : [], found = kind == .pauses ? [] : edit.found(kind)
-        let left = pauses.count + found.count, cut = edit.cutOnes(kind)
+        let pauses = kind == .pauses ? edit.remainingPauses() : [], found = kind == .pauses ? [] : edit.found(kind), rows = kind == .pauses ? [] : edit.foundRows(kind)
+        let left = pauses.count + rows.count, cut = edit.cutRows(kind)
         VStack(alignment: .leading, spacing: 8) {
             header(left: left, found: found, pauses: pauses)
             FinderState(finder: finder)
@@ -33,7 +33,7 @@ struct FoundSection: View {
                     if kind == .pauses {
                         ForEach(Array(pauses.enumerated()), id: \.offset) { PauseRow(edit: edit, pause: $0.element) }
                     } else {
-                        ForEach(found) { Found(edit: edit, cut: $0) }
+                        ForEach(rows) { Listed(edit: edit, row: $0, done: false) }
                     }
                 }
             }
@@ -63,7 +63,7 @@ struct FoundSection: View {
         if kind == .pauses { _ = edit.cutPauses(PauseRule(UserDefaults.standard)) } else { edit.accept(found.map(\.id)) }
     }
 
-    private func alreadyCut(_ cut: [Timeline.Cut]) -> some View {
+    private func alreadyCut(_ cut: [Retakes.Row]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Button { open.toggle() } label: {
@@ -76,10 +76,10 @@ struct FoundSection: View {
                 }
                 .buttonStyle(.plain).focusable(false).howTo("Already cut")
                 .accessibilityLabel("Already cut, \(cut.count)").accessibilityValue(open ? "Open" : "Closed")
-                Button("Undo all") { edit.putBack(cut.map(\.id)) }.controlSize(.small).focusable(false)
+                Button("Undo all") { edit.putBack(cut.flatMap { $0.cuts.map(\.id) }) }.controlSize(.small).focusable(false)
                     .howTo("Undo a cut", "Takes every cut in this list out of the video again, as one undo step. They go back to the list of what was found.")
             }
-            if open { LazyVStack(spacing: 6) { ForEach(cut) { Done(edit: edit, cut: $0) } } }
+            if open { LazyVStack(spacing: 6) { ForEach(cut) { Listed(edit: edit, row: $0, done: true) } } }
         }
     }
 
@@ -104,7 +104,7 @@ struct FoundSection: View {
     @ViewBuilder private var settings: some View {
         switch kind {
         case .repeats: RepeatSettings()
-        case .pauses: PauseTools(model: model, edit: edit)
+        case .pauses: PauseTools()
         case .fillers: FillerSettings()
         default: Text("Nothing to set here.").font(.callout).foregroundStyle(.secondary)
         }
@@ -119,18 +119,18 @@ struct FoundSection: View {
         }
     }
 
-    /// A find that is not cut yet.
-    private struct Found: View {
+    /// A find that is not cut yet, or a cut that Undo takes back.
+    private struct Listed: View {
         @ObservedObject var edit: EditorModel
-        let cut: Timeline.Cut
-        var body: some View { ItemRow(edit: edit, item: edit.item(cut), mode: .plain) }
-    }
+        let row: Retakes.Row
+        let done: Bool
 
-    /// A cut that Undo takes back.
-    private struct Done: View {
-        @ObservedObject var edit: EditorModel
-        let cut: Timeline.Cut
-        var body: some View { ItemRow(edit: edit, item: edit.item(cut), mode: .cut) }
+        var body: some View {
+            switch row {
+            case let .one(cut): ItemRow(edit: edit, item: edit.item(cut), mode: done ? .cut : .plain)
+            case let .group(group): RetakeGroupRow(edit: edit, group: group, done: done)
+            }
+        }
     }
 }
 
@@ -192,6 +192,8 @@ struct FinderState: View {
 
 /// Under the gear of Repeats.
 struct RepeatSettings: View {
+    /// The line about Check again belongs to the gear under Repeats.
+    var note = true
     @AppStorage("repeatWithin") private var within = 60.0
     @AppStorage("repeatAlike") private var alike = 0.7
 
@@ -199,13 +201,14 @@ struct RepeatSettings: View {
         VStack(alignment: .leading, spacing: 12) {
             Stepper("Within \(Int(within)) seconds", value: $within, in: 10...300, step: 10)
             Stepper("\(Int((alike * 100).rounded()))% the same words", value: $alike, in: 0.5...1, step: 0.05)
-            Text("Click Check again to use these.").font(.system(size: 11)).foregroundStyle(.secondary)
+            if note { Text("Click Check again to use these.").font(.system(size: 11)).foregroundStyle(.secondary) }
         }
     }
 }
 
 /// Under the gear of Fillers.
 struct FillerSettings: View {
+    var note = true
     @AppStorage("fillerStrength") private var strength = Fillers.Strength.normal.rawValue
     @AppStorage("keepBreaths") private var breaths = true
 
@@ -218,7 +221,7 @@ struct FillerSettings: View {
             }
             .pickerStyle(.segmented).labelsHidden().accessibilityLabel("How many fillers to cut").howTo("How tight")
             Toggle("Keep breaths", isOn: $breaths).howTo("Keep breaths")
-            Text("Click Check again to use these.").font(.system(size: 11)).foregroundStyle(.secondary)
+            if note { Text("Click Check again to use these.").font(.system(size: 11)).foregroundStyle(.secondary) }
         }
     }
 }
