@@ -93,6 +93,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Items](features/editing/items.md) | One list for every cut, by type: Repeats, Pauses, Fillers and Slips, with masking and stars. My cuts is a button next to Show cuts. Don't cut holds, and nothing already cut is listed. Change several at once | Built |
 | [Clean up](features/editing/items.md) | One click cuts repeats, long pauses, fillers and slips. `Cmd+Z` brings it all back | Built |
 | [Cut repeats](features/editing/items.md) | Finds what you said twice, also in other words or half way through a sentence | Built |
+| [Where a part meets the recording](features/editing/items.md) | After Insert, Record over or Keep recording, finds what the new part says again, and a sentence left unfinished at the join, by the words alone. The old copy is the one to cut | Built |
 | [Cut fillers](features/editing/items.md) | Cuts ums, stammers and restarts by what is around them, with Light, Normal or Tight and Keep breaths | Built |
 | [Pauses](features/editing/items.md) | Shorten or remove long pauses, down to 0.2 seconds, also where two parts meet | Built |
 | [Say what to cut](features/editing/items.md) | Write what to cut in your own words | Built |

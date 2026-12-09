@@ -77,7 +77,7 @@ final class EditorModel: ObservableObject {
     @Published var blurCorners: [Blur.Point] = []
 
     enum Words: Equatable { case waiting, ask, working, failed(String), ready([Word]) }
-    @Published private(set) var words = Words.waiting
+    @Published private(set) var words = Words.waiting { didSet { if case .ready = words, words != oldValue { Task { @MainActor [weak self] in self?.findJoins() } } } }
     /// Words selected in the transcript.
     @Published var wordPick: Range<Int>?
     /// Plays the recording as it was, cuts and all.
@@ -1315,7 +1315,8 @@ final class EditorModel: ObservableObject {
 
     /// Cuts all of it, as one undo, and says how many of each kind. What is cut already doesn't count.
     func cut(_ found: Found, _ name: String) -> [ItemKind: Int] {
-        var n: [ItemKind: Int] = [:]
+        var n: [ItemKind: Int] = [:], found = found
+        if name == "Clean Up" { found.parts = Tidy.join(found.parts, joinParts()) }
         change(name) { t in
             for (kind, all) in [(ItemKind.repeats, found.parts.filter(Self.isRepeat)), (.slips, found.parts.filter { !Self.isRepeat($0) }), (.fillers, found.fillers)] {
                 let all = all.filter { s in !(t.declined ?? []).contains { $0.covers(s.range.start, s.range.end, kind == .slips ? "Clean up" : kind.why) } }

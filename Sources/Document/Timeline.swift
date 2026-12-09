@@ -46,8 +46,11 @@ package struct Timeline: Codable, Equatable {
         package var by: String?
         /// That program cut it itself. New in 1.15.
         package var done: Bool?
+        /// Found where a part that was added meets the recording. Looking again replaces these and nothing else. New in 1.36.
+        package var join: Bool?
 
-        package init(reason: String, keep: Range? = nil, group: UUID? = nil, by: String? = nil, done: Bool? = nil) {
+        package init(reason: String, keep: Range? = nil, group: UUID? = nil, by: String? = nil, done: Bool? = nil, join: Bool? = nil) {
+            self.join = join
             self.done = done
             self.by = by
             self.reason = reason

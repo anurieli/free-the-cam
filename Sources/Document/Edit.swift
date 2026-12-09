@@ -23,10 +23,13 @@ package struct Edit: Codable, Equatable {
         package var local: String?
         /// Repeats and slips found by a model that reads. `by` is which one.
         package var ai: String?, by: String?
+        /// Where parts that were added meet the recording, looked at for the words, parts and recordings as they were. New in 1.36.
+        package var joins: String?
         /// What was found and is not cut yet, as cuts that are off. Kept apart from the timeline, so undo never takes a find away.
         package var cuts: [Timeline.Cut]?
 
-        package init(local: String? = nil, ai: String? = nil, by: String? = nil, cuts: [Timeline.Cut]? = nil) {
+        package init(local: String? = nil, ai: String? = nil, by: String? = nil, cuts: [Timeline.Cut]? = nil, joins: String? = nil) {
+            self.joins = joins
             self.local = local
             self.ai = ai
             self.by = by

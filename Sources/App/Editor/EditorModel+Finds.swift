@@ -32,9 +32,13 @@ extension EditorModel {
         }
         var out: [ItemKind: [Timeline.Cut]] = [:]
         let inTimeline = timeline.cuts.filter(\.isSuggestion)
-        for c in inTimeline + (finds?.cuts ?? []).filter({ s in !inTimeline.contains { $0.why == s.why && abs($0.start - s.start) < 0.05 && abs($0.end - s.end) < 0.05 } }) where c.fill == nil {
+        let listed = inTimeline + (finds?.cuts ?? []).filter { s in !inTimeline.contains { $0.why == s.why && abs($0.start - s.start) < 0.05 && abs($0.end - s.end) < 0.05 } }
+        let others = listed.filter { $0.hint?.join != true }
+        for c in listed where c.fill == nil {
             let kind = ItemKind(c)
             guard kind != .cuts, !covered(c), !declined.contains(where: { $0.covers(c.start, c.end, c.why) }) else { continue }
+            // A find at a join that another find has already.
+            if c.hint?.join == true, others.contains(where: { $0.duplicates(c) }) { continue }
             out[kind, default: []].append(c)
         }
         for kind in out.keys { out[kind]?.sort { $0.start < $1.start } }
@@ -68,13 +72,15 @@ extension EditorModel {
         var n: [ItemKind: Int] = [:], store = new ?? finds ?? Edit.Finds()
         // `new` was copied before the look began, so what is listed now wins.
         store.cuts = finds?.cuts
+        store.joins = finds?.joins
         let declined = timeline.declined ?? []
         for (kind, all) in [(ItemKind.repeats, repeats), (.slips, slips), (.fillers, fillers)] {
             guard let all else { continue }
             let why = Self.why(kind)
             var scratch = Timeline()
             scratch.suggest(all, why: why, in: length)
-            store.cuts = (store.cuts ?? []).filter { $0.why != why } + scratch.cuts
+            // What was found at joins is its own pass, and stays.
+            store.cuts = (store.cuts ?? []).filter { $0.why != why || $0.hint?.join == true } + scratch.cuts
             n[kind] = scratch.cuts.filter { c in !declined.contains { $0.covers(c.start, c.end, why) } }.count
         }
         store.cuts = store.cuts?.sorted { $0.start < $1.start }
@@ -177,6 +183,7 @@ extension EditorModel {
     /// Looks again at the video as it is now.
     func lookAgain(_ kind: ItemKind, _ source: Cleaner.Source? = nil) {
         if kind == .pauses { return forgetPauses() }
+        if kind == .repeats || kind == .slips { findJoins(force: true) }
         finder.look(.again(kind), for: self, source ?? finderSource)
     }
 }
