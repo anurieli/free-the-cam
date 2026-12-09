@@ -21,6 +21,12 @@ Cut the video by deleting words.
 - The words on the recording bar get the person's typed values too, and no script.
 - Apple's speech model is given the list as hints (`contextualStrings`), when it listens. Bark has none: FluidAudio's word boosting needs a second model that is not on the Mac, and nothing is downloaded for it.
 
+## How to
+
+1. Open a take and click Transcript, then Make transcript. The first time, it downloads a speech model.
+2. Drag over words and press `Delete` to cut them. Click a crossed-out word to put it back.
+3. To fix a name it gets wrong, open Settings, AI, and add it under Words to get right.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

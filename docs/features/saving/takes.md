@@ -23,6 +23,13 @@ Find, name, sort and trash what you recorded.
 - Takes with no project are called Unsorted. Their folder is still `Inbox.ftc`, so nothing that points to it breaks.
 - A take goes to Footage only when someone sends it, or the switch in Settings is on. Takes that Footage has say so. Without Footage installed, none of this shows.
 
+## How to
+
+1. Right-click a take, or click its three dots, to show it in Finder, save the video, move it or trash it.
+2. Cmd-click or Shift-click to pick several takes.
+3. Pick a project above the list. New takes are saved in it.
+4. To trash a take, click the trash can. You are asked first, and Put it back brings it back.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

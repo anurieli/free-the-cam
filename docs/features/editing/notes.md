@@ -35,6 +35,15 @@ Write on the picture for whoever edits the video later.
 - Reuse: still paths are left out when comparing `notes.md` with what the take says now, so a folder whose stills partly failed is still reused. A changed link, placement, tag, words or shortest note makes a new folder.
 - Agents read notes with `get_notes`, which also gives `general` (the take's own, or the template's) and the tags in use with their meanings. `add_note` takes any tag in the person's list and needs Let agents edit directly, like every other edit, and the person can undo it. See [Agents](agents.md).
 
+## How to
+
+1. Press `W`, or double-click the picture, and type what should go there. Press Enter.
+2. Click a tag under the note, say where it goes, or click Link and paste an address.
+3. Drag the note or its corner. Click its X, or right-click and choose End Here, when it should stop.
+4. Right-click Note and choose Notes for the Whole Video to write how the whole video should be edited.
+5. Right-click Note and choose Notes Settings to change the tags and the template.
+6. Export. The notes come with every export.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

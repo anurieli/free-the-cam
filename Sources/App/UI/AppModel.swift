@@ -96,7 +96,9 @@ final class AppModel: ObservableObject {
     let markSettings = MarkSettings()
     let scene = SceneModel()
 
-    @Published private(set) var state: EngineState = .idle
+    @Published private(set) var state: EngineState = .idle {
+        didSet { if state != .idle { tour.cancel() } }
+    }
     @Published private(set) var cameras: [DeviceInfo] = []
     @Published private(set) var mics: [DeviceInfo] = []
     @Published private(set) var cameraID: String?
@@ -170,8 +172,15 @@ final class AppModel: ObservableObject {
     /// Another app changed the camera's picture in the middle of a take. Goes away when it is back.
     @Published var pictureNotice: String?
     @Published var showHelp = false {
-        didSet { if !showHelp { helpEntry = nil } }
+        didSet { if !showHelp { helpEntry = nil; helpSearch.query = "" } }
     }
+    /// What is typed in the How to card's search.
+    let helpSearch = HelpSearch()
+    /// The walk around the window. Its own object: only the layer over the window reads it.
+    let tour = TourModel()
+    /// The How to card waits for the first tour, so it comes after it and not on top.
+    private var helpAfterTour = false
+    private var panelBeforeTour: String?
     /// The entry the How to card opens at.
     @Published var helpEntry: String?
     @Published var helpOnOpen = UserDefaults.standard.object(forKey: "helpOnOpen") as? Bool ?? true {
@@ -224,6 +233,7 @@ final class AppModel: ObservableObject {
     }
     @Published private(set) var over: Over? {
         didSet {
+            if over != nil { tour.cancel() }
             if over == nil {
                 countdown?.cancel()
                 countdown = nil
@@ -341,7 +351,13 @@ final class AppModel: ObservableObject {
     /// Called once the window (and its preview layer) exists.
     func begin() {
         guard keyMonitor == nil else { return }
-        showHelp = helpOnOpen
+        tour.panelWanted = { [weak self] in self?.tourPanel($0) }
+        tour.ended = { [weak self] _ in
+            guard let self, self.helpAfterTour else { return }
+            self.helpAfterTour = false
+            self.showHelp = self.helpOnOpen
+        }
+        if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
         library.reload()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -969,6 +985,7 @@ final class AppModel: ObservableObject {
     }
 
     private func use(_ new: EditorModel) {
+        tour.cancel()
         stopWarming()
         restCamera()
         new.onSaved = { [weak self] in self?.library.reload() }
@@ -977,6 +994,7 @@ final class AppModel: ObservableObject {
     }
 
     func closeEditor() {
+        tour.cancel()
         edit?.close()
         edit = nil
     }
@@ -1682,6 +1700,12 @@ final class AppModel: ObservableObject {
 
     /// True when the key was ours.
     private func handleKey(_ event: NSEvent) -> Bool {
+        // The tour is drawn over the window: its keys work, and none go on to the recording commands.
+        if tour.isOpen, !showHelp, event.window === window, window?.attachedSheet == nil {
+            if event.modifierFlags.contains(.command) { return false }
+            _ = tour.press(event.keyCode)
+            return true
+        }
         if asked != nil, event.window === window, event.modifierFlags.isDisjoint(with: [.command]) {
             if event.keyCode == 53 { asked = nil }
             return true
@@ -1704,18 +1728,62 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    /// Opens the How to card, at an entry.
+    /// Opens the How to card, at an entry or a section.
     func explain(_ entry: String?) {
-        if let entry, let section = HelpCatalog.section(of: entry) {
+        if let entry, let (section, marked) = HelpCatalog.target(entry) {
             UserDefaults.standard.set(section, forKey: "helpSection")
-            helpEntry = entry
+            helpEntry = marked
         }
         showHelp = true
     }
 
+    /// Settings has a button for it: the card is in the main window.
+    func openHowTo() {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        showHelp = true
+    }
+
+    // MARK: Tour
+
+    /// The tour must never turn the camera on, start a recording, change a take or open while one is being made.
+    private var canTour: Bool {
+        TourModel.canOpen(idle: state == .idle, recordingInto: over != nil, asked: asked != nil, placing: placing, sheet: window?.attachedSheet != nil)
+    }
+
+    /// Opens a tour by itself, once. True if it opened.
+    @discardableResult func offerTour(_ kind: TourKind) -> Bool {
+        guard canTour, !tour.isOpen, !tour.seen(kind) else { return false }
+        if kind == .editor, edit == nil { return false }
+        return tour.startIfDue(kind)
+    }
+
+    /// Show Tour in the Help menu: the one for what is on screen.
+    func showTour() { runTour(edit != nil && over == nil ? .editor : .recording) }
+
+    func runTour(_ kind: TourKind) {
+        guard canTour else { return show(state == .idle ? "Finish what you are doing first" : "The tour is not shown while you record") }
+        if kind != .recording, edit == nil { return show("Open a take first, then the tour has something to show") }
+        if kind == .recording, edit != nil { return show("Close the take first, to see the recording tour") }
+        showHelp = false
+        tour.start(kind)
+    }
+
+    /// A stop about one of the tabs at the right shows that tab. When the tour ends, the tab you had comes back.
+    private func tourPanel(_ panel: String?) {
+        let defaults = UserDefaults.standard
+        if let panel {
+            if panelBeforeTour == nil { panelBeforeTour = defaults.string(forKey: "editPanel") ?? "cuts" }
+            defaults.set(panel, forKey: "editPanel")
+        } else if let before = panelBeforeTour {
+            defaults.set(before, forKey: "editPanel")
+            panelBeforeTour = nil
+        }
+    }
+
     private func act(_ event: NSEvent) -> Bool {
         if event.keyCode == 53, showHelp {
-            showHelp = false
+            if helpSearch.query.isEmpty { showHelp = false } else { helpSearch.query = "" }
             return true
         }
         if event.characters == "?" {

@@ -8,6 +8,10 @@ Hard rules: record at the camera's own size (set `activeFormat`, never a session
 
 `docs/ARCHITECTURE.md` is how it is built and why. `docs/FORMAT.md` is what is on disk: update it with any change to a saved file.
 
+`docs/FEATURES.md` is the tracked list of every feature, one line each, with its status. A new or changed feature updates its line there and its **How to** on its `docs/features/` page in the same commit. The README's "What it does" says the same in plain words.
+
+Keep the window simple. No new top-level button unless it is essential: group related actions into menus, dropdowns and right-click menus. Show an option only when it matters (camera 2 only with two cameras). Every feature links to its settings and its how-to, and settings link back. Before a release, look at every changed screen for clutter.
+
 `docs/features/` is how each feature must feel, and what was tried before. Read its page before changing one. Every change people can see updates that page and adds a line to its Decisions, in the same commit.
 
 `CHANGELOG.md` is the rolling log: every change adds a line under its version, newest version first. Bigger versions also get a line in What's new, in the help catalog.

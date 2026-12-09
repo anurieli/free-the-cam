@@ -8,6 +8,8 @@ struct HelpSection {
         let name: String
         var keys: [String] = []
         let text: String
+        /// An entry or section this one leads to. The card shows it as a row you can click.
+        var go: String?
     }
 
     let title: String
@@ -19,12 +21,27 @@ struct HelpSection {
 
 enum HelpCatalog {
     static let sections: [HelpSection] = [
+        .init(title: "What you can do", group: "What you can do", note: "Everything the app does, by area. Click a row to read how.", entries: [
+            .init(name: "Recording and fixing as you go", text: "Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.", go: "Scrap"),
+            .init(name: "Screen sharing", text: "Show a window or app while you talk, over you or under you. Switch any time, even while recording.", go: "Share your screen, step by step"),
+            .init(name: "Import a video you filmed separately", text: "Bring in a video from another camera and line it up with the mic recorded here.", go: "Line up a video you filmed separately"),
+            .init(name: "Editing: insert, record over, masking", text: "Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.", go: "Record over"),
+            .init(name: "Notes", text: "Write on the picture for whoever edits the video next. A note is never in the exported picture.", go: "Add a note, step by step"),
+            .init(name: "Tags", text: "Mark what each note should become, such as a photo, a logo or b-roll, and where it goes.", go: "Tag a note"),
+            .init(name: "Cleaning up (Items)", text: "Items lists every cut and everything left to check. Clean up finds repeats, long pauses and fillers for you.", go: "Items"),
+            .init(name: "Editing with the transcript", text: "Make a transcript, then cut your video by deleting words.", go: "Make transcript"),
+            .init(name: "Color and palettes", text: "Pick a palette, or make one from a photo. Fix light and color in one click.", go: "Color"),
+            .init(name: "Two cameras", text: "Film with a second camera, then switch between them on the timeline.", go: "Second camera while recording"),
+            .init(name: "Export and Claude, AI", text: "Save a final video or a raw package. Copy your video to Claude, or let it clean up your cuts.", go: "Export"),
+            .init(name: "Take the tour", text: "A short walk around the window. It points at each part and says what it does.", go: "Show the tour"),
+        ]),
         .init(title: "Start here", group: "Start here", note: "Recording and editing should be simple. This gets you the best raw footage, without the fidgeting.", entries: [
             .init(name: "1. Record", keys: ["R"], text: "Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop."),
             .init(name: "2. Messed up? Mark it", keys: ["X"], text: "Press X, then say it again. The sentence you just said is marked to cut. Or press E to go back and fix it right away, then E again to keep recording."),
             .init(name: "3. Fix it", text: "Click a take to open it. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo."),
             .init(name: "4. Get help with the cuts", text: "Click Transcript, then Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back."),
             .init(name: "5. Send it off", text: "Click Export. Final video is ready to post. Raw package is for an editor."),
+            .init(name: "Show the tour", text: "Under Help, choose Show Tour. It points at each part of the window and says what it does. There is one for recording and one for editing a take. Show Notes Tour is only about notes."),
             .init(name: "Not sure what something does?", keys: ["?"], text: "Rest the mouse on it to find out. Then press ? to read more about it here."),
         ]),
         .init(title: "Record", group: "Recording", entries: [
@@ -80,6 +97,7 @@ enum HelpCatalog {
             .init(name: "Follow Voice", keys: ["V"], text: "Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are paused or muted. It only moves forward, and it never changes the recording."),
         ]),
         .init(title: "Screen sharing", group: "Recording", note: "Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.", entries: [
+            .init(name: "Share your screen, step by step", text: "1. Click Add screen above the picture.\n2. Pick a window or app.\n3. Press 2 to show it over you, 3 to show you over it, or 1 for just you.\n4. Press R to record. You can switch any time while recording.\n5. Stop. You and your screen are saved as two videos.\nTo change when it shows, open the take and use the Screen row of the timeline."),
             .init(name: "Add screen", text: "Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show Free the Cam too. The box takes the window's shape. The size it's recorded at is at the right."),
             .init(name: "Screen over me", keys: ["2"], text: "You fill the picture, and your screen floats over you in a rounded rectangle."),
             .init(name: "Me over screen", keys: ["3"], text: "Your screen fills the picture, and you move down to the bottom."),
@@ -146,7 +164,8 @@ enum HelpCatalog {
             .init(name: "Check again", text: "Looks again at the video as it is now, for this list only. Repeats and slips use the AI you picked, so the text of your transcript goes to it when that is Claude or ChatGPT. Pauses are counted again."),
             .init(name: "My cuts", text: "The cuts you made yourself, by hand or by deleting words in the transcript. Open it to see them. Show cuts hides or shows the red cuts on the timeline."),
         ]),
-        .init(title: "Blur", group: "Editing", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
+        .init(title: "Masking", group: "Editing", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
+            .init(name: "Hide something, step by step", text: "1. Open the take and go to where the thing shows.\n2. Press B and drag over it. For an oval or your own shape, click Masking at the bottom.\n3. Drag the blur to move it. Drag its dots to change its shape.\n4. Drag the ends of its purple bar to set when it shows.\n5. If the thing moves, go to another moment and drag the blur to it.\nIt is hidden in the videos you export. Your recording is never changed."),
             .init(name: "Masking", keys: ["B"], text: "Press B and drag over what to hide. For an oval or your own shape, use the Masking button at the bottom."),
             .init(name: "Draw it", text: "Draw around the thing, or click its corners and double-click to finish."),
             .init(name: "Move and resize", text: "Drag the blur on the picture. Drag its dots to change its shape. The picture changes as you drag."),
@@ -158,6 +177,7 @@ enum HelpCatalog {
             .init(name: "Unblur", keys: ["Delete"], text: "Removes the blur you clicked. Or right-click it and choose Delete."),
         ]),
         .init(title: "Notes", group: "Editing", note: "Write on the picture for whoever edits the video later. A note is never in the exported picture, but every export comes with a list of them.", entries: [
+            .init(name: "Add a note, step by step", text: "1. Open the take and go to where the note should show.\n2. Press W, or double-click the picture.\n3. Type what should go there, then press Enter.\n4. Drag it to move it. Drag a corner to resize it.\n5. Under it, click a tag like Photo, and where it goes, like Full screen.\n6. Click the X on it when it should end.\nA note is never in the exported picture."),
             .init(name: "Note", keys: ["W"], text: "Double-click the picture, press W, or click Note. Type what should go there, like \u{201C}photo of my dog\u{201D}, then press Enter. Long words wrap and the box grows, so you see it all. Option or Shift Enter starts a new line. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words."),
             .init(name: "End a note", keys: ["Delete"], text: "Click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead. Right-click a note and choose End Here to stop it at the playhead without ever removing it."),
             .init(name: "Tag a note", text: "Tell whoever edits what to put there. Click a tag under the note while you type or after, or right-click it and pick one. Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound or Zoom, or tags you made in Notes Settings. Hover a tag to see what it means. None is just a note: it still comes with the export, and whoever edits decides."),
@@ -199,7 +219,7 @@ enum HelpCatalog {
         .init(title: "Set up AI", group: "AI", note: "All of this is optional. Use the AI you already have, or a free one on your Mac.", entries: [
             .init(name: "AI settings", text: "Click the gear at the top, then AI. Pick who helps you, see what is ready to use, and connect Claude."),
             .init(name: "Show the run log", text: "In the AI settings, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac."),
-            .init(name: "Pick who cleans up", text: "Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more. Under Clean up, the question mark opens these settings."),
+            .init(name: "Pick who cleans up", text: "Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more. Under Clean up, the question mark opens these settings. You can also use Claude with your own API key, which Anthropic charges."),
             .init(name: "Find repeats by themselves", text: "In the AI settings. On, repeats and slips are looked for as soon as a take has a transcript, and listed in Items. Nothing is cut. With Claude or ChatGPT, the text of your transcript and script is then sent by itself to the AI you picked, never your video or sound. It starts after you pick that AI, or use Clean up with it once. Pauses and fillers are always found on this Mac."),
             .init(name: "Pick who listens", text: "For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac."),
             .init(name: "Connect Claude", text: "In the AI settings, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out."),
@@ -233,6 +253,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Import", group: "Saving", note: "Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.", entries: [
             .init(name: "Import a video", text: "Plug in the camera's card, click Import above your takes, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other."),
+            .init(name: "Line up a video you filmed separately", text: "Your mic was recorded here while another camera filmed you.\n1. Record here as usual. The mic is saved in the take.\n2. Right-click that take and choose Replace Picture with Camera File.\n3. Pick the video from the other camera. It is lined up by sound.\n4. Check that the two pictures match, then click Use This Picture.\nYour mic, cuts and notes stay. Undo brings the old picture back."),
             .init(name: "Import from Footage", text: "If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one."),
             .init(name: "Camera records to its own card", text: "In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture."),
             .init(name: "Reference picture", text: "What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound."),
@@ -248,10 +269,11 @@ enum HelpCatalog {
             .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it."),
             .init(name: "Most of it left out", text: "If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing."),
         ]),
-        .init(title: "Settings", group: "More", note: "Click the gear at the top, or press Cmd comma. For AI, see Set up AI.", entries: [
+        .init(title: "Settings", group: "More", note: "Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.", entries: [
             .init(name: "Where takes go", text: "The folder your recordings are saved in. Takes you already have stay where they are."),
             .init(name: "After each take", text: "Copy every take to a second drive, run your own command, or do nothing."),
             .init(name: "Video codec", text: "How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more."),
+            .init(name: "Ask before Record over and Insert", text: "On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same."),
             .init(name: "Undo steps", text: "How many changes you can take back in each take. They're kept after you quit."),
             .init(name: "Restart now", text: "Shows up when a newer Free the Cam is ready on your Mac. Click it to switch. Or just quit, and you have it next time."),
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
@@ -264,6 +286,86 @@ enum HelpCatalog {
             .init(name: "Version 1.30", text: "Drag anywhere on the timeline to move the playhead. Hold Cmd or Shift to move a part. Notes wrap as you type, and right-clicking one can end it here or duplicate it."),
             .init(name: "Version 1.29", text: "Color. Click Color at the bottom and pick a palette. You can also make one from a photo you like. The sliders are under Advanced."),
         ]),
+    ]
+
+    /// Where an entry or section name leads: the section to show, and the entry to mark.
+    static func target(_ name: String) -> (section: String, entry: String?)? {
+        if let section = section(of: name) { return (section, name) }
+        if sections.contains(where: { $0.title == name }) { return (name, nil) }
+        return nil
+    }
+
+    /// Entries that match every word, in the name, the text or the keys. In order.
+    static func search(_ query: String) -> [(section: String, entry: HelpSection.Entry)] {
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return [] }
+        return sections.flatMap { section in
+            section.entries.compactMap { entry -> (String, HelpSection.Entry)? in
+                let hay = ([entry.name, entry.text] + entry.keys).joined(separator: " ").lowercased()
+                return words.allSatisfy { hay.contains($0) } ? (section.title, entry) : nil
+            }
+        }
+    }
+
+    // MARK: The tour. Its words are here so they are written once.
+
+    /// One stop of a tour: which parts of the window it lights up, what it says, and where Learn more leads.
+    struct TourStop {
+        let id: String
+        let tour: TourKind
+        let areas: [TourArea]
+        let title: String
+        let text: String
+        /// An entry or section in the How to card.
+        let learn: String
+        /// The tab to show at the right in the editor, if the stop is about one.
+        var panel: String?
+    }
+
+    static let tourStops: [TourStop] = [
+        .init(id: "pickers", tour: .recording, areas: [.pickers], title: "Camera, mic and picture",
+              text: "Pick your camera and mic here. Picture sets the size and the type. The camera only turns on when you click the picture or press R.", learn: "Camera, mic and format"),
+        .init(id: "picture", tour: .recording, areas: [.picture], title: "The picture",
+              text: "This is what you record. Click it to turn the camera on and see yourself.", learn: "Camera on and off"),
+        .init(id: "record", tour: .recording, areas: [.controls, .recordingBar], title: "Record, and fix as you go",
+              text: "Press R to record and Space to pause. Messed up? Press X and say it again. The bar shows your take, and you can cut older parts on it.", learn: "Scrap"),
+        .init(id: "script", tour: .recording, areas: [.script], title: "Script",
+              text: "Write or open a script and read from it while you record. It can sit beside the picture or over it.", learn: "Script: side, box, off"),
+        .init(id: "screen", tour: .recording, areas: [.screen], title: "Screen sharing",
+              text: "Add a window or app to show while you talk. Keys 1, 2 and 3 switch how it shows, also while recording.", learn: "Share your screen, step by step"),
+        .init(id: "takes", tour: .recording, areas: [.takes], title: "Your takes",
+              text: "Every recording is listed here. Click one to edit it. Import brings in a video you filmed somewhere else.", learn: "Open a take"),
+
+        .init(id: "timeline", tour: .editor, areas: [.timeline], title: "The timeline",
+              text: "Your take. Cuts are red. Click to move around, hold Cmd or Shift and drag to move a part, and drag an edge to shorten it.", learn: "Move around"),
+        .init(id: "tools", tour: .editor, areas: [.editTools], title: "Cut, insert, record over",
+              text: "Cut in and Cut out remove a part. Insert adds something you forgot. Record over replaces a part with a better try. Your recording is never changed.", learn: "Record over"),
+        .init(id: "masking", tour: .editor, areas: [.masking], title: "Masking",
+              text: "Hide a face, a name or anything else. Draw over it and it stays hidden in your exports.", learn: "Hide something, step by step"),
+        .init(id: "notes", tour: .editor, areas: [.note], title: "Notes",
+              text: "Write on the picture for whoever edits next. A note is never in the exported picture.", learn: "Add a note, step by step"),
+        .init(id: "items", tour: .editor, areas: [.panel], title: "Items and Clean up",
+              text: "Items lists everything cut. Each kind shows what is left to check, with Already cut below it. Clean up finds repeats, pauses and fillers for you. Your own cuts are in My cuts, next to Show cuts.",
+              learn: "Items", panel: "cuts"),
+        .init(id: "transcript", tour: .editor, areas: [.panel], title: "Transcript",
+              text: "Make a transcript, then cut your video by deleting words. It is made on this Mac.", learn: "Make transcript", panel: "transcript"),
+        .init(id: "color", tour: .editor, areas: [.panel], title: "Color",
+              text: "Pick a palette and you are done. Only the picture changes, in the editor and in every export.", learn: "Color", panel: "color"),
+        .init(id: "export", tour: .editor, areas: [.export], title: "Export",
+              text: "Final video is ready to post. Raw package is for an editor. You can also copy your video to Claude from here.", learn: "Export"),
+
+        .init(id: "notes-add", tour: .notes, areas: [.note], title: "Add a note",
+              text: "Click Note, press W or double-click the picture. Then type what should go there and press Enter.", learn: "Add a note, step by step"),
+        .init(id: "notes-move", tour: .notes, areas: [.editorPicture], title: "Move and resize",
+              text: "Drag a note on the picture to move it. Drag a corner to make it bigger or smaller.", learn: "Note"),
+        .init(id: "notes-end", tour: .notes, areas: [.timeline], title: "End a note",
+              text: "A note shows from where you put it. Click its X to stop it at the playhead. It stays on its bar under the timeline.", learn: "End a note"),
+        .init(id: "notes-tags", tour: .notes, areas: [.editorPicture], title: "Tags, place and links",
+              text: "Under a note, pick a tag like Photo or Logo, where it goes, like Full screen, and add a link to what to show.", learn: "Tag a note"),
+        .init(id: "notes-whole", tour: .notes, areas: [.note], title: "The whole video, and settings",
+              text: "Right-click Note for notes about the whole video, and for Notes Settings, where you rename tags.", learn: "Notes for the whole video"),
+        .init(id: "notes-claude", tour: .notes, areas: [.export], title: "Send it to Claude",
+              text: "Under Export, Copy Finished Video for Claude hands over your video with its notes.", learn: "Copy finished video for Claude"),
     ]
 
     /// The group about AI. Its sections have a button to the AI settings.

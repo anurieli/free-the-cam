@@ -242,6 +242,7 @@ struct SceneBar: View {
         .padding(.horizontal, 14).padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
         .background(Color.panel)
+        .tourStop(.screen)
     }
 
     private func layout(_ title: String, _ key: String, _ mode: SceneLayout.Mode) -> some View {

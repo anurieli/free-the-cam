@@ -4,7 +4,7 @@ Note a mistake while recording, and fix it later.
 
 ## Rules
 
-- A mark never changes the video. It becomes a cut that can be turned off.
+- A mark never changes the video. It becomes a cut that can be kept with Don't cut.
 - Marks made while recording show up in the [Items panel](../editing/items.md) when the take is opened.
 - What Scrap is about to cut is always on the recording bar, before it is pressed. What it shows is what it cuts.
 - Scrap pressed again right away makes the same cut longer by a sentence. Each press is one Undo.
@@ -13,6 +13,15 @@ Note a mistake while recording, and fix it later.
 - All of the take can be seen while recording and while paused: scroll back, zoom, or Whole take, which keeps fitting as it grows. The bar follows the recording until you scroll. Back to live follows it again.
 - Clicking a sentence, or dragging over a part, picks it and shows its words. Cut this or Delete cuts it. Scrap still cuts what was said last, so a click never changes it.
 - Right-clicking a mark button sets how far it reaches.
+
+## How to
+
+1. Flubbed a sentence? Press `X` right away and say it again. Press `X` again to take in the sentence before.
+2. For a longer bad part, press `I` where it starts and `O` where it ends.
+3. Press `B` to go back a line of your script and mark the bad try.
+4. Press `K` to star a moment you liked.
+5. To cut an older sentence, scroll back on the recording bar, click it, and press `Delete`.
+6. `Cmd+Z` takes back your last mark. `Option+Left` and `Option+Right` move the mark you just made.
 
 ## Decisions
 

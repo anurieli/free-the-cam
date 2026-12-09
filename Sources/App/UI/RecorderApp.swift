@@ -33,6 +33,8 @@ struct RecorderApp: App {
             CommandMenu("Timeline") { TimelineMenu(model: model) }
             CommandGroup(replacing: .help) {
                 Button("How to Use Free the Cam") { model.showHelp = true }.help("Or press ?")
+                Button("Show Tour") { model.showTour() }.help("A short walk around the window.")
+                Button("Show Notes Tour") { model.runTour(.notes) }.help("A short walk through notes. Needs a take open.")
                 Button("Copy Camera Details") { model.copyCameraReport() }
             }
             CommandMenu("Take") {
@@ -190,6 +192,10 @@ struct SettingsView: View {
             .padding(.top, 12)
             Toggle("Pause recording while I edit the script", isOn: $pauseToEdit)
                 .help("Off: the recording keeps going while you type.")
+            LabeledContent("How to") {
+                Button("Open How to...") { model.openHowTo() }.help("Opens the How to card in the main window.")
+            }
+            .padding(.top, 12)
         }
         .padding(24)
         .frame(width: 640)

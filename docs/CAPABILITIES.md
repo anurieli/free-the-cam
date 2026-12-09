@@ -1,6 +1,6 @@
 # What Free the Cam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-07.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-08.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -33,6 +33,19 @@ The one list of what the app does today. Updated with every change. Last updated
 Everything fits in the window at any size down to 800 by 600. Tested at six sizes, without a camera.
 
 All built: a How to card, tooltips on everything, `?` to read more about what the mouse is on, live preview, picture size and real frame rate, dropped frames, file size, free space, mic level with a clip warning, a red banner while muted, a timeline of pauses, mutes, cuts and stars, and a list of saved takes.
+
+### Tour and help
+
+| What | How | Status |
+|---|---|---|
+| A tour of the recording screen: camera, mic and picture, the picture, record and the recording bar, the script, screen sharing, the takes. Shows once by itself, also once for people who update | Opens by itself, then Help, Show Tour | Order, skipping, remembering and keys tested, drawing built |
+| A tour of the editor, shown the first time a take is opened: timeline, cut, insert and record over, masking, notes, Items, Transcript, Color, Export | Opens by itself, then Help, Show Tour | Order, skipping, remembering and keys tested, drawing built |
+| A short tour of notes: add, move, end, tags, links, the whole video, sending to Claude | Help, Show Notes Tour, or the Notes section of the How to card | Built |
+| Never turns the camera on, starts a recording or changes a take, and never opens while recording | Automatic | Tested |
+| Skip is remembered, separately for recording and editing | Skip, or Esc | Tested |
+| Each stop has Learn more, which opens the How to card at that entry | Learn more | Links tested |
+| Search the How to card by name, words or key | Search field in the card | Tested |
+| Open the How to card from Settings | General, How to | Built |
 
 ## Teleprompter
 
@@ -95,7 +108,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Open a take | Click it in the list | Tested with a copy of a real take, click built |
 | Play with the cuts skipped | `Space` | Tested |
 | Cut, split, undo, show the original | `I` and `O`, `S`, `Delete`, `Cmd+Z`, `C` | Cut, split and put back tested, the rest built |
-| Adjust a cut | Drag its red edges, or turn it off in the Items panel | Logic tested, dragging built |
+| Adjust a cut | Drag its red edges, or click Don't cut in the Items panel | Logic tested, dragging built |
 | Record over from any point, and switch back to the original | `N` | Saving, playing and exporting tested, recording it in the app built |
 | Go back and edit in the middle of recording | `E` | Built |
 | See the new part grow inside the take while you record it | On the editor's timeline | Where it goes is tested, the view is built |
@@ -204,12 +217,29 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
 | Save the finished video in any folder | Right-click, Save to Media | Opening it tested, the rest built |
 | Ask before an export leaves out most of a take | Any export | Finding it tested, dialog built |
-| Copy a prompt for an agent that will edit the take | Export menu | Text tested, button built |
+| Copy a message for an agent that will edit the take, for the finished video or for the raw files | Export menu, under For an AI agent | Text tested, buttons built |
 | Run your own command on each take | Settings, After each take | Tested, switch built |
 
 ## How to use it
 
 The same words as the How to card in the app.
+
+### What you can do
+
+Everything the app does, by area. Click a row to read how.
+
+- **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
+- **Screen sharing**: Show a window or app while you talk, over you or under you. Switch any time, even while recording.
+- **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
+- **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
+- **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
+- **Tags**: Mark what each note should become, such as a photo, a logo or b-roll, and where it goes.
+- **Cleaning up (Items)**: Items lists every cut and everything left to check. Clean up finds repeats, long pauses and fillers for you.
+- **Editing with the transcript**: Make a transcript, then cut your video by deleting words.
+- **Color and palettes**: Pick a palette, or make one from a photo. Fix light and color in one click.
+- **Two cameras**: Film with a second camera, then switch between them on the timeline.
+- **Export and Claude, AI**: Save a final video or a raw package. Copy your video to Claude, or let it clean up your cuts.
+- **Take the tour**: A short walk around the window. It points at each part and says what it does.
 
 ### Start here
 
@@ -220,6 +250,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **3. Fix it**: Click a take to open it. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo.
 - **4. Get help with the cuts**: Click Transcript, then Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back.
 - **5. Send it off**: Click Export. Final video is ready to post. Raw package is for an editor.
+- **Show the tour**: Under Help, choose Show Tour. It points at each part of the window and says what it does. There is one for recording and one for editing a take. Show Notes Tour is only about notes.
 - **Not sure what something does?** (`?`): Rest the mouse on it to find out. Then press ? to read more about it here.
 
 ### Recording
@@ -278,6 +309,12 @@ Read from a script while you record. You can fix the words as you go.
 
 Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.
 
+- **Share your screen, step by step**: 1. Click Add screen above the picture.
+2. Pick a window or app.
+3. Press 2 to show it over you, 3 to show you over it, or 1 for just you.
+4. Press R to record. You can switch any time while recording.
+5. Stop. You and your screen are saved as two videos.
+To change when it shows, open the take and use the Screen row of the timeline.
 - **Add screen**: Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show Free the Cam too. The box takes the window's shape. The size it's recorded at is at the right.
 - **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle.
 - **Me over screen** (`3`): Your screen fills the picture, and you move down to the bottom.
@@ -353,10 +390,16 @@ Everything you did to a take is listed at the right: cuts, blurs, stars and more
 - **Check again**: Looks again at the video as it is now, for this list only. Repeats and slips use the AI you picked, so the text of your transcript goes to it when that is Claude or ChatGPT. Pauses are counted again.
 - **My cuts**: The cuts you made yourself, by hand or by deleting words in the transcript. Open it to see them. Show cuts hides or shows the red cuts on the timeline.
 
-#### Blur
+#### Masking
 
 Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.
 
+- **Hide something, step by step**: 1. Open the take and go to where the thing shows.
+2. Press B and drag over it. For an oval or your own shape, click Masking at the bottom.
+3. Drag the blur to move it. Drag its dots to change its shape.
+4. Drag the ends of its purple bar to set when it shows.
+5. If the thing moves, go to another moment and drag the blur to it.
+It is hidden in the videos you export. Your recording is never changed.
 - **Masking** (`B`): Press B and drag over what to hide. For an oval or your own shape, use the Masking button at the bottom.
 - **Draw it**: Draw around the thing, or click its corners and double-click to finish.
 - **Move and resize**: Drag the blur on the picture. Drag its dots to change its shape. The picture changes as you drag.
@@ -371,6 +414,13 @@ Hide a face, a name or anything else in the picture. It's hidden in the videos y
 
 Write on the picture for whoever edits the video later. A note is never in the exported picture, but every export comes with a list of them.
 
+- **Add a note, step by step**: 1. Open the take and go to where the note should show.
+2. Press W, or double-click the picture.
+3. Type what should go there, then press Enter.
+4. Drag it to move it. Drag a corner to resize it.
+5. Under it, click a tag like Photo, and where it goes, like Full screen.
+6. Click the X on it when it should end.
+A note is never in the exported picture.
 - **Note** (`W`): Double-click the picture, press W, or click Note. Type what should go there, like “photo of my dog”, then press Enter. Long words wrap and the box grows, so you see it all. Option or Shift Enter starts a new line. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words.
 - **End a note** (`Delete`): Click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead. Right-click a note and choose End Here to stop it at the playhead without ever removing it.
 - **Tag a note**: Tell whoever edits what to put there. Click a tag under the note while you type or after, or right-click it and pick one. Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound or Zoom, or tags you made in Notes Settings. Hover a tag to see what it means. None is just a note: it still comes with the export, and whoever edits decides.
@@ -423,7 +473,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 
 - **AI settings**: Click the gear at the top, then AI. Pick who helps you, see what is ready to use, and connect Claude.
 - **Show the run log**: In the AI settings, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac.
-- **Pick who cleans up**: Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more. Under Clean up, the question mark opens these settings.
+- **Pick who cleans up**: Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more. Under Clean up, the question mark opens these settings. You can also use Claude with your own API key, which Anthropic charges.
 - **Find repeats by themselves**: In the AI settings. On, repeats and slips are looked for as soon as a take has a transcript, and listed in Items. Nothing is cut. With Claude or ChatGPT, the text of your transcript and script is then sent by itself to the AI you picked, never your video or sound. It starts after you pick that AI, or use Clean up with it once. Pauses and fillers are always found on this Mac.
 - **Pick who listens**: For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac.
 - **Connect Claude**: In the AI settings, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out.
@@ -464,6 +514,12 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.
 
 - **Import a video**: Plug in the camera's card, click Import above your takes, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other.
+- **Line up a video you filmed separately**: Your mic was recorded here while another camera filmed you.
+1. Record here as usual. The mic is saved in the take.
+2. Right-click that take and choose Replace Picture with Camera File.
+3. Pick the video from the other camera. It is lined up by sound.
+4. Check that the two pictures match, then click Use This Picture.
+Your mic, cuts and notes stay. Undo brings the old picture back.
 - **Import from Footage**: If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one.
 - **Camera records to its own card**: In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture.
 - **Reference picture**: What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound.
@@ -484,11 +540,12 @@ Filmed something with another camera? Bring it in. It's copied, and the original
 
 #### Settings
 
-Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
+Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.
 
 - **Where takes go**: The folder your recordings are saved in. Takes you already have stay where they are.
 - **After each take**: Copy every take to a second drive, run your own command, or do nothing.
 - **Video codec**: How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more.
+- **Ask before Record over and Insert**: On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same.
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
 - **Restart now**: Shows up when a newer Free the Cam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.
 - **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.
@@ -531,4 +588,4 @@ Good to know:
 - A silence or blur shows on every copy of the part it is in.
 - A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
 - A blur over a part added from another recording covers that whole part, if it covers the spot where the part was added.
-- Not built: titles and effects, joining old takes, more than one camera, streaming, cloud upload.
+- Not built: titles and effects, joining old takes, more than two cameras, streaming, cloud upload.

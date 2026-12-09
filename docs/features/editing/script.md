@@ -9,6 +9,11 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - Clicking away saves. `Esc` goes back to how it was.
 - Follow Voice waits until you are done.
 
+## How to
+
+1. Press `Cmd+N` for a new script, or `Cmd+O` to open a text or Markdown file.
+2. Press `Cmd+E`, or double-click a line, to change it. Click away or press `Cmd+Return` to save.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
