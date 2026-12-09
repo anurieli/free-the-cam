@@ -12,6 +12,14 @@ Play a take, cut it, undo.
 - The top bar only says what the take is and how it is shown. Tools are in the row at the bottom.
 - An edge that can be dragged lights up, and shows the time while dragged.
 
+## How to
+
+1. Click a take to open it. Press `Space` to play. The cuts are skipped.
+2. Press `I` where a cut starts and `O` where it ends. Press `S` to split, then click a side and press `Delete`.
+3. Drag a red edge to adjust a cut. To keep the part after all, click Don't cut.
+4. Press `M` to silence the voice and keep the picture.
+5. `Cmd+Z` undoes, `Shift+Cmd+Z` does it again. Zoom with `Cmd++` and `Cmd+-`.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

@@ -1,0 +1,156 @@
+# Features
+
+Every feature of Free the Cam, one line each, grouped by area. This is the tracked list: a new or changed feature updates its line here and its **How to** in the same commit.
+
+**Status.** *Built* means the code is in and automated tests cover it. *Built, checked by hand* means [CAPABILITIES.md](CAPABILITIES.md) records that it was also tried for real. Line by line, with what is not checked yet: [CAPABILITIES.md](CAPABILITIES.md). What changed, by version: [CHANGELOG.md](../CHANGELOG.md). Where the app saves things: [FORMAT.md](FORMAT.md).
+
+Each feature links to its page in [docs/features](features/README.md). The page has the rules, why it works that way, and a short **How to** where there are steps.
+
+## Recording
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Record with your camera](features/recording/basics.md) | Records your camera at its own size, never scaled, with your mic in a separate 48 kHz WAV | Built, checked by hand |
+| [Pause, resume and stop](features/recording/basics.md) | Pause and continue in one video with no gap. Stop saves | Built |
+| [Mute](features/recording/basics.md) | Keeps recording, with silence, so sound and picture stay together | Built |
+| [Restart and Cancel](features/recording/basics.md) | Throw the try away and go again, or stop and keep nothing. It goes to the Trash, and Put it back undoes it | Built |
+| [Camera, mic and picture size](features/recording/basics.md) | Menus for the camera, mic, size, frames a second and type. Auto uses the best size that works. Reconnect, and Try a lower setting | Built |
+| [Camera and mic off when idle](features/recording/basics.md) | They only run when you need them, to save battery. Press R and recording starts when they are ready | Built |
+| [Frame and Mirror](features/recording/basics.md) | Horizontal, vertical or the camera's own shape, and a mirrored picture for new takes | Built |
+| [Video codec](features/recording/basics.md) | HEVC, or ProRes if you want it. Asks once if you record ProRes | Built, checked by hand |
+| [Levels, drops and disk space](features/recording/basics.md) | Mic level with CLIP, dropped frames, file size, and a warning when the disk is nearly full | Built |
+| [Another app takes your camera](features/recording/basics.md) | The take keeps its shape, nothing is stretched, a message says so, and a note marks the spot on the timeline | Built |
+| [No picture, and camera details](features/recording/basics.md) | Says when no picture arrives, Reconnect, and Copy Camera Details in the Help menu | Built |
+| [Second camera while recording](features/editing/angles.md) | Records a second camera at its own size, without sound, as camera 2, with a small live picture in the corner | Built |
+| [Camera records to its own card](features/recording/own-card.md) | Records your voice, script and marks here while a camera that is not plugged in films. A small reference picture is saved. Takes wait for the camera file | Built |
+| [Teleprompter](features/recording/teleprompter.md) | Your script beside the picture, in a box over it that you can move and resize, or off. Text size from 12 to 96 | Built |
+| [Follow Voice](features/recording/teleprompter.md) | The script scrolls as you read it aloud, on your Mac only | Built |
+| [Write and open scripts](features/editing/script.md) | Write, paste or open a text or Markdown file. Edit a line while recording. Recent scripts | Built |
+| [Screen sharing](features/recording/screen-sharing.md) | Record a screen, window or app while you talk. Just you, screen over you, or you over the screen, switched while recording. Fill, move and resize | Built |
+| [Words as you talk](features/recording/marks.md) | Your words show on the recording bar as you speak, on macOS 26 | Built |
+
+## Fixing while you record
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Scrap](features/recording/marks.md) | Marks the sentence you just flubbed to cut. Press again for the one before. Red dashes show what it will cut | Built |
+| [Cut in and Cut out](features/recording/marks.md) | Mark a longer bad part, start and end | Built |
+| [Back line](features/recording/marks.md) | Go back a line of your script and mark the bad try | Built |
+| [Star](features/recording/marks.md) | Mark a moment you liked | Built |
+| [Move or undo a mark](features/recording/marks.md) | Undo the last mark, or move the one you just made with the keys or by dragging | Built |
+| [Scrub back and cut an older part](features/recording/marks.md) | Scroll back on the recording bar, zoom, click a sentence or drag over any part, and cut it | Built |
+| [Pause to edit, then carry on](features/recording/basics.md) | `E` goes back to edit right now, and `E` again keeps recording, as one video | Built |
+| [Record over](features/editing/add-to-a-take.md) | Replaces the take from the playhead, for as long as you record. The original is kept | Built |
+| [Insert](features/editing/add-to-a-take.md) | Splits the take where you are and adds a new part. Nothing is removed | Built |
+| [Continue recording](features/editing/add-to-a-take.md) | Carries on from the end, as one video, after a countdown | Built |
+| [Countdown and asking first](features/editing/add-to-a-take.md) | A 3, 2, 1 countdown that replays the last 2 seconds. Record over and Insert ask first, and you can turn that off in Settings | Built |
+
+## Importing
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Import a video](features/saving/import.md) | From a camera card, a folder or Footage, or drag it into the window. It is copied and the original stays | Built |
+| [Replace the picture with a camera file](features/editing/replace-picture.md) | Use what a real camera filmed in place of the picture recorded here, lined up with the mic recorded here by sound, part by part if you paused. Check each part, and line it up again if needed | Built |
+| [Attach a camera file](features/recording/own-card.md) | Takes waiting for a camera file offer the clip when it turns up. Drag a video onto a waiting take | Built |
+| [Add a second camera's video](features/editing/angles.md) | Add a second camera's file to a take, lined up by sound | Built |
+
+## Editing
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Timeline and playing](features/editing/basics.md) | Play with the cuts skipped, show the original, move the playhead, zoom, an overview strip, and a handle to change its height | Built |
+| [Cut, split and delete](features/editing/basics.md) | Cut from here to there, split, delete a part, or keep a cut with Don't cut | Built |
+| [Undo history](features/editing/basics.md) | Undo and redo everything, 10 steps or as many as you set, kept after you quit | Built |
+| [Move and duplicate parts](features/editing/arrange.md) | Hold Cmd or Shift and drag a part, or use the right-click menu. Duplicate with `Cmd+D` | Built |
+| [Trim a part](features/editing/arrange.md) | Drag a part's edges to make it shorter or longer | Built |
+| [Show or hide cuts](features/editing/arrange.md) | Hide the red cuts so the timeline shows only what is in the video | Built |
+| [Silence](features/editing/basics.md) | Silence the voice and keep the picture | Built |
+| [Remove noise and set the voice](features/editing/basics.md) | Takes out rumble and room noise. Turn picture or voice off, and set the volume | Built |
+| [Masking](features/editing/blur.md) | Hide part of the picture with a box, oval or your own shape, still or moving, in the export only | Built |
+| [Flip the picture](features/editing/replace-picture.md) | Turn a take's camera picture around, left to right. Undo takes it back | Built |
+| [Fix Stretched Picture](features/editing/fix-stretched-picture.md) | For a take where another app made the camera change shape in the middle. Pick Wide or 4:3 from the moment it started | Built |
+| [Screen row](features/recording/screen-sharing.md) | Change when and how your screen shows, after recording | Built |
+| [Rename a take](features/saving/takes.md) | Click its name | Built |
+| [Clean up unused parts](features/editing/add-to-a-take.md) | Moves recordings nothing uses to the Trash | Built |
+
+## Notes
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Write a note](features/editing/notes.md) | Write on the picture for whoever edits the video. Never in the picture of an export | Built |
+| [Move, resize, end and duplicate](features/editing/notes.md) | Drag a note, resize it, end it at the playhead, or duplicate it. Notes have their own row | Built |
+| [Tags](features/editing/notes.md) | Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound and Zoom, and your own | Built |
+| [Placement](features/editing/notes.md) | Say where a note goes: Full screen, Beside me, On me or You decide | Built |
+| [Links](features/editing/notes.md) | Put the address of an article or photo on a note | Built |
+| [Notes for the whole video and the template](features/editing/notes.md) | Write how the whole video should be edited. New videos start from your template | Built |
+| [Notes Settings](features/editing/notes.md) | Rename tags and say what they mean, add, delete, reorder, reset, and set the shortest note | Built |
+| [Export notes](features/editing/notes.md) | Every export comes with the notes and a shot list. In the raw package they are markers in Final Cut Pro | Built |
+
+## Clean up and Items
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Items](features/editing/items.md) | One list for every cut, by type: Repeats, Pauses, Fillers, Slips and My cuts, plus blurs and stars. Change several at once | Built |
+| [Clean up](features/editing/items.md) | One click cuts repeats, long pauses, fillers and slips. `Cmd+Z` brings it all back | Built |
+| [Cut repeats](features/editing/items.md) | Finds what you said twice, also in other words or half way through a sentence | Built |
+| [Cut fillers](features/editing/items.md) | Cuts ums, stammers and restarts by what is around them, with Light, Normal or Tight and Keep breaths | Built |
+| [Pauses](features/editing/items.md) | Shorten or remove long pauses, down to 0.2 seconds, also where two parts meet | Built |
+| [Say what to cut](features/editing/items.md) | Write what to cut in your own words | Built |
+| [Run log](features/editing/items.md) | A file on your Mac of what each run cut, which model read, and how long it took | Built |
+
+## Transcript
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Transcript](features/editing/transcript.md) | Your take as text, made on your Mac. Delete words to cut them, click one to go there, search | Built |
+| [Speech models](features/editing/transcript.md) | Bark 3 keeps your ums and repeats. Apple's is built into macOS 26. Make it again to redo a transcript | Built |
+| [Words to get right](features/editing/transcript.md) | List names the transcript gets wrong. They are fixed in every take, and your script helps too | Built |
+
+## Color
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Palettes](features/editing/color.md) | Pick a palette, shown on your own picture, and set its strength | Built |
+| [Palette from a photo](features/editing/color.md) | Drop a picture and its colors become a palette you keep | Built |
+| [Fix light and color](features/editing/color.md) | The basics in one click. Match camera 2 to camera 1 | Built |
+| [Sliders, LUTs and color for one part](features/editing/color.md) | Seven sliders, import and export `.cube` files, save your own palettes, color for only one part | Built |
+| [See without color](features/editing/color.md) | Hold `\` to see the picture as recorded | Built |
+
+## Two angles
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Two camera angles](features/editing/angles.md) | Choose which camera shows, for a part or from the playhead, with `1` and `2`. An Angle lane shows where camera 2 plays. Your voice stays the mic recorded here | Built |
+
+## Export
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
+| [Finished video for Claude](features/saving/export.md) | Your finished video with your notes, a picture for each note and what is said, for Claude to add graphics, b-roll and captions | Built |
+| [Raw files for Claude](features/saving/export.md) | A message that says where the take, the raw files, your cuts and the transcript are | Built |
+| [Raw package](features/saving/export.md) | Every recording, the transcript and your cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro, with color as LUT files | Built |
+| [Ask before leaving most out](features/saving/export.md) | An export that would leave out more than half asks first | Built |
+| [Save to Media](features/saving/takes.md) | Saves the finished video in a folder you pick | Built |
+
+## AI and Claude
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Pick who helps](features/editing/items.md) | Claude or ChatGPT with the plan you already pay for, no API key. Or Ollama or Apple's AI, free and on your Mac. Or Claude with an API key | Built |
+| [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
+| [Agents edit](features/editing/agents.md) | Let agents edit directly. What Claude cut is in Items, with one button to undo it all | Built |
+| [Agents record](features/editing/agents.md) | Let agents start recordings, off until you turn it on. The window comes to the front and counts down from 3 | Built |
+| [Agents import](features/editing/agents.md) | Claude imports a video you name, or attaches a camera file to a take | Built |
+| [Agents read notes and color](features/editing/agents.md) | Claude reads and adds notes, and reads and sets color | Built |
+
+## Takes, projects and settings
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). Takes with no project are Unsorted. Move takes between them, with Move back | Built |
+| [Delete](features/saving/takes.md) | Trash a take, several, or a project. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
+| [Send to Footage](features/saving/takes.md) | Send a take or project to Footage, by hand or by itself | Built, checked by hand |
+| [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
+| [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
+| [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

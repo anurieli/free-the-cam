@@ -23,6 +23,16 @@ Record, pause, stop, mute, throw away.
 - A note on the take's timeline marks where it changed and where it came back. Notes are never in an export. Recording over part of a take adds none.
 - If the second camera fails (unplugged, no picture, no room), a short message says so, the take goes on, and what it filmed is kept.
 
+## How to
+
+1. Pick your camera and mic at the top.
+2. Press `R`. The camera and mic turn on if they were off, and recording starts when picture and sound arrive.
+3. Press `Space` to pause and again to carry on. Press `M` to mute.
+4. Press `Cmd+.` to stop and save. Press `Cmd+R` to throw this try away and go again, or `Cmd+Delete` to stop and keep nothing.
+5. To record a second camera too, click Picture and choose a Second camera. To film to your camera's own card instead, see [Camera records to its own card](own-card.md).
+6. To save a take as vertical, change Frame before you record, or later in the editor.
+7. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

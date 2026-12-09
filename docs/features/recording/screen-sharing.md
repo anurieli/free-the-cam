@@ -10,6 +10,14 @@ Show your screen while you talk. Everything about the shared screen is here, als
 - The X on the picture removes it. Right-click has the rest.
 - The layout is data. The Screen row in the editor changes when and how the screen shows, after recording.
 
+## How to
+
+1. Click Add screen above the picture and pick a screen, window or app. A window or app is best.
+2. Press `2` to show it over you, `3` to put you over it, or `1` for just you.
+3. Drag the floating rectangle to move it, or a corner to resize it.
+4. Click the X on it to remove it. You can do all of this while recording.
+5. After recording, open the take and use the Screen row of the timeline to change when and how it shows.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

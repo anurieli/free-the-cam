@@ -1,6 +1,6 @@
 # What Free the Cam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-07.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-08.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -95,7 +95,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Open a take | Click it in the list | Tested with a copy of a real take, click built |
 | Play with the cuts skipped | `Space` | Tested |
 | Cut, split, undo, show the original | `I` and `O`, `S`, `Delete`, `Cmd+Z`, `C` | Cut, split and put back tested, the rest built |
-| Adjust a cut | Drag its red edges, or turn it off in the Items panel | Logic tested, dragging built |
+| Adjust a cut | Drag its red edges, or click Don't cut in the Items panel | Logic tested, dragging built |
 | Record over from any point, and switch back to the original | `N` | Saving, playing and exporting tested, recording it in the app built |
 | Go back and edit in the middle of recording | `E` | Built |
 | See the new part grow inside the take while you record it | On the editor's timeline | Where it goes is tested, the view is built |
@@ -202,7 +202,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
 | Save the finished video in any folder | Right-click, Save to Media | Opening it tested, the rest built |
 | Ask before an export leaves out most of a take | Any export | Finding it tested, dialog built |
-| Copy a prompt for an agent that will edit the take | Export menu | Text tested, button built |
+| Copy a message for an agent that will edit the take, for the finished video or for the raw files | Export menu, under For an AI agent | Text tested, buttons built |
 | Run your own command on each take | Settings, After each take | Tested, switch built |
 
 ## How to use it
@@ -346,7 +346,7 @@ Everything you did to a take is listed at the right: cuts, blurs, stars and more
 - **Shorten or remove**: Shorten leaves a little of each pause, so it sounds natural. Remove takes out almost all of it.
 - **Cut repeats**: Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over, or said it again in other words. It cuts the earlier tries and keeps the last whole one. With Claude, ChatGPT or Ollama picked, a model reads your words for them too. The gear sets how close together and how alike the rule has to be.
 
-#### Blur
+#### Masking
 
 Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.
 
@@ -416,7 +416,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 
 - **AI settings**: Click the gear at the top, then AI. Pick who helps you, see what is ready to use, and connect Claude.
 - **Show the run log**: In the AI settings, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac.
-- **Pick who cleans up**: Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more.
+- **Pick who cleans up**: Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more. You can also use Claude with your own API key, which Anthropic charges.
 - **Pick who listens**: For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac.
 - **Connect Claude**: In the AI settings, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out.
 - **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in Free the Cam and cut the fillers”. The transcript goes to Claude. Your video and sound don't.
@@ -476,11 +476,12 @@ Filmed something with another camera? Bring it in. It's copied, and the original
 
 #### Settings
 
-Click the gear at the top, or press Cmd comma. For AI, see Set up AI.
+Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.
 
 - **Where takes go**: The folder your recordings are saved in. Takes you already have stay where they are.
 - **After each take**: Copy every take to a second drive, run your own command, or do nothing.
 - **Video codec**: How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more.
+- **Ask before Record over and Insert**: On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same.
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
 - **Restart now**: Shows up when a newer Free the Cam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.
 - **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.
@@ -523,4 +524,4 @@ Good to know:
 - A silence or blur shows on every copy of the part it is in.
 - A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
 - A blur over a part added from another recording covers that whole part, if it covers the spot where the part was added.
-- Not built: titles and effects, joining old takes, more than one camera, streaming, cloud upload.
+- Not built: titles and effects, joining old takes, more than two cameras, streaming, cloud upload.

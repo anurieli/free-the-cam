@@ -15,6 +15,13 @@ Change the order of a take, copy a part of it, or make a part shorter.
 - Blurs, silences, shared screens and words go with the part they are in.
 - The recording itself is never changed, and everything can be undone.
 
+## How to
+
+1. Hold `Cmd` or `Shift` and drag a part to move it. The yellow line shows where it lands.
+2. Click a part and press `Cmd+D` to duplicate it. The copy goes right after it.
+3. Drag a part's left or right edge to make it shorter or longer.
+4. Press `H` to hide the red cuts so the timeline shows only what is in the video.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

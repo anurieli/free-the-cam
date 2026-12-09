@@ -141,7 +141,7 @@ enum HelpCatalog {
             .init(name: "Shorten or remove", text: "Shorten leaves a little of each pause, so it sounds natural. Remove takes out almost all of it."),
             .init(name: "Cut repeats", text: "Under Repeats. Finds sentences you said more than once, also when you stopped halfway and started over, or said it again in other words. It cuts the earlier tries and keeps the last whole one. With Claude, ChatGPT or Ollama picked, a model reads your words for them too. The gear sets how close together and how alike the rule has to be."),
         ]),
-        .init(title: "Blur", group: "Editing", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
+        .init(title: "Masking", group: "Editing", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
             .init(name: "Masking", keys: ["B"], text: "Press B and drag over what to hide. For an oval or your own shape, use the Masking button at the bottom."),
             .init(name: "Draw it", text: "Draw around the thing, or click its corners and double-click to finish."),
             .init(name: "Move and resize", text: "Drag the blur on the picture. Drag its dots to change its shape. The picture changes as you drag."),
@@ -194,7 +194,7 @@ enum HelpCatalog {
         .init(title: "Set up AI", group: "AI", note: "All of this is optional. Use the AI you already have, or a free one on your Mac.", entries: [
             .init(name: "AI settings", text: "Click the gear at the top, then AI. Pick who helps you, see what is ready to use, and connect Claude."),
             .init(name: "Show the run log", text: "In the AI settings, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac."),
-            .init(name: "Pick who cleans up", text: "Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more."),
+            .init(name: "Pick who cleans up", text: "Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key. They get the words of your transcript and script, but not your video or sound. Ollama and Apple's AI are free and nothing leaves this Mac, but they miss more. You can also use Claude with your own API key, which Anthropic charges."),
             .init(name: "Pick who listens", text: "For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac."),
             .init(name: "Connect Claude", text: "In the AI settings, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out."),
             .init(name: "Ask Claude", text: "Make a transcript of your take first. Then ask Claude something like \u{201C}read my newest take in Free the Cam and cut the fillers\u{201D}. The transcript goes to Claude. Your video and sound don't."),
@@ -242,10 +242,11 @@ enum HelpCatalog {
             .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it."),
             .init(name: "Most of it left out", text: "If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing."),
         ]),
-        .init(title: "Settings", group: "More", note: "Click the gear at the top, or press Cmd comma. For AI, see Set up AI.", entries: [
+        .init(title: "Settings", group: "More", note: "Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.", entries: [
             .init(name: "Where takes go", text: "The folder your recordings are saved in. Takes you already have stay where they are."),
             .init(name: "After each take", text: "Copy every take to a second drive, run your own command, or do nothing."),
             .init(name: "Video codec", text: "How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more."),
+            .init(name: "Ask before Record over and Insert", text: "On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same."),
             .init(name: "Undo steps", text: "How many changes you can take back in each take. They're kept after you quit."),
             .init(name: "Restart now", text: "Shows up when a newer Free the Cam is ready on your Mac. Click it to switch. Or just quit, and you have it next time."),
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),

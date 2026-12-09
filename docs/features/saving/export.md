@@ -14,6 +14,13 @@ Get the video out.
 - Copy Raw Files for Claude is the older handoff, for an agent that edits from the original files. It uses the newest raw package, or makes one if the take was changed since. The two are labeled so they can't be confused: finished video, or raw files.
 - Every export's name ends with the title the person gave the take, and versions keep counting across titles. Older names are still found, and never renamed.
 
+## How to
+
+1. Click Export.
+2. For a video to post, choose Video for posting. For just the voice, choose Voice only.
+3. For an editor, choose Raw Package.
+4. For Claude to add graphics, b-roll and captions, choose Copy Finished Video for Claude, and paste what it copies.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

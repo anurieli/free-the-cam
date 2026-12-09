@@ -19,6 +19,13 @@ Use the script, the mic and the marks here, while the picture is recorded by a c
 - Stop Waiting, in the take's menu, keeps the picture it has.
 - Exporting before the camera's file is attached asks first.
 
+## How to
+
+1. In the camera menu at the top, choose Camera records to its own card.
+2. Press record on your camera, then press `R` here.
+3. Talk, mark mistakes and read your script as usual. Stop both when you are done.
+4. Open the take. It says Waiting for camera file. When the clip turns up, click Attach, check that the two pictures match, and click Use This Picture.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |

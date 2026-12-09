@@ -16,6 +16,8 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Everywhere:** [The window](window.md)
 
+**The whole list, one line each:** [FEATURES.md](../FEATURES.md)
+
 ## Where they stand
 
 "Tested" here means automated tests and generated video. Line by line: [CAPABILITIES.md](../CAPABILITIES.md). What changed, by version: [CHANGELOG.md](../../CHANGELOG.md).
@@ -43,7 +45,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Export | Video, voice and raw package files | Opening a raw package in other programs |
 | The window | Six sizes, editor and recorder | Long camera names and a live take in the smallest window |
 
-Not built yet: a second mic, more than one camera, titles and effects, joining old takes, streaming, cloud upload.
+Not built yet: a second mic, more than two cameras, titles and effects, joining old takes, streaming, cloud upload.
 
 ## When you change something
 

@@ -260,7 +260,7 @@ final class ScriptFileTests: XCTestCase {
         let name = UUID().uuidString, help = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { help.removePersistentDomain(forName: name) }
         help.set("Set up AI", forKey: "helpSection")
-        // Settings can't scroll, so it has to fit on a small screen.
+        // The AI tab scrolls, so it may be taller than a small screen.
         XCTAssertLessThan(NSHostingController(rootView: AISettings().frame(width: 640)).sizeThatFits(in: NSSize(width: 640, height: 2000)).height, 720)
         let views: [(String, AnyView, NSSize)] = [
             ("howto", AnyView(HowToOverlay(model: model)), NSSize(width: 1500, height: 920)),
@@ -268,6 +268,18 @@ final class ScriptFileTests: XCTestCase {
             ("howto-ai", AnyView(HowToOverlay(model: model).defaultAppStorage(help)), NSSize(width: 1500, height: 920)),
             ("settings-general", AnyView(SettingsView(model: model, library: model.library, scripts: model.scripts).general), NSSize(width: 640, height: 520)),
             ("settings-ai", AnyView(AISettings()), NSSize(width: 640, height: 620)),
+            ("settings-ai-full", AnyView(VStack(alignment: .leading, spacing: 8) {
+                Text("Clean up").font(.headline)
+                CleanUpSettings()
+                Text("What's ready on this Mac").font(.headline).padding(.top, 14)
+                AIState()
+                Text("Transcripts").font(.headline).padding(.top, 14)
+                TranscriptSettings()
+                Text("Words to get right").font(.headline).padding(.top, 14)
+                WordsSettings()
+                Text("Let Claude edit").font(.headline).padding(.top, 14)
+                AgentSettings()
+            }.padding(24).frame(width: 640, height: 1060, alignment: .topLeading)), NSSize(width: 640, height: 1060)),
             ("scrap", AnyView(MarkSettingsView(settings: model.markSettings, panel: .scrap)), NSSize(width: 330, height: 200)),
             ("header", AnyView(PrompterHeader(model: model)), NSSize(width: 420, height: 38)),
             ("script-empty", AnyView(PrompterView(model: model.prompter, overlay: false)), NSSize(width: 420, height: 500)),

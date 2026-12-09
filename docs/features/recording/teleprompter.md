@@ -14,6 +14,14 @@ Read while you record. To write or change the words, see [Script](../editing/scr
 - Restart and Cancel recording take the script back to the top.
 - It only moves forward. The arrow keys always win.
 
+## How to
+
+1. Write or open a script (`Cmd+N`, `Cmd+O`), or see [Script](../editing/script.md).
+2. Press `T` to show it beside the picture, in a box over it, or off.
+3. Drag the box anywhere. Drag a corner or an edge to resize it.
+4. Press `V` for Follow Voice, and read aloud. The script scrolls as you go.
+5. Use `+` and `-` for the text size, and `Up` and `Down` to move a line.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
