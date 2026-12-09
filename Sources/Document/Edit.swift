@@ -23,11 +23,14 @@ package struct Edit: Codable, Equatable {
         package var local: String?
         /// Repeats and slips found by a model that reads. `by` is which one.
         package var ai: String?, by: String?
+        /// What was found and is not cut yet, as cuts that are off. Kept apart from the timeline, so undo never takes a find away.
+        package var cuts: [Timeline.Cut]?
 
-        package init(local: String? = nil, ai: String? = nil, by: String? = nil) {
+        package init(local: String? = nil, ai: String? = nil, by: String? = nil, cuts: [Timeline.Cut]? = nil) {
             self.local = local
             self.ai = ai
             self.by = by
+            self.cuts = cuts
         }
 
         /// The same words, whatever the times, give the same fingerprint.

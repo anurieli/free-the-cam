@@ -9,6 +9,15 @@ enum Fit {
 }
 
 private struct FitKey: EnvironmentKey { static let defaultValue = 1.0 }
+private struct StubKey: EnvironmentKey { static let defaultValue: UserDefaults? = nil }
+
+extension EnvironmentValues {
+    /// Set only for pictures of Settings: everything that would look at this Mac says Ready, and settings come from here, not from the person's.
+    var stubbed: UserDefaults? {
+        get { self[StubKey.self] }
+        set { self[StubKey.self] = newValue }
+    }
+}
 
 extension EnvironmentValues {
     var fit: Double {

@@ -166,7 +166,7 @@ struct BlurLayer: View {
                 guard hypot(g.translation.width, g.translation.height) >= 2 else { return }
                 edit.drag { $0.changeBlur(blur.id) { $0.place($0.box(at: t).moved(g.translation.width / v.width, g.translation.height / v.height), at: t) } }
             }
-            .onEnded { _ in edit.endDrag("Move Blur") })
+            .onEnded { _ in edit.endDrag("Move Masking") })
         .pointer(.move)
         .onHover { inside in
             if inside { over = blur.id; edit.prepareLive() } else if over == blur.id { over = nil }
@@ -188,7 +188,7 @@ struct BlurLayer: View {
             .onHover { onDot = $0 }
             .highPriorityGesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("blur"))
                 .onChanged { move($0.location) }
-                .onEnded { _ in edit.endDrag("Move Blur") })
+                .onEnded { _ in edit.endDrag("Move Masking") })
             .position(at)
     }
 }
@@ -247,7 +247,7 @@ struct BlurSettings: View {
             Text(name).frame(width: 70, alignment: .leading)
             LetGoSlider(value: value, moving: { new in edit.drag { t in for b in blurs { t.changeBlur(b.id) { change(&$0, new) } } } }) { new in
                 edit.drag { t in for b in blurs { t.changeBlur(b.id) { change(&$0, new) } } }
-                edit.endDrag("Change Blur")
+                edit.endDrag("Change Masking")
             }
             .controlSize(.small)
         }

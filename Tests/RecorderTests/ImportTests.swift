@@ -52,7 +52,7 @@ final class ImportTests: XCTestCase {
     }
 
     /// One color a second: the color's red is 40 * second, so a frame says when it is.
-    private func movie(_ name: String, _ width: Int, _ height: Int, green: UInt8, sound: [Float]?, seconds: Double, type: AVFileType = .mov) async throws -> URL {
+    private func movie(_ name: String, _ width: Int, _ height: Int, green: UInt8, sound: [Float]?, seconds: Double, type: AVFileType = .mov, picture: [UInt8]? = nil) async throws -> URL {
         let url = dir.appendingPathComponent(name)
         let w = try AVAssetWriter(outputURL: url, fileType: type)
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height])
@@ -76,7 +76,11 @@ final class ImportTests: XCTestCase {
             CVPixelBufferLockBaseAddress(out!, [])
             let base = CVPixelBufferGetBaseAddress(out!)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRow(out!)
             let red = UInt8(min(255, 20 + i / 30 * 20))
-            for y in 0..<height { for x in 0..<width { let p = y * row + x * 4; base[p] = 0; base[p + 1] = green; base[p + 2] = red; base[p + 3] = 255 } }
+            if let picture {
+                for y in 0..<height { picture.withUnsafeBufferPointer { _ = memcpy(base + y * row, $0.baseAddress! + y * width * 4, width * 4) } }
+            } else {
+                for y in 0..<height { for x in 0..<width { let p = y * row + x * 4; base[p] = 0; base[p + 1] = green; base[p + 2] = red; base[p + 3] = 255 } }
+            }
             CVPixelBufferUnlockBaseAddress(out!, [])
             XCTAssertTrue(adapt.append(out!, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30)))
             if let sound {
@@ -595,14 +599,14 @@ final class ImportTests: XCTestCase {
         }
         while edit.undo() != nil {}
         edit.dontCut(edit.found(.fillers).map(\.id))
-        XCTAssertEqual(edit.timeline, clean)
+        XCTAssertEqual(edit.timeline.withoutNo, clean)
         // Claude, without a key and without the internet: it says so, and what was there stays.
         try await run("", .claude)
         XCTAssertTrue(cleaner.note.contains("AI settings"), cleaner.note)
         answers.key = { "k" }
         try await run("", .claude)
         XCTAssertEqual(cleaner.note, "offline")
-        XCTAssertEqual(edit.timeline, clean)
+        XCTAssertEqual(edit.timeline.withoutNo, clean)
         // Without Apple's model, it still finds what it can.
         answers.problem = { "No AI here." }
         try await run("")
@@ -813,9 +817,125 @@ final class ImportTests: XCTestCase {
         try await shot("4-all-cut", 294)
         try await shot("4-all-cut-open", 294, open: true)
         try await shot("4-all-cut-open-narrow", 220, open: true)
-        edit.show(.cuts)
-        try await shot("5-my-cuts", 294)
         edit.close()
+    }
+
+    /// The pictures in the README: the whole editor with made-up words and a drawn person, and the whole AI tab with made-up states.
+    @MainActor func testReadmeShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(here.appendingPathComponent("docs/images/1.28/cam1.png") as CFURL, nil))
+        let drawn = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let width = 960, height = 540
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let paint = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+        paint.draw(drawn, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let text = "Hi everyone, today I want to talk about lighting. / Most people think you need a big camera. / Most people think you need an expensive camera. / Um so the thing is I like um natural light. / Actually the light by a window is the best light for your face. / Actually the light by a window is the best light for your whole face and that is all. / Um okay so here are three rules. / One, face the window. / Two, never sit with the window behind you. / Um three, keep it simple."
+        let words = RepeatsTests.words(text)
+        // Sound only where a word is said, so the gaps are real pauses.
+        var sound = [Float](repeating: 0, count: 48000 * 60), r = Random(s: 11)
+        for w in words { for i in Int(w.start * 48000)..<min(sound.count, Int(w.end * 48000)) { sound[i] = Float.random(in: -1...1, using: &r) * 0.3 } }
+        let file = try await movie("Lighting tips.mov", width, height, green: 0, sound: sound, seconds: 42, picture: pixels)
+        let take = try await Importer.bring(file, into: Package.url("T5", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        Transcript.save(words, for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let picks = UserDefaults(suiteName: "readme-" + UUID().uuidString)!
+        picks.set("mac", forKey: "cleanUpWith")
+        var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("readme.log")
+        answers.defaults = picks
+        let edit = EditorModel(await TakeLibrary.item(take))
+        edit.finderSource = answers
+        for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
+        edit.mayFind = { true }
+        edit.autoFind()
+        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        edit.change("Cut") { $0.cuts.append(.init(start: 30, end: 31.5, why: "Cut")) }
+        edit.change("Cut") { $0.cuts.append(.init(start: 35, end: 36, why: "Cut")) }
+        edit.show(.repeats)
+        edit.seek(7)
+        /// At twice the size. The video itself is not drawn by a hosting view, so `picture` is laid over where it plays.
+        func render(_ view: some View, _ size: CGSize, _ name: String, wait: Double, picture: CGRect? = nil) async throws {
+            let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).environment(\.colorScheme, .dark))
+            host.frame = NSRect(origin: .zero, size: size)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            window.orderBack(nil)
+            try await Task.sleep(for: .seconds(wait))
+            let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            rep.size = size
+            host.cacheDisplay(in: host.bounds, to: rep)
+            if let picture, let context = NSGraphicsContext(bitmapImageRep: rep) {
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = context
+                let fit = min(picture.width / 16, picture.height / 9), box = CGRect(x: picture.midX - fit * 8, y: size.height - picture.midY - fit * 4.5, width: fit * 16, height: fit * 9)
+                context.cgContext.draw(drawn, in: box)
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+            window.orderOut(nil)
+        }
+        let size = CGSize(width: 1440, height: 900)
+        try await render(EditorView(model: .shared, edit: edit).environment(\.fit, Fit.of(size)), size, "readme-editor", wait: 3, picture: CGRect(x: 0, y: 41, width: 1139, height: 664))
+        let stub = UserDefaults(suiteName: "readme-ai-" + UUID().uuidString)!
+        stub.set("plan", forKey: "cleanUpWith")
+        try await render(AISettings(height: 920, width: 860).environment(\.stubbed, stub).defaultAppStorage(stub).background(Color(white: 0.15)), CGSize(width: 860, height: 920), "readme-ai", wait: 1.5)
+        edit.close()
+    }
+
+    /// Don't cut sticks, a find under a cut is not left, and undo never loses a find.
+    @MainActor func testDeclinedAndCovered() async throws {
+        let source = try await movie("sticks.mov", 320, 180, green: 30, sound: talk(30, seed: 5), seconds: 30)
+        let take = try await Importer.bring(source, into: Package.url("T6", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        Transcript.save(RepeatsTests.words("Most people think you need a big camera. / Most people think you need an expensive camera. / Um so the thing is I like um light. / Actually the light by a window is the best light for your face. / Actually the light by a window is the best light for your whole face and that is all."), for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let picks = UserDefaults(suiteName: "sticks-" + UUID().uuidString)!
+        picks.set("mac", forKey: "cleanUpWith")
+        var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("sticks.log")
+        answers.defaults = picks
+        let edit = EditorModel(await TakeLibrary.item(take))
+        defer { edit.close() }
+        edit.finderSource = answers
+        for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
+        edit.mayFind = { true }
+        edit.autoFind()
+        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        let first = try XCTUnwrap(edit.found(.repeats).first), n = edit.left(.repeats)
+        XCTAssertGreaterThan(n, 1)
+        // Said no to: gone, and still gone after another look, and Undo brings it back.
+        edit.dontCut([first.id])
+        XCTAssertEqual(edit.left(.repeats), n - 1)
+        XCTAssertEqual(edit.declinedCount(.repeats), 1)
+        edit.lookAgain(.repeats, answers)
+        for _ in 0..<100 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(edit.left(.repeats), n - 1)
+        edit.showDeclined(.repeats)
+        XCTAssertEqual(edit.left(.repeats), n)
+        edit.undo()
+        XCTAssertEqual(edit.declinedCount(.repeats), 1)
+        XCTAssertEqual(edit.left(.repeats), n - 1)
+        edit.undo()
+        XCTAssertEqual(edit.left(.repeats), n)
+        // A hand cut over a find hides it. Undoing the cut brings it back.
+        let again = try XCTUnwrap(edit.found(.repeats).first)
+        edit.change("Cut") { $0.cuts.append(.init(start: again.start, end: again.end, why: "Cut")) }
+        XCTAssertEqual(edit.left(.repeats), n - 1)
+        edit.undo()
+        XCTAssertEqual(edit.left(.repeats), n)
+        // Undo past a find loses nothing.
+        edit.change("Cut") { $0.cuts.append(.init(start: 0, end: 0.5, why: "Cut")) }
+        edit.undo()
+        XCTAssertEqual(edit.left(.repeats), n)
+        XCTAssertNotNil(edit.finds?.cuts)
+        // Saved with the take, and old files without it are fine.
+        var t = Timeline()
+        t.decline(1, 2, "Pause")
+        let back = try JSONDecoder().decode(Timeline.self, from: JSONEncoder().encode(t))
+        XCTAssertEqual(back.declined, [.init(start: 1, end: 2, why: "Pause")])
+        XCTAssertNil(try JSONDecoder().decode(Timeline.self, from: JSONEncoder().encode(Timeline())).declined)
     }
 
     @MainActor func testWhoReadsByItself() {
@@ -892,3 +1012,8 @@ final class ImportTests: XCTestCase {
 }
 
 private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
+
+private extension Timeline {
+    /// Without what was said no to, which stays by design.
+    var withoutNo: Timeline { var t = self; t.declined = nil; return t }
+}

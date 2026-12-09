@@ -90,7 +90,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Items](features/editing/items.md) | One list for every cut, by type: Repeats, Pauses, Fillers, Slips and My cuts, plus blurs and stars. Change several at once | Built |
+| [Items](features/editing/items.md) | One list for every cut, by type: Repeats, Pauses, Fillers and Slips, with masking and stars. My cuts is a button next to Show cuts. Don't cut holds, and nothing already cut is listed. Change several at once | Built |
 | [Clean up](features/editing/items.md) | One click cuts repeats, long pauses, fillers and slips. `Cmd+Z` brings it all back | Built |
 | [Cut repeats](features/editing/items.md) | Finds what you said twice, also in other words or half way through a sentence | Built |
 | [Cut fillers](features/editing/items.md) | Cuts ums, stammers and restarts by what is around them, with Light, Normal or Tight and Keep breaths | Built |

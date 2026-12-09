@@ -17,7 +17,7 @@ enum ItemKind: String, CaseIterable {
     /// What its cuts are called.
     var why: String { self == .repeats ? "Repeat" : self == .fillers ? "Filler" : self == .pauses ? Timeline.Cut.pause : label }
 
-    var label: String { self == .cuts ? "My cuts" : self == .parts ? "Added part" : rawValue.capitalized }
+    var label: String { self == .cuts ? "My cuts" : self == .parts ? "Added part" : self == .blurs ? "Masking" : rawValue.capitalized }
     var color: Color {
         switch self {
         case .blurs: return .purple
@@ -53,7 +53,7 @@ extension EditorModel {
         switch kind {
         case .blurs:
             return timeline.hidden.sorted { $0.start < $1.start }.map {
-                Item(id: .blur($0.id), start: $0.start, title: "Blur", detail: "\(clockText($0.start)) to \(clockText($0.end))")
+                Item(id: .blur($0.id), start: $0.start, title: "Masking", detail: "\(clockText($0.start)) to \(clockText($0.end))")
             }
         case .stars: return timeline.stars.map { Item(id: .star($0), start: $0, title: "Star", detail: clockText($0)) }
         default:
@@ -100,7 +100,7 @@ struct ItemsPanel: View {
                 Text("Color").tag("color")
             }
             .pickerStyle(.segmented).labelsHidden().focusable(false)
-            .howTo("Pick a type", "Items lists what was found to cut, what is cut, your own cuts, blurs and stars. Transcript lets you cut by deleting words. Color changes how the picture looks.")
+            .howTo("Pick a type", "Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, above. Transcript lets you cut by deleting words. Color changes how the picture looks.")
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
             if panel == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
@@ -115,8 +115,6 @@ struct ItemsPanel: View {
                         Flow(spacing: 5, line: 5) { ForEach([ItemKind.blurs, .stars], id: \.self) { chip($0) } }
                         Divider()
                         section
-                        Divider()
-                        MyCuts(edit: edit)
                         CleanUp(model: model, library: model.library, takes: [edit.take])
                     }
                 }
@@ -133,7 +131,7 @@ struct ItemsPanel: View {
     @ViewBuilder private var section: some View {
         switch edit.kind {
         case .repeats, .pauses, .fillers, .slips: FoundSection(model: model, edit: edit, finder: edit.finder, kind: edit.kind, open: cutsOpen).id(edit.kind)
-        case .cuts: EmptyView()
+        case .cuts: Others(edit: edit)
         case .blurs, .stars: Others(edit: edit)
         case .parts: Others(edit: edit)
         }
@@ -178,61 +176,67 @@ struct Others: View {
                 }
             }
             .focusable(false)
-            let items = edit.items(edit.kind)
+            let items = edit.kind == .cuts ? edit.items(.cuts).filter { edit.picked.contains($0.id) } : edit.items(edit.kind)
             if items.isEmpty { Text(empty).font(.callout).foregroundStyle(.secondary) } else {
                 let blurs = edit.pickedBlurs
                 if !blurs.isEmpty { BlurSettings(edit: edit, blurs: blurs) }
-                LazyVStack(spacing: 6) { ForEach(items) { ItemRow(edit: edit, item: $0, mode: .plain) } }
+                LazyVStack(spacing: 6) { ForEach(items) { ItemRow(edit: edit, item: $0, mode: edit.kind == .cuts ? .cut : .plain) } }
             }
         }
     }
 
     private var empty: String {
         switch edit.kind {
-        case .blurs: return "No blurs yet. Press B and drag over what to hide."
+        case .blurs: return "No masking yet. Press B and drag over what to hide."
         case .stars: return "No stars yet. Press K at a moment you like."
+        case .cuts: return "Click one of your cuts on the timeline to see it here."
         default: return "Click a part on the timeline to change it here."
         }
     }
 }
 
-/// The cuts you made, by hand or in the transcript, with the switch that shows or hides cuts.
-struct MyCuts: View {
+/// The cuts you made, by hand or in the transcript, next to Show cuts in the toolbar. It opens the list.
+struct MyCutsButton: View {
     @ObservedObject var edit: EditorModel
     @State private var open = false
+    /// Starts open. For pictures.
+    var shown = false
 
     var body: some View {
-        let shown = open || edit.kind == .cuts, items = shown ? edit.items(.cuts) : [], cuts = items.compactMap(\.cut), n = edit.count(.cuts)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Button {
-                    if shown { open = false; if edit.kind == .cuts { edit.show(.repeats) } } else { open = true; edit.show(.cuts) }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: shown ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold)).frame(width: 10)
-                        Circle().fill(ItemKind.cuts.color).frame(width: 7, height: 7)
-                        Text(n > 0 ? "My cuts \(n)" : "My cuts").font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).focusable(false).howTo("My cuts")
-                .accessibilityLabel(n > 0 ? "My cuts, \(n)" : "My cuts").accessibilityAddTraits(.isButton)
-                Spacer(minLength: 0)
-                Toggle(isOn: Binding(get: { !edit.hidesCuts }, set: { _ in edit.toggleCuts() })) { Text("Show cuts").fixedSize() }
-                    .toggleStyle(.switch).controlSize(.small).font(.system(size: 12)).focusable(false)
-                    .howTo("Show or hide cuts")
-            }
-            if shown {
-                if items.isEmpty { Text("No cuts of your own yet. Press I where a bad part starts and O where it ends.").font(.callout).foregroundStyle(.secondary) } else {
-                    Flow(spacing: 6) {
-                        if cuts.count > 1 { Button("Don't cut any") { edit.dontCut(cuts.map(\.id)) }.howTo("Cut it or not", "All of these stay in the video. Undo cuts them again.") }
-                        if edit.agentCuts > 0 { Button("Undo Claude's cuts (\(edit.agentCuts))") { edit.undoAgents() }.howTo("Cuts by Claude", "Everything Claude cut by itself stays in the video. Undo cuts it again.") }
-                    }
-                    .controlSize(.small).focusable(false)
-                    LazyVStack(spacing: 6) { ForEach(items) { ItemRow(edit: edit, item: $0, mode: .plain) } }
-                }
+        let n = edit.count(.cuts)
+        Button { open.toggle() } label: {
+            HStack(spacing: 4) {
+                Text(n > 0 ? "My cuts \(n)" : "My cuts").lineLimit(1).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
             }
         }
+        .controlSize(.small).focusable(false).disabled(n == 0)
+        .howTo("My cuts")
+        .accessibilityLabel(n > 0 ? "My cuts, \(n)" : "My cuts")
+        .popover(isPresented: Binding(get: { open && n > 0 }, set: { open = $0 }), arrowEdge: .bottom) { MyCuts(edit: edit).padding(12).frame(width: 300).frame(maxHeight: 360) }
+        .onAppear { open = shown }
+    }
+}
+
+/// The list in the popover of My cuts.
+struct MyCuts: View {
+    @ObservedObject var edit: EditorModel
+
+    var body: some View {
+        let items = edit.items(.cuts), cuts = items.compactMap(\.cut)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle().fill(ItemKind.cuts.color).frame(width: 7, height: 7)
+                Text("My cuts \(cuts.count)").font(.system(size: 12, weight: .semibold))
+                Spacer(minLength: 0)
+                if cuts.count > 1 { Button("Undo all") { edit.putBack(cuts.map(\.id)) }.controlSize(.small).howTo("Undo a cut", "Takes every cut of yours out of the video again, as one undo step.") }
+            }
+            if edit.agentCuts > 0 { Button("Undo Claude's cuts (\(edit.agentCuts))") { edit.undoAgents() }.controlSize(.small).howTo("Cuts by Claude", "Everything Claude cut by itself stays in the video. Undo cuts it again.") }
+            if items.isEmpty { Text("No cuts of your own. Press I where a bad part starts and O where it ends.").font(.callout).foregroundStyle(.secondary) } else {
+                ScrollView { LazyVStack(spacing: 6) { ForEach(items) { ItemRow(edit: edit, item: $0, mode: .cut) } } }
+            }
+        }
+        .focusable(false)
     }
 }
 
@@ -251,26 +255,26 @@ struct ItemRow: View {
         let picked = edit.picked.contains(item.id), cut = item.cut?.fill == nil ? item.cut : nil, waiting = cut?.on == false
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 8) {
-                if let cut, waiting { play(.init(start: cut.start, end: cut.end), "Plays this part.") }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).font(.system(size: 13, weight: .semibold)).strikethrough(cut != nil && !waiting, color: .red).lineLimit(3)
                     Text(item.detail).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).lineLimit(3)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                if let cut {
-                    VStack(alignment: .trailing, spacing: 4) {
-                        if mode == .cut && !waiting {
-                            Button("Undo") { edit.putBack([cut.id]) }.howTo("Undo a cut", "Takes this cut out of the video again. It goes back to the list of what was found.")
-                        } else {
-                            if waiting { Button("Cut") { edit.accept([cut.id]) }.howTo("Cut it or not", "Takes this part out of the video.") }
-                            Button("Don't cut") { edit.dontCut([cut.id]) }.howTo("Cut it or not", "This part stays in the video, and it is not listed any more. Undo cuts it again.")
-                        }
-                    }
-                    .fixedSize()
-                } else {
+                if cut == nil {
                     Button { edit.remove([item.id]) } label: { Image(systemName: "trash") }
                         .help("Deletes this. Undo brings it back.").accessibilityLabel("Delete \(item.title), \(item.detail)")
+                }
+            }
+            if let cut {
+                Flow(spacing: 6) {
+                    if waiting { play(.init(start: cut.start, end: cut.end), "Plays this part.") }
+                    if mode == .cut && !waiting {
+                        Button("Undo") { edit.putBack([cut.id]) }.howTo("Undo a cut", "Takes this cut out of the video again. A cut that was found goes back to the list of finds. One you made yourself is just removed.")
+                    } else {
+                        if waiting { Button("Cut") { edit.accept([cut.id]) }.howTo("Cut it or not", "Takes this part out of the video.") }
+                        Button("Don't cut") { edit.dontCut([cut.id]) }.howTo("Cut it or not", "This part stays in the video, and it is not found again. Show declined, in the gear, brings it back.")
+                    }
                 }
             }
             if let cut, let keep = cut.hint?.keep {
@@ -289,7 +293,7 @@ struct ItemRow: View {
                     }
                 }
             }
-            if case let .blur(id) = item.id, picked, edit.picked.count == 1 { Button("Duplicate") { edit.duplicateBlur(id) }.howTo("Duplicate a blur") }
+            if case let .blur(id) = item.id, picked, edit.picked.count == 1 { Button("Duplicate") { edit.duplicateBlur(id) }.howTo("Duplicate a mask") }
         }
         .controlSize(.small).focusable(false)
         .padding(8)
@@ -311,7 +315,7 @@ struct ItemRow: View {
 /// Every shape of blur.
 struct BlurButton: View {
     @ObservedObject var edit: EditorModel
-    var title = "Add a blur"
+    var title = "Add masking"
 
     var body: some View {
         Menu { BlurShapes(edit: edit) } label: { Label(title, systemImage: "eye.slash") }

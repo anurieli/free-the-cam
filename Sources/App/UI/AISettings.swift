@@ -34,6 +34,11 @@ extension AISettingsButton where Label == Image {
 
 /// Everything about AI, in one place.
 struct AISettings: View {
+    @Environment(\.stubbed) private var stubbed
+    /// Taller only for a picture of the whole tab.
+    var height = 560.0
+    var width = 640.0
+
     var body: some View {
         ScrollView {
             Form {
@@ -41,18 +46,18 @@ struct AISettings: View {
                 CleanUpSettings()
                 heading("What's ready on this Mac").padding(.top, 14)
                 AIState()
-                if Bark.works {
+                if stubbed != nil || Bark.works {
                     heading("Transcripts").padding(.top, 14)
                     TranscriptSettings()
                 }
                 heading("Words to get right").padding(.top, 14)
-                WordsSettings()
+                WordsSettings(defaults: stubbed ?? WordsToGetRight.home)
                 heading("Let Claude edit").padding(.top, 14)
                 AgentSettings()
             }
             .padding(24)
         }
-        .frame(width: 640, height: 560)
+        .frame(width: width, height: height)
     }
 
     private func heading(_ title: String) -> some View { Text(title).font(.headline).accessibilityAddTraits(.isHeader) }
@@ -60,6 +65,7 @@ struct AISettings: View {
 
 /// Which of the programs Clean up can ask are here, and signed in.
 struct AIState: View {
+    @Environment(\.stubbed) private var stubbed
     @State private var claude = Signed.looking
     @State private var chatgpt = Signed.looking
     @State private var ollama = Signed.looking
@@ -72,8 +78,8 @@ struct AIState: View {
             row("ChatGPT plan", chatgpt, out: "Not signed in. In Terminal, type codex login", missing: "Needs Codex")
             row("Ollama", ollama, out: "No models yet", missing: "Not on this Mac")
         }
-        .task { await look() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await look() } }
+        .task { if stubbed != nil { (claude, chatgpt, ollama) = (.ready, .ready, .ready) } else { await look() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in if stubbed == nil { Task { await look() } } }
     }
 
     private func row(_ name: String, _ state: Signed, out: String, missing: String) -> some View {

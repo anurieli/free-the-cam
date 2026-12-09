@@ -106,7 +106,7 @@ Click a saved take to edit it:
 | `\` | Hold it to see the picture without color |
 | `R` | Back to the camera, for a new take |
 
-Click a take's name to rename it. The panel at the right has Items, Transcript and Color. Items lists your cuts, masks, stars and more, one type at a time, and you can change several at once.
+Click a take's name to rename it. The panel at the right has Items, Transcript and Color. Items lists what was found to cut, masking, stars and more, one type at a time, and you can change several at once. My cuts, the ones you made, is a button next to Show cuts.
 
 Marks are notes for your edit. Marks and edits never change your recording.
 

@@ -376,19 +376,20 @@ Cut your video by deleting words. Open a take and click Transcript at the top ri
 
 #### Items
 
-Everything you did to a take is listed at the right: cuts, blurs, stars and more.
+Everything you did to a take is listed at the right: finds, cuts, masking, stars and more.
 
-- **Pick a type**: Repeats, Pauses, Fillers and Slips list what was found to cut, with a number for how many are still left. Under each is Already cut. My cuts, the ones you made, is its own section below, next to Show cuts. Blurs and stars are above it. Click one to see its list.
+- **Pick a type**: Repeats, Pauses, Fillers and Slips list what was found to cut, with a number for how many are still left. Under each is Already cut. Masking and stars are next to them. Click one to see its list. My cuts, the ones you made, is a button at the top, next to Show cuts.
 - **Pick several** (`Cmd click`, `Shift click`): Click one to go there. Hold Cmd or Shift and click more, then press Delete.
-- **Cut it or not**: A part with a dashed edge was found and is not cut yet. Click Cut to take it out of the video, or Don't cut to keep it and drop it from the list. Click a row to hear it play from a second before.
+- **Cut it or not**: A part with a dashed edge was found and is not cut yet. Click Cut to take it out of the video, or Don't cut to keep it. It is not found again, also after Check again or Clean up. Show declined, in the gear, brings it back. Click a row to hear it play from a second before.
 - **Cut long pauses**: Under Pauses. The gear sets how long a silence has to be. They are found by themselves in the video as it is now, so a silence where two parts meet counts too. Click Cut on one, or Cut all. The number counts only the ones left.
 - **Shorten or remove**: Shorten leaves a little of each pause, so it sounds natural. Remove takes out almost all of it.
 - **Cut repeats**: Under Repeats. Sentences you said more than once are found by themselves, also when you stopped halfway and started over. Click Cut on one, or Cut all. The earlier tries are cut and the last whole one stays. With Claude, ChatGPT or Ollama picked, a model reads your words for them too. The gear sets how close together and how alike the rule has to be.
 - **Cut all**: Cuts every find in this list that is not cut yet, as one undo step.
 - **Already cut**: Under each list. Shows what is cut of that kind. Undo puts one back in the video, and Undo all puts every one back, as one step. A cut that was found goes back to the list of finds.
 - **Undo a cut**: Takes a cut out of the video again. If it was found, it goes back to the list of finds. A cut you made yourself is just removed.
-- **Check again**: Looks again at the video as it is now, for this list only. Repeats and slips use the AI you picked, so the text of your transcript goes to it when that is Claude or ChatGPT. Pauses are counted again.
-- **My cuts**: The cuts you made yourself, by hand or by deleting words in the transcript. Open it to see them. Show cuts hides or shows the red cuts on the timeline.
+- **Check again**: The round arrow next to the gear. Looks again at the video as it is now, for this list only. Repeats and slips use the AI you picked, so the text of your transcript goes to it when that is Claude or ChatGPT. Pauses are counted again.
+- **My cuts**: At the top, next to Show cuts. It lists the cuts you made yourself, by hand or by deleting words in the transcript. Undo takes one out, and Undo all takes every one out. Click a cut on the timeline to see it in Items too.
+- **Show declined**: In the gear of each list. Finds you said Don't cut to are not found again. This puts them back in the list.
 
 #### Masking
 
@@ -396,19 +397,19 @@ Hide a face, a name or anything else in the picture. It's hidden in the videos y
 
 - **Hide something, step by step**: 1. Open the take and go to where the thing shows.
 2. Press B and drag over it. For an oval or your own shape, click Masking at the bottom.
-3. Drag the blur to move it. Drag its dots to change its shape.
+3. Drag the mask to move it. Drag its dots to change its shape.
 4. Drag the ends of its purple bar to set when it shows.
-5. If the thing moves, go to another moment and drag the blur to it.
+5. If the thing moves, go to another moment and drag the mask to it.
 It is hidden in the videos you export. Your recording is never changed.
 - **Masking** (`B`): Press B and drag over what to hide. For an oval or your own shape, use the Masking button at the bottom.
 - **Draw it**: Draw around the thing, or click its corners and double-click to finish.
-- **Move and resize**: Drag the blur on the picture. Drag its dots to change its shape. The picture changes as you drag.
+- **Move and resize**: Drag the mask on the picture. Drag its dots to change its shape. The picture changes as you drag.
 - **When it shows**: It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that.
-- **How it looks**: Click the blur, or choose Blur Settings under Masking. At the right you can set how strong it is, how soft its edge is, or squares instead.
-- **It moves**: Turn it on, go to another moment, and drag the blur to where the thing is now. The blur glides between the two.
-- **Duplicate a blur**: Right-click the blur, on the picture or on its purple bar, and choose Duplicate.
-- **Change several blurs**: Under Blurs, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them.
-- **Unblur** (`Delete`): Removes the blur you clicked. Or right-click it and choose Delete.
+- **How it looks**: Click the mask, or choose Masking Settings under Masking. At the right you can set how strong it is, how soft its edge is, or squares instead.
+- **It moves**: Turn it on, go to another moment, and drag the mask to where the thing is now. The mask glides between the two.
+- **Duplicate a mask**: Right-click the mask, on the picture or on its purple bar, and choose Duplicate.
+- **Change several masks**: Under Masking, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them.
+- **Remove masking** (`Delete`): Removes the mask you clicked. Or right-click it and choose Delete.
 
 #### Notes
 
