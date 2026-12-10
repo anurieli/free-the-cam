@@ -1,0 +1,190 @@
+import Foundation
+import Security
+
+/// Rooms, with KIE (kie.ai). The canvas goes up, KIE fills in the room around the frame, the picture comes back.
+/// All network access goes through `Send`, so tests never touch the network.
+package enum KIE {
+    package typealias Send = @Sendable (URLRequest) async throws -> (Data, Int)
+
+    package static let model = "nano-banana-2-1"
+
+    package enum Problem: LocalizedError, Equatable {
+        case key, credits, busy, failed(String), timedOut, unreadable
+
+        package var errorDescription: String? {
+            switch self {
+            case .key: "KIE didn't accept your key. Check it in Settings, AI."
+            case .credits: "Your KIE account is out of credits."
+            case .busy: "KIE is busy. Try again in a minute."
+            case .failed(let m): "KIE couldn't make it: \(m)"
+            case .timedOut: "KIE took more than 5 minutes."
+            case .unreadable: "KIE's answer couldn't be read."
+            }
+        }
+    }
+
+    private static let uploadURL = URL(string: "https://kieai.redpandaai.co/api/file-stream-upload")!
+    private static let createURL = URL(string: "https://api.kie.ai/api/v1/jobs/createTask")!
+    private static let infoURL = "https://api.kie.ai/api/v1/jobs/recordInfo"
+
+    /// What every KIE answer looks like. The code can be 401, 402 or 429 even when the HTTP status is 200.
+    private struct Answer: Decodable {
+        struct Inner: Decodable {
+            let downloadUrl: String?, taskId: String?, state: String?, resultJson: String?, failMsg: String?
+        }
+        let code: Int?
+        let msg: String?
+        let data: Inner?
+    }
+
+    /// Checks the status and the code inside, and gives back what came in the answer.
+    private static func open(_ data: Data, status: Int) throws -> Answer.Inner {
+        try check(status)
+        let answer = try? JSONDecoder().decode(Answer.self, from: data)
+        if let code = answer?.code { try check(code) }
+        guard let answer else { throw Problem.unreadable }
+        if let code = answer.code, code != 200 { throw Problem.failed(answer.msg ?? "error \(code)") }
+        guard let inner = answer.data else { throw Problem.unreadable }
+        return inner
+    }
+
+    private static func check(_ code: Int) throws {
+        switch code {
+        case 401, 403: throw Problem.key
+        case 402: throw Problem.credits
+        case 429, 500...: throw Problem.busy
+        default: if code != 200, !(200..<300).contains(code) { throw Problem.failed("error \(code)") }
+        }
+    }
+
+    private static func bearer(_ request: inout URLRequest, _ key: String) {
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+    }
+
+    /// Puts the canvas where KIE can read it, and gives back its address.
+    package static func upload(_ data: Data, name: String, key: String, send: Send) async throws -> URL {
+        let boundary = "kie-" + UUID().uuidString
+        var body = Data()
+        func field(_ n: String, _ v: String) {
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(n)\"\r\n\r\n\(v)\r\n".utf8))
+        }
+        let type = name.lowercased().hasSuffix(".png") ? "image/png" : "image/jpeg"
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\nContent-Type: \(type)\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n".utf8))
+        field("uploadPath", "rooms")
+        field("fileName", name)
+        body.append(Data("--\(boundary)--\r\n".utf8))
+
+        var request = URLRequest(url: uploadURL, timeoutInterval: 120)
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        bearer(&request, key)
+        request.httpBody = body
+        let (answer, status) = try await send(request)
+        guard let text = try open(answer, status: status).downloadUrl, let url = URL(string: text) else { throw Problem.unreadable }
+        return url
+    }
+
+    /// Asks KIE to make the room. Gives back the task to wait for.
+    package static func start(prompt: String, images: [URL], key: String, send: Send) async throws -> String {
+        let input: [String: Any] = [
+            "prompt": prompt, "image_input": images.map(\.absoluteString),
+            "aspect_ratio": "16:9", "resolution": "4K", "output_format": "png",
+        ]
+        var request = URLRequest(url: createURL, timeoutInterval: 60)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        bearer(&request, key)
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["model": model, "input": input] as [String: Any])
+        let (answer, status) = try await send(request)
+        guard let task = try open(answer, status: status).taskId, !task.isEmpty else { throw Problem.unreadable }
+        return task
+    }
+
+    private struct Results: Decodable { let resultUrls: [String]? }
+
+    /// Polls until the picture is ready. Time is counted from the sleeps, so a test with no sleep runs at once.
+    package static func wait(task: String, key: String, send: Send, every: Duration = .seconds(5), limit: Duration = .seconds(300),
+                             sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async throws -> URL {
+        var elapsed = Duration.zero
+        while elapsed < limit {
+            try Task.checkCancellation()
+            var components = URLComponents(string: infoURL)!
+            components.queryItems = [URLQueryItem(name: "taskId", value: task)]
+            var request = URLRequest(url: components.url!, timeoutInterval: 60)
+            bearer(&request, key)
+            let (answer, status) = try await send(request)
+            let inner = try open(answer, status: status)
+            switch inner.state {
+            case "success":
+                guard let json = inner.resultJson, let results = try? JSONDecoder().decode(Results.self, from: Data(json.utf8)),
+                      let first = results.resultUrls?.first, let url = URL(string: first) else { throw Problem.unreadable }
+                return url
+            case "fail":
+                throw Problem.failed(inner.failMsg.flatMap { $0.isEmpty ? nil : $0 } ?? "no reason given")
+            default: break
+            }
+            try await sleep(every)
+            elapsed += every
+        }
+        throw Problem.timedOut
+    }
+
+    /// Fetches the finished picture.
+    package static func download(_ url: URL, send: Send) async throws -> Data {
+        var request = URLRequest(url: url, timeoutInterval: 120)
+        request.httpMethod = "GET"
+        let (data, status) = try await send(request)
+        try check(status)
+        return data
+    }
+
+    package static let live: Send = { request in
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch let error as URLError where error.code == .cancelled { throw CancellationError() } catch is URLError {
+            throw Problem.failed("couldn't reach KIE. Check the internet connection.")
+        }
+    }
+
+    static let defaultRoom = "a spacious modern home office with a large dark walnut desk, a bookshelf and a plant"
+
+    /// What KIE is told: a fixed part that keeps the photo as it is, then the room the person wished for.
+    package static func words(_ wish: String, again: Bool) -> String {
+        let fixed = """
+        The photo in the middle is surrounded by a blurry placeholder made by stretching its edges. Replace only that blurry area with a sharp, real continuation of the same room. \
+        Keep the photo exactly where it is, the same size, pixel for pixel. Do not move, crop, zoom, resize or redraw anything inside it, and do not reframe. \
+        Continue every line, wall, light and object across its edges, with the same camera, lens, perspective and light. \
+        Below the photo a large desk spans the full width and its top begins at the photo's bottom edge, hiding the lower body. \
+        Draw no people, hands, arms or body parts outside the photo.
+        """
+        let clean = wish.trimmingCharacters(in: .whitespacesAndNewlines)
+        var out = fixed + "\n\nThe room: " + (clean.isEmpty ? defaultRoom : clean)
+        if again { out += "\n\nThe second image shows this same room: keep it the same room, same furniture and walls." }
+        return out
+    }
+}
+
+/// The KIE key, in the login keychain.
+package enum KIEKey {
+    private static let what: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "local.recorder.kie", kSecAttrAccount as String: "key"]
+
+    package static func read() -> String? {
+        var out: CFTypeRef?
+        let ask = what.merging([kSecReturnData as String: true]) { $1 }
+        guard SecItemCopyMatching(ask as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// Whether there is one, without asking to see it.
+    package static var there: Bool { SecItemCopyMatching(what as CFDictionary, nil) == errSecSuccess }
+
+    @discardableResult package static func save(_ key: String) -> Bool {
+        SecItemDelete(what as CFDictionary)
+        let clean = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return true }
+        return SecItemAdd(what.merging([kSecValueData as String: Data(clean.utf8), kSecAttrLabel as String: "Free the Cam, KIE"]) { $1 } as CFDictionary, nil) == errSecSuccess
+    }
+}
