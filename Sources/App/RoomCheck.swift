@@ -32,6 +32,12 @@ enum RoomCheck {
     }
 
     private static let begin = Date()
+    /// What a check writes that is already in `out`, by name: the video, the picture sent, the choices and the frame. Empty: `out` is free to use.
+    static func taken(in out: URL) -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: out.path)) ?? []
+        return names.filter { ["room-check.mp4", "canvas.jpg", "frame-at-2s.png"].contains($0) || ($0.hasPrefix("choice-") && $0.hasSuffix(".png")) }.sorted()
+    }
+
     private static func say(_ s: String) { FileHandle.standardOutput.write((s + "\n").data(using: .utf8)!) }
     private static func log(_ s: String) { say(String(format: "[%6.1fs] ", Date().timeIntervalSince(begin)) + s) }
 
@@ -43,8 +49,8 @@ enum RoomCheck {
         log("key from \(env != nil ? "KIE_KEY" : "Settings")")
         let fm = FileManager.default
         let exported = out.appendingPathComponent("room-check.mp4")
-        // Checked before anything is sent, so a run that can't finish spends nothing.
-        if fm.fileExists(atPath: exported.path) { throw RecorderError("\(exported.path) is already there. Use a new out folder.") }
+        // Checked before anything is sent, so a run that can't finish spends nothing, and nothing from an earlier run is written over.
+        if let first = taken(in: out).first { throw RecorderError("\(out.appendingPathComponent(first).path) is already there. Use a new out folder.") }
         try fm.createDirectory(at: out, withIntermediateDirectories: true)
         Rooms.folder = out.appendingPathComponent("Rooms")
 

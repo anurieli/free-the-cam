@@ -73,6 +73,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | A room whose picture could not be read played without it and nothing was said. | It counts as gone: the tab says so. |
 | 2026-12-10 | An export started right after a room went on could leave it out, and opening the media again (a cleaned voice, a part found) could drop it. | Export, Save to media and the finished package wait for the room, and the media is always replaced with the room kept. |
 | 2026-12-10 | A room just made took its light from wherever the playhead had moved while it was made, and closing the take did not stop a make. | It is lit from the moment it was made from. Closing the take stops the make before any room is asked of KIE. |
+| 2026-12-10 | Checking what a batch save leaves out made every take's 4K room ready first, and the KIE key was deleted before the new one was saved. | The check reads only the timing. The key is changed in place, so a failed save keeps the old one. `--room-check` refuses a folder with an earlier run's choices. |
 
 ## Known limits
 
@@ -82,6 +83,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - Blurs on a take framed horizontal or vertical move, and the app says so.
 - The room is a still picture. Rooms are 16:9, with one camera and no part of a take with another room.
 - Camera 2 plays without the room.
+- In a stretch with Fix Stretched Picture, blurs may sit slightly off inside a room, since the camera there has its true shape.
 - Arms that swing past the edge of your frame disappear at that edge.
 
 ## Code
@@ -89,5 +91,5 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - `Sources/Document/Room.swift`: the room and the take's room.
 - `Render`: `RoomCanvas.swift` (the picture sent, lining up, the desk line, the light, healing the edge), `Rooms.swift` (the saved rooms), `RoomLook.swift` (the room made ready for a take), and the room path in `SceneCompositor`.
 - `Assist`: `KIE.swift`, the KIE client.
-- `App`: `RoomMaker.swift`, `EditorModel+Room.swift` and `RoomPanel.swift`.
+- `App`: `RoomMaker.swift`, `EditorModel+Room.swift` and `RoomPanel.swift`, and `RoomCheck.swift`, `--room-check`, which makes a real room from a take (see `docs/ARCHITECTURE.md`).
 - `Interop`: `RawPackage.swift` copies the room folder.

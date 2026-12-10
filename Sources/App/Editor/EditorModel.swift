@@ -318,14 +318,14 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    /// A take as it would be exported, without opening it on screen.
-    nonisolated static func opened(_ take: TakeItem) async throws -> (EditMedia, Timeline) {
+    /// A take as it would be exported, without opening it on screen. `room: false` leaves the room out, for a check that only needs the timing: making a room ready reads its 4K pictures.
+    nonisolated static func opened(_ take: TakeItem, room withRoom: Bool = true) async throws -> (EditMedia, Timeline) {
         let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks)
         let voice = t.clean ? try take.wav.map { try cleaned($0) } : nil
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.fills = try await openFills(Set(t.files), near: take.movie, clean: t.clean)
         media.more = try await openMore(edit.more ?? [], near: take.movie, clean: t.clean)
-        if let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
+        if withRoom, let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
         return (media, t)
     }
 
@@ -1433,7 +1433,6 @@ final class EditorModel: ObservableObject {
     func toggleVoice() { change("Voice") { $0.voiceOn.toggle() } }
     func togglePicture() { change("Picture") { $0.pictureOn.toggle() } }
     var frame: FrameShape { media?.frame(timeline) ?? .native }
-    func setFrame(_ new: FrameShape) { change("Frame") { $0.frame = new } }
     func toggleClean() { change("Clean") { $0.clean.toggle() } }
     func setVolume(_ v: Double) { change("Volume") { $0.volume = v } }
 

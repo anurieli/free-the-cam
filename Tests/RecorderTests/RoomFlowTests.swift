@@ -337,6 +337,9 @@ final class RoomFlowTests: XCTestCase {
         let (exported, t) = try await EditorModel.opened(edit.take)
         XCTAssertEqual(exported.room?.id, saved.id, "a take saved without being open keeps its room")
         XCTAssertEqual(exported.frameSize(t), CGSize(width: 3840, height: 2160))
+        let (timing, _) = try await EditorModel.opened(edit.take, room: false)
+        XCTAssertNil(timing.room, "the check of what is left out does not make the room ready")
+        XCTAssertEqual(AppModel.leftOut(t, timing), AppModel.leftOut(t, exported), "and finds the same")
 
         edit.undo()
         XCTAssertNil(edit.timeline.room)
@@ -869,5 +872,20 @@ final class RoomFlowTests: XCTestCase {
         edit.setRoom(nil)
         edit.setRoom(saved)
         XCTAssertEqual(edit.timeline.room?.at, edit.head.recorded)
+    }
+
+    func testRoomCheckRefusesAFolderWithAnEarlierRun() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try Data().write(to: dir.appendingPathComponent("notes.txt"))
+        XCTAssertEqual(RoomCheck.taken(in: dir), [], "free to use")
+        XCTAssertEqual(RoomCheck.taken(in: dir.appendingPathComponent("not-yet")), [], "a folder not made yet")
+        for name in ["choice-2-desk.png", "choice-1.png"] {
+            try Data().write(to: dir.appendingPathComponent(name))
+        }
+        XCTAssertEqual(RoomCheck.taken(in: dir), ["choice-1.png", "choice-2-desk.png"], "choices are never written over")
+        try Data().write(to: dir.appendingPathComponent("room-check.mp4"))
+        XCTAssertEqual(RoomCheck.taken(in: dir).count, 3)
     }
 }

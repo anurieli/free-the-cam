@@ -39,6 +39,11 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 4. `SceneCompositor` draws each frame: camera, screen, blurs. Each stretch carries its own layout, and its own color: a `Grade` becomes one 33 point cube (`GradeTools.cube`, made once per grade, never per frame) that is applied to the camera's picture alone, before the layout, the screen and the blurs. The compositor is only added when something is graded, and it writes frames back in the color space they came in, so a neutral grade moves nothing. `Auto`, `Match` and photo looks are worked out from a small copy of a picture, on the CPU, with the same math as the cube.
 5. The editor plays that, or the export saves it.
 
+## Checks outside the tests
+
+- `swift run Recorder --selftest synthetic /tmp/x` records and edits a made-up take with no camera, and checks what comes out. Run it after `swift test`.
+- `swift run Recorder --room-check <movie> <seconds> <out-folder> [words]` makes a real room with KIE from camera 1 at that time, saves it in `<out-folder>/Rooms`, writes the picture sent (`canvas.jpg`), both choices, and a 10 second `room-check.mp4` with the room on. It uses the KIE key from `KIE_KEY` or Settings, so it costs money: it is never run by `swift test`, and it refuses an out folder that already has files from an earlier run. The code is `Sources/App/RoomCheck.swift`.
+
 ## Three kinds of time
 
 Mixing these up is the easiest mistake to make here.
