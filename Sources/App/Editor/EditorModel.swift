@@ -50,6 +50,8 @@ final class EditorModel: ObservableObject {
     @Published var showGeneral = false
 
     @Published private(set) var media: EditMedia?
+    /// The rooms this take has looked for, by id: the saved room, or nil when its folder was gone. Only `setRoom` and `prepareRoom` fill it, so reading `room` never reads the disk.
+    @Published var roomsSeen: [UUID: Rooms.Saved?] = [:]
     @Published private(set) var timeline = Timeline() {
         didSet {
             findVersion &+= 1
@@ -313,7 +315,7 @@ final class EditorModel: ObservableObject {
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.fills = try await openFills(Set(t.files), near: take.movie, clean: t.clean)
         media.more = try await openMore(edit.more ?? [], near: take.movie, clean: t.clean)
-        media.room = await roomLook(media, t)
+        if let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
         return (media, t)
     }
 
@@ -564,6 +566,7 @@ final class EditorModel: ObservableObject {
                 new?.fills.merge(added) { $1 }
             }
             guard !closed else { return }
+            new?.room = media?.room
             media = new
             timeline = edit.timeline ?? timeline
             more = edit.more ?? []

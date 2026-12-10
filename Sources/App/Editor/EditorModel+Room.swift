@@ -5,16 +5,22 @@ import Render
 
 /// A room the take sits in. Only `timeline.room` is saved: which room, and the time of the frame its light is matched to. The room itself is in its own folder.
 extension EditorModel {
-    /// The saved room `timeline.room` names, if its folder is there.
-    var room: Rooms.Saved? { timeline.room.flatMap { Rooms.find($0.id) } }
+    /// The saved room `timeline.room` names, as it was when it was put on or made ready: read from memory, never the disk, so a view may ask often.
+    /// nil while it is still being looked for, or if its folder is gone. A folder that goes away while the take is open is only noticed when the take opens again:
+    /// until then the room keeps drawing from what is in memory.
+    var room: Rooms.Saved? { timeline.room.flatMap { roomsSeen[$0.id] ?? nil } }
 
-    /// `timeline.room` names a room whose folder is gone. The take plays as it would without one.
-    var roomMissing: Bool { timeline.room != nil && room == nil }
+    /// `timeline.room` names a room whose folder was gone when it was looked for. The take plays as it would without one.
+    var roomMissing: Bool {
+        guard let id = timeline.room?.id, let seen = roomsSeen[id] else { return false }
+        return seen == nil
+    }
 
     /// Puts a room on the take, or takes it off with nil. One undo step. The light is matched to camera 1 at the playhead.
     /// A room put on a take with blurs gives a new frame, so the person is told to check them.
     func setRoom(_ saved: Rooms.Saved?) {
         let new = saved.map { Timeline.RoomRef(id: $0.id, name: $0.room.name, at: head.recorded) }
+        if let saved { roomsSeen[saved.id] = .some(saved) }
         let putOn = timeline.room == nil && new != nil, blurs = !timeline.hidden.isEmpty
         change("Room") { $0.room = new }
         if putOn, blurs, timeline.room != nil { tell("New frame. Check that your blurs still cover things.") }
@@ -24,20 +30,24 @@ extension EditorModel {
     /// A room that is gone, or a room taken off, leaves the take as it plays without one.
     func prepareRoom() async {
         guard let media, !closed else { return }
-        guard let ref = timeline.room, Rooms.find(ref.id) != nil else {
+        let ref = timeline.room
+        let found = await Task.detached { ref.flatMap { Rooms.find($0.id) } }.value
+        guard !closed, timeline.room == ref else { return }
+        if let ref { roomsSeen[ref.id] = .some(found) }
+        guard let ref, let found else {
             if media.room != nil { useRoom(nil) }
             return
         }
-        let look = await Self.roomLook(media, timeline)
+        let look = await Self.roomLook(found, media, timeline)
         // The room may have changed while this was made: only the one named now is used.
         guard !closed, timeline.room == ref else { return }
         useRoom(look)
     }
 
-    /// The room `t` names, made ready for `media`: matched to camera 1 at `t.room.at`, as recorded. nil: no room, or its folder is gone.
+    /// `saved`, the room `t` names, made ready for `media`: matched to camera 1 at `t.room.at`, as recorded. nil: no room, or its pictures can't be read.
     /// Also used when a take is exported without being open.
-    nonisolated static func roomLook(_ media: EditMedia, _ t: Timeline) async -> RoomLook? {
-        guard let ref = t.room, let saved = Rooms.find(ref.id) else { return nil }
+    nonisolated static func roomLook(_ saved: Rooms.Saved, _ media: EditMedia, _ t: Timeline) async -> RoomLook? {
+        guard let ref = t.room else { return nil }
         let take = await media.cameraFrame(t, at: ref.at, camera: 1, maxWidth: 640)
         return await Task.detached { RoomLook.make(saved, take: take) }.value
     }

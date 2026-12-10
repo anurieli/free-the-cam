@@ -200,7 +200,7 @@ final class RoomFlowTests: XCTestCase {
         let fake = FakeKIE(), maker = maker(fake)
         await maker.make(frame: Self.frame, size: .medium, words: "a loft", again: nil)
         let picked = try XCTUnwrap(maker.choices.first), other = try XCTUnwrap(maker.choices.last)
-        let saved = try maker.keep(picked, frame: Self.frame, size: .medium, words: "a loft", name: "Office")
+        let saved = try await maker.keep(picked, frame: Self.frame, size: .medium, words: "a loft", name: "Office")
         XCTAssertEqual(maker.state, .idle)
         XCTAssertTrue(maker.choices.isEmpty)
         XCTAssertEqual(saved.room.name, "Office")
@@ -218,7 +218,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertNotNil(Rooms.image(saved.image))
         XCTAssertNotNil(saved.desk)
         XCTAssertEqual(Rooms.image(saved.reference)?.width, 960)
-        let second = try maker.keep(other, frame: Self.frame, size: .medium, words: "a loft", name: "Office")
+        let second = try await maker.keep(other, frame: Self.frame, size: .medium, words: "a loft", name: "Office")
         XCTAssertEqual(second.room.name, "Office 2")
         XCTAssertNotEqual(second.id, saved.id)
     }
@@ -226,7 +226,7 @@ final class RoomFlowTests: XCTestCase {
     func testAgainSendsTheRoomWithoutYou() async throws {
         let fake = FakeKIE(), maker = maker(fake)
         await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
-        let old = try maker.keep(try XCTUnwrap(maker.choices.first), frame: Self.frame, size: .medium, words: "", name: "Office")
+        let old = try await maker.keep(try XCTUnwrap(maker.choices.first), frame: Self.frame, size: .medium, words: "", name: "Office")
         let before = fake.uploads
         await maker.make(frame: Self.frame, size: .medium, words: "", again: old)
         XCTAssertEqual(maker.state, .picking)
@@ -265,6 +265,11 @@ final class RoomFlowTests: XCTestCase {
         return (edit, dir)
     }
 
+    /// Waits up to 5 seconds for what the editor does by itself.
+    private func until(_ ok: () -> Bool) async throws {
+        for _ in 0..<100 where !ok() { try await Task.sleep(for: .milliseconds(50)) }
+    }
+
     private func done(_ edit: EditorModel, _ dir: URL) { edit.close(); try? FileManager.default.removeItem(at: dir) }
 
     /// A saved room for a 640x360 camera at Medium, its reference the take's own frame.
@@ -293,8 +298,8 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(edit.told, "New frame. Check that your blurs still cover things.")
         XCTAssertEqual(edit.room?.id, saved.id)
         XCTAssertFalse(edit.roomMissing)
-        await edit.prepareRoom()
-        XCTAssertEqual(edit.media?.room?.id, saved.id)
+        try await until { edit.media?.room?.id == saved.id }
+        XCTAssertEqual(edit.media?.room?.id, saved.id, "made ready by itself")
         XCTAssertEqual(edit.frameSize, CGSize(width: 3840, height: 2160))
         let f = saved.room.frame
         XCTAssertEqual(edit.blurArea, CGRect(x: f.x, y: f.y, width: f.width, height: f.height), "blurs live in the camera box")
@@ -308,18 +313,49 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360))
         XCTAssertEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1))
         XCTAssertEqual(edit.timeline.hidden.count, 1, "the blur stays")
+        try await until { edit.media?.room == nil }
+        XCTAssertNil(edit.media?.room, "the look is let go by itself")
 
         edit.redo()
         XCTAssertEqual(edit.timeline.room?.id, saved.id)
-        await edit.prepareRoom()
+        XCTAssertEqual(edit.room?.id, saved.id, "known from before, without the disk")
+        try await until { edit.media?.room?.id == saved.id }
+        XCTAssertEqual(edit.media?.room?.id, saved.id, "made ready again by itself")
         XCTAssertEqual(edit.frameSize, CGSize(width: 3840, height: 2160))
 
         edit.setRoom(nil)
         XCTAssertEqual(edit.undoName, "Room")
         XCTAssertNil(edit.timeline.room)
-        await edit.prepareRoom()
+        try await until { edit.media?.room == nil }
         XCTAssertNil(edit.media?.room)
         XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360))
+    }
+
+    func testOpenedWithRoomGetsItsLook() async throws {
+        let saved = try savedRoom(reference: Self.noise(640, 360, seed: 3))
+        let (edit, dir) = try await open { url in
+            var file = try Edit.load(for: url), t = Timeline()
+            t.room = .init(id: saved.id, name: "Office", at: 1)
+            file.timeline = t
+            try file.save(for: url)
+        }
+        defer { done(edit, dir) }
+        try await until { edit.media?.room?.id == saved.id }
+        XCTAssertEqual(edit.media?.room?.id, saved.id, "made ready when the take opens")
+        XCTAssertEqual(edit.room?.id, saved.id)
+        XCTAssertFalse(edit.roomMissing)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 3840, height: 2160))
+    }
+
+    func testShiftedFrameDoesNotFit() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        // The take's own picture moved 12 pixels of 640 (about 1.9%) to the right: the camera was framed differently.
+        let c = Self.context(640, 360)
+        c.draw(Self.noise(640, 360, seed: 3), in: CGRect(x: 12, y: 0, width: 640, height: 360))
+        let moved = try savedRoom(reference: c.makeImage()!)
+        let fits = await edit.roomFits(moved)
+        XCTAssertFalse(fits)
     }
 
     func testMissingRoomPlaysAsBefore() async throws {
@@ -331,7 +367,7 @@ final class RoomFlowTests: XCTestCase {
             try saved.save(for: url)
         }
         defer { done(edit, dir) }
-        await edit.prepareRoom()
+        try await until { edit.roomMissing }
         XCTAssertEqual(edit.timeline.room?.name, "Gone", "kept, so it comes back if the folder does")
         XCTAssertTrue(edit.roomMissing)
         XCTAssertNil(edit.room)
