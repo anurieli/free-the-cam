@@ -80,12 +80,13 @@ final class SoundTests: XCTestCase {
     func testSpreadIsTheMiddleOfTheWindows() throws {
         let x = spreadSignal(), win = 48000 * 60
         let each = (0..<3).map { try? XCTUnwrap(VoiceTone.spread(Array(x[($0 * win)..<(($0 + 1) * win)]), rate: 48000)) }
-        XCTAssertEqual(try XCTUnwrap(each[0]), 9.52, accuracy: 0.1)
+        // 0.01 tells linear interpolation (9.52) from nearest rank (9.50) and from lower or higher (9.60).
+        XCTAssertEqual(try XCTUnwrap(each[0]), 9.52, accuracy: 0.01)
         XCTAssertEqual(try XCTUnwrap(each[1]), 0, accuracy: 0.1)
         XCTAssertEqual(try XCTUnwrap(each[2]), 6, accuracy: 0.1)
         XCTAssertEqual(try XCTUnwrap(VoiceTone.spread(x, rate: 48000)), 6, accuracy: 0.1)
-        // A short take is measured whole.
-        XCTAssertEqual(try XCTUnwrap(VoiceTone.spread(Array(x[(2 * win)...]), rate: 48000)), 6, accuracy: 0.1)
+        // A take under 60 s is measured whole: the first 40 s of window 1 is 100 blocks, 80 of them speech, so 0.8 * 79 * 0.1 = 6.32 dB.
+        XCTAssertEqual(try XCTUnwrap(VoiceTone.spread(Array(x[0..<(48000 * 40)]), rate: 48000)), 6.32, accuracy: 0.01)
     }
 
     func testSilenceHasNoTone() {
