@@ -122,6 +122,20 @@ Strength  ───────●──
 
 Every export with the voice (MP4, MOV, voice only, the for-Claude package) uses the processed voice, like the clean voice today. The raw package keeps the untouched recording and adds `sound.json` with the take's sound, like `color.json`.
 
+## Faster sliders (added 2026-12-10, after Ariel's first try)
+
+Ariel, trying 1.37: moving several Advanced sliders felt dead, then everything landed at once. Cause: every release remade the whole voice (about 4 s on his 10.6 min Dec 8 take), and each release waited for the one before.
+
+Approved design:
+- While a slider moves, playback changes at once as a close preview: Rumble, Body, Box, Clarity, Presence, Air, Strength and Loudness, and the tone part of a tile switch. The preview is an EQ and gain on top of the voice that is playing, the difference between the sound asked for and the sound that voice was made with. Editor playback only; never in an export.
+- On release the exact voice is made in the background and swaps in; the preview then has nothing left to add. It should sound the same.
+- A newer change stops the one being made at once; the newest is made next. No pile-up.
+- A small "Updating" mark beside the sliders while the exact voice is being made.
+- Evenness is not previewed (a compressor change can't be added on top); it, and the evenness part of a tile switch, take the few seconds.
+- No preview while peeking, with Voice off, or when the playing voice has no sound yet (the first pick).
+
+Anti-goals: clicks or dropouts when values change; any change to an export or a saved file; sound from tests.
+
 ## Left to the builder
 
 - The exact EQ (fixed bands, a linear-phase FIR, or AVAudioUnitEQ offline), the compressor and the de-esser, as long as the result is the same length and in sync.
