@@ -447,6 +447,49 @@ final class RoomTests: XCTestCase {
         }
     }
 
+    func testHealIgnoresDifferentContent() {
+        // The frame is a wall at 120 with a busy red and dark blue checker on its left edge, 15% of the height; outside, the room stays a plain wall at 180.
+        let place = healPlace, w = 1280, fw = Int(place.width), fh = Int(place.height)
+        let tall = Int(0.15 * 720), top = fh / 2 - tall / 2
+        var f = [UInt8](repeating: 255, count: fw * fh * 4)
+        for y in 0..<fh { for x in 0..<fw {
+            let i = (y * fw + x) * 4
+            let c: [UInt8] = y >= top && y < top + tall && x < 60 ? ((x / 4 + y / 4) % 2 == 0 ? [230, 40, 40] : [20, 20, 90]) : [120, 120, 120]
+            for j in 0..<3 { f[i + j] = c[j] }
+        } }
+        let out = bytes(RoomCanvas.heal(room: flat(w, 720, SIMD3(180, 180, 180)), frame: image(f, fw, fh), place: place))
+        let x = Int(place.minX) - 8, y0 = Int(place.minY)
+        let beside = pixel(out, w, x, y0 + top + tall / 2)
+        XCTAssertLessThan(abs(beside[0] - beside[2]), 8, "beside the checker \(beside)")
+        // Away from the checker the edge still heals.
+        let away = pixel(out, w, x, y0 + 30)
+        for j in 0..<3 { XCTAssertLessThanOrEqual(abs(away[j] - 120), 5, "away \(away)") }
+    }
+
+    func testHealNeverTints() {
+        // A gray wall with grain, and a frame much pinker than it: the room may darken to the frame, but takes on almost none of its color.
+        let place = healPlace, w = 1280, h = 720
+        var rng = Seeded(state: 43)
+        var b = [UInt8](repeating: 255, count: w * h * 4)
+        for i in 0..<(w * h) { let v = UInt8(170 + Int.random(in: -4...4, using: &rng)); for j in 0..<3 { b[i * 4 + j] = v } }
+        let room = image(b, w, h), frame = flat(Int(place.width), Int(place.height), SIMD3(200, 110, 170))
+        let before = bytes(room), after = bytes(RoomCanvas.heal(room: room, frame: frame, place: place))
+        let k = SIMD3<Double>(0.2126, 0.7152, 0.0722)
+        var worst = 0.0
+        for y in 0..<h { for x in 0..<w where !place.contains(CGPoint(x: x, y: y)) {
+            let i = (y * w + x) * 4
+            let p = SIMD3(Double(before[i]), Double(before[i + 1]), Double(before[i + 2])), q = SIMD3(Double(after[i]), Double(after[i + 1]), Double(after[i + 2]))
+            let yp = (p * k).sum(), yq = (q * k).sum()
+            // The color left over once the change in brightness is taken out, as a share of the brightness.
+            let moved = q - yq - (p - yp) * (yq / yp)
+            worst = max(worst, (simd_reduce_max(simd_abs(moved)) - 1.5) / yq)
+        } }
+        XCTAssertLessThanOrEqual(worst, 0.1)
+        // It did darken: the frame's brightness is about 140.
+        let edge = pixel(after, w, Int(place.midX), Int(place.minY) - 8)
+        XCTAssertLessThan(edge[1], 160, "\(edge)")
+    }
+
     func testWithoutFrame() {
         let size = CGSize(width: 1280, height: 720)
         let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)

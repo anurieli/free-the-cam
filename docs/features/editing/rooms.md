@@ -13,7 +13,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - Your frame is lined up where it was put, by measuring, never by trusting the AI. A room that came back off by more than 1% or turned is thrown away and made once more.
 - A desk goes in front of you when there is a clear desk line. With none, the bottom of your frame fades like the other edges.
 - The room's light is matched to this take, and the grade covers the room and you together, so you never look like two pictures.
-- Near your frame, the room takes on your frame's own light at its edge, side by side, and goes back to the room's over about a fifth of its height. The camera's darker corners or a lamp falling off never leave a box.
+- Near your frame, the room takes on your frame's own light at its edge, side by side, and goes back to the room's over about a fifth of its height. The camera's darker corners or a lamp falling off never leave a box. Only plain stretches of the edge count, where the room and the frame show the same kind of thing, and the room is lightened, darkened or warmed a little, never tinted.
 - While a room is on, the picture is 3840 by 2160, and your camera is scaled down to fit its place in the room. The recording is never changed.
 - Camera and Overlay show the room. In Overlay the screen floats over the camera, inside the camera box. In Background the screen fills the picture, and the room is not used.
 - What plays in the editor is what exports. Hold `\` to see the picture without color, the room included.
@@ -56,6 +56,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | A room needed to leave with the take for another editor. | The raw package has a `room` folder with `room.png`, `desk.png` and `room.json`. A take with no room, or whose room is gone, has none, and that is no error. |
 | 2026-12-10 | Another branch already took 1.37. | Rooms is 1.38. |
 | 2026-12-10 | On a real take a box showed: by the frame's top right edge the room was up to 58 levels brighter than the frame beside it. One light match for the whole room can't follow the camera's vignette or a lamp falling off. | Along each side, the room just outside is compared with the frame just inside, color by color, and the room near the frame is evened out to it, fading back over 22% of the height. Lines already ran on across the edge; only the light was off. |
+| 2026-12-10 | Where a red and blue poster in the frame met a white door and a plant the AI drew outside, the evening out spread a pink glow over the room by the left edge. | Only plain stretches of the edge are trusted, and the rest takes its light from plain stretches nearby, or none. The room's brightness can change, but each color by at most 8% more than the others, so it never takes on a tint. |
 
 ## Known limits
 

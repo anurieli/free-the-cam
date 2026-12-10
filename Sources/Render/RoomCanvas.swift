@@ -200,8 +200,8 @@ package enum RoomCanvas {
 
     /// The room with its light carried smoothly to the frame's at the frame's edge, so no box shows.
     /// The camera's vignette and a lamp falling off are local: one cube for the whole room can't match them, so the room is evened out near the edge.
-    /// Along the edge, each channel's ratio of the frame just inside to the room just outside, held to 0.5...2 and smoothed along the edge;
-    /// each room pixel is multiplied by 1 + (ratio - 1) * w, where the ratio is at the nearest point of the edge and w falls from 1 there to 0 at `reach` of the height, smoothly.
+    /// Along the edge, the gain from the room just outside to the frame just inside, from plain stretches only, with little color (see `Ratios`);
+    /// each room pixel is multiplied by 1 + (gain - 1) * w, where the gain is at the nearest point of the edge and w falls from 1 there to 0 at `reach` of the height, smoothly.
     /// Worked out at an eighth of the size and spread over the room bilinearly. Encoded sRGB, 8 bits a channel. `place` is from the top left.
     package static func heal(room: CGImage, frame: CGImage, place: CGRect) -> CGImage {
         let w = room.width, h = room.height, H = Double(h)
@@ -223,14 +223,16 @@ package enum RoomCanvas {
     static let healReach = 0.22
 
     /// Points around the box, clockwise from its top left corner: along the top, down the right, back along the bottom, up the left, about every `H / 270` pixels.
-    /// Each point holds each channel's (frame + 2) / (room + 2), the frame just inside the edge and the room just outside, each band 1% of the height deep,
-    /// held to 0.5...2 and smoothed around the box by a Gaussian of 2% of the height. A point with no room outside it (the box at the picture's edge) takes its neighbors', or 1.
+    /// Each point compares the frame just inside the edge with the room just outside, each band 1% of the height deep, and holds the gain for red, green and blue.
+    /// The gain is a brightness gain, held to 0.5...2, times a small color part: each channel's gain over the brightness gain stays within 0.92...1.08, so it never paints a color.
+    /// Only plain stretches are trusted: a point where either band is busy (a poster, a plant, a door frame) is a different picture, not different light, and counts for almost nothing.
+    /// Smoothed around the box by a Gaussian of 6% of the height over the trusted points; with nothing trusted nearby, the gain goes back to 1.
     struct Ratios {
         /// How many points each side has: top, right, bottom, left.
         let counts: [Int]
         var values: [SIMD3<Float>]
 
-        /// The ratio `along` pixels down `side` (0 top, 1 right, 2 bottom, 3 left, each run clockwise) of a side `length` long, between the two nearest points.
+        /// The gain `along` pixels down `side` (0 top, 1 right, 2 bottom, 3 left, each run clockwise) of a side `length` long, between the two nearest points.
         func at(side: Int, along: Double, length: Double) -> SIMD3<Float> {
             let n = values.count, offset = counts[..<side].reduce(0, +)
             let f = Double(offset) + along / max(length, 1) * Double(counts[side]) - 0.5, i = Int(floor(f)), t = Float(f - floor(f))
@@ -239,25 +241,46 @@ package enum RoomCanvas {
         }
     }
 
+    /// Brightness from red, green and blue, as `Gray` makes it.
+    static let luma = SIMD3<Float>(0.2126, 0.7152, 0.0722)
+    /// How busy a point's bands may be, as their brightness variances added, in 8-bit levels squared: a plain wall's grain adds up to about 15 and keeps a weight near 0.93, a poster's edge is in the thousands and gets about 0.
+    static let busy: Float = 200
+    /// How far a channel's gain may stray from the brightness gain.
+    static let tint: Float = 0.08
+
     static func edgeRatios(room px: UnsafePointer<UInt8>, stride: Int, width w: Int, height h: Int, real: [UInt8], box: (x: Int, y: Int, w: Int, h: Int)) -> Ratios {
         let H = Double(h), depth = max(1, Int((0.01 * H).rounded())), gap = max(2, Int((0.002 * H).rounded())), step = max(1.0, H / 270)
         let (bx, by, bw, bh) = box
-        /// The mean of red, green and blue over a rect of `bytes`, cut to `limit`. nil: nothing left.
-        func mean(_ bytes: UnsafePointer<UInt8>, _ rowBytes: Int, _ limit: (Int, Int), _ x: Int, _ y: Int, _ rw: Int, _ rh: Int) -> SIMD3<Float>? {
+        /// The mean of red, green and blue over a rect of `bytes`, cut to `limit`, and the variance of its brightness. nil: nothing left.
+        func band(_ bytes: UnsafePointer<UInt8>, _ rowBytes: Int, _ limit: (Int, Int), _ x: Int, _ y: Int, _ rw: Int, _ rh: Int) -> (mean: SIMD3<Float>, busy: Float)? {
             let xa = max(0, x), ya = max(0, y), xb = min(limit.0, x + rw), yb = min(limit.1, y + rh)
             guard xb > xa, yb > ya else { return nil }
-            var sum = SIMD3<Float>.zero
-            for yy in ya..<yb { for xx in xa..<xb { let i = yy * rowBytes + xx * 4; sum += SIMD3(Float(bytes[i]), Float(bytes[i + 1]), Float(bytes[i + 2])) } }
-            return sum / Float((xb - xa) * (yb - ya))
+            var sum = SIMD3<Float>.zero, squares: Float = 0
+            for yy in ya..<yb { for xx in xa..<xb {
+                let i = yy * rowBytes + xx * 4, c = SIMD3(Float(bytes[i]), Float(bytes[i + 1]), Float(bytes[i + 2]))
+                sum += c
+                let y = simd_dot(c, luma)
+                squares += y * y
+            } }
+            let n = Float((xb - xa) * (yb - ya)), mean = sum / n, y = simd_dot(mean, luma)
+            return (mean, max(0, squares / n - y * y))
         }
-        var raw: [SIMD3<Float>?] = [], counts: [Int] = []
+        /// One point: its brightness gain, the color part (each channel's gain over the brightness gain, less 1) and how much it is trusted.
+        struct Point { var gain: Float, color: SIMD3<Float>, trust: Float }
+        var points: [Point] = [], counts: [Int] = []
         real.withUnsafeBufferPointer { f in
             guard let fp = f.baseAddress else { return }
             // Inside: the frame, its top left at 0. Outside: the room, from the picture's top left.
             func add(_ inside: (Int, Int, Int, Int), _ outside: (Int, Int, Int, Int)) {
-                guard let i = mean(fp, bw * 4, (bw, bh), inside.0, inside.1, inside.2, inside.3),
-                      let o = mean(px, stride, (w, h), outside.0, outside.1, outside.2, outside.3) else { raw.append(nil); return }
-                raw.append(simd_clamp((i + 2) / (o + 2), SIMD3(repeating: 0.5), SIMD3(repeating: 2)))
+                guard let i = band(fp, bw * 4, (bw, bh), inside.0, inside.1, inside.2, inside.3),
+                      let o = band(px, stride, (w, h), outside.0, outside.1, outside.2, outside.3) else { points.append(Point(gain: 1, color: .zero, trust: 0)); return }
+                let gain = min(max((simd_dot(i.mean, luma) + 2) / (simd_dot(o.mean, luma) + 2), 0.5), 2)
+                var color = (i.mean + 2) / (o.mean + 2) / gain - 1
+                // No change in brightness from the color part, and no channel more than `tint` off; the color's direction is kept.
+                color -= SIMD3(repeating: simd_dot(color, luma))
+                let most = simd_reduce_max(simd_abs(color))
+                if most > tint { color *= tint / most }
+                points.append(Point(gain: gain, color: color, trust: exp(-(i.busy + o.busy) / busy)))
             }
             for (side, length) in [bw, bh, bw, bh].enumerated() {
                 let n = max(1, Int((Double(length) / step).rounded()))
@@ -274,14 +297,21 @@ package enum RoomCanvas {
                 }
             }
         }
-        // Smoothed around the loop, counting only points that had room outside.
-        let n = raw.count, sigma = 0.02 * H / step, radius = min(n / 2, Int((3 * sigma).rounded(.up)))
-        let kernel = (-radius...radius).map { Float(exp(-Double($0 * $0) / (2 * sigma * sigma))) }
+        // Around the loop, each point the trusted mean of its neighbors. Where under a tenth of a full plain neighborhood is trusted, it goes that much of the way back to 1.
+        let n = points.count, sigma = 0.06 * H / step, radius = min(n / 2, Int((3 * sigma).rounded(.up)))
+        var kernel = (-radius...radius).map { Float(exp(-Double($0 * $0) / (2 * sigma * sigma))) }
+        let total = kernel.reduce(0, +)
+        kernel = kernel.map { $0 / total }
         var values = [SIMD3<Float>](repeating: .one, count: n)
         for i in 0..<n {
-            var sum = SIMD3<Float>.zero, weight: Float = 0
-            for (j, k) in kernel.enumerated() { if let r = raw[((i + j - radius) % n + n) % n] { sum += r * k; weight += k } }
-            if weight > 0 { values[i] = sum / weight }
+            var gain: Float = 0, color = SIMD3<Float>.zero, weight: Float = 0
+            for (j, k) in kernel.enumerated() {
+                let p = points[((i + j - radius) % n + n) % n], q = p.trust * k
+                gain += p.gain * q; color += p.color * q; weight += q
+            }
+            guard weight > 1e-6 else { continue }
+            let sure = min(1, weight / 0.1)
+            values[i] = (1 + (gain / weight - 1) * sure) * (1 + color / weight * sure)
         }
         return Ratios(counts: counts, values: values)
     }
