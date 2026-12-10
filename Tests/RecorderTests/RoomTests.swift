@@ -475,10 +475,17 @@ final class RoomTests: XCTestCase {
     }
 
     func testTrashMovesFolderAway() throws {
-        try withLibrary { dir in
+        let fm = FileManager.default
+        let fake = fm.temporaryDirectory.appendingPathComponent("fake-trash-\(UUID().uuidString)")
+        try fm.createDirectory(at: fake, withIntermediateDirectories: true)
+        let before = Rooms.trashItem
+        Rooms.trashItem = { try fm.moveItem(at: $0, to: fake.appendingPathComponent($0.lastPathComponent)) }
+        defer { Rooms.trashItem = before; try? fm.removeItem(at: fake) }
+        try withLibrary { _ in
             let saved = try Rooms.save(room("Office"), image: picture(0.5), desk: nil, reference: picture(0.5))
             try Rooms.trash(saved.id)
-            XCTAssertFalse(FileManager.default.fileExists(atPath: saved.folder.path))
+            XCTAssertFalse(fm.fileExists(atPath: saved.folder.path))
+            XCTAssertTrue(fm.fileExists(atPath: fake.appendingPathComponent(saved.id.uuidString).appendingPathComponent("room.json").path))
             XCTAssertNil(Rooms.find(saved.id))
             XCTAssertTrue(Rooms.all().isEmpty)
             XCTAssertThrowsError(try Rooms.trash(saved.id))

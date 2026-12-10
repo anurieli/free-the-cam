@@ -8,6 +8,9 @@ package enum Rooms {
     /// Tests point this at a temporary folder.
     package static var folder: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Free the Cam/Rooms")
 
+    /// How a folder goes to the Trash. Tests replace it so nothing lands in the real Trash.
+    package static var trashItem: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+
     package struct Saved: Identifiable, Equatable {
         package var room: Room
         package let folder: URL
@@ -66,7 +69,7 @@ package enum Rooms {
     /// To the macOS Trash, so it can be put back.
     package static func trash(_ id: UUID) throws {
         guard let saved = find(id) else { throw RecorderError("That room isn't saved any more.") }
-        try FileManager.default.trashItem(at: saved.folder, resultingItemURL: nil)
+        try trashItem(saved.folder)
     }
 
     /// "Office" stays "Office" if free, else "Office 2", "Office 3". Case does not tell names apart.
