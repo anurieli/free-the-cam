@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Combine
+import SwiftUI
 import XCTest
 @testable import Agents
 @testable import Capture
@@ -477,6 +478,182 @@ extension SoundTests {
         XCTAssertEqual(edit.timeline.sound, Sound.builtIn[0])
         try await edit.voiceReady()
         XCTAssertEqual(edit.media!.voiceFiles[0], sounded)
+    }
+
+    // MARK: The Sound tab
+
+    /// Presets go to a folder in the test's own, and the Trash is a folder there too.
+    private func ownPresets() -> () -> Void {
+        let wasFolder = Sounds.folder, wasTrash = Sounds.trash, bin = dir.appendingPathComponent("Trash")
+        Sounds.folder = dir.appendingPathComponent("Sounds")
+        Sounds.trash = { file in
+            try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: file, to: bin.appendingPathComponent(UUID().uuidString + file.lastPathComponent))
+        }
+        return { Sounds.folder = wasFolder; Sounds.trash = wasTrash }
+    }
+
+    @MainActor func testPresetsAndUndoDelete() async throws {
+        let back = ownPresets()
+        defer { back() }
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        XCTAssertEqual(edit.presets.map(\.name), ["Bright and even", "Lean", "Warm"], "None is not a preset")
+        XCTAssertThrowsError(try edit.savePreset(named: "Mine"), "no sound to save")
+        edit.choose(sound: Sound.builtIn[0])
+        try edit.savePreset(named: "Mine")
+        XCTAssertEqual(edit.presets.map(\.name), ["Bright and even", "Lean", "Warm", "Mine"])
+        XCTAssertEqual(edit.presets.map(\.mine), [false, false, false, true])
+        XCTAssertEqual(edit.presets[3].sound.target, Sound.builtIn[0].target)
+        XCTAssertNil(edit.deletedPreset)
+        try edit.deletePreset("Mine")
+        XCTAssertEqual(edit.deletedPreset, "Mine")
+        XCTAssertFalse(edit.presets.contains { $0.name == "Mine" })
+        XCTAssertEqual(edit.timeline.sound?.target, Sound.builtIn[0].target)   // the take keeps its copy
+        try edit.undoDelete()
+        XCTAssertNil(edit.deletedPreset)
+        XCTAssertTrue(edit.presets.contains { $0.name == "Mine" })
+        XCTAssertThrowsError(try edit.undoDelete(), "only the last delete, once")
+        XCTAssertThrowsError(try edit.renamePreset("Lean", to: "x"))
+        XCTAssertThrowsError(try edit.deletePreset("Warm"))
+        try edit.renamePreset("Mine", to: "Ours")
+        XCTAssertEqual(edit.presets.map(\.name).last, "Ours")
+        XCTAssertEqual(edit.timeline.sound?.name, "Bright and even", "a rename never changes the take")
+        // Undo is only while the panel is open.
+        try edit.deletePreset("Ours")
+        edit.forgetDelete()
+        XCTAssertNil(edit.deletedPreset)
+        XCTAssertThrowsError(try edit.undoDelete())
+    }
+
+    @MainActor func testOneSliderDragIsOneUndoStep() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        edit.choose(sound: Sound.builtIn[0])
+        for v in stride(from: 0.0, through: 4, by: 0.5) { edit.dragSound { $0.adjust.presence = v } }
+        edit.endSound("Presence")
+        edit.undo()
+        XCTAssertEqual(edit.timeline.sound?.adjust.presence, 0)
+    }
+
+    @MainActor func testAPresetFromARecording() async throws {
+        let back = ownPresets()
+        defer { back() }
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        let short = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 * 5)), in: dir, name: "Short one.wav")
+        do {
+            try await edit.addPreset(from: short)
+            XCTFail("too little talking")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("30 seconds"), error.localizedDescription)
+        }
+        XCTAssertEqual(edit.presets.count, 3, "nothing saved")
+        let long = try SoundFixture.wav(SoundFixture.speechLike(), in: dir, name: "A voice I like.wav")
+        try await edit.addPreset(from: long)
+        XCTAssertEqual(edit.presets.last?.name, "A voice I like")
+        XCTAssertEqual(edit.timeline.sound?.name, "A voice I like", "it is used right away")
+        XCTAssertTrue(edit.timeline.sound?.hasTone == true)
+        XCTAssertTrue(edit.timeline.clean)
+    }
+
+    @MainActor func testACurveForEachTile() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        let bright = Sound.builtIn[0]
+        // Before the take is measured: the target's own shape.
+        XCTAssertEqual(edit.curve(for: bright), VoiceSound.eq(bright, tone: Array(repeating: 0, count: Sound.bands.count)))
+        XCTAssertEqual(edit.curve(for: Sound()), Array(repeating: 0, count: Sound.bands.count))
+        await edit.measureTone()
+        let tone = try XCTUnwrap(edit.takeTone)
+        XCTAssertEqual(edit.curve(for: bright), VoiceSound.eq(bright, tone: tone))
+        XCTAssertNotEqual(edit.curve(for: bright), edit.curve(for: Sound.builtIn[2]))
+    }
+
+    @MainActor func testASliderPutBackAndThePresetsOwnValues() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        edit.choose(sound: Sound.builtIn[0])
+        edit.dragSound { $0.evenness = 0.2; $0.loudness = -18; $0.adjust.air = 3; $0.strength = 0.4 }
+        edit.endSound("Drag")
+        edit.putBack(\.evenness, "Evenness")
+        XCTAssertEqual(edit.undoName, "Reset Evenness")
+        XCTAssertEqual(edit.timeline.sound?.evenness, Sound.builtIn[0].evenness)
+        edit.putBack(\.loudness, "Loudness")
+        XCTAssertEqual(edit.timeline.sound?.loudness, -14)
+        edit.putBack(\.adjust.air, "Air")
+        XCTAssertEqual(edit.timeline.sound?.adjust.air, 0)
+        edit.putBack(\.strength, "Strength")
+        XCTAssertEqual(edit.timeline.sound?.strength, 1)
+    }
+
+    /// Opening Sound makes Clean's voice ahead, so a peek has it ready.
+    @MainActor func testTheCleanVoiceIsMadeAheadForAPeek() async throws {
+        let edit = try await SoundFixture.editor(in: dir, withAddedPart: true)
+        defer { edit.close() }
+        edit.choose(sound: Sound.builtIn[0])
+        edit.prepareClean()
+        try await edit.voiceReady()
+        await edit.cleanPrepared()
+        let clean = EditorModel.voiceFiles(edit.media!, .init(clean: true, sound: nil))
+        XCTAssertEqual(clean.count, 3, "the take, a part inserted and a part recorded after")
+        for file in clean { XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), file.lastPathComponent) }
+        let made = try clean.map { try XCTUnwrap(FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date) }
+        edit.peekSound(true)
+        try await edit.voiceReady()
+        XCTAssertTrue(EditorModel.same(edit.media!.voiceFiles, clean))
+        XCTAssertEqual(try clean.map { try XCTUnwrap(FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date) }, made, "not made again")
+        edit.peekSound(false)
+    }
+
+    /// The editor with Sound open fits at the smallest window and full size. With RECORDER_SHOTS set, pictures of it go there.
+    @MainActor func testSoundPanelShots() async throws {
+        _ = NSApplication.shared
+        let back = ownPresets()
+        defer { back() }
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        let long = try SoundFixture.wav(SoundFixture.speechLike(), in: dir, name: "Like my favorite show.wav")
+        try await edit.addPreset(from: long)
+        edit.choose(sound: Sound.builtIn[0])
+        edit.dragSound { $0.adjust.presence = 2; $0.adjust.box = -2; $0.strength = 0.8 }
+        edit.endSound("Drag")
+        await edit.measureTone()
+        try await edit.voiceReady()
+        let wasAdvanced = UserDefaults.standard.object(forKey: "soundAdvanced"), wasPanel = UserDefaults.standard.object(forKey: "editPanel")
+        defer {
+            UserDefaults.standard.set(wasAdvanced, forKey: "soundAdvanced")
+            UserDefaults.standard.set(wasPanel, forKey: "editPanel")
+        }
+        let model = AppModel.shared
+        let library = TakeLibrary(root: dir)
+        for (size, name) in [(NSSize(width: 1512, height: 982), "sound-panel-1512"), (Fit.smallest, "sound-panel-800")] {
+            for advanced in [false, true] {
+                UserDefaults.standard.set(advanced, forKey: "soundAdvanced")
+                UserDefaults.standard.set("sound", forKey: "editPanel")
+                let view = VStack(spacing: 1) {
+                    HStack(spacing: 1) {
+                        TakesList(model: model, library: library).frame(width: 240)
+                        EditorView(model: model, edit: edit)
+                    }
+                    EditorBar(model: model, edit: edit)
+                }
+                .environment(\.fit, Fit.of(size))
+                let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
+                XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size)")
+                XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, "\(size)")
+                guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { continue }
+                let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark).background(Color.windowBack))
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .seconds(1.5))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(name)\(advanced ? "-advanced" : "").png"))
+            }
+        }
     }
 }
 

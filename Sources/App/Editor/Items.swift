@@ -91,21 +91,30 @@ struct ItemsPanel: View {
     /// Starts with Already cut open. For pictures of the panel.
     var cutsOpen = false
     @AppStorage("editPanel") private var panel = "cuts"
+    @Environment(\.fit) private var fit
+
+    /// Sound is offered only for a take with its own voice. Asked for on one without, Items shows.
+    private var shown: String { panel == "sound" && edit.take.wav == nil ? "cuts" : panel }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("", selection: $panel) {
+            Picker("", selection: Binding(get: { shown }, set: { panel = $0 })) {
                 Text("Items").tag("cuts")
                 Text("Transcript").tag("transcript")
                 Text("Color").tag("color")
+                if edit.take.wav != nil { Text("Sound").tag("sound") }
             }
             .pickerStyle(.segmented).labelsHidden().focusable(false)
-            .howTo("Pick a type", "Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, above. Transcript lets you cut by deleting words. Color changes how the picture looks.")
+            // Four names fit a narrow panel only in the small size.
+            .controlSize(EditorView.side(fit) < 260 && edit.take.wav != nil ? .small : .regular)
+            .howTo("Pick a type", "Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, above. Transcript lets you cut by deleting words. Color changes how the picture looks. Sound changes how your voice sounds.")
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
-            if panel == "transcript" {
+            if shown == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
-            } else if panel == "color" {
+            } else if shown == "color" {
                 ColorPanel(edit: edit, color: edit.color)
+            } else if shown == "sound" {
+                SoundPanel(edit: edit)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {

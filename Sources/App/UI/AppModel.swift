@@ -371,11 +371,11 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
         peekMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
-            if event.charactersIgnoringModifiers == "\\" { MainActor.assumeIsolated { self?.edit?.peek(false) } }
+            if event.charactersIgnoringModifiers == "\\" { MainActor.assumeIsolated { self?.edit?.peek(false); self?.edit?.peekSound(false, key: nil) } }
             return event
         }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
-        requestTimer = repeating(0.5) { [weak self] in self?.takeRequests(); self?.edit?.checkPeek() }
+        requestTimer = repeating(0.5) { [weak self] in self?.takeRequests(); self?.edit?.checkPeek(); self?.edit?.checkSoundPeek() }
         noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera() }
         useMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
             MainActor.assumeIsolated { self?.lastUse = Date() }
@@ -1870,9 +1870,11 @@ extension AppModel {
         case 36, 76: if edit.blurTool != nil { edit.finishDrawing(); return true }
         default: break
         }
-        // Held: the picture shows without color until it is let go.
+        // Held: the picture shows without color until it is let go. With Sound open, the voice plays without its sound instead.
         if key == "\\" {
-            if !event.isARepeat { edit.peek(true, key: event.keyCode) }
+            if !event.isARepeat {
+                if UserDefaults.standard.string(forKey: "editPanel") == "sound", edit.take.wav != nil { edit.peekSound(true, key: event.keyCode) } else { edit.peek(true, key: event.keyCode) }
+            }
             return true
         }
         let action: () -> Void

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Document
 import Foundation
 import Render
@@ -96,6 +97,127 @@ extension EditorModel {
             sound.loudness = -14
         }
         change("Reset Sound") { $0.sound = sound }
+    }
+
+    /// A slider put back by a double-click: the adjust to 0, strength to full, evenness and loudness to the picked preset's own.
+    func putBack(_ path: WritableKeyPath<Sound, Double>, _ title: String) {
+        guard let sound = timeline.sound else { return }
+        let from: Sound = path == \Sound.strength ? Sound() : picked(sound) ?? Sound()
+        let rest: Double = from[keyPath: path]
+        guard sound[keyPath: path] != rest else { return }
+        change("Reset \(title)") { $0.sound?[keyPath: path] = rest }
+    }
+
+    /// The built-in or saved preset a sound was picked from, when it is still there.
+    private func picked(_ sound: Sound) -> Sound? {
+        guard let name = sound.name else { return nil }
+        return Sound.builtIn.first { $0.name == name } ?? Sounds.load(name)
+    }
+
+    // MARK: Presets
+
+    /// The presets to pick from: the built-in ones, then the person's own. None is not one of them.
+    var presets: [(name: String, sound: Sound, mine: Bool)] {
+        Sound.builtIn.compactMap { s in s.name.map { ($0, s, false) } }
+            + Sounds.names.compactMap { name in Sounds.load(name).map { (name, $0, true) } }
+    }
+
+    /// Keeps the sound on the take as a preset of its own. The take is not changed.
+    @discardableResult func savePreset(named name: String) throws -> String {
+        guard let sound = timeline.sound else { throw RecorderError("Pick a sound first.") }
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw RecorderError("Give the preset a name.") }
+        let saved = try Sounds.save(sound, named: name)
+        objectWillChange.send()
+        return saved
+    }
+
+    /// Measures the voice in a recording the person likes, keeps it as a preset named after the file, and uses it.
+    func addPreset(from url: URL) async throws {
+        let measured = try await Task.detached(priority: .userInitiated) { try Sounds.fromRecording(url) }.value
+        var sound = measured
+        sound.name = try Sounds.save(measured, named: measured.name ?? "Sound")
+        objectWillChange.send()
+        guard !closed else { return }
+        choose(sound: sound)
+    }
+
+    private func mine(_ name: String) throws {
+        guard !Sound.builtIn.contains(where: { $0.name == name }) else { throw RecorderError("The sounds that come with Free the Cam can't be changed.") }
+    }
+
+    /// Renames a preset of the person's own. Takes that use it keep their sound, and its old name.
+    @discardableResult func renamePreset(_ name: String, to new: String) throws -> String {
+        try mine(name)
+        guard !new.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw RecorderError("Give the preset a name.") }
+        let renamed = try Sounds.rename(name, to: new)
+        objectWillChange.send()
+        return renamed
+    }
+
+    /// Moves a preset of the person's own to the Trash. Takes that use it keep their sound. Undo puts it back while the tab is open.
+    func deletePreset(_ name: String) throws {
+        try mine(name)
+        deletedBytes = try Sounds.delete(name)
+        deletedPreset = name
+    }
+
+    /// Puts the last deleted preset back. Only the last one, and only once.
+    func undoDelete() throws {
+        guard let name = deletedPreset, let bytes = deletedBytes else { throw RecorderError("There is no preset to put back.") }
+        _ = try Sounds.restore(bytes, named: name)
+        forgetDelete()
+    }
+
+    /// The tab closed: a delete can't be undone from it any more.
+    func forgetDelete() {
+        deletedPreset = nil
+        deletedBytes = nil
+    }
+
+    // MARK: The tab
+
+    /// What a sound does to this take's voice, in dB for each band, for its tile. The target's own shape until the take is measured.
+    func curve(for sound: Sound) -> [Double] {
+        VoiceSound.eq(sound, tone: takeTone ?? Array(repeating: 0, count: Sound.bands.count))
+    }
+
+    /// Measures the take's voice once, off the main thread, for the curves.
+    func measureTone() async {
+        guard !toneMeasured, let wav = take.wav else { return }
+        toneMeasured = true
+        let bytes = Int64((try? wav.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        let tone = await Task.detached(priority: .utility) { Self.tone(of: wav, bytes: bytes) }.value
+        if tone == nil { toneMeasured = false }  // it may read next time
+        guard !closed else { return }
+        takeTone = tone
+    }
+
+    /// Starts making Clean's voice for every recording in the take, so holding the key to hear without the sound plays at once.
+    /// It waits for a voice being made, and the next one waits for it, so no file is written twice at once.
+    func prepareClean() {
+        guard canSound, !closed, let media else { return }
+        let wavs = ([media] + media.fills.keys.sorted().compactMap { media.fills[$0] } + media.more.compactMap(\.media))
+            .filter(\.hasVoice).compactMap { EditMedia.wav(of: $0.movie) }
+        let before = voicePrep, making = voiceWork
+        voicePrep = Task.detached(priority: .utility) {
+            await before?.value
+            _ = try? await making?.value
+            for wav in wavs where !Task.isCancelled { _ = try? Self.cleaned(wav, voice: .init(clean: true, sound: nil)) }
+        }
+    }
+
+    /// For tests: waits until Clean's voice made ahead is done.
+    func cleanPrepared() async { await voicePrep?.value }
+
+    /// Hold the key to hear the voice without its sound. Like `peekSound`, and the key is kept to notice when it is let go elsewhere.
+    func peekSound(_ on: Bool, key: UInt16?) {
+        peekSound(on)
+        soundPeekKey = soundPeeking ? key : nil
+    }
+
+    /// The key may have been let go where nobody heard.
+    func checkSoundPeek() {
+        if soundPeeking, let k = soundPeekKey, !CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(k)) { peekSound(false, key: nil) }
     }
 
     /// For tests: waits until no voice is being made.

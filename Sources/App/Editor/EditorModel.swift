@@ -65,11 +65,21 @@ final class EditorModel: ObservableObject {
     /// The voice plays as Clean makes it, without the sound, while a key is held. Never saved. Only `peekSound` sets it,
     /// and it ends by itself when the sound goes away.
     @Published private(set) var soundPeeking = false
+    /// The key held for a peek at the voice without its sound, to notice when it is let go where nobody heard.
+    var soundPeekKey: UInt16?
+    /// The take's voice as measured, for the curves on the Sound tiles. nil until measured, or when there is too little speech.
+    @Published var takeTone: [Double]?
+    var toneMeasured = false
+    /// The preset just deleted, and its file, so Undo in the Sound tab can put it back while the tab is open.
+    @Published var deletedPreset: String?
+    var deletedBytes: Data?
+    /// Making Clean's voice ahead, so a peek at the voice without its sound has it ready. Voices made after it wait for it.
+    var voicePrep: Task<Void, Never>?
     /// Counts each change to the voice asked for. A voice made for an older one is dropped when it is ready.
     private(set) var voiceGeneration = 0
     private var voiceAsked: VoiceChoice?
     /// Making the voices, off the main thread. Closing the editor stops it before the next file.
-    private var voiceWork: Task<EditMedia, Error>?
+    private(set) var voiceWork: Task<EditMedia, Error>?
     @Published var problem: String?
     @Published var selection: Selection? { didSet { selected() } }
     /// What the Items panel shows, and what is selected in it.
@@ -189,6 +199,7 @@ final class EditorModel: ObservableObject {
         wordList = nil
         color.task?.cancel()
         voiceWork?.cancel()
+        voicePrep?.cancel()
         cleaner.stop()
         finder.stop()
         closed = true
@@ -346,7 +357,7 @@ final class EditorModel: ObservableObject {
 
     /// The voice `choice` asks for, made the first time it is asked for. nil: the recording as it is.
     /// Each recording is measured and made on its own. Stops before it starts on a file once its task is cancelled.
-    private nonisolated static func cleaned(_ wav: URL, voice choice: VoiceChoice) throws -> URL? {
+    nonisolated static func cleaned(_ wav: URL, voice choice: VoiceChoice) throws -> URL? {
         let bytes = Int64((try? wav.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         let target = voiceURL(for: wav, bytes: bytes, choice)
         guard target != wav else { return nil }
@@ -436,8 +447,10 @@ final class EditorModel: ObservableObject {
         let wanted = Self.voiceFiles(media, choice)
         guard !Self.same(media.voiceFiles, wanted), !cleaning else { return }
         cleaning = true
-        let generation = voiceGeneration, movie = take.movie, files = Set(media.fills.keys), more = more
+        let generation = voiceGeneration, movie = take.movie, files = Set(media.fills.keys), more = more, prep = voicePrep
         let work = Task.detached(priority: .userInitiated) {
+            // Never two at once on the same file: Clean's voice made ahead is finished first, then found here.
+            await prep?.value
             var new = try await EditMedia.open(movie: movie, wav: wav, voice: try Self.cleaned(wav, voice: choice))
             new.fills = try await Self.openFills(files, near: movie, voice: choice)
             new.more = try await Self.openMore(more, near: movie, voice: choice)

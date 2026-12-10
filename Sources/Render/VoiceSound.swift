@@ -17,7 +17,7 @@ package enum VoiceSound {
 
     /// The EQ for each band in `Sound.bands`, in dB: the gap from `tone` to the target, smoothed, held to ±6 dB and left at 0
     /// below 100 Hz and above 12.5 kHz, times the strength; then the adjust, held to ±12 dB. Only the adjust without a tone.
-    static func eq(_ sound: Sound, tone: [Double]?) -> [Double] {
+    package static func eq(_ sound: Sound, tone: [Double]?) -> [Double] {
         var g = [Double](repeating: 0, count: Sound.bands.count)
         if let tone, tone.count == g.count, sound.hasTone {
             let strength = sound.strength.isFinite ? min(max(sound.strength, 0), 1) : 1
