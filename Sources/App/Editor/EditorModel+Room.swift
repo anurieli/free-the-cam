@@ -16,10 +16,11 @@ extension EditorModel {
         return seen == nil
     }
 
-    /// Puts a room on the take, or takes it off with nil. One undo step. The light is matched to camera 1 at the playhead.
+    /// Puts a room on the take, or takes it off with nil. One undo step. The light is matched to camera 1 at `at` (recording seconds): for a room just made,
+    /// the moment it was made from; for a saved room picked from the tiles, nil, the playhead.
     /// A room put on a take with blurs gives a new frame, so the person is told to check them.
-    func setRoom(_ saved: Rooms.Saved?) {
-        let new = saved.map { Timeline.RoomRef(id: $0.id, name: $0.room.name, at: head.recorded) }
+    func setRoom(_ saved: Rooms.Saved?, at: Double? = nil) {
+        let new = saved.map { Timeline.RoomRef(id: $0.id, name: $0.room.name, at: at ?? head.recorded) }
         if let saved { roomsSeen[saved.id] = .some(saved) }
         let before = timeline.room, shown = room != nil
         change("Room") { $0.room = new }
@@ -98,5 +99,14 @@ extension EditorModel {
     /// Camera 1 at the playhead, as it was recorded: no color, no blur, no layout. Up to 3840 wide. The frame a room is made from.
     func cameraStill() async -> CGImage? {
         await media?.cameraFrame(timeline, at: head.recorded, camera: 1, maxWidth: 3840)
+    }
+
+    /// What a room is made from, at the playhead: `real`, camera 1 as recorded, which stays on the Mac in the room's files;
+    /// `sent`, the copy that goes to KIE, with the take's blurs at that moment drawn on it as the picture draws them inside a room; and `at`, the recording time, for the light.
+    func roomFrame() async -> (real: CGImage, sent: CGImage, at: Double)? {
+        let at = head.recorded, blurs = timeline.hidden
+        guard let real = await media?.cameraFrame(timeline, at: at, camera: 1, maxWidth: 3840) else { return nil }
+        let sent = await Task.detached { RoomCanvas.withBlurs(real, blurs, at: at) }.value
+        return (real, sent, at)
     }
 }

@@ -4,7 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.38 (2026-12-10)
 
-- Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 9 cents.
+- Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 9 cents, up to 18 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.
 - The raw package has a `room` folder with the room's picture, its desk and how it was made.
 - No box shows where your frame meets the room. Near the frame, the room takes on the frame's own light at its edge.
 

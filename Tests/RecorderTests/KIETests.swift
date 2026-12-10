@@ -171,6 +171,20 @@ final class KIETests: XCTestCase {
         }
     }
 
+    /// Only an https address is fetched: any other is an answer that can't be read.
+    func testResultMustBeHTTPS() async throws {
+        for address in ["http://f.example/out.png", "file:///etc/hosts", "ftp://f.example/out.png", "f.example/out.png", "https:///out.png"] {
+            let fake = Fake([Self.info: [Self.state("success", result: #"{"resultUrls":["\#(address)"]}"#)]])
+            do {
+                _ = try await KIE.wait(task: "t1", key: "k", send: fake.send, sleep: Self.noSleep)
+                XCTFail("\(address) should not be fetched")
+            } catch { XCTAssertEqual(error as? KIE.Problem, .unreadable, address) }
+        }
+        let fake = Fake([Self.info: [Self.state("success", result: #"{"resultUrls":["HTTPS://f.example/out.png"]}"#)]])
+        let url = try await KIE.wait(task: "t1", key: "k", send: fake.send, sleep: Self.noSleep)
+        XCTAssertEqual(url.host, "f.example")
+    }
+
     func testWordsDefaultAndAgain() {
         let plain = KIE.words("", again: false)
         XCTAssertTrue(plain.contains("The room: a spacious modern home office with a large dark walnut desk, a bookshelf and a plant"))

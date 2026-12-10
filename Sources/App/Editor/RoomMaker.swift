@@ -42,8 +42,9 @@ final class RoomMaker: ObservableObject {
     nonisolated static let offLine = "The room came back out of line with the frame. Try again."
 
     /// Two calls at once, each made once more if its answer doesn't line up with the frame. Ends `.picking` with one or two choices, in a stable order, or `.failed` with the first call's problem.
-    /// With `again`, the saved room goes too, without the person in it, so KIE keeps the same room.
-    func make(frame: CGImage, size: RoomSize, words: String, again: Rooms.Saved?) async {
+    /// `sent` is the copy of `frame` that goes to KIE, with the take's blurs on it (the frame itself when nil): the canvas is made from it and the answer lined up with it.
+    /// The room keeps the real `frame`, since it stays on the Mac. With `again`, the saved room goes too, without the person in it, so KIE keeps the same room.
+    func make(frame: CGImage, sent: CGImage? = nil, size: RoomSize, words: String, again: Rooms.Saved?) async {
         if case .working = state { return }
         choices = []
         guard let key = key()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
@@ -51,20 +52,22 @@ final class RoomMaker: ObservableObject {
             return
         }
         state = .working("Sending the frame")
-        let send = send, sleep = sleep, prompt = KIE.words(words, again: again != nil)
+        let send = send, sleep = sleep, prompt = KIE.words(words, again: again != nil), sent = sent ?? frame
         do {
             // The pictures are made before anything is sent, so a room that can't be read sends nothing.
-            let canvas = try await Task.detached { try Self.canvas(frame: frame, size: size, again: again) }.value
+            let canvas = try await Task.detached { try Self.canvas(frame: sent, size: size, again: again) }.value
             // One upload for both calls: the same picture, sent once.
             var images = [try await KIE.upload(canvas.jpeg, name: "canvas.jpg", key: key, send: send)]
             if let old = canvas.old { images.append(try await KIE.upload(old, name: "room.jpg", key: key, send: send)) }
+            // Stopped while sending, as when the take closes: no room is asked for.
+            try Task.checkCancellation()
             state = .working("Making the room, about a minute")
             let lining: @Sendable () async -> Void = { [weak self] in await self?.liningUp() }
             let results = await withTaskGroup(of: (Int, Result<Choice, Error>).self) { group in
                 for i in 0..<2 {
                     group.addTask {
                         do {
-                            return (i, .success(try await Self.call(canvas: canvas.image, place: canvas.place, frame: frame, prompt: prompt, images: images, key: key, send: send, sleep: sleep, lining: lining)))
+                            return (i, .success(try await Self.call(canvas: canvas.image, place: canvas.place, frame: frame, sent: sent, prompt: prompt, images: images, key: key, send: send, sleep: sleep, lining: lining)))
                         } catch {
                             return (i, .failure(error))
                         }
@@ -112,7 +115,7 @@ final class RoomMaker: ObservableObject {
     // MARK: Off the main thread
 
     /// The canvas to send, as a picture and as a JPEG, where the frame is in it, and with `again` the saved room without the person, as a JPEG.
-    /// Not private so `--room-check` can write the exact picture that was sent.
+    /// `frame` is the copy that leaves the Mac. Not private so `--room-check` can write the exact picture that was sent.
     nonisolated static func canvas(frame: CGImage, size: RoomSize, again: Rooms.Saved?) throws -> (image: CGImage, place: CGRect, jpeg: Data, old: Data?) {
         let place = RoomCanvas.place(camera: CGSize(width: frame.width, height: frame.height), size: size)
         let image = RoomCanvas.canvas(frame: frame, place: place)
@@ -125,8 +128,8 @@ final class RoomMaker: ObservableObject {
         return (image, place, sent, data)
     }
 
-    /// One call: start, wait, fetch, line up. Made once more when the answer doesn't line up.
-    private nonisolated static func call(canvas: CGImage, place: CGRect, frame: CGImage, prompt: String, images: [URL], key: String,
+    /// One call: start, wait, fetch, line up. Made once more when the answer doesn't line up. The answer is lined up with the canvas that was sent, made from `sent`.
+    private nonisolated static func call(canvas: CGImage, place: CGRect, frame: CGImage, sent: CGImage, prompt: String, images: [URL], key: String,
                                          send: KIE.Send, sleep: Sleep, lining: @Sendable () async -> Void) async throws -> Choice {
         for _ in 0..<2 {
             let task = try await KIE.start(prompt: prompt, images: images, key: key, send: send)
@@ -137,18 +140,19 @@ final class RoomMaker: ObservableObject {
             guard let result = decode(data) else { throw KIE.Problem.unreadable }
             if let fit = RoomCanvas.register(canvas: canvas, result: result, place: place),
                RoomCanvas.acceptable(fit, canvas: RoomCanvas.size, result: CGSize(width: result.width, height: result.height)) {
-                return finish(canvas: canvas, result: result, fit: fit, place: place, frame: frame)
+                return finish(canvas: canvas, result: result, fit: fit, place: place, frame: frame, sent: sent)
             }
         }
         throw RecorderError(offLine)
     }
 
     /// The answer at the canvas's size, the desk line, the light matched to the frame, and the two layers.
-    private nonisolated static func finish(canvas: CGImage, result: CGImage, fit: RoomCanvas.Fit, place: CGRect, frame: CGImage) -> Choice {
+    /// The desk line and the light compare the answer with what was sent, blurs and all; the layers hold the real frame.
+    private nonisolated static func finish(canvas: CGImage, result: CGImage, fit: RoomCanvas.Fit, place: CGRect, frame: CGImage, sent: CGImage) -> Choice {
         let aligned = RoomCanvas.aligned(result: result, fit: fit)
         let line = RoomCanvas.deskLine(canvas: canvas, aligned: aligned, place: place)
         let model = aligned.cropping(to: place.integral) ?? aligned
-        let light = RoomCanvas.lightCube(model: model, real: frame)
+        let light = RoomCanvas.lightCube(model: model, real: sent)
         let made = RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: line, light: light)
         return Choice(room: made.room, desk: made.desk, deskLine: line.map { $0 / Double(aligned.height) }, fit: fit)
     }

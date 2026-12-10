@@ -52,8 +52,8 @@ final class EditorModel: ObservableObject {
     @Published private(set) var media: EditMedia?
     /// The rooms this take has looked for, by id: the saved room, or nil when its folder was gone. Only `setRoom` and `prepareRoom` fill it, so reading `room` never reads the disk.
     @Published var roomsSeen: [UUID: Rooms.Saved?] = [:]
-    /// A room being made in the Room panel. Kept while the take is open, so leaving the panel loses nothing.
-    let rooming = RoomJob()
+    /// A room being made in the Room panel. Kept while the take is open, so leaving the panel loses nothing. Tests pass one that talks to a pretend KIE.
+    let rooming: RoomJob
     @Published private(set) var timeline = Timeline() {
         didSet {
             findVersion &+= 1
@@ -149,9 +149,10 @@ final class EditorModel: ObservableObject {
     var learning = Learning.live
     var mayFind: () -> Bool = { !AppModel.shared.recording }
 
-    init(_ take: TakeItem, kits: NoteKitStore = .shared) {
+    init(_ take: TakeItem, kits: NoteKitStore = .shared, rooming: RoomJob? = nil) {
         self.take = take
         self.kits = kits
+        self.rooming = rooming ?? RoomJob()
         do {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks)
@@ -189,6 +190,8 @@ final class EditorModel: ObservableObject {
         if let wordList { NotificationCenter.default.removeObserver(wordList) }
         wordList = nil
         color.task?.cancel()
+        // A room being made stops here: nothing more is asked of KIE for a take that is closed.
+        rooming.cancel()
         cleaner.stop()
         finder.stop()
         closed = true

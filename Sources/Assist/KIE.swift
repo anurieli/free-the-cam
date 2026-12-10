@@ -106,6 +106,7 @@ package enum KIE {
     private struct Results: Decodable { let resultUrls: [String]? }
 
     /// Polls until the picture is ready. Time is counted from the sleeps, so a test with no sleep runs at once.
+    /// The picture's address must be https: anything else is an answer that can't be read, and is never fetched.
     package static func wait(task: String, key: String, send: Send, every: Duration = .seconds(5), limit: Duration = .seconds(300),
                              sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async throws -> URL {
         var elapsed = Duration.zero
@@ -134,7 +135,7 @@ package enum KIE {
             switch inner.state {
             case "success":
                 guard let json = inner.resultJson, let results = try? JSONDecoder().decode(Results.self, from: Data(json.utf8)),
-                      let first = results.resultUrls?.first, let url = URL(string: first) else { throw Problem.unreadable }
+                      let first = results.resultUrls?.first, let url = URL(string: first), url.scheme?.lowercased() == "https", url.host != nil else { throw Problem.unreadable }
                 return url
             case "fail":
                 throw Problem.failed(inner.failMsg.flatMap { $0.isEmpty ? nil : $0 } ?? "no reason given")
@@ -196,10 +197,16 @@ package enum KIEKey {
     /// Whether there is one, without asking to see it.
     package static var there: Bool { SecItemCopyMatching(what as CFDictionary, nil) == errSecSuccess }
 
+    /// Keeps `key`, or with only spaces takes the key out. A key already there is changed in place, so a save that fails never loses it.
     @discardableResult package static func save(_ key: String) -> Bool {
-        SecItemDelete(what as CFDictionary)
         let clean = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return true }
-        return SecItemAdd(what.merging([kSecValueData as String: Data(clean.utf8), kSecAttrLabel as String: "Free the Cam, KIE"]) { $1 } as CFDictionary, nil) == errSecSuccess
+        guard !clean.isEmpty else {
+            SecItemDelete(what as CFDictionary)
+            return true
+        }
+        let data = Data(clean.utf8)
+        let changed = SecItemUpdate(what as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        guard changed == errSecItemNotFound else { return changed == errSecSuccess }
+        return SecItemAdd(what.merging([kSecValueData as String: data, kSecAttrLabel as String: "Free the Cam, KIE"]) { $1 } as CFDictionary, nil) == errSecSuccess
     }
 }

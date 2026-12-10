@@ -62,6 +62,14 @@ package enum RoomCanvas {
         }
     }
 
+    /// The frame with the blurs that cover `t` (recording seconds) drawn on it, as the picture draws them on the camera inside a room: places are fractions of the frame.
+    /// The copy of the frame that leaves the Mac. Without a blur at `t`, the frame as it is.
+    package static func withBlurs(_ frame: CGImage, _ blurs: [Blur], at t: Double) -> CGImage {
+        guard blurs.contains(where: { $0.covers(t) }) else { return frame }
+        let size = CGSize(width: frame.width, height: frame.height)
+        return render(Blur.draw(blurs, at: t, on: CIImage(cgImage: frame), size: size), CGRect(origin: .zero, size: size)) ?? frame
+    }
+
     /// The room at `width`, with the frame's area filled from the room around it, heavily blurred, so no person shows.
     package static func withoutFrame(room: CGImage, place: CGRect, width: Int = 1920) -> CGImage {
         let k = CGFloat(width) / CGFloat(room.width)

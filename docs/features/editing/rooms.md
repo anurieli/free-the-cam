@@ -7,7 +7,8 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - Frame: room, in the Frame menu, opens the Room tab at the right. There is no new button in the window.
 - The tab shows the rooms you kept, each with this take's own frame in it. One click puts the take in that room. Remove room takes it off, and so does another Frame.
 - Making a room is the second half of the tab: say what the room looks like, pick Small, Medium or Large, and click Make. Pick a moment where you sit still with your arms in.
-- Before anything is sent, the tab says that one still frame of your camera goes to KIE, and that a room costs about 9 cents. Nothing is sent without a click on Make.
+- Before anything is sent, the tab says that one still frame of your camera and your description go to KIE, and that a room costs about 9 cents, up to 18 if a picture has to be made again. Nothing is sent without a click on Make.
+- The frame that goes to KIE has the take's blurs at that moment drawn on it, as the picture draws them in a room. The room's own files keep the real frame, since they stay on this Mac.
 - You get two rooms to pick from, each with your frame in it. Nothing is kept until you pick one, name it and click Save.
 - Only the area outside your frame is ever made. The real video always covers the frame, and there is no box, line or jump where it ends. The room has no hands, arms or people outside the frame.
 - Your frame is lined up where it was put, by measuring, never by trusting the AI. A room that came back off by more than 1% or turned is thrown away and made once more.
@@ -19,7 +20,8 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - What plays in the editor is what exports. Hold `\` to see the picture without color, the room included.
 - A room is kept on this Mac, with a name. Rename it, or delete it to the macOS Trash from its right-click menu. A room is never written over. The same name again gets a number.
 - A take whose room is gone plays as before, and the tab says so.
-- A room made with the camera framed differently does not fit. The tab says so, and you can make it again for this take, or use it anyway. Making it again sends this frame and the saved room without you, and says so first.
+- A room made with the camera framed differently does not fit. The tab says so, and you can make it again for this take, or use it anyway. Make it again only sets up the Make section, which says that this frame and the saved room without you will go. Nothing is sent until you click Make.
+- A take with Fix Stretched Picture is made and shown in its true shape.
 - Blurs stay over what they covered. A take framed horizontal or vertical before gets the camera's own shape inside the room, so its blurs move as with any frame change. The app says "New frame. Check that your blurs still cover things." when a room goes on or comes off and the take has blurs.
 - The KIE key is in Settings, AI, kept in the keychain. Without one, Make links there, and the settings link back.
 - Everything is saved with the edit and can be undone. The raw package has the recordings as they are, and a `room` folder.
@@ -29,7 +31,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 1. Open a take. In the Frame menu, choose Frame: room. The Room tab opens at the right.
 2. If you have not added a KIE key, click Add your KIE key in Settings, AI, paste it and save it. You only do this once.
 3. Describe the room, such as "a spacious modern home office with a large dark walnut desk". Pick Small, Medium or Large for how big you are in it.
-4. Move to a moment where you sit still with your arms in, and click Make. It takes about a minute.
+4. Move to a moment where you sit still with your arms in, and click Make. It takes about a minute. Nothing is sent before this click.
 5. Two rooms come back. Click Use this one on the one you like, name it, and click Save. It is on your take now.
 6. On another take, open Frame: room and click the room. Right-click a room to rename it or move it to the Trash.
 7. To take it off, click Remove room, or pick another Frame.
@@ -58,11 +60,15 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | On a real take a box showed: by the frame's top right edge the room was up to 58 levels brighter than the frame beside it. One light match for the whole room can't follow the camera's vignette or a lamp falling off. | Along each side, the room just outside is compared with the frame just inside, color by color, and the room near the frame is evened out to it, fading back over 22% of the height. Lines already ran on across the edge; only the light was off. |
 | 2026-12-10 | Where a red and blue poster in the frame met a white door and a plant the AI drew outside, the evening out spread a pink glow over the room by the left edge. | Only plain stretches of the edge are trusted, and the rest takes its light from plain stretches nearby, or none. The room's brightness can change, but each color by at most 8% more than the others, so it never takes on a tint. |
 | 2026-12-10 | A frame cooler than the room beside it, (87,101,114) against (103,105,104), was only half corrected, so a faint box showed. | Each color may now move up to 15% more than the others. Busy stretches are still left out, so a poster or a plant still can't tint the room. |
+| 2026-12-10 | Make it again sent the two pictures right away, before the note on what goes could be read. | It only sets up the Make section, with its note. Nothing is sent until Make is clicked. |
+| 2026-12-10 | The frame sent to KIE showed what a blur hid. | The blurs at that moment are drawn on the copy that is sent, and the answer is lined up with that copy. The room's own files keep the real frame, since they stay on this Mac. |
+| 2026-12-10 | A take with Fix Stretched Picture sent its frame stretched. | The frame goes through the take's shape fix first, as it plays, for Make and for the tiles. |
+| 2026-12-10 | "About 9 cents" left out a picture made again, and the notes did not say the description goes too. | The tab says about 9 cents (up to 18), and Settings, the how-to and this page say the description goes with the picture. |
 
 ## Known limits
 
-- A room costs about 9 cents.
-- One still of you goes to KIE. With Make it again, two pictures go: this frame and the saved room without you.
+- A room costs about 9 cents, up to 18 if a picture has to be made again.
+- One still of you, with your blurs on it, and your description go to KIE. With Make it again, two pictures go: this frame and the saved room without you.
 - The picture is 3840 by 2160 while a room is on.
 - Blurs on a take framed horizontal or vertical move, and the app says so.
 - The room is a still picture. Rooms are 16:9, with one camera and no part of a take with another room.

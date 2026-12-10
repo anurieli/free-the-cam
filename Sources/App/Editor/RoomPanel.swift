@@ -18,8 +18,10 @@ final class RoomJob: ObservableObject {
     @Published var name = ""
     @Published private(set) var saving = false
     @Published var problem: String?
-    /// What the choices were made from, so the one picked is saved with the same frame, size and words.
-    private var made: (frame: CGImage, size: RoomSize, words: String, again: Rooms.Saved?)?
+    /// What the choices were made from, so the one picked is saved with the same frame, size and words, and lit by the moment it was made from (nil: the playhead).
+    private var made: (frame: CGImage, size: RoomSize, words: String, again: Rooms.Saved?, at: Double?)?
+    /// A make started with `start`: kept, so closing the take stops it.
+    private var running: Task<Void, Never>?
 
     init(maker: RoomMaker? = nil) { self.maker = maker ?? RoomMaker() }
 
@@ -32,14 +34,35 @@ final class RoomJob: ObservableObject {
     /// A make is running: nothing about it may change until it ends.
     var busy: Bool { if case .working = maker.state { return true } else { return false } }
 
-    /// Two rooms around `frame`, to pick from. While one is being made, this does nothing, so what the choices were made from never changes under them.
-    func make(_ frame: CGImage, size: RoomSize) async {
+    /// Two rooms around `frame`, to pick from. `sent` is the copy that goes to KIE, with the take's blurs on it; `at` is the recording time `frame` is from.
+    /// While one is being made, this does nothing, so what the choices were made from never changes under them.
+    func make(_ frame: CGImage, sent: CGImage? = nil, size: RoomSize, at: Double? = nil) async {
         guard !busy else { return }
         problem = nil
         picked = nil
         let words = description
-        made = (frame, size, words, again)
-        await maker.make(frame: frame, size: size, words: words, again: again)
+        made = (frame, size, words, again, at)
+        await maker.make(frame: frame, sent: sent, size: size, words: words, again: again)
+    }
+
+    /// Make, from the take's frame at the playhead. Nothing is sent before this. The work is kept here, so `cancel` stops it.
+    func start(_ edit: EditorModel, size: RoomSize) {
+        guard !busy, running == nil else { return }
+        running = Task { [weak self, weak edit] in
+            if let still = await edit?.roomFrame() {
+                await self?.make(still.real, sent: still.sent, size: size, at: still.at)
+            } else if !Task.isCancelled {
+                self?.problem = "There is no camera picture here."
+            }
+            // A make stopped by `cancel` leaves the handle to whatever started after it.
+            if !Task.isCancelled { self?.running = nil }
+        }
+    }
+
+    /// Stops a make started with `start`, as when the take closes. Nothing more is asked of KIE.
+    func cancel() {
+        running?.cancel()
+        running = nil
     }
 
     /// Use this one: it is picked, and its name is "Room", or for a room made again its old name with a number, made unique among the saved rooms.
@@ -59,7 +82,7 @@ final class RoomJob: ObservableObject {
             self.made = nil
             picked = nil
             again = nil
-            edit.setRoom(saved)
+            edit.setRoom(saved, at: made.at)
         } catch {
             problem = RoomMaker.words(error)
         }
@@ -97,26 +120,30 @@ struct RoomPanel: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Puts your take in a bigger room. Only the area around your frame is made new.")
-                    .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    .howTo("Rooms")
-                if edit.roomMissing {
-                    Text("The room this take used is gone. It plays without it.").font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Puts your take in a bigger room. Only the area around your frame is made new.")
+                        .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .howTo("Rooms")
+                    if edit.roomMissing {
+                        Text("The room this take used is gone. It plays without it.").font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !rooms.isEmpty { tiles }
+                    if edit.timeline.room != nil {
+                        Button("Remove room") { edit.setRoom(nil) }
+                            .howTo("Rooms", "Takes the room off. Your take shows as it did before.")
+                    }
+                    Divider()
+                    makeSection
+                    if let problem = job.problem { Text(problem).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
                 }
-                if !rooms.isEmpty { tiles }
-                if edit.timeline.room != nil {
-                    Button("Remove room") { edit.setRoom(nil) }
-                        .howTo("Rooms", "Takes the room off. Your take shows as it did before.")
-                }
-                Divider()
-                makeSection
-                if let problem = job.problem { Text(problem).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
+                .font(.system(size: 13))
+                .focusable(false)
+                .padding(.trailing, 4)
             }
-            .font(.system(size: 13))
-            .focusable(false)
-            .padding(.trailing, 4)
+            // Make it again shows the Make section, with its note on what is sent.
+            .onChange(of: job.again?.id) { if job.again != nil { withAnimation { scroll.scrollTo(Self.makeID, anchor: .top) } } }
         }
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in keyThere = KIEKey.there }
@@ -189,9 +216,11 @@ struct RoomPanel: View {
 
     // MARK: Make a room
 
+    private static let makeID = "make"
+
     @ViewBuilder private var makeSection: some View {
         let working = job.busy
-        Text("Make a room").font(.system(size: 13, weight: .semibold))
+        Text("Make a room").font(.system(size: 13, weight: .semibold)).id(Self.makeID)
         if let again = job.again {
             HStack {
                 Text("Again from \(again.room.name), for this take.").font(.system(size: 12)).foregroundStyle(.secondary)
@@ -205,7 +234,8 @@ struct RoomPanel: View {
         Picker("", selection: $size) { ForEach(RoomSize.allCases) { Text($0.label).tag($0) } }
             .pickerStyle(.segmented).labelsHidden().disabled(working).accessibilityLabel("Size")
             .howTo("Rooms", "How big you are in the room. Small leaves the most room around you.")
-        Text(job.again == nil ? "One still frame of your camera goes to KIE. About 9 cents." : "Two pictures go to KIE: this frame and the saved room without you. About 9 cents.")
+        Text(job.again == nil ? "One still frame of your camera, with your blurs on it, and your description go to KIE. About 9 cents (up to 18)."
+            : "Two pictures and your description go to KIE: this frame, with your blurs on it, and the saved room without you. About 9 cents (up to 18).")
             .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         Text("Pick a moment where you sit still with your arms in.").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if !keyThere {
@@ -216,7 +246,7 @@ struct RoomPanel: View {
             case .idle, .failed:
                 if case let .failed(text) = maker.state { Text(text).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
                 Button("Make", action: make).disabled(edit.frameSize == .zero)
-                    .howTo("Rooms", "Sends one still frame of your camera to KIE, which makes two rooms to pick from. About 9 cents.")
+                    .howTo("Rooms", "Sends one still frame of your camera and your description to KIE, which makes two rooms to pick from. About 9 cents (up to 18).")
             case let .working(text):
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text(text).font(.system(size: 12)) }
             case .picking:
@@ -249,26 +279,18 @@ struct RoomPanel: View {
             }
         }
         Button("Try again", action: make).disabled(job.saving)
-            .howTo("Rooms", "Makes two new rooms from the frame at the playhead. About 9 cents.")
+            .howTo("Rooms", "Makes two new rooms from the frame at the playhead. About 9 cents (up to 18).")
     }
 
-    private func make() {
-        Task {
-            guard let still = await edit.cameraStill() else {
-                job.problem = "There is no camera picture here."
-                return
-            }
-            await job.make(still, size: size)
-        }
-    }
+    private func make() { job.start(edit, size: size) }
 
-    /// Doesn't fit: the same room made again around this take's frame, at the size it was made at.
+    /// Doesn't fit: the Make section, set to make the same room again around this take's frame, at the size it was made at.
+    /// Nothing is sent until Make, under the note that says what goes.
     private func makeAgain(_ saved: Rooms.Saved) {
         guard !job.busy else { return }
         job.again = saved
         job.words = saved.room.words == KIE.defaultRoom ? "" : saved.room.words
         size = saved.room.size
-        if keyThere { make() }
     }
 
     private func save() { Task { await job.save(to: edit) } }

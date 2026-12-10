@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import XCTest
 @testable import Assist
 @testable import Capture
@@ -84,11 +85,18 @@ final class RoomFlowTests: XCTestCase {
         private var requests: [URLRequest] = []
         private var tasks = 0, downloads = 0
         let off: Int
-        init(off: Int = 0) { self.off = off }
+        /// Downloads are bytes that are no picture.
+        let junk: Bool
+        init(off: Int = 0, junk: Bool = false) {
+            self.off = off
+            self.junk = junk
+        }
 
         var started: Int { lock.withLock { tasks } }
         var count: Int { lock.withLock { requests.count } }
         var uploads: Int { lock.withLock { requests.filter { $0.url?.path == "/api/file-stream-upload" }.count } }
+        /// What each upload sent, in order.
+        var uploaded: [Data] { lock.withLock { requests.filter { $0.url?.path == "/api/file-stream-upload" }.compactMap(\.httpBody) } }
         var prompts: [String] { lock.withLock { requests.compactMap { r in r.url?.path == "/api/v1/jobs/createTask" ? r.httpBody.flatMap { String(data: $0, encoding: .utf8) } : nil } } }
 
         var send: KIE.Send {
@@ -108,6 +116,7 @@ final class RoomFlowTests: XCTestCase {
                     let task = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!.first!.value!
                     return json(["code": 200, "data": ["state": "success", "resultJson": #"{"resultUrls":["https://f.example/\#(task).png"]}"#]])
                 default:
+                    if junk { return (Data("not a picture".utf8), 200) }
                     return (RoomFlowTests.answer(scale: 1.433 * (wrong ? 1.05 : 1), seed: UInt64(n)), 200)
                 }
             }
@@ -230,6 +239,16 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertNotEqual(second.id, saved.id)
     }
 
+    /// KIE's answer is no picture: the problem is said in KIE's unreadable words.
+    func testAnswerThatIsNoPicture() async {
+        let fake = FakeKIE(junk: true), maker = maker(fake)
+        await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
+        XCTAssertEqual(maker.state, .failed(KIE.Problem.unreadable.errorDescription!))
+        XCTAssertEqual(maker.state, .failed("KIE's answer couldn't be read."))
+        XCTAssertTrue(maker.choices.isEmpty)
+        XCTAssertEqual(fake.started, 2, "not made again: only an answer out of line is")
+    }
+
     func testAgainSendsTheRoomWithoutYou() async throws {
         let fake = FakeKIE(), maker = maker(fake)
         await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
@@ -263,14 +282,14 @@ final class RoomFlowTests: XCTestCase {
     }
 
     /// A short take of a made-up scene, open in the editor, as ColorPanelTests opens one.
-    private func open(_ prepare: (URL) async throws -> Void = { _ in }) async throws -> (EditorModel, URL) {
+    private func open(rooming: RoomJob? = nil, _ prepare: (URL) async throws -> Void = { _ in }) async throws -> (EditorModel, URL) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let url = dir.appendingPathComponent("Test.ftc/media/REC_1.mov")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try await movie(url, seed: 3)
         try Package.create(dir.appendingPathComponent("Test.ftc"))
         try await prepare(url)
-        let edit = EditorModel(await TakeLibrary.item(url))
+        let edit = EditorModel(await TakeLibrary.item(url), rooming: rooming)
         XCTAssertTrue(edit.player.isMuted, "tests make no sound")
         for _ in 0..<100 where edit.media == nil { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertNotNil(edit.media)
@@ -666,5 +685,112 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1), "Background: the screen fills the picture, without the room")
         edit.change("Layout") { $0.scenes = ["REC_1.mov": [.init(at: 0, scene: SceneLayout())]] }
         XCTAssertNotEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1), "Camera: the camera box")
+    }
+
+    // MARK: What leaves the Mac, and when
+
+    /// The spread of brightness over `r` (pixels from the top left) of `image`, in 8-bit levels.
+    private static func spread(_ image: CGImage, _ r: CGRect) -> Double {
+        let px = RoomCanvas.rgba(image), w = image.width
+        var s = 0.0, ss = 0.0, n = 0.0
+        for y in Int(r.minY)..<Int(r.maxY) { for x in Int(r.minX)..<Int(r.maxX) {
+            let i = (y * w + x) * 4, v = 0.2126 * Double(px[i]) + 0.7152 * Double(px[i + 1]) + 0.0722 * Double(px[i + 2])
+            s += v; ss += v * v; n += 1
+        } }
+        return (ss / n - (s / n) * (s / n)).squareRoot()
+    }
+
+    /// The picture in a multipart upload's body.
+    private static func picture(in body: Data) -> CGImage? {
+        guard let start = body.firstRange(of: Data([0xFF, 0xD8]))?.lowerBound else { return nil }
+        let end = body.firstRange(of: Data("\r\n--kie-".utf8), in: start..<body.endIndex)?.lowerBound ?? body.endIndex
+        guard let source = CGImageSourceCreateWithData(body.subdata(in: start..<end) as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
+    func testSentFrameCarriesTheBlurs() async throws {
+        let fake = FakeKIE()
+        let (edit, dir) = try await open(rooming: RoomJob(maker: maker(fake)))
+        defer { done(edit, dir) }
+        var blur = Blur(.box, box: .init(x: 0.25, y: 0.25, width: 0.5, height: 0.5), from: 0, to: 3)
+        blur.strength = 1
+        edit.change("Blur") { $0.blurs = [blur] }
+
+        // The frame itself stays as recorded; the copy that goes has the blur.
+        let got = await edit.roomFrame()
+        let frame = try XCTUnwrap(got)
+        let w = Double(frame.real.width), h = Double(frame.real.height)
+        let hidden = CGRect(x: 0.35 * w, y: 0.35 * h, width: 0.3 * w, height: 0.3 * h)
+        XCTAssertEqual(frame.at, edit.head.recorded)
+        XCTAssertEqual(frame.sent.width, frame.real.width)
+        XCTAssertLessThan(Self.spread(frame.sent, hidden), 0.35 * Self.spread(frame.real, hidden), "the blur is on the copy")
+        XCTAssertGreaterThan(Self.spread(frame.real, hidden), 20, "the frame has detail there")
+
+        // What the pretend KIE gets is the canvas of the blurred copy.
+        edit.rooming.start(edit, size: .medium)
+        try await until { fake.uploads > 0 }
+        let body = try XCTUnwrap(fake.uploaded.first)
+        let sent = try XCTUnwrap(Self.picture(in: body), "a picture went up")
+        XCTAssertEqual(sent.width, 3840)
+        let place = RoomCanvas.place(camera: CGSize(width: w, height: h), size: .medium)
+        let plain = RoomCanvas.canvas(frame: frame.real, place: place)
+        let inBlur = CGRect(x: place.minX + 0.35 * place.width, y: place.minY + 0.35 * place.height, width: 0.3 * place.width, height: 0.3 * place.height)
+        let outside = CGRect(x: place.minX + 0.04 * place.width, y: place.minY + 0.04 * place.height, width: 0.15 * place.width, height: 0.15 * place.height)
+        XCTAssertLessThan(Self.spread(sent, inBlur), 0.35 * Self.spread(plain, inBlur), "the blur's fill went, not what it hid")
+        XCTAssertGreaterThan(Self.spread(sent, outside), 0.7 * Self.spread(plain, outside), "the rest of the frame as it is")
+    }
+
+    func testShapeFixedFrameIsSentInItsTrueShape() async throws {
+        let (edit, dir) = try await open { url in
+            var file = try Edit.load(for: url), t = Timeline()
+            t.fixShape("REC_1.mov", from: 0, width: 4, height: 3)
+            file.timeline = t
+            try file.save(for: url)
+        }
+        defer { done(edit, dir) }
+        let still = await edit.cameraStill()
+        let image = try XCTUnwrap(still)
+        XCTAssertEqual(image.width, 480, "640x360 stretched from 4:3, back to 480x360")
+        XCTAssertEqual(image.height, 360)
+        let frame = await edit.roomFrame()
+        XCTAssertEqual(frame?.sent.width, 480, "the copy that goes, too")
+        XCTAssertEqual(frame?.real.width, 480, "and the one the room keeps")
+    }
+
+    func testClosingTheTakeStopsTheMake() async throws {
+        let fake = FakeKIE(), gate = Gate()
+        let send: KIE.Send = { request in
+            await gate.wait()
+            return try await fake.send(request)
+        }
+        let job = RoomJob(maker: RoomMaker(send: send, key: { "k" }, sleep: { _ in }))
+        let (edit, dir) = try await open(rooming: job)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        job.start(edit, size: .medium)
+        try await until { job.busy }
+        XCTAssertTrue(job.busy, "sending")
+        edit.close()
+        gate.release()
+        try await until { !job.busy }
+        XCTAssertEqual(job.maker.state, .idle)
+        XCTAssertTrue(job.maker.choices.isEmpty)
+        XCTAssertEqual(fake.started, 0, "no room is asked for once the take is closed")
+        XCTAssertNil(job.problem)
+    }
+
+    func testRoomJustMadeIsLitFromItsOwnMoment() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        let fake = FakeKIE(), job = RoomJob(maker: maker(fake))
+        await job.make(Self.frame, size: .medium, at: 1.25)
+        XCTAssertNotEqual(edit.head.recorded, 1.25, "the playhead is elsewhere")
+        job.use(try XCTUnwrap(job.maker.choices.first))
+        await job.save(to: edit)
+        XCTAssertEqual(edit.timeline.room?.at, 1.25, "the moment it was made from")
+        // A saved room picked from the tiles: the playhead.
+        let saved = try XCTUnwrap(edit.room)
+        edit.setRoom(nil)
+        edit.setRoom(saved)
+        XCTAssertEqual(edit.timeline.room?.at, edit.head.recorded)
     }
 }
