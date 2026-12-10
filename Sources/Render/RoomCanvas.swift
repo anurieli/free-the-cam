@@ -224,7 +224,7 @@ package enum RoomCanvas {
 
     /// Points around the box, clockwise from its top left corner: along the top, down the right, back along the bottom, up the left, about every `H / 270` pixels.
     /// Each point compares the frame just inside the edge with the room just outside, each band 1% of the height deep, and holds the gain for red, green and blue.
-    /// The gain is a brightness gain, held to 0.5...2, times a small color part: each channel's gain over the brightness gain stays within 0.92...1.08, so it never paints a color.
+    /// The gain is a brightness gain, held to 0.5...2, times a small color part: each channel's gain over the brightness gain stays within 0.85...1.15: enough to correct a cooler or warmer edge, never enough to paint a color.
     /// Only plain stretches are trusted: a point where either band is busy (a poster, a plant, a door frame) is a different picture, not different light, and counts for almost nothing.
     /// Smoothed around the box by a Gaussian of 6% of the height over the trusted points; with nothing trusted nearby, the gain goes back to 1.
     struct Ratios {
@@ -246,7 +246,7 @@ package enum RoomCanvas {
     /// How busy a point's bands may be, as their brightness variances added, in 8-bit levels squared: a plain wall's grain adds up to about 15 and keeps a weight near 0.93, a poster's edge is in the thousands and gets about 0.
     static let busy: Float = 200
     /// How far a channel's gain may stray from the brightness gain.
-    static let tint: Float = 0.08
+    static let tint: Float = 0.15
 
     static func edgeRatios(room px: UnsafePointer<UInt8>, stride: Int, width w: Int, height h: Int, real: [UInt8], box: (x: Int, y: Int, w: Int, h: Int)) -> Ratios {
         let H = Double(h), depth = max(1, Int((0.01 * H).rounded())), gap = max(2, Int((0.002 * H).rounded())), step = max(1.0, H / 270)

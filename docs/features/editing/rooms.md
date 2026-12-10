@@ -57,6 +57,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | Another branch already took 1.37. | Rooms is 1.38. |
 | 2026-12-10 | On a real take a box showed: by the frame's top right edge the room was up to 58 levels brighter than the frame beside it. One light match for the whole room can't follow the camera's vignette or a lamp falling off. | Along each side, the room just outside is compared with the frame just inside, color by color, and the room near the frame is evened out to it, fading back over 22% of the height. Lines already ran on across the edge; only the light was off. |
 | 2026-12-10 | Where a red and blue poster in the frame met a white door and a plant the AI drew outside, the evening out spread a pink glow over the room by the left edge. | Only plain stretches of the edge are trusted, and the rest takes its light from plain stretches nearby, or none. The room's brightness can change, but each color by at most 8% more than the others, so it never takes on a tint. |
+| 2026-12-10 | A frame cooler than the room beside it, (87,101,114) against (103,105,104), was only half corrected, so a faint box showed. | Each color may now move up to 15% more than the others. Busy stretches are still left out, so a poster or a plant still can't tint the room. |
 
 ## Known limits
 
