@@ -22,7 +22,6 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - Blurs stay over what they covered. A take framed horizontal or vertical before gets the camera's own shape inside the room, so its blurs move as with any frame change. The app says "New frame. Check that your blurs still cover things." when a room goes on or comes off and the take has blurs.
 - The KIE key is in Settings, AI, kept in the keychain. Without one, Make links there, and the settings link back.
 - Everything is saved with the edit and can be undone. The raw package has the recordings as they are, and a `room` folder.
-- The cost, the one frame that leaves the Mac and the 3840 by 2160 picture are the known limits. They are also on this page, so nobody finds them by surprise.
 
 ## How to
 
@@ -44,7 +43,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-09 | Rooms could be called by name. | Each room has its own id, so renaming it never takes it off the takes that use it. |
 | 2026-12-09 | A room made in another session has different light. | Each take matches the room to its own frame, using only the edges, never the person. The time of that frame is saved in the take. |
 | 2026-12-09 | A saved room might not fit a take framed differently. | The app checks the edges of the picture. If it does not fit, it offers to make it again for this take, or to use it anyway. |
-| 2026-12-09 | Making it again would send the saved room with the person in it. | The saved room is sent without the person, so one still of you leaves the Mac. The tab says two pictures go. |
+| 2026-12-09 | Making it again would send the saved room with the person in it. | The saved room is sent without the person, so only one still of you leaves the Mac. The tab says two pictures go. |
 | 2026-12-09 | A 1920 by 1440 camera and a room need one picture size. | The picture is 3840 by 2160 while a room is on, so the MP4 export works and the room stays sharp. The camera is a little smaller than recorded. |
 | 2026-12-09 | Blurs did not stay over what they covered inside a room. | The picture is made first, as it would be without a room, then placed whole in the room. Blurs follow where the camera really sits, and are drawn and dragged inside it. |
 | 2026-12-09 | A take framed horizontal or vertical has blurs that move when it gets the camera's own shape. | That is accepted, and the app says so, as it does for any frame change. |
@@ -58,8 +57,8 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 
 ## Known limits
 
-- A room costs about 9 cents, from two calls at 4.5 cents each.
-- One still frame of your camera goes to KIE, and KIE deletes it after 24 hours.
+- A room costs about 9 cents.
+- One still of you goes to KIE. With Make it again, two pictures go: this frame and the saved room without you.
 - The picture is 3840 by 2160 while a room is on.
 - Blurs on a take framed horizontal or vertical move, and the app says so.
 - The room is a still picture. Rooms are 16:9, with one camera and no part of a take with another room.
