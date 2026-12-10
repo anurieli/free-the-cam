@@ -276,7 +276,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Export", group: "Saving", entries: [
             .init(name: "Export", text: "Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording."),
-            .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it."),
+            .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take is in a room, the room is in a room folder."),
             .init(name: "Most of it left out", text: "If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing."),
         ]),
         .init(title: "Settings", group: "More", note: "Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.", entries: [
@@ -289,6 +289,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.38", text: "Put your take in a bigger room made by AI. Pick Frame: room, say what the room looks like, and keep it for any take. Your own picture is never redrawn. It needs a KIE key, in Settings, AI, and a room costs about 9 cents."),
             .init(name: "Version 1.36", text: "Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits."),
             .init(name: "Version 1.35", text: "A cleaner Items panel. Repeats, pauses and fillers are found by themselves, and the numbers show only what is left. Your own cuts are in My cuts, next to Show cuts. Show Tour, in the Help menu, shows you around."),
             .init(name: "Version 1.34", text: "Notes can say where they go, such as Full screen or Beside me, and can have a link. Claude also gets a picture for each note. Words to get right, in the AI settings, fixes names the transcript gets wrong."),

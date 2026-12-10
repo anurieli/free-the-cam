@@ -96,6 +96,9 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
+| Put the take in a bigger room made by AI, keep it, and use it on any take | Frame: room, then the Room tab | Built |
+| The room has the take's own color, and the grade covers both | Automatic | Built |
+| Rooms in the raw package | Export, Raw package | Built |
 
 The recorder's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use a second screen.
 
@@ -552,7 +555,7 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 #### Export
 
 - **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
-- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it.
+- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take is in a room, the room is in a room folder.
 - **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 
 ### More
@@ -573,6 +576,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.38**: Put your take in a bigger room made by AI. Pick Frame: room, say what the room looks like, and keep it for any take. Your own picture is never redrawn. It needs a KIE key, in Settings, AI, and a room costs about 9 cents.
 - **Version 1.36**: Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits.
 - **Version 1.35**: A cleaner Items panel. Repeats, pauses and fillers are found by themselves, and the numbers show only what is left. Your own cuts are in My cuts, next to Show cuts. Show Tour, in the Help menu, shows you around.
 - **Version 1.34**: Notes can say where they go, such as Full screen or Beside me, and can have a link. Claude also gets a picture for each note. Words to get right, in the AI settings, fixes names the transcript gets wrong.
@@ -605,6 +609,9 @@ Good to know:
 - Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.
 - Silence can't be used on a part that was moved or copied. Silence it first, then move it.
 - A silence or blur shows on every copy of the part it is in.
+- A room costs about 9 cents, and one still frame of your camera goes to KIE to make it.
+- While a room is on, the picture is 3840 by 2160, and the camera in it is a little smaller than recorded.
+- Blurs on a take framed horizontal or vertical move when a room goes on or comes off, and the app says so.
 - A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
 - A blur over a part added from another recording covers that whole part, if it covers the spot where the part was added.
 - Not built: titles and effects, joining old takes, more than two cameras, streaming, cloud upload.

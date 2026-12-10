@@ -1,0 +1,74 @@
+# Rooms
+
+Put your take in a bigger room made by AI. Only the area around your frame is made new, and your recording is never changed.
+
+## Rules
+
+- Frame: room, in the Frame menu, opens the Room tab at the right. There is no new button in the window.
+- The tab shows the rooms you kept, each with this take's own frame in it. One click puts the take in that room. Remove room takes it off, and so does another Frame.
+- Making a room is the second half of the tab: say what the room looks like, pick Small, Medium or Large, and click Make. Pick a moment where you sit still with your arms in.
+- Before anything is sent, the tab says that one still frame of your camera goes to KIE, and that a room costs about 9 cents. Nothing is sent without a click on Make.
+- You get two rooms to pick from, each with your frame in it. Nothing is kept until you pick one, name it and click Save.
+- Only the area outside your frame is ever made. The real video always covers the frame, and there is no box, line or jump where it ends. The room has no hands, arms or people outside the frame.
+- Your frame is lined up where it was put, by measuring, never by trusting the AI. A room that came back off by more than 1% or turned is thrown away and made once more.
+- A desk goes in front of you when there is a clear desk line. With none, the bottom of your frame fades like the other edges.
+- The room's light is matched to this take, and the grade covers the room and you together, so you never look like two pictures.
+- While a room is on, the picture is 3840 by 2160, and your camera is scaled down to fit its place in the room. The recording is never changed.
+- Camera and Overlay show the room. In Overlay the screen floats over the camera, inside the camera box. In Background the screen fills the picture, and the room is not used.
+- What plays in the editor is what exports. Hold `\` to see the picture without color, the room included.
+- A room is kept on this Mac, with a name. Rename it, or delete it to the macOS Trash from its right-click menu. A room is never written over. The same name again gets a number.
+- A take whose room is gone plays as before, and the tab says so.
+- A room made with the camera framed differently does not fit. The tab says so, and you can make it again for this take, or use it anyway. Making it again sends this frame and the saved room without you, and says so first.
+- Blurs stay over what they covered. A take framed horizontal or vertical before gets the camera's own shape inside the room, so its blurs move as with any frame change. The app says "New frame. Check that your blurs still cover things." when a room goes on or comes off and the take has blurs.
+- The KIE key is in Settings, AI, kept in the keychain. Without one, Make links there, and the settings link back.
+- Everything is saved with the edit and can be undone. The raw package has the recordings as they are, and a `room` folder.
+- The cost, the one frame that leaves the Mac and the 3840 by 2160 picture are the known limits. They are also on this page, so nobody finds them by surprise.
+
+## How to
+
+1. Open a take. In the Frame menu, choose Frame: room. The Room tab opens at the right.
+2. If you have not added a KIE key, click Add your KIE key in Settings, AI, paste it and save it. You only do this once.
+3. Describe the room, such as "a spacious modern home office with a large dark walnut desk". Pick Small, Medium or Large for how big you are in it.
+4. Move to a moment where you sit still with your arms in, and click Make. It takes about a minute.
+5. Two rooms come back. Click Use this one on the one you like, name it, and click Save. It is on your take now.
+6. On another take, open Frame: room and click the room. Right-click a room to rename it or move it to the Trash.
+7. To take it off, click Remove room, or pick another Frame.
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-09 | Wanted the video to look like a wider shot of a bigger room, with his footage exactly as filmed. | Only the area around the frame is made. The real video covers the frame, and a desk strip goes over its bottom edge. |
+| 2026-12-09 | A flat gray border gave a visible box and a room in different light. | The area around the frame is the frame's own edges, stretched out and blurred, so the room keeps the same light. |
+| 2026-12-09 | The AI returns the picture at another size, with the frame moved a few pixels. | The app finds the frame by measuring, and puts it back exactly. A bad one is thrown away and made once more. |
+| 2026-12-09 | Rooms could be called by name. | Each room has its own id, so renaming it never takes it off the takes that use it. |
+| 2026-12-09 | A room made in another session has different light. | Each take matches the room to its own frame, using only the edges, never the person. The time of that frame is saved in the take. |
+| 2026-12-09 | A saved room might not fit a take framed differently. | The app checks the edges of the picture. If it does not fit, it offers to make it again for this take, or to use it anyway. |
+| 2026-12-09 | Making it again would send the saved room with the person in it. | The saved room is sent without the person, so one still of you leaves the Mac. The tab says two pictures go. |
+| 2026-12-09 | A 1920 by 1440 camera and a room need one picture size. | The picture is 3840 by 2160 while a room is on, so the MP4 export works and the room stays sharp. The camera is a little smaller than recorded. |
+| 2026-12-09 | Blurs did not stay over what they covered inside a room. | The picture is made first, as it would be without a room, then placed whole in the room. Blurs follow where the camera really sits, and are drawn and dragged inside it. |
+| 2026-12-09 | A take framed horizontal or vertical has blurs that move when it gets the camera's own shape. | That is accepted, and the app says so, as it does for any frame change. |
+| 2026-12-09 | Both rooms from one Make needed the same picture. | One upload is shared by both calls, so less leaves the Mac. |
+| 2026-12-09 | Pressing Make again, or Make it again, while a room was being made could change it. | Nothing in the tab can be changed while a room is being made. |
+| 2026-12-10 | Putting a room on or taking it off could move blurs without a word. | The app says "New frame. Check that your blurs still cover things." when the take has blurs. |
+| 2026-12-10 | Choosing Frame: room while another tab was open showed nothing. | Frame: room always opens Room. |
+| 2026-12-10 | A room tile could show the picture in the wrong shape. | Tiles use the picture's own fit, so what you see is what the take gets. |
+| 2026-12-10 | A room needed to leave with the take for another editor. | The raw package has a `room` folder with `room.png`, `desk.png` and `room.json`. A take with no room, or whose room is gone, has none, and that is no error. |
+| 2026-12-10 | Another branch already took 1.37. | Rooms is 1.38. |
+
+## Known limits
+
+- A room costs about 9 cents, from two calls at 4.5 cents each.
+- One still frame of your camera goes to KIE, and KIE deletes it after 24 hours.
+- The picture is 3840 by 2160 while a room is on.
+- Blurs on a take framed horizontal or vertical move, and the app says so.
+- The room is a still picture. Rooms are 16:9, with one camera and no part of a take with another room.
+- Arms that swing past the edge of your frame disappear at that edge.
+
+## Code
+
+- `Sources/Document/Room.swift`: the room and the take's room.
+- `Render`: `RoomCanvas.swift` (the picture sent, lining up, the desk line, the light), `Rooms.swift` (the saved rooms), `RoomLook.swift` (the room made ready for a take), and the room path in `SceneCompositor`.
+- `Assist`: `KIE.swift`, the KIE client.
+- `App`: `RoomMaker.swift`, `EditorModel+Room.swift` and `RoomPanel.swift`.
+- `Interop`: `RawPackage.swift` copies the room folder.

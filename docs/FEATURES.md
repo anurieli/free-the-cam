@@ -66,6 +66,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Show or hide cuts](features/editing/arrange.md) | Hide the red cuts so the timeline shows only what is in the video | Built |
 | [Silence](features/editing/basics.md) | Silence the voice and keep the picture | Built |
 | [Remove noise and set the voice](features/editing/basics.md) | Takes out rumble and room noise. Turn picture or voice off, and set the volume | Built |
+| [Rooms](features/editing/rooms.md) | Put a take in a bigger room made by AI, kept and reused for any take. Only the area around your frame is made new | Built |
 | [Masking](features/editing/blur.md) | Hide part of the picture with a box, oval or your own shape, still or moving, in the export only | Built |
 | [Flip the picture](features/editing/replace-picture.md) | Turn a take's camera picture around, left to right. Undo takes it back | Built |
 | [Fix Stretched Picture](features/editing/fix-stretched-picture.md) | For a take where another app made the camera change shape in the middle. Pick Wide or 4:3 from the moment it started | Built |

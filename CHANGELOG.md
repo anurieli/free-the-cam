@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.38 (2026-12-10)
+
+- Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 9 cents.
+- The raw package has a `room` folder with the room's picture, its desk and how it was made.
+
 ## 1.36 (2026-12-08)
 
 - Retakes are one group. It says "Said 3 times, kept the last". Click a try to hear it, and Keep this one to keep it instead, also after cutting. If the AI thinks an earlier one was better, it tells you but doesn't change it.

@@ -30,6 +30,8 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Edit.** Open a take to play it with the cuts skipped. Cut, split, move a part, make it shorter, duplicate it, silence the voice, and clean up the sound. Record over a part, insert one you forgot, or continue from the end. Undo anything, even after you quit. Your recording is never changed.
 
+**Rooms.** Film in a corner and look like you filmed in a big office. Say what the room looks like, and the AI makes it around your frame, with a desk in front of you. Your own picture is never redrawn. Keep the room and use it on any take. It needs a KIE key, and a room costs about 9 cents.
+
 **Masking.** Hide a face, a name or anything else with a box, an oval or a shape you draw. It can stay still or follow the thing. It's hidden in the videos you export, and your recording is not changed.
 
 **Notes.** Write on the picture for whoever edits it. Give a note a tag, say where it goes (full screen, beside you, or on you), and add a link to the photo or article. Add a note about the whole video, and keep a template for new ones. Notes come with every export and never show in the video.

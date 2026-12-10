@@ -139,11 +139,29 @@ package struct RawPackage {
             }
             if edit.hasColor { try writeColor(in: work, encoder) }
             if let transcript { try Data(transcript.utf8).write(to: work.appendingPathComponent("transcript.txt")) }
+            try copyRoom(into: work)
             try fm.moveItem(at: work, to: target)  // refuses a name that is taken
             return target
         } catch {
             try? fm.removeItem(at: work)
             throw error
+        }
+    }
+
+    // MARK: Room
+
+    /// The room's own files, so the room can be used again outside the app. A take with no room, or whose room folder is gone, simply has no `room/` folder.
+    private var savedRoom: Rooms.Saved? { edit.room.flatMap { Rooms.find($0.id) } }
+
+    func copyRoom(into work: URL) throws {
+        guard let saved = savedRoom else { return }
+        let fm = FileManager.default
+        let to = work.appendingPathComponent("room", isDirectory: true)
+        try fm.createDirectory(at: to, withIntermediateDirectories: true)
+        for file in ["room.png", "desk.png", "room.json"] {
+            let from = saved.folder.appendingPathComponent(file)
+            guard fm.fileExists(atPath: from.path) else { continue }
+            try fm.copyItem(at: from, to: to.appendingPathComponent(file))
         }
     }
 
@@ -435,6 +453,7 @@ package struct RawPackage {
             let cubes = [edit.grade, edit.grade2].enumerated().compactMap { i, g in g.map { !$0.isNone } == true ? "color-camera-\(i + 1).cube" : nil }
             lines.append("The raw files have no color change. color.json says what was set" + (cubes.isEmpty ? "." : ", and \(cubes.joined(separator: " and ")) \(cubes.count == 1 ? "is" : "are") the same color, to put on that camera's clips."))
         }
+        if savedRoom != nil { lines.append("room/ has the room the take sits in: room.png is the picture, desk.png is the desk laid over the bottom of the camera when there is one, and room.json says how it was made. The raw files are the camera alone, without the room.") }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
         if !missing.isEmpty { lines += ["", "Could not be found, and is not in here:"] + missing.map { "    \($0)" } }
         return lines.joined(separator: "\n") + "\n"
