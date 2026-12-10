@@ -401,5 +401,115 @@ final class RoomTests: XCTestCase {
         // Outside the frame it is the room.
         XCTAssertLessThan(meanDifference(o, small, width: 640, in: CGRect(x: 0, y: 0, width: 640, height: 50)), 2)
     }
+
+    // MARK: The library on disk
+
+    private func withLibrary(_ body: (URL) throws -> Void) throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rooms-\(UUID().uuidString)")
+        let before = Rooms.folder
+        Rooms.folder = dir
+        defer { Rooms.folder = before; try? FileManager.default.removeItem(at: dir) }
+        try body(dir)
+    }
+
+    private func picture(_ gray: CGFloat, width: Int = 8, height: Int = 6) -> CGImage {
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(red: gray, green: gray, blue: gray, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()!
+    }
+
+    private func room(_ name: String, made: TimeInterval = 1_800_000_000) -> Room {
+        var r = sample()
+        r.id = UUID()
+        r.name = name
+        r.made = Date(timeIntervalSince1970: made)
+        return r
+    }
+
+    func testSaveAndFind() throws {
+        try withLibrary { dir in
+            let r = room("Office")
+            let saved = try Rooms.save(r, image: picture(0.5), desk: picture(0.2), reference: picture(0.8))
+            XCTAssertEqual(saved.folder.lastPathComponent, r.id.uuidString)
+            XCTAssertEqual(saved.folder.deletingLastPathComponent().standardizedFileURL, dir.standardizedFileURL)
+            XCTAssertNotNil(saved.desk)
+            XCTAssertEqual(Rooms.image(saved.image)?.width, 8)
+            XCTAssertEqual(Rooms.image(saved.reference)?.height, 6)
+            XCTAssertEqual(Rooms.find(r.id)?.room, r)
+            XCTAssertEqual(Rooms.all().map(\.id), [r.id])
+            let text = try String(contentsOf: saved.folder.appendingPathComponent("room.json"), encoding: .utf8)
+            XCTAssertTrue(text.contains("\n"))
+            XCTAssertTrue(text.contains("2027-"), "dates are ISO 8601")
+            let none = try Rooms.save(room("Den"), image: picture(0.5), desk: nil, reference: picture(0.8))
+            XCTAssertNil(none.desk)
+            XCTAssertEqual(Rooms.all().count, 2)
+        }
+    }
+
+    func testNamesStayUnique() throws {
+        XCTAssertEqual(Rooms.uniqueName("Office", among: []), "Office")
+        XCTAssertEqual(Rooms.uniqueName("Office", among: ["Office"]), "Office 2")
+        XCTAssertEqual(Rooms.uniqueName("Office", among: ["Office", "office 2"]), "Office 3")
+        try withLibrary { _ in
+            let a = try Rooms.save(room("Office"), image: picture(0.5), desk: nil, reference: picture(0.5))
+            let b = try Rooms.save(room("Office"), image: picture(0.5), desk: nil, reference: picture(0.5))
+            XCTAssertEqual(a.room.name, "Office")
+            XCTAssertEqual(b.room.name, "Office 2")
+            XCTAssertEqual(try Rooms.rename(b.id, to: "  Office  ").name, "Office 2")
+            XCTAssertThrowsError(try Rooms.rename(b.id, to: "   "))
+        }
+    }
+
+    func testRenameKeepsId() throws {
+        try withLibrary { _ in
+            let saved = try Rooms.save(room("Office"), image: picture(0.5), desk: nil, reference: picture(0.5))
+            let renamed = try Rooms.rename(saved.id, to: " Studio ")
+            XCTAssertEqual(renamed.name, "Studio")
+            XCTAssertEqual(renamed.id, saved.id)
+            let found = try XCTUnwrap(Rooms.find(saved.id))
+            XCTAssertEqual(found.room.name, "Studio")
+            XCTAssertEqual(found.folder.path, saved.folder.path)
+        }
+    }
+
+    func testTrashMovesFolderAway() throws {
+        try withLibrary { dir in
+            let saved = try Rooms.save(room("Office"), image: picture(0.5), desk: nil, reference: picture(0.5))
+            try Rooms.trash(saved.id)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: saved.folder.path))
+            XCTAssertNil(Rooms.find(saved.id))
+            XCTAssertTrue(Rooms.all().isEmpty)
+            XCTAssertThrowsError(try Rooms.trash(saved.id))
+        }
+    }
+
+    func testBrokenFolderSkipped() throws {
+        try withLibrary { dir in
+            let good = try Rooms.save(room("Office"), image: picture(0.5), desk: nil, reference: picture(0.5))
+            let fm = FileManager.default
+            let noJSON = dir.appendingPathComponent(UUID().uuidString)
+            try fm.createDirectory(at: noJSON, withIntermediateDirectories: true)
+            try Data().write(to: noJSON.appendingPathComponent("room.png"))
+            let noPNG = try Rooms.save(room("Den"), image: picture(0.5), desk: nil, reference: picture(0.5))
+            try fm.removeItem(at: noPNG.image)
+            let badJSON = try Rooms.save(room("Loft"), image: picture(0.5), desk: nil, reference: picture(0.5))
+            try Data("{".utf8).write(to: badJSON.folder.appendingPathComponent("room.json"))
+            XCTAssertEqual(Rooms.all().map(\.id), [good.id])
+        }
+    }
+
+    func testNeverOverwrites() throws {
+        try withLibrary { _ in
+            let r = room("Office")
+            let first = try Rooms.save(r, image: picture(0.1), desk: nil, reference: picture(0.1))
+            XCTAssertThrowsError(try Rooms.save(r, image: picture(0.9), desk: nil, reference: picture(0.9)))
+            let kept = try XCTUnwrap(Rooms.image(first.image))
+            let pixel = try XCTUnwrap(kept.dataProvider?.data as Data?)
+            XCTAssertLessThan(pixel[0], 100, "the first picture is still there")
+            XCTAssertEqual(Rooms.all().count, 1)
+        }
+    }
 }
 
