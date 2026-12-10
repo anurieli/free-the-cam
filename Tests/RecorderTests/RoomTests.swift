@@ -279,6 +279,9 @@ final class RoomTests: XCTestCase {
         // No step under the frame: the room as it was.
         let plain = bytes(RoomCanvas.layers(aligned: deskPicture(1280, 720, step: nil), frame: frame, place: place, desk: nil, light: light).room)
         XCTAssertLessThanOrEqual(abs(pixel(plain, 1280, 0, b)[1] - 70), 3)
+        // The desk already starts inside the frame: nothing is pulled up, even with a step under it.
+        let inside = bytes(RoomCanvas.layers(aligned: deskPicture(1280, 720, step: b + 40), frame: frame, place: place, desk: 20, light: light).room)
+        XCTAssertLessThanOrEqual(abs(pixel(inside, 1280, 0, b)[1] - 70), 3)
     }
 
     /// Applies a cube the way the compositor will.

@@ -293,12 +293,12 @@ package enum RoomCanvas {
 
     /// The room lit to match and healed to the frame's edge, with the real frame at `place`; and the desk layer: transparent above `desk`, the healed room below it, full width.
     /// When the model carried the frame on below its bottom edge before its desk starts (`deskTop`), the desk is first pulled up to the frame's bottom edge, full width,
-    /// so the camera's bottom edge meets the desk's top: arms and hands cut off by the camera go behind the desk. Under `deskReach` only; with no step under the frame, as it is.
+    /// so the camera's bottom edge meets the desk's top: arms and hands cut off by the camera go behind the desk. Under `deskReach` only; with no step under the frame, or when `desk` says the desk already starts inside it, as it is.
     package static func layers(aligned: CGImage, frame: CGImage, place: CGRect, desk: Double?, light: Data) -> (room: CGImage, desk: CGImage?) {
         let size = CGSize(width: aligned.width, height: aligned.height), full = CGRect(origin: .zero, size: size)
         let b = Int(place.maxY.rounded())
         var source = aligned
-        if let d = deskTop(aligned: aligned, place: place), d > b, Double(d - b) <= deskReach * size.height { source = lift(aligned, from: d, to: b) }
+        if desk == nil, let d = deskTop(aligned: aligned, place: place), d > b, Double(d - b) <= deskReach * size.height { source = lift(aligned, from: d, to: b) }
         let lit = heal(room: render(GradeTools.apply(cube: light, to: CIImage(cgImage: source)), full) ?? source, frame: frame, place: place)
         let room = picture(size) { c in
             c.draw(lit, in: full)
