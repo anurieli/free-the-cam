@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.37 (2026-12-09)
+
+- Color looks professional. The palettes are now looks like a film stock, not a tint: colors get richer or lean the way the look wants, skin stays natural, and bright parts like a lamp roll off softly instead of turning flat. Contrast no longer shifts colors. Same palettes and sliders, and your saved color still opens.
+
 ## 1.36 (2026-12-08)
 
 - Retakes are one group. It says "Said 3 times, kept the last". Click a try to hear it, and Keep this one to keep it instead, also after cutting. If the AI thinks an earlier one was better, it tells you but doesn't change it.

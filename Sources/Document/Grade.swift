@@ -2,7 +2,7 @@ import Foundation
 
 /// Color. Only the camera's picture is changed, only while it plays and in exports, never the recording. Every slider is -1 to 1, and 0 changes nothing.
 package struct Grade: Codable, Equatable {
-    /// A palette: the picture's darks lean to its dark colors, its lights to its light ones.
+    /// A look, made the way film and a print would make it: contrast, chroma, hues moved, denser saturated colors, a gentle split tone and a black lift, worked in scene light with skin kept natural. Its swatches only color its tile and the palette of an exported .cube.
     package enum Look: String, Codable, CaseIterable {
         case natural, golden, tealOrange, moody, film, pastel, earth, noir
 

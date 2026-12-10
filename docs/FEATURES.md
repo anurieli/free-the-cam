@@ -111,7 +111,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Palettes](features/editing/color.md) | Pick a palette, shown on your own picture, and set its strength | Built |
+| [Palettes](features/editing/color.md) | Pick a palette, shown on your own picture, and set its strength. Each one is a film-like look, done on the picture's light, with skin kept natural | Built |
 | [Palette from a photo](features/editing/color.md) | Drop a picture and its colors become a palette you keep | Built |
 | [Fix light and color](features/editing/color.md) | The basics in one click. Match camera 2 to camera 1 | Built |
 | [Sliders, LUTs and color for one part](features/editing/color.md) | Seven sliders, import and export `.cube` files, save your own palettes, color for only one part | Built |

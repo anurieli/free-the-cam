@@ -21,6 +21,10 @@ Change how the picture looks. Only the picture changes: while it plays and in ev
 - Nothing is sent anywhere. Palettes, photos and frames stay on this Mac.
 
 - The order is LUT, then palette, then sliders. Strength is for the LUT and the palette. A LUT that is missing or broken is not used.
+- Color is done the way a colorist does it, on the light in the picture and not on the screen's values: balance and exposure first, contrast around the middle grey on brightness alone, so colors keep their hue, and on the way back the brightest parts roll off softly instead of clipping.
+- A palette is a look, like a film stock: how much contrast, which colors get richer and which lean another way, a little cool in the shadows or warm in the lights. Its five swatches show its mood. It is not a tint over the picture.
+- Color is only color. No grain, glow, vignette or blur, and it stays one cube per grade, so playing and exporting cost the same as before.
+- The camera records 8 bits, so every palette stays gentle enough not to show bands.
 - Only the camera is colored, before the layout and the masks. The screen is never colored.
 - Imported and saved palettes are copied in and never written over. Faces are changed less than the rest.
 - The raw package has ungraded recordings, with `color.json` and a `.cube` for each camera that has color.
@@ -43,7 +47,8 @@ Change how the picture looks. Only the picture changes: while it plays and in ev
 | 2026-12-08 | A dragged slider rebuilding the player would stall or jump. | Only the video composition is replaced, at most 20 times a second, and the drag is kept apart from the edit until it ends. |
 | 2026-12-08 | A part's own color must survive moves and copies. | Kept per recording, in that recording's time. |
 | 2026-12-08 | Videos that went through the compositor came out a little bright in the middle tones. | It writes frames back in the color space they came in. |
+| 2026-12-09 | Palettes pulled the picture toward five colors, so they looked like a flat tint, and contrast was set on each channel apart, which shifted colors. | The engine works like a colorist's: in light, contrast on brightness, skin kept, each palette a film-like look, a soft roll-off in the highlights. Same palettes, same saved files, tried first on a real take. Grain and other texture were left out on purpose: color is only color. |
 
 ## Code
 
-`EditorModel+Color.swift` has the logic, `ColorPanel.swift` the views. `applyColor` in `EditorModel` swaps the video composition. `Grade` and `Timeline.color` in `Sources/Document` save it. The engine, `GradeTools` and `LUTs`, is in `Render`.
+`EditorModel+Color.swift` has the logic, `ColorPanel.swift` the views. `applyColor` in `EditorModel` swaps the video composition. `Grade` and `Timeline.color` in `Sources/Document` save it. The engine, `GradeTools` and `LUTs`, is in `Render`: `run` is the chain for one color, and each palette's recipe is there too.
