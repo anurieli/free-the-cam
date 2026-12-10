@@ -107,7 +107,7 @@ package enum VoiceSound {
         // 3. Evenness.
         let evenness = sound.evenness.isFinite ? min(max(sound.evenness, 0), 1) : 0
         if stopped() { return }
-        if evenness > 0 { compress(&x, evenness: evenness, rate) } else { VoiceCleaner.compress(&x, rate) }
+        if evenness > 0 { compress(&x, evenness: evenness, rate, stop: stop) } else { VoiceCleaner.compress(&x, rate, stop: stop) }
         let afterEven = VoiceCleaner.loudness(x, rate)
         if stopped() { return }
 
@@ -115,8 +115,9 @@ package enum VoiceSound {
         let gains = eq(sound, tone: tone)
         if gains.contains(where: { $0 != 0 }) {
             // Each "s" as it is just before the EQ: the guard holds it to that.
-            let marks = hissMarks(x, rate)
-            filter(&x, gains, rate)
+            let marks = hissMarks(x, rate, stop: stop)
+            if stopped() { return }
+            filter(&x, gains, rate, stop: stop)
             if stopped() { return }
             // Measured before the guard, so the correction doesn't raise the air to make up for the "s" sounds it held.
             let measured = tone.flatMap { _ in VoiceTone.tone(x, rate: rate) }
@@ -127,11 +128,12 @@ package enum VoiceSound {
                 let off = Sound.bands.indices.contains { moved.contains(Sound.bands[$0]) && abs(remainder[$0]) > 1 }
                 let fix = shape(remainder)
                 if off, fix.contains(where: { $0 != 0 }) {
-                    filter(&x, fix, rate)
+                    filter(&x, fix, rate, stop: stop)
+                    if stopped() { return }
                     total = zip(gains, fix).map(+)
                 }
             }
-            if raisesHighs(total) { hold(&x, to: marks, rate) }
+            if raisesHighs(total) { hold(&x, to: marks, rate, stop: stop) }
         }
         if stopped() { return }
 
@@ -183,6 +185,9 @@ package enum VoiceSound {
         }
     }
 
+    /// For the long loops: once every 16384 samples, whether `stop` was stopped. Changes nothing in what they make.
+    @inline(__always) static func halted(_ stop: Stop?, _ i: Int) -> Bool { i & 0x3FFF == 0 && stop?.isStopped == true }
+
     static func scale(_ x: inout [Float], by db: Double) {
         var g = Float(pow(10, db / 20))
         vDSP_vsmul(x, 1, &g, &x, 1, vDSP_Length(x.count))
@@ -195,12 +200,14 @@ package enum VoiceSound {
 
     /// The compressor for evenness above 0: threshold -20 - 6 × evenness dBFS, ratio 2.5 + 1.5 × evenness, 5 ms attack,
     /// 120 ms release, a 4 dB soft knee, on the RMS level. No make-up gain: the loudness step after it sets the level.
-    static func compress(_ x: inout [Float], evenness: Double, _ rate: Double) {
+    /// With `stop`, it gives up part way once stopped, and what is in `x` is then of no use.
+    static func compress(_ x: inout [Float], evenness: Double, _ rate: Double, stop: Stop? = nil) {
         let threshold = -20 - 6 * evenness, ratio = 2.5 + 1.5 * evenness, knee = 4.0
         let attack = 1 - exp(-1 / (0.005 * rate)), release = 1 - exp(-1 / (0.12 * rate))
         let slope = 1 / ratio - 1
         var power = 0.0
         for i in x.indices {
+            if halted(stop, i) { return }
             let p = Double(x[i]) * Double(x[i])
             power += (p - power) * (p > power ? attack : release)
             let over = 10 * log10(max(power, 1e-20)) - threshold
@@ -215,8 +222,8 @@ package enum VoiceSound {
     // MARK: The guard on "s" sounds
 
     /// The 4 to 10 kHz band, by a linear-phase filter with its delay taken out, so `x - band` is the rest exactly.
-    private static func hissBand(_ x: [Float], _ rate: Double) -> [Float] {
-        convolve(x, design(taps: 255, rate: rate) { hiss.contains($0) ? 1 : 0 })
+    private static func hissBand(_ x: [Float], _ rate: Double, stop: Stop? = nil) -> [Float] {
+        convolve(x, design(taps: 255, rate: rate) { hiss.contains($0) ? 1 : 0 }, stop: stop)
     }
 
     /// The level of each 10 ms window of `band`, centred on each sample.
@@ -233,14 +240,14 @@ package enum VoiceSound {
 
     /// For each sample in a 10 ms window that is an "s" (the 4 to 10 kHz band carries more than half the power), that window's
     /// band level over the voice's loudness; infinity elsewhere. Nil when there is nothing to hear or no "s" at all.
-    private static func hissMarks(_ x: [Float], _ rate: Double) -> [Float]? {
+    private static func hissMarks(_ x: [Float], _ rate: Double, stop: Stop?) -> [Float]? {
         guard let loudness = VoiceCleaner.loudness(x, rate) else { return nil }
-        return hissMarks(x, rate, unit: Float(pow(10, loudness / 20)))
+        return hissMarks(x, rate, unit: Float(pow(10, loudness / 20)), stop: stop)
     }
 
     /// The same, over the voice's loudness given as `unit` (the whole take's, when `x` is only a stretch of it).
-    static func hissMarks(_ x: [Float], _ rate: Double, unit: Float) -> [Float]? {
-        let band = levels(hissBand(x, rate), rate).rms, all = levels(x, rate).rms
+    static func hissMarks(_ x: [Float], _ rate: Double, unit: Float, stop: Stop? = nil) -> [Float]? {
+        let band = levels(hissBand(x, rate, stop: stop), rate).rms, all = levels(x, rate).rms
         var found = false
         let marks = band.indices.map { i -> Float in
             guard band[i] > 0, band[i] * band[i] > 0.5 * all[i] * all[i] else { return .infinity }
@@ -252,15 +259,16 @@ package enum VoiceSound {
 
     /// Turns the "s" band down in each "s" whose 10 ms level, over the voice's loudness, would go past its own level before the EQ.
     /// Air between the "s" sounds is left as the EQ made it.
-    private static func hold(_ x: inout [Float], to marks: [Float]?, _ rate: Double) {
+    private static func hold(_ x: inout [Float], to marks: [Float]?, _ rate: Double, stop: Stop?) {
         guard let marks, marks.count == x.count, let loudness = VoiceCleaner.loudness(x, rate) else { return }
-        hold(&x, to: marks, rate, unit: Float(pow(10, loudness / 20)))
+        hold(&x, to: marks, rate, unit: Float(pow(10, loudness / 20)), stop: stop)
     }
 
     /// The same, over the voice's loudness given as `unit`.
-    static func hold(_ x: inout [Float], to marks: [Float]?, _ rate: Double, unit: Float) {
+    static func hold(_ x: inout [Float], to marks: [Float]?, _ rate: Double, unit: Float, stop: Stop? = nil) {
         guard let marks, marks.count == x.count else { return }
-        let band = hissBand(x, rate)
+        let band = hissBand(x, rate, stop: stop)
+        if stop?.isStopped == true { return }
         let (rms, half) = levels(band, rate)
         var over = false
         let wanted = rms.indices.map { i -> Float in
@@ -304,8 +312,8 @@ package enum VoiceSound {
     // MARK: Filtering
 
     /// Runs `x` through the EQ for `gains` (dB for each band in `Sound.bands`, read on a log-frequency axis, held past the ends).
-    static func filter(_ x: inout [Float], _ gains: [Double], _ rate: Double) {
-        x = convolve(x, kernel(gains, rate))
+    static func filter(_ x: inout [Float], _ gains: [Double], _ rate: Double, stop: Stop? = nil) {
+        x = convolve(x, kernel(gains, rate), stop: stop)
     }
 
     /// The EQ's filter for `gains`.
@@ -353,7 +361,8 @@ package enum VoiceSound {
 
     /// `x` through a linear-phase `kernel` of odd length, by FFT overlap-add, with the kernel's delay taken back out:
     /// the same length as `x` and in sync with it.
-    static func convolve(_ x: [Float], _ kernel: [Float]) -> [Float] {
+    /// With `stop`, it gives up between blocks once stopped, and what it gives back is then of no use.
+    static func convolve(_ x: [Float], _ kernel: [Float], stop: Stop? = nil) -> [Float] {
         let k = kernel.count, delay = k / 2
         var log2n = 13
         while (1 << log2n) < 4 * k { log2n += 1 }
@@ -382,6 +391,7 @@ package enum VoiceSound {
         var out = [Float](repeating: 0, count: x.count + n)
         var re = [Float](repeating: 0, count: half), im = re
         for start in stride(from: 0, to: x.count, by: step) {
+            if stop?.isStopped == true { return x }
             let end = min(start + step, x.count)
             for i in 0..<n { block[i] = 0 }
             x.withUnsafeBufferPointer { xs in block.withUnsafeMutableBufferPointer { $0.baseAddress!.update(from: xs.baseAddress! + start, count: end - start) } }

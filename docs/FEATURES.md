@@ -124,7 +124,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Sounds](features/editing/sound.md) | Pick None, Bright and even, Lean, Warm or one of your own, and set its strength | Built |
 | [Sound from a recording](features/editing/sound.md) | Drop a recording of a voice you like and its sound becomes one you keep | Built |
 | [Advanced sound](features/editing/sound.md) | Six tone sliders, Evenness, Loudness, Save as preset, Reset, rename and delete | Built |
-| [Hear sound changes at once](features/editing/sound.md) | A preview while a slider moves, the next 10 seconds made exactly from the playhead, Updating while the whole voice is made | Built |
+| [Hear sound changes at once](features/editing/sound.md) | A preview while a slider moves, the next 10 seconds made exactly from the playhead on any change (tiles, Reset, undo, the first pick from None), presets measured ahead, Updating while the whole voice is made | Built |
 | [Use for new takes](features/editing/sound.md) | Every new or imported take starts with the sound you picked | Built |
 | [Hear without the sound](features/editing/sound.md) | Hold `\` to hear the voice as recorded | Built |
 

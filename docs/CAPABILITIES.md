@@ -186,7 +186,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | One tone per take: parts added or recorded over get the take's tone change, even a short one. Old sound files are removed as you go. Sound is off while Voice is off, and comes back with it | Sound, at the right | Tested |
 | Make a sound from a recording of a voice you like (30 seconds of clear talking), kept as measurements only | From a recording, Sound | Tested with generated sound, a real voice not tried by ear yet |
 | Tone sliders (Rumble, Body, Box, Clarity, Presence, Air), Evenness and Loudness, Save as preset and Reset | Advanced, under Sound | Tested, how it sounds waiting for a listening check |
-| Hear a sound change at once while it plays: a preview while a slider moves, the next 10 seconds made exactly from the playhead (matching the whole voice to about -76 dB), Updating while the whole voice is made, a newer change stops the older one, exports wait | Sound and Advanced, while the take plays | Tested with generated sound, offline through the real playback chain. By ear (the preview, the swap) not tested |
+| Hear a sound change at once while it plays: a preview while a slider moves, the next 10 seconds made exactly from the playhead on any change (tiles, Reset, undo, the first pick from None; matching the whole voice to about -76 dB), presets measured ahead when a take opens, changes crossfaded over 10 ms, Updating while the whole voice is made, which takes over at a pause or jump, a newer change stops the older one, exports wait | Sound and Advanced, while the take plays | Tested with generated sound, offline through the real playback chain, and timed read-only on a real 10.6 min take. By ear (the preview, the crossfades, the swap) not tested |
 | Every new or imported take starts with the sound you picked, as its own copy, and a take with no voice gets none | Use for new takes, Advanced | Tested |
 | Hear the voice without the sound while a key is held, only while Sound is open | `\` | Tested, the mouse and the key not tried by hand |
 | The raw package says the sound that was set, in `sound.json`, with the raw voice unchanged | Raw Package | Tested |
@@ -488,7 +488,7 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 - **Save as preset**: Gives the sound you made a name, and puts it with your presets for every take.
 - **Use for new takes**: Every new recording and every import starts with this sound, as its own copy. Takes you already have are not changed, and a take with no voice gets none. Stop using for new takes ends it. Deleting that preset ends it too, and renaming it does not.
 - **Reset sound**: Takes the changes you made off, back to the sound as you picked it.
-- **Hear changes at once**: Move a slider or click a sound while the take plays and you hear the change right away. The next 10 seconds from the playhead are made exactly within a moment, and more as it plays. Updating, with a small spinner, shows while the whole voice is made. Exports wait for it.
+- **Hear changes at once**: Move a slider, click a sound, Reset or undo while the take plays and you hear the change right away, even on the first pick from None. The next 10 seconds from the playhead are made exactly within a moment, and more as it plays. Updating, with a small spinner, shows while the whole voice is made, which takes over at the next pause or jump. Exports wait for it.
 
 ### AI
 

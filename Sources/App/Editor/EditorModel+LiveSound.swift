@@ -140,13 +140,35 @@ extension EditorModel {
         if publish, had { updateLive() }
     }
 
-    /// Reads the take ahead, and measures the sound it has, so the first change is heard as fast as it can be.
+    /// Reads the take ahead and measures it with the sound it has and with every preset, in the background, so a click on any
+    /// tile only has its next 10 seconds to make. Again when the Sound panel opens and when the presets change: what is
+    /// measured already is kept, so only what is new is measured. Stopped when the editor closes.
     func warmSound() {
-        guard canSound, let wav = take.wav, !closed else { return }
-        let takes = takes, sound = timeline.voiceChoice.sound
-        Task.detached(priority: .utility) {
-            guard let take = try? takes.take(wav), take.rate == LiveVoice.rate, let sound else { return }
-            try? take.prepare(sound, tone: Self.soundTone(for: wav, main: wav), stop: VoiceSound.Stop())
+        guard let wav = take.wav, media?.hasVoice == true, !closed else { return }
+        let sounds = [timeline.sound].compactMap { $0 } + presets.map { p in
+            var s = p.sound
+            s.name = p.name
+            return s
+        }
+        soundWarmStop?.stop()
+        let stop = VoiceSound.Stop(), takes = takes, before = soundWarm
+        soundWarmStop = stop
+        soundWarm = Task.detached(priority: .utility) {
+            await before?.value
+            guard let take = try? takes.take(wav, stop: stop), take.rate == LiveVoice.rate else { return }
+            let tone = Self.soundTone(for: wav, main: wav)
+            for sound in sounds {
+                guard !stop.isStopped else { return }
+                try? take.prepare(sound, tone: tone, stop: stop)
+            }
+        }
+    }
+
+    /// For tests: waits until the take is measured ahead.
+    func soundWarmed() async {
+        while let work = soundWarm {
+            await work.value
+            if soundWarm == work { return }
         }
     }
 

@@ -85,11 +85,16 @@ extension VoiceSound {
         private let lock = NSLock()
         private var afterEven: [Double: Double?] = [:]
         private var measured: [String: Numbers] = [:]
+        /// One measure at a time for each sound: a second asking for the same one waits for the first and uses what it found.
+        private var gates: [String: NSLock] = [:]
+        /// How many times the whole take was measured, for tests.
+        package private(set) var measures = 0
 
         package var count: Int { base.count }
 
-        package convenience init(reading url: URL) throws {
-            let (x, rate) = try VoiceSound.read(url)
+        package convenience init(reading url: URL, stop: Stop? = nil) throws {
+            let (x, rate) = try VoiceSound.read(url, stop: stop)
+            try stop?.check()
             self.init(x, rate: rate)
         }
 
@@ -168,7 +173,7 @@ extension VoiceSound {
         /// `x` through the filter `kernel`, in pieces at once.
         private func filtered(_ x: [Float], _ kernel: [Float], _ stop: Stop) throws -> [Float] {
             let reach = kernel.count / 2 + 1
-            return try each(stop) { r in around(x, r, before: reach, after: reach) { $0 = VoiceSound.convolve($0, kernel) } }
+            return try each(stop) { r in around(x, r, before: reach, after: reach) { $0 = VoiceSound.convolve($0, kernel, stop: stop) } }
         }
 
         // MARK: The steps
@@ -176,14 +181,14 @@ extension VoiceSound {
         private static func evenness(_ sound: Sound) -> Double { sound.evenness.isFinite ? min(max(sound.evenness, 0), 1) : 0 }
 
         /// `process`'s step 3, the compressor, on a stretch of `base`.
-        private func even(_ z: inout [Float], _ evenness: Double) {
-            if evenness > 0 { VoiceSound.compress(&z, evenness: evenness, rate) } else { VoiceCleaner.compress(&z, rate, peak: peak) }
+        private func even(_ z: inout [Float], _ evenness: Double, _ stop: Stop?) {
+            if evenness > 0 { VoiceSound.compress(&z, evenness: evenness, rate, stop: stop) } else { VoiceCleaner.compress(&z, rate, peak: peak, stop: stop) }
         }
 
         /// The whole take after the compressor.
         func evened(_ evenness: Double, _ stop: Stop) throws -> [Float] {
             let lead = Int(rate * VoiceSound.lead)
-            return try each(stop) { r in around(base, r, before: lead, after: 0) { even(&$0, evenness) } }
+            return try each(stop) { r in around(base, r, before: lead, after: 0) { even(&$0, evenness, stop) } }
         }
 
         /// The limiter and the hold on true peaks, `process`'s last step, on a stretch.
@@ -194,6 +199,9 @@ extension VoiceSound {
 
         /// What the whole take measures with `sound`.
         func measure(_ sound: Sound, tone: [Double]?, _ stop: Stop) throws -> Numbers {
+            lock.lock()
+            measures += 1
+            lock.unlock()
             let evenness = Self.evenness(sound)
             let y = try evened(evenness, stop)
             lock.lock()
@@ -234,9 +242,9 @@ extension VoiceSound {
                         z = try each(stop) { r in
                             // Each "s" as it was just before the EQ, then the guard; it settles within a second.
                             let a = max(0, r.lowerBound - reach), b = min(count, r.upperBound + reach)
-                            let marks = VoiceSound.hissMarks(Array(pre[a..<b]), rate, unit: marksUnit)
+                            let marks = VoiceSound.hissMarks(Array(pre[a..<b]), rate, unit: marksUnit, stop: stop)
                             var w = Array(z[a..<b])
-                            VoiceSound.hold(&w, to: marks, rate, unit: holdUnit)
+                            VoiceSound.hold(&w, to: marks, rate, unit: holdUnit, stop: stop)
                             return Array(w[(r.lowerBound - a)..<(r.upperBound - a)])
                         }
                     }
@@ -266,10 +274,19 @@ extension VoiceSound {
         /// What the whole take measures with `sound`: measured once for each sound, then kept.
         func numbers(_ sound: Sound, tone: [Double]?, stop: Stop) throws -> Numbers {
             let tone = Self.valid(tone)
+            let key = Self.key(sound, tone)
             lock.lock()
-            let known = measured[Self.key(sound, tone)]
+            if let known = measured[key] { lock.unlock(); return known }
+            let gate = gates[key] ?? NSLock()
+            gates[key] = gate
+            lock.unlock()
+            gate.lock()
+            defer { gate.unlock() }
+            lock.lock()
+            let known = measured[key]
             lock.unlock()
             if let known { return known }
+            try stop.check()
             return try measure(sound, tone: tone, stop)
         }
 
@@ -301,13 +318,14 @@ extension VoiceSound {
                 DispatchQueue.concurrentPerform(iterations: pieces.count) { i in
                     let r = pieces[i]
                     let made = around(base, r, before: lead, after: tail) { z in
-                        even(&z, numbers.evenness)
+                        even(&z, numbers.evenness, stop)
                         if numbers.shapes {
-                            let marks = numbers.guards ? numbers.marksUnit.flatMap { VoiceSound.hissMarks(z, rate, unit: $0) } : nil
-                            VoiceSound.filter(&z, numbers.gains, rate)
-                            if let fix = numbers.fix { VoiceSound.filter(&z, fix, rate) }
-                            if numbers.guards, let unit = numbers.holdUnit { VoiceSound.hold(&z, to: marks, rate, unit: unit) }
+                            let marks = numbers.guards ? numbers.marksUnit.flatMap { VoiceSound.hissMarks(z, rate, unit: $0, stop: stop) } : nil
+                            VoiceSound.filter(&z, numbers.gains, rate, stop: stop)
+                            if let fix = numbers.fix { VoiceSound.filter(&z, fix, rate, stop: stop) }
+                            if numbers.guards, let unit = numbers.holdUnit { VoiceSound.hold(&z, to: marks, rate, unit: unit, stop: stop) }
                         }
+                        if stop.isStopped { return }
                         limit(&z, numbers)
                     }
                     made.withUnsafeBufferPointer { o.baseAddress!.advanced(by: r.lowerBound - range.lowerBound).update(from: $0.baseAddress!, count: r.count) }
@@ -323,6 +341,8 @@ extension VoiceSound {
         private let lock = NSLock()
         private var made: [String: Take] = [:]
         private var gates: [String: NSLock] = [:]
+        /// Let go for good, when the editor closes: nothing is read or kept after.
+        private var closed = false
 
         package init() {}
 
@@ -335,6 +355,7 @@ extension VoiceSound {
         package func take(_ wav: URL, stop: Stop = Stop()) throws -> Take {
             let key = Self.key(wav)
             lock.lock()
+            if closed { lock.unlock(); throw CancellationError() }
             if let known = made[key] { lock.unlock(); return known }
             let gate = gates[key] ?? NSLock()
             gates[key] = gate
@@ -345,10 +366,12 @@ extension VoiceSound {
             if let known = made[key] { lock.unlock(); return known }
             lock.unlock()
             try stop.check()
-            let take = try Take(reading: wav)
+            let take = try Take(reading: wav, stop: stop)
             lock.lock()
+            defer { lock.unlock() }
+            // Closed while it was read: it is not kept.
+            if closed { throw CancellationError() }
             made[key] = take
-            lock.unlock()
             return take
         }
 
@@ -359,10 +382,11 @@ extension VoiceSound {
             return made[Self.key(wav)]
         }
 
-        /// Lets every take go.
-        package func clear() {
+        /// Lets every take go, for good: one being read is not kept, and none is read after.
+        package func close() {
             lock.lock()
             made = [:]
+            closed = true
             lock.unlock()
         }
     }

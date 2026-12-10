@@ -115,6 +115,9 @@ final class EditorModel: ObservableObject {
     var stretchAgain = false
     /// The whole voice is made, and the player changes to it when it pauses or jumps, so nothing is heard change.
     var swapPending = false
+    /// Measuring the take ahead with every preset, so a tile's first click only makes its stretch.
+    var soundWarm: Task<Void, Never>?
+    var soundWarmStop: VoiceSound.Stop?
     /// Removing voices made with sounds the take no longer has. Tests wait for it.
     private(set) var pruning: Task<Void, Never>?
     @Published var problem: String?
@@ -216,6 +219,7 @@ final class EditorModel: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, note.object as? AVPlayerItem === self.player.currentItem else { return }
                 self.playing = false
+                if self.swapPending { self.rebuild() }
             }
         }
         quitting = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
@@ -238,7 +242,9 @@ final class EditorModel: ObservableObject {
         voiceWork?.cancel()
         voiceStop?.stop()
         stopStretches()
-        takes.clear()
+        soundWarmStop?.stop()
+        soundWarm?.cancel()
+        takes.close()
         voicePrep?.cancel()
         pruneSounds()
         cleaner.stop()
@@ -349,6 +355,7 @@ final class EditorModel: ObservableObject {
             self.media = media
             rebuild()
             if let t = firstSeek { seek(t) }
+            warmSound()
             let opened = media
             if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
             for (file, part) in media.fills where part.hasVoice && !closed {
@@ -565,14 +572,24 @@ final class EditorModel: ObservableObject {
     /// The whole voice is made. While it plays with stretches of the same sound, the player keeps playing and changes
     /// to it when it pauses or jumps; otherwise it changes now.
     private func voiceMade() {
-        if playing, !original, let sound = timeline.voiceChoice.sound, stretchSound == sound, !stretches.isEmpty {
+        if Self.swapsLater(playing: playing, original: original, made: madeVoice) {
             swapPending = true
             updateLive()
-            aheadIfNeeded()
+            if let sound = askedSound, stretchSound != sound { makeStretches(from: here) } else { aheadIfNeeded() }
         } else {
             rebuild()
         }
     }
+
+    /// Whether the player keeps the voice it plays when the whole voice is made, and changes to it at the next pause or jump.
+    /// While it plays a voice with a sound: the stretches and the preview already play it, and a change now would be heard as a skip.
+    /// A voice with no sound (None, Clean) changes at once, since nothing else plays it.
+    nonisolated static func swapsLater(playing: Bool, original: Bool, made: VoiceChoice?) -> Bool {
+        playing && !original && made?.sound != nil
+    }
+
+    /// For tests: playing as far as the editor can tell, with nothing sent to the speakers.
+    func pretendPlaying(_ on: Bool) { playing = on }
 
     /// For tests: whether a voice is being made for `choice`.
     var makingVoice: VoiceChoice? { voiceMaking }
@@ -581,7 +598,8 @@ final class EditorModel: ObservableObject {
     /// Kept: `current`, the edit's sound and the saved one. Only those cache files, never a recording.
     func pruneSounds(keeping current: VoiceChoice? = nil) {
         guard let media else { return }
-        let keep = [current, timeline.voiceChoice, dragStart?.voiceChoice].compactMap { $0 }, movie = take.movie, before = pruning
+        // The voice the player is still playing too, until it changes to the newest at a pause or a jump.
+        let keep = [current, timeline.voiceChoice, dragStart?.voiceChoice, itemVoice].compactMap { $0 }, movie = take.movie, before = pruning
         pruning = Task.detached(priority: .utility) {
             await before?.value
             let saved = (try? Edit.load(for: movie))?.timeline?.voiceChoice
@@ -596,6 +614,7 @@ final class EditorModel: ObservableObject {
 
     func rebuild() {
         guard let media, !closed else { return }
+        let swapped = swapPending
         swapPending = false
         let t = head.time, spot = spot
         pieces = original ? [.init(.init(start: 0, end: media.length))] : media.pieces(timeline)
@@ -604,6 +623,8 @@ final class EditorModel: ObservableObject {
                 ? try media.build(Timeline(), pieces: pieces, picture: true, voice: true)
                 : try media.build(color.peeking ? timeline.withoutColor : timeline, pieces: pieces, picture: timeline.pictureOn, voice: timeline.voiceOn, live: liveVoice)
             itemBuilt(built, media)
+            // The voice it played until now is not needed any more.
+            if swapped { pruneSounds() }
             if built.asset.tracks.isEmpty || pieces.isEmpty {
                 player.replaceCurrentItem(with: nil)
                 playing = false

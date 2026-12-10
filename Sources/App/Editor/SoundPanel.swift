@@ -105,11 +105,11 @@ private struct SoundGrid: View {
     var body: some View {
         let chosen = edit.timeline.sound, linked = edit.linkedPreset?.name, newTakes = SoundDefaults.name
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8, alignment: .top), GridItem(.flexible(), spacing: 8, alignment: .top)], spacing: 10) {
-            SoundTile(title: "None", curve: Self.flat, selected: chosen == nil, working: chosen == nil && edit.cleaning) { pick(nil) }
+            SoundTile(title: "None", curve: Self.flat, selected: chosen == nil, working: false) { pick(nil) }
                 .help("Click a sound to use it on your voice. None takes it off.")
             ForEach(edit.presets, id: \.name) { preset in
                 let on = linked == preset.name
-                let tile = SoundTile(title: preset.name, curve: preset.curve, selected: on, working: on && edit.cleaning, mine: preset.mine, forNewTakes: newTakes == preset.name) { pick(preset.sound, named: preset.name) }
+                let tile = SoundTile(title: preset.name, curve: preset.curve, selected: on, working: on && edit.soundUpdating, mine: preset.mine, forNewTakes: newTakes == preset.name) { pick(preset.sound, named: preset.name) }
                 // Only the person's own have a menu: the built-in ones can't be renamed or deleted.
                 if preset.mine {
                     tile.contextMenu {

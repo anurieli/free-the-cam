@@ -278,6 +278,19 @@ package final class LiveVoice: @unchecked Sendable {
             gainWanted = delta.map { $0.gain.isFinite ? $0.gain : 0 } ?? 0
         }
 
+        /// What to have at once, with nothing heard from before: for a lane that starts afresh.
+        package func jump(to delta: Delta?) {
+            set(delta)
+            for i in 0..<Self.bands {
+                now[i] = wanted[i]
+                setCoefficients(i)
+            }
+            gainNow = gainWanted
+            state.update(repeating: 0, count: 4 * Self.bands * channels)
+            active = !settled
+            quiet = 0
+        }
+
         private func setCoefficients(_ i: Int) {
             let c = Peak.Coefficients(cos: cosw[i], alpha: alpha[i], a: pow(10, now[i] / 40))
             coef[5 * i] = c.b0
@@ -336,19 +349,107 @@ package final class LiveVoice: @unchecked Sendable {
 
     // MARK: Playing
 
-    /// One tap's own state: the filter, the crossfade between the voice file and a stretch, and where it is.
+    /// What one set of stretches plays: the snapshot they came in, how much of them is heard, and their own preview filter.
+    /// Two of them let a set that goes fade out while the next fades in.
+    fileprivate final class Lane {
+        var snap: Unmanaged<Snapshot>?
+        /// How much of this lane is heard now, 0 to 1.
+        var weight: Float = 0
+        var segment = 0, stretch = 0
+        /// No stretch covers recording `missWav` from `missFrom` up to `missTo`: no need to look again there.
+        var missWav = -2, missFrom = 0, missTo = 0
+        let filter: Filter
+        /// For each frame of a buffer: this lane's sample, and how much of it is heard.
+        let samples: UnsafeMutablePointer<Float>, weights: UnsafeMutablePointer<Float>
+
+        init(rate: Double, capacity: Int) {
+            filter = Filter(rate: rate, channels: 1)
+            samples = .allocate(capacity: capacity)
+            samples.initialize(repeating: 0, count: capacity)
+            weights = .allocate(capacity: capacity)
+            weights.initialize(repeating: 0, count: capacity)
+        }
+
+        deinit {
+            samples.deallocate()
+            weights.deallocate()
+        }
+
+        /// Takes `snap` in place: its stretches are read from now on, and its tone change is moved toward.
+        func take(_ snap: Snapshot) {
+            self.snap = Unmanaged.passUnretained(snap)
+            missWav = -2
+            filter.set(snap.on ? snap.stretchDelta : nil)
+        }
+
+        /// Starts afresh with `snap`, nothing of it heard yet, its tone change in place at once.
+        func start(_ snap: Snapshot) {
+            self.snap = Unmanaged.passUnretained(snap)
+            weight = 0
+            segment = 0
+            stretch = 0
+            missWav = -2
+            filter.jump(to: snap.on ? snap.stretchDelta : nil)
+        }
+
+        func drop() {
+            snap = nil
+            weight = 0
+            missWav = -2
+        }
+
+        /// The segment of `segments` that plays composition sample `o`, and whether `o` is its first sample.
+        func find(_ segments: [Segment], _ o: Int) -> (index: Int, first: Bool) {
+            if segment < segments.count, segments[segment].out <= o, o < segments[segment].out + segments[segment].count {
+                return (segment, false)
+            }
+            var lo = 0, hi = segments.count
+            while lo < hi {
+                let m = (lo + hi) / 2
+                if segments[m].out + segments[m].count <= o { lo = m + 1 } else { hi = m }
+            }
+            segment = lo
+            return (lo, lo < segments.count && segments[lo].out == o)
+        }
+
+        /// The stretch that has recording `wav`'s sample `src`, or nil.
+        func cover(_ wav: Int, _ src: Int, _ stretches: [Stretch]) -> Stretch? {
+            guard wav >= 0 else { return nil }
+            if wav == missWav, missFrom <= src, src < missTo { return nil }
+            if stretch < stretches.count {
+                let s = stretches[stretch]
+                if s.wav == wav, s.start <= src, src < s.end { return s }
+            }
+            var next = Int.max
+            for i in stretches.indices {
+                let s = stretches[i]
+                guard s.wav == wav else { continue }
+                if s.start <= src, src < s.end { stretch = i; return s }
+                if s.start > src { next = min(next, s.start) }
+            }
+            missWav = wav
+            missFrom = src
+            missTo = next
+            return nil
+        }
+    }
+
+    /// One tap's own state: the preview filter on the voice file, the two lanes of stretches, and where it is.
     fileprivate final class Player {
         let live: LiveVoice
-        var filter: Filter?
+        var file: Filter?
         var rate = 0.0, channels = 0
         var usable = false
-        /// How much of a stretch is heard, 0 to 1, and how far it moves in a sample (10 ms for all of it).
-        var mix: Float = 0
+        /// How far a crossfade moves in a sample: 10 ms for all of it.
         var ramp: Float = 1
         var next: Int?
-        var segment = 0, stretch = 0
+        /// The lane heard now, and the one fading out.
+        var lanes: [Lane] = []
+        var current = 0
+        var capacity = 0
         var cached: Unmanaged<Snapshot>?
         var cachedAt: UInt64 = 0
+        var lastRun: UInt64 = 0
         let halfSecond: UInt64
 
         init(_ live: LiveVoice) {
@@ -358,12 +459,15 @@ package final class LiveVoice: @unchecked Sendable {
             halfSecond = UInt64(500_000_000) * UInt64(info.denom) / UInt64(max(info.numer, 1))
         }
 
-        func prepare(_ format: AudioStreamBasicDescription) {
+        func prepare(_ format: AudioStreamBasicDescription, maxFrames: Int) {
             rate = format.mSampleRate
             channels = Int(format.mChannelsPerFrame)
             let float = format.mFormatFlags & kAudioFormatFlagIsFloat != 0, separate = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0
             usable = format.mFormatID == kAudioFormatLinearPCM && float && separate && format.mBitsPerChannel == 32 && channels > 0
-            filter = usable ? Filter(rate: rate, channels: channels) : nil
+            capacity = max(maxFrames, 1024)
+            file = usable ? Filter(rate: rate, channels: channels) : nil
+            lanes = usable ? [Lane(rate: rate, capacity: capacity), Lane(rate: rate, capacity: capacity)] : []
+            current = 0
             ramp = Float(1 / (0.01 * max(rate, 1)))
         }
 
@@ -380,60 +484,113 @@ package final class LiveVoice: @unchecked Sendable {
         /// Puts the stretches in place of the voice where they cover it, and the preview on top. `start` is the composition's
         /// sample at the first frame, nil when the player did not say.
         func process(_ list: UnsafeMutableAudioBufferListPointer, frames: Int, start: Int?) {
-            guard usable, let filter, frames > 0 else { return }
+            guard usable, let file, frames > 0, lanes.count == 2 else { return }
             let start = start ?? next
             next = start.map { $0 + frames }
-            guard let snap = snapshot(), snap.on, let start, abs(rate - LiveVoice.rate) < 1 else {
-                mix = 0
-                filter.set(nil)
-                filter.run({ self.channel(list, $0) }, frames: frames)
-                return
+            // After a pause, what was heard before is gone: start afresh. Snapshots are only kept a little while after they go.
+            let now = mach_absolute_time()
+            if now &- lastRun > 2 * halfSecond { lanes[0].drop(); lanes[1].drop() }
+            lastRun = now
+            var at = 0
+            while at < frames {
+                let n = min(capacity, frames - at)
+                run(list, offset: at, frames: n, start: start.map { $0 + at }, file)
+                at += n
             }
-            let segments = snap.segments, stretches = snap.stretches
-            for k in 0..<frames {
-                let o = start + k
-                // The segment playing now.
-                if segment >= segments.count || !(segments[segment].out <= o && o < segments[segment].out + segments[segment].count) {
-                    var lo = 0, hi = segments.count
-                    while lo < hi {
-                        let m = (lo + hi) / 2
-                        if segments[m].out + segments[m].count <= o { lo = m + 1 } else { hi = m }
-                    }
-                    segment = lo
-                    // A new segment after a cut: the volume is down there, so the crossfade jumps.
-                    if lo < segments.count, segments[lo].out == o { mix = cover(segments[lo], o, stretches) == nil ? 0 : 1 }
-                }
-                guard segment < segments.count, segments[segment].out <= o else { mix = 0; continue }
-                guard let found = cover(segments[segment], o, stretches) else { mix = 0; continue }
-                let (s, full) = found
-                mix = full ? min(1, mix + ramp) : max(0, mix - ramp)
-                guard mix > 0 else { continue }
-                let src = segments[segment].source + o - segments[segment].out
-                let value = s.samples[src - s.start]
-                for ch in 0..<min(channels, list.count) {
-                    guard let data = channel(list, ch) else { continue }
-                    data[k] = data[k] + (value - data[k]) * mix
-                }
-            }
-            filter.set(mix >= 0.5 ? snap.stretchDelta : snap.fileDelta)
-            filter.run({ self.channel(list, $0) }, frames: frames)
         }
 
-        /// The stretch that has the sample playing at `o`, and whether it goes on long enough to be heard in full:
-        /// 10 ms more, or to the end of the segment (a cut, where the volume fades anyway).
-        private func cover(_ seg: Segment, _ o: Int, _ stretches: [Stretch]) -> (Stretch, Bool)? {
-            guard seg.wav >= 0 else { return nil }
-            let src = seg.source + o - seg.out, segmentEnd = seg.source + seg.count
-            func full(_ s: Stretch) -> Bool { src + Int(1 / ramp) < s.runEnd || segmentEnd <= s.runEnd }
-            if stretch < stretches.count {
-                let s = stretches[stretch]
-                if s.wav == seg.wav, s.start <= src, src < s.end { return (s, full(s)) }
+        private func run(_ list: UnsafeMutableAudioBufferListPointer, offset: Int, frames: Int, start: Int?, _ file: Filter) {
+            let snap = snapshot()
+            guard let start, abs(rate - LiveVoice.rate) < 1, let first = channel(list, 0) else {
+                // Nothing to place the stretches by: the voice file only.
+                lanes[0].drop()
+                lanes[1].drop()
+                file.set(nil)
+                file.run({ self.channel(list, $0).map { $0 + offset } }, frames: frames)
+                return
             }
-            for (i, s) in stretches.enumerated() where s.wav == seg.wav && s.start <= src && src < s.end {
-                stretch = i
-                return (s, full(s))
+            if let snap {
+                adopt(snap)
+                file.set(snap.on ? snap.fileDelta : nil)
             }
-            return nil
+            let cur = lanes[current], old = lanes[1 - current]
+            // The one fading out first: the one heard now never takes more than it leaves.
+            fill(old, heard: false, old: old, first + offset, frames: frames, start: start)
+            fill(cur, heard: true, old: old, first + offset, frames: frames, start: start)
+            file.run({ self.channel(list, $0).map { $0 + offset } }, frames: frames)
+            if old.snap != nil { old.filter.run({ $0 == 0 ? old.samples : nil }, frames: frames) }
+            if cur.snap != nil { cur.filter.run({ $0 == 0 ? cur.samples : nil }, frames: frames) }
+            for k in 0..<frames {
+                let wo = old.weights[k], wc = cur.weights[k]
+                guard wo > 0 || wc > 0 else { continue }
+                let keep = max(0, 1 - wo - wc), value = old.samples[k] * wo + cur.samples[k] * wc
+                for ch in 0..<min(channels, list.count) {
+                    guard let data = channel(list, ch) else { continue }
+                    data[offset + k] = data[offset + k] * keep + value
+                }
+            }
+            if old.weight == 0 { old.drop() }
+        }
+
+        /// What `lane` plays for each frame, and how much of it is heard: the voice file's own sample where it has no stretch.
+        private func fill(_ lane: Lane, heard: Bool, old: Lane, _ first: UnsafeMutablePointer<Float>, frames: Int, start: Int) {
+            let window = Int(1 / ramp)
+            guard let held = lane.snap?.takeUnretainedValue() else {
+                for k in 0..<frames { lane.weights[k] = 0; lane.samples[k] = first[k] }
+                return
+            }
+            let segments = held.segments, stretches = held.stretches, on = held.on
+            var w = lane.weight
+            for k in 0..<frames {
+                let o = start + k, raw = first[k]
+                let (i, cut) = lane.find(segments, o)
+                var found: Stretch?, src = 0, full = false
+                if i < segments.count, segments[i].out <= o {
+                    let seg = segments[i]
+                    src = seg.source + o - seg.out
+                    found = lane.cover(seg.wav, src, stretches)
+                    // Heard in full only when it goes on 10 ms more, or to the end of the segment (a cut, where the volume fades anyway).
+                    if let s = found { full = src + window < s.runEnd || seg.source + seg.count <= s.runEnd }
+                }
+                lane.samples[k] = found.map { $0.samples[src - $0.start] } ?? raw
+                if heard {
+                    let target: Float = on && found != nil && full ? 1 : 0
+                    if cut {
+                        // A new segment after a cut: the volume is down there, so the crossfade jumps.
+                        w = on && found != nil ? 1 : 0
+                    } else if w < target {
+                        // Never more than what the lane fading out leaves.
+                        w = min(w + ramp, max(0, 1 - old.weights[k]))
+                    } else if w > target {
+                        w = max(0, w - ramp)
+                    }
+                } else {
+                    w = cut ? 0 : max(0, w - ramp)
+                }
+                lane.weights[k] = w
+            }
+            lane.weight = w
+        }
+
+        /// Takes a newer snapshot. Where the stretch heard now is in it too, or nothing is heard from the stretches, in place;
+        /// otherwise the lane heard now fades out, still reading its own stretches, while the new one fades in.
+        /// One fading out at a time: a third waits the few milliseconds until it is done.
+        private func adopt(_ snap: Snapshot) {
+            let cur = lanes[current], old = lanes[1 - current]
+            guard let held = cur.snap?.takeUnretainedValue() else { return cur.start(snap) }
+            if held === snap { return }
+            if cur.weight == 0 { return cur.take(snap) }
+            if snap.on, cur.stretch < held.stretches.count {
+                let heard = held.stretches[cur.stretch]
+                if let i = snap.stretches.firstIndex(where: { $0 === heard }) {
+                    cur.take(snap)
+                    cur.stretch = i
+                    return
+                }
+            }
+            guard old.weight == 0 else { return }
+            current = 1 - current
+            old.start(snap)
         }
 
         private func channel(_ list: UnsafeMutableAudioBufferListPointer, _ ch: Int) -> UnsafeMutablePointer<Float>? {
@@ -450,7 +607,7 @@ package final class LiveVoice: @unchecked Sendable {
                                                      mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked | kAudioFormatFlagIsNonInterleaved,
                                                      mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: UInt32(buffers.count),
                                                      mBitsPerChannel: 32, mReserved: 0)
-            p.prepare(format)
+            p.prepare(format, maxFrames: buffers.first?.count ?? 0)
             return p
         }()
         var copies = buffers
@@ -479,8 +636,8 @@ package final class LiveVoice: @unchecked Sendable {
             clientInfo: Unmanaged.passRetained(Player(self)).toOpaque(),
             init: { _, info, storage in storage.pointee = info },
             finalize: { tap in Unmanaged<Player>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).release() },
-            prepare: { tap, _, format in
-                Unmanaged<Player>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue().prepare(format.pointee)
+            prepare: { tap, maxFrames, format in
+                Unmanaged<Player>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue().prepare(format.pointee, maxFrames: Int(maxFrames))
             },
             unprepare: nil,
             process: { tap, frames, _, buffers, framesOut, flagsOut in

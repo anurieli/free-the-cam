@@ -235,6 +235,7 @@ extension EditorModel {
     func refreshPresets() {
         objectWillChange.send()
         presetCache = nil
+        warmSound()
     }
 
     /// Keeps the sound on the take as a preset of its own. The take is not changed.

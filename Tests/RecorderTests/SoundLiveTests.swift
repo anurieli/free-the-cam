@@ -241,6 +241,28 @@ final class SoundLiveTests: XCTestCase {
         #endif
     }
 
+    /// Read-only and silent, on a real take named by REAL_TAKE (release build): how long from a tile click to its first 10 seconds,
+    /// cold (nothing read), with the take read but the tile not measured, and measured ahead. Nothing is written next to it.
+    func testTileClicksOnARealTake() throws {
+        guard let path = ProcessInfo.processInfo.environment["REAL_TAKE"] else { throw XCTSkip("set REAL_TAKE to a recording's WAV") }
+        let wav = URL(fileURLWithPath: path)
+        let tone = EditorModel.soundTone(for: wav, main: wav)  // kept in the test's own caches folder
+        func time(_ body: () throws -> Void) rethrows -> Double {
+            let t = Date()
+            try body()
+            return Date().timeIntervalSince(t)
+        }
+        for sound in Sound.builtIn {
+            var take: VoiceSound.Take!
+            let read = try time { take = try VoiceSound.Takes().take(wav) }
+            let middle = take.count / 2, ten = Int(rate * 10)
+            let measured = try time { _ = try take.stretch(middle..<(middle + ten), sound: sound, tone: tone, stop: VoiceSound.Stop()) }
+            let warm = try time { _ = try take.stretch((middle + ten)..<(middle + 2 * ten), sound: sound, tone: tone, stop: VoiceSound.Stop()) }
+            print(String(format: "TILE %@ (%.1f min): cold %.3f s (read %.3f + measure and stretch %.3f), take read %.3f s, measured ahead %.3f s",
+                         sound.name ?? "?", Double(take.count) / rate / 60, read + measured, read, measured, measured, warm))
+        }
+    }
+
     /// A stopped render leaves nothing: no voice, no half-written file.
     func testAStoppedRenderLeavesNothing() throws {
         let wav = try SoundFixture.wav(hissy, in: dir)
@@ -248,6 +270,93 @@ final class SoundLiveTests: XCTestCase {
         stop.stop()
         XCTAssertThrowsError(try VoiceSound.render(wav, to: target, sound: Sound(), tone: nil, stop: stop)) { XCTAssertTrue($0 is CancellationError) }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["in.wav"])
+    }
+
+    /// A render stopped part way, well after it read the recording, stops soon and leaves nothing: no voice, no temp file.
+    func testARenderStoppedPartWayLeavesNothing() throws {
+        let wav = try SoundFixture.wav(hissy, in: dir)
+        let read = Date()
+        _ = try VoiceSound.read(wav)
+        let reading = Date().timeIntervalSince(read)
+        let target = dir.appendingPathComponent("out.wav"), stop = VoiceSound.Stop(), after = 0.4
+        XCTAssertLessThan(reading, after, "reading is done before the stop")
+        var bright = Sound()
+        bright.evenness = 1
+        bright.adjust.presence = 6
+        bright.adjust.air = 8
+        DispatchQueue.global().asyncAfter(deadline: .now() + after) { stop.stop() }
+        let started = Date()
+        XCTAssertThrowsError(try VoiceSound.render(wav, to: target, sound: bright, tone: nil, stop: stop)) { XCTAssertTrue($0 is CancellationError) }
+        let took = Date().timeIntervalSince(started)
+        XCTAssertGreaterThanOrEqual(took, after - 0.05, "stopped part way, not before it started")
+        XCTAssertLessThan(took, after + 3, "stopped soon, inside the long steps too")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["in.wav"])
+    }
+
+    /// The stop is checked inside the long loops too: a stopped compressor or filter gives up at once.
+    func testTheLongStepsStopInside() {
+        let stop = VoiceSound.Stop()
+        stop.stop()
+        var x = hissy
+        let before = x
+        VoiceSound.compress(&x, evenness: 1, rate, stop: stop)
+        XCTAssertEqual(x, before, "the compressor gave up before its first sample")
+        let filtered = VoiceSound.convolve(x, VoiceSound.kernel(Array(repeating: 6, count: Sound.bands.count), rate), stop: stop)
+        XCTAssertEqual(filtered, x, "the filter gave up before its first block")
+        // Not stopped: the same as with no stop at all.
+        var a = hissy, b = hissy
+        VoiceSound.compress(&a, evenness: 0.5, rate, stop: VoiceSound.Stop())
+        VoiceSound.compress(&b, evenness: 0.5, rate)
+        XCTAssertEqual(a, b)
+    }
+
+    // MARK: Changing what plays, without a click
+
+    /// The stretches heard can change under the playhead (a newer sound's, none at all, the preview off) without a click:
+    /// what goes fades out reading its own stretch while what comes fades in, over 10 ms. No sample steps further than the
+    /// signals themselves do, plus the crossfade's own small slope, and each change ends exactly on what it changes to.
+    func testChangingTheStretchesNeverClicks() {
+        let n = Int(rate * 2)
+        func wave(_ hz: Double, _ level: Float, _ phase: Double) -> [Float] {
+            (0..<n).map { level * Float(sin(2 * .pi * hz * Double($0) / rate + phase)) }
+        }
+        let file = wave(220, 0.25, 0), a = wave(220, 0.3, 2), b = wave(330, 0.3, 1)
+        let segments = [LiveVoice.Segment(out: 0, count: n, wav: 0, source: 0)]
+        let stretchA = LiveVoice.Stretch(wav: 0, start: 0, samples: a), stretchB = LiveVoice.Stretch(wav: 0, start: 0, samples: b)
+        var boost = LiveVoice.Delta.none
+        boost.gain = 3
+        let live = LiveVoice()
+        var out: [Float] = [], state: AnyObject?
+        let block = 512
+        // Each step: what is published, and what must be heard once its crossfade is done.
+        let steps: [(on: Bool, stretches: [LiveVoice.Stretch], delta: LiveVoice.Delta?, heard: [Float]?)] = [
+            (true, [stretchA], nil, a),
+            (true, [stretchB], nil, b),           // a newer sound's stretches
+            (true, [stretchA], boost, nil),       // back, with a tone change on top
+            (true, [stretchB], nil, b),           // its tone change goes with it
+            (true, [], nil, file),                // undo to the sound playing: none
+            (true, [stretchA], nil, a),
+            (false, [], nil, file),               // Voice off, a peek, Show original
+        ]
+        var at = 0
+        for step in steps {
+            live.publish(on: step.on, segments: segments, stretches: step.stretches, stretchDelta: step.delta, fileDelta: nil)
+            for _ in 0..<8 {
+                let got = live.play([Array(file[at..<(at + block)])], start: at, state: state)
+                state = got.state
+                out += got.out[0]
+                at += block
+            }
+            if let heard = step.heard {
+                // Past the 10 ms crossfade, exactly what it changed to.
+                let tail = (at - block)..<at
+                XCTAssertEqual(Array(out[tail]), Array(heard[tail]), "ends on what it changed to")
+            }
+        }
+        func steepest(_ x: [Float]) -> Float { zip(x.dropFirst(), x).map { abs($0 - $1) }.max() ?? 0 }
+        let own = max(steepest(file), steepest(a), steepest(b)) * Float(pow(10, 3.0 / 20))
+        let allowed = own + 0.6 * Float(1 / (0.01 * rate)) + 1e-4
+        XCTAssertLessThanOrEqual(steepest(out), allowed, "no click")
     }
 
     // MARK: In the editor
@@ -267,6 +376,11 @@ final class SoundLiveTests: XCTestCase {
         var first = Sound.builtIn[1], second = Sound.builtIn[1]
         first.adjust.air = 2
         second.adjust.air = 4
+        let wav = try XCTUnwrap(edit.take.wav), bytes = Int64(try XCTUnwrap(wav.resourceValues(forKeys: [.fileSizeKey]).fileSize))
+        let firstFile = EditorModel.voiceURL(for: wav, bytes: bytes, .init(clean: true, sound: first), main: wav)
+        // Held, so no pruning can take it away: if it is not there, it was never made.
+        let keepFirst = EditorModel.hold([firstFile])
+        defer { keepFirst() }
         edit.choose(sound: first)
         XCTAssertEqual(edit.makingVoice?.sound, first)
         edit.choose(sound: second)
@@ -274,8 +388,6 @@ final class SoundLiveTests: XCTestCase {
         XCTAssertFalse(edit.ready)
         try await edit.voiceReady()
         await edit.pruning?.value
-        let wav = try XCTUnwrap(edit.take.wav), bytes = Int64(try XCTUnwrap(wav.resourceValues(forKeys: [.fileSizeKey]).fileSize))
-        let firstFile = EditorModel.voiceURL(for: wav, bytes: bytes, .init(clean: true, sound: first), main: wav)
         XCTAssertFalse(FileManager.default.fileExists(atPath: firstFile.path), "never made for the first")
         XCTAssertTrue(EditorModel.same([edit.media!.voiceFiles[0]], [EditorModel.voiceURL(for: wav, bytes: bytes, .init(clean: true, sound: second), main: wav)]))
         XCTAssertTrue(FileManager.default.fileExists(atPath: held.path), "the held file survives")
@@ -328,24 +440,142 @@ final class SoundLiveTests: XCTestCase {
     }
 
     /// The stretches for the next 10 seconds are made at a change, of the sound asked for, and go once the whole voice plays.
+    /// Playing (as far as the editor can tell, with nothing sent to the speakers), so the whole voice waits for a pause.
     @MainActor func testStretchesAreMadeAndDropped() async throws {
         let edit = try await SoundFixture.editor(in: dir)
         defer { edit.close() }
         edit.choose(sound: Sound.builtIn[0])
         try await edit.voiceReady()
+        edit.pretendPlaying(true)
         var changed = Sound.builtIn[0]
         changed.adjust.body = 4
         edit.choose(sound: changed)
         await edit.stretchesReady()
-        if edit.cleaning {  // made before the whole voice: they cover the 6 s take from the playhead
-            XCTAssertEqual(edit.stretchSound, changed)
-            XCTAssertFalse(edit.liveVoice.published.stretches.isEmpty)
-            XCTAssertEqual(edit.liveVoice.covered(from: 0, limit: 6 * 48000), 6 * 48000)
-        }
+        XCTAssertEqual(edit.stretchSound, changed)
+        XCTAssertFalse(edit.liveVoice.published.stretches.isEmpty)
+        XCTAssertEqual(edit.liveVoice.covered(from: 0, limit: 6 * 48000), 6 * 48000, "the 6 s take, from the playhead")
         try await edit.voiceReady()
+        XCTAssertTrue(edit.swapPending)
+        XCTAssertFalse(edit.liveVoice.published.stretches.isEmpty, "still heard until the pause")
+        edit.pause()
         XCTAssertEqual(edit.itemVoice?.sound, changed)
         XCTAssertTrue(edit.liveVoice.published.stretches.isEmpty, "the whole voice plays")
         XCTAssertNil(edit.stretchSound)
+    }
+
+    /// While it plays, the stretches are made again ahead of the playhead when nothing covers it, and never while paused.
+    @MainActor func testStretchesKeepAheadWhilePlaying() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        edit.choose(sound: Sound.builtIn[1])
+        try await edit.voiceReady()
+        edit.pretendPlaying(true)
+        var changed = Sound.builtIn[1]
+        changed.adjust.air = 3
+        edit.choose(sound: changed)
+        try await edit.voiceReady()
+        await edit.stretchesReady()
+        edit.aheadIfNeeded()
+        XCTAssertNil(edit.stretchWork, "covered: nothing to make")
+        edit.go(to: 0)  // a jump with the whole voice made: the player changes to it
+        XCTAssertEqual(edit.itemVoice?.sound, changed)
+        // The jump set the muted player going: stop it, so the playhead stays at 0.
+        edit.pause()
+        edit.pretendPlaying(true)
+        var newer = changed
+        newer.adjust.air = 5
+        edit.choose(sound: newer)
+        await edit.stretchesReady()
+        edit.stretches = []
+        edit.updateLive()
+        edit.aheadIfNeeded()
+        XCTAssertNotNil(edit.stretchWork, "nothing ahead: made again")
+        await edit.stretchesReady()
+        XCTAssertEqual(edit.here, 0)
+        XCTAssertEqual(edit.liveVoice.covered(from: 0, limit: 5 * 48000), 5 * 48000)
+        edit.pretendPlaying(false)
+        edit.stretches = []
+        edit.updateLive()
+        edit.aheadIfNeeded()
+        XCTAssertNil(edit.stretchWork, "not while paused")
+    }
+
+    /// The whole voice made while it plays waits for a pause or a jump, so nothing is heard skip; a voice with no sound changes at once.
+    func testTheWholeVoiceWaitsForAPause() {
+        let some = VoiceChoice(clean: true, sound: Sound.builtIn[0]), none = VoiceChoice(clean: true, sound: nil)
+        XCTAssertTrue(EditorModel.swapsLater(playing: true, original: false, made: some), "with or without stretches")
+        XCTAssertFalse(EditorModel.swapsLater(playing: false, original: false, made: some))
+        XCTAssertFalse(EditorModel.swapsLater(playing: true, original: true, made: some))
+        XCTAssertFalse(EditorModel.swapsLater(playing: true, original: false, made: none))
+    }
+
+    /// The voice the player is still playing is never pruned while it plays: only once it changes to the newest.
+    @MainActor func testTheVoiceStillPlayingIsKept() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        edit.choose(sound: Sound.builtIn[2])
+        try await edit.voiceReady()
+        await edit.pruning?.value
+        let playing = try XCTUnwrap(edit.media?.voiceFiles.first)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: playing.path))
+        edit.pretendPlaying(true)
+        edit.stopStretches()
+        var changed = Sound.builtIn[2]
+        changed.adjust.clarity = 3
+        edit.choose(sound: changed)
+        try await edit.voiceReady()
+        await edit.pruning?.value
+        XCTAssertTrue(edit.swapPending, "no stretch needed for it to wait")
+        XCTAssertEqual(edit.itemVoice?.sound, Sound.builtIn[2])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: playing.path), "still playing: kept")
+        edit.pause()
+        XCTAssertFalse(edit.swapPending)
+        XCTAssertEqual(edit.itemVoice?.sound, changed)
+        await edit.pruning?.value
+        XCTAssertFalse(FileManager.default.fileExists(atPath: playing.path), "pruned once nothing plays it")
+    }
+
+    // MARK: Every control at once
+
+    /// The take is read and measured with every preset when it opens, so a tile click, the first pick from None too,
+    /// only makes its 10 seconds and never measures the whole take again.
+    @MainActor func testATileClickOnAWarmTakeOnlyMakesItsStretch() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        await edit.soundWarmed()
+        let wav = try XCTUnwrap(edit.take.wav), take = try XCTUnwrap(edit.takes.known(wav), "read ahead")
+        let tone = EditorModel.soundTone(for: wav, main: wav)
+        for preset in edit.presets { XCTAssertTrue(take.knows(preset.sound, tone: tone), preset.name) }
+        let measured = take.measures
+        XCTAssertNil(edit.timeline.sound, "from None")
+        edit.pretendPlaying(true)
+        let preset = try XCTUnwrap(edit.presets.first { $0.name == "Lean" })
+        var sound = preset.sound
+        sound.name = preset.name
+        edit.choose(sound: sound)
+        await edit.stretchesReady()
+        XCTAssertEqual(edit.stretchSound, sound)
+        XCTAssertFalse(edit.liveVoice.published.stretches.isEmpty, "heard at once, though the playing voice has no sound")
+        XCTAssertEqual(take.measures, measured, "not measured again")
+        // Another tile, with another evenness.
+        let warm = try XCTUnwrap(edit.presets.first { $0.name == "Warm" })
+        var other = warm.sound
+        other.name = warm.name
+        edit.choose(sound: other)
+        await edit.stretchesReady()
+        XCTAssertEqual(edit.stretchSound, other)
+        XCTAssertEqual(take.measures, measured)
+    }
+
+    /// Closed while it is read ahead: nothing is kept, and nothing is read after.
+    @MainActor func testClosingStopsTheReadingAhead() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        let wav = try XCTUnwrap(edit.take.wav)
+        edit.close()
+        edit.warmSound()
+        await edit.soundWarmed()
+        XCTAssertNil(edit.takes.known(wav))
+        XCTAssertThrowsError(try edit.takes.take(wav))
     }
 
     /// The tap in the real playback chain, read offline (no sound): a stretch published plays in place of the voice file.

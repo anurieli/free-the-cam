@@ -30,7 +30,7 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 4. Open Advanced to change one part of the sound, then Save as preset to keep it.
 5. To start every new take with a sound, open Advanced and click Use for new takes.
 6. Hold `\` to hear the voice without the sound.
-7. Play the take and move a slider: you hear it change as you move. Updating shows until the whole voice is made; export after it goes.
+7. Play the take and move a slider, click a sound, Reset or undo: you hear it change at once, also on the first pick from None. Updating shows until the whole voice is made; export after it goes. While it plays, the whole voice takes over at the next pause or jump.
 
 Settings: Remove noise, beside the timeline, has to be on. Use for new takes is in Advanced here. Back to [Remove noise](basics.md) and [Color](color.md).
 
@@ -51,6 +51,7 @@ Settings: Remove noise, beside the timeline, has to be on. Use for new takes is 
 | 2026-12-10 | With Voice off, Sound stayed on and a pick still made a voice nobody could hear. | Sound is off while Voice is off. The take keeps its sound, and turning Voice on brings it back. |
 | 2026-12-10 | With Voice off a voice-only export had Clean's voice without the take's sound. | With Voice off the voice file keeps the take's sound (no picks, button dimmed). An export or Save to media keeps its voice file until it ends; pruning waits. |
 | 2026-12-10 | A podcast episode of hours, dropped on From a recording, was read whole into memory. | Only the first 20 minutes are read. The evenness is the middle of 60-second windows, so that is plenty. |
+| 2026-12-10 | Ariel, 2026-12-10: clicking a preset still took about 10 seconds. | Every control now answers at once: the next 10 seconds first, presets measured ahead. When a take opens, and when the Sound panel opens or the presets change, the take is read and measured with every preset in the background, so a click only makes its 10 seconds. A change of what plays crossfades over 10 ms, never a cut. |
 | 2026-12-10 | Ariel, trying 1.37: moving several sliders felt dead, then everything landed at once. "It should do the next 10 seconds instantly, and then every time you move another one, it should just add that." | A preview on top of the playing voice while a slider moves, the next 10 seconds made exactly from the playhead on every change and more ahead as it plays, the whole voice made behind it, and a newer change stops the one being made. Updating shows meanwhile. |
 
 ## Code

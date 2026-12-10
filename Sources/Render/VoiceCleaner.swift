@@ -78,18 +78,20 @@ package enum VoiceCleaner {
         }
     }
 
-    static func compress(_ x: inout [Float], _ rate: Double) {
+    static func compress(_ x: inout [Float], _ rate: Double, stop: VoiceSound.Stop? = nil) {
         guard let peak = x.map({ abs($0) }).max() else { return }
-        compress(&x, rate, peak: peak)
+        compress(&x, rate, peak: peak, stop: stop)
     }
 
     /// The same, held under a `peak` measured over the whole take (`x` may be only a stretch of it).
-    static func compress(_ x: inout [Float], _ rate: Double, peak: Float) {
+    /// With `stop`, it gives up part way once stopped, and what is in `x` is then of no use.
+    static func compress(_ x: inout [Float], _ rate: Double, peak: Float, stop: VoiceSound.Stop? = nil) {
         guard peak > 0 else { return }
         let threshold = peak * 0.2
         let attack = Float(1 - exp(-1 / (0.008 * rate))), release = Float(1 - exp(-1 / (0.15 * rate)))
         var level: Float = 0
         for i in x.indices {
+            if VoiceSound.halted(stop, i) { return }
             let a = abs(x[i])
             level += (a - level) * (a > level ? attack : release)
             if level > threshold { x[i] *= pow(threshold / level, 0.6) }
