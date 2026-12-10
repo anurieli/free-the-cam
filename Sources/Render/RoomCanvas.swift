@@ -247,6 +247,152 @@ package enum RoomCanvas {
         }
     }
 
+    /// How far under the frame's bottom edge `matchBelow` reaches, as a fraction of the picture's height.
+    static let matchReach = 0.12
+
+    /// `aligned` with what it carries on just under the frame's bottom edge (a mic, a sleeve) moved, column by column, to start where the real frame leaves it.
+    /// The model redraws the frame too, a few pixels off here and there, and its continuation follows its own redraw. We show the real frame above the edge,
+    /// so without this a mic would jump sideways at the edge, its knob cut.
+    /// Compares the last 3% of the height above the edge, the model's redraw against the real frame scaled to `place`, in blocks 2.5% of the width apart,
+    /// each seen through a window two blocks wide. A block's shift, at most 2% of the width sideways and 1% of the height up or down, is the one with the least squared difference
+    /// in brightness, each window's own mean taken off so the model's light doesn't count; of equal fits the smallest wins. It is kept when it is at least 20% better than none.
+    /// A block too plain to tell takes the shift of the nearest block that could, since moving a plain stretch shows nothing; with none that could, nothing moves.
+    /// The shifts are smoothed (a median of 3, then 1 2 1), spread to every column, and fade to 0 over 3% of the width outside the frame.
+    /// Row y under the edge then reads the model's picture at (x + dx w, y + dy w), bilinear, with w falling smoothly from 1 at the edge to 0 at `matchReach` under it,
+    /// where the model's own picture takes over (its mic on its arm on the desk). Rows above the edge and past the reach as they are. `place` is from the top left.
+    static func matchBelow(aligned: CGImage, frame: CGImage, place: CGRect) -> CGImage {
+        let W = aligned.width, H = aligned.height, Wd = Double(W), Hd = Double(H)
+        let x0 = Int(place.minX.rounded()), x1 = Int(place.maxX.rounded()), y0 = Int(place.minY.rounded()), b = Int(place.maxY.rounded())
+        let bw = x1 - x0, bh = b - y0
+        let hb = min(bh, max(2, Int((0.03 * Hd).rounded()))), step = max(4, Int((0.025 * Wd).rounded()))
+        let mdx = max(1, Int((0.02 * Wd).rounded())), mdy = max(1, Int((0.01 * Hd).rounded())), reach = max(1, Int((matchReach * Hd).rounded()))
+        guard x0 >= 0, x1 <= W, y0 >= 0, bw >= step, hb >= 2, b - hb - mdy >= 0, b + mdy <= H, b < H else { return aligned }
+        let source = rgba(aligned), real = rgba(frame, width: bw, height: bh)
+        func luma(_ p: [UInt8], _ i: Int) -> Float { 0.299 * Float(p[i]) + 0.587 * Float(p[i + 1]) + 0.114 * Float(p[i + 2]) }
+        // The model's brightness from `mdy` above the band to `mdy` under the edge, its sides repeated so every shift of every window stays inside.
+        let P = step + mdx + 1, LW = W + 2 * P, r0 = b - hb - mdy, LH = hb + 2 * mdy
+        var ai = [Float](repeating: 0, count: LW * LH), sums = [Double](repeating: 0, count: (LW + 1) * LH)
+        for r in 0..<LH {
+            for i in 0..<LW {
+                let v = luma(source, ((r0 + r) * W + min(max(i - P, 0), W - 1)) * 4)
+                ai[r * LW + i] = v
+                sums[r * (LW + 1) + i + 1] = sums[r * (LW + 1) + i] + Double(v)
+            }
+        }
+        var re = [Float](repeating: 0, count: bw * hb)
+        for r in 0..<hb { for x in 0..<bw { re[r * bw + x] = luma(real, ((bh - hb + r) * bw + x) * 4) } }
+        // Every shift, smallest first, so of equal fits the smallest wins (a straight up and down bar fits any dy).
+        var shifts: [(dx: Int, dy: Int)] = []
+        for dy in -mdy...mdy { for dx in -mdx...mdx { shifts.append((dx, dy)) } }
+        shifts.sort { p, q in
+            let a = abs(p.dx) + abs(p.dy), z = abs(q.dx) + abs(q.dy)
+            return a != z ? a < z : abs(p.dy) != abs(q.dy) ? abs(p.dy) < abs(q.dy) : p.dx != q.dx ? p.dx < q.dx : p.dy < q.dy
+        }
+        let nb = max(1, Int((Double(bw) / Double(step)).rounded()))
+        var found = [SIMD2<Float>?](repeating: nil, count: nb)
+        ai.withUnsafeBufferPointer { a in
+            guard let a = a.baseAddress else { return }
+            for k in 0..<nb {
+                let c = Double(x0) + (Double(k) + 0.5) * Double(bw) / Double(nb)
+                let from = max(x0, Int((c - Double(step)).rounded())), to = min(x1, Int((c + Double(step)).rounded())), n = to - from, count = Double(n * hb)
+                guard n >= 2 else { continue }
+                var win = [Float](repeating: 0, count: n * hb)
+                for r in 0..<hb { for x in 0..<n { win[r * n + x] = re[r * bw + from - x0 + x] } }
+                let mean = win.reduce(0, +) / Float(win.count)
+                for i in win.indices { win[i] -= mean }
+                var energy: Float = 0
+                for r in 0..<hb { for x in 0..<n {
+                    if x + 1 < n { let g = win[r * n + x + 1] - win[r * n + x]; energy += g * g }
+                    if r + 1 < hb { let g = win[(r + 1) * n + x] - win[r * n + x]; energy += g * g }
+                } }
+                guard energy / Float(n * hb) >= matchTexture else { continue }
+                found[k] = .zero
+                win.withUnsafeBufferPointer { w in
+                    guard let w = w.baseAddress else { return }
+                    // Squared difference with each window's mean taken off: the sum of (model - real)^2, less count times the model's mean squared, as the real window's mean is 0.
+                    func error(_ dx: Int, _ dy: Int) -> Double {
+                        var total = 0.0, sum = 0.0, d: Float = 0
+                        for r in 0..<hb {
+                            let row = mdy + dy + r, start = from + dx + P
+                            vDSP_distancesq(a + row * LW + start, 1, w + r * n, 1, &d, vDSP_Length(n))
+                            total += Double(d)
+                            sum += sums[row * (LW + 1) + start + n] - sums[row * (LW + 1) + start]
+                        }
+                        let m = sum / count
+                        return total - count * m * m
+                    }
+                    let none = error(0, 0)
+                    var best = (dx: 0, dy: 0, e: none)
+                    func consider(_ dx: Int, _ dy: Int) {
+                        guard abs(dx) <= mdx, abs(dy) <= mdy else { return }
+                        let e = error(dx, dy)
+                        if e < best.e - 1e-6 * max(none, 1) { best = (dx, dy, e) }
+                    }
+                    // Every second shift, then the ones around the best: an edge's fit falls off steadily on each side of its place.
+                    for s in shifts where s.dx % 2 == 0 && s.dy % 2 == 0 { consider(s.dx, s.dy) }
+                    let coarse = best
+                    for dy in -1...1 { for dx in -1...1 where dx != 0 || dy != 0 { consider(coarse.dx + dx, coarse.dy + dy) } }
+                    if best.e <= 0.8 * none { found[k] = SIMD2(Float(best.dx), Float(best.dy)) }
+                }
+            }
+        }
+        // A plain block takes the nearest block's shift that could tell, the mean of both when as near.
+        var block = [SIMD2<Float>](repeating: .zero, count: nb)
+        for k in 0..<nb {
+            if let f = found[k] { block[k] = f; continue }
+            let left = (0..<k).last { found[$0] != nil }, right = ((k + 1)..<nb).first { found[$0] != nil }
+            switch (left, right) {
+            case let (l?, r?): block[k] = k - l < r - k ? found[l]! : r - k < k - l ? found[r]! : (found[l]! + found[r]!) / 2
+            case let (l?, nil): block[k] = found[l]!
+            case let (nil, r?): block[k] = found[r]!
+            default: break
+            }
+        }
+        guard block.contains(where: { $0 != .zero }) else { return aligned }
+        func at(_ v: [SIMD2<Float>], _ i: Int) -> SIMD2<Float> { v[min(max(i, 0), v.count - 1)] }
+        let median = (0..<nb).map { k in
+            let a = at(block, k - 1), m = block[k], c = at(block, k + 1)
+            return simd_max(simd_min(a, m), simd_min(simd_max(a, m), c))
+        }
+        let smooth = (0..<nb).map { (at(median, $0 - 1) + 2 * median[$0] + at(median, $0 + 1)) / 4 }
+        // Per column: straight between the blocks' middles, held past the outer ones, fading outside the frame.
+        let fade = max(1, 0.03 * Wd)
+        func inside(_ x: Int) -> SIMD2<Float> {
+            let t = (Double(x) + 0.5 - Double(x0)) / Double(bw) * Double(nb) - 0.5, i = Int(t.rounded(.down)), f = Float(t - Double(i))
+            return at(smooth, i) * (1 - f) + at(smooth, i + 1) * f
+        }
+        var shift = [SIMD2<Float>](repeating: .zero, count: W)
+        for x in 0..<W {
+            if x >= x0 && x < x1 { shift[x] = inside(x); continue }
+            let edge = x < x0 ? x0 : x1 - 1, t: Double = min(Double(abs(x - edge)) / fade, 1), k: Double = 1 - t * t * (3 - 2 * t)
+            shift[x] = inside(edge) * Float(k)
+        }
+        return picture(CGSize(width: W, height: H)) { c in
+            c.draw(aligned, in: CGRect(x: 0, y: 0, width: W, height: H))
+            guard let data = c.data else { return }
+            let px = data.assumingMemoryBound(to: UInt8.self), stride = c.bytesPerRow
+            let right = Float(W - 1), bottom = Float(H - 1)
+            for y in b..<min(b + reach, H) {
+                let t = Double(y - b) / Double(reach), k: Double = 1 - t * t * (3 - 2 * t), w = Float(k)
+                for x in 0..<W where shift[x] != .zero {
+                    let sx: Float = Float(x) + shift[x].x * w, sy: Float = Float(y) + shift[x].y * w
+                    let fx = min(max(sx, 0), right), fy = min(max(sy, 0), bottom)
+                    let ix = Int(fx), iy = Int(fy), jx = min(ix + 1, W - 1), jy = min(iy + 1, H - 1), u = fx - Float(ix), v = fy - Float(iy)
+                    let p00 = (iy * W + ix) * 4, p10 = (iy * W + jx) * 4, p01 = (jy * W + ix) * 4, p11 = (jy * W + jx) * 4
+                    for ch in 0..<4 {
+                        let top: Float = Float(source[p00 + ch]) * (1 - u) + Float(source[p10 + ch]) * u
+                        let low: Float = Float(source[p01 + ch]) * (1 - u) + Float(source[p11 + ch]) * u
+                        let mixed: Float = (top * (1 - v) + low * v).rounded()
+                        px[y * stride + x * 4 + ch] = UInt8(min(max(mixed, 0), 255))
+                    }
+                }
+            }
+        }
+    }
+
+    /// The least texture, as the mean squared step in brightness between neighboring pixels, for a block to be lined up by: under it, a block is too plain to tell.
+    static let matchTexture: Float = 8
+
     // MARK: Light
 
     /// A cube that moves the model's colors to the real frame's: `model` is the answer's frame area, `real` the frame.
@@ -294,11 +440,13 @@ package enum RoomCanvas {
     /// The room lit to match and healed to the frame's edge, with the real frame at `place`; and the desk layer: transparent above `desk`, the healed room below it, full width.
     /// When the model carried the frame on below its bottom edge before its desk starts (`deskTop`), the desk is first pulled up to the frame's bottom edge, full width,
     /// so the camera's bottom edge meets the desk's top: arms and hands cut off by the camera go behind the desk. Under `deskReach` only; with no step under the frame, or when `desk` says the desk already starts inside it, as it is.
+    /// Then what the model carries on under the frame's bottom edge is lined up with the real frame just above it (`matchBelow`), so a mic carries straight on across the edge.
     package static func layers(aligned: CGImage, frame: CGImage, place: CGRect, desk: Double?, light: Data) -> (room: CGImage, desk: CGImage?) {
         let size = CGSize(width: aligned.width, height: aligned.height), full = CGRect(origin: .zero, size: size)
         let b = Int(place.maxY.rounded())
         var source = aligned
         if desk == nil, let d = deskTop(aligned: aligned, place: place), d > b, Double(d - b) <= deskReach * size.height { source = lift(aligned, from: d, to: b) }
+        source = matchBelow(aligned: source, frame: frame, place: place)
         let lit = heal(room: render(GradeTools.apply(cube: light, to: CIImage(cgImage: source)), full) ?? source, frame: frame, place: place)
         let room = picture(size) { c in
             c.draw(lit, in: full)

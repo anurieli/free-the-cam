@@ -13,6 +13,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - Only the area outside your frame is ever made. The real video always covers the frame, and there is no box, line or jump where it ends. The room has no hands, arms or people outside the frame.
 - Your frame is lined up where it was put, by measuring, never by trusting the AI. A room that came back off by more than 1% or turned is thrown away and made once more.
 - Your frame is never covered. The desk's top edge sits on the bottom of your frame, so your arms and hands go behind it. The other edges fade into the room.
+- A mic or anything else in front of the desk carries on below your frame down to its arm or stand on the desk, lined up with your picture right at the edge.
 - The room's light is matched to this take, and the grade covers the room and you together, so you never look like two pictures.
 - Near your frame, the room takes on your frame's own light at its top and sides, side by side, and goes back to the room's over about a fifth of its height. The camera's darker corners or a lamp falling off never leave a box. Only plain stretches of the edge count, where the room and the frame show the same kind of thing, and the room is lightened, darkened or warmed a little, never tinted.
 - While a room is on, the picture is 3840 by 2160, and your camera is scaled down to fit its place in the room. The recording is never changed.
@@ -78,6 +79,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | Filling the whole camera box left a light, soft band along every faded edge of the camera, worst at the bottom, since the edges faded into a fill with no person. | Only the strips the camera doesn't cover are filled. Under the camera the room keeps the frame it was made around; with the same shape nothing is filled at all. With no camera picture, the whole box is filled. |
 | 2026-12-10 | Before a room was on, blurs were drawn on the frame sent to KIE as if the camera filled the picture, so on a take framed vertical or horizontal, or in Background, they missed what they hid. | Each blur is moved onto the camera as the layout places it at that moment, and cut off where it leaves the camera. With a room on, in Camera or Overlay, they are already on the camera's own picture. |
 | 2026-12-10 | Ariel saw his sleeve fade into a fake arm and a fake hand under his frame: the AI carried his arms on below the frame before its desk started. | The desk is pulled up to the frame's bottom edge, full width, which is now a hard line, so whatever the camera cut off is cut off by the desk. The room is not evened toward the frame along the bottom. |
+| 2026-12-10 | Ariel saw the mic cut at the desk edge: below the frame it jumped sideways and its knob was cut. | KIE is now told the desk's far edge is the frame's bottom edge and the mic continues to its arm on the desk. The part right below the frame is lined up with the real picture at the edge, easing back to the AI's own picture lower down. |
 
 ## Known limits
 
@@ -89,6 +91,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - Camera 2 plays without the room.
 - In a stretch with Fix Stretched Picture, blurs may sit slightly off inside a room, since the camera there has its true shape.
 - Arms that swing past the edge of your frame disappear at that edge.
+- Lining up under the frame only fixes an AI redraw of your frame that drifted a few pixels. When the AI keeps your frame exactly but draws the mic below it in another place, it is not moved.
 
 ## Code
 

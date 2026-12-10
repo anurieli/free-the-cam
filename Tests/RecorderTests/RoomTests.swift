@@ -284,6 +284,40 @@ final class RoomTests: XCTestCase {
         XCTAssertLessThanOrEqual(abs(pixel(inside, 1280, 0, b)[1] - 70), 3)
     }
 
+    /// A `w` x `h` picture of gray 200 with a dark bar from column `bar` 40 wide, top to bottom.
+    private func barPicture(_ w: Int, _ h: Int, bar: Int) -> CGImage {
+        var b = [UInt8](repeating: 255, count: w * h * 4)
+        for y in 0..<h { for x in 0..<w {
+            let v: UInt8 = x >= bar && x < bar + 40 ? 25 : 200
+            for j in 0..<3 { b[(y * w + x) * 4 + j] = v }
+        } }
+        return image(b, w, h)
+    }
+
+    /// The first column of row `y` darker than halfway between the bar and the gray.
+    private func barStart(_ p: [UInt8], _ w: Int, _ y: Int) -> Int? {
+        (0..<w).first { p[(y * w + $0) * 4] < 112 }
+    }
+
+    /// The model drew the frame's bar 12 px right of the real one, and carried its own on below the edge: right under the edge it now starts where the real one ends, back to the model's by `matchReach`.
+    func testMatchBelowLinesUpWithTheRealFrame() {
+        let place = deskPlace, b = Int(place.maxY), x0 = Int(place.minX), reach = Int((RoomCanvas.matchReach * 720).rounded())
+        let aligned = barPicture(1280, 720, bar: 612), frame = barPicture(Int(place.width), Int(place.height), bar: 600 - x0)
+        let before = bytes(aligned), after = bytes(RoomCanvas.matchBelow(aligned: aligned, frame: frame, place: place))
+        XCTAssertEqual(barStart(after, 1280, b) ?? 0, 600, accuracy: 1, "right under the edge")
+        XCTAssertEqual(barStart(after, 1280, b + reach) ?? 0, 612, accuracy: 0, "at the reach")
+        XCTAssertEqual(Array(after[0..<(b * 1280 * 4)]), Array(before[0..<(b * 1280 * 4)]), "above the edge")
+        // Halfway down it is between the two.
+        let half = barStart(after, 1280, b + reach / 2) ?? 0
+        XCTAssertTrue((601...611).contains(half), "halfway: \(half)")
+    }
+
+    func testMatchBelowLeavesPlainPicturesAlone() {
+        let place = deskPlace
+        let aligned = flat(1280, 720, SIMD3(120, 110, 100)), frame = flat(Int(place.width), Int(place.height), SIMD3(70, 70, 70))
+        XCTAssertEqual(bytes(RoomCanvas.matchBelow(aligned: aligned, frame: frame, place: place)), bytes(aligned))
+    }
+
     /// Applies a cube the way the compositor will.
     private func applied(_ cube: Data, to i: CGImage) -> [UInt8] {
         let out = GradeTools.apply(cube: cube, to: CIImage(cgImage: i))

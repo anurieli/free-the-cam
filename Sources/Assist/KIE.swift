@@ -173,7 +173,8 @@ package enum KIE {
         The photo in the middle is surrounded by a blurry placeholder made by stretching its edges. Replace only that blurry area with a sharp, real continuation of the same room. \
         Keep the photo exactly where it is, the same size, pixel for pixel. Do not move, crop, zoom, resize or redraw anything inside it, and do not reframe. \
         Continue every line, wall, light and object across its edges, with the same camera, lens, perspective and light. \
-        Below the photo a large desk spans the full width and its top begins at the photo's bottom edge, hiding the lower body. \
+        The person sits behind a large desk. The desk's far edge runs exactly along the photo's bottom edge, so the desk top starts right there and hides the lower body; the desk ends somewhere in the room, with its corner and side showing. \
+        Anything in front of the desk that crosses the photo's bottom edge, such as a microphone, continues down without a break to its stand or arm, which rests on the desk. \
         Draw no people, hands, arms or body parts outside the photo.
         """
         let clean = wish.trimmingCharacters(in: .whitespacesAndNewlines)
