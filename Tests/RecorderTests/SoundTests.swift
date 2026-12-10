@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Agents
 @testable import Capture
@@ -37,5 +38,57 @@ final class SoundTests: XCTestCase {
         let s = try JSONDecoder().decode(Sound.self, from: Data(#"{"target":[1,2,3]}"#.utf8))
         XCTAssertFalse(s.hasTone)
         XCTAssertEqual(s.adjust, Sound.Adjust())
+    }
+
+    /// What docs/superpowers/specs/2026-12-09-sound-tab-research/fixture.py prints for the same signal.
+    private let expected: [Double] = [-5.0, -0.1, -5.0, 0.8, 15.6, 42.2, -0.6, -9.7, 1.4, 47.1, -1.4, -13.8, -10.1, 43.6, -6.9, -15.5, -23.3, -21.2, 35.7, -20.6, -27.4, 27.1, -20.8, -30.0, -33.3, -35.7]
+
+    func testToneMatchesMeasurePy() throws {
+        let x = SoundFixture.signal()
+        let tone = try XCTUnwrap(VoiceTone.tone(x, rate: 48000))
+        XCTAssertEqual(tone.count, Sound.bands.count)
+        for (got, want) in zip(tone, expected) { XCTAssertEqual(got, want, accuracy: 0.2) }
+        XCTAssertEqual(try XCTUnwrap(VoiceTone.spread(x, rate: 48000)), 0.0, accuracy: 0.2)
+        XCTAssertEqual(VoiceTone.speechSeconds(x, rate: 48000), 30, accuracy: 0.5)
+    }
+
+    func testSilenceHasNoTone() {
+        XCTAssertNil(VoiceTone.tone([Float](repeating: 0, count: 48000 * 10), rate: 48000))
+        XCTAssertNil(VoiceTone.tone(Array(SoundFixture.signal().prefix(48000 * 3)), rate: 48000))
+    }
+
+    func testEvennessFromSpread() {
+        XCTAssertEqual(VoiceTone.evenness(spread: 4.3), 1)
+        XCTAssertEqual(VoiceTone.evenness(spread: 8.0), 0.3, accuracy: 0.001)
+        XCTAssertEqual(VoiceTone.evenness(spread: 9.7), 0)
+    }
+
+    func testReadGivesMonoSamplesOfAFile() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let x = Array(SoundFixture.signal().prefix(48000 * 2))
+        let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(x.count)))
+        buffer.frameLength = AVAudioFrameCount(x.count)
+        x.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: x.count) }
+        do { let file = try AVAudioFile(forWriting: url, settings: format.settings); try file.write(from: buffer) }
+        let back = try VoiceTone.read(url)
+        XCTAssertEqual(back.count, x.count, accuracy: 2)
+        XCTAssertEqual(back[24000], x[24000], accuracy: 0.001)
+        XCTAssertThrowsError(try VoiceTone.read(FileManager.default.temporaryDirectory.appendingPathComponent("nothing-here.wav")))
+    }
+}
+
+/// Samples built from a formula, the same as fixture.py, so Swift and Python measure the same thing.
+enum SoundFixture {
+    /// 48 kHz, 40 s: tones at 150, 400, 1000, 3000 and 7000 Hz, on for 1.2 s and off for 0.4 s, over a quiet 60 Hz floor.
+    static func signal() -> [Float] {
+        let rate = 48000, tones: [(Double, Double)] = [(150, 0.2), (400, 0.3), (1000, 0.2), (3000, 0.08), (7000, 0.03)]
+        return (0..<(rate * 40)).map { n in
+            let t = Double(n) / Double(rate)
+            var v = 0.001 * sin(2 * .pi * 60 * t)
+            if n % Int(Double(rate) * 1.6) < Int(Double(rate) * 1.2) { for (f, a) in tones { v += a * sin(2 * .pi * f * t) } }
+            return Float(v)
+        }
     }
 }
