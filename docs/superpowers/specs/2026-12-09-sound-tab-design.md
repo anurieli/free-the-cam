@@ -131,7 +131,7 @@ Approved design:
 - On release the exact voice is made in the background and swaps in; the preview then has nothing left to add. It should sound the same.
 - A newer change stops the one being made at once; the newest is made next. No pile-up.
 - A small "Updating" mark beside the sliders while the exact voice is being made.
-- Evenness is not previewed (a compressor change can't be added on top); it, and the evenness part of a tile switch, take the few seconds.
+- Ariel, same day: "It should do the next 10 seconds instantly, and then every time you move another one, it should just add that." So every change, Evenness and tile switches included, is made exactly for the next 10 seconds from the playhead first (well under a second), and plays from there; playback keeps being made ahead of the playhead in short stretches while the whole voice is made behind. The EQ and gain preview still answers instantly while a slider is being dragged. A short stretch must match the whole voice (tone and loudness within 0.5 dB), so the swap to the whole voice is not heard.
 - No preview while peeking, with Voice off, or when the playing voice has no sound yet (the first pick).
 
 Anti-goals: clicks or dropouts when values change; any change to an export or a saved file; sound from tests.
