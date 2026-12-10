@@ -52,6 +52,8 @@ final class EditorModel: ObservableObject {
     @Published private(set) var media: EditMedia?
     /// The rooms this take has looked for, by id: the saved room, or nil when its folder was gone. Only `setRoom` and `prepareRoom` fill it, so reading `room` never reads the disk.
     @Published var roomsSeen: [UUID: Rooms.Saved?] = [:]
+    /// A room being made in the Room panel. Kept while the take is open, so leaving the panel loses nothing.
+    let rooming = RoomJob()
     @Published private(set) var timeline = Timeline() {
         didSet {
             findVersion &+= 1
@@ -1544,7 +1546,7 @@ final class EditorModel: ObservableObject {
     /// The mouse is over a blur, so it may be dragged soon.
     func prepareLive() {
         guard let media, !playing, !original, frameSize != .zero, !pieces.isEmpty else { return }
-        live.prepare(media, timeline, pieces, at: place)
+        live.prepare(media, timeline, pieces, at: place, area: blurArea)
     }
 
     private func showLive(with more: [Blur] = []) {

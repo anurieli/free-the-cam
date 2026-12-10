@@ -118,19 +118,26 @@ final class RoomFlowTests: XCTestCase {
         RoomMaker(send: fake.send, key: { key }, sleep: { _ in })
     }
 
-    /// Never the real rooms folder.
-    private var library: (temp: URL, real: URL)?
+    /// Never the real rooms folder, and never the real Trash.
+    private var library: (temp: URL, real: URL, trash: (URL) throws -> Void)?
 
     override func setUp() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rooms-" + UUID().uuidString)
-        library = (dir, Rooms.folder)
+        library = (dir, Rooms.folder, Rooms.trashItem)
         Rooms.folder = dir
+        let trash = dir.deletingLastPathComponent().appendingPathComponent(dir.lastPathComponent + "-trash")
+        Rooms.trashItem = { url in
+            try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: url, to: trash.appendingPathComponent(url.lastPathComponent))
+        }
     }
 
     override func tearDown() async throws {
         guard let library else { return }
         Rooms.folder = library.real
+        Rooms.trashItem = library.trash
         try? FileManager.default.removeItem(at: library.temp)
+        try? FileManager.default.removeItem(at: library.temp.deletingLastPathComponent().appendingPathComponent(library.temp.lastPathComponent + "-trash"))
     }
 
     // MARK: Making a room
@@ -377,5 +384,121 @@ final class RoomFlowTests: XCTestCase {
         let (exported, t) = try await EditorModel.opened(edit.take)
         XCTAssertNil(exported.room)
         XCTAssertEqual(exported.frameSize(t), CGSize(width: 640, height: 360))
+    }
+
+    // MARK: The Room panel and the Frame menu
+
+    func testTileDrawsTheCameraInTheBox() {
+        let box = Room.Box(x: 0.25, y: 0.17, width: 0.5, height: 0.6)
+        let tile = CGSize(width: 160, height: 90)
+        // The same shape as the box: exactly the box.
+        let same = RoomJob.cameraRect(box, camera: CGSize(width: 0.5 * 160, height: 0.6 * 90), in: tile)
+        XCTAssertEqual(same.minX, 40, accuracy: 1e-9)
+        XCTAssertEqual(same.minY, 15.3, accuracy: 1e-9)
+        XCTAssertEqual(same.width, 80, accuracy: 1e-9)
+        XCTAssertEqual(same.height, 54, accuracy: 1e-9)
+        // A wider camera fits the box's width and is centered up and down, as the picture is made.
+        let wide = RoomJob.cameraRect(box, camera: CGSize(width: 1600, height: 900), in: tile)
+        XCTAssertEqual(wide.width, 80, accuracy: 1e-9)
+        XCTAssertEqual(wide.height, 45, accuracy: 1e-9)
+        XCTAssertEqual(wide.midX, same.midX, accuracy: 1e-9)
+        XCTAssertEqual(wide.midY, same.midY, accuracy: 1e-9)
+        XCTAssertEqual(RoomJob.cameraRect(box, camera: .zero, in: tile), CGRect(x: 40, y: 15.3, width: 80, height: 54), "no camera: the box")
+    }
+
+    func testBlursOnScreenFollowTheCameraBox() {
+        let shown = CGRect(x: 12.5, y: 7.25, width: 801.3, height: 450.7)
+        XCTAssertEqual(BlurLayer.inside(CGRect(x: 0, y: 0, width: 1, height: 1), of: shown), shown, "no room: exactly as before")
+        let box = BlurLayer.inside(CGRect(x: 0.25, y: 0.17, width: 0.5, height: 0.6), of: shown)
+        XCTAssertEqual(box.minX, 12.5 + 0.25 * 801.3, accuracy: 1e-9)
+        XCTAssertEqual(box.minY, 7.25 + 0.17 * 450.7, accuracy: 1e-9)
+        XCTAssertEqual(box.width, 0.5 * 801.3, accuracy: 1e-9)
+        XCTAssertEqual(box.height, 0.6 * 450.7, accuracy: 1e-9)
+    }
+
+    func testLiveBlurKeepsOnlyTheBox() {
+        XCTAssertEqual(StillFrame.pixels(CGRect(x: 0, y: 0, width: 1, height: 1), width: 1600, height: 900), CGRect(x: 0, y: 0, width: 1600, height: 900))
+        XCTAssertEqual(StillFrame.pixels(CGRect(x: 0.25, y: 0.17, width: 0.5, height: 0.6), width: 1600, height: 900), CGRect(x: 400, y: 153, width: 800, height: 540))
+        XCTAssertEqual(StillFrame.pixels(CGRect(x: -0.1, y: 0.9, width: 0.3, height: 0.3), width: 100, height: 100), CGRect(x: 0, y: 90, width: 20, height: 10), "never outside the picture")
+    }
+
+    func testPickingAShapeTakesTheRoomOffInOneStep() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        let still = await edit.cameraStill()
+        let saved = try savedRoom(reference: try XCTUnwrap(still))
+        edit.setRoom(saved)
+        try await until { edit.media?.room?.id == saved.id }
+        let before = edit.frame
+        edit.pickFrame(.wide)
+        XCTAssertEqual(edit.undoName, "Frame")
+        XCTAssertNil(edit.timeline.room)
+        XCTAssertEqual(edit.frame, .wide)
+        try await until { edit.media?.room == nil }
+        XCTAssertNil(edit.media?.room)
+        edit.undo()
+        XCTAssertEqual(edit.timeline.room?.id, saved.id, "one undo puts the room back")
+        XCTAssertEqual(edit.frame, before)
+        XCTAssertEqual(edit.undoName, "Room")
+    }
+
+    func testRenameAndTrashUpdateTheOpenTake() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        let still = await edit.cameraStill()
+        let saved = try savedRoom(reference: try XCTUnwrap(still))
+        edit.setRoom(saved)
+        try await until { edit.media?.room?.id == saved.id }
+
+        edit.roomRenamed(try Rooms.rename(saved.id, to: "Studio"))
+        XCTAssertEqual(edit.room?.room.name, "Studio")
+        XCTAssertEqual(edit.undoName, "Room", "a rename is not a step to undo")
+        XCTAssertEqual(edit.media?.room?.id, saved.id, "the picture stays")
+        edit.roomRenamed(Room(name: "Other", frame: saved.room.frame, camera: saved.room.camera, size: .medium, words: "", model: KIE.model))
+        XCTAssertEqual(edit.room?.room.name, "Studio", "another room changes nothing")
+
+        try Rooms.trash(saved.id)
+        edit.roomGone(saved.id)
+        XCTAssertTrue(edit.roomMissing, "plays without it, and the panel says so")
+        XCTAssertNil(edit.room)
+        XCTAssertNil(edit.media?.room)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360))
+        XCTAssertEqual(edit.timeline.room?.id, saved.id, "kept, so it comes back if the room is put back")
+        XCTAssertEqual(edit.undoName, "Room")
+    }
+
+    func testJobSavesOnceAndPutsTheTakeInIt() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        let fake = FakeKIE(), job = RoomJob(maker: maker(fake))
+        job.words = "  "
+        await job.make(Self.frame, size: .medium)
+        XCTAssertEqual(job.maker.state, .picking)
+        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains(KIE.defaultRoom) }, "empty words: the default room")
+        job.use(try XCTUnwrap(job.maker.choices.last))
+        XCTAssertEqual(job.name, "Room")
+        // A second click while it saves does nothing.
+        async let first: Void = job.save(to: edit)
+        async let second: Void = job.save(to: edit)
+        _ = await (first, second)
+        XCTAssertEqual(Rooms.all().count, 1)
+        let made = try XCTUnwrap(Rooms.all().first)
+        XCTAssertEqual(made.room.name, "Room")
+        XCTAssertEqual(made.room.words, KIE.defaultRoom)
+        XCTAssertEqual(edit.timeline.room?.id, made.id, "put on the take")
+        XCTAssertNil(job.picked)
+        XCTAssertEqual(job.maker.state, .idle)
+
+        // Made again for a take framed differently: saved beside the old one with a number, and put on.
+        job.again = made
+        await job.make(Self.frame, size: .medium)
+        XCTAssertTrue(fake.prompts.last!.contains("second image"))
+        job.use(try XCTUnwrap(job.maker.choices.first))
+        XCTAssertEqual(job.name, "Room 2")
+        await job.save(to: edit)
+        XCTAssertEqual(Rooms.all().count, 2)
+        XCTAssertEqual(edit.room?.room.name, "Room 2")
+        XCTAssertNotEqual(edit.timeline.room?.id, made.id)
+        XCTAssertNil(job.again, "the next room is a new one")
     }
 }

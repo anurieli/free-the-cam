@@ -86,12 +86,19 @@ struct EditorHeader: View {
     }
 
     @ViewBuilder private var tools: some View {
-        Picker("Frame", selection: Binding(get: { edit.frame }, set: { new in
-            let changed = new != edit.frame && !edit.timeline.hidden.isEmpty
-            edit.setFrame(new)
-            if changed { model.say("New frame. Check that your blurs still cover things.") }
+        Picker("Frame", selection: Binding(get: { edit.room != nil ? FramePick.room : .shape(edit.frame) }, set: { pick in
+            switch pick {
+            case .room:
+                UserDefaults.standard.set("room", forKey: "editPanel")
+            case let .shape(new):
+                // A room coming off is a new frame too.
+                let changed = (new != edit.frame || edit.room != nil) && !edit.timeline.hidden.isEmpty
+                edit.pickFrame(new)
+                if changed { model.say("New frame. Check that your blurs still cover things.") }
+            }
         })) {
-            ForEach(FrameShape.allCases) { Text($0.label).tag($0) }
+            ForEach(FrameShape.allCases) { Text($0.label).tag(FramePick.shape($0)) }
+            Text("Frame: room").tag(FramePick.room)
         }
         .labelsHidden().frame(width: 140).focusable(false)
         .howTo("Frame")
@@ -109,6 +116,9 @@ struct EditorHeader: View {
         if let job = model.export { ExportStatus(job: job, model: model) }
     }
 }
+
+/// What the Frame menu offers: a shape, or a room, which opens Room at the right.
+private enum FramePick: Hashable { case shape(FrameShape), room }
 
 private struct HeadClock: View {
     @ObservedObject var head: Playhead

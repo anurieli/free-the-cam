@@ -164,7 +164,7 @@ package enum KIE {
         }
     }
 
-    static let defaultRoom = "a spacious modern home office with a large dark walnut desk, a bookshelf and a plant"
+    package static let defaultRoom = "a spacious modern home office with a large dark walnut desk, a bookshelf and a plant"
 
     /// What KIE is told: a fixed part that keeps the photo as it is, then the room the person wished for.
     package static func words(_ wish: String, again: Bool) -> String {

@@ -26,6 +26,29 @@ extension EditorModel {
         if putOn, blurs, timeline.room != nil { tell("New frame. Check that your blurs still cover things.") }
     }
 
+    /// A shape from the Frame menu. A room on the take comes off in the same undo step.
+    func pickFrame(_ new: FrameShape) {
+        change("Frame") {
+            $0.frame = new
+            $0.room = nil
+        }
+    }
+
+    /// A saved room was renamed in the Room panel: what this take knows of it takes the new name. Not a step to undo, and the picture stays as it is.
+    func roomRenamed(_ room: Room) {
+        guard case let .some(.some(saved)) = roomsSeen[room.id] else { return }
+        var renamed = saved
+        renamed.room = room
+        roomsSeen[room.id] = .some(renamed)
+    }
+
+    /// A saved room went to the Trash from the Room panel. If this take uses it, it plays without it from now, as a take whose room is gone. Not a step to undo.
+    func roomGone(_ id: UUID) {
+        guard roomsSeen[id] != nil || timeline.room?.id == id else { return }
+        roomsSeen.updateValue(nil, forKey: id)
+        if timeline.room?.id == id { useRoom(nil) }
+    }
+
     /// Makes the room ready to draw: its pictures matched to the take's camera-1 frame at `timeline.room.at`. Runs after the take opens and whenever `timeline.room` changes.
     /// A room that is gone, or a room taken off, leaves the take as it plays without one.
     func prepareRoom() async {

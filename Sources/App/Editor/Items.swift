@@ -98,14 +98,18 @@ struct ItemsPanel: View {
                 Text("Items").tag("cuts")
                 Text("Transcript").tag("transcript")
                 Text("Color").tag("color")
+                if showsRoom { Text("Room").tag("room") }
             }
             .pickerStyle(.segmented).labelsHidden().focusable(false)
-            .howTo("Pick a type", "Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, above. Transcript lets you cut by deleting words. Color changes how the picture looks.")
+            .howTo("Pick a type", "Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, above. Transcript lets you cut by deleting words. Color changes how the picture looks."
+                + (showsRoom ? " Room puts your take in a bigger room." : ""))
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
             if panel == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
             } else if panel == "color" {
                 ColorPanel(edit: edit, color: edit.color)
+            } else if panel == "room" {
+                RoomPanel(edit: edit)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
@@ -127,6 +131,9 @@ struct ItemsPanel: View {
         .onChange(of: panel) { edit.clearPicks() }
         .task { edit.autoFind() }
     }
+
+    /// Room is there only while the take has a room, or once Frame: room opened it.
+    private var showsRoom: Bool { edit.timeline.room != nil || panel == "room" }
 
     @ViewBuilder private var section: some View {
         switch edit.kind {

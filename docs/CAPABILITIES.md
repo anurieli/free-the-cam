@@ -276,7 +276,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Camera on and off**: To save battery, the camera and mic are only on when you need them. Click the black picture to see yourself, or just press R. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
 - **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. A green dot means the picture is arriving.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
-- **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
+- **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: room puts you in a bigger room.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **No picture**: Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
@@ -463,6 +463,12 @@ Change how the picture looks. Only the picture changes, in the editor and in eve
 - **Export LUT**: Saves the color as a .cube file, to use in another editor.
 - **Save palette**: Gives the color you made a name, and puts it with your palettes for every take.
 - **Reset color**: Takes the palette and the sliders off, for what the panel is for now.
+
+#### Rooms
+
+Put your take in a bigger room made by AI. Only the area around your frame is made new, and your recording is never changed.
+
+- **Rooms**: Pick Frame: room in the Frame menu to open Room at the right. Click a saved room to put your take in it. To make one, say what the room looks like, pick Small, Medium or Large, and click Make. Pick a moment where you sit still with your arms in. One still frame of your camera goes to KIE, and two rooms come back to pick from, in about a minute, for about 9 cents. Click Use this one, name it and click Save. If a room was made with the camera framed differently, you can make it again for this take or use it anyway. The color is on the room too. Remove room, or another Frame, takes it off. Right-click a room to rename it or move it to the Trash. It needs a KIE key, in Settings, AI.
 
 ### AI
 

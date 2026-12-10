@@ -56,6 +56,8 @@ struct AISettings: View {
                 WordsSettings(defaults: stubbed ?? WordsToGetRight.home)
                 heading("Let Claude edit").padding(.top, 14)
                 AgentSettings()
+                heading("Rooms").padding(.top, 14)
+                RoomKeySettings()
             }
             .padding(24)
         }
@@ -63,6 +65,40 @@ struct AISettings: View {
     }
 
     private func heading(_ title: String) -> some View { Text(title).font(.headline).accessibilityAddTraits(.isHeader) }
+}
+
+/// The KIE key, for making rooms. Kept in the keychain, like the Anthropic key.
+struct RoomKeySettings: View {
+    @State private var key = ""
+    @State private var there = false
+    @State private var problem = ""
+
+    var body: some View {
+        LabeledContent("KIE key") {
+            HStack {
+                if there { Text("Saved in your keychain").foregroundStyle(.secondary) } else {
+                    SecureField("", text: $key).labelsHidden().frame(width: 220).onSubmit(save).help("Paste your key from kie.ai here.").accessibilityLabel("KIE key")
+                }
+                if there {
+                    Button("Remove") { KIEKey.save(""); there = false }.help("Takes the key out of your keychain.")
+                } else {
+                    Button("Save", action: save).disabled(key.isEmpty).help("Keeps the key in your keychain.")
+                }
+            }
+        }
+        .howTo("Rooms", "Your KIE key, for making rooms. It stays in your keychain.")
+        if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(.yellow) }
+        Text("For Rooms. One still frame of your camera goes to KIE when you make a room, about 9 cents a room. Make a key at kie.ai.")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .onAppear { there = KIEKey.there }
+    }
+
+    private func save() {
+        guard !key.isEmpty else { return }
+        there = KIEKey.save(key)
+        problem = there ? "" : "The key couldn't be saved in your keychain."
+        if there { key = "" }
+    }
 }
 
 /// Which of the programs Clean up can ask are here, and signed in.

@@ -58,12 +58,18 @@ struct BlurLayer: View {
         .onChange(of: edit.blurTool) { from = nil; to = nil; stroke = [] }
     }
 
+    /// Where blurs live on screen: the shown frame, or with a room the camera box in it (`EditorModel.blurArea`).
     private func video(in size: CGSize) -> CGRect {
         let frame = edit.frameSize
         guard frame.width > 0, frame.height > 0 else { return .zero }
         let k = min(size.width / frame.width, size.height / frame.height)
         let w = frame.width * k, h = frame.height * k
-        return CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
+        return Self.inside(edit.blurArea, of: CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h))
+    }
+
+    /// `area`, fractions from the top left, within `shown`. The whole area is `shown` itself.
+    static func inside(_ area: CGRect, of shown: CGRect) -> CGRect {
+        CGRect(x: shown.minX + area.minX * shown.width, y: shown.minY + area.minY * shown.height, width: area.width * shown.width, height: area.height * shown.height)
     }
 
     private func place(_ p: CGPoint, _ v: CGRect) -> Blur.Point {
