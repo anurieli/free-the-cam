@@ -39,21 +39,21 @@ package enum KIE {
 
     /// Checks the status and the code inside, and gives back what came in the answer.
     private static func open(_ data: Data, status: Int) throws -> Answer.Inner {
-        try check(status)
         let answer = try? JSONDecoder().decode(Answer.self, from: data)
-        if let code = answer?.code { try check(code) }
-        guard let answer else { throw Problem.unreadable }
-        if let code = answer.code, code != 200 { throw Problem.failed(answer.msg ?? "error \(code)") }
-        guard let inner = answer.data else { throw Problem.unreadable }
+        if let problem = problem(status, msg: answer?.msg) { throw problem }
+        if let code = answer?.code, let problem = problem(code, msg: answer?.msg) { throw problem }
+        guard let inner = answer?.data else { throw Problem.unreadable }
         return inner
     }
 
-    private static func check(_ code: Int) throws {
+    /// What a status or code means. Anything unusual says what KIE said, if it said anything.
+    private static func problem(_ code: Int, msg: String? = nil) -> Problem? {
         switch code {
-        case 401, 403: throw Problem.key
-        case 402: throw Problem.credits
-        case 429, 500...: throw Problem.busy
-        default: if code != 200, !(200..<300).contains(code) { throw Problem.failed("error \(code)") }
+        case 401, 403: .key
+        case 402: .credits
+        case 429, 500...: .busy
+        case 200..<300: nil
+        default: .failed(msg.flatMap { $0.isEmpty ? nil : $0 } ?? "error \(code)")
         }
     }
 
@@ -102,20 +102,35 @@ package enum KIE {
         return task
     }
 
+    private struct Bad: Error { let error: Error; init(_ error: Error) { self.error = error } }
     private struct Results: Decodable { let resultUrls: [String]? }
 
     /// Polls until the picture is ready. Time is counted from the sleeps, so a test with no sleep runs at once.
     package static func wait(task: String, key: String, send: Send, every: Duration = .seconds(5), limit: Duration = .seconds(300),
                              sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async throws -> URL {
         var elapsed = Duration.zero
+        var bad = 0
         while elapsed < limit {
             try Task.checkCancellation()
             var components = URLComponents(string: infoURL)!
             components.queryItems = [URLQueryItem(name: "taskId", value: task)]
             var request = URLRequest(url: components.url!, timeoutInterval: 60)
             bearer(&request, key)
-            let (answer, status) = try await send(request)
-            let inner = try open(answer, status: status)
+            // One bad moment must not end a job that is already paid for: a lost connection or a busy
+            // answer is waited out, up to three in a row. Everything else ends it at once.
+            let inner: Answer.Inner
+            do {
+                let reply: (Data, Int)
+                do { reply = try await send(request) } catch is CancellationError { throw CancellationError() } catch { throw Bad(error) }
+                do { inner = try open(reply.0, status: reply.1) } catch Problem.busy { throw Bad(Problem.busy) }
+                bad = 0
+            } catch let slip as Bad {
+                bad += 1
+                if bad > 3 { throw slip.error }
+                try await sleep(every)
+                elapsed += every
+                continue
+            }
             switch inner.state {
             case "success":
                 guard let json = inner.resultJson, let results = try? JSONDecoder().decode(Results.self, from: Data(json.utf8)),
@@ -136,7 +151,7 @@ package enum KIE {
         var request = URLRequest(url: url, timeoutInterval: 120)
         request.httpMethod = "GET"
         let (data, status) = try await send(request)
-        try check(status)
+        if let problem = problem(status) { throw problem }
         return data
     }
 

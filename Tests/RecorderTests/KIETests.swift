@@ -23,6 +23,13 @@ final class KIETests: XCTestCase {
         }
     }
 
+    final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var n = 0
+        func next() -> Int { lock.withLock { n += 1; return n } }
+        var count: Int { lock.withLock { n } }
+    }
+
     static let info = "api.kie.ai/api/v1/jobs/recordInfo"
     static func state(_ s: String, result: String? = nil, fail: String? = nil) -> (String, Int) {
         var inner: [String: Any] = ["state": s]
@@ -103,6 +110,55 @@ final class KIETests: XCTestCase {
             XCTFail("should time out")
         } catch { XCTAssertEqual(error as? KIE.Problem, .timedOut) }
         XCTAssertEqual(fake.requests.count, 60)
+    }
+
+    func testWaitSurvivesOneBadPoll() async throws {
+        let done = Self.state("success", result: #"{"resultUrls":["https://f.example/out.png"]}"#)
+        let fake = Fake([Self.info: [Self.state("waiting"), ("oops", 500), done]])
+        let url = try await KIE.wait(task: "t1", key: "k", send: fake.send, sleep: Self.noSleep)
+        XCTAssertEqual(url.absoluteString, "https://f.example/out.png")
+        XCTAssertEqual(fake.requests.count, 3)
+    }
+
+    func testWaitSurvivesLostConnectionAndResetsCount() async throws {
+        let done = Self.state("success", result: #"{"resultUrls":["https://f.example/out.png"]}"#)
+        let calls = Counter()
+        let send: KIE.Send = { _ in
+            switch calls.next() {
+            case 1, 2, 3, 5, 6, 7: throw KIE.Problem.failed("couldn't reach KIE.")
+            case 4: return (Data(Self.state("generating").0.utf8), 200)
+            default: return (Data(done.0.utf8), 200)
+            }
+        }
+        let url = try await KIE.wait(task: "t1", key: "k", send: send, sleep: Self.noSleep)
+        XCTAssertEqual(url.absoluteString, "https://f.example/out.png")
+        XCTAssertEqual(calls.count, 8)
+    }
+
+    func testWaitStopsAfterFourBadPolls() async {
+        let fake = Fake([Self.info: [("oops", 500)]])
+        do {
+            _ = try await KIE.wait(task: "t1", key: "k", send: fake.send, sleep: Self.noSleep)
+            XCTFail("should stop")
+        } catch { XCTAssertEqual(error as? KIE.Problem, .busy) }
+        XCTAssertEqual(fake.requests.count, 4)
+    }
+
+    func testWaitStopsAtOnceOnOtherProblems() async {
+        for (body, status, problem) in [(#"{"code":401}"#, 200, KIE.Problem.key), ("", 402, .credits), (#"{"code":422,"msg":"bad"}"#, 200, .failed("bad"))] {
+            let fake = Fake([Self.info: [(body, status)]])
+            do { _ = try await KIE.wait(task: "t", key: "k", send: fake.send, sleep: Self.noSleep); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, problem) }
+            XCTAssertEqual(fake.requests.count, 1)
+        }
+    }
+
+    func testOtherCodesUseKIEsWords() async {
+        let inside = Fake(["api.kie.ai/api/v1/jobs/createTask": [(#"{"code":422,"msg":"prompt too long"}"#, 200)]])
+        do { _ = try await KIE.start(prompt: "p", images: [], key: "k", send: inside.send); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, .failed("prompt too long")) }
+        let status = Fake(["api.kie.ai/api/v1/jobs/createTask": [(#"{"msg":"bad input"}"#, 422)]])
+        do { _ = try await KIE.start(prompt: "p", images: [], key: "k", send: status.send); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, .failed("bad input")) }
+        let bare = Fake(["api.kie.ai/api/v1/jobs/createTask": [("", 422)]])
+        do { _ = try await KIE.start(prompt: "p", images: [], key: "k", send: bare.send); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, .failed("error 422")) }
     }
 
     func testSuccessWithoutURLs() async {
