@@ -1,4 +1,6 @@
+import AppKit
 import AVFoundation
+import Combine
 import XCTest
 @testable import Agents
 @testable import Capture
@@ -125,7 +127,10 @@ final class SoundTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        if let dir { try? FileManager.default.removeItem(at: dir) }
+        if let dir {
+            SoundFixture.clearCaches(for: dir)
+            try? FileManager.default.removeItem(at: dir)
+        }
     }
 
     func testEqIsCappedSmoothedAndLeavesTheEndsAlone() {
@@ -241,6 +246,164 @@ final class SoundTests: XCTestCase {
     }
 }
 
+
+// MARK: In the editor
+
+extension SoundTests {
+    func testVoiceURLFollowsTheSoundNotItsName() {
+        let wav = URL(fileURLWithPath: "/x/REC_1.WAV")
+        var a = Sound.builtIn[0]; let b = { var s = a; s.name = "Other"; return s }()
+        let url = EditorModel.voiceURL(for: wav, bytes: 10, .init(clean: true, sound: a))
+        XCTAssertEqual(url, EditorModel.voiceURL(for: wav, bytes: 10, .init(clean: true, sound: b)))
+        a.strength = 0.4
+        XCTAssertNotEqual(url, EditorModel.voiceURL(for: wav, bytes: 10, .init(clean: true, sound: a)))
+        XCTAssertTrue(url.lastPathComponent.hasPrefix("REC_1-10-sound1-"))
+        XCTAssertTrue(EditorModel.voiceURL(for: wav, bytes: 10, .init(clean: true, sound: nil)).lastPathComponent.hasSuffix("-voice1.wav"))
+        XCTAssertEqual(EditorModel.voiceURL(for: wav, bytes: 10, .init(clean: false, sound: nil)), wav)
+    }
+
+    func testAToneIsMeasuredOnceAndKept() throws {
+        let wav = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 * 8)), in: dir, name: SoundFixture.stem(dir) + "_1.WAV")
+        let bytes = Int64(try XCTUnwrap(wav.resourceValues(forKeys: [.fileSizeKey]).fileSize))
+        let tone = try XCTUnwrap(EditorModel.tone(of: wav, bytes: bytes))
+        XCTAssertEqual(tone.count, Sound.bands.count)
+        let kept = EditorModel.voiceURL(for: wav, bytes: bytes, .init(clean: true, sound: nil)).deletingLastPathComponent()
+            .appendingPathComponent(SoundFixture.stem(dir) + "_1-\(bytes)-tone1.json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path))
+        // Read back from the file, not measured again.
+        try Data(#"{"tone":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]}"#.utf8).write(to: kept)
+        XCTAssertEqual(EditorModel.tone(of: wav, bytes: bytes)?.first, 1)
+        // Too little speech: nothing to measure, and that is kept too.
+        let quiet = try SoundFixture.wav([Float](repeating: 0, count: 48000 * 2), in: dir, name: SoundFixture.stem(dir) + "_2.WAV")
+        XCTAssertNil(EditorModel.tone(of: quiet, bytes: 7))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kept.deletingLastPathComponent().appendingPathComponent(SoundFixture.stem(dir) + "_2-7-tone1.json").path))
+    }
+
+    @MainActor func testPickingASoundTurnsCleanOnAndOffTurnsBothOff() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        XCTAssertTrue(edit.canSound)
+        XCTAssertFalse(edit.timeline.clean)
+        edit.choose(sound: Sound.builtIn[0])
+        XCTAssertTrue(edit.timeline.clean); XCTAssertEqual(edit.timeline.sound, Sound.builtIn[0])
+        XCTAssertEqual(edit.undoName, "Sound Bright and even")
+        try await edit.voiceReady()
+        edit.toggleClean()
+        XCTAssertFalse(edit.timeline.clean); XCTAssertNil(edit.timeline.sound)
+        XCTAssertEqual(edit.told, "Sound is off too. It needs Remove noise.")
+        edit.undo()
+        XCTAssertTrue(edit.timeline.clean); XCTAssertEqual(edit.timeline.sound, Sound.builtIn[0])
+        try await edit.voiceReady()
+        edit.choose(sound: nil)
+        XCTAssertEqual(edit.undoName, "No Sound")
+        XCTAssertTrue(edit.timeline.clean, "Clean stays on")
+        try await edit.voiceReady()
+        XCTAssertTrue(edit.media!.voiceFiles[0].lastPathComponent.hasSuffix("-voice1.wav"))
+    }
+
+    @MainActor func testEveryRecordingGetsTheSound() async throws {
+        let edit = try await SoundFixture.editor(in: dir, withAddedPart: true)
+        defer { edit.close() }
+        XCTAssertEqual(edit.media!.voiceFiles.count, 3, "the take, a part inserted and a part recorded after")
+        edit.choose(sound: Sound.builtIn[0])
+        try await edit.voiceReady()
+        XCTAssertNil(edit.problem)
+        let files = edit.media!.voiceFiles
+        XCTAssertEqual(files.count, 3)
+        XCTAssertTrue(files.allSatisfy { $0.lastPathComponent.contains("-sound1-") }, "\(files)")
+        // Each is as long as its own recording, so the joins stay in sync.
+        for file in files {
+            let stem = file.lastPathComponent.components(separatedBy: "-").first!
+            let original = dir.appendingPathComponent(stem + ".WAV")
+            XCTAssertEqual(try AVAudioFile(forReading: file).length, try AVAudioFile(forReading: original).length, stem)
+        }
+        // What is exported is what plays.
+        let (media, _) = try await EditorModel.opened(edit.take)
+        XCTAssertEqual(Set(media.voiceFiles), Set(files))
+    }
+
+    @MainActor func testTheLastPickWins() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        var played: [String] = []
+        let watch = edit.$media.sink { played += $0?.voiceFiles.map(\.lastPathComponent) ?? [] }
+        defer { watch.cancel() }
+        edit.choose(sound: Sound.builtIn[0]); edit.choose(sound: Sound.builtIn[2])
+        try await edit.voiceReady()
+        XCTAssertTrue(edit.media!.voiceFiles[0].lastPathComponent.contains(Sound.builtIn[2].fingerprint))
+        XCTAssertFalse(played.contains { $0.contains(Sound.builtIn[0].fingerprint) }, "the older pick never plays: \(played)")
+        edit.choose(sound: Sound.builtIn[1]); edit.choose(sound: Sound.builtIn[2])
+        try await edit.voiceReady()
+        XCTAssertTrue(edit.media!.voiceFiles[0].lastPathComponent.contains(Sound.builtIn[2].fingerprint), "back to the one in use")
+    }
+
+    @MainActor func testNoVoiceMeansNoSound() async throws {
+        let edit = try await SoundFixture.editor(in: dir, wav: false)
+        defer { edit.close() }
+        XCTAssertFalse(edit.canSound)
+        edit.choose(sound: Sound.builtIn[0])
+        XCTAssertNil(edit.timeline.sound)
+        XCTAssertNil(edit.undoName)
+        XCTAssertFalse(edit.cleaning)
+        edit.peekSound(true)
+        XCTAssertFalse(edit.soundPeeking)
+        XCTAssertNil(edit.problem)
+    }
+
+    @MainActor func testClosingWhileProcessingLeavesNoTempFiles() async throws {
+        let edit = try await SoundFixture.editor(in: dir, withAddedPart: true)
+        let caches = EditorModel.voiceURL(for: dir.appendingPathComponent("x.WAV"), bytes: 1, .init(clean: true, sound: nil)).deletingLastPathComponent()
+        let temp = { Set((try? FileManager.default.contentsOfDirectory(atPath: caches.path)) ?? []).filter { UUID(uuidString: String($0.prefix(36))) != nil } }
+        let before = temp()
+        edit.choose(sound: Sound.builtIn[0])
+        XCTAssertTrue(edit.cleaning)
+        edit.close()
+        try await edit.voiceReady()
+        XCTAssertEqual(temp().subtracting(before), [])
+        XCTAssertNil(edit.problem)
+        let made = (try FileManager.default.contentsOfDirectory(atPath: caches.path)).filter { $0.hasPrefix(SoundFixture.stem(dir)) && $0.contains("-sound1-") }
+        XCTAssertLessThan(made.count, 3, "it stops once the editor is closed")
+    }
+
+    @MainActor func testPeekingPlaysTheCleanVoiceAndADragIsMadeOnce() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        edit.choose(sound: Sound.builtIn[0])
+        try await edit.voiceReady()
+        let sounded = edit.media!.voiceFiles[0]
+        edit.peekSound(true)
+        XCTAssertTrue(edit.soundPeeking)
+        try await edit.voiceReady()
+        XCTAssertTrue(edit.media!.voiceFiles[0].lastPathComponent.hasSuffix("-voice1.wav"))
+        XCTAssertFalse(edit.ready, "no export while peeking")
+        XCTAssertEqual(edit.timeline.sound, Sound.builtIn[0], "a peek is never saved")
+        edit.peekSound(false)
+        try await edit.voiceReady()
+        XCTAssertEqual(edit.media!.voiceFiles[0], sounded)
+        XCTAssertTrue(edit.ready)
+
+        for v in stride(from: 0.0, through: 4, by: 0.5) {
+            edit.dragSound { $0.adjust.presence = v }
+            XCTAssertFalse(edit.cleaning, "nothing is made while dragging")
+        }
+        XCTAssertEqual(edit.timeline.sound?.adjust.presence, 4)
+        edit.endSound("Presence")
+        XCTAssertEqual(edit.undoName, "Presence")
+        try await edit.voiceReady()
+        XCTAssertNotEqual(edit.media!.voiceFiles[0], sounded)
+        XCTAssertTrue(edit.media!.voiceFiles[0].lastPathComponent.contains(edit.timeline.sound!.fingerprint))
+        edit.undo()
+        XCTAssertEqual(edit.timeline.sound?.adjust.presence, 0)
+        edit.dragSound { $0.strength = 0.5 }
+        edit.endSound("Strength")
+        edit.resetSound()
+        XCTAssertEqual(edit.undoName, "Reset Sound")
+        XCTAssertEqual(edit.timeline.sound, Sound.builtIn[0])
+        try await edit.voiceReady()
+        XCTAssertEqual(edit.media!.voiceFiles[0], sounded)
+    }
+}
+
 /// Samples built from a formula, the same as fixture.py, so Swift and Python measure the same thing.
 enum SoundFixture {
     /// 48 kHz, 40 s: tones at 150, 400, 1000, 3000 and 7000 Hz, on for 1.2 s and off for 0.4 s, over a quiet 60 Hz floor.
@@ -306,8 +469,8 @@ enum SoundFixture {
     }()
 
     /// A 32-bit float WAV of `x` at 48 kHz in `dir`.
-    static func wav(_ x: [Float], in dir: URL) throws -> URL {
-        let url = dir.appendingPathComponent("in.wav")
+    static func wav(_ x: [Float], in dir: URL, name: String = "in.wav") throws -> URL {
+        let url = dir.appendingPathComponent(name)
         let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false))
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(x.count)))
         buffer.frameLength = AVAudioFrameCount(x.count)
@@ -402,5 +565,67 @@ enum SoundFixture {
         }
         let stages = [biquad(false, 4000), biquad(false, 4000), biquad(true, 10000), biquad(true, 10000)]
         return x.map { s in stages.reduce(s) { $1($0) } }
+    }
+}
+
+// MARK: Takes for the editor
+
+extension SoundFixture {
+    /// What the takes made in `dir` are called, so their voices in caches can be found and cleared.
+    static func stem(_ dir: URL) -> String { "S" + dir.lastPathComponent.prefix(8) }
+
+    static func clearCaches(for dir: URL) {
+        let caches = EditorModel.voiceURL(for: dir.appendingPathComponent("x.WAV"), bytes: 1, .init(clean: true, sound: nil)).deletingLastPathComponent()
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: caches.path)) ?? [] where name.hasPrefix(stem(dir)) {
+            try? FileManager.default.removeItem(at: caches.appendingPathComponent(name))
+        }
+    }
+
+    /// A picture-only movie, one gray frame after another.
+    static func movie(_ url: URL, seconds: Double) async throws {
+        let w = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 160, AVVideoHeightKey: 96])
+        let adapt = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: v, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 160, kCVPixelBufferHeightKey as String: 96])
+        w.add(v)
+        XCTAssertTrue(w.startWriting())
+        w.startSession(atSourceTime: .zero)
+        for i in 0..<Int(seconds * 30) {
+            while !v.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+            var out: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, try XCTUnwrap(adapt.pixelBufferPool), &out)
+            let frame = try XCTUnwrap(out)
+            CVPixelBufferLockBaseAddress(frame, [])
+            memset(CVPixelBufferGetBaseAddress(frame), Int32(40 + i % 100), CVPixelBufferGetBytesPerRow(frame) * 96)
+            CVPixelBufferUnlockBaseAddress(frame, [])
+            XCTAssertTrue(adapt.append(frame, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30)))
+        }
+        v.markAsFinished()
+        await w.finishWriting()
+        XCTAssertEqual(w.status, .completed, "\(String(describing: w.error))")
+    }
+
+    /// A take of 6 s with its mic file, open in the editor. With `withAddedPart`, a part inserted at 2 s and one recorded after it,
+    /// each with its own mic file. Without `wav`, picture only.
+    @MainActor static func editor(in dir: URL, withAddedPart: Bool = false, wav: Bool = true) async throws -> EditorModel {
+        _ = NSApplication.shared
+        let voice = Array(speechLike().prefix(48000 * 6))
+        func take(_ n: Int) async throws -> URL {
+            let movie = dir.appendingPathComponent("\(stem(dir))_\(n).mov")
+            try await Self.movie(movie, seconds: 6)
+            // Each its own, so each is measured on its own.
+            if wav { _ = try Self.wav(voice.map { $0 * (1 - 0.15 * Float(n - 1)) }, in: dir, name: "\(stem(dir))_\(n).WAV") }
+            return movie
+        }
+        let one = try await take(1)
+        if withAddedPart {
+            try await EditorModel.record(.init(take: await TakeLibrary.item(one), start: 0, kind: .more), with: try await take(2), marks: [])
+            try await EditorModel.record(.init(take: await TakeLibrary.item(one), start: 2, kind: .insert), with: try await take(3), marks: [])
+        }
+        let edit = EditorModel(await TakeLibrary.item(one))
+        for _ in 0..<300 where edit.media == nil { try await Task.sleep(for: .milliseconds(50)) }
+        _ = try XCTUnwrap(edit.media)
+        XCTAssertNil(edit.problem)
+        return edit
     }
 }

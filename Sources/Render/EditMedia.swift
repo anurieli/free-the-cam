@@ -64,6 +64,11 @@ package struct EditMedia {
     package var hasPicture: Bool { video != nil }
     package var hasVoice: Bool { voice != nil }
 
+    /// The voice of each recording in it that has one: its own, then its fills' by file name, then the parts recorded after it.
+    package var voiceFiles: [URL] {
+        ([self] + fills.keys.sorted().compactMap { fills[$0] } + more.compactMap(\.media)).filter(\.hasVoice).map(\.voiceURL)
+    }
+
     package static func open(movie: URL, wav: URL?, voice replacement: URL? = nil) async throws -> EditMedia {
         let asset = AVURLAsset(url: movie, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let video = try await asset.loadTracks(withMediaType: .video).first
