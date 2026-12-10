@@ -48,6 +48,8 @@ final class TourModel: ObservableObject {
     var ended: ((TourKind) -> Void)?
     /// Called with the tab a stop is about, or nil when there is none and when the tour ends.
     var panelWanted: ((String?) -> Void)?
+    /// The stops that have nothing to show now, by id: Sound, for a take with no voice of its own.
+    var skipped: () -> Set<String> = { [] }
 
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
@@ -85,7 +87,8 @@ final class TourModel: ObservableObject {
     /// The stops that can be shown now.
     var steps: [HelpCatalog.TourStop] {
         guard let shown else { return [] }
-        return plan.filter { !shown.isDisjoint(with: $0.areas) }
+        let skipped = skipped()
+        return plan.filter { !shown.isDisjoint(with: $0.areas) && !skipped.contains($0.id) }
     }
 
     private func planIndex(_ stop: HelpCatalog.TourStop) -> Int { plan.firstIndex { $0.id == stop.id } ?? 0 }

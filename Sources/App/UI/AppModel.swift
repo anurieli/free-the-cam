@@ -352,6 +352,11 @@ final class AppModel: ObservableObject {
     func begin() {
         guard keyMonitor == nil else { return }
         tour.panelWanted = { [weak self] in self?.tourPanel($0) }
+        // Sound is offered only for a take with a voice of its own (Items shows instead), so its stop is passed over.
+        tour.skipped = { [weak self] in
+            guard let edit = self?.edit else { return [] }
+            return edit.take.wav == nil || edit.media?.hasVoice == false ? ["sound"] : []
+        }
         tour.ended = { [weak self] _ in
             guard let self, self.helpAfterTour else { return }
             self.helpAfterTour = false
@@ -371,11 +376,11 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
         peekMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
-            if event.charactersIgnoringModifiers == "\\" { MainActor.assumeIsolated { self?.edit?.peek(false) } }
+            if event.charactersIgnoringModifiers == "\\" { MainActor.assumeIsolated { self?.edit?.peek(false); self?.edit?.peekSound(false, key: nil) } }
             return event
         }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
-        requestTimer = repeating(0.5) { [weak self] in self?.takeRequests(); self?.edit?.checkPeek() }
+        requestTimer = repeating(0.5) { [weak self] in self?.takeRequests(); self?.edit?.checkPeek(); self?.edit?.checkSoundPeek() }
         noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera() }
         useMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
             MainActor.assumeIsolated { self?.lastUse = Date() }
@@ -755,6 +760,7 @@ final class AppModel: ObservableObject {
         let second = keepSecond(result, marks: take.marks)
         let waits = ownCard && !throwAway && result.durationSeconds > 0
         if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks) }
+        if over == nil, !throwAway, result.durationSeconds > 0 { SoundDefaults.apply(to: result.files.movie, marks: take.marks) }
         if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks) }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
         if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
@@ -1098,6 +1104,7 @@ final class AppModel: ObservableObject {
         do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {
             problem = error.localizedDescription
         }
+        export?.hold(media.voiceFiles) { [weak edit] in edit?.pruneSounds() }
         // The job changes by itself; this makes the Export button notice.
         let kit = edit.kits.kit, take = edit.take
         let notes = edit.timeline.placedNotes(in: media.length, files: Set(media.fills.keys), minimum: kit.minimumNoteLength)
@@ -1879,9 +1886,11 @@ extension AppModel {
         case 36, 76: if edit.blurTool != nil { edit.finishDrawing(); return true }
         default: break
         }
-        // Held: the picture shows without color until it is let go.
+        // Held: the picture shows without color until it is let go. With Sound open, the voice plays without its sound instead.
         if key == "\\" {
-            if !event.isARepeat { edit.peek(true, key: event.keyCode) }
+            if !event.isARepeat {
+                if UserDefaults.standard.string(forKey: "editPanel") == "sound", edit.take.wav != nil { edit.peekSound(true, key: event.keyCode) } else { edit.peek(true, key: event.keyCode) }
+            }
             return true
         }
         let action: () -> Void

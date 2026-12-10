@@ -27,10 +27,18 @@ package enum VoiceCleaner {
                 commonFormat: .pcmFormatFloat32, interleaved: false)
             try file.write(from: out)
         }  // closes the file
-        if FileManager.default.fileExists(atPath: target.path) {
-            try FileManager.default.removeItem(at: temp)
-        } else {
-            try FileManager.default.moveItem(at: temp, to: target)
+        try place(temp, at: target)
+    }
+
+    /// Moves a finished `temp` to `target`. When `target` is there already, or another writer put it there first,
+    /// that one is the same voice: `temp` is removed and it counts as done.
+    package static func place(_ temp: URL, at target: URL) throws {
+        let fm = FileManager.default
+        do {
+            try fm.moveItem(at: temp, to: target)
+        } catch {
+            try? fm.removeItem(at: temp)
+            guard fm.fileExists(atPath: target.path) else { throw error }
         }
     }
 
@@ -47,7 +55,7 @@ package enum VoiceCleaner {
     }
 
     /// Turns the room down by up to 15 dB when nobody is talking.
-    private static func quietRoom(_ x: inout [Float], _ rate: Double) {
+    static func quietRoom(_ x: inout [Float], _ rate: Double) {
         let block = max(1, Int(rate / 50))
         let levels = stride(from: 0, to: x.count, by: block).map { i -> Float in
             let end = min(i + block, x.count)
@@ -70,7 +78,7 @@ package enum VoiceCleaner {
         }
     }
 
-    private static func compress(_ x: inout [Float], _ rate: Double) {
+    static func compress(_ x: inout [Float], _ rate: Double) {
         guard let peak = x.map({ abs($0) }).max(), peak > 0 else { return }
         let threshold = peak * 0.2
         let attack = Float(1 - exp(-1 / (0.008 * rate))), release = Float(1 - exp(-1 / (0.15 * rate)))
@@ -82,7 +90,7 @@ package enum VoiceCleaner {
         }
     }
 
-    private static func limit(_ x: inout [Float], gain: Float, ceiling: Float, _ rate: Double) {
+    static func limit(_ x: inout [Float], gain: Float, ceiling: Float, _ rate: Double) {
         let release = Float(1 - exp(-1 / (0.08 * rate)))
         let ahead = max(1, Int(rate * 0.003))
         var hold = [Float](repeating: 1, count: x.count)

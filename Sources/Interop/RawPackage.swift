@@ -140,6 +140,8 @@ package struct RawPackage {
                 try Data(shotList().utf8).write(to: work.appendingPathComponent("shot-list.md"))
             }
             if edit.hasColor { try writeColor(in: work, encoder) }
+            // A sound needs Remove noise: without Clean the voice was as recorded, so there is nothing to say.
+            if let sound = edit.clean ? edit.sound : nil { try writeSound(sound, in: work, encoder) }
             if let transcript { try Data(transcript.utf8).write(to: work.appendingPathComponent("transcript.txt")) }
             try fm.moveItem(at: work, to: target)  // refuses a name that is taken
             return target
@@ -184,6 +186,21 @@ package struct RawPackage {
         let url = work.appendingPathComponent("color.json")
         guard !FileManager.default.fileExists(atPath: url.path) else { return }
         try encoder.encode(list).write(to: url)
+    }
+
+    // MARK: Sound
+
+    struct SoundList: Codable {
+        var schema = "freethecam.sound/1"
+        var take: String
+        var sound: Sound
+    }
+
+    /// What was set, as measurements. The raw voice is not changed. Never over a file that is there: the folder is new.
+    func writeSound(_ sound: Sound, in work: URL, _ encoder: JSONEncoder) throws {
+        let url = work.appendingPathComponent("sound.json")
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        try encoder.encode(SoundList(take: name, sound: sound)).write(to: url)
     }
 
     // MARK: Notes
@@ -455,6 +472,7 @@ package struct RawPackage {
             let cubes = [edit.grade, edit.grade2].enumerated().compactMap { i, g in g.map { !$0.isNone } == true ? "color-camera-\(i + 1).cube" : nil }
             lines.append("The raw files have no color change. color.json says what was set" + (cubes.isEmpty ? "." : ", and \(cubes.joined(separator: " and ")) \(cubes.count == 1 ? "is" : "are") the same color, to put on that camera's clips."))
         }
+        if edit.clean, edit.sound != nil { lines.append("The raw voice has no sound change. sound.json says what was set.") }
         if !roomCopied.isEmpty {
             let what = [("room.png", "room.png is the picture"), ("desk.png", "desk.png is the desk laid over the bottom of the camera"), ("room.json", "room.json says how it was made")].filter { roomCopied.contains($0.0) }.map(\.1)
             lines.append("room/ has the room the take sits in: " + what.joined(separator: ", ") + ". The raw files are the camera alone, without the room.")
