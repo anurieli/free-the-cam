@@ -84,6 +84,8 @@ final class EditorModel: ObservableObject {
     private var voiceAsked: VoiceChoice?
     /// Making the voices, off the main thread. Closing the editor stops it before the next file.
     private(set) var voiceWork: Task<EditMedia, Error>?
+    /// Removing voices made with sounds the take no longer has. Tests wait for it.
+    private(set) var pruning: Task<Void, Never>?
     @Published var problem: String?
     @Published var selection: Selection? { didSet { selected() } }
     /// What the Items panel shows, and what is selected in it.
@@ -204,6 +206,7 @@ final class EditorModel: ObservableObject {
         color.task?.cancel()
         voiceWork?.cancel()
         voicePrep?.cancel()
+        pruneSounds()
         cleaner.stop()
         finder.stop()
         closed = true
@@ -328,7 +331,7 @@ final class EditorModel: ObservableObject {
     /// A take as it would be exported, without opening it on screen.
     nonisolated static func opened(_ take: TakeItem) async throws -> (EditMedia, Timeline) {
         let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks)
-        let voice = try take.wav.flatMap { try cleaned($0, voice: t.voiceChoice) }
+        let voice = try take.wav.flatMap { try cleaned($0, voice: t.voiceChoice, main: $0) }
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice)
         media.more = try await openMore(edit.more ?? [], near: take.movie, voice: t.voiceChoice)
@@ -341,7 +344,7 @@ final class EditorModel: ObservableObject {
         for file in files.sorted() {
             guard let url = EditMedia.find(file, near: movie) else { continue }
             let wav = EditMedia.wav(of: url)
-            let voice = try wav.flatMap { try cleaned($0, voice: choice) }
+            let voice = try wav.flatMap { try cleaned($0, voice: choice, main: EditMedia.wav(of: movie)) }
             if let media = try? await EditMedia.open(movie: url, wav: wav, voice: voice) { out[file] = media }
         }
         return out
@@ -360,17 +363,19 @@ final class EditorModel: ObservableObject {
     }
 
     /// The voice `choice` asks for, made the first time it is asked for. nil: the recording as it is.
-    /// Each recording is measured and made on its own. Stops before it starts on a file once its task is cancelled.
-    nonisolated static func cleaned(_ wav: URL, voice choice: VoiceChoice) throws -> URL? {
+    /// `main` is the take's own recording: every part gets its tone, so an insert sounds like the take around it.
+    /// A part gets its own tone only when `main` has too little speech to tell. Stops before it starts on a file once its task is cancelled.
+    nonisolated static func cleaned(_ wav: URL, voice choice: VoiceChoice, main: URL?) throws -> URL? {
         let bytes = Int64((try? wav.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        let target = voiceURL(for: wav, bytes: bytes, choice)
+        let target = voiceURL(for: wav, bytes: bytes, choice, main: main)
         guard target != wav else { return nil }
         if !FileManager.default.fileExists(atPath: target.path) {
             try Task.checkCancellation()
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             if let sound = choice.sound {
                 // The sound starts from the recording: it runs Clean's rumble cut and room gate itself, and its compressor takes the place of Clean's.
-                try VoiceSound.render(wav, to: target, sound: sound, tone: tone(of: wav, bytes: bytes))
+                let measured = main.flatMap { m in tone(of: m, bytes: Int64((try? m.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)) }
+                try VoiceSound.render(wav, to: target, sound: sound, tone: measured ?? tone(of: wav, bytes: bytes))
             } else {
                 try VoiceCleaner.clean(wav, to: target)
             }
@@ -425,12 +430,15 @@ final class EditorModel: ObservableObject {
     }
 
     /// The voice to play: what the edit asks for, as it was before a drag until the drag ends, and without the sound while peeking.
+    /// With Voice off nothing is heard, so no sound is made; the take keeps it for when Voice is on again.
     var wantedVoice: VoiceChoice {
-        peeking ? .init(clean: true, sound: nil) : (dragStart ?? timeline).voiceChoice
+        if peeking { return .init(clean: true, sound: nil) }
+        let t = dragStart ?? timeline
+        return t.voiceOn ? t.voiceChoice : .init(clean: t.clean, sound: nil)
     }
 
     /// A peek counts only while the edit has a sound to hear without.
-    private var peeking: Bool { soundPeeking && timeline.voiceChoice.sound != nil }
+    private var peeking: Bool { soundPeeking && timeline.voiceOn && timeline.voiceChoice.sound != nil }
 
     /// Plays the voice without the sound while `on`, to hear the difference. Never saved, and nothing to export meanwhile.
     func peekSound(_ on: Bool) {
@@ -455,7 +463,7 @@ final class EditorModel: ObservableObject {
         let work = Task.detached(priority: .userInitiated) {
             // Never two at once on the same file: Clean's voice made ahead is finished first, then found here.
             await prep?.value
-            var new = try await EditMedia.open(movie: movie, wav: wav, voice: try Self.cleaned(wav, voice: choice))
+            var new = try await EditMedia.open(movie: movie, wav: wav, voice: try Self.cleaned(wav, voice: choice, main: wav))
             new.fills = try await Self.openFills(files, near: movie, voice: choice)
             new.more = try await Self.openMore(more, near: movie, voice: choice)
             guard Self.same(new.voiceFiles, Self.voiceFiles(new, choice)) else { throw CocoaError(.fileReadUnknown) }
@@ -472,6 +480,7 @@ final class EditorModel: ObservableObject {
                 guard generation == voiceGeneration, Set(self.media.map { Array($0.fills.keys) } ?? []) == files, self.more == more else { return switchVoice() }
                 self.media = new
                 rebuild()
+                if choice.sound != nil { pruneSounds(keeping: choice) }
             } catch {
                 cleaning = false
                 voiceWork = nil
@@ -489,6 +498,18 @@ final class EditorModel: ObservableObject {
                 save()
                 if choice.clean || choice.sound != nil { switchVoice() }
             }
+        }
+    }
+
+    /// Removes the voices made with sounds this take no longer has, so the caches don't grow with every slider.
+    /// Kept: `current`, the edit's sound and the saved one. Only those cache files, never a recording.
+    func pruneSounds(keeping current: VoiceChoice? = nil) {
+        guard let media else { return }
+        let keep = [current, timeline.voiceChoice, dragStart?.voiceChoice].compactMap { $0 }, movie = take.movie, before = pruning
+        pruning = Task.detached(priority: .utility) {
+            await before?.value
+            let saved = (try? Edit.load(for: movie))?.timeline?.voiceChoice
+            Self.prune(media, keeping: keep + [saved].compactMap { $0 })
         }
     }
 
@@ -842,8 +863,8 @@ final class EditorModel: ObservableObject {
     }
 
     private func changed(onlyNotes: Bool = false) {
-        // Undo, No Sound or Clean off took the sound away: the peek ends with it, key-up or not.
-        if soundPeeking, timeline.voiceChoice.sound == nil { soundPeeking = false }
+        // Undo, No Sound, Clean off or Voice off took the sound away: the peek ends with it, key-up or not.
+        if soundPeeking, !timeline.voiceOn || timeline.voiceChoice.sound == nil { soundPeeking = false }
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }), finds?.cuts?.contains(where: { $0.id == id }) != true { selection = nil }
         if case let .blur(id)? = selection, timeline.blur(id) == nil { selection = nil }
         if case let .note(id)? = selection, note(id) == nil { selection = nil }

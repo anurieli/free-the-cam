@@ -9,6 +9,7 @@ import XCTest
 @testable import Interop
 @testable import Recorder
 @testable import Render
+@testable import Transcription
 
 /// Sound: the value a take keeps for how its voice sounds. Nothing is played.
 final class SoundTests: XCTestCase {
@@ -122,6 +123,15 @@ final class SoundTests: XCTestCase {
 
     private var dir: URL!
 
+    /// The editor's made voices, tones and heard words go to a folder of the tests' own, never ~/Library/Caches/Recorder.
+    /// It is not put back: work still finishing after the last test lands there too.
+    override class func setUp() {
+        super.setUp()
+        let own = FileManager.default.temporaryDirectory.appendingPathComponent("RecorderTests-Caches-\(ProcessInfo.processInfo.processIdentifier)")
+        EditorModel.caches = own
+        Transcript.folder = own
+    }
+
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -138,11 +148,10 @@ final class SoundTests: XCTestCase {
 
     /// The default's settings in a suite of their own, and the presets folder in `dir`, both put back by the returned closure.
     private func ownDefaults() -> () -> Void {
-        let suite = "SoundDefaultsTests-\(UUID().uuidString)"
         let was = SoundDefaults.store, folder = ownPresets()
-        SoundDefaults.store = UserDefaults(suiteName: suite)!
+        SoundDefaults.store = SoundFixture.scratchDefaults()
         return {
-            UserDefaults.standard.removePersistentDomain(forName: suite)
+            SoundFixture.dropScratchDefaults()
             SoundDefaults.store = was
             folder()
         }
@@ -343,6 +352,35 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["in.wav"])
     }
 
+    /// Two writers made the same voice at once (Save to media while the editor makes it): the second finds it there and is done.
+    func testAVoiceAlreadyMadeByAnotherWriterCountsAsDone() throws {
+        let target = dir.appendingPathComponent("made.wav"), temp = dir.appendingPathComponent("temp.wav")
+        try Data("first".utf8).write(to: target)
+        try Data("second".utf8).write(to: temp)
+        XCTAssertNoThrow(try VoiceCleaner.place(temp, at: target))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: temp.path), "the second copy is removed")
+        XCTAssertEqual(try Data(contentsOf: target), Data("first".utf8), "the first stays as it was")
+        // A move that fails with nothing at the target is still an error, and leaves nothing behind.
+        try Data("third".utf8).write(to: temp)
+        XCTAssertThrowsError(try VoiceCleaner.place(temp, at: dir.appendingPathComponent("no folder/made.wav")))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: temp.path))
+        // The sound and Clean both finish onto a voice that is there already.
+        let src = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 * 2)), in: dir)
+        XCTAssertNoThrow(try VoiceSound.render(src, to: target, sound: Sound.builtIn[0], tone: nil))
+        XCTAssertNoThrow(try VoiceCleaner.clean(src, to: target))
+        XCTAssertEqual(try Data(contentsOf: target), Data("first".utf8))
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: dir.path)), ["in.wav", "made.wav"])
+    }
+
+    /// From a recording reads at most its first 20 minutes, so an episode of hours is not all in memory.
+    func testReadStopsAtItsLimit() throws {
+        let url = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 * 3)), in: dir)
+        XCTAssertEqual(try VoiceTone.read(url, seconds: 1).count, 48000, accuracy: 2)
+        XCTAssertEqual(try VoiceTone.read(url, seconds: 10).count, 48000 * 3, accuracy: 2, "a shorter file is read whole")
+        XCTAssertEqual(try VoiceTone.read(url).count, 48000 * 3, accuracy: 2)
+        XCTAssertEqual(Sounds.longest, 20 * 60)
+    }
+
     func testNearlySilentVoiceStillWorks() {
         var y = [Float](repeating: 0.0001, count: 48000 * 3)
         VoiceSound.process(&y, rate: 48000, sound: Sound.builtIn[0], tone: VoiceTone.tone(y, rate: 48000))
@@ -384,6 +422,105 @@ extension SoundTests {
         let quiet = try SoundFixture.wav([Float](repeating: 0, count: 48000 * 2), in: dir, name: SoundFixture.stem(dir) + "_2.WAV")
         XCTAssertNil(EditorModel.tone(of: quiet, bytes: 7))
         XCTAssertTrue(FileManager.default.fileExists(atPath: kept.deletingLastPathComponent().appendingPathComponent(SoundFixture.stem(dir) + "_2-7-tone1.json").path))
+    }
+
+    /// One tone per take: a part of 2 s has too little speech for a tone of its own, so it gets the same EQ as the take around it.
+    func testAShortPartGetsTheTakesTone() throws {
+        let stem = SoundFixture.stem(dir)
+        let main = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 * 8)), in: dir, name: stem + "_1.WAV")
+        let part = try SoundFixture.wav(Array(SoundFixture.speechLike().suffix(48000 * 2)), in: dir, name: stem + "_2.WAV")
+        func bytes(_ url: URL) throws -> Int64 { Int64(try XCTUnwrap(url.resourceValues(forKeys: [.fileSizeKey]).fileSize)) }
+        XCTAssertNil(EditorModel.tone(of: part, bytes: try bytes(part)), "too little speech of its own")
+        let tone = try XCTUnwrap(EditorModel.tone(of: main, bytes: try bytes(main)))
+        let sound = Sound.builtIn[2]
+        let made = try XCTUnwrap(EditorModel.cleaned(part, voice: .init(clean: true, sound: sound), main: main))
+        XCTAssertTrue(made.lastPathComponent.hasSuffix("-sound1-\(sound.fingerprint)-on-\(stem)_1-\(try bytes(main)).wav"), made.lastPathComponent)
+        var expected = try VoiceTone.read(part)
+        VoiceSound.process(&expected, rate: 48000, sound: sound, tone: tone)
+        let got = try VoiceTone.read(made)
+        XCTAssertEqual(got.count, expected.count)
+        XCTAssertLessThan(zip(got, expected).map { abs($0 - $1) }.max() ?? 1, 0.001, "the take's EQ, not none")
+        var plain = try VoiceTone.read(part)
+        VoiceSound.process(&plain, rate: 48000, sound: sound, tone: nil)
+        XCTAssertGreaterThan(zip(got, plain).map { abs($0 - $1) }.max() ?? 0, 0.01, "without the take's tone there would be no EQ")
+        // The take's own recording is named as before, and a part with no main falls back to its own name and tone.
+        XCTAssertFalse(try XCTUnwrap(EditorModel.cleaned(main, voice: .init(clean: true, sound: sound), main: main)).lastPathComponent.contains("-on-"))
+        XCTAssertFalse(EditorModel.voiceURL(for: part, bytes: 1, .init(clean: true, sound: sound), main: nil).lastPathComponent.contains("-on-"))
+    }
+
+    /// Only the voices made with other sounds for these recordings in this take go: never Clean's, the tone, another take's, or anything else.
+    func testPruningRemovesOnlyOtherSoundsOfTheseRecordings() throws {
+        let stem = SoundFixture.stem(dir), caches = EditorModel.caches
+        let main = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000)), in: dir, name: stem + "_1.WAV")
+        let part = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 / 2)), in: dir, name: stem + "_2.WAV")
+        func bytes(_ url: URL) throws -> Int64 { Int64(try XCTUnwrap(url.resourceValues(forKeys: [.fileSizeKey]).fileSize)) }
+        let m = "\(stem)_1-\(try bytes(main))", p = "\(stem)_2-\(try bytes(part))"
+        let keep = Sound.builtIn[0], saved = Sound.builtIn[1]
+        let names = [
+            "\(m)-sound1-\(keep.fingerprint).wav", "\(m)-sound1-\(saved.fingerprint).wav", "\(m)-sound1-abc123.wav", "\(m)-sound1-def456.wav",
+            "\(p)-sound1-\(keep.fingerprint)-on-\(m).wav", "\(p)-sound1-abc123-on-\(m).wav",
+            "\(p)-sound1-abc123.wav", "\(p)-sound1-abc123-on-REC_9-10.wav", "\(m)-sound1-abc123-on-REC_9-10.wav",
+            "\(m)-voice1.wav", "\(p)-voice1.wav", "\(m)-tone1.json", "\(m)-sound1-notes.txt", "\(stem)_3-5-sound1-abc123.wav",
+        ]
+        try FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
+        for name in names { try Data().write(to: caches.appendingPathComponent(name)) }
+        EditorModel.prune([main, part], main: main, keeping: [.init(clean: true, sound: keep), .init(clean: true, sound: saved), .init(clean: true, sound: nil)])
+        let left = Set(try FileManager.default.contentsOfDirectory(atPath: caches.path).filter { $0.hasPrefix(stem) })
+        let gone: Set = ["\(m)-sound1-abc123.wav", "\(m)-sound1-def456.wav", "\(p)-sound1-abc123-on-\(m).wav"]
+        XCTAssertEqual(left, Set(names).subtracting(gone))
+    }
+
+    /// Each slider let go makes a new voice; the ones for sounds the take no longer has go, when one is put in place and when the editor closes.
+    @MainActor func testOldSoundsAreRemovedFromTheCaches() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        let stem = SoundFixture.stem(dir)
+        func made() throws -> [String] {
+            try FileManager.default.contentsOfDirectory(atPath: EditorModel.caches.path).filter { $0.hasPrefix(stem) && $0.contains("-sound1-") }.sorted()
+        }
+        edit.choose(sound: Sound.builtIn[0])
+        try await edit.voiceReady()
+        await edit.pruning?.value
+        edit.dragSound { $0.strength = 0.5 }
+        edit.endSound("Strength")
+        try await edit.voiceReady()
+        await edit.pruning?.value
+        let now = try XCTUnwrap(edit.timeline.sound)
+        XCTAssertEqual(try made(), [edit.media!.voiceFiles[0].lastPathComponent], "only the one in use")
+        XCTAssertTrue(try made()[0].contains(now.fingerprint))
+        let stray = edit.media!.voiceFiles[0].deletingLastPathComponent().appendingPathComponent(try made()[0].replacingOccurrences(of: now.fingerprint, with: "abc123"))
+        try Data().write(to: stray)
+        let take = dir.appendingPathComponent("\(stem)_1.WAV"), before = try Data(contentsOf: take)
+        edit.close()
+        await edit.pruning?.value
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stray.path), "closing removes it")
+        XCTAssertEqual(try made().count, 1, "the saved sound's voice stays")
+        XCTAssertEqual(try Data(contentsOf: take), before, "the recording is never touched")
+        XCTAssertEqual(try Edit.load(for: edit.take.movie).timeline?.sound, now)
+    }
+
+    /// With Voice off there is nothing to hear: no sound is made or picked, and the take keeps its sound for when Voice is on again.
+    @MainActor func testVoiceOffMeansNoSoundAndOnBringsItBack() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        edit.choose(sound: Sound.builtIn[0])
+        try await edit.voiceReady()
+        edit.toggleVoice()
+        XCTAssertFalse(edit.timeline.voiceOn)
+        XCTAssertFalse(edit.canSound)
+        XCTAssertEqual(edit.timeline.sound, Sound.builtIn[0], "the take keeps its sound")
+        XCTAssertNil(edit.wantedVoice.sound)
+        try await edit.voiceReady()
+        XCTAssertFalse(edit.media!.voiceFiles[0].lastPathComponent.contains("-sound1-"))
+        edit.choose(sound: Sound.builtIn[2])
+        XCTAssertEqual(edit.timeline.sound, Sound.builtIn[0], "no pick while Voice is off")
+        edit.peekSound(true)
+        XCTAssertFalse(edit.soundPeeking)
+        XCTAssertFalse(edit.cleaning, "nothing is made")
+        edit.toggleVoice()
+        XCTAssertTrue(edit.canSound)
+        try await edit.voiceReady()
+        XCTAssertTrue(edit.media!.voiceFiles[0].lastPathComponent.contains(Sound.builtIn[0].fingerprint))
+        XCTAssertNil(edit.problem)
     }
 
     @MainActor func testPickingASoundTurnsCleanOnAndOffTurnsBothOff() async throws {
@@ -654,6 +791,25 @@ extension SoundTests {
         XCTAssertThrowsError(try edit.undoDelete())
     }
 
+    /// Undo of a delete makes the preset the default again only when no other one was chosen since.
+    @MainActor func testUndoOfADeleteKeepsANewerDefault() async throws {
+        let back = ownDefaults()
+        defer { back() }
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        _ = try Sounds.save(Sound.builtIn[0], named: "Mine")
+        SoundDefaults.name = "Mine"
+        try edit.deletePreset("Mine")
+        XCTAssertNil(SoundDefaults.name)
+        SoundDefaults.name = "Warm"
+        try edit.undoDelete()
+        XCTAssertEqual(SoundDefaults.name, "Warm", "the newer choice stays")
+        SoundDefaults.name = "Mine"
+        try edit.deletePreset("Mine")
+        try edit.undoDelete()
+        XCTAssertEqual(SoundDefaults.name, "Mine", "with none chosen since, it is the default again")
+    }
+
     /// A name that is no preset any more links by the target; with no match, nothing is linked.
     @MainActor func testANameThatPointsNowhereLinksByItsTarget() async throws {
         let back = ownPresets()
@@ -826,8 +982,8 @@ extension SoundTests {
         await edit.measureTone()
         try await edit.voiceReady()
         let wasStore = SoundDefaults.store
-        SoundDefaults.store = UserDefaults(suiteName: "SoundShots-\(UUID().uuidString)")!
-        defer { SoundDefaults.store = wasStore }
+        SoundDefaults.store = SoundFixture.scratchDefaults()
+        defer { SoundFixture.dropScratchDefaults(); SoundDefaults.store = wasStore }
         edit.useForNewTakes = true
         let wasAdvanced = UserDefaults.standard.object(forKey: "soundAdvanced"), wasPanel = UserDefaults.standard.object(forKey: "editPanel")
         defer {
@@ -1044,8 +1200,23 @@ extension SoundFixture {
     /// What the takes made in `dir` are called, so their voices in caches can be found and cleared.
     static func stem(_ dir: URL) -> String { "S" + dir.lastPathComponent.prefix(8) }
 
+    /// Settings for a test, kept in a file in the temporary folder (a suite named by a full path is that file),
+    /// so nothing is ever left in ~/Library/Preferences.
+    static let scratchSuite = FileManager.default.temporaryDirectory.appendingPathComponent("RecorderTests-Sound-\(ProcessInfo.processInfo.processIdentifier)").path
+
+    static func scratchDefaults() -> UserDefaults {
+        dropScratchDefaults()
+        return UserDefaults(suiteName: scratchSuite)!
+    }
+
+    /// Empties the settings and removes their file.
+    static func dropScratchDefaults() {
+        UserDefaults(suiteName: scratchSuite)?.removeObject(forKey: SoundDefaults.key)
+        try? FileManager.default.removeItem(atPath: scratchSuite + ".plist")
+    }
+
     static func clearCaches(for dir: URL) {
-        let caches = EditorModel.voiceURL(for: dir.appendingPathComponent("x.WAV"), bytes: 1, .init(clean: true, sound: nil)).deletingLastPathComponent()
+        let caches = EditorModel.caches
         for name in (try? FileManager.default.contentsOfDirectory(atPath: caches.path)) ?? [] where name.hasPrefix(stem(dir)) {
             try? FileManager.default.removeItem(at: caches.appendingPathComponent(name))
         }

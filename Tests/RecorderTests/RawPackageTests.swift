@@ -66,6 +66,7 @@ final class RawPackageTests: XCTestCase {
         }
         var withSound = pack()
         withSound.edit.sound = Sound.builtIn[0]
+        withSound.edit.clean = true
         let made = try withSound.write(in: dir)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: made.appendingPathComponent("sound.json"))) as? [String: Any])
         XCTAssertEqual(json["schema"] as? String, "freethecam.sound/1")
@@ -75,6 +76,12 @@ final class RawPackageTests: XCTestCase {
         let plain = try pack().write(in: dir)
         XCTAssertFalse(FileManager.default.fileExists(atPath: plain.appendingPathComponent("sound.json").path))
         XCTAssertFalse(try String(contentsOf: plain.appendingPathComponent("README.txt"), encoding: .utf8).contains("sound.json"))
+        // A sound with Remove noise off was never heard: the voice was as recorded, so no sound.json.
+        var off = withSound
+        off.edit.clean = false
+        let unheard = try off.write(in: dir)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: unheard.appendingPathComponent("sound.json").path))
+        XCTAssertFalse(try String(contentsOf: unheard.appendingPathComponent("README.txt"), encoding: .utf8).contains("sound.json"))
     }
 
     func testFolder() async throws {

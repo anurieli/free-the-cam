@@ -20,6 +20,7 @@ Everything fits, at any size.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-10 | The Sound stop opened Items for a take with no voice, since the Sound tab is offered only for one with a voice. | The Sound stop is skipped for a take with no voice of its own. |
 | 2026-12-10 | Sound was new and the editor tour did not mention it. | The editor tour has a Sound stop after Color, which opens the Sound tab. The editor tour is now up to 9 stops. |
 | 2026-12-08 | Nothing showed a new person what the areas of the window were for, and the How to card only listed keys. | A tour of the recording screen and one of the editor, a short one for notes, a What you can do list and a search in the How to card. |
 | 2026-12-08 | An update waited for the app to be closed, with nothing to show for it, and then gave up. Opening the app again brought back the old version. | The app switches by itself, and shows a button. |

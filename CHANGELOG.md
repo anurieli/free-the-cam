@@ -7,7 +7,11 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Sound, beside Color. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.
 - Bright and even, Lean and Warm come with the app. Make your own from a recording of a voice you like, or save what you set. Rename and delete them with a right-click.
 - Use for new takes: every new or imported take starts with that sound.
-- The raw package says what sound was set, in `sound.json`. The raw voice has no sound change.
+- The raw package says what sound was set, in `sound.json`, when Remove noise is on. The raw voice has no sound change.
+- A part you add or record over gets the same tone change as the rest of the take, even a short one.
+- Old sound files are cleaned up as you go, so trying many settings does not fill your disk.
+- With Voice off, Sound is off too. Turn Voice on and the sound comes back.
+- From a recording reads the first 20 minutes, so a long episode works.
 
 ## 1.36 (2026-12-08)
 

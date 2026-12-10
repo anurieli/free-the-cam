@@ -352,6 +352,11 @@ final class AppModel: ObservableObject {
     func begin() {
         guard keyMonitor == nil else { return }
         tour.panelWanted = { [weak self] in self?.tourPanel($0) }
+        // Sound is offered only for a take with a voice of its own (Items shows instead), so its stop is passed over.
+        tour.skipped = { [weak self] in
+            guard let edit = self?.edit else { return [] }
+            return edit.take.wav == nil || edit.media?.hasVoice == false ? ["sound"] : []
+        }
         tour.ended = { [weak self] _ in
             guard let self, self.helpAfterTour else { return }
             self.helpAfterTour = false

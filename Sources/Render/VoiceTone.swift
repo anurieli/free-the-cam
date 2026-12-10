@@ -120,8 +120,8 @@ package enum VoiceTone {
         min(max((9.5 - spread) / 5, 0), 1)
     }
 
-    /// Mono samples of any audio or video file, at `rate`.
-    package static func read(_ url: URL, rate: Double = 48000) throws -> [Float] {
+    /// Mono samples of any audio or video file, at `rate`. With `seconds`, only that much from the start, so a long file is not all in memory.
+    package static func read(_ url: URL, rate: Double = 48000, seconds: Double? = nil) throws -> [Float] {
         let asset = AVURLAsset(url: url)
         guard let track = asset.tracks(withMediaType: .audio).first else { throw RecorderError("\(url.lastPathComponent) has no sound to read") }
         let reader: AVAssetReader
@@ -133,14 +133,17 @@ package enum VoiceTone {
         ])
         guard reader.canAdd(output) else { throw RecorderError("Could not read the sound in \(url.lastPathComponent)") }
         reader.add(output)
+        let most = seconds.map { Int(max(0, $0) * rate) } ?? Int.max
+        if let seconds { reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: max(0, seconds), preferredTimescale: 48000)) }
         guard reader.startReading() else { throw RecorderError("Could not read the sound in \(url.lastPathComponent)") }
         var samples: [Float] = []
-        while let buffer = output.copyNextSampleBuffer(), let block = CMSampleBufferGetDataBuffer(buffer) {
+        while samples.count < most, let buffer = output.copyNextSampleBuffer(), let block = CMSampleBufferGetDataBuffer(buffer) {
             let length = CMBlockBufferGetDataLength(block)
             var chunk = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
             chunk.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: $0.baseAddress!) }
-            samples += chunk
+            samples += chunk.prefix(most - samples.count)
         }
+        if samples.count >= most, reader.status == .reading { reader.cancelReading() }
         if reader.status == .failed { throw RecorderError("Could not read the sound in \(url.lastPathComponent)") }
         guard !samples.isEmpty else { throw RecorderError("\(url.lastPathComponent) has no sound to read") }
         return samples

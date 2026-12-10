@@ -24,7 +24,8 @@ struct SoundPanel: View {
                     }
                 }
                 if !edit.canSound {
-                    Text("This take has no voice to change.").font(.callout).foregroundStyle(.secondary)
+                    Text(edit.timeline.voiceOn ? "This take has no voice to change." : "Voice is off. Turn it on to change its sound.")
+                        .font(.callout).foregroundStyle(.secondary)
                 } else {
                     SoundGrid(edit: edit, note: $note)
                     if edit.timeline.sound != nil {

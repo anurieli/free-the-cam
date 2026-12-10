@@ -77,7 +77,7 @@ The processed voice is cached under a name that includes the original's name, it
 ### Presets
 
 - Built in, with plain names: **None**, **Bright and even** (from the Nate Herk measurements), **Lean** (Hormozi), **Warm** (Huberman). Built-in presets carry no creator's name.
-- The person's own: **From a recording** takes a dropped or chosen audio or video file, measures its speech, and saves a preset named after the file, which they can rename. If the file has too little clear speech (under 30 seconds, or mostly music), it says so and saves nothing.
+- The person's own: **From a recording** takes a dropped or chosen audio or video file, measures its speech, and saves a preset named after the file, which they can rename. If the file has too little clear speech (under 30 seconds of it, or under 40% of the file), it says so and saves nothing. Music is not told apart from talking. Only the first 20 minutes are read.
 - **Save as preset** saves what is set now (target, evenness, loudness, adjust) under a name they type.
 - Right-click a preset: Rename, Delete. Delete asks first, and Undo in the panel brings it back while the panel is open. Built-in presets can't be renamed or deleted.
 - A take keeps its own full copy of the sound, not a link to the preset. Renaming or deleting a preset never changes a take.

@@ -89,11 +89,15 @@ package enum Sounds {
         return try place(data, stem: named)
     }
 
-    /// A preset from a recording of a voice the person likes: its tone and how even it is.
+    /// How much of a recording is read for a preset: 20 minutes. A podcast episode of hours would not fit in memory,
+    /// and the evenness is the middle of 60 s windows, so a longer stretch would not change it.
+    package static let longest = 20.0 * 60
+
+    /// A preset from a recording of a voice the person likes: its tone and how even it is. Only its first `longest` seconds are read.
     package static func fromRecording(_ url: URL) throws -> Sound {
         let rate = 48000.0
         let unreadable = RecorderError("That file has no sound Free the Cam can read.")
-        guard let x = try? VoiceTone.read(url, rate: rate), !x.isEmpty else { throw unreadable }
+        guard let x = try? VoiceTone.read(url, rate: rate, seconds: longest), !x.isEmpty else { throw unreadable }
         let speech = VoiceTone.speechSeconds(x, rate: rate), whole = Double(x.count) / rate
         guard speech >= 30, speech >= whole * 0.4 else {
             throw RecorderError("That file has less than 30 seconds of clear talking, so there's nothing to match.")

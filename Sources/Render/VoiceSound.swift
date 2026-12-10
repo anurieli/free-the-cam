@@ -86,11 +86,7 @@ package enum VoiceSound {
                     commonFormat: .pcmFormatFloat32, interleaved: false)
                 try file.write(from: out)
             }
-            if FileManager.default.fileExists(atPath: target.path) {
-                try FileManager.default.removeItem(at: temp)
-            } else {
-                try FileManager.default.moveItem(at: temp, to: target)
-            }
+            try VoiceCleaner.place(temp, at: target)
         } catch {
             // Nothing half-made is left behind.
             try? FileManager.default.removeItem(at: temp)

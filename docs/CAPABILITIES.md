@@ -183,6 +183,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Color for one camera, or only for the selected part, which follows the part | Advanced, camera tabs | Tested, mouse not tried by hand |
 | See the picture without color while a key is held | `\` | Tested, including losing focus |
 | Change how your voice sounds with one click: None, Bright and even, Lean, Warm or your own, with a curve on each tile and a Strength slider | Sound, at the right | Picking, undo, saving, renaming, deleting and loading tested. How it sounds is waiting for a listening check by ear |
+| One tone per take: parts added or recorded over get the take's tone change, even a short one. Old sound files are removed as you go. Sound is off while Voice is off, and comes back with it | Sound, at the right | Tested |
 | Make a sound from a recording of a voice you like (30 seconds of clear talking), kept as measurements only | From a recording, Sound | Tested with generated sound, a real voice not tried by ear yet |
 | Tone sliders (Rumble, Body, Box, Clarity, Presence, Air), Evenness and Loudness, Save as preset and Reset | Advanced, under Sound | Tested, how it sounds waiting for a listening check |
 | Every new or imported take starts with the sound you picked, as its own copy, and a take with no voice gets none | Use for new takes, Advanced | Tested |
@@ -478,7 +479,7 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 - **Sound**: Opens Sound at the right. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.
 - **Sounds**: None, Bright and even, Lean and Warm come with the app, and each tile shows the shape of its sound. Click one to use it. Click None to take it off. Choosing a sound turns Remove noise on, and turning Remove noise off turns the sound off too.
 - **Your presets**: Sounds you made, as presets. They are kept on this Mac for every take. Right-click one to rename it or delete it. Delete puts it in the Trash, takes that use it keep their sound, and an Undo link stays until you close the tab. Rename the preset the open take uses and the take follows.
-- **From a recording**: Drop a recording of a voice you like here, or click to choose one. It needs 30 seconds of clear talking. Your voice gets that voice's sound, and it is kept as one of your presets. The recording is not kept.
+- **From a recording**: Drop a recording of a voice you like here, or click to choose one. It needs 30 seconds of clear talking, from one voice. Only the first 20 minutes are read. Your voice gets that voice's sound, and it is kept as one of your presets. The recording is not kept.
 - **Sound strength**: How much of the sound shows. Double-click to put it back to full.
 - **Hear it without the sound** (`\`): Hold the backslash key to hear your voice without the sound, while Sound is open. Let go and it comes back. Nothing is changed or saved.
 - **Advanced sound**: Rumble, Body, Box, Clarity, Presence and Air, each from minus 6 to 6 dB. Evenness and Loudness. Save as preset, Reset, and Use for new takes. Closed until you open it, and it stays as you leave it.

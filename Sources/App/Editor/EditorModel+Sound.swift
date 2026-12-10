@@ -26,25 +26,64 @@ extension Timeline {
 extension EditorModel {
     // MARK: The voice files
 
-    /// Where the made voices are kept.
-    private nonisolated static var caches: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Recorder")
+    /// Where the made voices are kept. Tests point it at a folder of their own.
+    nonisolated(unsafe) static var caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Recorder")
+
+    private nonisolated static func size(of wav: URL) -> Int64 { Int64((try? wav.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+
+    /// For a part added to the take whose own recording is `main`, which take it is in: the end of its voice's name. "" for that recording itself.
+    private nonisolated static func taken(_ wav: URL, in main: URL?) -> String {
+        guard let main, wav.resolvingSymlinksInPath().path != main.resolvingSymlinksInPath().path else { return "" }
+        return "-on-\(main.deletingPathExtension().lastPathComponent)-\(size(of: main))"
     }
 
     /// The voice for `wav` that `choice` asks for: the recording itself, Clean's, or one with the sound.
     /// Named by the recording, its size and the sound's fingerprint, so a change of sound is a new file and the same sound is found again.
-    nonisolated static func voiceURL(for wav: URL, bytes: Int64, _ choice: VoiceChoice) -> URL {
+    /// A part added to a take whose own recording is `main` takes that recording's tone, so its name says which take it is in.
+    nonisolated static func voiceURL(for wav: URL, bytes: Int64, _ choice: VoiceChoice, main: URL? = nil) -> URL {
         let stem = "\(wav.deletingPathExtension().lastPathComponent)-\(bytes)"
-        if let sound = choice.sound { return caches.appendingPathComponent("\(stem)-sound1-\(sound.fingerprint).wav") }
+        if let sound = choice.sound {
+            return caches.appendingPathComponent("\(stem)-sound1-\(sound.fingerprint)\(taken(wav, in: main)).wav")
+        }
         return choice.clean ? caches.appendingPathComponent("\(stem)-voice1.wav") : wav
+    }
+
+    /// Each recording in `media`, in the order of `voiceFiles`, with its own mic file when it has one.
+    private nonisolated static func recordings(_ media: EditMedia) -> [(media: EditMedia, wav: URL?)] {
+        ([media] + media.fills.keys.sorted().compactMap { media.fills[$0] } + media.more.compactMap(\.media)).filter(\.hasVoice).map { ($0, EditMedia.wav(of: $0.movie)) }
     }
 
     /// The voice each recording in `media` would have with `choice`, in the order of `voiceFiles`.
     nonisolated static func voiceFiles(_ media: EditMedia, _ choice: VoiceChoice) -> [URL] {
-        ([media] + media.fills.keys.sorted().compactMap { media.fills[$0] } + media.more.compactMap(\.media)).filter(\.hasVoice).map { m in
-            guard let wav = EditMedia.wav(of: m.movie) else { return m.voiceURL }
-            return voiceURL(for: wav, bytes: Int64((try? wav.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), choice)
+        let main = EditMedia.wav(of: media.movie)
+        return recordings(media).map { m, wav in
+            guard let wav else { return m.voiceURL }
+            return voiceURL(for: wav, bytes: size(of: wav), choice, main: main)
         }
+    }
+
+    /// Removes the voices made with other sounds for the recordings `wavs` of the take whose own recording is `main`,
+    /// keeping the ones `keep` asks for. Only those cache files: Clean's voice, the tone, the same recording in another take,
+    /// and anything else in the folder stay.
+    nonisolated static func prune(_ wavs: [URL], main: URL?, keeping keep: [VoiceChoice]) {
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: caches.path) else { return }
+        let hex = Set("0123456789abcdef")
+        for wav in wavs {
+            let length = size(of: wav)
+            let kept = Set(keep.filter { $0.sound != nil }.map { voiceURL(for: wav, bytes: length, $0, main: main).lastPathComponent })
+            let start = "\(wav.deletingPathExtension().lastPathComponent)-\(length)-sound1-", end = taken(wav, in: main) + ".wav"
+            for name in names where name.hasPrefix(start) && name.hasSuffix(end) && name.count > start.count + end.count && !kept.contains(name) {
+                let fingerprint = name.dropFirst(start.count).dropLast(end.count)
+                guard fingerprint.allSatisfy(hex.contains) else { continue }
+                try? fm.removeItem(at: caches.appendingPathComponent(name))
+            }
+        }
+    }
+
+    /// The same for every recording in `media`.
+    nonisolated static func prune(_ media: EditMedia, keeping keep: [VoiceChoice]) {
+        prune(recordings(media).compactMap(\.wav), main: EditMedia.wav(of: media.movie), keeping: keep)
     }
 
     /// The same files, however each path was spelled (a folder listing can give /private/var for /var).
@@ -69,8 +108,9 @@ extension EditorModel {
 
     // MARK: Choosing a sound
 
-    /// Only a take with its own mic file has a voice to give a sound to.
-    var canSound: Bool { take.wav != nil && media?.hasVoice == true }
+    /// Only a take with its own mic file has a voice to give a sound to, and only while Voice is on.
+    /// With Voice off the take keeps its sound, and it comes back when Voice is turned on.
+    var canSound: Bool { take.wav != nil && media?.hasVoice == true && timeline.voiceOn }
 
     /// Puts the sound on the take, a copy of its own. Picking one turns Remove noise on, since the sound needs it.
     func choose(sound: Sound?) {
@@ -205,7 +245,8 @@ extension EditorModel {
     func undoDelete() throws {
         guard let name = deletedPreset, let bytes = deletedBytes else { throw RecorderError("There is no preset to put back.") }
         let restored = try Sounds.restore(bytes, named: name)
-        if deletedWasDefault, restored == name { SoundDefaults.name = name }
+        // Only when no other preset was made the default since.
+        if deletedWasDefault, restored == name, SoundDefaults.name == nil { SoundDefaults.name = name }
         forgetDelete()
         refreshPresets()
     }
@@ -256,7 +297,7 @@ extension EditorModel {
         voicePrep = Task.detached(priority: .utility) {
             await before?.value
             _ = try? await making?.value
-            for wav in wavs where !Task.isCancelled { _ = try? Self.cleaned(wav, voice: .init(clean: true, sound: nil)) }
+            for wav in wavs where !Task.isCancelled { _ = try? Self.cleaned(wav, voice: .init(clean: true, sound: nil), main: nil) }
         }
     }
 

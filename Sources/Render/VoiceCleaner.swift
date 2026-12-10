@@ -27,10 +27,18 @@ package enum VoiceCleaner {
                 commonFormat: .pcmFormatFloat32, interleaved: false)
             try file.write(from: out)
         }  // closes the file
-        if FileManager.default.fileExists(atPath: target.path) {
-            try FileManager.default.removeItem(at: temp)
-        } else {
-            try FileManager.default.moveItem(at: temp, to: target)
+        try place(temp, at: target)
+    }
+
+    /// Moves a finished `temp` to `target`. When `target` is there already, or another writer put it there first,
+    /// that one is the same voice: `temp` is removed and it counts as done.
+    package static func place(_ temp: URL, at target: URL) throws {
+        let fm = FileManager.default
+        do {
+            try fm.moveItem(at: temp, to: target)
+        } catch {
+            try? fm.removeItem(at: temp)
+            guard fm.fileExists(atPath: target.path) else { throw error }
         }
     }
 

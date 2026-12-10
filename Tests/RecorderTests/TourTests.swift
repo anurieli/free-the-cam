@@ -118,6 +118,21 @@ final class TourTests: XCTestCase {
         XCTAssertEqual(wanted, ["cuts", "transcript", "color", "sound", nil, nil])
     }
 
+    /// A take with no voice of its own shows Items in place of Sound, so the Sound stop is passed over.
+    func testTheSoundStopIsSkippedWithNoVoice() {
+        let (t, _, done) = tour()
+        defer { done() }
+        var wanted: [String?] = []
+        t.panelWanted = { wanted.append($0) }
+        t.skipped = { ["sound"] }
+        t.start(.editor)
+        t.update(shown: [.panel, .export])
+        XCTAssertEqual(t.steps.map(\.id), ["items", "transcript", "color", "export"])
+        t.next(); t.next(); t.next()
+        XCTAssertEqual(t.current?.id, "export")
+        XCTAssertFalse(wanted.contains("sound"))
+    }
+
     func testKeys() {
         let (t, _, done) = tour()
         defer { done() }
