@@ -139,6 +139,13 @@ extension EditorModel {
         return tone
     }
 
+    /// The tone a sound is fitted to for `wav`: the take's own recording's, so every part sounds like the take around it,
+    /// or its own when the take has too little speech to tell.
+    nonisolated static func soundTone(for wav: URL, main: URL?) -> [Double]? {
+        let measured = main.flatMap { m in tone(of: m, bytes: size(of: m)) }
+        return measured ?? tone(of: wav, bytes: size(of: wav))
+    }
+
     // MARK: Choosing a sound
 
     /// Only a take with its own mic file has a voice to give a sound to, and only while Voice is on.
@@ -155,7 +162,8 @@ extension EditorModel {
         }
     }
 
-    /// Shows a change to the sound while a slider moves. The voice is made again only at `endSound`, as one undo.
+    /// Shows a change to the sound while a slider moves: heard at once through the preview, and the next 10 seconds made
+    /// exactly as often as they can be. The whole voice is made again only at `endSound`, as one undo.
     func dragSound(_ body: (inout Sound) -> Void) {
         guard timeline.sound != nil else { return }
         drag(pausing: false) { t in
@@ -163,6 +171,7 @@ extension EditorModel {
             body(&sound)
             t.sound = sound
         }
+        soundChanged(dragging: true)
     }
 
     func endSound(_ name: String) { endDrag(name) }

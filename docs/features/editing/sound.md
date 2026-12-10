@@ -15,6 +15,7 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 - Use for new takes: every new recording and every import, also one made by an AI tool, starts with that sound, as its own copy. Takes already made do not change. A take with no voice gets none. The same button then says "Stop using for new takes". Deleting that preset stops it. Renaming it follows.
 - Right-click one of the person's own presets: Rename or Delete. Delete puts the file in the Trash, and asks "Delete the preset <name>? Takes that use it keep their sound." An Undo link stays until the tab closes. Renaming the preset the open take uses renames it on that take too.
 - Behind the scenes: the app measures the voice tone of the take's own recording, once, and uses it for every part added to the take too, so an insert sounds like the take around it (a part uses its own tone only when the take has too little speech to measure). It builds an EQ toward the sound's target (never more than 6 dB either way, smoothed), evens the voice out, keeps "s" sounds from getting harsher, sets the loudness (-14 LUFS unless changed) and keeps the loudest moments under -1 dB.
+- A change is heard at once. While a slider moves, the voice that plays gets the difference on top: a tone change and a gain. On every change, a release, a tile, Evenness, Reset, undo or redo, the next 10 seconds from the playhead are made exactly first and play from there, and more is made ahead while it plays. The whole voice is made behind it and takes over without a sound of the change. A newer change stops the one being made at once. "Updating", gray with a small spinner, shows beside Advanced and on the tile while the whole voice is made. Exports wait for it. None of this is in an export or a saved file, and nothing is put on top while peeking, with Voice off, before the playing voice has any sound, or in Show original.
 - The processed voice is a cache file, made the first time and kept. A 10 minute take takes a few seconds. Nothing is made while the sound is off. Voices made for sounds the take no longer has are removed when a new one is ready and when the editor closes, so the cache does not grow with every slider. Going back to an older setting makes it again.
 - With Voice off there is nothing to hear: the Sound button is dimmed, the tab says "Voice is off. Turn it on to change its sound." and no new sound can be picked. The take keeps its sound, and a voice-only export still has it.
 - Everything is saved with the edit and can be undone. Nothing is done when the take has no voice of its own.
@@ -29,6 +30,7 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 4. Open Advanced to change one part of the sound, then Save as preset to keep it.
 5. To start every new take with a sound, open Advanced and click Use for new takes.
 6. Hold `\` to hear the voice without the sound.
+7. Play the take and move a slider: you hear it change as you move. Updating shows until the whole voice is made; export after it goes.
 
 Settings: Remove noise, beside the timeline, has to be on. Use for new takes is in Advanced here. Back to [Remove noise](basics.md) and [Color](color.md).
 
@@ -49,7 +51,8 @@ Settings: Remove noise, beside the timeline, has to be on. Use for new takes is 
 | 2026-12-10 | With Voice off, Sound stayed on and a pick still made a voice nobody could hear. | Sound is off while Voice is off. The take keeps its sound, and turning Voice on brings it back. |
 | 2026-12-10 | With Voice off a voice-only export had Clean's voice without the take's sound. | With Voice off the voice file keeps the take's sound (no picks, button dimmed). An export or Save to media keeps its voice file until it ends; pruning waits. |
 | 2026-12-10 | A podcast episode of hours, dropped on From a recording, was read whole into memory. | Only the first 20 minutes are read. The evenness is the middle of 60-second windows, so that is plenty. |
+| 2026-12-10 | Ariel, trying 1.37: moving several sliders felt dead, then everything landed at once. "It should do the next 10 seconds instantly, and then every time you move another one, it should just add that." | A preview on top of the playing voice while a slider moves, the next 10 seconds made exactly from the playhead on every change and more ahead as it plays, the whole voice made behind it, and a newer change stops the one being made. Updating shows meanwhile. |
 
 ## Code
 
-`EditorModel+Sound.swift` has the logic, `SoundPanel.swift` the views, and `SoundDefaults.swift` the sound for new takes. `Sound` and `Timeline.sound` in `Sources/Document` save it. The engine, `VoiceSound`, and the person's sounds, `Sounds`, are in `Render`.
+`EditorModel+Sound.swift` has the logic, `EditorModel+LiveSound.swift` the preview and the stretches, `SoundPanel.swift` the views, and `SoundDefaults.swift` the sound for new takes. `Sound` and `Timeline.sound` in `Sources/Document` save it. The engine, `VoiceSound`, and the person's sounds, `Sounds`, are in `Render`, with `VoiceTake.swift` (stretches from the whole take's numbers) and `LiveVoice.swift` (the playback tap).

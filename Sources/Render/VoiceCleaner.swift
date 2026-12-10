@@ -79,7 +79,13 @@ package enum VoiceCleaner {
     }
 
     static func compress(_ x: inout [Float], _ rate: Double) {
-        guard let peak = x.map({ abs($0) }).max(), peak > 0 else { return }
+        guard let peak = x.map({ abs($0) }).max() else { return }
+        compress(&x, rate, peak: peak)
+    }
+
+    /// The same, held under a `peak` measured over the whole take (`x` may be only a stretch of it).
+    static func compress(_ x: inout [Float], _ rate: Double, peak: Float) {
+        guard peak > 0 else { return }
         let threshold = peak * 0.2
         let attack = Float(1 - exp(-1 / (0.008 * rate))), release = Float(1 - exp(-1 / (0.15 * rate)))
         var level: Float = 0
@@ -118,6 +124,30 @@ package enum VoiceCleaner {
             sum += y * y
             if (i + 1) % block == 0 { power.append(sum / Double(block)); sum = 0 }
         }
+        return gated(power)
+    }
+
+    /// The power of each 100 ms block of `x` from `blocks.lowerBound` (counted from the start of `x`), as `loudness` reads it.
+    /// The filters start `warm` samples early, so a stretch of the take gives what the whole would.
+    static func powers(_ x: UnsafeBufferPointer<Float>, blocks: Range<Int>, _ rate: Double) -> [Double] {
+        var shelf = Biquad.highShelf(1681.97, gain: 4, q: 0.7072, rate), low = Biquad.highPass(38.1, rate, q: 0.5003)
+        let block = max(1, Int(rate * 0.1)), warm = Int(rate * 0.25)
+        let start = blocks.lowerBound * block
+        for i in max(0, start - warm)..<start { _ = low.run(shelf.run(x[i])) }
+        var power = [Double](repeating: 0, count: blocks.count)
+        for (k, b) in blocks.enumerated() {
+            var sum = 0.0
+            for i in (b * block)..<((b + 1) * block) {
+                let y = Double(low.run(shelf.run(x[i])))
+                sum += y * y
+            }
+            power[k] = sum / Double(block)
+        }
+        return power
+    }
+
+    /// Integrated loudness from the power of each 100 ms block: the 400 ms windows, then the two gates.
+    static func gated(_ power: [Double]) -> Double? {
         guard power.count >= 4 else { return nil }
         let windows = (0...(power.count - 4)).map { power[$0..<$0 + 4].reduce(0, +) / 4 }
         func lufs(_ p: Double) -> Double { -0.691 + 10 * log10(max(p, 1e-12)) }

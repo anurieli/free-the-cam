@@ -130,6 +130,9 @@ package struct EditMedia {
         package let mix: AVAudioMix?
         /// nil: the camera as it is.
         package var video: AVVideoComposition?
+        /// Where each stretch of the voice comes from: `wav` counts in `wavs`, the recordings with a mic file of their own.
+        package var voiceMap: [LiveVoice.Segment] = []
+        package var wavs: [URL] = []
     }
 
     /// The finished picture, in pixels.
@@ -183,7 +186,8 @@ package struct EditMedia {
     }
 
     /// The edited take, ready to play or export. `pieces` says what is in it.
-    package func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool) throws -> Built {
+    /// `live`: the editor's playback, which changes the voice as it plays (see `LiveVoice`). Never for an export.
+    package func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool, live: LiveVoice? = nil) throws -> Built {
         let out = AVMutableComposition()
         let videoOut = picture && video != nil ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         let voiceOut = wantsVoice && voice != nil ? out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
@@ -197,6 +201,8 @@ package struct EditMedia {
         var scenes: [SceneFile.Change] = []
         var colors: [(at: Double, grade: Grade?)] = []
         var stretched: [ShapeRun] = []
+        var voiceMap: [LiveVoice.Segment] = [], wavs: [URL] = []
+        func samples(_ t: CMTime) -> Int { Int(CMTimeConvertScale(t, timescale: 48000, method: .roundHalfAwayFromZero).value) }
         // Placed by running total, so picture and voice cannot drift apart.
         var total = 0.0
         for piece in pieces {
@@ -212,6 +218,14 @@ package struct EditMedia {
                         let part = CMTimeRange(start: own.start + moved, duration: own.duration).intersection(has)
                         guard part.isValid, !part.isEmpty else { continue }
                         try track.insertTimeRange(part, of: source, at: at + (part.start - moved - range.start))
+                        if track === voiceOut, live != nil {
+                            var wav = -1
+                            if let url = Self.wav(of: voice.movie) {
+                                if let i = wavs.firstIndex(of: url) { wav = i } else { wavs.append(url); wav = wavs.count - 1 }
+                            }
+                            let begin = samples(at + (part.start - moved - range.start))
+                            voiceMap.append(.init(out: begin, count: samples(part.start + part.duration) - samples(part.start), wav: wav, source: samples(part.start)))
+                        }
                     }
                     if m.hasPicture {
                         turns.append((total + shot.range.start - r.start, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
@@ -294,9 +308,11 @@ package struct EditMedia {
             input.setVolumeRamp(fromStartVolume: 0, toEndVolume: volume, timeRange: CMTimeRange(start: start, duration: fade))
             input.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0, timeRange: CMTimeRange(start: end - fade, duration: fade))
         }
+        // Before the volume, so the fades at the cuts still apply to what the tap plays.
+        if let live { input.audioTapProcessor = live.makeTap() }
         let mix = AVMutableAudioMix()
         mix.inputParameters = [input]
-        return Built(asset: out, mix: mix, video: video)
+        return Built(asset: out, mix: mix, video: video, voiceMap: voiceMap, wavs: wavs)
     }
 
     /// The color of a stretch of a recording, split wherever it changes. `at` is where the stretch starts in the edited video.

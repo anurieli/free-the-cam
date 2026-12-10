@@ -9,7 +9,7 @@ package enum VoiceSound {
     /// The taps of the EQ filter. Odd, so its delay is a whole number of samples and can be taken back out.
     static let taps = 4095
     /// The bands the EQ may move, and the bands a tone is set by.
-    private static let moved = 100.0...12500.0, middle = 300.0...3000.0
+    static let moved = 100.0...12500.0, middle = 300.0...3000.0
     /// The "s" band. A window is an "s" when this band carries more than half its power.
     private static let hiss = 4000.0...10000.0
 
@@ -35,7 +35,7 @@ package enum VoiceSound {
     }
 
     /// Each band the average of itself and its neighbours (the ends repeat), held to ±6 dB, 0 outside 100 Hz to 12.5 kHz.
-    private static func shape(_ d: [Double]) -> [Double] {
+    static func shape(_ d: [Double]) -> [Double] {
         let d = d.map { $0.isFinite ? $0 : 0 }
         return d.indices.map { i in
             guard moved.contains(Sound.bands[i]) else { return 0 }
@@ -45,7 +45,7 @@ package enum VoiceSound {
     }
 
     /// A tone set so its 300 Hz to 3 kHz bands average 0, the way `VoiceTone.tone` measures.
-    private static func level(_ t: [Double]) -> [Double] {
+    static func level(_ t: [Double]) -> [Double] {
         let mid = Sound.bands.indices.filter { middle.contains(Sound.bands[$0]) }
         let average = mid.map { t[$0] }.reduce(0, +) / Double(mid.count)
         return t.map { $0 - average }
@@ -53,24 +53,15 @@ package enum VoiceSound {
 
     // MARK: Processing
 
-    package static func render(_ source: URL, to target: URL, sound: Sound, tone: [Double]?) throws {
-        let input = try AVAudioFile(forReading: source)
-        let format = input.processingFormat
-        // In pieces: one read of the whole file can stop a few hundred frames short, and the copy must be as long as the original.
-        let piece: AVAudioFrameCount = 1 << 16
-        guard input.length > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: piece) else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        var x: [Float] = []
-        x.reserveCapacity(Int(input.length))
-        while input.framePosition < input.length {
-            try input.read(into: buffer, frameCount: min(piece, AVAudioFrameCount(input.length - input.framePosition)))
-            guard buffer.frameLength > 0, let channel = buffer.floatChannelData?[0] else { break }
-            x += UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))
-        }
-        guard x.count == Int(input.length) else { throw CocoaError(.fileReadCorruptFile) }
-        process(&x, rate: format.sampleRate, sound: sound, tone: tone)
-        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false),
+    /// Makes the voice with `sound` from the recording `source` into `target`.
+    /// `stop` ends it at once, from any thread, and nothing is left behind: a newer change never waits for an older one.
+    package static func render(_ source: URL, to target: URL, sound: Sound, tone: [Double]?, stop: Stop = Stop()) throws {
+        try stop.check()
+        var (x, rate) = try read(source, stop: stop)
+        try stop.check()
+        process(&x, rate: rate, sound: sound, tone: tone, stop: stop)
+        try stop.check()
+        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false),
               let out = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: AVAudioFrameCount(x.count)),
               let data = out.floatChannelData?[0] else { throw CocoaError(.fileWriteUnknown) }
         out.frameLength = AVAudioFrameCount(x.count)
@@ -81,11 +72,12 @@ package enum VoiceSound {
             try autoreleasepool {
                 let file = try AVAudioFile(
                     forWriting: temp,
-                    settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: format.sampleRate, AVNumberOfChannelsKey: 1,
+                    settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1,
                                AVLinearPCMBitDepthKey: 24, AVLinearPCMIsFloatKey: false],
                     commonFormat: .pcmFormatFloat32, interleaved: false)
                 try file.write(from: out)
             }
+            try stop.check()  // a newer change came while it was written: it is not put in place
             try VoiceCleaner.place(temp, at: target)
         } catch {
             // Nothing half-made is left behind.
@@ -95,14 +87,17 @@ package enum VoiceSound {
     }
 
     /// `tone` is the take's own tone, as `VoiceTone.tone` measured it on the original.
-    static func process(_ x: inout [Float], rate: Double, sound: Sound, tone: [Double]?) {
+    /// With `stop`, it gives up between its steps once stopped, and what is in `x` is then of no use.
+    static func process(_ x: inout [Float], rate: Double, sound: Sound, tone: [Double]?, stop: Stop? = nil) {
         guard !x.isEmpty else { return }
+        func stopped() -> Bool { stop?.isStopped == true || Task.isCancelled }
         let tone = tone?.count == Sound.bands.count && tone!.allSatisfy(\.isFinite) ? tone : nil
 
         // 1. Clean's rumble cut and room gate, so the compressor can't bring the room up.
         var rumble = VoiceCleaner.Biquad.highPass(80, rate)
         for i in x.indices { x[i] = rumble.run(x[i]) }
         VoiceCleaner.quietRoom(&x, rate)
+        if stopped() { return }
 
         // 2. To -20 LUFS, but never more than 36 dB, as Clean does.
         var lift = 0.0
@@ -111,8 +106,10 @@ package enum VoiceSound {
 
         // 3. Evenness.
         let evenness = sound.evenness.isFinite ? min(max(sound.evenness, 0), 1) : 0
+        if stopped() { return }
         if evenness > 0 { compress(&x, evenness: evenness, rate) } else { VoiceCleaner.compress(&x, rate) }
         let afterEven = VoiceCleaner.loudness(x, rate)
+        if stopped() { return }
 
         // 4 to 6. The EQ, the guard on "s" sounds, then one correction.
         let gains = eq(sound, tone: tone)
@@ -120,6 +117,7 @@ package enum VoiceSound {
             // Each "s" as it is just before the EQ: the guard holds it to that.
             let marks = hissMarks(x, rate)
             filter(&x, gains, rate)
+            if stopped() { return }
             // Measured before the guard, so the correction doesn't raise the air to make up for the "s" sounds it held.
             let measured = tone.flatMap { _ in VoiceTone.tone(x, rate: rate) }
             var total = gains
@@ -135,6 +133,7 @@ package enum VoiceSound {
             }
             if raisesHighs(total) { hold(&x, to: marks, rate) }
         }
+        if stopped() { return }
 
         // 7. To the sound's loudness, then a limiter with a true peak under -1 dBTP.
         // The lift is held to 36 dB over the original, plus what the compressor took off, so silence stays silent.
@@ -151,7 +150,7 @@ package enum VoiceSound {
     /// Brings any peak between samples under `ceiling` (0.87 is -1.2 dBTP), read four times over with a windowed sinc.
     /// The limiter only sees the samples, and a peak between two of them can be up to about 1 dB higher.
     /// Where there is one, the gain dips over a few milliseconds, by a fraction of a dB; elsewhere nothing changes.
-    private static func holdTruePeak(_ x: inout [Float], ceiling: Float, _ rate: Double) {
+    static func holdTruePeak(_ x: inout [Float], ceiling: Float, _ rate: Double) {
         let reach = 24, ramp = max(1, Int(rate * 0.001))
         let phases: [[Float]] = [0.25, 0.5, 0.75].map { d in
             (-reach + 1...reach).map { k in
@@ -184,13 +183,13 @@ package enum VoiceSound {
         }
     }
 
-    private static func scale(_ x: inout [Float], by db: Double) {
+    static func scale(_ x: inout [Float], by db: Double) {
         var g = Float(pow(10, db / 20))
         vDSP_vsmul(x, 1, &g, &x, 1, vDSP_Length(x.count))
     }
 
     /// True when any band from 2 kHz up is raised by more than 0.5 dB: presence or air, which can make "s" sounds harsh.
-    private static func raisesHighs(_ gains: [Double]) -> Bool {
+    static func raisesHighs(_ gains: [Double]) -> Bool {
         Sound.bands.indices.contains { Sound.bands[$0] >= 2000 && gains[$0] > 0.5 }
     }
 
@@ -236,8 +235,12 @@ package enum VoiceSound {
     /// band level over the voice's loudness; infinity elsewhere. Nil when there is nothing to hear or no "s" at all.
     private static func hissMarks(_ x: [Float], _ rate: Double) -> [Float]? {
         guard let loudness = VoiceCleaner.loudness(x, rate) else { return nil }
+        return hissMarks(x, rate, unit: Float(pow(10, loudness / 20)))
+    }
+
+    /// The same, over the voice's loudness given as `unit` (the whole take's, when `x` is only a stretch of it).
+    static func hissMarks(_ x: [Float], _ rate: Double, unit: Float) -> [Float]? {
         let band = levels(hissBand(x, rate), rate).rms, all = levels(x, rate).rms
-        let unit = Float(pow(10, loudness / 20))
         var found = false
         let marks = band.indices.map { i -> Float in
             guard band[i] > 0, band[i] * band[i] > 0.5 * all[i] * all[i] else { return .infinity }
@@ -251,9 +254,14 @@ package enum VoiceSound {
     /// Air between the "s" sounds is left as the EQ made it.
     private static func hold(_ x: inout [Float], to marks: [Float]?, _ rate: Double) {
         guard let marks, marks.count == x.count, let loudness = VoiceCleaner.loudness(x, rate) else { return }
+        hold(&x, to: marks, rate, unit: Float(pow(10, loudness / 20)))
+    }
+
+    /// The same, over the voice's loudness given as `unit`.
+    static func hold(_ x: inout [Float], to marks: [Float]?, _ rate: Double, unit: Float) {
+        guard let marks, marks.count == x.count else { return }
         let band = hissBand(x, rate)
         let (rms, half) = levels(band, rate)
-        let unit = Float(pow(10, loudness / 20))
         var over = false
         let wanted = rms.indices.map { i -> Float in
             let ceiling = marks[i] * unit
@@ -274,7 +282,7 @@ package enum VoiceSound {
     }
 
     /// The smallest value within `radius` of each sample, in one pass (van Herk and Gil-Werman). Beyond the ends counts as 1.
-    private static func minimum(_ r: [Float], radius: Int) -> [Float] {
+    static func minimum(_ r: [Float], radius: Int) -> [Float] {
         let w = 2 * radius + 1
         let padded = [Float](repeating: 1, count: radius) + r + [Float](repeating: 1, count: radius + w)
         var before = padded, after = padded
@@ -284,7 +292,7 @@ package enum VoiceSound {
     }
 
     /// The average within `radius` of each sample, over what there is at the ends.
-    private static func average(_ g: [Float], radius: Int) -> [Float] {
+    static func average(_ g: [Float], radius: Int) -> [Float] {
         var sum = [Double](repeating: 0, count: g.count + 1)
         for i in g.indices { sum[i + 1] = sum[i] + Double(g[i]) }
         return g.indices.map { i in
@@ -296,9 +304,14 @@ package enum VoiceSound {
     // MARK: Filtering
 
     /// Runs `x` through the EQ for `gains` (dB for each band in `Sound.bands`, read on a log-frequency axis, held past the ends).
-    private static func filter(_ x: inout [Float], _ gains: [Double], _ rate: Double) {
+    static func filter(_ x: inout [Float], _ gains: [Double], _ rate: Double) {
+        x = convolve(x, kernel(gains, rate))
+    }
+
+    /// The EQ's filter for `gains`.
+    static func kernel(_ gains: [Double], _ rate: Double) -> [Float] {
         let logs = Sound.bands.map { log2($0) }
-        let kernel = design(taps: taps, rate: rate) { hz in
+        return design(taps: taps, rate: rate) { hz in
             let l = log2(max(hz, 1))
             let db: Double
             if l <= logs[0] { db = gains[0] }
@@ -310,7 +323,6 @@ package enum VoiceSound {
             }
             return pow(10, db / 20)
         }
-        x = convolve(x, kernel)
     }
 
     /// A linear-phase filter of `taps` (odd) taps whose gain at each frequency is `gain(hz)`: the response sampled on a fine

@@ -225,6 +225,7 @@ enum HelpCatalog {
             .init(name: "Save as preset", text: "Gives the sound you made a name, and puts it with your presets for every take."),
             .init(name: "Use for new takes", text: "Every new recording and every import starts with this sound, as its own copy. Takes you already have are not changed, and a take with no voice gets none. Stop using for new takes ends it. Deleting that preset ends it too, and renaming it does not."),
             .init(name: "Reset sound", text: "Takes the changes you made off, back to the sound as you picked it."),
+            .init(name: "Hear changes at once", text: "Move a slider or click a sound while the take plays and you hear the change right away. The next 10 seconds from the playhead are made exactly within a moment, and more as it plays. Updating, with a small spinner, shows while the whole voice is made. Exports wait for it."),
         ]),
         .init(title: "Cut with AI", group: "AI", note: "It reads your transcript and cuts what you don't need. Cmd Z brings it all back, and your recording is never changed. Make a transcript first.", entries: [
             .init(name: "Clean up", text: "At the top of Items. One click cuts what was found and what is missing: repeats, slips, fillers and long pauses, in that order. The gear next to it has a switch for each. Then look through Already cut and click Undo on anything you want back."),

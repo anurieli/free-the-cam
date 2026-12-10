@@ -38,7 +38,15 @@ struct SoundPanel: View {
                     if edit.timeline.sound != nil {
                         Text("Hold \\ to hear the voice without the sound.").font(.system(size: 11)).foregroundStyle(.secondary)
                     }
-                    DisclosureGroup("Advanced", isExpanded: $advanced) { AdvancedSound(edit: edit, note: $note).padding(.top, 6) }
+                    DisclosureGroup(isExpanded: $advanced) {
+                        AdvancedSound(edit: edit, note: $note).padding(.top, 6)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("Advanced")
+                            Spacer(minLength: 0)
+                            if edit.soundUpdating { UpdatingMark() }
+                        }
+                    }
                 }
             }
             .padding(.trailing, 4)
@@ -58,7 +66,20 @@ struct SoundPanel: View {
     private func ready() {
         guard edit.canSound else { return }
         edit.prepareClean()
+        edit.warmSound()
         Task { await edit.measureTone() }
+    }
+}
+
+/// The whole voice is being made with the sound. What plays meanwhile is close to it, and exact for the next 10 seconds.
+private struct UpdatingMark: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            ProgressView().controlSize(.mini)
+            Text("Updating").font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        .help("The voice is being made with the new sound. You hear it already; exports wait until it is done.")
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -158,7 +179,11 @@ private struct SoundTile: View {
                         Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.accentColor)
                     }
                 }
-                if forNewTakes { Text("New takes").font(.system(size: 10)).foregroundStyle(.secondary) }
+                if working {
+                    Text("Updating").font(.system(size: 10)).foregroundStyle(.secondary)
+                } else if forNewTakes {
+                    Text("New takes").font(.system(size: 10)).foregroundStyle(.secondary)
+                }
             }
             .padding(4)
             .background(selected ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 8))

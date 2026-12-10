@@ -12,6 +12,9 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Old sound files are cleaned up as you go, so trying many settings does not fill your disk.
 - With Voice off, Sound is off too. Turn Voice on and the sound comes back.
 - From a recording reads the first 20 minutes, so a long episode works.
+- Sound changes are heard at once. Move a slider while it plays and you hear it as you move; the next 10 seconds are made exactly right away, and more as it plays. Updating shows while the whole voice is made, and exports wait for it.
+- A newer sound change stops the one being made, so changes never queue up.
+- Tests no longer leave files in your Library; the old ones were moved to the Trash.
 
 ## 1.36 (2026-12-08)
 
