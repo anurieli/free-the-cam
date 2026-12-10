@@ -241,6 +241,46 @@ final class RoomTests: XCTestCase {
         XCTAssertEqual(line ?? 0, Double(place.maxY - 28), accuracy: 1)
     }
 
+    /// Wood, about 120 bright.
+    private static let wood: [UInt8] = [150, 112, 80]
+
+    /// A `w` x `h` picture: gray 70 above the row `step` (from the top), wood from it down, and a dark mic stripe down the middle tenth of the columns, over both. nil: gray all the way down.
+    private func deskPicture(_ w: Int, _ h: Int, step: Int?) -> CGImage {
+        var b = [UInt8](repeating: 255, count: w * h * 4)
+        for y in 0..<h { for x in 0..<w {
+            let i = (y * w + x) * 4
+            let c: [UInt8] = abs(x - w / 2) < w / 20 ? [25, 25, 28] : step.map { y >= $0 } == true ? Self.wood : [70, 70, 70]
+            for j in 0..<3 { b[i + j] = c[j] }
+        } }
+        return image(b, w, h)
+    }
+
+    private var deskPlace: CGRect { RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: CGSize(width: 1280, height: 720)) }
+
+    func testDeskTop() {
+        // The frame's bottom is row 554; 8% of 720 is about 58 rows.
+        let place = deskPlace, b = Int(place.maxY)
+        XCTAssertEqual(RoomCanvas.deskTop(aligned: deskPicture(1280, 720, step: b + 40), place: place) ?? 0, b + 40, accuracy: 1)
+        XCTAssertNil(RoomCanvas.deskTop(aligned: deskPicture(1280, 720, step: nil), place: place), "no step")
+        XCTAssertNil(RoomCanvas.deskTop(aligned: deskPicture(1280, 720, step: b + 80), place: place), "a step past 8%")
+    }
+
+    func testLayersPullTheDeskUpToTheFrame() {
+        let place = deskPlace, b = Int(place.maxY), x0 = Int(place.minX), x1 = Int(place.maxX)
+        let frame = flat(Int(place.width), Int(place.height), SIMD3(70, 70, 70)), light = RoomCanvas.cube { $0 }
+        let room = bytes(RoomCanvas.layers(aligned: deskPicture(1280, 720, step: b + 40), frame: frame, place: place, desk: nil, light: light).room)
+        // Right under the frame's bottom, across its columns (off the mic) and at the picture's far left and right, is the desk.
+        for x in [0, x0, x0 + 100, 560, 720, x1 - 1, 1279] {
+            let p = pixel(room, 1280, x, b)
+            for j in 0..<3 { XCTAssertLessThanOrEqual(abs(p[j] - Int(Self.wood[j])), 3, "at \(x): \(p)") }
+        }
+        // Above the frame's bottom nothing moved: the wall beside it is still gray.
+        for x in [0, x0 - 20, x1 + 20, 1279] { XCTAssertLessThanOrEqual(abs(pixel(room, 1280, x, b - 1)[1] - 70), 3, "above, at \(x)") }
+        // No step under the frame: the room as it was.
+        let plain = bytes(RoomCanvas.layers(aligned: deskPicture(1280, 720, step: nil), frame: frame, place: place, desk: nil, light: light).room)
+        XCTAssertLessThanOrEqual(abs(pixel(plain, 1280, 0, b)[1] - 70), 3)
+    }
+
     /// Applies a cube the way the compositor will.
     private func applied(_ cube: Data, to i: CGImage) -> [UInt8] {
         let out = GradeTools.apply(cube: cube, to: CIImage(cgImage: i))
@@ -397,7 +437,7 @@ final class RoomTests: XCTestCase {
         let frame = flat(Int(place.width), Int(place.height), SIMD3(120, 130, 140))
         let out = bytes(RoomCanvas.heal(room: flat(w, 720, SIMD3(180, 180, 180)), frame: frame, place: place))
         let mx = Int(place.midX), my = Int(place.midY), x0 = Int(place.minX), y0 = Int(place.minY), x1 = Int(place.maxX), y1 = Int(place.maxY)
-        for (x, y) in [(mx, y0 - 8), (x1 + 7, my), (mx, y1 + 7), (x0 - 8, my)] {
+        for (x, y) in [(mx, y0 - 8), (x1 + 7, my), (x0 - 8, my)] {
             let p = pixel(out, w, x, y)
             for (j, want) in [120, 130, 140].enumerated() { XCTAssertLessThanOrEqual(abs(p[j] - want), 4, "at \(x), \(y): \(p)") }
         }
@@ -414,6 +454,19 @@ final class RoomTests: XCTestCase {
             last = 0
             for y in stride(from: y0 - 1, through: 0, by: -1) { let v = pixel(out, w, mx, y)[j]; XCTAssertGreaterThanOrEqual(v, last, "up, at \(y)"); last = v }
         }
+    }
+
+    func testHealLeavesUnderTheFrameAlone() {
+        // The room under the frame is the desk, not the frame's light: whatever the frame's bottom shows, nothing at or below its bottom row changes.
+        let place = healPlace, w = 1280, h = 720, y1 = Int(place.maxY)
+        let room = flat(w, h, SIMD3(180, 180, 180)), frame = flat(Int(place.width), Int(place.height), SIMD3(120, 130, 140))
+        let before = bytes(room), after = bytes(RoomCanvas.heal(room: room, frame: frame, place: place))
+        var changed = 0
+        for i in (y1 * w * 4)..<(h * w * 4) where i % 4 != 3 && before[i] != after[i] { changed += 1 }
+        XCTAssertEqual(changed, 0)
+        // The sides still heal.
+        let side = pixel(after, w, Int(place.minX) - 8, Int(place.midY))
+        for (j, want) in [120, 130, 140].enumerated() { XCTAssertLessThanOrEqual(abs(side[j] - want), 4, "\(side)") }
     }
 
     func testHealLeavesAMatchAlone() {
@@ -698,7 +751,7 @@ final class RoomTests: XCTestCase {
         near(pixel(out, 1920, 1500), bytes(Self.cameraColor), "above the desk line, inside the box")
     }
 
-    /// A desk layer never sits over the camera's picture: every pixel of the box, a feather in from its edges, is the camera's, down to the last rows.
+    /// A desk layer never sits over the camera's picture: every pixel of the box, a feather in from its sides and top, is the camera's, down to its last row.
     func testDeskNeverCoversCamera() {
         let red = RoomCanvas.picture(Self.frame) { g in
             g.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
@@ -708,13 +761,13 @@ final class RoomTests: XCTestCase {
         let blue = CIImage(cgImage: flat((0, 0, 1), 1920, 1296))
         let out = SceneCompositor.drawRoom(l, size: Self.frame, camera: blue, cube: nil)
         let f = Int(SceneCompositor.feather(Self.frame).rounded(.up)) + 1
-        for y in stride(from: 367 + f, through: 367 + 1296 - f, by: 37) + [367 + 1296 - f] {
+        for y in stride(from: 367 + f, through: 367 + 1296 - 1, by: 37) + [367 + 1296 - 1] {
             for x in stride(from: 960 + f, through: 960 + 1920 - f, by: 97) {
                 near(pixel(out, x, y), [0, 0, 255, 255], "camera at \(x),\(y)")
             }
         }
         // Below the box the desk layer equals the room in a real room; here it is the red stand-in, drawn nowhere over the camera.
-        near(pixel(out, 1920, 367 + 1296 - f), [0, 0, 255, 255], "the bottom rows")
+        near(pixel(out, 1920, 367 + 1296 - 1), [0, 0, 255, 255], "the last row")
     }
 
     func testFeatherBlendsEdge() {
@@ -727,11 +780,16 @@ final class RoomTests: XCTestCase {
                 XCTAssertLessThan(p[c], max(room[c], cam[c]) - 10, "\(x),\(y) channel \(c): \(p)")
             }
         }
-        // The bottom edge fades too, with or without a desk layer.
+    }
+
+    /// The bottom edge is a hard line, with or without a desk layer: the camera's own color down to its last row, away from the side fades, and the room's right under it.
+    func testBottomEdgeIsHard() {
         for desk in [false, true] {
             let o = SceneCompositor.drawRoom(look(desk: desk), size: Self.frame, camera: camera, cube: nil)
-            let bottom = pixel(o, 1920, 367 + 1296 - 13)
-            XCTAssertGreaterThan(bottom[2], bytes(Self.cameraColor)[2] + 10, "desk \(desk): \(bottom)")
+            for x in [960 + 100, 1920, 960 + 1920 - 101] {
+                near(pixel(o, x, 367 + 1296 - 1), bytes(Self.cameraColor), "desk \(desk): the camera's last row at \(x)")
+                near(pixel(o, x, 367 + 1296), bytes(Self.roomColor), "desk \(desk): the row under it at \(x)")
+            }
         }
     }
 

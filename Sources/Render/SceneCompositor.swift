@@ -244,7 +244,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         return (look, graded(look.image), look.desk.map(graded))
     }
 
-    /// The feather on the camera's edges: 16 pixels at 1440 tall, scaled with the frame.
+    /// The feather on the camera's left, right and top edges: 16 pixels at 1440 tall, scaled with the frame.
     static func feather(_ size: CGSize) -> CGFloat { 16 * size.height / 1440 }
 
     /// Where a camera picture of `camera` size sits in a frame of `size`: kept to its shape, fitted into `place` (fractions from the top left), centered, in whole pixels.
@@ -264,7 +264,9 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     }
 
     /// `room` and `desk` (canvas-sized) scaled to the frame, and `camera` kept to its shape and centered in `place` (fractions from the top left) between them.
-    /// All four of the camera's edges fade into the room, the bottom like the rest: the desk layer is never drawn over the camera's picture, so a hand or the mic crossing the bottom is never cut. No camera: the desk is drawn over the room, as the room's own picture.
+    /// The camera's left, right and top edges fade into the room. Its bottom edge is a hard line: the room's desk was pulled up to start right under it (`RoomCanvas.layers`),
+    /// so the camera's bottom row meets the desk's top row and arms the camera cut off go behind the desk. The desk layer is never drawn over the camera's picture,
+    /// so a hand or the mic crossing the bottom is never cut. No camera: the desk is drawn over the room, as the room's own picture.
     static func room(_ room: CIImage, desk: CIImage?, place: CGRect, size: CGSize, camera: CIImage?) -> CIImage {
         let whole = CGRect(origin: .zero, size: size)
         func toFrame(_ image: CIImage) -> CIImage {
@@ -277,13 +279,12 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
                 .concatenating(CGAffineTransform(translationX: target.minX, y: target.minY)))
             .cropped(to: target)
         let f = feather(size)
-        // Clear to white over `f`, from each faded edge inward.
-        var ramps: [(CGPoint, CGPoint)] = [
+        // Clear to white over `f`, from each faded edge inward: left, right and top. None at the bottom.
+        let ramps: [(CGPoint, CGPoint)] = [
             (CGPoint(x: target.minX, y: 0), CGPoint(x: target.minX + f, y: 0)),
             (CGPoint(x: target.maxX, y: 0), CGPoint(x: target.maxX - f, y: 0)),
             (CGPoint(x: 0, y: target.maxY), CGPoint(x: 0, y: target.maxY - f)),
         ]
-        ramps.append((CGPoint(x: 0, y: target.minY), CGPoint(x: 0, y: target.minY + f)))
         let mask = ramps.reduce(CIImage(color: .white).cropped(to: target)) { mask, ramp in
             CIFilter(name: "CILinearGradient", parameters: [
                 "inputPoint0": CIVector(cgPoint: ramp.0), "inputPoint1": CIVector(cgPoint: ramp.1),

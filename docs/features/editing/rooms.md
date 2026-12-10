@@ -12,9 +12,9 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - You get two rooms to pick from, each with your frame in it. Nothing is kept until you pick one, name it and click Save.
 - Only the area outside your frame is ever made. The real video always covers the frame, and there is no box, line or jump where it ends. The room has no hands, arms or people outside the frame.
 - Your frame is lined up where it was put, by measuring, never by trusting the AI. A room that came back off by more than 1% or turned is thrown away and made once more.
-- Your frame is never covered. Its bottom edge fades into the room like the other edges.
+- Your frame is never covered. The desk's top edge sits on the bottom of your frame, so your arms and hands go behind it. The other edges fade into the room.
 - The room's light is matched to this take, and the grade covers the room and you together, so you never look like two pictures.
-- Near your frame, the room takes on your frame's own light at its edge, side by side, and goes back to the room's over about a fifth of its height. The camera's darker corners or a lamp falling off never leave a box. Only plain stretches of the edge count, where the room and the frame show the same kind of thing, and the room is lightened, darkened or warmed a little, never tinted.
+- Near your frame, the room takes on your frame's own light at its top and sides, side by side, and goes back to the room's over about a fifth of its height. The camera's darker corners or a lamp falling off never leave a box. Only plain stretches of the edge count, where the room and the frame show the same kind of thing, and the room is lightened, darkened or warmed a little, never tinted.
 - While a room is on, the picture is 3840 by 2160, and your camera is scaled down to fit its place in the room. The recording is never changed.
 - Camera and Overlay show the room. In Overlay the screen floats over the camera, inside the camera box. In Background the screen fills the picture, and the room is not used.
 - Where camera 2 plays, the picture is as without a room: camera 2 fills the 3840 by 2160 frame, with its own color, and blurs there cover the whole picture.
@@ -77,6 +77,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | Checking what a batch save leaves out made every take's 4K room ready first, and the KIE key was deleted before the new one was saved. | The check reads only the timing. The key is changed in place, so a failed save keeps the old one. `--room-check` refuses a folder with an earlier run's choices. |
 | 2026-12-10 | Filling the whole camera box left a light, soft band along every faded edge of the camera, worst at the bottom, since the edges faded into a fill with no person. | Only the strips the camera doesn't cover are filled. Under the camera the room keeps the frame it was made around; with the same shape nothing is filled at all. With no camera picture, the whole box is filled. |
 | 2026-12-10 | Before a room was on, blurs were drawn on the frame sent to KIE as if the camera filled the picture, so on a take framed vertical or horizontal, or in Background, they missed what they hid. | Each blur is moved onto the camera as the layout places it at that moment, and cut off where it leaves the camera. With a room on, in Camera or Overlay, they are already on the camera's own picture. |
+| 2026-12-10 | Ariel saw his sleeve fade into a fake arm and a fake hand under his frame: the AI carried his arms on below the frame before its desk started. | The desk is pulled up to the frame's bottom edge, full width, which is now a hard line, so whatever the camera cut off is cut off by the desk. The room is not evened toward the frame along the bottom. |
 
 ## Known limits
 
@@ -92,7 +93,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 ## Code
 
 - `Sources/Document/Room.swift`: the room and the take's room.
-- `Render`: `RoomCanvas.swift` (the picture sent, lining up, the desk line, the light, healing the edge), `Rooms.swift` (the saved rooms), `RoomLook.swift` (the room made ready for a take), and the room path in `SceneCompositor`.
+- `Render`: `RoomCanvas.swift` (the picture sent, lining up, the desk line, pulling the desk up to the frame, the light, healing the edge), `Rooms.swift` (the saved rooms), `RoomLook.swift` (the room made ready for a take), and the room path in `SceneCompositor`.
 - `Assist`: `KIE.swift`, the KIE client.
 - `App`: `RoomMaker.swift`, `EditorModel+Room.swift` and `RoomPanel.swift`, and `RoomCheck.swift`, `--room-check`, which makes a real room from a take (see `docs/ARCHITECTURE.md`).
 - `Interop`: `RawPackage.swift` copies the room folder.

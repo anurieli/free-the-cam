@@ -182,6 +182,71 @@ package enum RoomCanvas {
         return count >= 2 ? Double(bottom - count) : nil
     }
 
+    /// How far under the frame's bottom edge the model's desk may start and still be pulled up to it, as a fraction of the picture's height.
+    static let deskReach = 0.08
+
+    /// Where the model's desk starts under the frame, as a row of the picture from the top, when the model first carried the frame on below its bottom edge (a sleeve, a hand).
+    /// Searched from 2 rows under the frame's bottom edge down to `deskReach` of the height under it. Each row is the median over the frame's columns, red, green and blue on their own,
+    /// so a mic or a hand crossing doesn't count. At each row, the mean of the next 0.5% of the height is compared with the mean of the previous 0.5%, by the color that moved most,
+    /// which covers brightness too: the desk's top is the strongest step of at least 15 levels that still holds, the same way, over the 0.5% after that. nil: no such step.
+    package static func deskTop(aligned: CGImage, place: CGRect) -> Int? {
+        let H = aligned.height, Hd = Double(H)
+        let b = Int(place.maxY.rounded()), x0 = max(0, Int(place.minX.rounded())), x1 = min(aligned.width, Int(place.maxX.rounded()))
+        let half = max(1, Int((0.005 * Hd).rounded())), first = b + 2, last = min(b + Int((deskReach * Hd).rounded()), H - 2 * half)
+        guard x1 > x0, first - half >= 0, last >= first else { return nil }
+        let top = first - half, rows = last + 2 * half - top, w = x1 - x0
+        guard let band = aligned.cropping(to: CGRect(x: x0, y: top, width: w, height: rows)) else { return nil }
+        let px = rgba(band, width: w, height: rows)
+        // Running sums of each row's median, so any run of rows has its mean at once.
+        var sums = [SIMD3<Float>](repeating: .zero, count: rows + 1), counts = [Int](repeating: 0, count: 256)
+        for y in 0..<rows {
+            var median = SIMD3<Float>.zero
+            for c in 0..<3 {
+                for i in counts.indices { counts[i] = 0 }
+                for x in 0..<w { counts[Int(px[(y * w + x) * 4 + c])] += 1 }
+                var seen = 0, level = 0
+                while level < 255 { seen += counts[level]; if seen > w / 2 { break }; level += 1 }
+                median[c] = Float(level)
+            }
+            sums[y + 1] = sums[y] + median
+        }
+        func mean(_ from: Int) -> SIMD3<Float> { (sums[from + half] - sums[from]) / Float(half) }
+        var best: (row: Int, step: Float)?
+        for d in first...last {
+            let i = d - top, before = mean(i - half), next = mean(i) - before, after = mean(i + half) - before
+            let step = simd_reduce_max(simd_abs(next))
+            guard step >= 15, simd_reduce_max(simd_abs(after)) >= 15, simd_dot(next, after) > 0 else { continue }
+            if step > best?.step ?? 0 { best = (d, step) }
+        }
+        return best?.row
+    }
+
+    /// `image` with the rows from `from` down to its bottom stretched, bilinear and full width, to fill the rows from `to` down, so what started at `from` starts at `to`. Rows above `to` as they are.
+    static func lift(_ image: CGImage, from: Int, to: Int) -> CGImage {
+        let w = image.width, h = image.height
+        guard from > to, to >= 0, from < h else { return image }
+        let source = rgba(image), n = w * 4, k = Double(h - from) / Double(h - to)
+        return picture(CGSize(width: w, height: h)) { c in
+            c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let data = c.data else { return }
+            let px = data.assumingMemoryBound(to: UInt8.self), stride = c.bytesPerRow
+            var a = [Float](repeating: 0, count: n), b = a, out = a, low: Float = 0, high: Float = 255
+            source.withUnsafeBufferPointer { s in
+                guard let at = s.baseAddress else { return }
+                for y in to..<h {
+                    let f = min(max(Double(from) + (Double(y - to) + 0.5) * k - 0.5, Double(from)), Double(h - 1))
+                    let r0 = Int(f), r1 = min(r0 + 1, h - 1)
+                    var t = Float(f - Double(r0))
+                    vDSP_vfltu8(at + r0 * n, 1, &a, 1, vDSP_Length(n))
+                    vDSP_vfltu8(at + r1 * n, 1, &b, 1, vDSP_Length(n))
+                    vDSP_vintb(a, 1, b, 1, &t, &out, 1, vDSP_Length(n))
+                    vDSP_vclip(out, 1, &low, &high, &out, 1, vDSP_Length(n))
+                    vDSP_vfixru8(out, 1, px + y * stride, 1, vDSP_Length(n))
+                }
+            }
+        }
+    }
+
     // MARK: Light
 
     /// A cube that moves the model's colors to the real frame's: `model` is the answer's frame area, `real` the frame.
@@ -227,9 +292,14 @@ package enum RoomCanvas {
     }
 
     /// The room lit to match and healed to the frame's edge, with the real frame at `place`; and the desk layer: transparent above `desk`, the healed room below it, full width.
+    /// When the model carried the frame on below its bottom edge before its desk starts (`deskTop`), the desk is first pulled up to the frame's bottom edge, full width,
+    /// so the camera's bottom edge meets the desk's top: arms and hands cut off by the camera go behind the desk. Under `deskReach` only; with no step under the frame, as it is.
     package static func layers(aligned: CGImage, frame: CGImage, place: CGRect, desk: Double?, light: Data) -> (room: CGImage, desk: CGImage?) {
         let size = CGSize(width: aligned.width, height: aligned.height), full = CGRect(origin: .zero, size: size)
-        let lit = heal(room: render(GradeTools.apply(cube: light, to: CIImage(cgImage: aligned)), full) ?? aligned, frame: frame, place: place)
+        let b = Int(place.maxY.rounded())
+        var source = aligned
+        if let d = deskTop(aligned: aligned, place: place), d > b, Double(d - b) <= deskReach * size.height { source = lift(aligned, from: d, to: b) }
+        let lit = heal(room: render(GradeTools.apply(cube: light, to: CIImage(cgImage: source)), full) ?? source, frame: frame, place: place)
         let room = picture(size) { c in
             c.draw(lit, in: full)
             c.draw(frame, in: flipped(place, height: size.height))
@@ -248,6 +318,7 @@ package enum RoomCanvas {
     /// The camera's vignette and a lamp falling off are local: one cube for the whole room can't match them, so the room is evened out near the edge.
     /// Along the edge, the gain from the room just outside to the frame just inside, from plain stretches only, with little color (see `Ratios`);
     /// each room pixel is multiplied by 1 + (gain - 1) * w, where the gain is at the nearest point of the edge and w falls from 1 there to 0 at `reach` of the height, smoothly.
+    /// Never from the bottom edge: under the frame is the desk, which meets the frame along a hard line and is not the frame's light. Nothing at or below the frame's bottom row changes.
     /// Worked out at an eighth of the size and spread over the room bilinearly. Encoded sRGB, 8 bits a channel. `place` is from the top left.
     package static func heal(room: CGImage, frame: CGImage, place: CGRect) -> CGImage {
         let w = room.width, h = room.height, H = Double(h)
@@ -261,7 +332,7 @@ package enum RoomCanvas {
             let px = data.assumingMemoryBound(to: UInt8.self), stride = c.bytesPerRow
             let ratio = edgeRatios(room: UnsafePointer(px), stride: stride, width: w, height: h, real: real, box: (x0, y0, bw, bh))
             let k = 8, gain = gainField(ratio: ratio, box: box, width: w, height: h, cell: k, reach: healReach * H)
-            apply(gain, cell: k, to: px, stride: stride, width: w, height: h)
+            apply(gain, cell: k, to: px, stride: stride, width: w, height: h, rows: y0 + bh)
         }
     }
 
@@ -272,6 +343,7 @@ package enum RoomCanvas {
     /// Each point compares the frame just inside the edge with the room just outside, each band 1% of the height deep, and holds the gain for red, green and blue.
     /// The gain is a brightness gain, held to 0.5...2, times a small color part: each channel's gain over the brightness gain stays within 0.85...1.15: enough to correct a cooler or warmer edge, never enough to paint a color.
     /// Only plain stretches are trusted: a point where either band is busy (a poster, a plant, a door frame) is a different picture, not different light, and counts for almost nothing.
+    /// The bottom side's points are not trusted at all: under the frame is the desk, not more of what the frame shows.
     /// Smoothed around the box by a Gaussian of 6% of the height over the trusted points; with nothing trusted nearby, the gain goes back to 1.
     struct Ratios {
         /// How many points each side has: top, right, bottom, left.
@@ -332,6 +404,7 @@ package enum RoomCanvas {
                 let n = max(1, Int((Double(length) / step).rounded()))
                 counts.append(n)
                 for j in 0..<n {
+                    guard side != 2 else { points.append(Point(gain: 1, color: .zero, trust: 0)); continue }
                     // Each point covers a...b along its side, clockwise.
                     let a = j * length / n, b = (j + 1) * length / n, s = b - a
                     switch side {
@@ -364,12 +437,14 @@ package enum RoomCanvas {
 
     /// The gain for red, green and blue at the center of each `cell` x `cell` square of the picture, one plane each, the top row first.
     /// At a point, the nearest point of `box` and the distance t to it: 1 + (ratio - 1) * w, w a smoothstep from 1 at t = 0 to 0 at t = `reach`. Inside the box t is 0.
+    /// 1 at and below the box's bottom: nothing under the frame is evened.
     static func gainField(ratio: Ratios, box: CGRect, width: Int, height: Int, cell k: Int, reach: Double) -> (width: Int, height: Int, planes: [[Float]]) {
         let gw = max(2, (width + k - 1) / k), gh = max(2, (height + k - 1) / k)
         var planes = [[Float]](repeating: [Float](repeating: 1, count: gw * gh), count: 3)
         let x0 = Double(box.minX), y0 = Double(box.minY), x1 = Double(box.maxX), y1 = Double(box.maxY), bw = x1 - x0, bh = y1 - y0
         for j in 0..<gh { for i in 0..<gw {
             let x = (Double(i) + 0.5) * Double(k), y = (Double(j) + 0.5) * Double(k)
+            guard y < y1 else { continue }
             let cx = min(max(x, x0), x1), cy = min(max(y, y0), y1), t = hypot(x - cx, y - cy)
             guard t < reach else { continue }
             let u = 1 - t / reach, weight = Float(u * u * (3 - 2 * u))
@@ -385,14 +460,15 @@ package enum RoomCanvas {
     }
 
     /// Multiplies each pixel's red, green and blue by the gain, spread bilinearly from the cell centers, rounded and held to 0...255. Alpha is left as it is.
-    static func apply(_ gain: (width: Int, height: Int, planes: [[Float]]), cell k: Int, to px: UnsafeMutablePointer<UInt8>, stride: Int, width w: Int, height h: Int) {
+    /// Only the rows above `rows` (from the top); the rest are left as they are. nil: every row.
+    static func apply(_ gain: (width: Int, height: Int, planes: [[Float]]), cell k: Int, to px: UnsafeMutablePointer<UInt8>, stride: Int, width w: Int, height h: Int, rows: Int? = nil) {
         let gw = gain.width, gh = gain.height
         // Where each column falls between cell centers, for vDSP_vlint: the whole part is the center to its left, the fraction the way to the next.
         let last = Double(gw - 1) - 1e-3, cell = Double(k)
         let columns = (0..<w).map { x -> Float in Float(min(max((Double(x) + 0.5) / cell - 0.5, 0), last)) }
         var line = [Float](repeating: 0, count: gw), row = [Float](repeating: 0, count: w), value = [Float](repeating: 0, count: w)
         var low: Float = 0, high: Float = 255
-        for y in 0..<h {
+        for y in 0..<min(h, rows ?? h) {
             let fy = min(max((Double(y) + 0.5) / cell - 0.5, 0), Double(gh - 1)), j = min(Int(fy), gh - 2)
             var ty = Float(fy - Double(j))
             let out = px + y * stride
