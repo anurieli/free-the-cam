@@ -49,7 +49,12 @@ final class EditorModel: ObservableObject {
     /// The page for the notes for the whole video is open.
     @Published var showGeneral = false
 
+    /// Only `replaceMedia` and `useRoom` set it, so the room made ready is never lost when the media is opened again.
     @Published private(set) var media: EditMedia?
+    /// The room being made ready, from `prepareRoomSoon`. nil: nothing is being made ready. See `roomReady`.
+    var roomTask: Task<Void, Never>?
+    /// Counts `prepareRoomSoon` calls, so only the last one clears `roomTask`.
+    var roomRun = 0
     /// The rooms this take has looked for, by id: the saved room, or nil when its folder was gone. Only `setRoom` and `prepareRoom` fill it, so reading `room` never reads the disk.
     @Published var roomsSeen: [UUID: Rooms.Saved?] = [:]
     /// A room being made in the Room panel. Kept while the take is open, so leaving the panel loses nothing. Tests pass one that talks to a pretend KIE.
@@ -58,7 +63,7 @@ final class EditorModel: ObservableObject {
         didSet {
             findVersion &+= 1
             // Undo and redo too: the room is made ready again, matched to its frame.
-            if oldValue.room != timeline.room, media != nil { Task { await prepareRoom() } }
+            if oldValue.room != timeline.room, media != nil { prepareRoomSoon() }
         }
     }
     /// Counts changes to what decides what is left to cut, so the lists are worked out once for each.
@@ -296,9 +301,9 @@ final class EditorModel: ObservableObject {
             for (part, open) in zip(more, media.more) where open.media == nil { missing.insert(part.file) }
             if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(missing.sorted().joined(separator: ", "))" }
             guard !closed else { return }
-            self.media = media
+            replaceMedia(media)
             rebuild()
-            if timeline.room != nil { Task { await prepareRoom() } }
+            if timeline.room != nil { prepareRoomSoon() }
             if let t = firstSeek { seek(t) }
             let opened = media
             if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
@@ -429,8 +434,7 @@ final class EditorModel: ObservableObject {
                 guard new.voiceURL == wanted else { throw CocoaError(.fileReadUnknown) }
                 cleaning = false
                 guard !closed else { return }
-                new.room = self.media?.room
-                self.media = new
+                replaceMedia(new)
                 rebuild()
             } catch {
                 cleaning = false
@@ -571,8 +575,7 @@ final class EditorModel: ObservableObject {
                 new?.fills.merge(added) { $1 }
             }
             guard !closed else { return }
-            new?.room = media?.room
-            media = new
+            if let new { replaceMedia(new) }
             timeline = edit.timeline ?? timeline
             more = edit.more ?? []
             history = edit.history ?? history
@@ -1486,6 +1489,14 @@ final class EditorModel: ObservableObject {
         var camera = media.uprightSize(timeline)
         if let ratio = shapeFix(atRecorded: t)?.ratio { camera = SceneCompositor.unstretched(camera, to: ratio) }
         return SceneCompositor.roomArea(camera: camera, place: look.place, size: RoomCanvas.size)
+    }
+
+    /// Puts `new` in place of the take's media, keeping the room already made ready for it. Every place that opens the media again goes through this:
+    /// the room lives on the media but is made ready apart from it, so a plain assignment (or a merge that brings one back) would quietly drop it until the take opens again.
+    func replaceMedia(_ new: EditMedia) {
+        var new = new
+        new.room = media?.room
+        media = new
     }
 
     /// The room made ready for this take, from `prepareRoom`. Plays and exports from the next build on.

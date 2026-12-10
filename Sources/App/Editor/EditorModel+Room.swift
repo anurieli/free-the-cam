@@ -10,7 +10,7 @@ extension EditorModel {
     /// until then the room keeps drawing from what is in memory.
     var room: Rooms.Saved? { timeline.room.flatMap { roomsSeen[$0.id] ?? nil } }
 
-    /// `timeline.room` names a room whose folder was gone when it was looked for. The take plays as it would without one.
+    /// `timeline.room` names a room whose folder was gone when it was looked for, or whose picture can't be read. The take plays as it would without one.
     var roomMissing: Bool {
         guard let id = timeline.room?.id, let seen = roomsSeen[id] else { return false }
         return seen == nil
@@ -62,8 +62,23 @@ extension EditorModel {
         if shown { warnBlurs() }
     }
 
+    /// Starts `prepareRoom`, kept in `roomTask` so an export can wait for it.
+    func prepareRoomSoon() {
+        roomRun &+= 1
+        let run = roomRun
+        roomTask = Task { [weak self] in
+            await self?.prepareRoom()
+            if self?.roomRun == run { self?.roomTask = nil }
+        }
+    }
+
+    /// Returns once no room is being made ready, so what is exported has the room `timeline.room` names (or none, if it is gone or can't be read).
+    func roomReady() async {
+        while let task = roomTask { await task.value }
+    }
+
     /// Makes the room ready to draw: its pictures matched to the take's camera-1 frame at `timeline.room.at`. Runs after the take opens and whenever `timeline.room` changes.
-    /// A room that is gone, or a room taken off, leaves the take as it plays without one.
+    /// A room that is gone, a room whose picture can't be read, or a room taken off, leaves the take as it plays without one; the first two are said in the Room tab.
     func prepareRoom() async {
         guard let media, !closed else { return }
         let ref = timeline.room
@@ -77,6 +92,8 @@ extension EditorModel {
         let look = await Self.roomLook(found, media, timeline)
         // The room may have changed while this was made: only the one named now is used.
         guard !closed, timeline.room == ref else { return }
+        // Its picture can't be read: as a room that is gone.
+        if look == nil { roomsSeen[ref.id] = .some(nil) }
         useRoom(look)
     }
 

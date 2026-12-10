@@ -21,7 +21,8 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - Where your camera does not cover its place in the room (a camera of another shape than the one the room was made with), the room fills it. A person from the session the room was made in never shows. The tiles show the same.
 - What plays in the editor is what exports. Hold `\` to see the picture without color, the room included.
 - A room is kept on this Mac, with a name. Rename it, or delete it to the macOS Trash from its right-click menu. A room is never written over. The same name again gets a number.
-- A take whose room is gone plays as before, and the tab says so.
+- A take whose room is gone, or whose room picture can't be read, plays as before, and the tab says so.
+- Export and Save to media wait for the room to be made ready, so a video started the moment a room goes on has it.
 - A room made with the camera framed differently does not fit. The tab says so, and you can make it again for this take, or use it anyway. Make it again only sets up the Make section, which says that this frame and the saved room without you will go. Nothing is sent until you click Make.
 - A take with Fix Stretched Picture is made and shown in its true shape.
 - Blurs stay over what they covered. A take framed horizontal or vertical before gets the camera's own shape inside the room, so its blurs move as with any frame change. The app says "New frame. Check that your blurs still cover things." when a room goes on or comes off and the take has blurs.
@@ -69,6 +70,9 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | A camera of another shape left the old session's frame showing above and below it. | The camera box in the room is filled from the room around it before the light is matched, for the picture and the tiles. |
 | 2026-12-10 | Camera 2 was drawn in camera 1's place in the room, with the room graded as camera 1. | Where camera 2 plays the picture is as without a room, with camera 2's own grade. The frame stays 3840 by 2160. |
 | 2026-12-10 | The raw package's edit files said 3840 by 2160 with a room on, while the files in it are the camera's. | They have the camera's frame size, as without a room. The room folder beside them is what rebuilds the picture. |
+| 2026-12-10 | A room whose picture could not be read played without it and nothing was said. | It counts as gone: the tab says so. |
+| 2026-12-10 | An export started right after a room went on could leave it out, and opening the media again (a cleaned voice, a part found) could drop it. | Export, Save to media and the finished package wait for the room, and the media is always replaced with the room kept. |
+| 2026-12-10 | A room just made took its light from wherever the playhead had moved while it was made, and closing the take did not stop a make. | It is lit from the moment it was made from. Closing the take stops the make before any room is asked of KIE. |
 
 ## Known limits
 

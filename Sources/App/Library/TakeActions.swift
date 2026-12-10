@@ -275,7 +275,16 @@ extension AppModel {
     }
 
     private func makeFinished(in place: URL) {
-        guard let edit, let media = edit.media, let package = finished(edit), !exporting else { return }
+        guard let edit, edit.media != nil, !exporting else { return }
+        // A room still being made ready would be left out of the video: wait for it.
+        if edit.roomTask != nil {
+            Task { [weak self] in
+                await edit.roomReady()
+                self?.makeFinished(in: place)
+            }
+            return
+        }
+        guard let media = edit.media, let package = finished(edit) else { return }
         let take = edit.take
         edit.pause()
         do {

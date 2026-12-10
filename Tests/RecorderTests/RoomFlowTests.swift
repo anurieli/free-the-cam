@@ -410,6 +410,62 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(exported.frameSize(t), CGSize(width: 640, height: 360))
     }
 
+    /// A room whose picture can't be read plays as a room that is gone, and the tab says so.
+    func testUnreadableRoomIsSaidToBeGone() async throws {
+        let id = UUID()
+        let (edit, dir) = try await open { url in
+            let room = Room(id: id, name: "Broken", frame: .init(x: 0.2, y: 0.2, width: 0.6, height: 0.6), camera: .init(width: 640, height: 360), size: .medium, words: "", model: KIE.model)
+            let saved = try Rooms.save(room, image: Self.noise(384, 216, seed: 3), desk: nil, reference: Self.noise(64, 36, seed: 4))
+            try Data("not a picture".utf8).write(to: saved.image)
+            var file = try Edit.load(for: url), t = Timeline()
+            t.room = .init(id: saved.id, name: "Broken", at: 0)
+            file.timeline = t
+            try file.save(for: url)
+        }
+        defer { done(edit, dir) }
+        try await until { edit.roomMissing }
+        XCTAssertTrue(edit.roomMissing, "the tab's line shows")
+        XCTAssertNil(edit.room)
+        XCTAssertNil(edit.media?.room)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360), "plays as without a room")
+    }
+
+    /// Opening the media again (a cleaned voice, a part that turns up) keeps the room made ready.
+    func testOpeningTheMediaAgainKeepsTheRoom() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        let still = await edit.cameraStill()
+        let saved = try savedRoom(reference: try XCTUnwrap(still))
+        edit.setRoom(saved)
+        await edit.roomReady()
+        XCTAssertEqual(edit.media?.room?.id, saved.id)
+        let again = try await EditMedia.open(movie: edit.take.movie, wav: edit.take.wav)
+        XCTAssertNil(again.room)
+        edit.replaceMedia(again)
+        XCTAssertEqual(edit.media?.room?.id, saved.id)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 3840, height: 2160))
+    }
+
+    /// An export started the moment a room goes on waits for it, so the video has the room.
+    func testRoomReadyWaitsForTheRoom() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        let still = await edit.cameraStill()
+        let saved = try savedRoom(reference: try XCTUnwrap(still))
+        edit.setRoom(saved)
+        XCTAssertNotNil(edit.roomTask, "being made ready")
+        XCTAssertNil(edit.media?.room, "not ready yet")
+        await edit.roomReady()
+        XCTAssertNil(edit.roomTask)
+        XCTAssertEqual(edit.media?.room?.id, saved.id)
+        // Taken off and put on again quickly: it waits for the last one.
+        edit.setRoom(nil)
+        edit.setRoom(saved)
+        await edit.roomReady()
+        XCTAssertEqual(edit.media?.room?.id, saved.id)
+        XCTAssertNil(edit.roomTask)
+    }
+
     // MARK: The Room panel and the Frame menu
 
     func testTileDrawsTheCameraInTheBox() {
