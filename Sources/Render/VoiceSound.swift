@@ -10,8 +10,8 @@ package enum VoiceSound {
     static let taps = 4095
     /// The bands the EQ may move, and the bands a tone is set by.
     private static let moved = 100.0...12500.0, middle = 300.0...3000.0
-    /// The "s" band, and the bands that raise it.
-    private static let hiss = 4000.0...10000.0, air = 5000.0...10000.0
+    /// The "s" band. A window is an "s" when this band carries more than half its power.
+    private static let hiss = 4000.0...10000.0
 
     // MARK: The EQ
 
@@ -76,19 +76,25 @@ package enum VoiceSound {
         out.frameLength = AVAudioFrameCount(x.count)
         x.withUnsafeBufferPointer { data.update(from: $0.baseAddress!, count: x.count) }
         let temp = target.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".wav")
-        // The pool lets the file go, which closes it and writes its last frames, before it is moved.
-        try autoreleasepool {
-            let file = try AVAudioFile(
-                forWriting: temp,
-                settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: format.sampleRate, AVNumberOfChannelsKey: 1,
-                           AVLinearPCMBitDepthKey: 24, AVLinearPCMIsFloatKey: false],
-                commonFormat: .pcmFormatFloat32, interleaved: false)
-            try file.write(from: out)
-        }
-        if FileManager.default.fileExists(atPath: target.path) {
-            try FileManager.default.removeItem(at: temp)
-        } else {
-            try FileManager.default.moveItem(at: temp, to: target)
+        do {
+            // The pool lets the file go, which closes it and writes its last frames, before it is moved.
+            try autoreleasepool {
+                let file = try AVAudioFile(
+                    forWriting: temp,
+                    settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: format.sampleRate, AVNumberOfChannelsKey: 1,
+                               AVLinearPCMBitDepthKey: 24, AVLinearPCMIsFloatKey: false],
+                    commonFormat: .pcmFormatFloat32, interleaved: false)
+                try file.write(from: out)
+            }
+            if FileManager.default.fileExists(atPath: target.path) {
+                try FileManager.default.removeItem(at: temp)
+            } else {
+                try FileManager.default.moveItem(at: temp, to: target)
+            }
+        } catch {
+            // Nothing half-made is left behind.
+            try? FileManager.default.removeItem(at: temp)
+            throw error
         }
     }
 
@@ -96,8 +102,6 @@ package enum VoiceSound {
     static func process(_ x: inout [Float], rate: Double, sound: Sound, tone: [Double]?) {
         guard !x.isEmpty else { return }
         let tone = tone?.count == Sound.bands.count && tone!.allSatisfy(\.isFinite) ? tone : nil
-        // How loud the "s" sounds are in the original, over its loudness: the most the guard lets them reach.
-        let sibilance = loudestHiss(x, rate)
 
         // 1. Clean's rumble cut and room gate, so the compressor can't bring the room up.
         var rumble = VoiceCleaner.Biquad.highPass(80, rate)
@@ -116,21 +120,24 @@ package enum VoiceSound {
 
         // 4 to 6. The EQ, the guard on "s" sounds, then one correction.
         let gains = eq(sound, tone: tone)
-        var raised = raisesAir(gains)
         if gains.contains(where: { $0 != 0 }) {
+            // Each "s" as it is just before the EQ: the guard holds it to that.
+            let marks = hissMarks(x, rate)
             filter(&x, gains, rate)
-            if raised { hold(&x, under: sibilance, rate) }
-            if let tone, let measured = VoiceTone.tone(x, rate: rate) {
+            // Measured before the guard, so the correction doesn't raise the air to make up for the "s" sounds it held.
+            let measured = tone.flatMap { _ in VoiceTone.tone(x, rate: rate) }
+            var total = gains
+            if let tone, let measured {
                 let aim = level(zip(tone, gains).map(+))
                 let remainder = zip(aim, measured).map { $0 - $1 }
                 let off = Sound.bands.indices.contains { moved.contains(Sound.bands[$0]) && abs(remainder[$0]) > 1 }
                 let fix = shape(remainder)
                 if off, fix.contains(where: { $0 != 0 }) {
                     filter(&x, fix, rate)
-                    raised = raised || raisesAir(zip(gains, fix).map(+))
-                    if raised { hold(&x, under: sibilance, rate) }
+                    total = zip(gains, fix).map(+)
                 }
             }
+            if raisesHighs(total) { hold(&x, to: marks, rate) }
         }
 
         // 7. To the sound's loudness, then a limiter with a true peak under -1 dBTP.
@@ -186,8 +193,9 @@ package enum VoiceSound {
         vDSP_vsmul(x, 1, &g, &x, 1, vDSP_Length(x.count))
     }
 
-    private static func raisesAir(_ gains: [Double]) -> Bool {
-        Sound.bands.indices.contains { air.contains(Sound.bands[$0]) && gains[$0] > 0 }
+    /// True when any band from 2 kHz up is raised by more than 0.5 dB: presence or air, which can make "s" sounds harsh.
+    private static func raisesHighs(_ gains: [Double]) -> Bool {
+        Sound.bands.indices.contains { Sound.bands[$0] >= 2000 && gains[$0] > 0.5 }
     }
 
     /// The compressor for evenness above 0: threshold -20 - 6 × evenness dBFS, ratio 2.5 + 1.5 × evenness, 5 ms attack,
@@ -228,22 +236,36 @@ package enum VoiceSound {
         return (rms, half)
     }
 
-    /// The loudest 10 ms of the "s" band, in dB over the voice's loudness. Nil when there is nothing to hear.
-    private static func loudestHiss(_ x: [Float], _ rate: Double) -> Double? {
+    /// For each sample in a 10 ms window that is an "s" (the 4 to 10 kHz band carries more than half the power), that window's
+    /// band level over the voice's loudness; infinity elsewhere. Nil when there is nothing to hear or no "s" at all.
+    private static func hissMarks(_ x: [Float], _ rate: Double) -> [Float]? {
         guard let loudness = VoiceCleaner.loudness(x, rate) else { return nil }
-        let peak = levels(hissBand(x, rate), rate).rms.max() ?? 0
-        guard peak > 0 else { return nil }
-        return 20 * log10(Double(peak)) - loudness
+        let band = levels(hissBand(x, rate), rate).rms, all = levels(x, rate).rms
+        let unit = Float(pow(10, loudness / 20))
+        var found = false
+        let marks = band.indices.map { i -> Float in
+            guard band[i] > 0, band[i] * band[i] > 0.5 * all[i] * all[i] else { return .infinity }
+            found = true
+            return band[i] / unit
+        }
+        return found ? marks : nil
     }
 
-    /// Turns the "s" band down wherever its 10 ms level, over the voice's loudness, would go past `limit`. Everything else is left as it is.
-    private static func hold(_ x: inout [Float], under limit: Double?, _ rate: Double) {
-        guard let limit, let loudness = VoiceCleaner.loudness(x, rate) else { return }
+    /// Turns the "s" band down in each "s" whose 10 ms level, over the voice's loudness, would go past its own level before the EQ.
+    /// Air between the "s" sounds is left as the EQ made it.
+    private static func hold(_ x: inout [Float], to marks: [Float]?, _ rate: Double) {
+        guard let marks, marks.count == x.count, let loudness = VoiceCleaner.loudness(x, rate) else { return }
         let band = hissBand(x, rate)
         let (rms, half) = levels(band, rate)
-        let ceiling = Float(pow(10, (limit + loudness) / 20))
-        guard let top = rms.max(), top > ceiling else { return }
-        let wanted = rms.map { $0 > ceiling ? ceiling / $0 : 1 }
+        let unit = Float(pow(10, loudness / 20))
+        var over = false
+        let wanted = rms.indices.map { i -> Float in
+            let ceiling = marks[i] * unit
+            guard rms[i] > ceiling else { return 1 }
+            over = true
+            return ceiling / rms[i]
+        }
+        guard over else { return }
         // Every sample in a window gets at most that window's gain, so no window goes over. The gain falls over 5 ms
         // ahead of an "s" and comes back over about 40 ms, smooth enough not to be heard as a click.
         let ramp = half

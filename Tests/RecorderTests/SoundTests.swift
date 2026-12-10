@@ -200,12 +200,35 @@ final class SoundTests: XCTestCase {
         XCTAssertLessThanOrEqual(SoundFixture.sibilance(y), SoundFixture.sibilance(x) + 1)  // dB over loudness, 10 ms windows
     }
 
-    func testSSoundsAreNoHarsherWithTheAirRaised() throws {
+    /// Each "s" against the same voice with no boost: none rises more than 1 dB, at any of its three levels.
+    /// The air between them is the guard's to leave alone: it moves by at least `airMovesAtLeast`.
+    private func assertEachSHeld(_ adjust: Sound.Adjust, airMovesAtLeast: Double, file: StaticString = #filePath, line: UInt = #line) throws {
         let x = SoundFixture.speechLike(hiss: true)
         let tone = try XCTUnwrap(VoiceTone.tone(x, rate: 48000))
-        var s = Sound.builtIn[0]; s.target = tone; s.adjust.air = 6; s.adjust.presence = 4
+        var s = Sound.builtIn[0]; s.target = tone; s.adjust = adjust
         var y = x; VoiceSound.process(&y, rate: 48000, sound: s, tone: tone)
-        XCTAssertLessThanOrEqual(SoundFixture.sibilance(y), SoundFixture.sibilance(x) + 1)
+        let before = SoundFixture.bursts(SoundFixture.hissBaseline), after = SoundFixture.bursts(y)
+        XCTAssertEqual(before.count, 40, file: file, line: line)
+        for (i, (b, a)) in zip(before, after).enumerated() { XCTAssertLessThanOrEqual(a - b, 1, "burst \(i)", file: file, line: line) }
+        let air = SoundFixture.airBetween(y) - SoundFixture.airBetween(SoundFixture.hissBaseline)
+        XCTAssertGreaterThan(air, airMovesAtLeast, file: file, line: line)
+    }
+
+    func testEachSRisesNoMoreThan1dBWithTheAirRaised() throws {
+        var a = Sound.Adjust(); a.air = 6
+        try assertEachSHeld(a, airMovesAtLeast: 2.5)  // the air between the "s" sounds is raised (3.1 dB, after the loudness)
+    }
+
+    func testPresenceRaisedIsGuardedToo() throws {
+        var a = Sound.Adjust(); a.presence = 6
+        try assertEachSHeld(a, airMovesAtLeast: -1)  // presence is mostly under 4 kHz; the air is not cut
+    }
+
+    func testAFailedMoveLeavesNoTemp() throws {
+        let src = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 * 2)), in: dir)
+        let out = dir.appendingPathComponent(String(repeating: "a", count: 300) + ".wav")  // too long a name: the move fails
+        XCTAssertThrowsError(try VoiceSound.render(src, to: out, sound: Sound.builtIn[0], tone: nil))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["in.wav"])
     }
 
     func testNearlySilentVoiceStillWorks() {
@@ -233,7 +256,7 @@ enum SoundFixture {
 
     /// 60 s of pink noise from a fixed formula, shaped like speech: phrases of 2.4 s with 0.6 s between, four syllables a second,
     /// phrases up to 4 dB apart, over a quiet room. With `hiss`, two 120 ms bursts of 6 to 9 kHz in each phrase stand in for "s" sounds,
-    /// louder than the voice in that band but quieter overall, the way an "s" is.
+    /// louder than the voice in that band but quieter overall, the way an "s" is. The bursts take turns at three levels, 3.5 dB apart.
     static func speechLike(hiss: Bool = false) -> [Float] { hiss ? hissy : plain }
     private static let plain = makeSpeech(hiss: false), hissy = makeSpeech(hiss: true)
 
@@ -258,12 +281,13 @@ enum SoundFixture {
                 let level = pow(10, 4 * sin(Double(phrase) * 1.7) / 20)
                 voice = syllable * level * min(1, at / 0.02, (2.4 - at) / 0.02)
                 if hiss {
-                    for start in [0.9, 1.9] where at >= start && at < start + 0.12 {
+                    for (b, start) in [0.9, 1.9].enumerated() where at >= start && at < start + 0.12 {
+                        let strength = [0.5, 0.75, 1.125][(phrase * 2 + b) % 3]
                         let e = pow(sin(.pi * (at - start) / 0.12), 2)
                         voice *= 1 - 0.7 * e
                         var sum = 0.0
                         for k in 0...30 { sum += sin(2 * .pi * (6000 + 100 * Double(k)) * t + 0.7 * Double(k * k)) }
-                        s = e * level * 0.6 * 0.1 * sum / sqrt(31.0 / 2)
+                        s = e * level * strength * 0.08 * sum / sqrt(31.0 / 2)
                     }
                 }
             }
@@ -318,8 +342,51 @@ enum SoundFixture {
         return 20 * log10(max(peak, 1e-12))
     }
 
+    /// The hissy voice through Bright and even with its own tone as the target: the same chain with no boost.
+    static let hissBaseline: [Float] = {
+        let x = speechLike(hiss: true), tone = VoiceTone.tone(x, rate: 48000)
+        var s = Sound.builtIn[0]; s.target = tone ?? []
+        var y = x; VoiceSound.process(&y, rate: 48000, sound: s, tone: tone)
+        return y
+    }()
+
+    /// The 4 to 10 kHz band in the middle 40 ms of each "s" burst, in dB over the voice's loudness, in order.
+    static func bursts(_ x: [Float]) -> [Double] {
+        let band = hissBand(x), loudness = VoiceCleaner.loudness(x, 48000) ?? -70
+        return (0..<20).flatMap { p in [0.9, 1.9].map { start in
+            let from = Int((Double(p) * 3 + start + 0.04) * 48000)
+            return level(band[from..<(from + 1920)]) - loudness
+        } }
+    }
+
+    /// The 4 to 10 kHz band in the speech between the bursts (0.2 to 0.8 s into each phrase), in dB over the voice's loudness.
+    static func airBetween(_ x: [Float]) -> Double {
+        let band = hissBand(x)
+        var sum: Float = 0, count = 0
+        for p in 0..<20 {
+            let slice = band[Int((Double(p) * 3 + 0.2) * 48000)..<Int((Double(p) * 3 + 0.8) * 48000)]
+            sum += slice.reduce(0) { $0 + $1 * $1 }; count += slice.count
+        }
+        return 10 * log10(Double(sum) / Double(count)) - (VoiceCleaner.loudness(x, 48000) ?? -70)
+    }
+
+    private static func level(_ a: ArraySlice<Float>) -> Double {
+        10 * log10(Double(a.reduce(0) { $0 + $1 * $1 }) / Double(a.count) + 1e-20)
+    }
+
     /// How loud the "s" sounds are: the loudest 10 ms of the 4 to 10 kHz band, in dB over the voice's loudness.
     static func sibilance(_ x: [Float]) -> Double {
+        let band = hissBand(x)
+        var loudest: Float = 0
+        for start in stride(from: 0, to: band.count - 480, by: 480) {
+            let sum = band[start..<(start + 480)].reduce(0) { $0 + $1 * $1 }
+            loudest = max(loudest, sqrt(sum / 480))
+        }
+        return 20 * log10(Double(max(loudest, 1e-9))) - (VoiceCleaner.loudness(x, 48000) ?? -70)
+    }
+
+    /// The 4 to 10 kHz band: two 4 kHz high-passes and two 10 kHz low-passes.
+    private static func hissBand(_ x: [Float]) -> [Float] {
         let rate = 48000.0
         func biquad(_ low: Bool, _ f: Double) -> (Float) -> Float {
             let w = 2 * Double.pi * f / rate, c = cos(w), alpha = sin(w) / (2 * 0.7071)
@@ -334,12 +401,6 @@ enum SoundFixture {
             }
         }
         let stages = [biquad(false, 4000), biquad(false, 4000), biquad(true, 10000), biquad(true, 10000)]
-        let band = x.map { s in stages.reduce(s) { $1($0) } }
-        var loudest: Float = 0
-        for start in stride(from: 0, to: band.count - 480, by: 480) {
-            let sum = band[start..<(start + 480)].reduce(0) { $0 + $1 * $1 }
-            loudest = max(loudest, sqrt(sum / 480))
-        }
-        return 20 * log10(Double(max(loudest, 1e-9))) - (VoiceCleaner.loudness(x, rate) ?? -70)
+        return x.map { s in stages.reduce(s) { $1($0) } }
     }
 }
