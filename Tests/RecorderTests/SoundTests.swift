@@ -187,6 +187,29 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(try Edit.load(for: movie).timeline?.sound?.target, Sound.builtIn[1].target)
         SoundDefaults.store.set("Not a preset", forKey: SoundDefaults.key)
         XCTAssertNil(SoundDefaults.name)
+        XCTAssertNil(SoundDefaults.store.string(forKey: SoundDefaults.key), "a gone name is forgotten")
+    }
+
+    func testAGonePresetStaysGoneWhenOneIsSavedUnderItsNameAgain() throws {
+        let back = ownDefaults(); defer { back() }
+        _ = try Sounds.save(Sound.builtIn[0], named: "Mine")
+        SoundDefaults.name = "Mine"
+        let bytes = try Sounds.delete("Mine")  // gone outside the app, so `deleted` is never called
+        XCTAssertNil(SoundDefaults.name)
+        _ = try Sounds.restore(bytes, named: "Mine")
+        XCTAssertNil(SoundDefaults.name, "not the default again unasked")
+    }
+
+    func testATakeWithNoVoiceGetsNoSound() throws {
+        let back = ownDefaults(); defer { back() }
+        SoundDefaults.name = "Warm"
+        let silent = try SoundFixture.takeOnDisk(in: dir, voice: false)
+        SoundDefaults.apply(to: silent, marks: [])
+        XCTAssertNil(try Edit.load(for: silent).timeline?.sound)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: Edit.url(for: silent).path))
+        let voiced = try SoundFixture.takeOnDisk(in: dir)
+        SoundDefaults.apply(to: voiced, marks: [])
+        XCTAssertEqual(try Edit.load(for: voiced).timeline?.sound?.name, "Warm")
     }
 
     @MainActor func testTheSwitchFollowsThePresetThroughRenameAndDelete() async throws {
@@ -846,7 +869,12 @@ extension SoundTests {
 /// Samples built from a formula, the same as fixture.py, so Swift and Python measure the same thing.
 enum SoundFixture {
     /// Where a take's movie would be in `dir`. Its edit file is read and written there; nothing else is needed.
-    static func takeOnDisk(in dir: URL) throws -> URL { dir.appendingPathComponent("\(UUID().uuidString).mov") }
+    /// With `voice`, a mic file beside it (an empty stand-in: only that it is there matters); without, a take with no voice.
+    static func takeOnDisk(in dir: URL, voice: Bool = true) throws -> URL {
+        let movie = dir.appendingPathComponent("\(UUID().uuidString).mov")
+        if voice { try Data().write(to: movie.deletingPathExtension().appendingPathExtension("WAV")) }
+        return movie
+    }
 
     /// 48 kHz, 40 s: tones at 150, 400, 1000, 3000 and 7000 Hz, on for 1.2 s and off for 0.4 s, over a quiet 60 Hz floor.
     static func signal() -> [Float] {

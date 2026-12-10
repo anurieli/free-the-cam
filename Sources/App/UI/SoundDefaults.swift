@@ -9,10 +9,15 @@ enum SoundDefaults {
     /// Where the choice is kept. Tests swap it so the real settings are never touched.
     static var store: UserDefaults = .standard
 
-    /// The preset's name. A name that no longer loads (deleted in Finder, say) reads as nil.
+    /// The preset's name. A name that no longer loads (deleted in Finder, say) reads as nil and is forgotten,
+    /// so a preset saved later with that name does not become the default unasked.
     static var name: String? {
         get {
-            guard let name = store.string(forKey: key), sound(named: name) != nil else { return nil }
+            guard let name = store.string(forKey: key) else { return nil }
+            guard sound(named: name) != nil else {
+                store.removeObject(forKey: key)
+                return nil
+            }
             return name
         }
         set {
@@ -26,9 +31,10 @@ enum SoundDefaults {
         Sound.builtIn.first { $0.name == name } ?? Sounds.load(name)
     }
 
-    /// Gives the take at `movie` the default sound as a copy, unless it has a sound already. Nothing else about the take changes.
+    /// Gives the take at `movie` the default sound as a copy, unless it has a sound already or no voice of its own
+    /// (a video with no sound, a recording with no mic file), which a sound could not be heard on. Nothing else about the take changes.
     static func apply(to movie: URL, marks: [Mark]) {
-        guard let name, var sound = sound(named: name) else { return }
+        guard EditMedia.wav(of: movie) != nil, let name, var sound = sound(named: name) else { return }
         sound.name = name
         do {
             var edit = try Edit.load(for: movie)

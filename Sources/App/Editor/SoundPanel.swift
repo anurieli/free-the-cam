@@ -313,7 +313,7 @@ private struct AdvancedSound: View {
                     .help("Back to the sound as it was picked.")
             }
             .controlSize(.small)
-            Toggle("Use for new takes", isOn: Binding(get: { edit.useForNewTakes }, set: { edit.useForNewTakes = $0 }))
+            Toggle(edit.useForNewTakes ? "Stop using for new takes" : "Use for new takes", isOn: Binding(get: { edit.useForNewTakes }, set: { edit.useForNewTakes = $0 }))
                 .toggleStyle(.switch).controlSize(.small).font(.system(size: 12))
                 .disabled(edit.linkedPreset == nil && !edit.useForNewTakes)
                 .help("Every new or imported take starts with this sound. Takes you already have are not changed.")
