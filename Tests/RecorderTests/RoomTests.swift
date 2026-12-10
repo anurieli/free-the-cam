@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreGraphics
 import CoreImage
 import XCTest
@@ -518,5 +519,177 @@ final class RoomTests: XCTestCase {
             XCTAssertEqual(Rooms.all().count, 1)
         }
     }
-}
 
+    // MARK: Drawn in every frame
+
+    private static let roomColor = (0.2, 0.4, 0.8), cameraColor = (0.9, 0.6, 0.3), deskColor = (0.5, 0.3, 0.1)
+    /// The camera box in a 3840x2160 frame: 1920x1296 from (960, 367), top left. A 1920x1296 camera fills it exactly.
+    private static let place = CGRect(x: 0.25, y: 367.0 / 2160, width: 0.5, height: 1296.0 / 2160)
+    private static let frame = CGSize(width: 3840, height: 2160)
+
+    private func flat(_ c: (Double, Double, Double), _ w: Int, _ h: Int) -> CGImage {
+        RoomCanvas.picture(CGSize(width: w, height: h)) { g in
+            g.setFillColor(CGColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: 1))
+            g.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        }
+    }
+
+    /// A desk layer: clear above the row `line` (from the top), the desk color below it.
+    private func deskLayer(below line: Int) -> CGImage {
+        RoomCanvas.picture(Self.frame) { g in
+            g.setFillColor(CGColor(srgbRed: Self.deskColor.0, green: Self.deskColor.1, blue: Self.deskColor.2, alpha: 1))
+            g.fill(CGRect(x: 0, y: 0, width: 3840, height: 2160 - line))
+        }
+    }
+
+    private func look(desk: Bool = false) -> RoomLook {
+        RoomLook(id: UUID(), room: flat(Self.roomColor, 3840, 2160), desk: desk ? deskLayer(below: 1600) : nil, place: Self.place, match: nil)
+    }
+
+    private var camera: CIImage { CIImage(cgImage: flat(Self.cameraColor, 1920, 1296)) }
+
+    /// sRGB bytes of `image` at (x, y) from the top left of the frame.
+    private func pixel(_ image: CIImage, _ x: Int, _ y: Int, height: Int = 2160) -> [Int] {
+        let context = CIContext(options: [.cacheIntermediates: false])
+        var p = [UInt8](repeating: 0, count: 4)
+        context.render(image, toBitmap: &p, rowBytes: 4, bounds: CGRect(x: x, y: height - 1 - y, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+        return p.map(Int.init)
+    }
+
+    private func near(_ a: [Int], _ b: [Int], _ why: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertLessThanOrEqual(zip(a, b).map { abs($0 - $1) }.max() ?? 255, 1, "\(why): \(a) vs \(b)", file: file, line: line)
+    }
+
+    private func bytes(_ c: (Double, Double, Double)) -> [Int] { [Int((c.0 * 255).rounded()), Int((c.1 * 255).rounded()), Int((c.2 * 255).rounded()), 255] }
+
+    func testCameraPixelsUntouchedInsideFeather() {
+        let out = SceneCompositor.drawRoom(look(), size: Self.frame, camera: camera, cube: nil)
+        near(pixel(out, 960 + 100, 367 + 100), bytes(Self.cameraColor), "100 px inside the top left")
+        near(pixel(out, 960 + 1920 - 101, 367 + 100), bytes(Self.cameraColor), "100 px inside the top right")
+        near(pixel(out, 1920, 1000), bytes(Self.cameraColor), "the middle")
+    }
+
+    func testRoomOutsideAndDeskOver() {
+        let out = SceneCompositor.drawRoom(look(desk: true), size: Self.frame, camera: camera, cube: nil)
+        near(pixel(out, 100, 100), bytes(Self.roomColor), "outside the box")
+        near(pixel(out, 960 - 30, 1000), bytes(Self.roomColor), "left of the box")
+        near(pixel(out, 1920, 1630), bytes(Self.deskColor), "below the desk line, inside the box")
+        near(pixel(out, 1920, 1500), bytes(Self.cameraColor), "above the desk line, inside the box")
+    }
+
+    func testFeatherBlendsEdge() {
+        let out = SceneCompositor.drawRoom(look(), size: Self.frame, camera: camera, cube: nil)
+        // 24 px of feather at 2160 tall: halfway in, it is part room, part camera.
+        for (x, y) in [(960 + 12, 1000), (960 + 1920 - 13, 1000), (1920, 367 + 12)] {
+            let p = pixel(out, x, y), room = bytes(Self.roomColor), cam = bytes(Self.cameraColor)
+            for c in 0..<3 {
+                XCTAssertGreaterThan(p[c], min(room[c], cam[c]) + 10, "\(x),\(y) channel \(c): \(p)")
+                XCTAssertLessThan(p[c], max(room[c], cam[c]) - 10, "\(x),\(y) channel \(c): \(p)")
+            }
+        }
+        // No desk layer: the bottom edge fades too.
+        let bottom = pixel(out, 1920, 367 + 1296 - 13)
+        XCTAssertGreaterThan(bottom[2], bytes(Self.cameraColor)[2] + 10, "\(bottom)")
+        // With one, it is hard: the desk is drawn over it anyway, and the camera right above it is whole.
+        let hard = SceneCompositor.drawRoom(look(desk: true), size: Self.frame, camera: camera, cube: nil)
+        near(pixel(hard, 1920, 1599), bytes(Self.cameraColor), "right above the desk line")
+    }
+
+    func testGradedRoomMatchesGradedCamera() throws {
+        var g = Grade()
+        g.exposure = 0.5
+        let cube = try XCTUnwrap(GradeTools.cube(g))
+        let l = look(desk: true)
+        let out = SceneCompositor.drawRoom(l, size: Self.frame, camera: camera, cube: cube)
+        let room = GradeTools.apply(cube: cube, to: CIImage(cgImage: flat(Self.roomColor, 3840, 2160)))
+        let cam = GradeTools.apply(cube: cube, to: camera)
+        let desk = GradeTools.apply(cube: cube, to: CIImage(cgImage: deskLayer(below: 1600)))
+        near(pixel(out, 100, 100), pixel(room, 100, 100), "the room, graded")
+        XCTAssertNotEqual(pixel(out, 100, 100), bytes(Self.roomColor), "the grade changed it")
+        near(pixel(out, 1920, 1000), pixel(cam, 960, 633, height: 1296), "the camera, graded")
+        near(pixel(out, 1920, 1630), pixel(desk, 1920, 1630), "the desk, graded")
+    }
+
+    func testPeekLeavesRoomUngraded() {
+        let out = SceneCompositor.drawRoom(look(desk: true), size: Self.frame, camera: camera, cube: nil)
+        near(pixel(out, 100, 100), bytes(Self.roomColor), "the room as it is")
+        near(pixel(out, 1920, 1630), bytes(Self.deskColor), "the desk as it is")
+    }
+
+    func testFrameSizeWithRoom() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("REC_1.mov")
+        try await movie(url, 640, 480)
+        var media = try await EditMedia.open(movie: url, wav: nil)
+        var t = Timeline()
+        let old = media.frameSize(t)
+        XCTAssertEqual(old, CGSize(width: 640, height: 480))
+        let l = look()
+        media.room = l
+        XCTAssertEqual(media.frameSize(t), old, "no room on the take")
+        t.room = .init(id: UUID(), name: "Other", at: 0)
+        XCTAssertEqual(media.frameSize(t), old, "the take names another room")
+        t.room = .init(id: l.id, name: "Office", at: 0)
+        XCTAssertEqual(media.frameSize(t), CGSize(width: 3840, height: 2160))
+
+        // Played: a composition is made even with nothing else to draw, and its frames show the room around the camera.
+        let built = try media.build(t, pieces: media.pieces(t), picture: true, voice: false)
+        let video = try XCTUnwrap(built.video)
+        XCTAssertEqual(video.renderSize, CGSize(width: 3840, height: 2160))
+        XCTAssertTrue(video.instructions.allSatisfy { ($0 as? SceneInstruction)?.passthroughTrackID == kCMPersistentTrackID_Invalid }, "nothing passes through")
+        let maker = AVAssetImageGenerator(asset: built.asset)
+        maker.videoComposition = video
+        maker.requestedTimeToleranceBefore = .zero
+        maker.requestedTimeToleranceAfter = .zero
+        let frame = try await maker.image(at: CMTime(seconds: 0.5, preferredTimescale: 600)).image
+        XCTAssertEqual(frame.width, 3840)
+        let rgba = RoomCanvas.rgba(frame)
+        func at(_ x: Int, _ y: Int) -> [Int] { (0..<4).map { Int(rgba[(y * 3840 + x) * 4 + $0]) } }
+        let room = bytes(Self.roomColor)
+        XCTAssertLessThanOrEqual(zip(at(100, 100), room).map { abs($0 - $1) }.max()!, 6, "the room outside: \(at(100, 100))")
+        XCTAssertGreaterThan(at(1920, 1000)[1], 200, "the camera in its box is green: \(at(1920, 1000))")
+
+        // Graded: the room takes the take's grade, frame after frame (the second from the compositor's kept copy).
+        var g = Grade()
+        g.exposure = 0.5
+        t.grade = g
+        let graded = try media.build(t, pieces: media.pieces(t), picture: true, voice: false)
+        let gen = AVAssetImageGenerator(asset: graded.asset)
+        gen.videoComposition = graded.video
+        gen.requestedTimeToleranceBefore = .zero
+        gen.requestedTimeToleranceAfter = .zero
+        let want = pixel(GradeTools.apply(cube: try XCTUnwrap(GradeTools.cube(g)), to: CIImage(cgImage: flat(Self.roomColor, 3840, 2160))), 100, 100)
+        for time in [0.5, 1.5] {
+            let image = RoomCanvas.rgba(try await gen.image(at: CMTime(seconds: time, preferredTimescale: 600)).image)
+            let got = (0..<4).map { Int(image[(100 * 3840 + 100) * 4 + $0]) }
+            XCTAssertLessThanOrEqual(zip(got, want).map { abs($0 - $1) }.max()!, 6, "graded room at \(time): \(got) vs \(want)")
+            XCTAssertGreaterThan(got[2], room[2] + 10, "brighter than the plain room at \(time): \(got)")
+        }
+    }
+
+    /// Plain green, two seconds.
+    private func movie(_ url: URL, _ width: Int, _ height: Int) async throws {
+        let w = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height])
+        let adapt = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: v, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height])
+        w.add(v)
+        XCTAssertTrue(w.startWriting())
+        w.startSession(atSourceTime: .zero)
+        for i in 0..<60 {
+            while !v.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+            var out: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, adapt.pixelBufferPool!, &out)
+            CVPixelBufferLockBaseAddress(out!, [])
+            let base = CVPixelBufferGetBaseAddress(out!)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRow(out!)
+            for y in 0..<height { for x in 0..<width { let p = y * row + x * 4; base[p] = 0; base[p + 1] = 230; base[p + 2] = 0; base[p + 3] = 255 } }
+            CVPixelBufferUnlockBaseAddress(out!, [])
+            XCTAssertTrue(adapt.append(out!, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30)))
+        }
+        v.markAsFinished()
+        await w.finishWriting()
+        XCTAssertEqual(w.status, .completed, "\(String(describing: w.error))")
+    }
+}

@@ -31,6 +31,11 @@ package struct EditMedia {
     private let assets: [AVAsset]
     /// The takes recorded over parts of this one, by movie file name.
     package var fills: [String: EditMedia] = [:]
+    /// The room made ready for this take. Drawn only while the timeline names it.
+    package var room: RoomLook?
+
+    /// The room to draw for `t`, if it names the one made ready.
+    package func room(_ t: Timeline) -> RoomLook? { room.flatMap { t.room?.id == $0.id ? $0 : nil } }
 
     package func pieces(_ t: Timeline) -> [Timeline.Piece] { t.pieces(in: length, files: Set(fills.keys)) }
 
@@ -129,6 +134,7 @@ package struct EditMedia {
 
     /// The finished picture, in pixels.
     package func frameSize(_ t: Timeline) -> CGSize {
+        if room(t) != nil { return RoomCanvas.size }
         let base = base(t), turned = base.size.applying(base.transform)
         return frame(t).size(camera: CGSize(width: abs(turned.width), height: abs(turned.height)))
     }
@@ -235,8 +241,9 @@ package struct EditMedia {
         }
         var video: AVMutableVideoComposition?
         let colored = colors.contains { $0.grade != nil }
+        let room = room(t)
         stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
-        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty {
+        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = frameSize(t)
@@ -244,10 +251,10 @@ package struct EditMedia {
             let end = max(out.duration, Self.time(total))
             func instruction(_ range: CMTimeRange, passthrough: Bool = false) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces,
-                                 colors: colored ? colors : [], shapes: stretched, passthrough: passthrough ? videoOut.trackID : nil)
+                                 colors: colored ? colors : [], shapes: stretched, room: room, passthrough: passthrough ? videoOut.trackID : nil)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
-            let plain = !hasScreen && shape == .native && t.hidden.isEmpty && !mixed && !colored && base.transform == .identity
+            let plain = !hasScreen && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity
             if plain, !stretched.isEmpty {
                 var parts: [CMTimeRange] = []
                 for run in stretched {
