@@ -1481,13 +1481,25 @@ final class EditorModel: ObservableObject {
     /// the take's own picture sits in the room's camera box (`Room.frame`), kept to its shape, so blurs are drawn and dragged where it really is.
     /// Worked out by the compositor's own `roomArea`, so the editor and the export agree. Otherwise the whole frame.
     var blurArea: CGRect {
-        let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
-        guard let media, let look = media.room(timeline), cameraAtHead != 2 else { return whole }
+        guard let media, let look = media.room(timeline), blursInRoom else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        return SceneCompositor.roomArea(camera: cameraShapeAtHead, place: look.place, size: RoomCanvas.size)
+    }
+
+    /// The layout at the playhead, and the size of the screen there. Without a screen, Camera and no screen.
+    var sceneAtHead: (scene: SceneLayout, screen: CGSize?) {
         let t = head.recorded
-        if let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }), s.media.layouts(timeline).scene(at: t - s.offset).mode == .background { return whole }
-        var camera = media.uprightSize(timeline)
-        if let ratio = shapeFix(atRecorded: t)?.ratio { camera = SceneCompositor.unstretched(camera, to: ratio) }
-        return SceneCompositor.roomArea(camera: camera, place: look.place, size: RoomCanvas.size)
+        guard let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }) else { return (SceneLayout(), nil) }
+        return (s.media.layouts(timeline).scene(at: t - s.offset), s.media.screens.compactMap { $0 }.first?.size)
+    }
+
+    /// Blurs at the playhead are drawn on the take's own picture inside a room: a room is on, camera 1 plays there, and the layout isn't Background.
+    var blursInRoom: Bool { media?.room(timeline) != nil && cameraAtHead != 2 && sceneAtHead.scene.mode != .background }
+
+    /// The camera's upright size at the playhead, in its true shape when the stretch there was fixed.
+    var cameraShapeAtHead: CGSize {
+        guard let media else { return .zero }
+        let camera = media.uprightSize(timeline)
+        return shapeFix(atRecorded: head.recorded)?.ratio.map { SceneCompositor.unstretched(camera, to: $0) } ?? camera
     }
 
     /// Puts `new` in place of the take's media, keeping the room already made ready for it. Every place that opens the media again goes through this:

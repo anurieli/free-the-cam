@@ -820,6 +820,39 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertGreaterThan(Self.spread(sent, outside), 0.7 * Self.spread(plain, outside), "the rest of the frame as it is")
     }
 
+    /// Without a room, blurs are fractions of the shown frame. Framed vertical, the frame is a middle crop of the camera, so a blur near its left edge covers a spot near the camera's middle.
+    func testTallFramedBlurLandsWhereItCoversTheCamera() async throws {
+        let fake = FakeKIE()
+        let (edit, dir) = try await open(rooming: RoomJob(maker: maker(fake)))
+        defer { done(edit, dir) }
+        var blur = Blur(.box, box: .init(x: 0.05, y: 0.3, width: 0.2, height: 0.4), from: 0, to: 3)
+        blur.strength = 1
+        edit.change("Blur") {
+            $0.frame = .tall
+            $0.blurs = [blur]
+        }
+        let frame = edit.frameSize
+        XCTAssertGreaterThan(frame.height, frame.width, "framed vertical")
+        // Where the camera sits in that frame: covering it, centered.
+        let k = max(frame.width / 640, frame.height / 360), camera = CGRect(x: (frame.width - 640 * k) / 2, y: (frame.height - 360 * k) / 2, width: 640 * k, height: 360 * k)
+        let spot = CGRect(x: (0.05 * frame.width - camera.minX) / camera.width, y: (0.3 * frame.height - camera.minY) / camera.height,
+                          width: 0.2 * frame.width / camera.width, height: 0.4 * frame.height / camera.height)
+        XCTAssertGreaterThan(spot.minX, 0.3, "near the camera's middle, not its left edge")
+
+        edit.rooming.start(edit, size: .medium)
+        try await until { fake.uploads > 0 }
+        let sent = try XCTUnwrap(Self.picture(in: try XCTUnwrap(fake.uploaded.first)), "a picture went up")
+        let still = await edit.cameraStill()
+        let real = try XCTUnwrap(still)
+        let place = RoomCanvas.place(camera: CGSize(width: real.width, height: real.height), size: .medium)
+        let plain = RoomCanvas.canvas(frame: real, place: place)
+        func onCanvas(_ r: CGRect) -> CGRect { CGRect(x: place.minX + r.minX * place.width, y: place.minY + r.minY * place.height, width: r.width * place.width, height: r.height * place.height) }
+        let inBlur = onCanvas(spot.insetBy(dx: spot.width * 0.2, dy: spot.height * 0.2))
+        let leftEdge = onCanvas(CGRect(x: 0.07, y: 0.38, width: 0.12, height: 0.24))
+        XCTAssertLessThan(Self.spread(sent, inBlur), 0.35 * Self.spread(plain, inBlur), "the blur's fill, where it covers the camera")
+        XCTAssertGreaterThan(Self.spread(sent, leftEdge), 0.7 * Self.spread(plain, leftEdge), "not at the camera's own left edge, which the frame crops off")
+    }
+
     func testShapeFixedFrameIsSentInItsTrueShape() async throws {
         let (edit, dir) = try await open { url in
             var file = try Edit.load(for: url), t = Timeline()

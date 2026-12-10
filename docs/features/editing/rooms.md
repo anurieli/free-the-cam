@@ -8,7 +8,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - The tab shows the rooms you kept, each with this take's own frame in it. One click puts the take in that room. Remove room takes it off, and so does another Frame.
 - Making a room is the second half of the tab: say what the room looks like, pick Small, Medium or Large, and click Make. Pick a moment where you sit still with your arms in.
 - Before anything is sent, the tab says that one still frame of your camera and your description go to KIE, and that a room costs about 9 cents, up to 18 if a picture has to be made again. Nothing is sent without a click on Make.
-- The frame that goes to KIE has the take's blurs at that moment drawn on it, as the picture draws them in a room. The room's own files keep the real frame, since they stay on this Mac.
+- The frame that goes to KIE has the take's blurs at that moment drawn on it, where they cover your camera, for any frame shape or layout. A blur over the screen only does not touch it. The room's own files keep the real frame, since they stay on this Mac.
 - You get two rooms to pick from, each with your frame in it. Nothing is kept until you pick one, name it and click Save.
 - Only the area outside your frame is ever made. The real video always covers the frame, and there is no box, line or jump where it ends. The room has no hands, arms or people outside the frame.
 - Your frame is lined up where it was put, by measuring, never by trusting the AI. A room that came back off by more than 1% or turned is thrown away and made once more.
@@ -75,6 +75,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | A room just made took its light from wherever the playhead had moved while it was made, and closing the take did not stop a make. | It is lit from the moment it was made from. Closing the take stops the make before any room is asked of KIE. |
 | 2026-12-10 | Checking what a batch save leaves out made every take's 4K room ready first, and the KIE key was deleted before the new one was saved. | The check reads only the timing. The key is changed in place, so a failed save keeps the old one. `--room-check` refuses a folder with an earlier run's choices. |
 | 2026-12-10 | Filling the whole camera box left a light, soft band along every faded edge of the camera, worst at the bottom, since the edges faded into a fill with no person. | Only the strips the camera doesn't cover are filled. Under the camera the room keeps the frame it was made around; with the same shape nothing is filled at all. With no camera picture, the whole box is filled. |
+| 2026-12-10 | Before a room was on, blurs were drawn on the frame sent to KIE as if the camera filled the picture, so on a take framed vertical or horizontal, or in Background, they missed what they hid. | Each blur is moved onto the camera as the layout places it at that moment, and cut off where it leaves the camera. With a room on, in Camera or Overlay, they are already on the camera's own picture. |
 
 ## Known limits
 

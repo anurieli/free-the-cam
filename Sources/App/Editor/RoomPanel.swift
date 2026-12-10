@@ -50,6 +50,8 @@ final class RoomJob: ObservableObject {
         guard !busy, running == nil else { return }
         running = Task { [weak self, weak edit] in
             if let still = await edit?.roomFrame() {
+                // The take may have closed while the frame was read: nothing goes.
+                guard !Task.isCancelled else { return }
                 await self?.make(still.real, sent: still.sent, size: size, at: still.at)
             } else if !Task.isCancelled {
                 self?.problem = "There is no camera picture here."

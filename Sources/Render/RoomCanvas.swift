@@ -64,6 +64,22 @@ package enum RoomCanvas {
 
     /// The frame with the blurs that cover `t` (recording seconds) drawn on it, as the picture draws them on the camera inside a room: places are fractions of the frame.
     /// The copy of the frame that leaves the Mac. Without a blur at `t`, the frame as it is.
+    /// `blurs`, whose boxes are fractions of the shown frame (`frame`), as fractions of the camera picture, which sits at `camera` (pixels from the frame's top left),
+    /// as the layout places it without a room: a tall or wide frame crops the camera, and in Background it floats. What lies off the camera is cut off when drawn.
+    package static func inCamera(_ blurs: [Blur], camera: CGRect, frame: CGSize) -> [Blur] {
+        guard camera.width > 0, camera.height > 0 else { return [] }
+        let sx = frame.width / camera.width, sy = frame.height / camera.height
+        return blurs.map { blur in
+            var b = blur
+            b.keys = blur.keys.map { key in
+                let r = key.box
+                return .init(at: key.at, box: .init(x: (r.x * frame.width - camera.minX) / camera.width, y: (r.y * frame.height - camera.minY) / camera.height,
+                                                    width: r.width * sx, height: r.height * sy))
+            }
+            return b
+        }
+    }
+
     package static func withBlurs(_ frame: CGImage, _ blurs: [Blur], at t: Double) -> CGImage {
         guard blurs.contains(where: { $0.covers(t) }) else { return frame }
         let size = CGSize(width: frame.width, height: frame.height)

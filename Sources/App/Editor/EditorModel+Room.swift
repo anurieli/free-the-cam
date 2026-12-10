@@ -119,10 +119,18 @@ extension EditorModel {
     }
 
     /// What a room is made from, at the playhead: `real`, camera 1 as recorded, which stays on the Mac in the room's files;
-    /// `sent`, the copy that goes to KIE, with the take's blurs at that moment drawn on it as the picture draws them inside a room; and `at`, the recording time, for the light.
+    /// `sent`, the copy that goes to KIE, with the take's blurs at that moment drawn on it where they cover the camera; and `at`, the recording time, for the light.
+    /// Inside a room, blurs are already fractions of the camera's own picture. Otherwise they are fractions of the shown frame, so each is moved onto the camera as the layout places it there.
     func roomFrame() async -> (real: CGImage, sent: CGImage, at: Double)? {
-        let at = head.recorded, blurs = timeline.hidden
-        guard let real = await media?.cameraFrame(timeline, at: at, camera: 1, maxWidth: 3840) else { return nil }
+        guard let media else { return nil }
+        let at = head.recorded
+        var blurs = timeline.hidden
+        if !blursInRoom {
+            let frame = media.frameSize(timeline, room: false), here = sceneAtHead
+            let camera = here.scene.place(in: frame, camera: cameraShapeAtHead, screen: here.screen).camera
+            blurs = RoomCanvas.inCamera(blurs, camera: camera, frame: frame)
+        }
+        guard let real = await media.cameraFrame(timeline, at: at, camera: 1, maxWidth: 3840) else { return nil }
         let sent = await Task.detached { RoomCanvas.withBlurs(real, blurs, at: at) }.value
         return (real, sent, at)
     }
