@@ -18,12 +18,13 @@ package struct Sound: Codable, Equatable {
 
         package init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            rumble = try c.decodeIfPresent(Double.self, forKey: .rumble) ?? 0
-            body = try c.decodeIfPresent(Double.self, forKey: .body) ?? 0
-            box = try c.decodeIfPresent(Double.self, forKey: .box) ?? 0
-            clarity = try c.decodeIfPresent(Double.self, forKey: .clarity) ?? 0
-            presence = try c.decodeIfPresent(Double.self, forKey: .presence) ?? 0
-            air = try c.decodeIfPresent(Double.self, forKey: .air) ?? 0
+            func nudge(_ key: CodingKeys) throws -> Double { Sound.limited(try c.decodeIfPresent(Double.self, forKey: key), 0, -12...12) }
+            rumble = try nudge(.rumble)
+            body = try nudge(.body)
+            box = try nudge(.box)
+            clarity = try nudge(.clarity)
+            presence = try nudge(.presence)
+            air = try nudge(.air)
         }
     }
 
@@ -50,11 +51,17 @@ package struct Sound: Codable, Equatable {
     package init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         name = try c.decodeIfPresent(String.self, forKey: .name)
-        target = try c.decodeIfPresent([Double].self, forKey: .target) ?? []
-        evenness = try c.decodeIfPresent(Double.self, forKey: .evenness) ?? 0
-        loudness = try c.decodeIfPresent(Double.self, forKey: .loudness) ?? -14
-        strength = try c.decodeIfPresent(Double.self, forKey: .strength) ?? 1
+        target = (try c.decodeIfPresent([Double].self, forKey: .target) ?? []).map { $0.isFinite ? min(max($0, -200), 200) : $0 }
+        evenness = Sound.limited(try c.decodeIfPresent(Double.self, forKey: .evenness), 0, 0...1)
+        loudness = Sound.limited(try c.decodeIfPresent(Double.self, forKey: .loudness), -14, -30 ... -6)
+        strength = Sound.limited(try c.decodeIfPresent(Double.self, forKey: .strength), 1, 0...1)
         adjust = try c.decodeIfPresent(Adjust.self, forKey: .adjust) ?? Adjust()
+    }
+
+    /// A hand-edited file never gives a wild value: not a finite number is the default, anything else is held in range.
+    private static func limited(_ v: Double?, _ fallback: Double, _ range: ClosedRange<Double>) -> Double {
+        guard let v, v.isFinite else { return fallback }
+        return min(max(v, range.lowerBound), range.upperBound)
     }
 
     /// True when there is one finite value for each band.
@@ -62,7 +69,7 @@ package struct Sound: Codable, Equatable {
 
     /// The same for the same sound, whatever it is called. Values are rounded to 0.01.
     package var fingerprint: String {
-        func r(_ v: Double) -> String { String(Int((v * 100).rounded())) }
+        func r(_ v: Double) -> String { v.isFinite ? String(Int(min(max((v * 100).rounded(), -1e15), 1e15))) : "x" }
         let parts = target.map(r) + [r(evenness), r(loudness), r(strength), r(adjust.rumble), r(adjust.body), r(adjust.box), r(adjust.clarity), r(adjust.presence), r(adjust.air)]
         var h: UInt64 = 0xcbf29ce484222325
         for byte in parts.joined(separator: ",").utf8 { h = (h ^ UInt64(byte)) &* 0x100000001b3 }

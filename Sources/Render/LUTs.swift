@@ -112,22 +112,23 @@ package enum LUTs {
         return try place(data, stem: named)
     }
 
-    static func clean(_ stem: String) -> String {
+    static func clean(_ stem: String, suffix: String = ".cube", fallback: String = "Look") -> String {
         var s = stem.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-").replacingOccurrences(of: ":", with: "-")
         s = String(s.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) })
-        if s.lowercased().hasSuffix(".cube") { s = String(s.dropLast(5)) }
+        if s.lowercased().hasSuffix(suffix) { s = String(s.dropLast(suffix.count)) }
         s = s.replacingOccurrences(of: "..", with: ".").trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ".")))
         s = String(s.prefix(80)).trimmingCharacters(in: .whitespaces)
-        return s.isEmpty ? "Look" : s
+        return s.isEmpty ? fallback : s
     }
 
     /// Never over a different file: the same bytes reuse the name, otherwise a number is added.
-    private static func place(_ data: Data, stem: String) throws -> String {
-        let fm = FileManager.default, base = clean(stem)
+    /// Other folders of small files use it too (the sound presets), with their own extension, fallback name and names kept for others.
+    static func place(_ data: Data, stem: String, in folder: URL? = nil, ext: String = "cube", fallback: String = "Look", reserved: [String] = []) throws -> String {
+        let fm = FileManager.default, base = clean(stem, suffix: "." + ext, fallback: fallback), folder = folder ?? Self.folder
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        var n = 1
+        var n = reserved.contains { $0.caseInsensitiveCompare(base) == .orderedSame } ? 2 : 1
         while n < 10_000 {
-            let name = n == 1 ? "\(base).cube" : "\(base) \(n).cube"
+            let name = n == 1 ? "\(base).\(ext)" : "\(base) \(n).\(ext)"
             let to = folder.appendingPathComponent(name)
             if fm.fileExists(atPath: to.path) {
                 if let old = try? Data(contentsOf: to), old == data { return name }
@@ -141,7 +142,7 @@ package enum LUTs {
             }
             n += 1
         }
-        throw RecorderError("There are too many LUTs with that name.")
+        throw RecorderError("There are too many files with that name.")
     }
 
     /// Changes when the file does.
