@@ -198,6 +198,8 @@ package struct Timeline: Codable, Equatable {
     /// The color of the take's picture, and of the second camera's. nil: as recorded. New in 1.29.
     package var grade: Grade?
     package var grade2: Grade?
+    /// How the voice sounds. nil: as recorded. New in 1.37.
+    package var sound: Sound?
     /// Finds the person said no to, so they are not found again. `why` is the kind, as in a cut's `why`. In undo, like any edit. New in 1.35.
     package var declined: [Declined]?
     /// Parts with a color of their own, for each recording's file, in its time. New in 1.29.
