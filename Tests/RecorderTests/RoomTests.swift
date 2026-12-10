@@ -378,6 +378,75 @@ final class RoomTests: XCTestCase {
         XCTAssertNil(RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: nil, light: light).desk)
     }
 
+    // MARK: Healing
+
+    /// A plain picture, red green blue.
+    private func flat(_ w: Int, _ h: Int, _ rgb: SIMD3<Int>) -> CGImage {
+        var b = [UInt8](repeating: 255, count: w * h * 4)
+        for i in 0..<(w * h) { for j in 0..<3 { b[i * 4 + j] = UInt8(rgb[j]) } }
+        return image(b, w, h)
+    }
+
+    private let healSize = CGSize(width: 1280, height: 720)
+    private var healPlace: CGRect { RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: healSize) }
+
+    func testHealMatchesTheEdge() {
+        let place = healPlace, w = 1280, reach = RoomCanvas.healReach * 720
+        let frame = flat(Int(place.width), Int(place.height), SIMD3(120, 130, 140))
+        let out = bytes(RoomCanvas.heal(room: flat(w, 720, SIMD3(180, 180, 180)), frame: frame, place: place))
+        let mx = Int(place.midX), my = Int(place.midY), x0 = Int(place.minX), y0 = Int(place.minY), x1 = Int(place.maxX), y1 = Int(place.maxY)
+        for (x, y) in [(mx, y0 - 8), (x1 + 7, my), (mx, y1 + 7), (x0 - 8, my)] {
+            let p = pixel(out, w, x, y)
+            for (j, want) in [120, 130, 140].enumerated() { XCTAssertLessThanOrEqual(abs(p[j] - want), 4, "at \(x), \(y): \(p)") }
+        }
+        // Farther than the reach, the room is as it was.
+        for (x, y) in [(5, 5), (1274, 5), (5, 714), (1274, 714), (20, my), (1259, my)] {
+            XCTAssertGreaterThan(hypot(Double(max(x0 - x, 0, x - x1)), Double(max(y0 - y, 0, y - y1))), reach)
+            let p = pixel(out, w, x, y)
+            for j in 0..<3 { XCTAssertLessThanOrEqual(abs(p[j] - 180), 1, "at \(x), \(y): \(p)") }
+        }
+        // Going out from the box, it only climbs back to the room.
+        for j in 0..<3 {
+            var last = 0
+            for x in x1..<w { let v = pixel(out, w, x, my)[j]; XCTAssertGreaterThanOrEqual(v, last, "right, at \(x)"); last = v }
+            last = 0
+            for y in stride(from: y0 - 1, through: 0, by: -1) { let v = pixel(out, w, mx, y)[j]; XCTAssertGreaterThanOrEqual(v, last, "up, at \(y)"); last = v }
+        }
+    }
+
+    func testHealLeavesAMatchAlone() {
+        // A wall: soft gradients, a slow wave and fine grain, the same on both sides of the edge.
+        let place = healPlace, w = 1280, h = 720
+        var rng = Seeded(state: 41)
+        var b = [UInt8](repeating: 255, count: w * h * 4)
+        for y in 0..<h { for x in 0..<w {
+            let i = (y * w + x) * 4, wave = 8 * sin(Double(x + y) / 70), grain = Double(Int.random(in: -4...4, using: &rng))
+            b[i] = UInt8(120 + Double(x) / 16 + wave + grain); b[i + 1] = UInt8(110 + Double(y) / 10 + wave + grain); b[i + 2] = UInt8(90 + Double(x + y) / 30 + grain)
+        } }
+        let room = image(b, w, h), frame = room.cropping(to: place)!
+        let before = bytes(room), after = bytes(RoomCanvas.heal(room: room, frame: frame, place: place))
+        // Inside the box the frame covers the room, so only outside counts.
+        var worst = 0
+        for i in before.indices where i % 4 != 3 && !place.contains(CGPoint(x: (i / 4) % w, y: (i / 4) / w)) { worst = max(worst, abs(Int(before[i]) - Int(after[i]))) }
+        XCTAssertLessThanOrEqual(worst, 2)
+    }
+
+    func testHealIsLocalAlongTheEdge() {
+        let place = healPlace, w = 1280, fw = Int(place.width), fh = Int(place.height)
+        let c = context(fw, fh)
+        c.setFillColor(red: 180 / 255, green: 180 / 255, blue: 180 / 255, alpha: 1)
+        c.fill(CGRect(x: 0, y: 0, width: fw / 2, height: fh))
+        c.setFillColor(red: 120 / 255, green: 120 / 255, blue: 120 / 255, alpha: 1)
+        c.fill(CGRect(x: fw / 2, y: 0, width: fw - fw / 2, height: fh))
+        let out = bytes(RoomCanvas.heal(room: flat(w, 720, SIMD3(180, 180, 180)), frame: c.makeImage()!, place: place))
+        let my = Int(place.midY)
+        let right = pixel(out, w, Int(place.maxX) + 7, my), left = pixel(out, w, Int(place.minX) - 8, my)
+        for j in 0..<3 {
+            XCTAssertLessThanOrEqual(abs(right[j] - 120), 4, "right \(right)")
+            XCTAssertLessThanOrEqual(abs(left[j] - 180), 2, "left \(left)")
+        }
+    }
+
     func testWithoutFrame() {
         let size = CGSize(width: 1280, height: 720)
         let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)

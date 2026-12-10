@@ -180,10 +180,10 @@ package enum RoomCanvas {
         return abs(hypot(m.a, m.c) - 1) <= 0.01 && abs(hypot(m.b, m.d) - 1) <= 0.01 && abs(center.x - w / 2) <= 0.01 * w && abs(center.y - h / 2) <= 0.01 * w
     }
 
-    /// The room lit to match, with the real frame at `place`; and the desk layer: transparent above `desk`, the lit room below it, full width.
+    /// The room lit to match and healed to the frame's edge, with the real frame at `place`; and the desk layer: transparent above `desk`, the healed room below it, full width.
     package static func layers(aligned: CGImage, frame: CGImage, place: CGRect, desk: Double?, light: Data) -> (room: CGImage, desk: CGImage?) {
         let size = CGSize(width: aligned.width, height: aligned.height), full = CGRect(origin: .zero, size: size)
-        let lit = render(GradeTools.apply(cube: light, to: CIImage(cgImage: aligned)), full) ?? aligned
+        let lit = heal(room: render(GradeTools.apply(cube: light, to: CIImage(cgImage: aligned)), full) ?? aligned, frame: frame, place: place)
         let room = picture(size) { c in
             c.draw(lit, in: full)
             c.draw(frame, in: flipped(place, height: size.height))
@@ -194,6 +194,144 @@ package enum RoomCanvas {
             c.draw(lit, in: full)
         }
         return (room, under)
+    }
+
+    // MARK: Healing
+
+    /// The room with its light carried smoothly to the frame's at the frame's edge, so no box shows.
+    /// The camera's vignette and a lamp falling off are local: one cube for the whole room can't match them, so the room is evened out near the edge.
+    /// Along the edge, each channel's ratio of the frame just inside to the room just outside, held to 0.5...2 and smoothed along the edge;
+    /// each room pixel is multiplied by 1 + (ratio - 1) * w, where the ratio is at the nearest point of the edge and w falls from 1 there to 0 at `reach` of the height, smoothly.
+    /// Worked out at an eighth of the size and spread over the room bilinearly. Encoded sRGB, 8 bits a channel. `place` is from the top left.
+    package static func heal(room: CGImage, frame: CGImage, place: CGRect) -> CGImage {
+        let w = room.width, h = room.height, H = Double(h)
+        let box = place.integral
+        guard w >= 16, h >= 16, box.width >= 2, box.height >= 2, CGRect(x: 0, y: 0, width: w, height: h).contains(box) else { return room }
+        let x0 = Int(box.minX), y0 = Int(box.minY), bw = Int(box.width), bh = Int(box.height)
+        let real = rgba(frame, width: bw, height: bh)
+        return picture(CGSize(width: w, height: h)) { c in
+            c.draw(room, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let data = c.data else { return }
+            let px = data.assumingMemoryBound(to: UInt8.self), stride = c.bytesPerRow
+            let ratio = edgeRatios(room: UnsafePointer(px), stride: stride, width: w, height: h, real: real, box: (x0, y0, bw, bh))
+            let k = 8, gain = gainField(ratio: ratio, box: box, width: w, height: h, cell: k, reach: healReach * H)
+            apply(gain, cell: k, to: px, stride: stride, width: w, height: h)
+        }
+    }
+
+    /// How far out the room is evened, as a fraction of its height.
+    static let healReach = 0.22
+
+    /// Points around the box, clockwise from its top left corner: along the top, down the right, back along the bottom, up the left, about every `H / 270` pixels.
+    /// Each point holds each channel's (frame + 2) / (room + 2), the frame just inside the edge and the room just outside, each band 1% of the height deep,
+    /// held to 0.5...2 and smoothed around the box by a Gaussian of 2% of the height. A point with no room outside it (the box at the picture's edge) takes its neighbors', or 1.
+    struct Ratios {
+        /// How many points each side has: top, right, bottom, left.
+        let counts: [Int]
+        var values: [SIMD3<Float>]
+
+        /// The ratio `along` pixels down `side` (0 top, 1 right, 2 bottom, 3 left, each run clockwise) of a side `length` long, between the two nearest points.
+        func at(side: Int, along: Double, length: Double) -> SIMD3<Float> {
+            let n = values.count, offset = counts[..<side].reduce(0, +)
+            let f = Double(offset) + along / max(length, 1) * Double(counts[side]) - 0.5, i = Int(floor(f)), t = Float(f - floor(f))
+            let a = values[((i % n) + n) % n], b = values[(((i + 1) % n) + n) % n]
+            return a + (b - a) * t
+        }
+    }
+
+    static func edgeRatios(room px: UnsafePointer<UInt8>, stride: Int, width w: Int, height h: Int, real: [UInt8], box: (x: Int, y: Int, w: Int, h: Int)) -> Ratios {
+        let H = Double(h), depth = max(1, Int((0.01 * H).rounded())), gap = max(2, Int((0.002 * H).rounded())), step = max(1.0, H / 270)
+        let (bx, by, bw, bh) = box
+        /// The mean of red, green and blue over a rect of `bytes`, cut to `limit`. nil: nothing left.
+        func mean(_ bytes: UnsafePointer<UInt8>, _ rowBytes: Int, _ limit: (Int, Int), _ x: Int, _ y: Int, _ rw: Int, _ rh: Int) -> SIMD3<Float>? {
+            let xa = max(0, x), ya = max(0, y), xb = min(limit.0, x + rw), yb = min(limit.1, y + rh)
+            guard xb > xa, yb > ya else { return nil }
+            var sum = SIMD3<Float>.zero
+            for yy in ya..<yb { for xx in xa..<xb { let i = yy * rowBytes + xx * 4; sum += SIMD3(Float(bytes[i]), Float(bytes[i + 1]), Float(bytes[i + 2])) } }
+            return sum / Float((xb - xa) * (yb - ya))
+        }
+        var raw: [SIMD3<Float>?] = [], counts: [Int] = []
+        real.withUnsafeBufferPointer { f in
+            guard let fp = f.baseAddress else { return }
+            // Inside: the frame, its top left at 0. Outside: the room, from the picture's top left.
+            func add(_ inside: (Int, Int, Int, Int), _ outside: (Int, Int, Int, Int)) {
+                guard let i = mean(fp, bw * 4, (bw, bh), inside.0, inside.1, inside.2, inside.3),
+                      let o = mean(px, stride, (w, h), outside.0, outside.1, outside.2, outside.3) else { raw.append(nil); return }
+                raw.append(simd_clamp((i + 2) / (o + 2), SIMD3(repeating: 0.5), SIMD3(repeating: 2)))
+            }
+            for (side, length) in [bw, bh, bw, bh].enumerated() {
+                let n = max(1, Int((Double(length) / step).rounded()))
+                counts.append(n)
+                for j in 0..<n {
+                    // Each point covers a...b along its side, clockwise.
+                    let a = j * length / n, b = (j + 1) * length / n, s = b - a
+                    switch side {
+                    case 0: add((a, 0, s, depth), (bx + a, by - gap - depth, s, depth))
+                    case 1: add((bw - depth, a, depth, s), (bx + bw + gap, by + a, depth, s))
+                    case 2: add((bw - b, bh - depth, s, depth), (bx + bw - b, by + bh + gap, s, depth))
+                    default: add((0, bh - b, depth, s), (bx - gap - depth, by + bh - b, depth, s))
+                    }
+                }
+            }
+        }
+        // Smoothed around the loop, counting only points that had room outside.
+        let n = raw.count, sigma = 0.02 * H / step, radius = min(n / 2, Int((3 * sigma).rounded(.up)))
+        let kernel = (-radius...radius).map { Float(exp(-Double($0 * $0) / (2 * sigma * sigma))) }
+        var values = [SIMD3<Float>](repeating: .one, count: n)
+        for i in 0..<n {
+            var sum = SIMD3<Float>.zero, weight: Float = 0
+            for (j, k) in kernel.enumerated() { if let r = raw[((i + j - radius) % n + n) % n] { sum += r * k; weight += k } }
+            if weight > 0 { values[i] = sum / weight }
+        }
+        return Ratios(counts: counts, values: values)
+    }
+
+    /// The gain for red, green and blue at the center of each `cell` x `cell` square of the picture, one plane each, the top row first.
+    /// At a point, the nearest point of `box` and the distance t to it: 1 + (ratio - 1) * w, w a smoothstep from 1 at t = 0 to 0 at t = `reach`. Inside the box t is 0.
+    static func gainField(ratio: Ratios, box: CGRect, width: Int, height: Int, cell k: Int, reach: Double) -> (width: Int, height: Int, planes: [[Float]]) {
+        let gw = max(2, (width + k - 1) / k), gh = max(2, (height + k - 1) / k)
+        var planes = [[Float]](repeating: [Float](repeating: 1, count: gw * gh), count: 3)
+        let x0 = Double(box.minX), y0 = Double(box.minY), x1 = Double(box.maxX), y1 = Double(box.maxY), bw = x1 - x0, bh = y1 - y0
+        for j in 0..<gh { for i in 0..<gw {
+            let x = (Double(i) + 0.5) * Double(k), y = (Double(j) + 0.5) * Double(k)
+            let cx = min(max(x, x0), x1), cy = min(max(y, y0), y1), t = hypot(x - cx, y - cy)
+            guard t < reach else { continue }
+            let u = 1 - t / reach, weight = Float(u * u * (3 - 2 * u))
+            // The side the nearest point is on; inside the box, the nearest side.
+            let side: Int
+            if t > 0 { side = cy == y0 && cx < x1 ? 0 : cx == x1 && cy < y1 ? 1 : cy == y1 && cx > x0 ? 2 : 3 }
+            else { let d = [cy - y0, x1 - cx, y1 - cy, cx - x0]; side = d.indices.min { d[$0] < d[$1] } ?? 0 }
+            let along = [cx - x0, cy - y0, x1 - cx, y1 - cy][side]
+            let g = 1 + (ratio.at(side: side, along: along, length: side % 2 == 0 ? bw : bh) - 1) * weight
+            for c in 0..<3 { planes[c][j * gw + i] = g[c] }
+        } }
+        return (gw, gh, planes)
+    }
+
+    /// Multiplies each pixel's red, green and blue by the gain, spread bilinearly from the cell centers, rounded and held to 0...255. Alpha is left as it is.
+    static func apply(_ gain: (width: Int, height: Int, planes: [[Float]]), cell k: Int, to px: UnsafeMutablePointer<UInt8>, stride: Int, width w: Int, height h: Int) {
+        let gw = gain.width, gh = gain.height
+        // Where each column falls between cell centers, for vDSP_vlint: the whole part is the center to its left, the fraction the way to the next.
+        let last = Double(gw - 1) - 1e-3, cell = Double(k)
+        let columns = (0..<w).map { x -> Float in Float(min(max((Double(x) + 0.5) / cell - 0.5, 0), last)) }
+        var line = [Float](repeating: 0, count: gw), row = [Float](repeating: 0, count: w), value = [Float](repeating: 0, count: w)
+        var low: Float = 0, high: Float = 255
+        for y in 0..<h {
+            let fy = min(max((Double(y) + 0.5) / cell - 0.5, 0), Double(gh - 1)), j = min(Int(fy), gh - 2)
+            var ty = Float(fy - Double(j))
+            let out = px + y * stride
+            for c in 0..<3 {
+                gain.planes[c].withUnsafeBufferPointer { p in
+                    guard let at = p.baseAddress else { return }
+                    vDSP_vintb(at + j * gw, 1, at + (j + 1) * gw, 1, &ty, &line, 1, vDSP_Length(gw))
+                }
+                vDSP_vlint(line, columns, 1, &row, 1, vDSP_Length(w), vDSP_Length(gw))
+                vDSP_vfltu8(out + c, 4, &value, 1, vDSP_Length(w))
+                vDSP_vmul(value, 1, row, 1, &value, 1, vDSP_Length(w))
+                vDSP_vclip(value, 1, &low, &high, &value, 1, vDSP_Length(w))
+                vDSP_vfixru8(value, 1, out + c, 4, vDSP_Length(w))
+            }
+        }
     }
 
     // MARK: Helpers
