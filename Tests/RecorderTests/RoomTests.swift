@@ -691,12 +691,30 @@ final class RoomTests: XCTestCase {
         near(pixel(out, 1920, 1000), bytes(Self.cameraColor), "the middle")
     }
 
-    func testRoomOutsideAndDeskOver() {
+    func testRoomOutside() {
         let out = SceneCompositor.drawRoom(look(desk: true), size: Self.frame, camera: camera, cube: nil)
         near(pixel(out, 100, 100), bytes(Self.roomColor), "outside the box")
         near(pixel(out, 960 - 30, 1000), bytes(Self.roomColor), "left of the box")
-        near(pixel(out, 1920, 1630), bytes(Self.deskColor), "below the desk line, inside the box")
         near(pixel(out, 1920, 1500), bytes(Self.cameraColor), "above the desk line, inside the box")
+    }
+
+    /// A desk layer never sits over the camera's picture: every pixel of the box, a feather in from its edges, is the camera's, down to the last rows.
+    func testDeskNeverCoversCamera() {
+        let red = RoomCanvas.picture(Self.frame) { g in
+            g.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+            g.fill(CGRect(origin: .zero, size: Self.frame))
+        }
+        let l = RoomLook(id: UUID(), room: flat(Self.roomColor, 3840, 2160), desk: red, place: Self.place, match: nil)
+        let blue = CIImage(cgImage: flat((0, 0, 1), 1920, 1296))
+        let out = SceneCompositor.drawRoom(l, size: Self.frame, camera: blue, cube: nil)
+        let f = Int(SceneCompositor.feather(Self.frame).rounded(.up)) + 1
+        for y in stride(from: 367 + f, through: 367 + 1296 - f, by: 37) + [367 + 1296 - f] {
+            for x in stride(from: 960 + f, through: 960 + 1920 - f, by: 97) {
+                near(pixel(out, x, y), [0, 0, 255, 255], "camera at \(x),\(y)")
+            }
+        }
+        // Below the box the desk layer equals the room in a real room; here it is the red stand-in, drawn nowhere over the camera.
+        near(pixel(out, 1920, 367 + 1296 - f), [0, 0, 255, 255], "the bottom rows")
     }
 
     func testFeatherBlendsEdge() {
@@ -709,12 +727,12 @@ final class RoomTests: XCTestCase {
                 XCTAssertLessThan(p[c], max(room[c], cam[c]) - 10, "\(x),\(y) channel \(c): \(p)")
             }
         }
-        // No desk layer: the bottom edge fades too.
-        let bottom = pixel(out, 1920, 367 + 1296 - 13)
-        XCTAssertGreaterThan(bottom[2], bytes(Self.cameraColor)[2] + 10, "\(bottom)")
-        // With one, it is hard: the desk is drawn over it anyway, and the camera right above it is whole.
-        let hard = SceneCompositor.drawRoom(look(desk: true), size: Self.frame, camera: camera, cube: nil)
-        near(pixel(hard, 1920, 1599), bytes(Self.cameraColor), "right above the desk line")
+        // The bottom edge fades too, with or without a desk layer.
+        for desk in [false, true] {
+            let o = SceneCompositor.drawRoom(look(desk: desk), size: Self.frame, camera: camera, cube: nil)
+            let bottom = pixel(o, 1920, 367 + 1296 - 13)
+            XCTAssertGreaterThan(bottom[2], bytes(Self.cameraColor)[2] + 10, "desk \(desk): \(bottom)")
+        }
     }
 
     func testGradedRoomMatchesGradedCamera() throws {
@@ -726,11 +744,10 @@ final class RoomTests: XCTestCase {
         let cam = GradeTools.apply(cube: cube, to: camera)
         let out = SceneCompositor.drawRoom(l, size: Self.frame, camera: cam, cube: cube)
         let room = GradeTools.apply(cube: cube, to: CIImage(cgImage: flat(Self.roomColor, 3840, 2160)))
-        let desk = GradeTools.apply(cube: cube, to: CIImage(cgImage: deskLayer(below: 1600)))
         near(pixel(out, 100, 100), pixel(room, 100, 100), "the room, graded")
         XCTAssertNotEqual(pixel(out, 100, 100), bytes(Self.roomColor), "the grade changed it")
         near(pixel(out, 1920, 1000), pixel(cam, 960, 633, height: 1296), "the camera, graded")
-        near(pixel(out, 1920, 1630), pixel(desk, 1920, 1630), "the desk, graded")
+        near(pixel(out, 1920, 1630), pixel(cam, 960, 1630 - 367, height: 1296), "the camera right down to its bottom, graded; no desk over it")
     }
 
     /// Black and white stripes 8 px wide, at the camera box's size.
@@ -1091,7 +1108,7 @@ final class RoomTests: XCTestCase {
         }
     }
 
-    /// Holding backslash builds the take without color, the room included: the room and desk as they are.
+    /// Holding backslash builds the take without color, the room included: the room as it is.
     func testPeekLeavesRoomUngraded() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -1118,7 +1135,7 @@ final class RoomTests: XCTestCase {
         let px = RoomCanvas.rgba(try await gen.image(at: CMTime(seconds: 0.5, preferredTimescale: 600)).image)
         func at(_ x: Int, _ y: Int) -> [Int] { (0..<4).map { Int(px[(y * 3840 + x) * 4 + $0]) } }
         XCTAssertLessThanOrEqual(zip(at(100, 100), bytes(Self.roomColor)).map { abs($0 - $1) }.max()!, 6, "the room as it is: \(at(100, 100))")
-        XCTAssertLessThanOrEqual(zip(at(100, 2000), bytes(Self.deskColor)).map { abs($0 - $1) }.max()!, 6, "the desk as it is: \(at(100, 2000))")
+        XCTAssertLessThanOrEqual(zip(at(100, 2000), bytes(Self.roomColor)).map { abs($0 - $1) }.max()!, 6, "the room as it is, no desk over a camera: \(at(100, 2000))")
     }
 
     /// The raw package carries the recordings, so its edit files have the camera's frame, not the room's 3840 by 2160.

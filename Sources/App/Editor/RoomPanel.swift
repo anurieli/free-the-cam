@@ -104,7 +104,7 @@ struct RoomPanel: View {
     @ObservedObject var maker: RoomMaker
     @AppStorage("roomSize") private var size = RoomSize.medium
     @State private var rooms: [Rooms.Saved] = []
-    @State private var thumbs: [UUID: (room: CGImage, desk: CGImage?)] = [:]
+    @State private var thumbs: [UUID: CGImage] = [:]
     /// This take's camera at the playhead, small, for the tiles.
     @State private var take: CGImage?
     @State private var keyThere = false
@@ -309,14 +309,14 @@ struct RoomPanel: View {
     /// Small pictures of the rooms, read off the main thread. The camera box is filled from the room around it, as the picture does, so a frame from another session never shows.
     private func loadThumbs() async {
         for saved in rooms where thumbs[saved.id] == nil {
-            let image = saved.image, desk = saved.desk, f = saved.room.frame
+            let image = saved.image, f = saved.room.frame
             let made = await Task.detached {
                 let room = Self.small(image).map { r in
                     RoomCanvas.emptied(room: r, place: CGRect(x: f.x * Double(r.width), y: f.y * Double(r.height), width: f.width * Double(r.width), height: f.height * Double(r.height)))
                 }
-                return (room, desk.flatMap(Self.small))
+                return room
             }.value
-            if let room = made.0 { thumbs[saved.id] = (room, made.1) }
+            if let made { thumbs[saved.id] = made }
         }
     }
 
@@ -327,10 +327,10 @@ struct RoomPanel: View {
     }
 }
 
-/// A saved room with this take's camera in its camera box, and the desk in front.
+/// A saved room with this take's camera in its camera box. Nothing is drawn over the take's picture.
 private struct RoomTile: View {
     let saved: Rooms.Saved
-    let thumb: (room: CGImage, desk: CGImage?)?
+    let thumb: CGImage?
     let take: CGImage?
     let selected: Bool
     let checking: Bool
@@ -360,12 +360,11 @@ private struct RoomTile: View {
     @ViewBuilder private func picture(_ size: CGSize) -> some View {
         if let thumb {
             ZStack(alignment: .topLeading) {
-                Image(decorative: thumb.room, scale: 1).resizable().frame(width: size.width, height: size.height)
+                Image(decorative: thumb, scale: 1).resizable().frame(width: size.width, height: size.height)
                 if let take {
                     let r = RoomJob.cameraRect(saved.room.frame, camera: CGSize(width: take.width, height: take.height), in: size)
                     Image(decorative: take, scale: 1).resizable().frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
                 }
-                if let desk = thumb.desk { Image(decorative: desk, scale: 1).resizable().frame(width: size.width, height: size.height) }
             }
         }
     }

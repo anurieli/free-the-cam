@@ -175,7 +175,7 @@ final class RawPackageTests: XCTestCase {
         let out = try package.write(in: temp.appendingPathComponent("out"))
         XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: out.appendingPathComponent("room").path)), ["desk.png", "room.json"])
         let readme = try String(contentsOf: out.appendingPathComponent("README.txt"))
-        XCTAssertTrue(readme.contains("desk.png is the desk"), readme)
+        XCTAssertTrue(readme.contains("desk.png is the room's desk"), readme)
         XCTAssertTrue(readme.contains("room.json says how"), readme)
         XCTAssertFalse(readme.contains("room.png is the picture"), readme)
         XCTAssertTrue(readme.contains("Could not be found, and is not in here:\n    room/room.png"), readme)

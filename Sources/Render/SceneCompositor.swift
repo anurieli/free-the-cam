@@ -264,7 +264,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     }
 
     /// `room` and `desk` (canvas-sized) scaled to the frame, and `camera` kept to its shape and centered in `place` (fractions from the top left) between them.
-    /// The camera's left, right and top edges fade into the room. The bottom fades too, unless the desk layer covers it. No camera: the room and desk alone.
+    /// All four of the camera's edges fade into the room, the bottom like the rest: the desk layer is never drawn over the camera's picture, so a hand or the mic crossing the bottom is never cut. No camera: the desk is drawn over the room, as the room's own picture.
     static func room(_ room: CIImage, desk: CIImage?, place: CGRect, size: CGSize, camera: CIImage?) -> CIImage {
         let whole = CGRect(origin: .zero, size: size)
         func toFrame(_ image: CIImage) -> CIImage {
@@ -283,15 +283,13 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             (CGPoint(x: target.maxX, y: 0), CGPoint(x: target.maxX - f, y: 0)),
             (CGPoint(x: 0, y: target.maxY), CGPoint(x: 0, y: target.maxY - f)),
         ]
-        if desk == nil { ramps.append((CGPoint(x: 0, y: target.minY), CGPoint(x: 0, y: target.minY + f))) }
+        ramps.append((CGPoint(x: 0, y: target.minY), CGPoint(x: 0, y: target.minY + f)))
         let mask = ramps.reduce(CIImage(color: .white).cropped(to: target)) { mask, ramp in
             CIFilter(name: "CILinearGradient", parameters: [
                 "inputPoint0": CIVector(cgPoint: ramp.0), "inputPoint1": CIVector(cgPoint: ramp.1),
                 "inputColor0": CIColor.black, "inputColor1": CIColor.white,
             ])!.outputImage!.cropped(to: target).applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: mask])
         }
-        var out = fitted.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: toFrame(room), kCIInputMaskImageKey: mask])
-        if let desk { out = toFrame(desk).composited(over: out) }
-        return out.cropped(to: whole)
+        return fitted.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: toFrame(room), kCIInputMaskImageKey: mask]).cropped(to: whole)
     }
 }
