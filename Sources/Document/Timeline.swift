@@ -204,6 +204,8 @@ package struct Timeline: Codable, Equatable {
     package var gradeParts: [String: [Grade.Part]]?
     /// Stretches of a recording's file whose frames were stretched to its size, for each recording, in the file's own time. New in 1.31.
     package var shapes: [String: [ShapeFix]]?
+    /// The room the take sits in. nil: none. New in 1.37.
+    package var room: RoomRef?
 
     package init() {}
 

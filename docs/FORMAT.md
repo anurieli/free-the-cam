@@ -59,6 +59,7 @@ Any of them can be missing.
 - `timeline.grade` and `timeline.grade2`: the color of camera 1 and of camera 2, a **grade**. Missing: as recorded. A grade has `look` (a palette: `natural`, `golden`, `tealOrange`, `moody`, `film`, `pastel`, `earth` or `noir`, or missing), `intensity` (0 to 1, of the look and the LUT, 1 if missing), `lut` (a file name in the LUTs folder, below) and the sliders `exposure`, `contrast`, `highlights`, `shadows`, `warmth`, `tint` and `saturation`, each from -1 to 1 and 0 if missing. The order is LUT, then look, then sliders. A grade with no look and no LUT and every slider at 0, or with an intensity of 0 and no sliders, changes nothing. Color is only in what plays and in exports: the recording is never changed. New in 1.29. Older versions ignore it and show the picture as recorded, and drop it when they save. A look or a key this version doesn't know is left out.
 - `timeline.gradeParts`: for each recording's file name, a list of `range` (`start` and `end`, in that recording's own seconds) and `grade`: a part's own color, which wins over `grade` and `grade2` there, whichever camera plays. A part that was moved or copied follows the recording it was made from, like `angleRanges`. A `grade` that changes nothing there means as recorded. New in 1.29.
 - `timeline.shapes`: for each recording's file name, a list of stretches whose frames were stretched to the file's size, because the camera was switched to another shape while it was filmed. Each has `from` (seconds, in that file's own time, not the edited video's), `to` (seconds, missing: to the end of the file), and `width` and `height`: the shape the frames really had, such as 16 and 9, or 4 and 3. From `from` on, the frames are drawn at that shape and fill the frame. Missing: nothing is stretched. Left out when empty. An entry whose `width` or `height` isn't above zero is ignored, and so are keys it doesn't know. The recording is never changed. New in 1.31. Older versions ignore it and show the stretched picture.
+- `timeline.room`: the room the take sits in: `id` (the room's id, see **Rooms**), `name` (its name when it was put on, shown if the room is gone) and `at` (the camera 1 time, in recording seconds, of the frame the room's light is matched to). Missing: no room. A room whose folder is missing is not applied. New in 1.37. Older versions ignore it and show the picture as before, and drop it when they save.
 - `timeline.scenes`: layouts changed after recording. For each video's file name, a list of `changes` like those in **scene**, used in place of them.
 - `history`: `past` and `future`, the steps that can be undone and redone. Each has a `name` and the `state` (`timeline` and `more`) on the other side of it.
 - `waiting`: recordings, as `file` and `length`, whose real picture is on a camera's own card. They need it until `timeline.pictures` covers them. New in 1.8.
@@ -95,6 +96,17 @@ The raw files are never graded. `color.json` has `schema` (`freethecam.color/1`)
 ## LUTs
 
 `~/Library/Application Support/Free the Cam/LUTs/` has the LUT files a grade's `lut` names, as 3D `.cube` files (`LUT_3D_SIZE` 2 to 65, `DOMAIN_MIN` and `DOMAIN_MAX`, comments with `#`, red changing fastest). A LUT is added by copying a file in, and an existing file is never replaced: the same bytes keep the name, a different file gets a number (`Warm 2.cube`). A look made from a photo is saved the same way. A line `# PALETTE r g b r g b ...` (five colors from 0 to 1, dark to light) says what it looks like. A name is a plain file name: one with a folder, `..` or a leading dot is never used. A LUT that is missing or can't be read is not applied. New in 1.29.
+
+## Rooms
+
+`~/Library/Application Support/Free the Cam/Rooms/<id>/` is one room, where `<id>` is a UUID made when the room is made, so renaming a room never takes it off the takes that use it. It has:
+
+- `room.png`: the room, full size, with the reference frame inside it.
+- `desk.png`: the desk layer, with transparency. Only if there is one.
+- `room.json`: `schema` (`freethecam.room/1`), `id`, `name`, `made` (a date, ISO 8601), `frame` (where the camera goes: `x`, `y`, `width` and `height`, as fractions of the room from the top left), `desk` (where the desk layer starts, as a fraction of the height; missing when there is none), `camera` (the camera size it was made from: `width` and `height` in pixels), `size` (`small`, `medium` or `large`: the camera's height is 0.5, 0.6 or 0.7 of the room's), `words` (his description) and `model` (the AI model that made it).
+- `reference.jpg`: the frame it was made from, for the fit check and for making it again.
+
+Renaming changes only `name` in `room.json`. A name is shown, never used as a path. Two rooms may not share a name: the same name again gets a number (`Office 2`). A room folder is never written over, and deleting a room moves its folder to the Trash. New in 1.37.
 
 ## Versions
 
