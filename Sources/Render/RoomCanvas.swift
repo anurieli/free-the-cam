@@ -92,14 +92,24 @@ package enum RoomCanvas {
         }
     }
 
-    /// The room at its own size with the camera box filled as `withoutFrame` fills it, so no frame from the session it was made in shows
-    /// where the take's camera doesn't cover the box (a camera of another shape, or none). Outside the box, the room as it is, healed edge and all. `place` in pixels from the top left.
-    package static func emptied(room: CGImage, place: CGRect) -> CGImage {
-        let fill = withoutFrame(room: room, place: place, width: min(room.width, 1920))
+    /// The room at its own size with the camera box filled as `withoutFrame` fills it, so no frame from the session it was made in shows. Outside the box, the room as it is, healed edge and all.
+    /// `keep`: the part of the box the take's camera covers, left as it is, so the camera's faded edges blend into the frame the room was made around; only the rest of the box is filled.
+    /// nil: the whole box. `place` and `keep` in pixels from the top left.
+    package static func emptied(room: CGImage, place: CGRect, keep: CGRect? = nil) -> CGImage {
         let size = CGSize(width: room.width, height: room.height), full = CGRect(origin: .zero, size: size)
+        let kept = keep.map { $0.intersection(place) } ?? .null
+        // The camera covers the whole box: nothing of the old frame shows, so the room stays exactly as it is.
+        if !kept.isNull, kept.insetBy(dx: -1.5, dy: -1.5).contains(place) { return room }
+        let fill = withoutFrame(room: room, place: place, width: min(room.width, 1920))
         return picture(size) { c in
             c.draw(room, in: full)
             c.clip(to: flipped(place, height: size.height))
+            if !kept.isNull, !kept.isEmpty {
+                // Even-odd: the box without the camera's part.
+                c.addRect(flipped(place, height: size.height))
+                c.addRect(flipped(kept, height: size.height))
+                c.clip(using: .evenOdd)
+            }
             c.draw(fill, in: full)
         }
     }

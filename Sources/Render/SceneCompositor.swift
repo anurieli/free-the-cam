@@ -176,7 +176,9 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
                 let picture = draw(scene, size: inner, camera: c, screen: screen)
                 return blurs.isEmpty ? picture : Blur.draw(blurs, at: recorded, on: picture, size: inner)
             }
-            return Self.room(room.room, desk: room.desk, place: room.look.place, size: size, camera: inner)
+            // No camera picture: the room with the whole box filled, so the frame it was made around never shows.
+            let alone = inner == nil ? room.look.empty.map { e in cube.map { GradeTools.apply(cube: $0, to: e) } ?? e } : nil
+            return Self.room(alone ?? room.room, desk: room.desk, place: room.look.place, size: size, camera: inner)
         }
         var picture = draw(scene, size: size, camera: camera, screen: screen)
         if !blurs.isEmpty { picture = Blur.draw(blurs, at: recorded, on: picture, size: size) }

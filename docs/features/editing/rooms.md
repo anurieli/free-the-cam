@@ -18,7 +18,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - While a room is on, the picture is 3840 by 2160, and your camera is scaled down to fit its place in the room. The recording is never changed.
 - Camera and Overlay show the room. In Overlay the screen floats over the camera, inside the camera box. In Background the screen fills the picture, and the room is not used.
 - Where camera 2 plays, the picture is as without a room: camera 2 fills the 3840 by 2160 frame, with its own color, and blurs there cover the whole picture.
-- Where your camera does not cover its place in the room (a camera of another shape than the one the room was made with), the room fills it. A person from the session the room was made in never shows. The tiles show the same.
+- Where your camera does not cover its place in the room (a camera of another shape than the one the room was made with), the room fills it. A person from the session the room was made in never shows. Under your camera the room keeps the frame it was made around, so your edges fade into matching pixels. The tiles show the same.
 - What plays in the editor is what exports. Hold `\` to see the picture without color, the room included.
 - A room is kept on this Mac, with a name. Rename it, or delete it to the macOS Trash from its right-click menu. A room is never written over. The same name again gets a number.
 - A take whose room is gone, or whose room picture can't be read, plays as before, and the tab says so.
@@ -74,6 +74,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | An export started right after a room went on could leave it out, and opening the media again (a cleaned voice, a part found) could drop it. | Export, Save to media and the finished package wait for the room, and the media is always replaced with the room kept. |
 | 2026-12-10 | A room just made took its light from wherever the playhead had moved while it was made, and closing the take did not stop a make. | It is lit from the moment it was made from. Closing the take stops the make before any room is asked of KIE. |
 | 2026-12-10 | Checking what a batch save leaves out made every take's 4K room ready first, and the KIE key was deleted before the new one was saved. | The check reads only the timing. The key is changed in place, so a failed save keeps the old one. `--room-check` refuses a folder with an earlier run's choices. |
+| 2026-12-10 | Filling the whole camera box left a light, soft band along every faded edge of the camera, worst at the bottom, since the edges faded into a fill with no person. | Only the strips the camera doesn't cover are filled. Under the camera the room keeps the frame it was made around; with the same shape nothing is filled at all. With no camera picture, the whole box is filled. |
 
 ## Known limits
 

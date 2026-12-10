@@ -975,9 +975,11 @@ final class RoomTests: XCTestCase {
             let room = Room(name: "Square", frame: .init(x: place.minX / 3840, y: place.minY / 2160, width: place.width / 3840, height: place.height / 2160),
                             camera: .init(width: 1440, height: 1080), size: .medium, words: "", model: "nano-banana-2-1")
             let saved = try Rooms.save(room, image: image, desk: nil, reference: flat(old, 144, 108))
-            let look = try XCTUnwrap(RoomLook.make(saved, take: nil))
+            // A 16:9 take in that box: it fills the width, with a strip above and below.
+            // Lit as the reference, so the light match moves nothing here.
+            let look = try XCTUnwrap(RoomLook.make(saved, take: flat(old, 192, 108)))
+            XCTAssertNotNil(look.empty, "a room for a frame with no camera picture")
 
-            // A 16:9 camera in that box: it fills the width, with a strip above and below.
             let wide = CIImage(cgImage: flat(Self.cameraColor, 1920, 1080))
             let out = SceneCompositor.drawRoom(look, size: Self.frame, camera: wide, cube: nil)
             let target = SceneCompositor.roomTarget(camera: CGSize(width: 1920, height: 1080), place: look.place, size: Self.frame)
@@ -991,9 +993,53 @@ final class RoomTests: XCTestCase {
             XCTAssertLessThan(worst, 90, "no red from the old frame in the strips (the room's red is 51)")
             near(pixel(out, 100, 100), bytes(Self.roomColor), "outside the box, the room as it is")
 
-            // No camera at all: the room where the camera would be.
-            let alone = SceneCompositor.room(look.image, desk: nil, place: look.place, size: Self.frame, camera: nil)
+            // Under the camera, the old frame stays, so the camera's faded edges blend into it.
+            XCTAssertGreaterThan(pixel(SceneCompositor.room(look.image, desk: nil, place: look.place, size: Self.frame, camera: nil), Int(place.midX), Int(place.midY))[0], 200)
+
+            // No camera picture at all: the whole box is filled.
+            let alone = SceneCompositor.frame(SceneLayout(), size: Self.frame, camera: nil, screen: nil, cube: nil, blurs: [], at: 0, room: SceneCompositor.gradedRoom(look, cube: nil))
             XCTAssertLessThan(pixel(alone, Int(place.midX), Int(place.midY))[0], 90, "the middle of the box")
+            for y in [Int(place.minY) + 3, Int(place.maxY) - 3] { XCTAssertLessThan(pixel(alone, Int(place.midX), y)[0], 90, "the box's edge at \(y)") }
+
+            // No take frame to know the shape by: the whole box is filled.
+            let unknown = try XCTUnwrap(RoomLook.make(saved, take: nil))
+            XCTAssertNil(unknown.empty)
+            XCTAssertLessThan(pixel(SceneCompositor.room(unknown.image, desk: nil, place: unknown.place, size: Self.frame, camera: nil), Int(place.midX), Int(place.midY))[0], 90)
+        }
+    }
+
+    /// A take of the shape the room was made with covers the whole box: the room is left exactly as made, so the camera's faded edges blend into the frame it was made around.
+    func testRoomOfTheSameShapeKeepsItsFrame() async throws {
+        try await withRooms {
+            let place = RoomCanvas.place(camera: CGSize(width: 1920, height: 1080), size: .medium)
+            // A frame with detail, so a fill would show.
+            let image = RoomCanvas.picture(Self.frame) { g in
+                g.setFillColor(CGColor(srgbRed: Self.roomColor.0, green: Self.roomColor.1, blue: Self.roomColor.2, alpha: 1))
+                g.fill(CGRect(origin: .zero, size: Self.frame))
+                let box = RoomCanvas.flipped(place, height: 2160)
+                for i in 0..<12 {
+                    g.setFillColor(CGColor(srgbRed: Double(i) / 12, green: 0.9 - Double(i) / 20, blue: 0.3, alpha: 1))
+                    g.fill(CGRect(x: box.minX + CGFloat(i) * box.width / 12, y: box.minY, width: box.width / 12, height: box.height))
+                }
+            }
+            let rect = CGRect(x: place.minX / 3840, y: place.minY / 2160, width: place.width / 3840, height: place.height / 2160)
+            let room = Room(name: "Same", frame: .init(x: place.minX / 3840, y: place.minY / 2160, width: place.width / 3840, height: place.height / 2160),
+                            camera: .init(width: 1920, height: 1080), size: .medium, words: "", model: "nano-banana-2-1")
+            let reference = flat((0.5, 0.5, 0.5), 192, 108), take = flat((0.55, 0.5, 0.45), 192, 108)
+            let saved = try Rooms.save(room, image: image, desk: nil, reference: reference)
+            let made = try XCTUnwrap(Rooms.image(saved.image))
+            XCTAssertTrue(RoomCanvas.emptied(room: made, place: place, keep: RoomCanvas.flipped(SceneCompositor.roomTarget(camera: CGSize(width: 1920, height: 1080), place: rect, size: Self.frame), height: 2160)) === made, "nothing filled")
+
+            let look = try XCTUnwrap(RoomLook.make(saved, take: take))
+            let match = RoomCanvas.matchCube(reference: reference, take: take)
+            let expected = RoomLook(id: saved.id, room: made, desk: nil, place: rect, match: match)
+            let a = block(look.image, CGRect(origin: .zero, size: Self.frame), height: 2160), b = block(expected.image, CGRect(origin: .zero, size: Self.frame), height: 2160)
+            var worst = 0
+            for y in stride(from: Int(place.minY), to: Int(place.maxY), by: 5) { for x in stride(from: Int(place.minX), to: Int(place.maxX), by: 5) {
+                let i = (y * 3840 + x) * 4
+                for k in 0..<3 { worst = max(worst, abs(Int(a[i + k]) - Int(b[i + k]))) }
+            } }
+            XCTAssertLessThanOrEqual(worst, 1, "inside the box, the frame the room was made around")
         }
     }
 
