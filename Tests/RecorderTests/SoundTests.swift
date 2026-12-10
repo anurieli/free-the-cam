@@ -365,6 +365,82 @@ extension SoundTests {
         XCTAssertLessThan(made.count, 3, "it stops once the editor is closed")
     }
 
+    @MainActor func testAPeekEndsWhenTheSoundGoesAway() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        let raw = SoundFixture.stem(dir) + "_1.WAV"
+        edit.choose(sound: Sound.builtIn[0])
+        try await edit.voiceReady()
+        let sounded = edit.media!.voiceFiles[0]
+        func peek() async throws {
+            edit.peekSound(true)
+            try await edit.voiceReady()
+            XCTAssertTrue(edit.media!.voiceFiles[0].lastPathComponent.hasSuffix("-voice1.wav"))
+            XCTAssertFalse(edit.ready)
+        }
+
+        // Undo of the pick while peeking: Clean was off before it, so the voice is as recorded.
+        try await peek()
+        edit.undo()
+        XCTAssertNil(edit.timeline.sound); XCTAssertFalse(edit.timeline.clean)
+        XCTAssertFalse(edit.soundPeeking)
+        try await edit.voiceReady()
+        XCTAssertEqual(edit.media!.voiceFiles[0].lastPathComponent, raw)
+        XCTAssertTrue(edit.ready, "no key-up needed")
+
+        // Redo: the sound, not the peek.
+        edit.redo()
+        try await edit.voiceReady()
+        XCTAssertEqual(edit.media!.voiceFiles[0], sounded)
+        XCTAssertTrue(edit.ready)
+
+        // Clean off while peeking: both off, and the voice as recorded, not Clean's.
+        try await peek()
+        edit.toggleClean()
+        XCTAssertFalse(edit.soundPeeking)
+        try await edit.voiceReady()
+        XCTAssertEqual(edit.media!.voiceFiles[0].lastPathComponent, raw)
+        XCTAssertTrue(edit.ready)
+
+        // No Sound while peeking: Clean stays, and so does its voice.
+        edit.undo()
+        try await edit.voiceReady()
+        XCTAssertEqual(edit.media!.voiceFiles[0], sounded)
+        try await peek()
+        edit.choose(sound: nil)
+        XCTAssertFalse(edit.soundPeeking)
+        try await edit.voiceReady()
+        XCTAssertTrue(edit.media!.voiceFiles[0].lastPathComponent.hasSuffix("-voice1.wav"))
+        XCTAssertTrue(edit.ready)
+        edit.peekSound(false)  // the late key-up changes nothing
+        XCTAssertFalse(edit.cleaning)
+    }
+
+    @MainActor func testAPartAddedWithASoundOnGetsItToo() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        let sound = Sound.builtIn[1]
+        edit.choose(sound: sound)
+        try await edit.voiceReady()
+        // Inserted at 2 s, then recorded after the end: each shows in the open editor as it lands.
+        let two = try await SoundFixture.take(2, in: dir)
+        try await EditorModel.record(.init(take: edit.take, start: 2, kind: .insert), with: two, marks: [])
+        await edit.landed(two.lastPathComponent, after: 6) {}
+        let three = try await SoundFixture.take(3, in: dir)
+        try await EditorModel.record(.init(take: edit.take, start: 0, kind: .more), with: three, marks: [])
+        await edit.landed(three.lastPathComponent, after: 6) {}
+        try await edit.voiceReady()
+        XCTAssertNil(edit.problem)
+        let files = edit.media!.voiceFiles
+        XCTAssertEqual(files.count, 3)
+        XCTAssertTrue(files.allSatisfy { $0.lastPathComponent.contains("-sound1-\(sound.fingerprint)") }, "\(files)")
+        for file in files {
+            let stem = file.lastPathComponent.components(separatedBy: "-").first!
+            XCTAssertEqual(try AVAudioFile(forReading: file).length, try AVAudioFile(forReading: dir.appendingPathComponent(stem + ".WAV")).length, stem)
+        }
+        XCTAssertTrue(edit.ready)
+    }
+
     @MainActor func testPeekingPlaysTheCleanVoiceAndADragIsMadeOnce() async throws {
         let edit = try await SoundFixture.editor(in: dir)
         defer { edit.close() }
@@ -605,18 +681,19 @@ extension SoundFixture {
         XCTAssertEqual(w.status, .completed, "\(String(describing: w.error))")
     }
 
+    /// Recording `n` in `dir`: 6 s of picture, and with `wav` its own mic file, a little quieter for each `n` so each is measured on its own.
+    static func take(_ n: Int, in dir: URL, wav: Bool = true) async throws -> URL {
+        let movie = dir.appendingPathComponent("\(stem(dir))_\(n).mov")
+        try await Self.movie(movie, seconds: 6)
+        if wav { _ = try Self.wav(speechLike().prefix(48000 * 6).map { $0 * (1 - 0.15 * Float(n - 1)) }, in: dir, name: "\(stem(dir))_\(n).WAV") }
+        return movie
+    }
+
     /// A take of 6 s with its mic file, open in the editor. With `withAddedPart`, a part inserted at 2 s and one recorded after it,
     /// each with its own mic file. Without `wav`, picture only.
     @MainActor static func editor(in dir: URL, withAddedPart: Bool = false, wav: Bool = true) async throws -> EditorModel {
         _ = NSApplication.shared
-        let voice = Array(speechLike().prefix(48000 * 6))
-        func take(_ n: Int) async throws -> URL {
-            let movie = dir.appendingPathComponent("\(stem(dir))_\(n).mov")
-            try await Self.movie(movie, seconds: 6)
-            // Each its own, so each is measured on its own.
-            if wav { _ = try Self.wav(voice.map { $0 * (1 - 0.15 * Float(n - 1)) }, in: dir, name: "\(stem(dir))_\(n).WAV") }
-            return movie
-        }
+        func take(_ n: Int) async throws -> URL { try await Self.take(n, in: dir, wav: wav) }
         let one = try await take(1)
         if withAddedPart {
             try await EditorModel.record(.init(take: await TakeLibrary.item(one), start: 0, kind: .more), with: try await take(2), marks: [])

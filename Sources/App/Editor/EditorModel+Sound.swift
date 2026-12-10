@@ -98,13 +98,6 @@ extension EditorModel {
         change("Reset Sound") { $0.sound = sound }
     }
 
-    /// Plays the voice without the sound while `on`, to hear the difference. Never saved, and nothing to export meanwhile.
-    func peekSound(_ on: Bool) {
-        guard soundPeeking != on, !on || (canSound && timeline.voiceChoice.sound != nil) else { return }
-        soundPeeking = on
-        switchVoice()
-    }
-
     /// For tests: waits until no voice is being made.
     func voiceReady() async throws {
         for _ in 0..<1200 {

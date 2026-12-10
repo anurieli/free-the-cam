@@ -62,8 +62,9 @@ final class EditorModel: ObservableObject {
     @Published private(set) var partPictures: [String: [(time: Double, image: CGImage)]] = [:]
     /// A voice is being made: cleaned, or with its sound. The voice that plays now plays until it is ready.
     @Published private(set) var cleaning = false
-    /// The voice plays as Clean makes it, without the sound, while a key is held. Never saved.
-    @Published var soundPeeking = false
+    /// The voice plays as Clean makes it, without the sound, while a key is held. Never saved. Only `peekSound` sets it,
+    /// and it ends by itself when the sound goes away.
+    @Published private(set) var soundPeeking = false
     /// Counts each change to the voice asked for. A voice made for an older one is dropped when it is ready.
     private(set) var voiceGeneration = 0
     private var voiceAsked: VoiceChoice?
@@ -410,7 +411,17 @@ final class EditorModel: ObservableObject {
 
     /// The voice to play: what the edit asks for, as it was before a drag until the drag ends, and without the sound while peeking.
     var wantedVoice: VoiceChoice {
-        soundPeeking ? .init(clean: true, sound: nil) : (dragStart ?? timeline).voiceChoice
+        peeking ? .init(clean: true, sound: nil) : (dragStart ?? timeline).voiceChoice
+    }
+
+    /// A peek counts only while the edit has a sound to hear without.
+    private var peeking: Bool { soundPeeking && timeline.voiceChoice.sound != nil }
+
+    /// Plays the voice without the sound while `on`, to hear the difference. Never saved, and nothing to export meanwhile.
+    func peekSound(_ on: Bool) {
+        guard soundPeeking != on, !on || (canSound && timeline.voiceChoice.sound != nil) else { return }
+        soundPeeking = on
+        switchVoice()
     }
 
     /// Loads the voice the edit asks for: plain, cleaned, or with its sound, for every recording in the take.
@@ -465,7 +476,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Ready to export: the voice in use is the one the edit asks for.
-    var ready: Bool { media != nil && !cleaning && !soundPeeking }
+    var ready: Bool { media != nil && !cleaning && !peeking }
 
     // MARK: Playing
 
@@ -814,6 +825,8 @@ final class EditorModel: ObservableObject {
     }
 
     private func changed(onlyNotes: Bool = false) {
+        // Undo, No Sound or Clean off took the sound away: the peek ends with it, key-up or not.
+        if soundPeeking, timeline.voiceChoice.sound == nil { soundPeeking = false }
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }), finds?.cuts?.contains(where: { $0.id == id }) != true { selection = nil }
         if case let .blur(id)? = selection, timeline.blur(id) == nil { selection = nil }
         if case let .note(id)? = selection, note(id) == nil { selection = nil }
