@@ -126,12 +126,12 @@ package struct RawPackage {
             }
             let target = Self.folder(name, title: fileTitle, in: place)
             let saved = edit.room.flatMap { Rooms.find($0.id) }
-            let roomFailed = saved.map { copyRoom($0, into: work) } ?? []
+            let room = saved.map { copyRoom($0, into: work) } ?? (copied: [], failed: [])
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             let list = CutList(take: name, fps: fps, width: Int(size.width), height: Int(size.height), parts: parts, edit: edit)
             try encoder.encode(list).write(to: work.appendingPathComponent("cuts.json"))
-            for (file, text) in [("edit.fcpxml", fcpxml()), ("edit-premiere.xml", premiere(in: target)), ("edit.edl", edl()), ("README.txt", readme(room: saved != nil, roomFailed: roomFailed))] {
+            for (file, text) in [("edit.fcpxml", fcpxml()), ("edit-premiere.xml", premiere(in: target)), ("edit.edl", edl()), ("README.txt", readme(roomCopied: room.copied, roomFailed: room.failed))] {
                 try Data(text.utf8).write(to: work.appendingPathComponent(file))
             }
             if !notes.isEmpty || !general.isEmpty {
@@ -152,18 +152,19 @@ package struct RawPackage {
     // MARK: Room
 
     /// The room's own files, so the room can be used again outside the app. A take with no room, or whose room folder is gone, simply has no `room/` folder.
-    /// Files that could not be copied are named in the readme, and never stop the export.
-    func copyRoom(_ saved: Rooms.Saved, into work: URL) -> [String] {
+    /// What landed in `room/` and what did not. A failed file never stops the export, and an empty `room/` is not left behind.
+    func copyRoom(_ saved: Rooms.Saved, into work: URL) -> (copied: [String], failed: [String]) {
         let fm = FileManager.default
         let to = work.appendingPathComponent("room", isDirectory: true)
-        guard (try? fm.createDirectory(at: to, withIntermediateDirectories: true)) != nil else { return ["room/"] }
-        var failed: [String] = []
+        guard (try? fm.createDirectory(at: to, withIntermediateDirectories: true)) != nil else { return ([], ["room/"]) }
+        var copied: [String] = [], failed: [String] = []
         for file in ["room.png", "desk.png", "room.json"] {
             let from = saved.folder.appendingPathComponent(file)
             guard fm.fileExists(atPath: from.path) else { continue }
-            if (try? fm.copyItem(at: from, to: to.appendingPathComponent(file))) == nil { failed.append("room/\(file)") }
+            if (try? fm.copyItem(at: from, to: to.appendingPathComponent(file))) == nil { failed.append("room/\(file)") } else { copied.append(file) }
         }
-        return failed
+        if copied.isEmpty { try? fm.removeItem(at: to) }
+        return (copied, failed)
     }
 
     // MARK: Color
@@ -430,7 +431,7 @@ package struct RawPackage {
         return out
     }
 
-    func readme(room: Bool = false, roomFailed: [String] = []) -> String {
+    func readme(roomCopied: [String] = [], roomFailed: [String] = []) -> String {
         var lines = ["\(title)", "", "Everything recorded for this video, uncut. The cuts are in separate files.", ""]
         func list(_ name: String, _ files: [Source], _ what: String) {
             if !files.isEmpty { lines.append("\(name)/  \(what)"); lines += files.map { "    \($0.file)" } }
@@ -454,7 +455,10 @@ package struct RawPackage {
             let cubes = [edit.grade, edit.grade2].enumerated().compactMap { i, g in g.map { !$0.isNone } == true ? "color-camera-\(i + 1).cube" : nil }
             lines.append("The raw files have no color change. color.json says what was set" + (cubes.isEmpty ? "." : ", and \(cubes.joined(separator: " and ")) \(cubes.count == 1 ? "is" : "are") the same color, to put on that camera's clips."))
         }
-        if room { lines.append("room/ has the room the take sits in: room.png is the picture, desk.png is the desk laid over the bottom of the camera when there is one, and room.json says how it was made. The raw files are the camera alone, without the room.") }
+        if !roomCopied.isEmpty {
+            let what = [("room.png", "room.png is the picture"), ("desk.png", "desk.png is the desk laid over the bottom of the camera"), ("room.json", "room.json says how it was made")].filter { roomCopied.contains($0.0) }.map(\.1)
+            lines.append("room/ has the room the take sits in: " + what.joined(separator: ", ") + ". The raw files are the camera alone, without the room.")
+        }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
         let lost = missing + roomFailed
         if !lost.isEmpty { lines += ["", "Could not be found, and is not in here:"] + lost.map { "    \($0)" } }

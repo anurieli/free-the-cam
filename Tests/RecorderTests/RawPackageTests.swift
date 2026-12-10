@@ -108,4 +108,42 @@ final class RawPackageTests: XCTestCase {
         let none = try package(room: nil).write(in: out)
         XCTAssertFalse(fm.fileExists(atPath: none.appendingPathComponent("room").path))
     }
+
+    /// A room file that cannot be copied is named under "Could not be found", and the readme only describes what landed.
+    func testRoomReadmeOnlyDescribesWhatWasCopied() throws {
+        let fm = FileManager.default
+        let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let old = Rooms.folder
+        Rooms.folder = temp.appendingPathComponent("Rooms")
+        let id = UUID()
+        let dir = Rooms.folder.appendingPathComponent(id.uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: dir.appendingPathComponent("room.png").path)
+            Rooms.folder = old
+            try? fm.removeItem(at: temp)
+        }
+        for f in ["room.png", "desk.png"] { try Data(f.utf8).write(to: dir.appendingPathComponent(f)) }
+        let room = Room(id: id, name: "Office", made: Date(timeIntervalSince1970: 1_800_000_000), frame: .init(x: 0.2, y: 0.17, width: 0.6, height: 0.6),
+                        desk: 0.8, camera: .init(width: 1920, height: 1440), size: .medium, words: "An office", model: "nano-banana-2-1")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(room).write(to: dir.appendingPathComponent("room.json"))
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.appendingPathComponent("room.png").path)
+        XCTAssertNotNil(Rooms.find(id))
+        let movie = temp.appendingPathComponent("a.mov")
+        try Data("m".utf8).write(to: movie)
+        var t = Timeline()
+        t.room = Timeline.RoomRef(id: id, name: "Office", at: 0)
+        let s = RawPackage.Source(file: "a.mov", url: movie, length: 10, width: 1920, height: 1080)
+        let package = RawPackage(name: "REC_1", title: "T", fps: 30, size: CGSize(width: 1920, height: 1080), videos: [s], audios: [], screens: [],
+                                 parts: [.init(video: "a.mov", audio: nil, screen: nil, start: 0, end: 1, at: 0, heard: [])], edit: t, transcript: nil)
+        let out = try package.write(in: temp.appendingPathComponent("out"))
+        XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: out.appendingPathComponent("room").path)), ["desk.png", "room.json"])
+        let readme = try String(contentsOf: out.appendingPathComponent("README.txt"))
+        XCTAssertTrue(readme.contains("desk.png is the desk"), readme)
+        XCTAssertTrue(readme.contains("room.json says how"), readme)
+        XCTAssertFalse(readme.contains("room.png is the picture"), readme)
+        XCTAssertTrue(readme.contains("Could not be found, and is not in here:\n    room/room.png"), readme)
+    }
 }
