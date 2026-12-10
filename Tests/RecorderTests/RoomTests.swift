@@ -1,7 +1,10 @@
+import CoreGraphics
+import CoreImage
 import XCTest
 @testable import Document
+@testable import Render
 
-/// Rooms: the saved room file and the take's pointer to one.
+/// Rooms: the saved room file, the take's pointer to one, and the image math that makes a room. Made-up pictures, no network.
 final class RoomTests: XCTestCase {
     private func sample() -> Room {
         Room(id: UUID(), name: "Office", made: Date(timeIntervalSince1970: 1_800_000_000),
@@ -47,4 +50,325 @@ final class RoomTests: XCTestCase {
         XCTAssertEqual(RoomSize.large.height, 0.7)
         XCTAssertEqual(RoomSize.allCases.map(\.label), ["Small", "Medium", "Large"])
     }
+
+    // MARK: The image math
+
+    private struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    private func context(_ w: Int, _ h: Int) -> CGContext {
+        let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.interpolationQuality = .high
+        return c
+    }
+
+    private func image(_ bytes: [UInt8], _ w: Int, _ h: Int) -> CGImage {
+        let c = context(w, h)
+        var copy = bytes
+        copy.withUnsafeMutableBytes { raw in
+            let to = c.data!.assumingMemoryBound(to: UInt8.self)
+            for y in 0..<h { (to + y * c.bytesPerRow).update(from: raw.baseAddress!.assumingMemoryBound(to: UInt8.self) + y * w * 4, count: w * 4) }
+        }
+        return c.makeImage()!
+    }
+
+    /// Seeded noise at three sizes with a few shapes on it. `tint` scales red, green and blue.
+    private func noise(_ w: Int, _ h: Int, seed: UInt64, tint: SIMD3<Double> = .one) -> CGImage {
+        var rng = Seeded(state: seed)
+        func color() -> [Double] { (0..<3).map { Double.random(in: 0.08...0.95, using: &rng) * tint[$0] } }
+        let c = context(w, h)
+        for (cell, alpha) in [(64, 1.0), (16, 0.55), (5, 0.35)] {
+            let cw = w / cell + 3, ch = h / cell + 3
+            var bytes = [UInt8](repeating: 255, count: cw * ch * 4)
+            for i in 0..<(cw * ch) { let k = color(); for j in 0..<3 { bytes[i * 4 + j] = UInt8(k[j] * 255) } }
+            c.setAlpha(alpha)
+            c.draw(image(bytes, cw, ch), in: CGRect(x: -cell, y: -cell, width: cw * cell, height: ch * cell))
+        }
+        c.setAlpha(1)
+        for i in 0..<10 {
+            let k = color(), s = Double.random(in: 0.05...0.2, using: &rng) * Double(w)
+            let r = CGRect(x: Double.random(in: 0...Double(w), using: &rng) - s / 2, y: Double.random(in: 0...Double(h), using: &rng) - s / 2, width: s, height: s * 0.7)
+            c.setFillColor(red: k[0], green: k[1], blue: k[2], alpha: 0.8)
+            if i % 2 == 0 { c.fill(r) } else { c.fillEllipse(in: r) }
+        }
+        return c.makeImage()!
+    }
+
+    /// `picture` with a black and a white patch in each corner region, as a real frame has deep shadows and highlights. The cubes' tone match expects the whole range.
+    private func fullRange(_ picture: CGImage) -> CGImage {
+        let w = CGFloat(picture.width), h = CGFloat(picture.height), c = context(picture.width, picture.height)
+        c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+        for (i, (x, y)) in [(0.02, 0.85), (0.86, 0.85), (0.02, 0.02), (0.86, 0.02)].enumerated() {
+            c.setFillColor(gray: i % 2 == 0 ? 0.02 : 0.98, alpha: 1)
+            c.fill(CGRect(x: x * w, y: y * h, width: 0.06 * w, height: 0.1 * h))
+            c.setFillColor(gray: i % 2 == 0 ? 0.98 : 0.02, alpha: 1)
+            c.fill(CGRect(x: (x + 0.06) * w, y: y * h, width: 0.06 * w, height: 0.1 * h))
+        }
+        return c.makeImage()!
+    }
+
+    private func bytes(_ i: CGImage) -> [UInt8] { RoomCanvas.rgba(i) }
+
+    private func pixel(_ b: [UInt8], _ w: Int, _ x: Int, _ y: Int) -> SIMD4<Int> {
+        let i = (y * w + x) * 4
+        return SIMD4(Int(b[i]), Int(b[i + 1]), Int(b[i + 2]), Int(b[i + 3]))
+    }
+
+    /// Mean of |a - b| over red, green and blue in a box, 0 to 255.
+    private func meanDifference(_ a: [UInt8], _ b: [UInt8], width w: Int, in box: CGRect) -> Double {
+        var sum = 0.0, n = 0.0
+        for y in Int(box.minY)..<Int(box.maxY) { for x in Int(box.minX)..<Int(box.maxX) {
+            let i = (y * w + x) * 4
+            for j in 0..<3 { sum += abs(Double(a[i + j]) - Double(b[i + j])) }
+            n += 3
+        } }
+        return sum / n
+    }
+
+    /// What the model sends back: `canvas` scaled by (sx, sy) and moved by (dx, dy) from the top left, on a `size` picture, with new noise outside the moved frame.
+    private func answer(_ canvas: CGImage, place: CGRect, size: CGSize, sx: Double, sy: Double, dx: Double, dy: Double, rotation: Double = 0, seed: UInt64) -> CGImage {
+        let c = context(Int(size.width), Int(size.height))
+        c.draw(noise(Int(size.width), Int(size.height), seed: seed), in: CGRect(origin: .zero, size: size))
+        // In y-up coordinates: result = flip(rotate(scale(flip(canvas))) + d).
+        let r = rotation * .pi / 180
+        let fit = CGAffineTransform(a: sx * cos(r), b: sx * sin(r), c: -sy * sin(r), d: sy * cos(r), tx: dx, ty: dy)
+        let toTop = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: CGFloat(canvas.height))
+        let toBottom = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: size.height)
+        c.concatenate(toTop.concatenating(fit).concatenating(toBottom))
+        c.clip(to: CGRect(x: place.minX, y: CGFloat(canvas.height) - place.maxY, width: place.width, height: place.height))
+        c.draw(canvas, in: CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height))
+        return c.makeImage()!
+    }
+
+    func testPlaceMediumFourByThree() {
+        XCTAssertEqual(RoomCanvas.size, CGSize(width: 3840, height: 2160))
+        let p = RoomCanvas.place(camera: CGSize(width: 1920, height: 1440), size: .medium)
+        XCTAssertEqual(p, CGRect(x: 1056, y: 367, width: 1728, height: 1296))
+    }
+
+    func testPlaceKeepsShape() {
+        let canvas = CGRect(origin: .zero, size: RoomCanvas.size)
+        for camera in [CGSize(width: 1920, height: 1080), CGSize(width: 1080, height: 1920)] {
+            for size in RoomSize.allCases {
+                let p = RoomCanvas.place(camera: camera, size: size)
+                XCTAssertEqual(p.width / p.height, camera.width / camera.height, accuracy: 0.002, "\(camera) \(size)")
+                XCTAssertEqual(p.height, (2160 * size.height).rounded())
+                XCTAssertEqual(p.midX, canvas.midX, accuracy: 0.5)
+                XCTAssertTrue(canvas.contains(p), "\(camera) \(size)")
+            }
+        }
+    }
+
+    func testCanvasKeepsFramePixels() {
+        let size = CGSize(width: 1280, height: 720)
+        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
+        XCTAssertEqual(place, CGRect(x: 352, y: 122, width: 576, height: 432))
+        let frame = noise(Int(place.width), Int(place.height), seed: 1)
+        let canvas = RoomCanvas.canvas(frame: frame, place: place, size: size)
+        XCTAssertEqual(canvas.width, 1280)
+        XCTAssertEqual(canvas.height, 720)
+        let c = bytes(canvas), f = bytes(frame), w = 1280, fw = frame.width
+        var off = 0
+        for y in 0..<frame.height { for x in 0..<fw where pixel(c, w, x + 352, y + 122) != pixel(f, fw, x, y) { off += 1 } }
+        XCTAssertEqual(off, 0, "frame pixels changed")
+        // Just outside each edge: near the edge pixel next to it.
+        for k in 1..<10 {
+            let x = 352 + k * 576 / 10, y = 122 + k * 432 / 10
+            for (o, i) in [((x, 121), (x, 122)), ((x, 554), (x, 553)), ((351, y), (352, y)), ((928, y), (927, y))] {
+                let d = pixel(c, w, o.0, o.1) &- pixel(c, w, i.0, i.1)
+                XCTAssertLessThanOrEqual([abs(d.x), abs(d.y), abs(d.z)].max()!, 40, "\(o)")
+            }
+        }
+        let corner = pixel(c, w, 0, 0)
+        XCTAssertGreaterThan([abs(corner.x - 128), abs(corner.y - 128), abs(corner.z - 128)].max()!, 3, "flat gray corner")
+    }
+
+    func testRegisterRecoversScaleAndShift() {
+        let size = CGSize(width: 1280, height: 720)
+        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
+        let canvas = RoomCanvas.canvas(frame: noise(Int(place.width), Int(place.height), seed: 2), place: place, size: size)
+        // 2752x1536 back for 2560x1440 comes to sx about 0.9996 and sy about 1.009 of the expected scale: the last case.
+        let cases: [(sx: Double, sy: Double, dx: Double, dy: Double, out: CGSize)] = [
+            (1.075, 1.075, -0.4, -5.2, CGSize(width: 1376, height: 774)),
+            (1.433, 1.433, 3.3, -2.6, CGSize(width: 1834, height: 1032)),
+            (1834.0 / 1280 * 0.9996, 1024.0 / 720 * 1.009, 1.7, -4.4, CGSize(width: 1834, height: 1024)),
+        ]
+        for (n, k) in cases.enumerated() {
+            let result = answer(canvas, place: place, size: k.out, sx: k.sx, sy: k.sy, dx: k.dx, dy: k.dy, seed: 10 + UInt64(n))
+            guard let fit = RoomCanvas.register(canvas: canvas, result: result, place: place) else { XCTFail("no fit \(n)"); continue }
+            XCTAssertEqual(fit.scaleX, k.sx, accuracy: 0.002, "\(n)")
+            XCTAssertEqual(fit.scaleY, k.sy, accuracy: 0.002, "\(n)")
+            XCTAssertEqual(fit.dx, k.dx, accuracy: 0.5, "\(n)")
+            XCTAssertEqual(fit.dy, k.dy, accuracy: 0.5, "\(n)")
+            XCTAssertEqual(fit.rotation, 0, accuracy: 0.02, "\(n)")
+            XCTAssertTrue(RoomCanvas.acceptable(fit, canvas: size, result: k.out), "\(n)")
+            let aligned = RoomCanvas.aligned(result: result, fit: fit, size: size)
+            XCTAssertEqual(aligned.width, 1280)
+            XCTAssertEqual(aligned.height, 720)
+            XCTAssertLessThan(meanDifference(bytes(aligned), bytes(canvas), width: 1280, in: place.insetBy(dx: 2, dy: 2)), 3, "\(n)")
+        }
+    }
+
+    func testRegisterSeesRotation() throws {
+        let size = CGSize(width: 1280, height: 720)
+        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
+        let canvas = RoomCanvas.canvas(frame: noise(Int(place.width), Int(place.height), seed: 3), place: place, size: size)
+        let out = CGSize(width: 1376, height: 774)
+        let result = answer(canvas, place: place, size: out, sx: 1.075, sy: 1.075, dx: 2, dy: -3, rotation: 1, seed: 20)
+        let fit = try XCTUnwrap(RoomCanvas.register(canvas: canvas, result: result, place: place))
+        XCTAssertEqual(fit.rotation, 1, accuracy: 0.05)
+        XCTAssertFalse(RoomCanvas.acceptable(fit, canvas: size, result: out))
+    }
+
+    func testUnacceptableFit() {
+        let canvas = CGSize(width: 3840, height: 2160), result = CGSize(width: 5504, height: 3072)
+        let ex = 5504.0 / 3840, ey = 3072.0 / 2160
+        XCTAssertTrue(RoomCanvas.acceptable(.init(scaleX: ex * 0.9996, scaleY: ey * 1.009, dx: 2, dy: -5, rotation: 0.1), canvas: canvas, result: result))
+        XCTAssertFalse(RoomCanvas.acceptable(.init(scaleX: ex * 1.03, scaleY: ey, dx: 0, dy: 0, rotation: 0), canvas: canvas, result: result))
+        XCTAssertFalse(RoomCanvas.acceptable(.init(scaleX: ex, scaleY: ey * 1.03, dx: 0, dy: 0, rotation: 0), canvas: canvas, result: result))
+        XCTAssertFalse(RoomCanvas.acceptable(.init(scaleX: ex, scaleY: ey, dx: 0, dy: 0, rotation: 1), canvas: canvas, result: result))
+    }
+
+    func testDeskLine() {
+        // The frame is 648 tall, so the 6% scan reaches 38 rows, past the 28-row desk.
+        let size = CGSize(width: 1920, height: 1080)
+        let place = RoomCanvas.place(camera: CGSize(width: 1920, height: 1440), size: .medium, in: size)
+        let canvas = noise(1920, 1080, seed: 4)
+        XCTAssertNil(RoomCanvas.deskLine(canvas: canvas, aligned: canvas, place: place))
+        let c = context(1920, 1080)
+        c.draw(canvas, in: CGRect(origin: .zero, size: size))
+        c.setFillColor(red: 0.36, green: 0.22, blue: 0.12, alpha: 1)
+        c.fill(CGRect(x: 0, y: 1080 - place.maxY, width: 1920, height: 28))
+        let line = RoomCanvas.deskLine(canvas: canvas, aligned: c.makeImage()!, place: place)
+        XCTAssertEqual(line ?? 0, Double(place.maxY - 28), accuracy: 1)
+    }
+
+    /// Applies a cube the way the compositor will.
+    private func applied(_ cube: Data, to i: CGImage) -> [UInt8] {
+        let out = GradeTools.apply(cube: cube, to: CIImage(cgImage: i))
+        return bytes(CIContext().createCGImage(out, from: out.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)!)
+    }
+
+    /// The left and right 20% and the top 20%.
+    private func inRing(_ x: Int, _ y: Int, _ w: Int, _ h: Int) -> Bool { x < w / 5 || x >= w - w / 5 || y < h / 5 }
+
+    /// How far apart two pictures' mean colors are where `keep` holds: the sum over red, green and blue, 0 to 765. The cubes match colors as a whole, not pixel by pixel.
+    private func colorDistance(_ a: [UInt8], _ b: [UInt8], _ w: Int, _ h: Int, keep: (Int, Int) -> Bool = { _, _ in true }) -> Double {
+        var sa = SIMD3<Double>.zero, sb = SIMD3<Double>.zero, n = 0.0
+        for y in 0..<h { for x in 0..<w where keep(x, y) {
+            let i = (y * w + x) * 4
+            sa += SIMD3(Double(a[i]), Double(a[i + 1]), Double(a[i + 2]))
+            sb += SIMD3(Double(b[i]), Double(b[i + 1]), Double(b[i + 2]))
+            n += 1
+        } }
+        let d = (sa - sb) / n
+        return abs(d.x) + abs(d.y) + abs(d.z)
+    }
+
+    func testMatchCubeUsesRings() {
+        let w = 320, h = 180
+        let reference = fullRange(noise(w, h, seed: 5, tint: SIMD3(0.5, 0.8, 1)))
+        var t = bytes(reference)
+        let middle = bytes(noise(w, h, seed: 6, tint: SIMD3(1, 0.3, 0.2)))
+        for y in 0..<h { for x in 0..<w {
+            let i = (y * w + x) * 4
+            if inRing(x, y, w, h) {
+                t[i] = UInt8(min(255, Int(t[i]) + 20)); t[i + 2] = UInt8(max(0, Int(t[i + 2]) - 15))
+            } else {
+                for j in 0..<3 { t[i + j] = middle[i + j] }
+            }
+        } }
+        let take = image(t, w, h)
+        let cube = RoomCanvas.matchCube(reference: reference, take: take)
+        XCTAssertEqual(cube.count, 33 * 33 * 33 * 4 * 4)
+        let ring = { (x: Int, y: Int) in self.inRing(x, y, w, h) }
+        let before = colorDistance(bytes(reference), t, w, h, keep: ring), after = colorDistance(applied(cube, to: reference), t, w, h, keep: ring)
+        XCTAssertLessThanOrEqual(after, before / 2, "before \(before), after \(after)")
+        // Had it looked at the middle, it would have gone red.
+        let red = RoomCanvas.lightCube(model: reference, real: take)
+        XCTAssertGreaterThan(colorDistance(applied(red, to: reference), t, w, h, keep: ring), after * 2)
+    }
+
+    func testLightCubeMovesModelToReal() {
+        let w = 320, h = 180
+        let real = fullRange(noise(w, h, seed: 7, tint: SIMD3(0.6, 0.9, 1)))
+        var m = bytes(real)
+        for i in stride(from: 0, to: m.count, by: 4) { m[i] = UInt8(min(255, Int(m[i]) + 18)); m[i + 2] = UInt8(max(0, Int(m[i + 2]) - 12)) }
+        let model = image(m, w, h)
+        let cube = RoomCanvas.lightCube(model: model, real: real)
+        let r = bytes(real)
+        let before = colorDistance(m, r, w, h), after = colorDistance(applied(cube, to: model), r, w, h)
+        XCTAssertLessThanOrEqual(after, before / 2, "before \(before), after \(after)")
+    }
+
+    func testFits() {
+        let w = 640, h = 480
+        let reference = noise(w, h, seed: 8)
+        XCTAssertTrue(RoomCanvas.fits(reference: reference, take: reference))
+        func moved(_ dx: Int, middle: Bool = false) -> CGImage {
+            let c = context(w, h)
+            c.draw(noise(w, h, seed: 9), in: CGRect(x: 0, y: 0, width: w, height: h))
+            c.draw(reference, in: CGRect(x: dx, y: 0, width: w, height: h))
+            if middle { c.draw(noise(w, h, seed: 30, tint: SIMD3(1, 0.4, 0.3)).cropping(to: CGRect(x: 128, y: 96, width: 384, height: 384))!, in: CGRect(x: 128, y: 0, width: 384, height: 384)) }
+            return c.makeImage()!
+        }
+        XCTAssertTrue(RoomCanvas.fits(reference: reference, take: moved(0, middle: true)), "the middle is never looked at")
+        XCTAssertTrue(RoomCanvas.fits(reference: reference, take: moved(2)), "0.3% of the width")
+        XCTAssertFalse(RoomCanvas.fits(reference: reference, take: moved(32)), "5% of the width")
+    }
+
+    func testLayers() {
+        let size = CGSize(width: 1280, height: 720)
+        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
+        let aligned = noise(1280, 720, seed: 11), frame = noise(Int(place.width), Int(place.height), seed: 12)
+        let light = RoomCanvas.lightCube(model: aligned, real: frame)
+        let desk = Double(place.maxY - 20)
+        let (room, under) = RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: desk, light: light)
+        XCTAssertEqual(room.width, 1280)
+        let r = bytes(room), f = bytes(frame)
+        for (x, y) in [(0, 0), (100, 50), (575, 431), (300, 200)] {
+            XCTAssertEqual(pixel(r, 1280, x + Int(place.minX), y + Int(place.minY)), pixel(f, frame.width, x, y), "\(x),\(y)")
+        }
+        let d = bytes(try! XCTUnwrap(under))
+        for x in [0, 400, 640, 1279] {
+            XCTAssertEqual(pixel(d, 1280, x, Int(desk) - 3).w, 0, "above the line at \(x)")
+            XCTAssertEqual(pixel(d, 1280, x, Int(desk) + 3).w, 255, "below the line at \(x)")
+            XCTAssertEqual(pixel(d, 1280, x, 719).w, 255)
+        }
+        XCTAssertNil(RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: nil, light: light).desk)
+    }
+
+    func testWithoutFrame() {
+        let size = CGSize(width: 1280, height: 720)
+        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
+        let c = context(1280, 720)
+        c.draw(noise(1280, 720, seed: 13, tint: SIMD3(0.5, 0.8, 1)), in: CGRect(origin: .zero, size: size))
+        c.draw(noise(Int(place.width), Int(place.height), seed: 14, tint: SIMD3(1, 0.3, 0.2)), in: CGRect(x: place.minX, y: 720 - place.maxY, width: place.width, height: place.height))
+        let room = c.makeImage()!
+        let out = RoomCanvas.withoutFrame(room: room, place: place, width: 640)
+        XCTAssertEqual(out.width, 640)
+        XCTAssertEqual(out.height, 360)
+        let small = RoomCanvas.rgba(room, width: 640, height: 360), o = bytes(out)
+        let hole = CGRect(x: 176, y: 61, width: 288, height: 216)
+        XCTAssertGreaterThan(meanDifference(o, small, width: 640, in: hole), 20)
+        // Smooth: neighbours barely differ, unlike the room's own noise.
+        var step = 0.0, n = 0.0
+        for y in Int(hole.minY)..<Int(hole.maxY) { for x in Int(hole.minX)..<Int(hole.maxX) - 1 {
+            let a = pixel(o, 640, x, y), b = pixel(o, 640, x + 1, y)
+            step += Double(abs(a.x - b.x) + abs(a.y - b.y) + abs(a.z - b.z)) / 3
+            n += 1
+        } }
+        XCTAssertLessThan(step / n, 1)
+        // Outside the frame it is the room.
+        XCTAssertLessThan(meanDifference(o, small, width: 640, in: CGRect(x: 0, y: 0, width: 640, height: 50)), 2)
+    }
 }
+
