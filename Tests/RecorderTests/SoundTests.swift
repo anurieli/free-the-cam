@@ -518,12 +518,76 @@ extension SoundTests {
         XCTAssertThrowsError(try edit.deletePreset("Warm"))
         try edit.renamePreset("Mine", to: "Ours")
         XCTAssertEqual(edit.presets.map(\.name).last, "Ours")
-        XCTAssertEqual(edit.timeline.sound?.name, "Bright and even", "a rename never changes the take")
+        XCTAssertEqual(edit.timeline.sound?.name, "Bright and even", "a take on another preset keeps its name")
+        // The open take on the renamed preset: only its name follows, as one undo step.
+        let ours = try XCTUnwrap(edit.presets.last)
+        edit.choose(sound: ours.sound)
+        edit.dragSound { $0.adjust.air = 2 }
+        edit.endSound("Air")
+        let before = try XCTUnwrap(edit.timeline.sound)
+        try edit.renamePreset("Ours", to: "Theirs")
+        XCTAssertEqual(edit.timeline.sound?.name, "Theirs")
+        var same = before; same.name = "Theirs"
+        XCTAssertEqual(edit.timeline.sound, same, "the take keeps its values")
+        XCTAssertEqual(edit.undoName, "Rename Sound")
+        edit.undo()
+        XCTAssertEqual(edit.timeline.sound, before)
+        edit.redo()
+        try edit.renamePreset("Theirs", to: "Ours")
         // Undo is only while the panel is open.
         try edit.deletePreset("Ours")
         edit.forgetDelete()
         XCTAssertNil(edit.deletedPreset)
         XCTAssertThrowsError(try edit.undoDelete())
+    }
+
+    /// Reset and a double-click after the picked preset was renamed still find its own values.
+    @MainActor func testResetAfterRenamingThePickedPreset() async throws {
+        let back = ownPresets()
+        defer { back() }
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        var mine = Sound.builtIn[1]
+        mine.evenness = 0.6; mine.loudness = -17; mine.adjust.body = 1.5
+        edit.choose(sound: mine)
+        try edit.savePreset(named: "Mine")
+        let saved = try XCTUnwrap(edit.presets.first { $0.name == "Mine" })
+        edit.choose(sound: saved.sound)
+        edit.dragSound { $0.evenness = 0.1; $0.loudness = -12; $0.adjust.body = -4 }
+        edit.endSound("Drag")
+        try edit.renamePreset("Mine", to: "Renamed")
+        edit.putBack(\.loudness, "Loudness")
+        XCTAssertEqual(edit.timeline.sound?.loudness, -17)
+        edit.resetSound()
+        XCTAssertEqual(edit.timeline.sound?.evenness, 0.6)
+        XCTAssertEqual(edit.timeline.sound?.loudness, -17)
+        XCTAssertEqual(edit.timeline.sound?.adjust.body, 1.5)
+        XCTAssertEqual(edit.timeline.sound?.name, "Renamed")
+    }
+
+    /// The presets and their curves are read once and kept until a preset or the measured voice changes.
+    @MainActor func testPresetsAreKeptUntilTheyChange() async throws {
+        let back = ownPresets()
+        defer { back() }
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        XCTAssertEqual(edit.presets.count, 3)
+        // A file put in the folder behind the app's back is not read on every draw.
+        try FileManager.default.createDirectory(at: Sounds.folder, withIntermediateDirectories: true)
+        _ = try Sounds.save(Sound.builtIn[2], named: "Elsewhere")
+        XCTAssertEqual(edit.presets.count, 3)
+        edit.choose(sound: Sound.builtIn[0])
+        edit.dragSound { $0.adjust.air = 1 }
+        XCTAssertEqual(edit.presets.count, 3, "not during a drag either")
+        edit.endSound("Air")
+        try edit.savePreset(named: "Mine")
+        XCTAssertEqual(edit.presets.map(\.name), ["Bright and even", "Lean", "Warm", "Elsewhere", "Mine"])
+        XCTAssertEqual(edit.presets[0].curve, edit.curve(for: Sound.builtIn[0]))
+        let flatShape = edit.presets[0].curve
+        await edit.measureTone()
+        let tone = try XCTUnwrap(edit.takeTone)
+        XCTAssertEqual(edit.presets[0].curve, VoiceSound.eq(Sound.builtIn[0], tone: tone), "the curves follow the measured voice")
+        XCTAssertNotEqual(edit.presets[0].curve, flatShape)
     }
 
     @MainActor func testOneSliderDragIsOneUndoStep() async throws {

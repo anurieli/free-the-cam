@@ -3,6 +3,15 @@ import Document
 import Foundation
 import Render
 
+/// A sound to pick in the Sound tab, with what it does to this take's voice, for its tile.
+struct SoundPreset: Equatable {
+    var name: String
+    var sound: Sound
+    /// The person's own, which can be renamed and deleted.
+    var mine: Bool
+    var curve: [Double]
+}
+
 /// Which voice plays and exports: as recorded, cleaned, or cleaned with a sound.
 struct VoiceChoice: Equatable, Sendable {
     var clean: Bool
@@ -117,9 +126,20 @@ extension EditorModel {
     // MARK: Presets
 
     /// The presets to pick from: the built-in ones, then the person's own. None is not one of them.
-    var presets: [(name: String, sound: Sound, mine: Bool)] {
-        Sound.builtIn.compactMap { s in s.name.map { ($0, s, false) } }
-            + Sounds.names.compactMap { name in Sounds.load(name).map { (name, $0, true) } }
+    /// Read from the folder once and kept, with their curves, until a preset or the take's measured voice changes.
+    var presets: [SoundPreset] {
+        if let presetCache { return presetCache }
+        let made = Sound.builtIn.compactMap { s in s.name.map { (name: $0, sound: s, mine: false) } }
+            + Sounds.names.compactMap { name in Sounds.load(name).map { (name: name, sound: $0, mine: true) } }
+        let list = made.map { SoundPreset(name: $0.name, sound: $0.sound, mine: $0.mine, curve: curve(for: $0.sound)) }
+        presetCache = list
+        return list
+    }
+
+    /// The presets are read again the next time they are shown.
+    func refreshPresets() {
+        objectWillChange.send()
+        presetCache = nil
     }
 
     /// Keeps the sound on the take as a preset of its own. The take is not changed.
@@ -127,7 +147,7 @@ extension EditorModel {
         guard let sound = timeline.sound else { throw RecorderError("Pick a sound first.") }
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw RecorderError("Give the preset a name.") }
         let saved = try Sounds.save(sound, named: name)
-        objectWillChange.send()
+        refreshPresets()
         return saved
     }
 
@@ -136,7 +156,7 @@ extension EditorModel {
         let measured = try await Task.detached(priority: .userInitiated) { try Sounds.fromRecording(url) }.value
         var sound = measured
         sound.name = try Sounds.save(measured, named: measured.name ?? "Sound")
-        objectWillChange.send()
+        refreshPresets()
         guard !closed else { return }
         choose(sound: sound)
     }
@@ -145,12 +165,14 @@ extension EditorModel {
         guard !Sound.builtIn.contains(where: { $0.name == name }) else { throw RecorderError("The sounds that come with Free the Cam can't be changed.") }
     }
 
-    /// Renames a preset of the person's own. Takes that use it keep their sound, and its old name.
+    /// Renames a preset of the person's own. The open take's sound follows the new name when it had the old one, as one undo step,
+    /// so Reset still finds the preset. Its values stay as they are. Other takes keep their copy and the old name.
     @discardableResult func renamePreset(_ name: String, to new: String) throws -> String {
         try mine(name)
         guard !new.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw RecorderError("Give the preset a name.") }
         let renamed = try Sounds.rename(name, to: new)
-        objectWillChange.send()
+        refreshPresets()
+        if timeline.sound?.name == name, renamed != name { change("Rename Sound") { $0.sound?.name = renamed } }
         return renamed
     }
 
@@ -159,6 +181,7 @@ extension EditorModel {
         try mine(name)
         deletedBytes = try Sounds.delete(name)
         deletedPreset = name
+        refreshPresets()
     }
 
     /// Puts the last deleted preset back. Only the last one, and only once.
@@ -166,6 +189,7 @@ extension EditorModel {
         guard let name = deletedPreset, let bytes = deletedBytes else { throw RecorderError("There is no preset to put back.") }
         _ = try Sounds.restore(bytes, named: name)
         forgetDelete()
+        refreshPresets()
     }
 
     /// The tab closed: a delete can't be undone from it any more.
@@ -190,6 +214,7 @@ extension EditorModel {
         if tone == nil { toneMeasured = false }  // it may read next time
         guard !closed else { return }
         takeTone = tone
+        presetCache = nil  // the curves follow the measured voice
     }
 
     /// Starts making Clean's voice for every recording in the take, so holding the key to hear without the sound plays at once.

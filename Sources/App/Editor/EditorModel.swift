@@ -70,6 +70,8 @@ final class EditorModel: ObservableObject {
     /// The take's voice as measured, for the curves on the Sound tiles. nil until measured, or when there is too little speech.
     @Published var takeTone: [Double]?
     var toneMeasured = false
+    /// The Sound presets and their curves, as last read. nil: read them again.
+    var presetCache: [SoundPreset]?
     /// The preset just deleted, and its file, so Undo in the Sound tab can put it back while the tab is open.
     @Published var deletedPreset: String?
     var deletedBytes: Data?

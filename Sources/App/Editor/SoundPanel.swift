@@ -8,8 +8,8 @@ import UniformTypeIdentifiers
 struct SoundPanel: View {
     @ObservedObject var edit: EditorModel
     @AppStorage("soundAdvanced") private var advanced = false
-    /// What went wrong, or what was done, in plain words.
-    @State private var note = ""
+    /// What went wrong, or what was done, in plain words. Gone at the next change to the sound.
+    @State private var note = SoundNote()
 
     var body: some View {
         ScrollView {
@@ -18,7 +18,7 @@ struct SoundPanel: View {
                     HStack(spacing: 6) {
                         Text("Deleted \(gone).").font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                         Button("Undo") {
-                            do { try edit.undoDelete(); note = "" } catch { note = error.localizedDescription }
+                            do { try edit.undoDelete(); note = SoundNote() } catch { note = SoundNote(error) }
                         }
                         .buttonStyle(.link).font(.system(size: 12)).focusable(false)
                     }
@@ -31,7 +31,9 @@ struct SoundPanel: View {
                         SoundSlider(edit: edit, title: "Strength", undo: "Sound Strength", path: \.strength, range: 0...1) { "\(Int(($0 * 100).rounded()))" }
                             .help("How much of the sound to use. Double-click to put it back to full.")
                     }
-                    if !note.isEmpty { Text(note).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
+                    if !note.text.isEmpty {
+                        Text(note.text).font(.system(size: 12)).foregroundStyle(note.wrong ? Color.yellow : .secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     if edit.timeline.sound != nil {
                         Text("Hold \\ to hear the voice without the sound.").font(.system(size: 11)).foregroundStyle(.secondary)
                     }
@@ -42,6 +44,7 @@ struct SoundPanel: View {
         }
         .onAppear(perform: ready)
         .onChange(of: edit.canSound) { ready() }
+        .onChange(of: edit.timeline.sound) { note = SoundNote() }
         .onDisappear {
             edit.forgetDelete()
             edit.peekSound(false, key: nil)
@@ -58,28 +61,42 @@ struct SoundPanel: View {
     }
 }
 
+/// A line under the tiles: an error in yellow, or what was just done in plain gray.
+private struct SoundNote {
+    var text = ""
+    var wrong = false
+
+    init() {}
+    init(_ error: Error) { text = error.localizedDescription; wrong = true }
+    init(done: String) { text = done }
+}
+
 /// None, the built-in sounds, the person's own, and one from a recording, two to a row.
 private struct SoundGrid: View {
     @ObservedObject var edit: EditorModel
-    @Binding var note: String
+    @Binding var note: SoundNote
     @State private var renaming: String?
     @State private var newName = ""
     @State private var deleting: String?
+    private static let flat = [Double](repeating: 0, count: Sound.bands.count)
 
     var body: some View {
         let chosen = edit.timeline.sound
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8, alignment: .top), GridItem(.flexible(), spacing: 8, alignment: .top)], spacing: 10) {
-            SoundTile(title: "None", curve: edit.curve(for: Sound()), selected: chosen == nil, working: chosen == nil && edit.cleaning) { pick(nil) }
+            SoundTile(title: "None", curve: Self.flat, selected: chosen == nil, working: chosen == nil && edit.cleaning) { pick(nil) }
                 .help("Click a sound to use it on your voice. None takes it off.")
             ForEach(edit.presets, id: \.name) { preset in
                 let on = chosen?.name == preset.name
-                SoundTile(title: preset.name, curve: edit.curve(for: preset.sound), selected: on, working: on && edit.cleaning, mine: preset.mine) { pick(preset.sound, named: preset.name) }
-                    .contextMenu {
-                        if preset.mine {
-                            Button("Rename...") { newName = preset.name; renaming = preset.name }
-                            Button("Delete...") { deleting = preset.name }
-                        }
+                let tile = SoundTile(title: preset.name, curve: preset.curve, selected: on, working: on && edit.cleaning, mine: preset.mine) { pick(preset.sound, named: preset.name) }
+                // Only the person's own have a menu: the built-in ones can't be renamed or deleted.
+                if preset.mine {
+                    tile.contextMenu {
+                        Button("Rename...") { newName = preset.name; renaming = preset.name }
+                        Button("Delete...") { deleting = preset.name }
                     }
+                } else {
+                    tile
+                }
             }
             RecordingTile(edit: edit, note: $note)
         }
@@ -98,20 +115,20 @@ private struct SoundGrid: View {
         var sound = sound
         if let name { sound?.name = name }
         edit.choose(sound: sound)
-        note = ""
+        note = SoundNote()
         edit.prepareClean()
     }
 
     private func rename() {
         guard let name = renaming else { return }
         renaming = nil
-        do { try edit.renamePreset(name, to: newName); note = "" } catch { note = error.localizedDescription }
+        do { try edit.renamePreset(name, to: newName); note = SoundNote() } catch { note = SoundNote(error) }
     }
 
     private func delete() {
         guard let name = deleting else { return }
         deleting = nil
-        do { try edit.deletePreset(name); note = "" } catch { note = error.localizedDescription }
+        do { try edit.deletePreset(name); note = SoundNote() } catch { note = SoundNote(error) }
     }
 }
 
@@ -180,7 +197,7 @@ private struct SoundCurve: View {
 /// Drop a recording of a voice you like here, or click to choose one.
 private struct RecordingTile: View {
     @ObservedObject var edit: EditorModel
-    @Binding var note: String
+    @Binding var note: SoundNote
     @State private var over = false
     @State private var busy = false
 
@@ -220,14 +237,14 @@ private struct RecordingTile: View {
     private func add(_ url: URL) {
         guard !busy else { return }
         busy = true
-        note = ""
+        note = SoundNote()
         Task {
             defer { busy = false }
             do {
                 try await edit.addPreset(from: url)
                 edit.prepareClean()
             } catch {
-                note = error.localizedDescription
+                note = SoundNote(error)
             }
         }
     }
@@ -262,7 +279,7 @@ private struct SoundSlider: View {
 /// The nudges, evenness and loudness, and saving. Closed until someone opens it, and it stays as they left it.
 private struct AdvancedSound: View {
     @ObservedObject var edit: EditorModel
-    @Binding var note: String
+    @Binding var note: SoundNote
     @State private var naming = false
     @State private var name = ""
 
@@ -274,12 +291,12 @@ private struct AdvancedSound: View {
                 Text("Pick a sound to change it here.").font(.system(size: 11)).foregroundStyle(.secondary)
             } else {
                 Group {
+                    slider("Rumble", \.adjust.rumble, "Below 100 Hz.")
                     slider("Body", \.adjust.body, "The chest of the voice, 125 to 250 Hz.")
                     slider("Box", \.adjust.box, "The boxy, hollow part, 315 to 500 Hz. Lower it if the voice sounds like it is in a box.")
                     slider("Clarity", \.adjust.clarity, "630 Hz to 1.6 kHz, where words are clear.")
                     slider("Presence", \.adjust.presence, "2 to 4 kHz. Raise it to bring the voice forward.")
                     slider("Air", \.adjust.air, "5 to 10 kHz, the breath and shine.")
-                    slider("Rumble", \.adjust.rumble, "Below 100 Hz.")
                 }
                 SoundSlider(edit: edit, title: "Evenness", undo: "Evenness", path: \.evenness, range: 0...1) { "\(Int(($0 * 100).rounded()))" }
                     .help("How evenly loud the voice is held. Double-click to put it back.")
@@ -310,11 +327,11 @@ private struct AdvancedSound: View {
     private func save() {
         do {
             let saved = try edit.savePreset(named: name)
-            note = "Saved as \(saved)."
+            note = SoundNote(done: "Saved as \(saved).")
             naming = false
             name = ""
         } catch {
-            note = error.localizedDescription
+            note = SoundNote(error)
         }
     }
 }
