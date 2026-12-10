@@ -52,6 +52,42 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(VoiceTone.speechSeconds(x, rate: 48000), 30, accuracy: 0.5)
     }
 
+    /// Three 60 s windows with spreads worked out by hand. Each window has 150 blocks of 400 ms; every 5th is silent, so 120 are speech.
+    /// Window 1 ramps down 0.1 dB a block (spread 0.8 * 119 * 0.1 = 9.52 dB, which needs the percentile to interpolate).
+    /// Window 2 is 24 dB quieter than the others and steady (spread 0). Window 3 is half at 0 dB and half at -6 dB (spread 6).
+    /// The middle value is 6. With one gate over the whole signal, window 2 would count as silence and the answer would be 9.52.
+    private func spreadSignal() -> [Float] {
+        let rate = 48000, block = 19200
+        var x = [Float](repeating: 0, count: rate * 180)
+        for n in 0..<x.count {
+            let b = n / block, w = b / 150, k = b % 150
+            var v = 0.0002 * sin(2 * .pi * 60 * Double(n) / Double(rate))
+            if k % 5 != 4 {
+                let j = k - k / 5
+                let db: Double
+                switch w {
+                case 0: db = -0.1 * Double(j)
+                case 1: db = -24
+                default: db = j < 60 ? 0 : -6
+                }
+                v += 0.2 * pow(10, db / 20) * sin(2 * .pi * 1000 * Double(n) / Double(rate))
+            }
+            x[n] = Float(v)
+        }
+        return x
+    }
+
+    func testSpreadIsTheMiddleOfTheWindows() throws {
+        let x = spreadSignal(), win = 48000 * 60
+        let each = (0..<3).map { try? XCTUnwrap(VoiceTone.spread(Array(x[($0 * win)..<(($0 + 1) * win)]), rate: 48000)) }
+        XCTAssertEqual(try XCTUnwrap(each[0]), 9.52, accuracy: 0.1)
+        XCTAssertEqual(try XCTUnwrap(each[1]), 0, accuracy: 0.1)
+        XCTAssertEqual(try XCTUnwrap(each[2]), 6, accuracy: 0.1)
+        XCTAssertEqual(try XCTUnwrap(VoiceTone.spread(x, rate: 48000)), 6, accuracy: 0.1)
+        // A short take is measured whole.
+        XCTAssertEqual(try XCTUnwrap(VoiceTone.spread(Array(x[(2 * win)...]), rate: 48000)), 6, accuracy: 0.1)
+    }
+
     func testSilenceHasNoTone() {
         XCTAssertNil(VoiceTone.tone([Float](repeating: 0, count: 48000 * 10), rate: 48000))
         XCTAssertNil(VoiceTone.tone(Array(SoundFixture.signal().prefix(48000 * 3)), rate: 48000))
