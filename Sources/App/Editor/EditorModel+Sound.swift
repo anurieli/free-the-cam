@@ -94,12 +94,12 @@ extension EditorModel {
 
     func endSound(_ name: String) { endDrag(name) }
 
-    /// Back to the preset as it was picked: the built-in or saved one of that name, or no changes on top when it can't be found.
+    /// Back to the preset it was picked from (see `linked`), under that preset's name. No changes on top when there is none.
     func resetSound() {
         guard var sound = timeline.sound else { return }
-        if let name = sound.name, let preset = Sound.builtIn.first(where: { $0.name == name }) ?? Sounds.load(name) {
-            sound = preset
-            sound.name = name
+        if let preset = picked(sound) {
+            sound = preset.sound
+            sound.name = preset.name
         } else {
             sound.adjust = .init()
             sound.strength = 1
@@ -111,16 +111,29 @@ extension EditorModel {
     /// A slider put back by a double-click: the adjust to 0, strength to full, evenness and loudness to the picked preset's own.
     func putBack(_ path: WritableKeyPath<Sound, Double>, _ title: String) {
         guard let sound = timeline.sound else { return }
-        let from: Sound = path == \Sound.strength ? Sound() : picked(sound) ?? Sound()
+        let from: Sound = path == \Sound.strength ? Sound() : picked(sound)?.sound ?? Sound()
         let rest: Double = from[keyPath: path]
         guard sound[keyPath: path] != rest else { return }
         change("Reset \(title)") { $0.sound?[keyPath: path] = rest }
     }
 
-    /// The built-in or saved preset a sound was picked from, when it is still there.
-    private func picked(_ sound: Sound) -> Sound? {
-        guard let name = sound.name else { return nil }
-        return Sound.builtIn.first { $0.name == name } ?? Sounds.load(name)
+    /// The preset a take's sound came from. The one of its name; when that name is no preset any more (renamed, then the
+    /// rename undone, or renamed in another window), the first one with the same target, the person's own before the
+    /// built-in ones, since only those can lose their name. nil: none.
+    nonisolated static func linked(_ sound: Sound, in list: [SoundPreset]) -> SoundPreset? {
+        if let name = sound.name, let named = list.first(where: { $0.name == name }) { return named }
+        guard sound.hasTone else { return nil }
+        return (list.filter(\.mine) + list.filter { !$0.mine }).first { $0.sound.target == sound.target }
+    }
+
+    /// The preset the take's sound is linked to, for the check on its tile.
+    var linkedPreset: SoundPreset? { timeline.sound.flatMap { Self.linked($0, in: presets) } }
+
+    /// The same, read from the folder now, so Reset and a double-click follow a change made in another window.
+    private func picked(_ sound: Sound) -> SoundPreset? {
+        let fresh = Sound.builtIn.compactMap { s in s.name.map { SoundPreset(name: $0, sound: s, mine: false, curve: []) } }
+            + Sounds.names.compactMap { name in Sounds.load(name).map { SoundPreset(name: name, sound: $0, mine: true, curve: []) } }
+        return Self.linked(sound, in: fresh)
     }
 
     // MARK: Presets

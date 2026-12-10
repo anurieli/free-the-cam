@@ -530,15 +530,50 @@ extension SoundTests {
         var same = before; same.name = "Theirs"
         XCTAssertEqual(edit.timeline.sound, same, "the take keeps its values")
         XCTAssertEqual(edit.undoName, "Rename Sound")
+        // Undo puts the old name back on the take while the file keeps the new one: the take still finds its preset by its target.
         edit.undo()
         XCTAssertEqual(edit.timeline.sound, before)
-        edit.redo()
+        XCTAssertEqual(edit.linkedPreset?.name, "Theirs", "the check stays on its tile")
+        edit.putBack(\.adjust.air, "Air")
+        XCTAssertEqual(edit.timeline.sound?.adjust.air, 0)
+        edit.undo()
+        edit.resetSound()
+        XCTAssertEqual(edit.timeline.sound, edit.presets.first { $0.name == "Theirs" }?.sound, "Reset gives the preset's values and name")
         try edit.renamePreset("Theirs", to: "Ours")
+        XCTAssertEqual(edit.timeline.sound?.name, "Ours")
         // Undo is only while the panel is open.
         try edit.deletePreset("Ours")
         edit.forgetDelete()
         XCTAssertNil(edit.deletedPreset)
         XCTAssertThrowsError(try edit.undoDelete())
+    }
+
+    /// A name that is no preset any more links by the target; with no match, nothing is linked.
+    @MainActor func testANameThatPointsNowhereLinksByItsTarget() async throws {
+        let back = ownPresets()
+        defer { back() }
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        var gone = Sound.builtIn[1]
+        gone.name = "Gone"; gone.evenness = 0.9; gone.loudness = -19
+        edit.choose(sound: gone)
+        XCTAssertEqual(edit.linkedPreset?.name, "Lean")
+        edit.putBack(\.loudness, "Loudness")
+        XCTAssertEqual(edit.timeline.sound?.loudness, Sound.builtIn[1].loudness)
+        edit.resetSound()
+        XCTAssertEqual(edit.timeline.sound, Sound.builtIn[1])
+        // The person's own come first when both have the target.
+        try edit.savePreset(named: "Mine")
+        gone.name = "Also gone"
+        edit.choose(sound: gone)
+        XCTAssertEqual(edit.linkedPreset?.name, "Mine")
+        var lost = gone
+        lost.target = lost.target.map { $0 + 1 }
+        edit.choose(sound: lost)
+        XCTAssertNil(edit.linkedPreset)
+        edit.resetSound()
+        XCTAssertEqual(edit.timeline.sound?.loudness, -14, "no preset: the plain values")
+        XCTAssertEqual(edit.timeline.sound?.evenness, 0.9, "evenness is kept with no preset to take it from")
     }
 
     /// Reset and a double-click after the picked preset was renamed still find its own values.

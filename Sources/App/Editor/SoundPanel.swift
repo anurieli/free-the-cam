@@ -81,12 +81,12 @@ private struct SoundGrid: View {
     private static let flat = [Double](repeating: 0, count: Sound.bands.count)
 
     var body: some View {
-        let chosen = edit.timeline.sound
+        let chosen = edit.timeline.sound, linked = edit.linkedPreset?.name
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8, alignment: .top), GridItem(.flexible(), spacing: 8, alignment: .top)], spacing: 10) {
             SoundTile(title: "None", curve: Self.flat, selected: chosen == nil, working: chosen == nil && edit.cleaning) { pick(nil) }
                 .help("Click a sound to use it on your voice. None takes it off.")
             ForEach(edit.presets, id: \.name) { preset in
-                let on = chosen?.name == preset.name
+                let on = linked == preset.name
                 let tile = SoundTile(title: preset.name, curve: preset.curve, selected: on, working: on && edit.cleaning, mine: preset.mine) { pick(preset.sound, named: preset.name) }
                 // Only the person's own have a menu: the built-in ones can't be renamed or deleted.
                 if preset.mine {
