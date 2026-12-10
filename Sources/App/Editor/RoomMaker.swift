@@ -18,6 +18,8 @@ final class RoomMaker: ObservableObject {
         let desk: CGImage?
         /// Where the desk layer starts, as a fraction of the room's height, as `Room.desk`. nil: no desk layer.
         let deskLine: Double?
+        /// How the answer was lined up with the canvas. Kept for `--room-check`; nothing else reads it.
+        var fit: RoomCanvas.Fit? = nil
     }
 
     @Published var state: State = .idle
@@ -110,7 +112,8 @@ final class RoomMaker: ObservableObject {
     // MARK: Off the main thread
 
     /// The canvas to send, as a picture and as a JPEG, where the frame is in it, and with `again` the saved room without the person, as a JPEG.
-    private nonisolated static func canvas(frame: CGImage, size: RoomSize, again: Rooms.Saved?) throws -> (image: CGImage, place: CGRect, jpeg: Data, old: Data?) {
+    /// Not private so `--room-check` can write the exact picture that was sent.
+    nonisolated static func canvas(frame: CGImage, size: RoomSize, again: Rooms.Saved?) throws -> (image: CGImage, place: CGRect, jpeg: Data, old: Data?) {
         let place = RoomCanvas.place(camera: CGSize(width: frame.width, height: frame.height), size: size)
         let image = RoomCanvas.canvas(frame: frame, place: place)
         guard let sent = jpeg(image) else { throw RecorderError("The frame couldn't be made ready to send.") }
@@ -147,7 +150,7 @@ final class RoomMaker: ObservableObject {
         let model = aligned.cropping(to: place.integral) ?? aligned
         let light = RoomCanvas.lightCube(model: model, real: frame)
         let made = RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: line, light: light)
-        return Choice(room: made.room, desk: made.desk, deskLine: line.map { $0 / Double(aligned.height) })
+        return Choice(room: made.room, desk: made.desk, deskLine: line.map { $0 / Double(aligned.height) }, fit: fit)
     }
 
     private nonisolated static func jpeg(_ image: CGImage) -> Data? {
