@@ -28,7 +28,7 @@ package enum Sounds {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
         return files.filter { $0.pathExtension.lowercased() == ext }
             .map { $0.deletingPathExtension().lastPathComponent }
-            .filter { load($0) != nil }
+            .filter { name in !reserved.contains { $0.caseInsensitiveCompare(name) == .orderedSame } && load(name) != nil }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
@@ -56,8 +56,21 @@ package enum Sounds {
 
     package static func rename(_ name: String, to new: String) throws -> String {
         guard let from = url(name), let data = try? Data(contentsOf: from), decode(data) != nil else { throw RecorderError("That sound isn't there.") }
+        let fm = FileManager.default
+        let base = LUTs.clean(new, suffix: "." + ext, fallback: "Sound")
+        // Only the case changes: it is the same file on a volume that ignores case, so move it (by a spare name) and never delete it.
+        if base.lowercased() == name.lowercased(), !reserved.contains(where: { $0.caseInsensitiveCompare(base) == .orderedSame }) {
+            guard base != name else { return name }
+            let spare = folder.appendingPathComponent(UUID().uuidString + "." + ext)
+            try fm.moveItem(at: from, to: spare)
+            do { try fm.moveItem(at: spare, to: folder.appendingPathComponent(base + "." + ext)) } catch {
+                try? fm.moveItem(at: spare, to: from)
+                throw error
+            }
+            return base
+        }
         let made = try place(data, stem: new)
-        if made != name { try FileManager.default.removeItem(at: from) }
+        if made.lowercased() != name.lowercased() { try fm.removeItem(at: from) }
         return made
     }
 

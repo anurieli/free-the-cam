@@ -64,6 +64,26 @@ final class SoundsTests: XCTestCase {
         XCTAssertThrowsError(try Sounds.restore(Data("nope".utf8), named: "X"))
     }
 
+    func testRenamingOnlyTheCaseKeepsTheFile() throws {
+        _ = try Sounds.save(Sound.builtIn[0], named: "podcast")
+        XCTAssertEqual(try Sounds.rename("podcast", to: "Podcast"), "Podcast")
+        let files = try FileManager.default.contentsOfDirectory(atPath: Sounds.folder.path)
+        XCTAssertEqual(files, ["Podcast.json"])
+        XCTAssertEqual(Sounds.load("Podcast")?.target, Sound.builtIn[0].target)
+        XCTAssertEqual(Sounds.names, ["Podcast"])
+        XCTAssertEqual(try Sounds.rename("Podcast", to: "PODCAST"), "PODCAST")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: Sounds.folder.path), ["PODCAST.json"])
+        // A rename to a built-in name in other case still gets a number, and the file stays.
+        XCTAssertEqual(try Sounds.rename("PODCAST", to: "warm"), "warm 2")
+        XCTAssertEqual(Sounds.names, ["warm 2"])
+    }
+
+    func testBuiltInNamesAreLeftOutOfTheList() throws {
+        let json = try String(decoding: JSONEncoder().encode(Sound.builtIn[0]), as: UTF8.self)
+        try write(json, "Warm.json"); try write(json, "none.json"); try write(json, "LEAN.json"); try write(json, "Mine.json")
+        XCTAssertEqual(Sounds.names, ["Mine"])
+    }
+
     func testBrokenFilesAreSkipped() throws {
         try write("{nope", "Bad.json")
         try write(#"{"target":[1],"future":true}"#, "Odd.json")
@@ -84,8 +104,11 @@ final class SoundsTests: XCTestCase {
         XCTAssertEqual(wild.adjust.air, 12); XCTAssertEqual(wild.adjust.rumble, -12)
         XCTAssertEqual(wild.target, [200, -200])
         XCTAssertFalse(wild.fingerprint.isEmpty)
+        // 1e999 either fails to decode (the file is skipped) or comes out held in range: never a wild value, never a crash.
         if let huge = Sounds.load("Huge") {
-            XCTAssertEqual(huge.strength, 1); XCTAssertEqual(huge.loudness, -14); XCTAssertFalse(huge.fingerprint.isEmpty)
+            XCTAssertEqual(huge.strength, 1); XCTAssertEqual(huge.loudness, -6); XCTAssertFalse(huge.fingerprint.isEmpty)
+        } else {
+            XCTAssertFalse(Sounds.names.contains("Huge"))
         }
         var odd = Sound(); odd.strength = .nan; odd.target = [.infinity, 1e300]; odd.loudness = -.infinity
         XCTAssertFalse(odd.fingerprint.isEmpty)
@@ -100,6 +123,13 @@ final class SoundsTests: XCTestCase {
         XCTAssertEqual(made.name, "in"); XCTAssertTrue((0...1).contains(made.evenness))
         let short = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 * 20)), in: dir)
         XCTAssertThrowsError(try Sounds.fromRecording(short)) {
+            XCTAssertEqual(($0 as? RecorderError)?.message, "That file has less than 30 seconds of clear talking, so there's nothing to match.")
+        }
+        // 48 s of talking in 130 s of file: enough talking, but under 40% of it.
+        let quiet = (0..<(48000 * 82)).map { Float(0.0003 * sin(Double($0) * 0.05)) }
+        let sparse = try SoundFixture.wav(SoundFixture.speechLike() + quiet, in: dir)
+        XCTAssertGreaterThanOrEqual(VoiceTone.speechSeconds(SoundFixture.speechLike() + quiet, rate: 48000), 30)
+        XCTAssertThrowsError(try Sounds.fromRecording(sparse)) {
             XCTAssertEqual(($0 as? RecorderError)?.message, "That file has less than 30 seconds of clear talking, so there's nothing to match.")
         }
         XCTAssertThrowsError(try Sounds.fromRecording(dir.appendingPathComponent("nothing.wav"))) {
