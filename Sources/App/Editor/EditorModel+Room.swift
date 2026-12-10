@@ -1,0 +1,57 @@
+import CoreGraphics
+import Document
+import Foundation
+import Render
+
+/// A room the take sits in. Only `timeline.room` is saved: which room, and the time of the frame its light is matched to. The room itself is in its own folder.
+extension EditorModel {
+    /// The saved room `timeline.room` names, if its folder is there.
+    var room: Rooms.Saved? { timeline.room.flatMap { Rooms.find($0.id) } }
+
+    /// `timeline.room` names a room whose folder is gone. The take plays as it would without one.
+    var roomMissing: Bool { timeline.room != nil && room == nil }
+
+    /// Puts a room on the take, or takes it off with nil. One undo step. The light is matched to camera 1 at the playhead.
+    /// A room put on a take with blurs gives a new frame, so the person is told to check them.
+    func setRoom(_ saved: Rooms.Saved?) {
+        let new = saved.map { Timeline.RoomRef(id: $0.id, name: $0.room.name, at: head.recorded) }
+        let putOn = timeline.room == nil && new != nil, blurs = !timeline.hidden.isEmpty
+        change("Room") { $0.room = new }
+        if putOn, blurs, timeline.room != nil { tell("New frame. Check that your blurs still cover things.") }
+    }
+
+    /// Makes the room ready to draw: its pictures matched to the take's camera-1 frame at `timeline.room.at`. Runs after the take opens and whenever `timeline.room` changes.
+    /// A room that is gone, or a room taken off, leaves the take as it plays without one.
+    func prepareRoom() async {
+        guard let media, !closed else { return }
+        guard let ref = timeline.room, Rooms.find(ref.id) != nil else {
+            if media.room != nil { useRoom(nil) }
+            return
+        }
+        let look = await Self.roomLook(media, timeline)
+        // The room may have changed while this was made: only the one named now is used.
+        guard !closed, timeline.room == ref else { return }
+        useRoom(look)
+    }
+
+    /// The room `t` names, made ready for `media`: matched to camera 1 at `t.room.at`, as recorded. nil: no room, or its folder is gone.
+    /// Also used when a take is exported without being open.
+    nonisolated static func roomLook(_ media: EditMedia, _ t: Timeline) async -> RoomLook? {
+        guard let ref = t.room, let saved = Rooms.find(ref.id) else { return nil }
+        let take = await media.cameraFrame(t, at: ref.at, camera: 1, maxWidth: 640)
+        return await Task.detached { RoomLook.make(saved, take: take) }.value
+    }
+
+    /// Whether the take is framed as the room's reference frame was: compares their edges, camera 1 at the playhead.
+    /// A frame that can't be measured (plain edges, or a picture that can't be read) counts as fitting: the room is applied and nothing is said.
+    func roomFits(_ saved: Rooms.Saved) async -> Bool {
+        guard let media, let take = await media.cameraFrame(timeline, at: head.recorded, camera: 1, maxWidth: 640) else { return true }
+        let reference = saved.reference
+        return await Task.detached { Rooms.image(reference).flatMap { RoomCanvas.fits(reference: $0, take: take) } ?? true }.value
+    }
+
+    /// Camera 1 at the playhead, as it was recorded: no color, no blur, no layout. Up to 3840 wide. The frame a room is made from.
+    func cameraStill() async -> CGImage? {
+        await media?.cameraFrame(timeline, at: head.recorded, camera: 1, maxWidth: 3840)
+    }
+}

@@ -50,7 +50,13 @@ final class EditorModel: ObservableObject {
     @Published var showGeneral = false
 
     @Published private(set) var media: EditMedia?
-    @Published private(set) var timeline = Timeline() { didSet { findVersion &+= 1 } }
+    @Published private(set) var timeline = Timeline() {
+        didSet {
+            findVersion &+= 1
+            // Undo and redo too: the room is made ready again, matched to its frame.
+            if oldValue.room != timeline.room, media != nil { Task { await prepareRoom() } }
+        }
+    }
     /// Counts changes to what decides what is left to cut, so the lists are worked out once for each.
     var findVersion = 0
     var findCache: (version: Int, found: [ItemKind: [Timeline.Cut]])?
@@ -285,6 +291,7 @@ final class EditorModel: ObservableObject {
             guard !closed else { return }
             self.media = media
             rebuild()
+            if timeline.room != nil { Task { await prepareRoom() } }
             if let t = firstSeek { seek(t) }
             let opened = media
             if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
@@ -306,6 +313,7 @@ final class EditorModel: ObservableObject {
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.fills = try await openFills(Set(t.files), near: take.movie, clean: t.clean)
         media.more = try await openMore(edit.more ?? [], near: take.movie, clean: t.clean)
+        media.room = await roomLook(media, t)
         return (media, t)
     }
 
@@ -405,7 +413,7 @@ final class EditorModel: ObservableObject {
         let clean = timeline.clean, movie = take.movie, files = Set(media.fills.keys), more = more
         Task {
             do {
-                let new = try await Task.detached(priority: .userInitiated) {
+                var new = try await Task.detached(priority: .userInitiated) {
                     var new = try await EditMedia.open(movie: movie, wav: wav, voice: clean ? try Self.cleaned(wav) : nil)
                     new.fills = try await Self.openFills(files, near: movie, clean: clean)
                     new.more = try await Self.openMore(more, near: movie, clean: clean)
@@ -414,6 +422,7 @@ final class EditorModel: ObservableObject {
                 guard new.voiceURL == wanted else { throw CocoaError(.fileReadUnknown) }
                 cleaning = false
                 guard !closed else { return }
+                new.room = self.media?.room
                 self.media = new
                 rebuild()
             } catch {
@@ -1457,6 +1466,25 @@ final class EditorModel: ObservableObject {
     // MARK: Blur
 
     var frameSize: CGSize { media?.hasPicture == true && timeline.pictureOn ? media?.frameSize(timeline) ?? .zero : .zero }
+
+    /// Where blurs live, as fractions of the shown frame from the top left. With a room on, and the layout at the playhead not Background,
+    /// the take's own picture sits in the room's camera box (`Room.frame`), so blurs are drawn and dragged inside it. Otherwise the whole frame.
+    var blurArea: CGRect {
+        let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+        guard let look = media?.room(timeline) else { return whole }
+        let t = head.recorded
+        if let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }), s.media.layouts(timeline).scene(at: t - s.offset).mode == .background { return whole }
+        return look.place
+    }
+
+    /// The room made ready for this take, from `prepareRoom`. Plays and exports from the next build on.
+    func useRoom(_ look: RoomLook?) {
+        guard media != nil, !closed else { return }
+        let was = media?.room(timeline) != nil
+        media?.room = look
+        if was || media?.room(timeline) != nil { rebuild() }
+    }
+
     var selectedBlur: Blur? { if case let .blur(id)? = selection { return timeline.blur(id) } else { return nil } }
 
     func startBlur(_ shape: Blur.Shape) {
@@ -1627,7 +1655,7 @@ final class EditorModel: ObservableObject {
     /// Playing goes on while a note is dragged.
     func dragNote(_ id: UUID, _ body: (inout Note) -> Void) { drag(pausing: false) { Self.with(note: id, in: &$0, body) } }
 
-    private func tell(_ text: String) {
+    func tell(_ text: String) {
         told = text
         onSay?(text)
     }

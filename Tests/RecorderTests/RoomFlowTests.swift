@@ -1,0 +1,345 @@
+import AVFoundation
+import XCTest
+@testable import Assist
+@testable import Capture
+@testable import Document
+@testable import Recorder
+@testable import Render
+
+@MainActor
+final class RoomFlowTests: XCTestCase {
+    // MARK: Pictures
+
+    private struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    nonisolated private static func context(_ w: Int, _ h: Int) -> CGContext {
+        let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.interpolationQuality = .high
+        return c
+    }
+
+    /// Seeded blocks of color at three sizes, so lining up has something to hold on to.
+    nonisolated private static func noise(_ w: Int, _ h: Int, seed: UInt64) -> CGImage {
+        var rng = Seeded(state: seed)
+        let c = context(w, h)
+        for (cell, alpha) in [(64, 1.0), (16, 0.55), (5, 0.35)] {
+            let cw = w / cell + 3, ch = h / cell + 3, small = context(cw, ch)
+            for y in 0..<ch { for x in 0..<cw {
+                small.setFillColor(red: .random(in: 0.08...0.95, using: &rng), green: .random(in: 0.08...0.95, using: &rng), blue: .random(in: 0.08...0.95, using: &rng), alpha: 1)
+                small.fill(CGRect(x: x, y: y, width: 1, height: 1))
+            } }
+            c.setAlpha(alpha)
+            c.interpolationQuality = .none
+            c.draw(small.makeImage()!, in: CGRect(x: -cell, y: -cell, width: cw * cell, height: ch * cell))
+        }
+        return c.makeImage()!
+    }
+
+    /// The camera frame a room is made from.
+    nonisolated private static let frame = noise(960, 540, seed: 7)
+    nonisolated private static let place = RoomCanvas.place(camera: CGSize(width: 960, height: 540), size: .medium)
+    /// The canvas RoomMaker sends for `frame` at Medium.
+    nonisolated private static let canvas = RoomCanvas.canvas(frame: frame, place: place)
+    /// How many rows at the frame's bottom the model draws its desk over, at the canvas's size.
+    nonisolated private static let deskRows = 30.0
+
+    /// What KIE sends back: the canvas scaled by `scale` (about 5504 wide for 3840) and shifted, new noise around the frame, a desk over the frame's bottom.
+    nonisolated private static func answer(scale: Double, seed: UInt64) -> Data {
+        let size = CGSize(width: (3840 * 1.433).rounded(), height: (2160 * 1.433).rounded())
+        let c = context(Int(size.width), Int(size.height))
+        c.draw(noise(Int(size.width) / 4, Int(size.height) / 4, seed: seed), in: CGRect(origin: .zero, size: size))
+        // From the top left: result = canvas * scale + (3, -2); drawn y up.
+        c.saveGState()
+        c.concatenate(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: size.height))
+        c.concatenate(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: 3, ty: -2))
+        c.clip(to: place)
+        c.concatenate(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 2160))
+        c.draw(canvas, in: CGRect(x: 0, y: 0, width: 3840, height: 2160))
+        c.restoreGState()
+        // The desk, from `deskRows` above the frame's bottom down, full width. Its top in the answer, from the top, through the same move.
+        let top = (place.maxY - deskRows) * scale - 2
+        c.setFillColor(red: 0.36, green: 0.22, blue: 0.12, alpha: 1)
+        c.fill(CGRect(x: 0, y: 0, width: size.width, height: size.height - top))
+        let data = NSMutableData()
+        let out = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil)!
+        CGImageDestinationAddImage(out, c.makeImage()!, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
+        CGImageDestinationFinalize(out)
+        return data as Data
+    }
+
+    // MARK: A pretend KIE
+
+    /// Answers like KIE, counts what was asked, and serves the room per download: the first `off` downloads are scaled 1.05 times too big.
+    final class FakeKIE: @unchecked Sendable {
+        private let lock = NSLock()
+        private var requests: [URLRequest] = []
+        private var tasks = 0, downloads = 0
+        let off: Int
+        init(off: Int = 0) { self.off = off }
+
+        var started: Int { lock.withLock { tasks } }
+        var count: Int { lock.withLock { requests.count } }
+        var uploads: Int { lock.withLock { requests.filter { $0.url?.path == "/api/file-stream-upload" }.count } }
+        var prompts: [String] { lock.withLock { requests.compactMap { r in r.url?.path == "/api/v1/jobs/createTask" ? r.httpBody.flatMap { String(data: $0, encoding: .utf8) } : nil } } }
+
+        var send: KIE.Send {
+            { [self] request in
+                let path = request.url!.path
+                let (n, wrong): (Int, Bool) = lock.withLock {
+                    requests.append(request)
+                    if path == "/api/v1/jobs/createTask" { tasks += 1; return (tasks, false) }
+                    if request.url!.host == "f.example" { downloads += 1; return (downloads, downloads <= off) }
+                    return (0, false)
+                }
+                func json(_ o: Any) -> (Data, Int) { (try! JSONSerialization.data(withJSONObject: o), 200) }
+                switch path {
+                case "/api/file-stream-upload": return json(["code": 200, "data": ["downloadUrl": "https://up.example/\(UUID().uuidString).jpg"]])
+                case "/api/v1/jobs/createTask": return json(["code": 200, "data": ["taskId": "t\(n)"]])
+                case "/api/v1/jobs/recordInfo":
+                    let task = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!.first!.value!
+                    return json(["code": 200, "data": ["state": "success", "resultJson": #"{"resultUrls":["https://f.example/\#(task).png"]}"#]])
+                default:
+                    return (RoomFlowTests.answer(scale: 1.433 * (wrong ? 1.05 : 1), seed: UInt64(n)), 200)
+                }
+            }
+        }
+    }
+
+    private func maker(_ fake: FakeKIE, key: String? = "k") -> RoomMaker {
+        RoomMaker(send: fake.send, key: { key }, sleep: { _ in })
+    }
+
+    /// Never the real rooms folder.
+    private var library: (temp: URL, real: URL)?
+
+    override func setUp() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rooms-" + UUID().uuidString)
+        library = (dir, Rooms.folder)
+        Rooms.folder = dir
+    }
+
+    override func tearDown() async throws {
+        guard let library else { return }
+        Rooms.folder = library.real
+        try? FileManager.default.removeItem(at: library.temp)
+    }
+
+    // MARK: Making a room
+
+    func testMakeOffersTwoChoices() async throws {
+        let fake = FakeKIE(), maker = maker(fake)
+        await maker.make(frame: Self.frame, size: .medium, words: "a library", again: nil)
+        XCTAssertEqual(maker.state, .picking)
+        XCTAssertEqual(maker.choices.count, 2)
+        XCTAssertEqual(fake.started, 2, "two calls at once")
+        XCTAssertEqual(fake.uploads, 1, "the frame goes up once")
+        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("a library") })
+        for choice in maker.choices {
+            XCTAssertEqual(choice.room.width, 3840)
+            XCTAssertEqual(choice.room.height, 2160)
+            let line = try XCTUnwrap(choice.deskLine, "the desk is found")
+            XCTAssertEqual(line * 2160, Double(Self.place.maxY) - Self.deskRows, accuracy: 3)
+            let desk = try XCTUnwrap(choice.desk)
+            XCTAssertEqual(desk.width, 3840)
+        }
+        XCTAssertNotEqual(maker.choices[0].id, maker.choices[1].id)
+    }
+
+    func testRetryOnceWhenOff() async throws {
+        let fake = FakeKIE(off: 1), maker = maker(fake)
+        await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
+        XCTAssertEqual(maker.state, .picking)
+        XCTAssertEqual(maker.choices.count, 2, "the call that came back off is made once more")
+        XCTAssertEqual(fake.started, 3)
+    }
+
+    func testOneCallOffTwiceOffersTheOther() async throws {
+        // The first three answers off: one call gives up after its second try, the other's second try is right.
+        let fake = FakeKIE(off: 3), maker = maker(fake)
+        await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
+        XCTAssertEqual(fake.started, 4, "each call tries at most twice")
+        XCTAssertEqual(maker.state, .picking)
+        XCTAssertEqual(maker.choices.count, 1)
+    }
+
+    func testAllOffFails() async throws {
+        let fake = FakeKIE(off: 4), maker = maker(fake)
+        await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
+        XCTAssertEqual(fake.started, 4)
+        XCTAssertEqual(maker.state, .failed(RoomMaker.offLine))
+        XCTAssertTrue(maker.choices.isEmpty)
+    }
+
+    func testNoKeySendsNothing() async {
+        let fake = FakeKIE()
+        for key in [nil, "  "] {
+            let maker = maker(fake, key: key)
+            await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
+            XCTAssertEqual(maker.state, .failed("Add your KIE key in Settings, AI."))
+        }
+        XCTAssertEqual(fake.count, 0)
+    }
+
+    func testKIEProblemIsShown() async {
+        let send: KIE.Send = { _ in (Data(#"{"code":402,"msg":"no"}"#.utf8), 200) }
+        let maker = RoomMaker(send: send, key: { "k" }, sleep: { _ in })
+        await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
+        XCTAssertEqual(maker.state, .failed(KIE.Problem.credits.errorDescription!))
+    }
+
+    func testKeepSavesAndNames() async throws {
+        let fake = FakeKIE(), maker = maker(fake)
+        await maker.make(frame: Self.frame, size: .medium, words: "a loft", again: nil)
+        let picked = try XCTUnwrap(maker.choices.first), other = try XCTUnwrap(maker.choices.last)
+        let saved = try maker.keep(picked, frame: Self.frame, size: .medium, words: "a loft", name: "Office")
+        XCTAssertEqual(maker.state, .idle)
+        XCTAssertTrue(maker.choices.isEmpty)
+        XCTAssertEqual(saved.room.name, "Office")
+        XCTAssertEqual(saved.room.words, "a loft")
+        XCTAssertEqual(saved.room.size, .medium)
+        XCTAssertEqual(saved.room.model, "nano-banana-2-1")
+        XCTAssertEqual(saved.room.camera, .init(width: 960, height: 540))
+        XCTAssertEqual(saved.room.desk, picked.deskLine)
+        let place = Self.place
+        XCTAssertEqual(saved.room.frame, .init(x: place.minX / 3840, y: place.minY / 2160, width: place.width / 3840, height: place.height / 2160))
+        var found = try XCTUnwrap(Rooms.find(saved.id)?.room)
+        XCTAssertEqual(found.made.timeIntervalSince(saved.room.made), 0, accuracy: 1, "whole seconds in the file")
+        found.made = saved.room.made
+        XCTAssertEqual(found, saved.room)
+        XCTAssertNotNil(Rooms.image(saved.image))
+        XCTAssertNotNil(saved.desk)
+        XCTAssertEqual(Rooms.image(saved.reference)?.width, 960)
+        let second = try maker.keep(other, frame: Self.frame, size: .medium, words: "a loft", name: "Office")
+        XCTAssertEqual(second.room.name, "Office 2")
+        XCTAssertNotEqual(second.id, saved.id)
+    }
+
+    func testAgainSendsTheRoomWithoutYou() async throws {
+        let fake = FakeKIE(), maker = maker(fake)
+        await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
+        let old = try maker.keep(try XCTUnwrap(maker.choices.first), frame: Self.frame, size: .medium, words: "", name: "Office")
+        let before = fake.uploads
+        await maker.make(frame: Self.frame, size: .medium, words: "", again: old)
+        XCTAssertEqual(maker.state, .picking)
+        XCTAssertEqual(fake.uploads - before, 2, "the frame and the saved room without the person")
+        XCTAssertTrue(fake.prompts.last!.contains("second image"))
+    }
+
+    // MARK: On a take
+
+    /// A short take of a made-up scene, open in the editor, as ColorPanelTests opens one.
+    private func open(_ prepare: (URL) throws -> Void = { _ in }) async throws -> (EditorModel, URL) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let url = dir.appendingPathComponent("Test.ftc/media/REC_1.mov")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var out: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &out)
+        let buffer = try XCTUnwrap(out)
+        CVPixelBufferLockBaseAddress(buffer, [])
+        let c = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+        c.draw(Self.noise(640, 360, seed: 3), in: CGRect(x: 0, y: 0, width: 640, height: 360))
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        let w = ScreenWriter(url: url)
+        for i in 0..<90 {
+            w.append(buffer, at: CMTime(seconds: Double(i) / 30, preferredTimescale: 600))
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let problem: String? = await withCheckedContinuation { c in w.finish(at: 3) { c.resume(returning: $0) } }
+        XCTAssertNil(problem)
+        try Package.create(dir.appendingPathComponent("Test.ftc"))
+        try prepare(url)
+        let edit = EditorModel(await TakeLibrary.item(url))
+        XCTAssertTrue(edit.player.isMuted, "tests make no sound")
+        for _ in 0..<100 where edit.media == nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertNotNil(edit.media)
+        return (edit, dir)
+    }
+
+    private func done(_ edit: EditorModel, _ dir: URL) { edit.close(); try? FileManager.default.removeItem(at: dir) }
+
+    /// A saved room for a 640x360 camera at Medium, its reference the take's own frame.
+    private func savedRoom(reference: CGImage) throws -> Rooms.Saved {
+        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 360), size: .medium)
+        let room = Room(name: "Office", frame: .init(x: place.minX / 3840, y: place.minY / 2160, width: place.width / 3840, height: place.height / 2160),
+                        camera: .init(width: 640, height: 360), size: .medium, words: "", model: KIE.model)
+        return try Rooms.save(room, image: Self.noise(384, 216, seed: 9), desk: nil, reference: reference)
+    }
+
+    func testSetRoomUndoRedo() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360))
+        let frame = await edit.cameraStill()
+        let still = try XCTUnwrap(frame)
+        XCTAssertEqual(still.width, 640, "as recorded, never scaled up")
+        let saved = try savedRoom(reference: still)
+        let fits = await edit.roomFits(saved)
+        XCTAssertTrue(fits, "the same frame fits")
+        edit.change("Blur") { $0.blurs = [Blur(.box, box: .init(x: 0.1, y: 0.1, width: 0.2, height: 0.2), from: 0, to: 2)] }
+
+        edit.setRoom(saved)
+        XCTAssertEqual(edit.undoName, "Room")
+        XCTAssertEqual(edit.timeline.room, .init(id: saved.id, name: "Office", at: edit.head.recorded))
+        XCTAssertEqual(edit.told, "New frame. Check that your blurs still cover things.")
+        XCTAssertEqual(edit.room?.id, saved.id)
+        XCTAssertFalse(edit.roomMissing)
+        await edit.prepareRoom()
+        XCTAssertEqual(edit.media?.room?.id, saved.id)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 3840, height: 2160))
+        let f = saved.room.frame
+        XCTAssertEqual(edit.blurArea, CGRect(x: f.x, y: f.y, width: f.width, height: f.height), "blurs live in the camera box")
+        let (exported, t) = try await EditorModel.opened(edit.take)
+        XCTAssertEqual(exported.room?.id, saved.id, "a take saved without being open keeps its room")
+        XCTAssertEqual(exported.frameSize(t), CGSize(width: 3840, height: 2160))
+
+        edit.undo()
+        XCTAssertNil(edit.timeline.room)
+        XCTAssertNil(edit.room)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360))
+        XCTAssertEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertEqual(edit.timeline.hidden.count, 1, "the blur stays")
+
+        edit.redo()
+        XCTAssertEqual(edit.timeline.room?.id, saved.id)
+        await edit.prepareRoom()
+        XCTAssertEqual(edit.frameSize, CGSize(width: 3840, height: 2160))
+
+        edit.setRoom(nil)
+        XCTAssertEqual(edit.undoName, "Room")
+        XCTAssertNil(edit.timeline.room)
+        await edit.prepareRoom()
+        XCTAssertNil(edit.media?.room)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360))
+    }
+
+    func testMissingRoomPlaysAsBefore() async throws {
+        let gone = UUID()
+        let (edit, dir) = try await open { url in
+            var saved = try Edit.load(for: url), t = Timeline()
+            t.room = .init(id: gone, name: "Gone", at: 0)
+            saved.timeline = t
+            try saved.save(for: url)
+        }
+        defer { done(edit, dir) }
+        await edit.prepareRoom()
+        XCTAssertEqual(edit.timeline.room?.name, "Gone", "kept, so it comes back if the folder does")
+        XCTAssertTrue(edit.roomMissing)
+        XCTAssertNil(edit.room)
+        XCTAssertNil(edit.media?.room)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360))
+        XCTAssertEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1))
+        let (exported, t) = try await EditorModel.opened(edit.take)
+        XCTAssertNil(exported.room)
+        XCTAssertEqual(exported.frameSize(t), CGSize(width: 640, height: 360))
+    }
+}
