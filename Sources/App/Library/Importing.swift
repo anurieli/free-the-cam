@@ -66,6 +66,7 @@ extension AppModel {
             do {
                 let made = try await Task.detached { [task = next.url] in try await Importer.bring(task, into: folder) }.cancellableValue
                 importing?.made.append(made)
+                SoundDefaults.apply(to: made, marks: [])
                 library.reload()
             } catch {
                 if !Task.isCancelled { importing?.problems.append("\(next.url.lastPathComponent): \(error.localizedDescription)") }

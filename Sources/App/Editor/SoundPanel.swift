@@ -81,13 +81,13 @@ private struct SoundGrid: View {
     private static let flat = [Double](repeating: 0, count: Sound.bands.count)
 
     var body: some View {
-        let chosen = edit.timeline.sound, linked = edit.linkedPreset?.name
+        let chosen = edit.timeline.sound, linked = edit.linkedPreset?.name, newTakes = SoundDefaults.name
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8, alignment: .top), GridItem(.flexible(), spacing: 8, alignment: .top)], spacing: 10) {
             SoundTile(title: "None", curve: Self.flat, selected: chosen == nil, working: chosen == nil && edit.cleaning) { pick(nil) }
                 .help("Click a sound to use it on your voice. None takes it off.")
             ForEach(edit.presets, id: \.name) { preset in
                 let on = linked == preset.name
-                let tile = SoundTile(title: preset.name, curve: preset.curve, selected: on, working: on && edit.cleaning, mine: preset.mine) { pick(preset.sound, named: preset.name) }
+                let tile = SoundTile(title: preset.name, curve: preset.curve, selected: on, working: on && edit.cleaning, mine: preset.mine, forNewTakes: newTakes == preset.name) { pick(preset.sound, named: preset.name) }
                 // Only the person's own have a menu: the built-in ones can't be renamed or deleted.
                 if preset.mine {
                     tile.contextMenu {
@@ -138,6 +138,8 @@ private struct SoundTile: View {
     let selected: Bool
     let working: Bool
     var mine = false
+    /// This is the sound new takes start with.
+    var forNewTakes = false
     let action: () -> Void
 
     var body: some View {
@@ -155,6 +157,7 @@ private struct SoundTile: View {
                         Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.accentColor)
                     }
                 }
+                if forNewTakes { Text("New takes").font(.system(size: 10)).foregroundStyle(.secondary) }
             }
             .padding(4)
             .background(selected ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 8))
@@ -310,6 +313,10 @@ private struct AdvancedSound: View {
                     .help("Back to the sound as it was picked.")
             }
             .controlSize(.small)
+            Toggle("Use for new takes", isOn: Binding(get: { edit.useForNewTakes }, set: { edit.useForNewTakes = $0 }))
+                .toggleStyle(.switch).controlSize(.small).font(.system(size: 12))
+                .disabled(edit.linkedPreset == nil && !edit.useForNewTakes)
+                .help("Every new or imported take starts with this sound. Takes you already have are not changed.")
             if naming {
                 HStack {
                     TextField("Name", text: $name).textFieldStyle(.roundedBorder).onSubmit(save).accessibilityLabel("Preset name")

@@ -75,6 +75,8 @@ final class EditorModel: ObservableObject {
     /// The preset just deleted, and its file, so Undo in the Sound tab can put it back while the tab is open.
     @Published var deletedPreset: String?
     var deletedBytes: Data?
+    /// The deleted preset was the one for new takes, so Undo makes it that again.
+    var deletedWasDefault = false
     /// Making Clean's voice ahead, so a peek at the voice without its sound has it ready. Voices made after it wait for it.
     var voicePrep: Task<Void, Never>?
     /// Counts each change to the voice asked for. A voice made for an older one is dropped when it is ready.

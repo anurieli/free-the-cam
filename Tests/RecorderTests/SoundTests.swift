@@ -134,6 +134,89 @@ final class SoundTests: XCTestCase {
         }
     }
 
+    // MARK: A sound for every new take
+
+    /// The default's settings in a suite of their own, and the presets folder in `dir`, both put back by the returned closure.
+    private func ownDefaults() -> () -> Void {
+        let suite = "SoundDefaultsTests-\(UUID().uuidString)"
+        let was = SoundDefaults.store, folder = ownPresets()
+        SoundDefaults.store = UserDefaults(suiteName: suite)!
+        return {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            SoundDefaults.store = was
+            folder()
+        }
+    }
+
+    func testNewTakesGetTheDefaultAsACopy() throws {
+        let back = ownDefaults(); defer { back() }
+        let movie = try SoundFixture.takeOnDisk(in: dir)
+        _ = try Sounds.save(Sound.builtIn[0], named: "Mine")
+        SoundDefaults.name = "Mine"
+        SoundDefaults.apply(to: movie, marks: [])
+        let t = try XCTUnwrap(Edit.load(for: movie).timeline)
+        XCTAssertTrue(t.clean); XCTAssertEqual(t.sound?.target, Sound.builtIn[0].target); XCTAssertEqual(t.sound?.name, "Mine")
+        XCTAssertEqual(t.voiceChoice.sound?.target, Sound.builtIn[0].target)
+        _ = try Sounds.delete("Mine"); SoundDefaults.deleted("Mine")
+        XCTAssertNil(SoundDefaults.name)
+        XCTAssertEqual(try Edit.load(for: movie).timeline?.sound?.target, Sound.builtIn[0].target)
+    }
+
+    func testRenameFollowsAndNoDefaultChangesNothing() throws {
+        let back = ownDefaults(); defer { back() }
+        SoundDefaults.name = "Lean"; SoundDefaults.renamed("Lean", to: "x")
+        XCTAssertEqual(SoundDefaults.name, "Lean")  // built-in names never change
+        _ = try Sounds.save(Sound.builtIn[1], named: "Mine")
+        SoundDefaults.name = "Mine"
+        let new = try Sounds.rename("Mine", to: "Better"); SoundDefaults.renamed("Mine", to: new)
+        XCTAssertEqual(SoundDefaults.name, "Better")
+        SoundDefaults.name = nil
+        let movie = try SoundFixture.takeOnDisk(in: dir)
+        SoundDefaults.apply(to: movie, marks: [])
+        XCTAssertNil(try Edit.load(for: movie).timeline?.sound)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: Edit.url(for: movie).path), "nothing written when there is no default")
+    }
+
+    func testATakeThatHasASoundKeepsItAndAGoneNameIsNoDefault() throws {
+        let back = ownDefaults(); defer { back() }
+        let movie = try SoundFixture.takeOnDisk(in: dir)
+        SoundDefaults.name = "Warm"
+        var own = Timeline(marks: []); own.sound = Sound.builtIn[1]; own.clean = true
+        try Edit(timeline: own).save(for: movie)
+        SoundDefaults.apply(to: movie, marks: [])
+        XCTAssertEqual(try Edit.load(for: movie).timeline?.sound?.target, Sound.builtIn[1].target)
+        SoundDefaults.store.set("Not a preset", forKey: SoundDefaults.key)
+        XCTAssertNil(SoundDefaults.name)
+    }
+
+    @MainActor func testTheSwitchFollowsThePresetThroughRenameAndDelete() async throws {
+        let back = ownDefaults(); defer { back() }
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        XCTAssertFalse(edit.useForNewTakes)
+        edit.choose(sound: Sound.builtIn[2])
+        XCTAssertFalse(edit.useForNewTakes)
+        edit.useForNewTakes = true
+        XCTAssertEqual(SoundDefaults.name, "Warm")
+        XCTAssertTrue(edit.useForNewTakes)
+        edit.useForNewTakes = false
+        XCTAssertNil(SoundDefaults.name)
+        let saved = try edit.savePreset(named: "Mine")
+        var mine = try XCTUnwrap(Sounds.load(saved)); mine.name = saved
+        edit.choose(sound: mine)
+        edit.useForNewTakes = true
+        XCTAssertEqual(SoundDefaults.name, saved)
+        let renamed = try edit.renamePreset(saved, to: "Better")
+        XCTAssertEqual(SoundDefaults.name, renamed)
+        XCTAssertTrue(edit.useForNewTakes)
+        try edit.deletePreset(renamed)
+        XCTAssertNil(SoundDefaults.name)
+        try edit.undoDelete()
+        XCTAssertEqual(SoundDefaults.name, renamed, "undo makes it the default again")
+        edit.choose(sound: nil)
+        XCTAssertFalse(edit.useForNewTakes)
+    }
+
     func testEqIsCappedSmoothedAndLeavesTheEndsAlone() {
         var s = Sound.builtIn[0]; s.target = Sound.bands.map { $0 == 1000 ? 30 : 0 }
         let g = VoiceSound.eq(s, tone: Array(repeating: 0, count: 26))
@@ -719,6 +802,10 @@ extension SoundTests {
         edit.endSound("Drag")
         await edit.measureTone()
         try await edit.voiceReady()
+        let wasStore = SoundDefaults.store
+        SoundDefaults.store = UserDefaults(suiteName: "SoundShots-\(UUID().uuidString)")!
+        defer { SoundDefaults.store = wasStore }
+        edit.useForNewTakes = true
         let wasAdvanced = UserDefaults.standard.object(forKey: "soundAdvanced"), wasPanel = UserDefaults.standard.object(forKey: "editPanel")
         defer {
             UserDefaults.standard.set(wasAdvanced, forKey: "soundAdvanced")
@@ -758,6 +845,9 @@ extension SoundTests {
 
 /// Samples built from a formula, the same as fixture.py, so Swift and Python measure the same thing.
 enum SoundFixture {
+    /// Where a take's movie would be in `dir`. Its edit file is read and written there; nothing else is needed.
+    static func takeOnDisk(in dir: URL) throws -> URL { dir.appendingPathComponent("\(UUID().uuidString).mov") }
+
     /// 48 kHz, 40 s: tones at 150, 400, 1000, 3000 and 7000 Hz, on for 1.2 s and off for 0.4 s, over a quiet 60 Hz floor.
     static func signal() -> [Float] {
         let rate = 48000, tones: [(Double, Double)] = [(150, 0.2), (400, 0.3), (1000, 0.2), (3000, 0.08), (7000, 0.03)]

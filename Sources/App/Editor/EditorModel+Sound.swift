@@ -184,6 +184,7 @@ extension EditorModel {
         try mine(name)
         guard !new.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw RecorderError("Give the preset a name.") }
         let renamed = try Sounds.rename(name, to: new)
+        SoundDefaults.renamed(name, to: renamed)
         refreshPresets()
         if timeline.sound?.name == name, renamed != name { change("Rename Sound") { $0.sound?.name = renamed } }
         return renamed
@@ -192,15 +193,19 @@ extension EditorModel {
     /// Moves a preset of the person's own to the Trash. Takes that use it keep their sound. Undo puts it back while the tab is open.
     func deletePreset(_ name: String) throws {
         try mine(name)
+        let wasDefault = SoundDefaults.name == name
         deletedBytes = try Sounds.delete(name)
         deletedPreset = name
+        deletedWasDefault = wasDefault
+        SoundDefaults.deleted(name)
         refreshPresets()
     }
 
     /// Puts the last deleted preset back. Only the last one, and only once.
     func undoDelete() throws {
         guard let name = deletedPreset, let bytes = deletedBytes else { throw RecorderError("There is no preset to put back.") }
-        _ = try Sounds.restore(bytes, named: name)
+        let restored = try Sounds.restore(bytes, named: name)
+        if deletedWasDefault, restored == name { SoundDefaults.name = name }
         forgetDelete()
         refreshPresets()
     }
@@ -209,6 +214,17 @@ extension EditorModel {
     func forgetDelete() {
         deletedPreset = nil
         deletedBytes = nil
+        deletedWasDefault = false
+    }
+
+    /// Whether new takes start with the sound this take is linked to. Off when it is linked to none.
+    var useForNewTakes: Bool {
+        get { linkedPreset.map { $0.name == SoundDefaults.name } ?? false }
+        set {
+            if newValue, let preset = linkedPreset { SoundDefaults.name = preset.name }
+            else if !newValue, useForNewTakes { SoundDefaults.name = nil }
+            objectWillChange.send()
+        }
     }
 
     // MARK: The tab
