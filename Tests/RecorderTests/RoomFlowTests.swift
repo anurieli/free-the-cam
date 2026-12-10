@@ -243,18 +243,15 @@ final class RoomFlowTests: XCTestCase {
 
     // MARK: On a take
 
-    /// A short take of a made-up scene, open in the editor, as ColorPanelTests opens one.
-    private func open(_ prepare: (URL) throws -> Void = { _ in }) async throws -> (EditorModel, URL) {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let url = dir.appendingPathComponent("Test.ftc/media/REC_1.mov")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    /// Three seconds of a still made-up picture, 640x360, as the app records it.
+    private func movie(_ url: URL, seed: UInt64) async throws {
         var out: CVPixelBuffer?
         CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &out)
         let buffer = try XCTUnwrap(out)
         CVPixelBufferLockBaseAddress(buffer, [])
         let c = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
-        c.draw(Self.noise(640, 360, seed: 3), in: CGRect(x: 0, y: 0, width: 640, height: 360))
+        c.draw(Self.noise(640, 360, seed: seed), in: CGRect(x: 0, y: 0, width: 640, height: 360))
         CVPixelBufferUnlockBaseAddress(buffer, [])
         let w = ScreenWriter(url: url)
         for i in 0..<90 {
@@ -263,8 +260,16 @@ final class RoomFlowTests: XCTestCase {
         }
         let problem: String? = await withCheckedContinuation { c in w.finish(at: 3) { c.resume(returning: $0) } }
         XCTAssertNil(problem)
+    }
+
+    /// A short take of a made-up scene, open in the editor, as ColorPanelTests opens one.
+    private func open(_ prepare: (URL) async throws -> Void = { _ in }) async throws -> (EditorModel, URL) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let url = dir.appendingPathComponent("Test.ftc/media/REC_1.mov")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try await movie(url, seed: 3)
         try Package.create(dir.appendingPathComponent("Test.ftc"))
-        try prepare(url)
+        try await prepare(url)
         let edit = EditorModel(await TakeLibrary.item(url))
         XCTAssertTrue(edit.player.isMuted, "tests make no sound")
         for _ in 0..<100 where edit.media == nil { try await Task.sleep(for: .milliseconds(100)) }
@@ -390,20 +395,25 @@ final class RoomFlowTests: XCTestCase {
 
     func testTileDrawsTheCameraInTheBox() {
         let box = Room.Box(x: 0.25, y: 0.17, width: 0.5, height: 0.6)
-        let tile = CGSize(width: 160, height: 90)
-        // The same shape as the box: exactly the box.
-        let same = RoomJob.cameraRect(box, camera: CGSize(width: 0.5 * 160, height: 0.6 * 90), in: tile)
-        XCTAssertEqual(same.minX, 40, accuracy: 1e-9)
-        XCTAssertEqual(same.minY, 15.3, accuracy: 1e-9)
-        XCTAssertEqual(same.width, 80, accuracy: 1e-9)
-        XCTAssertEqual(same.height, 54, accuracy: 1e-9)
+        let tile = CGSize(width: 160, height: 90), pixel = 160.0 / 3840  // one pixel of the picture, on the tile
+        // The same shape as the box: the box, to the picture's whole pixels.
+        let same = RoomJob.cameraRect(box, camera: CGSize(width: 1920, height: 1296), in: tile)
+        XCTAssertEqual(same.minX, 40, accuracy: pixel)
+        XCTAssertEqual(same.minY, 15.3, accuracy: pixel)
+        XCTAssertEqual(same.width, 80, accuracy: pixel)
+        XCTAssertEqual(same.height, 54, accuracy: pixel)
         // A wider camera fits the box's width and is centered up and down, as the picture is made.
         let wide = RoomJob.cameraRect(box, camera: CGSize(width: 1600, height: 900), in: tile)
-        XCTAssertEqual(wide.width, 80, accuracy: 1e-9)
-        XCTAssertEqual(wide.height, 45, accuracy: 1e-9)
-        XCTAssertEqual(wide.midX, same.midX, accuracy: 1e-9)
-        XCTAssertEqual(wide.midY, same.midY, accuracy: 1e-9)
-        XCTAssertEqual(RoomJob.cameraRect(box, camera: .zero, in: tile), CGRect(x: 40, y: 15.3, width: 80, height: 54), "no camera: the box")
+        XCTAssertEqual(wide.width, 80, accuracy: pixel)
+        XCTAssertEqual(wide.height, 45, accuracy: pixel)
+        XCTAssertEqual(wide.midX, same.midX, accuracy: pixel)
+        XCTAssertEqual(wide.midY, same.midY, accuracy: pixel)
+        // The same numbers the picture uses.
+        let a = SceneCompositor.roomArea(camera: CGSize(width: 1600, height: 900), place: CGRect(x: 0.25, y: 0.17, width: 0.5, height: 0.6), size: RoomCanvas.size)
+        XCTAssertEqual(wide, CGRect(x: a.minX * 160, y: a.minY * 90, width: a.width * 160, height: a.height * 90))
+        let none = RoomJob.cameraRect(box, camera: .zero, in: tile)
+        XCTAssertEqual(none.minX, 40, accuracy: pixel, "no camera: the box")
+        XCTAssertEqual(none.height, 54, accuracy: pixel)
     }
 
     func testBlursOnScreenFollowTheCameraBox() {
@@ -544,5 +554,117 @@ final class RoomFlowTests: XCTestCase {
         let got = CGPoint(x: window.minX + sum.x / n, y: size.height - window.maxY + sum.y / n)
         XCTAssertEqual(got.x, want.x, accuracy: 2)
         XCTAssertEqual(got.y, want.y, accuracy: 2)
+    }
+
+    /// Holds every send until it is let go.
+    final class Gate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var open = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        func wait() async {
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                let now = lock.withLock { () -> Bool in
+                    if !open { waiting.append(c) }
+                    return open
+                }
+                if now { c.resume() }
+            }
+        }
+
+        func release() {
+            let all = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+                open = true
+                defer { waiting = [] }
+                return waiting
+            }
+            all.forEach { $0.resume() }
+        }
+    }
+
+    func testMakeWhileMakingChangesNothing() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        let fake = FakeKIE(), gate = Gate()
+        let send: KIE.Send = { request in
+            await gate.wait()
+            return try await fake.send(request)
+        }
+        let job = RoomJob(maker: RoomMaker(send: send, key: { "k" }, sleep: { _ in }))
+        job.words = "a first room"
+        let first = Task { await job.make(Self.frame, size: .medium) }
+        try await until { job.busy }
+        XCTAssertTrue(job.busy)
+
+        // Make it again, while the first one runs: nothing changes.
+        let still = await edit.cameraStill()
+        let other = try savedRoom(reference: try XCTUnwrap(still))
+        job.again = other
+        job.words = "a second room"
+        await job.make(Self.noise(640, 360, seed: 5), size: .large)
+        XCTAssertTrue(job.busy, "the first make goes on")
+        XCTAssertNil(job.problem)
+
+        gate.release()
+        await first.value
+        XCTAssertEqual(job.maker.state, .picking)
+        XCTAssertEqual(job.maker.choices.count, 2)
+        XCTAssertEqual(fake.uploads, 1, "only the first make sent anything")
+        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("a first room") && !$0.contains("second image") })
+        job.use(try XCTUnwrap(job.maker.choices.first))
+        XCTAssertEqual(job.name, "Room", "a new room, as the first make was")
+        await job.save(to: edit)
+        let made = try XCTUnwrap(edit.room)
+        XCTAssertNotEqual(made.id, other.id)
+        XCTAssertEqual(made.room.camera, .init(width: 960, height: 540), "the first make's frame")
+        XCTAssertEqual(made.room.size, .medium)
+        XCTAssertEqual(made.room.words, "a first room")
+        XCTAssertEqual(Rooms.image(made.reference)?.width, 960)
+    }
+
+    func testRoomComingOffWarnsAboutBlurs() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        var said: [String] = []
+        edit.onSay = { said.append($0) }
+        let still = await edit.cameraStill()
+        let saved = try savedRoom(reference: try XCTUnwrap(still))
+
+        edit.setRoom(saved)
+        edit.setRoom(nil)
+        XCTAssertEqual(said, [], "no blurs, nothing to say")
+
+        edit.change("Blur") { $0.blurs = [Blur(.box, box: .init(x: 0.1, y: 0.1, width: 0.2, height: 0.2), from: 0, to: 2)] }
+        edit.setRoom(saved)
+        XCTAssertEqual(said, [EditorModel.blursMoved], "on")
+        edit.setRoom(nil)
+        XCTAssertEqual(said.count, 2, "Remove room")
+        edit.setRoom(saved)
+        edit.pickFrame(.wide)
+        XCTAssertEqual(said.count, 4, "a shape from the Frame menu")
+        edit.pickFrame(.wide)
+        XCTAssertEqual(said.count, 4, "the same shape again changes nothing")
+        edit.setRoom(saved)
+        try Rooms.trash(saved.id)
+        edit.roomGone(saved.id)
+        XCTAssertEqual(said.count, 6, "the room in use deleted")
+        XCTAssertTrue(said.allSatisfy { $0 == "New frame. Check that your blurs still cover things." })
+    }
+
+    func testBlurAreaIsTheWholeFrameInBackground() async throws {
+        let (edit, dir) = try await open { url in
+            try await self.movie(SceneFile.screenURL(for: url), seed: 11)
+            try SceneFile(changes: [.init(at: 0, scene: SceneLayout(mode: .background))]).save(for: url)
+        }
+        defer { done(edit, dir) }
+        XCTAssertTrue(edit.hasScreen)
+        let still = await edit.cameraStill()
+        let saved = try savedRoom(reference: try XCTUnwrap(still))
+        edit.setRoom(saved)
+        try await until { edit.media?.room?.id == saved.id }
+        XCTAssertEqual(edit.frameSize, CGSize(width: 3840, height: 2160), "the room is on")
+        XCTAssertEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1), "Background: the screen fills the picture, without the room")
+        edit.change("Layout") { $0.scenes = ["REC_1.mov": [.init(at: 0, scene: SceneLayout())]] }
+        XCTAssertNotEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1), "Camera: the camera box")
     }
 }

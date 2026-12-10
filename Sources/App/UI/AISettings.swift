@@ -82,7 +82,7 @@ struct RoomKeySettings: View {
                 if there {
                     Button("Remove") { KIEKey.save(""); there = false }.help("Takes the key out of your keychain.")
                 } else {
-                    Button("Save", action: save).disabled(key.isEmpty).help("Keeps the key in your keychain.")
+                    Button("Save", action: save).disabled(clean.isEmpty).help("Keeps the key in your keychain.")
                 }
             }
         }
@@ -93,9 +93,12 @@ struct RoomKeySettings: View {
             .onAppear { there = KIEKey.there }
     }
 
+    /// The key as pasted, without spaces around it. Only spaces is no key.
+    private var clean: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private func save() {
-        guard !key.isEmpty else { return }
-        there = KIEKey.save(key)
+        guard !clean.isEmpty else { return }
+        there = KIEKey.save(clean)
         problem = there ? "" : "The key couldn't be saved in your keychain."
         if there { key = "" }
     }

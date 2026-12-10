@@ -29,8 +29,12 @@ final class RoomJob: ObservableObject {
         return clean.isEmpty ? KIE.defaultRoom : clean
     }
 
-    /// Two rooms around `frame`, to pick from.
+    /// A make is running: nothing about it may change until it ends.
+    var busy: Bool { if case .working = maker.state { return true } else { return false } }
+
+    /// Two rooms around `frame`, to pick from. While one is being made, this does nothing, so what the choices were made from never changes under them.
     func make(_ frame: CGImage, size: RoomSize) async {
+        guard !busy else { return }
         problem = nil
         picked = nil
         let words = description
@@ -61,13 +65,10 @@ final class RoomJob: ObservableObject {
         }
     }
 
-    /// Where the take's camera goes on a tile of `size`: the room's camera box, with the camera fitted inside it and centered, as the picture is made.
+    /// Where the take's camera goes on a tile of `size`, from the top left: where the picture puts it (`SceneCompositor.roomArea`), scaled to the tile.
     nonisolated static func cameraRect(_ box: Room.Box, camera: CGSize, in size: CGSize) -> CGRect {
-        let b = CGRect(x: box.x * size.width, y: box.y * size.height, width: box.width * size.width, height: box.height * size.height)
-        guard camera.width > 0, camera.height > 0 else { return b }
-        let k = min(b.width / camera.width, b.height / camera.height)
-        let w = camera.width * k, h = camera.height * k
-        return CGRect(x: b.midX - w / 2, y: b.midY - h / 2, width: w, height: h)
+        let a = SceneCompositor.roomArea(camera: camera, place: CGRect(x: box.x, y: box.y, width: box.width, height: box.height), size: RoomCanvas.size)
+        return CGRect(x: a.minX * size.width, y: a.minY * size.height, width: a.width * size.width, height: a.height * size.height)
     }
 }
 
@@ -123,7 +124,7 @@ struct RoomPanel: View {
         .task(id: rooms.map(\.id)) { await loadThumbs() }
         .task(id: edit.media == nil) { take = await edit.media?.cameraFrame(edit.timeline, at: edit.head.recorded, camera: 1, maxWidth: 480) }
         .alert("This room was made with the camera framed differently.", isPresented: Binding(get: { misfit != nil }, set: { if !$0 { misfit = nil } }), presenting: misfit) { saved in
-            Button("Make it again for this take") { makeAgain(saved) }
+            Button("Make it again for this take") { makeAgain(saved) }.disabled(job.busy)
             Button("Use it anyway") { edit.setRoom(saved) }
             Button("Cancel", role: .cancel) {}
         }
@@ -146,6 +147,7 @@ struct RoomPanel: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8, alignment: .top), GridItem(.flexible(), spacing: 8, alignment: .top)], spacing: 10) {
             ForEach(rooms) { saved in
                 RoomTile(saved: saved, thumb: thumbs[saved.id], take: take, selected: edit.room?.id == saved.id, checking: checking == saved.id) { apply(saved) }
+                    .disabled(job.busy)
                     .howTo("Rooms", "Click to put your take in this room. Right-click to rename or delete it.")
                     .contextMenu {
                         Button("Rename...") { newName = saved.room.name; renaming = saved }
@@ -157,7 +159,7 @@ struct RoomPanel: View {
 
     /// The fit check first: a room made with the camera framed differently asks what to do.
     private func apply(_ saved: Rooms.Saved) {
-        guard edit.room?.id != saved.id, checking == nil else { return }
+        guard edit.room?.id != saved.id, checking == nil, !job.busy else { return }
         checking = saved.id
         Task {
             let fits = await edit.roomFits(saved)
@@ -188,7 +190,7 @@ struct RoomPanel: View {
     // MARK: Make a room
 
     @ViewBuilder private var makeSection: some View {
-        let working: Bool = { if case .working = maker.state { return true } else { return false } }()
+        let working = job.busy
         Text("Make a room").font(.system(size: 13, weight: .semibold))
         if let again = job.again {
             HStack {
@@ -262,6 +264,7 @@ struct RoomPanel: View {
 
     /// Doesn't fit: the same room made again around this take's frame, at the size it was made at.
     private func makeAgain(_ saved: Rooms.Saved) {
+        guard !job.busy else { return }
         job.again = saved
         job.words = saved.room.words == KIE.defaultRoom ? "" : saved.room.words
         size = saved.room.size

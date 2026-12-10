@@ -21,17 +21,27 @@ extension EditorModel {
     func setRoom(_ saved: Rooms.Saved?) {
         let new = saved.map { Timeline.RoomRef(id: $0.id, name: $0.room.name, at: head.recorded) }
         if let saved { roomsSeen[saved.id] = .some(saved) }
-        let putOn = timeline.room == nil && new != nil, blurs = !timeline.hidden.isEmpty
+        let before = timeline.room, shown = room != nil
         change("Room") { $0.room = new }
-        if putOn, blurs, timeline.room != nil { tell("New frame. Check that your blurs still cover things.") }
+        let putOn = before == nil && timeline.room != nil, takenOff = shown && timeline.room == nil
+        if putOn || takenOff { warnBlurs() }
+    }
+
+    static let blursMoved = "New frame. Check that your blurs still cover things."
+
+    /// The frame changed, so the blurs may no longer cover what they hid. Said only when there are blurs.
+    func warnBlurs() {
+        if !timeline.hidden.isEmpty { tell(Self.blursMoved) }
     }
 
     /// A shape from the Frame menu. A room on the take comes off in the same undo step.
     func pickFrame(_ new: FrameShape) {
+        let changed = new != frame || room != nil
         change("Frame") {
             $0.frame = new
             $0.room = nil
         }
+        if changed { warnBlurs() }
     }
 
     /// A saved room was renamed in the Room panel: what this take knows of it takes the new name. Not a step to undo, and the picture stays as it is.
@@ -45,8 +55,10 @@ extension EditorModel {
     /// A saved room went to the Trash from the Room panel. If this take uses it, it plays without it from now, as a take whose room is gone. Not a step to undo.
     func roomGone(_ id: UUID) {
         guard roomsSeen[id] != nil || timeline.room?.id == id else { return }
+        let shown = room?.id == id
         roomsSeen.updateValue(nil, forKey: id)
         if timeline.room?.id == id { useRoom(nil) }
+        if shown { warnBlurs() }
     }
 
     /// Makes the room ready to draw: its pictures matched to the take's camera-1 frame at `timeline.room.at`. Runs after the take opens and whenever `timeline.room` changes.
