@@ -105,17 +105,23 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         }
     }
 
-    /// The room and desk with `cube` drawn in, rendered once per room and grade.
+    /// The room and desk with `cube` drawn in by `gradedRoom(_:cube:)`, rendered once per room and grade.
     private func gradedRoom(_ look: RoomLook, _ cube: Data?) -> GradedRoom {
-        guard let cube else { return (look, look.image, look.desk) }
-        if let g = graded, g.source === look.image, g.cube == cube { return (look, g.room, g.desk) }
-        func made(_ image: CIImage) -> CIImage {
-            let graded = GradeTools.apply(cube: cube, to: image)
-            return context.createCGImage(graded, from: image.extent, format: .RGBA8, colorSpace: GradeTools.space).map { CIImage(cgImage: $0) } ?? graded
+        guard let cube else { return Self.gradedRoom(look, cube: nil) }
+        if let g = graded, g.source === look.image, Self.same(g.cube, cube) { return (look, g.room, g.desk) }
+        let made = Self.gradedRoom(look, cube: cube)
+        func kept(_ image: CIImage) -> CIImage {
+            context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: GradeTools.space).map { CIImage(cgImage: $0) } ?? image
         }
-        let room = made(look.image), desk = look.desk.map(made)
+        let room = kept(made.room), desk = made.desk.map(kept)
         graded = (look.image, cube, room, desk)
         return (look, room, desk)
+    }
+
+    /// The same cube: the same bytes in memory, or else equal bytes.
+    private static func same(_ a: Data, _ b: Data) -> Bool {
+        let shared = a.withUnsafeBytes { x in b.withUnsafeBytes { y in x.count == y.count && x.baseAddress == y.baseAddress } }
+        return shared || a == b
     }
 
     /// The color the camera's frames are in, so writing them back moves nothing. Frames without a tag are read as sRGB.
@@ -144,15 +150,18 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     /// A room with the take's grade already drawn into its pictures.
     typealias GradedRoom = (look: RoomLook, room: CIImage, desk: CIImage?)
 
-    /// One finished frame, from the upright camera. The camera is graded by `cube`, then its blurs are drawn, the same with or without a room, so a blur looks the same either way.
-    /// With `room` (not in Background), the blurs are fractions of the camera, so each stays over what it covered, and the camera sits in the room. Otherwise they are fractions of the frame, as always.
+    /// One finished frame, from the upright camera. The camera is graded by `cube`, then the layout and the blurs are drawn.
+    /// With `room` (not in Background), that is done at the camera's own size, as the take looks without a room: the inner picture.
+    /// The inner picture, blurs and screen box included, then sits in the room's camera box, so a blur stays over what it hid. Without a camera frame the room shows alone.
     static func frame(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, cube: Data?, blurs: [Blur], at recorded: Double, room: GradedRoom?) -> CIImage {
         let camera = camera.map { c in cube.map { GradeTools.apply(cube: $0, to: c) } ?? c }
-        if let room, scene.mode != .background, var c = camera {
-            if !blurs.isEmpty { c = Blur.draw(blurs, at: recorded, on: c, size: c.extent.size) }
-            let picture = Self.room(room.room, desk: room.desk, place: room.look.place, size: size, camera: c)
-            guard scene.mode == .overlay, let screen else { return picture }
-            return overlay(scene, size: size, camera: c.extent.size, screen: screen, on: picture)
+        if let room, scene.mode != .background {
+            let inner = camera.map { c in
+                let inner = c.extent.size
+                let picture = draw(scene, size: inner, camera: c, screen: screen)
+                return blurs.isEmpty ? picture : Blur.draw(blurs, at: recorded, on: picture, size: inner)
+            }
+            return Self.room(room.room, desk: room.desk, place: room.look.place, size: size, camera: inner)
         }
         var picture = draw(scene, size: size, camera: camera, screen: screen)
         if !blurs.isEmpty { picture = Blur.draw(blurs, at: recorded, on: picture, size: size) }
@@ -173,13 +182,6 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             out = fit(camera, place.camera, size: size, round: 0).composited(over: out)
         }
         return out.cropped(to: whole)
-    }
-
-    /// The screen's box over `picture`, as Overlay draws it. `camera` is the camera's size, which the layout places by.
-    static func overlay(_ scene: SceneLayout, size: CGSize, camera: CGSize, screen: CIImage, on picture: CIImage) -> CIImage {
-        let place = scene.place(in: size, camera: camera, screen: screen.extent.size)
-        guard let r = place.screen else { return picture }
-        return fit(cropped(screen, scene), r, size: size, round: place.radius, sharp: true).composited(over: picture).cropped(to: CGRect(origin: .zero, size: size))
     }
 
     /// The part of the screen the layout keeps.
@@ -213,22 +215,29 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         return one
     }
 
-    /// The room, the camera in its box and the desk layer over both. `cube` (the take's grade) goes on the room and the desk; `camera` comes already graded and blurred, as `frame` makes it. nil: as they are.
+    /// The room, the take's picture in the camera box and the desk layer over both. `cube` (the take's grade) goes on the room and the desk; `camera` is the inner picture, already graded and blurred, as `frame` makes it. nil: as they are.
     package static func drawRoom(_ look: RoomLook, size: CGSize, camera: CIImage, cube: Data?) -> CIImage {
+        let g = gradedRoom(look, cube: cube)
+        return room(g.room, desk: g.desk, place: look.place, size: size, camera: camera)
+    }
+
+    /// The room and desk with `cube` drawn in. Playing keeps a rendered copy of this; drawing a single frame uses it as it is.
+    static func gradedRoom(_ look: RoomLook, cube: Data?) -> GradedRoom {
         func graded(_ image: CIImage) -> CIImage { cube.map { GradeTools.apply(cube: $0, to: image) } ?? image }
-        return room(graded(look.image), desk: look.desk.map(graded), place: look.place, size: size, camera: camera)
+        return (look, graded(look.image), look.desk.map(graded))
     }
 
     /// The feather on the camera's edges: 16 pixels at 1440 tall, scaled with the frame.
     static func feather(_ size: CGSize) -> CGFloat { 16 * size.height / 1440 }
 
     /// `room` and `desk` (canvas-sized) scaled to the frame, and `camera` kept to its shape and centered in `place` (fractions from the top left) between them.
-    /// The camera's left, right and top edges fade into the room. The bottom fades too, unless the desk layer covers it.
-    static func room(_ room: CIImage, desk: CIImage?, place: CGRect, size: CGSize, camera: CIImage) -> CIImage {
+    /// The camera's left, right and top edges fade into the room. The bottom fades too, unless the desk layer covers it. No camera: the room and desk alone.
+    static func room(_ room: CIImage, desk: CIImage?, place: CGRect, size: CGSize, camera: CIImage?) -> CIImage {
         let whole = CGRect(origin: .zero, size: size)
         func toFrame(_ image: CIImage) -> CIImage {
             image.transformed(by: CGAffineTransform(scaleX: size.width / room.extent.width, y: size.height / room.extent.height))
         }
+        guard let camera else { return (desk.map { toFrame($0).composited(over: toFrame(room)) } ?? toFrame(room)).cropped(to: whole) }
         // y up, in pixels.
         let box = CGRect(x: place.minX * size.width, y: (1 - place.maxY) * size.height, width: place.width * size.width, height: place.height * size.height)
         let c = camera.extent, k = min(box.width / c.width, box.height / c.height)

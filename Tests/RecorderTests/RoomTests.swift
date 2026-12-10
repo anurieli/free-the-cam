@@ -629,9 +629,8 @@ final class RoomTests: XCTestCase {
         })
     }
 
-    private func roomOf(_ l: RoomLook, _ cube: Data?) -> SceneCompositor.GradedRoom {
-        (l, cube.map { GradeTools.apply(cube: $0, to: l.image) } ?? l.image, l.desk.map { d in cube.map { GradeTools.apply(cube: $0, to: d) } ?? d })
-    }
+    /// Graded the way playing grades it.
+    private func roomOf(_ l: RoomLook, _ cube: Data?) -> SceneCompositor.GradedRoom { SceneCompositor.gradedRoom(l, cube: cube) }
 
     /// Red rises and falls 2 levels a pixel across, green the same down: smooth, so a sample a pixel off changes little.
     private var waves: CIImage {
@@ -680,16 +679,64 @@ final class RoomTests: XCTestCase {
         }
     }
 
-    func testOverlayScreenOverRoom() {
+    /// The camera box is 1920x1296 at (960, 367), at the camera's own size, so a point of the inner picture is that much further in the frame.
+    private func inFrame(_ p: CGPoint) -> (Int, Int) { (960 + Int(p.x), 367 + Int(p.y)) }
+
+    func testOverlayScreenOverRoom() throws {
         let scene = SceneLayout(mode: .overlay, box: .init(x: 0.73, y: 0.3, width: 0.3))
         let screenColor = (0.1, 0.8, 0.2)
         let screen = CIImage(cgImage: flat(screenColor, 1600, 900))
         let out = SceneCompositor.frame(scene, size: Self.frame, camera: camera, screen: screen, cube: nil, blurs: [], at: 0, room: roomOf(look(), nil))
-        let box = try! XCTUnwrap(scene.place(in: Self.frame, camera: CGSize(width: 1920, height: 1296), screen: screen.extent.size).screen)
-        near(pixel(out, Int(box.midX), Int(box.midY)), bytes(screenColor), "inside the screen box, over the camera")
-        near(pixel(out, Int(box.maxX) - 40, Int(box.midY)), bytes(screenColor), "inside the screen box, over the room")
+        // At the scene's box fractions of the inner picture, the camera's own size.
+        let box = try XCTUnwrap(scene.place(in: CGSize(width: 1920, height: 1296), camera: CGSize(width: 1920, height: 1296), screen: screen.extent.size).screen)
+        let (cx, cy) = inFrame(CGPoint(x: box.midX, y: box.midY))
+        near(pixel(out, cx, cy), bytes(screenColor), "the middle of the screen box")
+        let (lx, ly) = inFrame(CGPoint(x: box.minX + 20, y: box.minY + 20))
+        near(pixel(out, lx, ly), bytes(screenColor), "inside its top left corner")
+        let (ox, oy) = inFrame(CGPoint(x: box.minX - 20, y: box.midY))
+        near(pixel(out, ox, oy), bytes(Self.cameraColor), "just left of it is the camera")
+        XCTAssertGreaterThan(960 + box.minX, 960, "inside the camera box")
+        XCTAssertLessThan(960 + box.maxX, 960 + 1920, "inside the camera box")
         near(pixel(out, 100, 100), bytes(Self.roomColor), "the room around")
-        near(pixel(out, 1200, 1000), bytes(Self.cameraColor), "the camera in its box")
+    }
+
+    func testBlurOverScreenStaysWithRoom() throws {
+        let scene = SceneLayout(mode: .overlay, box: .init(x: 0.73, y: 0.3, width: 0.3))
+        let screen = CIImage(cgImage: RoomCanvas.picture(CGSize(width: 1600, height: 900)) { g in
+            g.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+            g.fill(CGRect(x: 0, y: 0, width: 1600, height: 900))
+            g.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
+            for x in stride(from: 0, to: 1600, by: 256) { g.fill(CGRect(x: x, y: 0, width: 128, height: 900)) }
+        })
+        let inner = CGSize(width: 1920, height: 1296)
+        let box = try XCTUnwrap(scene.place(in: inner, camera: inner, screen: screen.extent.size).screen)
+        // Over the whole screen box, and a little more, as fractions of the picture without a room.
+        var blur = Blur(.box, box: .init(x: (box.minX - 40) / inner.width, y: (box.minY - 40) / inner.height, width: (box.width + 80) / inner.width, height: (box.height + 80) / inner.height), from: 0, to: 10)
+        blur.strength = 1
+        let plain = SceneCompositor.frame(scene, size: inner, camera: camera, screen: screen, cube: nil, blurs: [blur], at: 1, room: nil)
+        let out = SceneCompositor.frame(scene, size: Self.frame, camera: camera, screen: screen, cube: nil, blurs: [blur], at: 1, room: roomOf(look(), nil))
+        let a = block(plain, CGRect(origin: .zero, size: inner), height: 1296), b = block(out, CGRect(origin: .zero, size: Self.frame), height: 2160)
+        for fx in [0.25, 0.5, 0.75] {
+            for fy in [0.3, 0.5, 0.7] {
+                let x = Int(box.minX + box.width * fx), y = Int(box.minY + box.height * fy), (X, Y) = inFrame(CGPoint(x: x, y: y))
+                let p = (0..<3).map { Int(a[(y * 1920 + x) * 4 + $0]) }, q = (0..<3).map { Int(b[(Y * 3840 + X) * 4 + $0]) }
+                XCTAssertTrue(q.allSatisfy { $0 > 40 && $0 < 220 }, "the blur's fill, not the stripes, at \(x),\(y): \(q)")
+                XCTAssertLessThanOrEqual(zip(p, q).map { abs($0 - $1) }.max()!, 2, "as without a room at \(x),\(y): \(p) vs \(q)")
+            }
+        }
+    }
+
+    func testNoCameraShowsRoom() throws {
+        var g = Grade()
+        g.exposure = 0.5
+        let cube = try XCTUnwrap(GradeTools.cube(g))
+        let l = look(desk: true)
+        let out = SceneCompositor.frame(SceneLayout(), size: Self.frame, camera: nil, screen: nil, cube: cube, blurs: [], at: 0, room: roomOf(l, cube))
+        let room = GradeTools.apply(cube: cube, to: CIImage(cgImage: flat(Self.roomColor, 3840, 2160)))
+        let desk = GradeTools.apply(cube: cube, to: CIImage(cgImage: deskLayer(below: 1600)))
+        near(pixel(out, 1920, 1000), pixel(room, 1920, 1000), "the room where the camera would be")
+        near(pixel(out, 100, 100), pixel(room, 100, 100), "the room around")
+        near(pixel(out, 1920, 1800), pixel(desk, 1920, 1800), "the desk")
     }
 
     func testBackgroundIgnoresRoom() {
@@ -790,5 +837,3 @@ final class RoomTests: XCTestCase {
         XCTAssertEqual(w.status, .completed, "\(String(describing: w.error))")
     }
 }
-
-
