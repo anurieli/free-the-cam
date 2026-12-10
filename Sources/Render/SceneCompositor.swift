@@ -97,36 +97,25 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             var camera = image(plan.camera).map { Self.upright($0, plan.turn(at: now)) }
             if let ratio = plan.shapeRatio(at: now), let c = camera { camera = Self.unstretched(c, to: ratio) }
             let cube = plan.cube(at: now)
-            var picture: CIImage
-            if let look = plan.room, scene.mode != .background, var c = camera {
-                // Blurs are fractions of the camera here, so each stays over what it covered.
-                if !plan.blurs.isEmpty { c = Blur.draw(plan.blurs, at: Timeline.recorded(now, plan.pieces), on: c, size: c.extent.size) }
-                let (room, desk) = gradedRoom(look, cube)
-                picture = Self.room(room, desk: desk, place: look.place, size: size, camera: cube.map { GradeTools.apply(cube: $0, to: c) } ?? c)
-                if scene.mode == .overlay, let screen = image(plan.screen) { picture = Self.overlay(scene, size: size, camera: c.extent.size, screen: screen, on: picture) }
-            } else {
-                if let cube, let c = camera { camera = GradeTools.apply(cube: cube, to: c) }
-                picture = Self.draw(scene, size: size, camera: camera, screen: image(plan.screen))
-                if !plan.blurs.isEmpty {
-                    picture = Blur.draw(plan.blurs, at: Timeline.recorded(now, plan.pieces), on: picture, size: size)
-                }
-            }
+            let room = plan.room.flatMap { look in scene.mode == .background ? nil : gradedRoom(look, cube) }
+            let picture = Self.frame(scene, size: size, camera: camera, screen: image(plan.screen), cube: cube, blurs: plan.blurs,
+                                     at: plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces), room: room)
             context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: Self.space(of: request.sourceFrame(byTrackID: plan.camera)))
             request.finish(withComposedVideoFrame: out)
         }
     }
 
     /// The room and desk with `cube` drawn in, rendered once per room and grade.
-    private func gradedRoom(_ look: RoomLook, _ cube: Data?) -> (CIImage, CIImage?) {
-        guard let cube else { return (look.image, look.desk) }
-        if let g = graded, g.source === look.image, g.cube == cube { return (g.room, g.desk) }
+    private func gradedRoom(_ look: RoomLook, _ cube: Data?) -> GradedRoom {
+        guard let cube else { return (look, look.image, look.desk) }
+        if let g = graded, g.source === look.image, g.cube == cube { return (look, g.room, g.desk) }
         func made(_ image: CIImage) -> CIImage {
             let graded = GradeTools.apply(cube: cube, to: image)
             return context.createCGImage(graded, from: image.extent, format: .RGBA8, colorSpace: GradeTools.space).map { CIImage(cgImage: $0) } ?? graded
         }
         let room = made(look.image), desk = look.desk.map(made)
         graded = (look.image, cube, room, desk)
-        return (room, desk)
+        return (look, room, desk)
     }
 
     /// The color the camera's frames are in, so writing them back moves nothing. Frames without a tag are read as sRGB.
@@ -150,6 +139,24 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         let size = ratio > w / h ? CGSize(width: w, height: max(1, (w / ratio).rounded())) : CGSize(width: max(1, (h * ratio).rounded()), height: h)
         let scaled = image.transformed(by: CGAffineTransform(scaleX: size.width / w, y: size.height / h))
         return scaled.transformed(by: CGAffineTransform(translationX: -scaled.extent.minX, y: -scaled.extent.minY))
+    }
+
+    /// A room with the take's grade already drawn into its pictures.
+    typealias GradedRoom = (look: RoomLook, room: CIImage, desk: CIImage?)
+
+    /// One finished frame, from the upright camera. The camera is graded by `cube`, then its blurs are drawn, the same with or without a room, so a blur looks the same either way.
+    /// With `room` (not in Background), the blurs are fractions of the camera, so each stays over what it covered, and the camera sits in the room. Otherwise they are fractions of the frame, as always.
+    static func frame(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, cube: Data?, blurs: [Blur], at recorded: Double, room: GradedRoom?) -> CIImage {
+        let camera = camera.map { c in cube.map { GradeTools.apply(cube: $0, to: c) } ?? c }
+        if let room, scene.mode != .background, var c = camera {
+            if !blurs.isEmpty { c = Blur.draw(blurs, at: recorded, on: c, size: c.extent.size) }
+            let picture = Self.room(room.room, desk: room.desk, place: room.look.place, size: size, camera: c)
+            guard scene.mode == .overlay, let screen else { return picture }
+            return overlay(scene, size: size, camera: c.extent.size, screen: screen, on: picture)
+        }
+        var picture = draw(scene, size: size, camera: camera, screen: screen)
+        if !blurs.isEmpty { picture = Blur.draw(blurs, at: recorded, on: picture, size: size) }
+        return picture
     }
 
     static func draw(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?) -> CIImage {
@@ -206,10 +213,10 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         return one
     }
 
-    /// The room, the camera in its box and the desk layer over both, with `cube` (the take's grade) on all three. nil: as they are.
+    /// The room, the camera in its box and the desk layer over both. `cube` (the take's grade) goes on the room and the desk; `camera` comes already graded and blurred, as `frame` makes it. nil: as they are.
     package static func drawRoom(_ look: RoomLook, size: CGSize, camera: CIImage, cube: Data?) -> CIImage {
         func graded(_ image: CIImage) -> CIImage { cube.map { GradeTools.apply(cube: $0, to: image) } ?? image }
-        return room(graded(look.image), desk: look.desk.map(graded), place: look.place, size: size, camera: graded(camera))
+        return room(graded(look.image), desk: look.desk.map(graded), place: look.place, size: size, camera: camera)
     }
 
     /// The feather on the camera's edges: 16 pixels at 1440 tall, scaled with the frame.

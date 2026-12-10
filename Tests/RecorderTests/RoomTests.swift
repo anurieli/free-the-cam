@@ -556,6 +556,14 @@ final class RoomTests: XCTestCase {
         return p.map(Int.init)
     }
 
+    /// sRGB bytes of a rect of `image`, from the top left of a frame `height` tall.
+    private func block(_ image: CIImage, _ r: CGRect, height: Int) -> [UInt8] {
+        let context = CIContext(options: [.cacheIntermediates: false])
+        var p = [UInt8](repeating: 0, count: Int(r.width * r.height) * 4)
+        context.render(image, toBitmap: &p, rowBytes: Int(r.width) * 4, bounds: CGRect(x: r.minX, y: CGFloat(height) - r.maxY, width: r.width, height: r.height), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+        return p
+    }
+
     private func near(_ a: [Int], _ b: [Int], _ why: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertLessThanOrEqual(zip(a, b).map { abs($0 - $1) }.max() ?? 255, 1, "\(why): \(a) vs \(b)", file: file, line: line)
     }
@@ -600,14 +608,103 @@ final class RoomTests: XCTestCase {
         g.exposure = 0.5
         let cube = try XCTUnwrap(GradeTools.cube(g))
         let l = look(desk: true)
-        let out = SceneCompositor.drawRoom(l, size: Self.frame, camera: camera, cube: cube)
-        let room = GradeTools.apply(cube: cube, to: CIImage(cgImage: flat(Self.roomColor, 3840, 2160)))
+        // The camera comes graded, as the compositor grades it before its blurs; the room and desk take the same cube here.
         let cam = GradeTools.apply(cube: cube, to: camera)
+        let out = SceneCompositor.drawRoom(l, size: Self.frame, camera: cam, cube: cube)
+        let room = GradeTools.apply(cube: cube, to: CIImage(cgImage: flat(Self.roomColor, 3840, 2160)))
         let desk = GradeTools.apply(cube: cube, to: CIImage(cgImage: deskLayer(below: 1600)))
         near(pixel(out, 100, 100), pixel(room, 100, 100), "the room, graded")
         XCTAssertNotEqual(pixel(out, 100, 100), bytes(Self.roomColor), "the grade changed it")
         near(pixel(out, 1920, 1000), pixel(cam, 960, 633, height: 1296), "the camera, graded")
         near(pixel(out, 1920, 1630), pixel(desk, 1920, 1630), "the desk, graded")
+    }
+
+    /// Black and white stripes 8 px wide, at the camera box's size.
+    private var stripes: CIImage {
+        CIImage(cgImage: RoomCanvas.picture(CGSize(width: 1920, height: 1296)) { g in
+            g.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+            g.fill(CGRect(x: 0, y: 0, width: 1920, height: 1296))
+            g.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
+            for x in stride(from: 0, to: 1920, by: 16) { g.fill(CGRect(x: x, y: 0, width: 8, height: 1296)) }
+        })
+    }
+
+    private func roomOf(_ l: RoomLook, _ cube: Data?) -> SceneCompositor.GradedRoom {
+        (l, cube.map { GradeTools.apply(cube: $0, to: l.image) } ?? l.image, l.desk.map { d in cube.map { GradeTools.apply(cube: $0, to: d) } ?? d })
+    }
+
+    /// Red rises and falls 2 levels a pixel across, green the same down: smooth, so a sample a pixel off changes little.
+    private var waves: CIImage {
+        let w = 1920, h = 1296
+        var p = [UInt8](repeating: 255, count: w * h * 4)
+        func tri(_ v: Int) -> UInt8 { let m = v % 256; return UInt8(m < 128 ? m * 2 : (255 - m) * 2) }
+        for y in 0..<h { for x in 0..<w { let i = (y * w + x) * 4; p[i] = tri(x); p[i + 1] = tri(y); p[i + 2] = 128 } }
+        let image = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: CGDataProvider(data: Data(p) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+        return CIImage(cgImage: image)
+    }
+
+    /// A blur covers the camera the same with or without a room: the camera is graded first and then blurred in both.
+    /// Gaussian on hard stripes, where grading before or after the blur differs by far more than 2 levels. Pixellate on smooth waves, since it takes one sample a cell.
+    func testBlurLooksTheSameWithRoom() throws {
+        var g = Grade()
+        g.exposure = 0.5
+        let cube = try XCTUnwrap(GradeTools.cube(g))
+        for (pixels, picture) in [(false, stripes), (true, waves)] {
+            var blur = Blur(.box, box: .init(x: 0.3, y: 0.3, width: 0.3, height: 0.3), from: 0, to: 10)
+            blur.pixels = pixels
+            // Without a room the frame is the camera's own size, so the blur covers the same pixels of it.
+            let plain = SceneCompositor.frame(SceneLayout(), size: CGSize(width: 1920, height: 1296), camera: picture, screen: nil, cube: cube, blurs: [blur], at: 1, room: nil)
+            let inRoom = SceneCompositor.frame(SceneLayout(), size: Self.frame, camera: picture, screen: nil, cube: cube, blurs: [blur], at: 1, room: roomOf(look(), cube))
+            // Each rendered whole, as playing does: Core Image's pixellate samples depend on the area asked for.
+            let a = block(plain, CGRect(x: 0, y: 0, width: 1920, height: 1296), height: 1296), b = block(inRoom, CGRect(origin: .zero, size: Self.frame), height: 2160)
+            var worst = 0, seen = Set<UInt8>()
+            for y in 420..<740 {
+                for x in 620..<1100 {
+                    for c in 0..<3 {
+                        let u = a[(y * 1920 + x) * 4 + c], v = b[((367 + y) * 3840 + 960 + x) * 4 + c]
+                        worst = max(worst, abs(Int(u) - Int(v)))
+                        seen.insert(u)
+                    }
+                }
+            }
+            XCTAssertLessThanOrEqual(worst, 2, pixels ? "pixellate" : "blur")
+            if pixels {
+                XCTAssertGreaterThan(seen.count, 2, "the region has detail to compare")
+            } else {
+                // Grading after the blur would look different, so this tells the two orders apart.
+                let after = GradeTools.apply(cube: cube, to: Blur.draw([blur], at: 1, on: picture, size: picture.extent.size))
+                let other = block(after, CGRect(x: 0, y: 0, width: 1920, height: 1296), height: 1296)[(600 * 1920 + 860) * 4]
+                XCTAssertGreaterThan(abs(Int(other) - Int(a[(600 * 1920 + 860) * 4])), 10, "grade then blur differs from blur then grade")
+            }
+        }
+    }
+
+    func testOverlayScreenOverRoom() {
+        let scene = SceneLayout(mode: .overlay, box: .init(x: 0.73, y: 0.3, width: 0.3))
+        let screenColor = (0.1, 0.8, 0.2)
+        let screen = CIImage(cgImage: flat(screenColor, 1600, 900))
+        let out = SceneCompositor.frame(scene, size: Self.frame, camera: camera, screen: screen, cube: nil, blurs: [], at: 0, room: roomOf(look(), nil))
+        let box = try! XCTUnwrap(scene.place(in: Self.frame, camera: CGSize(width: 1920, height: 1296), screen: screen.extent.size).screen)
+        near(pixel(out, Int(box.midX), Int(box.midY)), bytes(screenColor), "inside the screen box, over the camera")
+        near(pixel(out, Int(box.maxX) - 40, Int(box.midY)), bytes(screenColor), "inside the screen box, over the room")
+        near(pixel(out, 100, 100), bytes(Self.roomColor), "the room around")
+        near(pixel(out, 1200, 1000), bytes(Self.cameraColor), "the camera in its box")
+    }
+
+    func testBackgroundIgnoresRoom() {
+        let scene = SceneLayout(mode: .background)
+        let screen = CIImage(cgImage: flat((0.1, 0.8, 0.2), 1600, 900))
+        let out = SceneCompositor.frame(scene, size: Self.frame, camera: camera, screen: screen, cube: nil, blurs: [], at: 0, room: roomOf(look(desk: true), nil))
+        let plain = SceneCompositor.draw(scene, size: Self.frame, camera: camera, screen: screen)
+        let context = CIContext(options: [.cacheIntermediates: false])
+        func all(_ image: CIImage) -> [UInt8] {
+            var p = [UInt8](repeating: 0, count: 3840 * 2160 * 4)
+            context.render(image, toBitmap: &p, rowBytes: 3840 * 4, bounds: CGRect(origin: .zero, size: Self.frame), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+            return p
+        }
+        XCTAssertTrue(all(out) == all(plain), "Background with a room draws as without one")
+        XCTAssertNotEqual(pixel(out, 100, 100), bytes(Self.roomColor), "no room in it")
     }
 
     func testPeekLeavesRoomUngraded() {
@@ -693,3 +790,5 @@ final class RoomTests: XCTestCase {
         XCTAssertEqual(w.status, .completed, "\(String(describing: w.error))")
     }
 }
+
+
