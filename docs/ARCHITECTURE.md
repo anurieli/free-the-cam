@@ -12,7 +12,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Editing` | Every way to change an edit: cuts, words, blurs | `Document` |
 | `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
 | `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
-| `Render` | Turns an edit into something that plays or exports, color included | `Document` |
+| `Render` | Turns an edit into something that plays or exports, color and the voice's sound included | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, and builds each prompt from the app's instructions, the person's own, and what they decided before | `Document`, `Editing` |
 | `Agents` | What an AI program on this Mac may read, and the notes it leaves | `Document`, `Editing`, `Render`, `Transcription` |
@@ -37,6 +37,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 2. `Timeline` works out the pieces to play. Cuts are skipped, and recorded parts play in place of what they replace.
 3. `EditMedia.build` turns the pieces into an AVFoundation composition, with the files each one is from.
 4. `SceneCompositor` draws each frame: camera, screen, blurs. Each stretch carries its own layout, and its own color: a `Grade` becomes one 33 point cube (`GradeTools.cube`, made once per grade, never per frame) that is applied to the camera's picture alone, before the layout, the screen and the blurs. The compositor is only added when something is graded, and it writes frames back in the color space they came in, so a neutral grade moves nothing. `Auto`, `Match` and photo looks are worked out from a small copy of a picture, on the CPU, with the same math as the cube.
+The voice goes the other way: `VoiceSound` makes the voice's sound from the original audio into a cache file (never from Clean's output), and the composition plays that file in place of the mic, and the export uses the same file. Only the voice's file changes; the recording does not.
 5. The editor plays that, or the export saves it.
 
 ## Three kinds of time

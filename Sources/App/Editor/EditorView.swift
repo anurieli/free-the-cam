@@ -1149,8 +1149,7 @@ struct EditorBar: View {
                     UserDefaults.standard.set("color", forKey: "editPanel")
                 }
                 .disabled(edit.frameSize == .zero)
-                // Its own help entry comes with the Sound docs; until then the ? key opens Remove noise, which Sound needs.
-                ControlButton("Sound", "", "waveform", help: "Remove noise", tip: "Opens Sound at the right. Pick how your voice sounds.") {
+                ControlButton("Sound", "", "waveform", help: "Sound", tip: "Opens Sound at the right. Pick how your voice sounds.") {
                     UserDefaults.standard.set("sound", forKey: "editPanel")
                 }
                 .disabled(!edit.canSound)

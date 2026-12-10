@@ -50,6 +50,33 @@ final class RawPackageTests: XCTestCase {
         XCTAssertEqual(RawPackage.transcript(w, t, t.pieces(in: 80)), "00:00  a [b c] d e\n\n01:09  f [g]\n")
     }
 
+    func testRawPackageSaysTheSound() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let src = dir.appendingPathComponent("src", isDirectory: true)
+        try FileManager.default.createDirectory(at: src, withIntermediateDirectories: true)
+        func real(_ f: String) -> RawPackage.Source {
+            let url = src.appendingPathComponent(f)
+            try? Data("x".utf8).write(to: url)
+            return .init(file: f, url: url, length: 10, width: 1920, height: 1080)
+        }
+        func pack() -> RawPackage {
+            RawPackage(name: "REC_1", title: "Me", fps: 30, size: CGSize(width: 1920, height: 1080), videos: [real("a.mov")], audios: [real("a.WAV")], screens: [],
+                       parts: [.init(video: "a.mov", audio: "a.WAV", screen: nil, start: 0, end: 3, at: 0, heard: [.init(start: 0, end: 3)])], edit: Timeline(), transcript: nil)
+        }
+        var withSound = pack()
+        withSound.edit.sound = Sound.builtIn[0]
+        let made = try withSound.write(in: dir)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: made.appendingPathComponent("sound.json"))) as? [String: Any])
+        XCTAssertEqual(json["schema"] as? String, "freethecam.sound/1")
+        XCTAssertEqual(json["take"] as? String, "REC_1")
+        XCTAssertNotNil(json["sound"] as? [String: Any])
+        XCTAssertTrue(try String(contentsOf: made.appendingPathComponent("README.txt"), encoding: .utf8).contains("sound.json says what was set"))
+        let plain = try pack().write(in: dir)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: plain.appendingPathComponent("sound.json").path))
+        XCTAssertFalse(try String(contentsOf: plain.appendingPathComponent("README.txt"), encoding: .utf8).contains("sound.json"))
+    }
+
     func testFolder() async throws {
         guard let path = ProcessInfo.processInfo.environment["RECORDER_TAKE"] else { throw XCTSkip("no RECORDER_TAKE") }
         let all = await TakeLibrary.scan(URL(fileURLWithPath: path)).0

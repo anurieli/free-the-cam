@@ -182,6 +182,12 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Exposure, contrast, highlights, shadows, warmth, tint and saturation, live while it plays | Advanced, under Color | Updates at most 20 times a second without a new player, tested. Looking at it needs the color engine |
 | Color for one camera, or only for the selected part, which follows the part | Advanced, camera tabs | Tested, mouse not tried by hand |
 | See the picture without color while a key is held | `\` | Tested, including losing focus |
+| Change how your voice sounds with one click: None, Bright and even, Lean, Warm or your own, with a curve on each tile and a Strength slider | Sound, at the right | Picking, undo, saving, renaming, deleting and loading tested. How it sounds is waiting for a listening check by ear |
+| Make a sound from a recording of a voice you like (30 seconds of clear talking), kept as measurements only | From a recording, Sound | Tested with generated sound, a real voice not tried by ear yet |
+| Tone sliders (Rumble, Body, Box, Clarity, Presence, Air), Evenness and Loudness, Save as preset and Reset | Advanced, under Sound | Tested, how it sounds waiting for a listening check |
+| Every new or imported take starts with the sound you picked, as its own copy, and a take with no voice gets none | Use for new takes, Advanced | Tested |
+| Hear the voice without the sound while a key is held, only while Sound is open | `\` | Tested, the mouse and the key not tried by hand |
+| The raw package says the sound that was set, in `sound.json`, with the raw voice unchanged | Raw Package | Tested |
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
@@ -243,6 +249,7 @@ Everything the app does, by area. Click a row to read how.
 - **Cleaning up (Items)**: Items lists every cut and everything left to check. Clean up finds repeats, long pauses and fillers for you.
 - **Editing with the transcript**: Make a transcript, then cut your video by deleting words.
 - **Color and palettes**: Pick a palette, or make one from a photo. Fix light and color in one click.
+- **Sound for your voice**: Pick a sound for your voice, or make one from a recording you like.
 - **Two cameras**: Film with a second camera, then switch between them on the timeline.
 - **Export and Claude, AI**: Save a final video or a raw package. Copy your video to Claude, or let it clean up your cuts.
 - **Take the tour**: A short walk around the window. It points at each part and says what it does.
@@ -348,7 +355,7 @@ Open a take to edit it. Edits save themselves, and your recording is never chang
 - **Zoom** (`Cmd +`, `Cmd -`, `Cmd 0`): Zoom in for small cuts, or out to see more. You can also pinch, hold Cmd and scroll, or use the slider beside the timeline. Cmd 0 shows the whole take. Drag the handle above the timeline to change its height.
 - **Overview**: The strip above the timeline is the whole take. The white frame is the part you see. Drag it to go anywhere.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
-- **Remove noise**: The switch beside the timeline. Takes out rumble and room noise and evens out your voice. Turn it off to compare.
+- **Remove noise**: The switch beside the timeline. Takes out rumble and room noise and evens out your voice. Sound, beside Color, needs it on. Turn it off to compare.
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
 - **Switch cameras** (`1`, `2`): With a second camera added, an Angle lane shows which one plays. Click a part of the timeline and press 1 or 2 to choose its camera. With nothing selected, 1 or 2 switches from the playhead until the next switch. Your voice always stays the mic Free the Cam recorded.
 - **Back to recording** (`R`): Goes back to the camera. Press it again to start a new take.
@@ -464,6 +471,22 @@ Change how the picture looks. Only the picture changes, in the editor and in eve
 - **Save palette**: Gives the color you made a name, and puts it with your palettes for every take.
 - **Reset color**: Takes the palette and the sliders off, for what the panel is for now.
 
+#### Sound
+
+Change how your voice sounds. Only the sound changes, in the editor and in every export. Your recording never does, and Cmd Z takes any change back.
+
+- **Sound**: Opens Sound at the right. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.
+- **Sounds**: None, Bright and even, Lean and Warm come with the app, and each tile shows the shape of its sound. Click one to use it. Click None to take it off. Choosing a sound turns Remove noise on, and turning Remove noise off turns the sound off too.
+- **Your presets**: Sounds you made, as presets. They are kept on this Mac for every take. Right-click one to rename it or delete it. Delete puts it in the Trash, takes that use it keep their sound, and an Undo link stays until you close the tab. Rename the preset the open take uses and the take follows.
+- **From a recording**: Drop a recording of a voice you like here, or click to choose one. It needs 30 seconds of clear talking. Your voice gets that voice's sound, and it is kept as one of your presets. The recording is not kept.
+- **Sound strength**: How much of the sound shows. Double-click to put it back to full.
+- **Hear it without the sound** (`\`): Hold the backslash key to hear your voice without the sound, while Sound is open. Let go and it comes back. Nothing is changed or saved.
+- **Advanced sound**: Rumble, Body, Box, Clarity, Presence and Air, each from minus 6 to 6 dB. Evenness and Loudness. Save as preset, Reset, and Use for new takes. Closed until you open it, and it stays as you leave it.
+- **Loudness**: How loud your voice ends up. Minus 14 is what most sites play at. The loudest moments always stay under minus 1 dB. Double-click to put it back.
+- **Save as preset**: Gives the sound you made a name, and puts it with your presets for every take.
+- **Use for new takes**: Every new recording and every import starts with this sound, as its own copy. Takes you already have are not changed, and a take with no voice gets none. Stop using for new takes ends it. Deleting that preset ends it too, and renaming it does not.
+- **Reset sound**: Takes the changes you made off, back to the sound as you picked it.
+
 ### AI
 
 #### Cut with AI
@@ -567,6 +590,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.37**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
 - **Version 1.36**: Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits.
 - **Version 1.35**: A cleaner Items panel. Repeats, pauses and fillers are found by themselves, and the numbers show only what is left. Your own cuts are in My cuts, next to Show cuts. Show Tour, in the Help menu, shows you around.
 - **Version 1.34**: Notes can say where they go, such as Full screen or Beside me, and can have a link. Claude also gets a picture for each note. Words to get right, in the AI settings, fixes names the transcript gets wrong.

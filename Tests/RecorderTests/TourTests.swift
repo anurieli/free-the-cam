@@ -23,7 +23,7 @@ final class TourTests: XCTestCase {
             let n = stops.filter { $0.tour == kind }.count
             switch kind {
             case .recording: XCTAssertTrue((5...7).contains(n), "\(n)")
-            case .editor: XCTAssertTrue((7...8).contains(n), "\(n)")
+            case .editor: XCTAssertTrue((7...9).contains(n), "\(n)")
             case .notes: XCTAssertTrue((4...6).contains(n), "\(n)")
             }
         }
@@ -111,11 +111,11 @@ final class TourTests: XCTestCase {
         t.panelWanted = { wanted.append($0) }
         t.start(.editor)
         t.update(shown: [.panel, .export])
-        XCTAssertEqual(t.steps.map(\.id), ["items", "transcript", "color", "export"])
+        XCTAssertEqual(t.steps.map(\.id), ["items", "transcript", "color", "sound", "export"])
         t.next(); t.next()
-        t.next()
+        t.next(); t.next()
         t.end()
-        XCTAssertEqual(wanted, ["cuts", "transcript", "color", nil, nil])
+        XCTAssertEqual(wanted, ["cuts", "transcript", "color", "sound", nil, nil])
     }
 
     func testKeys() {

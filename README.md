@@ -42,6 +42,8 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Color.** Pick a palette and it's shown on your own picture. Make a palette from a photo, fix the light in one click, or use sliders and LUT files. Only the picture changes, and the raw recordings never do.
 
+**Sound.** Pick a sound and your voice changes. Start from Bright and even, Lean or Warm, or make your own from a recording of a voice you like, and use one for every new take. Only the voice changes in the editor and in every export, and the raw recording never does.
+
 **Two angles.** Add a second camera's video, lined up by sound, or record two cameras at once. Press `1` or `2` to choose which one shows. Your voice stays the mic you recorded here.
 
 **Send it off.** Export a finished video or just the voice. Or a raw package with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro. Or copy the finished video for Claude, with your notes and what is said, to add graphics, b-roll and captions.
@@ -103,10 +105,10 @@ Click a saved take to edit it:
 | `Left`, `Right` | One frame back or forward. Add `Shift` for a second |
 | `X` | Cut the words you selected in the transcript |
 | `1`, `2` | With two cameras: choose which one shows, for the part you clicked or from here |
-| `\` | Hold it to see the picture without color |
+| `\` | Hold it to see the picture without color, or with Sound open, to hear the voice without the sound |
 | `R` | Back to the camera, for a new take |
 
-Click a take's name to rename it. The panel at the right has Items, Transcript and Color. Items lists what was found to cut, masking, stars and more, one type at a time, and you can change several at once. My cuts, the ones you made, is a button next to Show cuts.
+Click a take's name to rename it. The panel at the right has Items, Transcript, Color and Sound. Items lists what was found to cut, masking, stars and more, one type at a time, and you can change several at once. My cuts, the ones you made, is a button next to Show cuts.
 
 Marks are notes for your edit. Marks and edits never change your recording.
 

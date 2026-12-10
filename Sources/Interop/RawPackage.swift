@@ -138,6 +138,7 @@ package struct RawPackage {
                 try Data(shotList().utf8).write(to: work.appendingPathComponent("shot-list.md"))
             }
             if edit.hasColor { try writeColor(in: work, encoder) }
+            if let sound = edit.sound { try writeSound(sound, in: work, encoder) }
             if let transcript { try Data(transcript.utf8).write(to: work.appendingPathComponent("transcript.txt")) }
             try fm.moveItem(at: work, to: target)  // refuses a name that is taken
             return target
@@ -164,6 +165,21 @@ package struct RawPackage {
         let url = work.appendingPathComponent("color.json")
         guard !FileManager.default.fileExists(atPath: url.path) else { return }
         try encoder.encode(list).write(to: url)
+    }
+
+    // MARK: Sound
+
+    struct SoundList: Codable {
+        var schema = "freethecam.sound/1"
+        var take: String
+        var sound: Sound
+    }
+
+    /// What was set, as measurements. The raw voice is not changed. Never over a file that is there: the folder is new.
+    func writeSound(_ sound: Sound, in work: URL, _ encoder: JSONEncoder) throws {
+        let url = work.appendingPathComponent("sound.json")
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        try encoder.encode(SoundList(take: name, sound: sound)).write(to: url)
     }
 
     // MARK: Notes
@@ -435,6 +451,7 @@ package struct RawPackage {
             let cubes = [edit.grade, edit.grade2].enumerated().compactMap { i, g in g.map { !$0.isNone } == true ? "color-camera-\(i + 1).cube" : nil }
             lines.append("The raw files have no color change. color.json says what was set" + (cubes.isEmpty ? "." : ", and \(cubes.joined(separator: " and ")) \(cubes.count == 1 ? "is" : "are") the same color, to put on that camera's clips."))
         }
+        if edit.sound != nil { lines.append("The raw voice has no sound change. sound.json says what was set.") }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
         if !missing.isEmpty { lines += ["", "Could not be found, and is not in here:"] + missing.map { "    \($0)" } }
         return lines.joined(separator: "\n") + "\n"

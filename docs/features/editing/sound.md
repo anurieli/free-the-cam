@@ -1,0 +1,48 @@
+# Sound
+
+Change how the voice sounds. Only the sound changes: while it plays and in every export, never the recording.
+
+## Rules
+
+- The Sound button, after Color, opens the Sound tab at the right, next to Color. It never covers the picture, at any window size down to 800 by 600.
+- The simple path is one click: Sound, then a sound. Nothing else is needed.
+- Sounds come in a grid, two to a row. First is None, then Bright and even, Lean and Warm, then the person's own presets, and last "From a recording". Each tile shows the curve of its sound, the shape of how it lifts and lowers the voice.
+- Clicking a tile applies it at once. Hovering changes nothing. A sound starts at full strength, and Strength shows when one is on.
+- Choosing a sound turns Remove noise on. Turning Remove noise off turns the sound off, and says so: "Sound is off too. It needs Remove noise."
+- Hold backslash to hear the voice without the sound, let go to hear it with. It works only while the Sound tab is open, and it is never saved.
+- From a recording: drop a recording of a voice you like, or click to choose one. It needs 30 seconds of clear talking. Its sound is kept as a preset of the person's own. The recording is not kept.
+- Everything else is under Advanced, closed at first and remembered: Rumble, Body, Box, Clarity, Presence and Air (each from -6 to +6 dB), Evenness, Loudness, Save as preset, Reset, and Use for new takes.
+- Use for new takes: every new recording and every import, also one made by an AI tool, starts with that sound, as its own copy. Takes already made do not change. A take with no voice gets none. The same button then says "Stop using for new takes". Deleting that preset stops it. Renaming it follows.
+- Right-click one of the person's own presets: Rename or Delete. Delete puts the file in the Trash, and asks "Delete the preset <name>? Takes that use it keep their sound." An Undo link stays until the tab closes. Renaming the preset the open take uses renames it on that take too.
+- Behind the scenes: the app measures the take's voice tone, builds an EQ toward the sound's target (never more than 6 dB either way, smoothed), evens the voice out, keeps "s" sounds from getting harsher, sets the loudness (-14 LUFS unless changed) and keeps the loudest moments under -1 dB.
+- The processed voice is a cache file, made the first time and kept. A 10 minute take takes about 4 seconds. Nothing is made while the sound is off.
+- Everything is saved with the edit and can be undone. Nothing is done when the take has no voice of its own.
+- Nothing is sent anywhere. Sounds are measurements, never audio, and stay on this Mac.
+- The raw package has the untouched voice, with `sound.json` saying what was set.
+
+## How to
+
+1. Open a take and click Sound at the bottom.
+2. Click a sound. Use Strength to set how much of it shows.
+3. To make one from a voice you like, drop a recording of it on From a recording.
+4. Open Advanced to change one part of the sound, then Save as preset to keep it.
+5. To start every new take with a sound, open Advanced and click Use for new takes.
+6. Hold `\` to hear the voice without the sound.
+
+Settings: Remove noise, beside the timeline, has to be on. Use for new takes is in Advanced here. Back to [Remove noise](basics.md) and [Color](color.md).
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-09 | Clean evened the voice but did nothing to its tone. | A Sound tab beside Color, with presets that aim each take at a sound, built in or made from a recording. Measurements of three podcasts and a test on Ariel's take are in the spec's research folder. |
+| 2026-12-09 | A preset that holds audio is a copy of someone's voice. | Presets keep measurements only: a curve and a few numbers. The recording a preset was made from is not kept. |
+| 2026-12-09 | Naming built-in sounds after a person or a show would claim a voice that is not theirs. | Built-in sounds say what they do (Bright and even, Lean, Warm), with no creator names. |
+| 2026-12-09 | Making the sound from Clean's output would squeeze the voice twice. | The sound is made from the original audio, not Clean's output, so the voice is not compressed twice. |
+| 2026-12-09 | A bright sound made "s" sounds harsh. | "S" sounds are held, for each sound, to their own level. |
+| 2026-12-09 | Renaming a sound left the take that used it pointing at a name that was gone. | Renaming the open take's sound renames it on that take too. |
+| 2026-12-09 | Takes with no voice got a sound that could not be heard. | Use for new takes skips takes with no voice. |
+
+## Code
+
+`EditorModel+Sound.swift` has the logic, `SoundPanel.swift` the views, and `SoundDefaults.swift` the sound for new takes. `Sound` and `Timeline.sound` in `Sources/Document` save it. The engine, `VoiceSound`, and the person's sounds, `Sounds`, are in `Render`.

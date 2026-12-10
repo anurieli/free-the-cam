@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.37 (2026-12-10)
+
+- Sound, beside Color. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.
+- Bright and even, Lean and Warm come with the app. Make your own from a recording of a voice you like, or save what you set. Rename and delete them with a right-click.
+- Use for new takes: every new or imported take starts with that sound.
+- The raw package says what sound was set, in `sound.json`. The raw voice has no sound change.
+
 ## 1.36 (2026-12-08)
 
 - Retakes are one group. It says "Said 3 times, kept the last". Click a try to hear it, and Keep this one to keep it instead, also after cutting. If the AI thinks an earlier one was better, it tells you but doesn't change it.
