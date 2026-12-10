@@ -15,14 +15,14 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 - Use for new takes: every new recording and every import, also one made by an AI tool, starts with that sound, as its own copy. Takes already made do not change. A take with no voice gets none. The same button then says "Stop using for new takes". Deleting that preset stops it. Renaming it follows.
 - Right-click one of the person's own presets: Rename or Delete. Delete puts the file in the Trash, and asks "Delete the preset <name>? Takes that use it keep their sound." An Undo link stays until the tab closes. Renaming the preset the open take uses renames it on that take too.
 - Behind the scenes: the app measures the take's voice tone, builds an EQ toward the sound's target (never more than 6 dB either way, smoothed), evens the voice out, keeps "s" sounds from getting harsher, sets the loudness (-14 LUFS unless changed) and keeps the loudest moments under -1 dB.
-- The processed voice is a cache file, made the first time and kept. A 10 minute take takes about 4 seconds. Nothing is made while the sound is off.
+- The processed voice is a cache file, made the first time and kept. A 10 minute take takes a few seconds. Nothing is made while the sound is off.
 - Everything is saved with the edit and can be undone. Nothing is done when the take has no voice of its own.
 - Nothing is sent anywhere. Sounds are measurements, never audio, and stay on this Mac.
 - The raw package has the untouched voice, with `sound.json` saying what was set.
 
 ## How to
 
-1. Open a take and click Sound at the bottom.
+1. Open a take and click Sound in the editor bar, next to Color.
 2. Click a sound. Use Strength to set how much of it shows.
 3. To make one from a voice you like, drop a recording of it on From a recording.
 4. Open Advanced to change one part of the sound, then Save as preset to keep it.
@@ -41,6 +41,7 @@ Settings: Remove noise, beside the timeline, has to be on. Use for new takes is 
 | 2026-12-09 | Making the sound from Clean's output would squeeze the voice twice. | The sound is made from the original audio, not Clean's output, so the voice is not compressed twice. |
 | 2026-12-09 | A bright sound made "s" sounds harsh. | "S" sounds are held, for each sound, to their own level. |
 | 2026-12-09 | Renaming a sound left the take that used it pointing at a name that was gone. | Renaming the open take's sound renames it on that take too. |
+| 2026-12-09 | A sound chosen for new takes would be missed by imports an AI tool makes. | Use for new takes also applies to imports done by AI tools, as their own copy. |
 | 2026-12-09 | Takes with no voice got a sound that could not be heard. | Use for new takes skips takes with no voice. |
 
 ## Code

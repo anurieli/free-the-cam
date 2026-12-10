@@ -39,7 +39,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | What | How | Status |
 |---|---|---|
 | A tour of the recording screen: camera, mic and picture, the picture, record and the recording bar, the script, screen sharing, the takes. Shows once by itself, also once for people who update | Opens by itself, then Help, Show Tour | Order, skipping, remembering and keys tested, drawing built |
-| A tour of the editor, shown the first time a take is opened: timeline, cut, insert and record over, masking, notes, Items, Transcript, Color, Export | Opens by itself, then Help, Show Tour | Order, skipping, remembering and keys tested, drawing built |
+| A tour of the editor, shown the first time a take is opened: timeline, cut, insert and record over, masking, notes, Items, Transcript, Color, Sound, Export | Opens by itself, then Help, Show Tour | Order, skipping, remembering and keys tested, drawing built |
 | A short tour of notes: add, move, end, tags, links, the whole video, sending to Claude | Help, Show Notes Tour, or the Notes section of the How to card | Built |
 | Never turns the camera on, starts a recording or changes a take, and never opens while recording | Automatic | Tested |
 | Skip is remembered, separately for recording and editing | Skip, or Esc | Tested |
