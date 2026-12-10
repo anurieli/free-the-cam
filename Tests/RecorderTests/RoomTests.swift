@@ -3,6 +3,7 @@ import CoreGraphics
 import CoreImage
 import XCTest
 @testable import Document
+@testable import Interop
 @testable import Recorder
 @testable import Render
 
@@ -1072,5 +1073,29 @@ final class RoomTests: XCTestCase {
         func at(_ x: Int, _ y: Int) -> [Int] { (0..<4).map { Int(px[(y * 3840 + x) * 4 + $0]) } }
         XCTAssertLessThanOrEqual(zip(at(100, 100), bytes(Self.roomColor)).map { abs($0 - $1) }.max()!, 6, "the room as it is: \(at(100, 100))")
         XCTAssertLessThanOrEqual(zip(at(100, 2000), bytes(Self.deskColor)).map { abs($0 - $1) }.max()!, 6, "the desk as it is: \(at(100, 2000))")
+    }
+
+    /// The raw package carries the recordings, so its edit files have the camera's frame, not the room's 3840 by 2160.
+    func testRawPackageWithRoomHasTheCameraSize() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("REC_1.mov")
+        try await movie(url, 640, 480)
+        var media = try await EditMedia.open(movie: url, wav: nil)
+        let l = look(desk: false)
+        media.room = l
+        var t = Timeline()
+        t.room = .init(id: l.id, name: "Office", at: 0)
+        XCTAssertEqual(media.frameSize(t), CGSize(width: 3840, height: 2160), "the edited picture is the room's")
+        let raw = media.raw(t, name: "REC_1", title: "REC_1", words: nil)
+        XCTAssertEqual(raw.size, CGSize(width: 640, height: 480))
+        XCTAssertEqual(raw.videos.first.map { CGSize(width: $0.width, height: $0.height) }, raw.size, "the size of the camera's file")
+        XCTAssertTrue(raw.fcpxml().contains(#"width="640" height="480""#))
+        XCTAssertTrue(raw.premiere(in: dir).contains("<width>640</width><height>480</height>"))
+        let folder = try raw.write(in: dir.appendingPathComponent("out"))
+        let cuts = try JSONDecoder().decode(RawPackage.CutList.self, from: Data(contentsOf: folder.appendingPathComponent("cuts.json")))
+        XCTAssertEqual(cuts.width, 640)
+        XCTAssertEqual(cuts.height, 480)
     }
 }

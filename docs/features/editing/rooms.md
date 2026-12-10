@@ -26,7 +26,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - A take with Fix Stretched Picture is made and shown in its true shape.
 - Blurs stay over what they covered. A take framed horizontal or vertical before gets the camera's own shape inside the room, so its blurs move as with any frame change. The app says "New frame. Check that your blurs still cover things." when a room goes on or comes off and the take has blurs.
 - The KIE key is in Settings, AI, kept in the keychain. Without one, Make links there, and the settings link back.
-- Everything is saved with the edit and can be undone. The raw package has the recordings as they are, and a `room` folder.
+- Everything is saved with the edit and can be undone. The raw package has the recordings as they are, and a `room` folder. Its edit files have the camera's frame size, as without a room.
 
 ## How to
 
@@ -68,6 +68,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | "About 9 cents" left out a picture made again, and the notes did not say the description goes too. | The tab says about 9 cents (up to 18), and Settings, the how-to and this page say the description goes with the picture. |
 | 2026-12-10 | A camera of another shape left the old session's frame showing above and below it. | The camera box in the room is filled from the room around it before the light is matched, for the picture and the tiles. |
 | 2026-12-10 | Camera 2 was drawn in camera 1's place in the room, with the room graded as camera 1. | Where camera 2 plays the picture is as without a room, with camera 2's own grade. The frame stays 3840 by 2160. |
+| 2026-12-10 | The raw package's edit files said 3840 by 2160 with a room on, while the files in it are the camera's. | They have the camera's frame size, as without a room. The room folder beside them is what rebuilds the picture. |
 
 ## Known limits
 
