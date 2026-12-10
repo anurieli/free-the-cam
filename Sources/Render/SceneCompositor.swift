@@ -141,10 +141,17 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     /// A frame that was stretched to the file's size, back to the shape it had. Whatever frames it next fills the frame with it, as with any camera of that shape.
     static func unstretched(_ image: CIImage, to ratio: Double) -> CIImage {
         let w = image.extent.width, h = image.extent.height
-        guard w > 0, h > 0, ratio > 0, abs(w / h - ratio) > 0.001 else { return image }
-        let size = ratio > w / h ? CGSize(width: w, height: max(1, (w / ratio).rounded())) : CGSize(width: max(1, (h * ratio).rounded()), height: h)
+        let size = unstretched(image.extent.size, to: ratio)
+        guard size != image.extent.size else { return image }
         let scaled = image.transformed(by: CGAffineTransform(scaleX: size.width / w, y: size.height / h))
         return scaled.transformed(by: CGAffineTransform(translationX: -scaled.extent.minX, y: -scaled.extent.minY))
+    }
+
+    /// The size `unstretched(_:to:)` gives a frame of `size`.
+    package static func unstretched(_ size: CGSize, to ratio: Double) -> CGSize {
+        let w = size.width, h = size.height
+        guard w > 0, h > 0, ratio > 0, abs(w / h - ratio) > 0.001 else { return size }
+        return ratio > w / h ? CGSize(width: w, height: max(1, (w / ratio).rounded())) : CGSize(width: max(1, (h * ratio).rounded()), height: h)
     }
 
     /// A room with the take's grade already drawn into its pictures.
@@ -230,6 +237,22 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     /// The feather on the camera's edges: 16 pixels at 1440 tall, scaled with the frame.
     static func feather(_ size: CGSize) -> CGFloat { 16 * size.height / 1440 }
 
+    /// Where a camera picture of `camera` size sits in a frame of `size`: kept to its shape, fitted into `place` (fractions from the top left), centered, in whole pixels.
+    /// y up, in pixels. The one place this is worked out, for the picture and for where blurs live in the editor.
+    package static func roomTarget(camera: CGSize, place: CGRect, size: CGSize) -> CGRect {
+        let box = CGRect(x: place.minX * size.width, y: (1 - place.maxY) * size.height, width: place.width * size.width, height: place.height * size.height)
+        guard camera.width > 0, camera.height > 0 else { return box }
+        let k = min(box.width / camera.width, box.height / camera.height)
+        let w = (camera.width * k).rounded(), h = (camera.height * k).rounded()
+        return CGRect(x: (box.midX - w / 2).rounded(), y: (box.midY - h / 2).rounded(), width: w, height: h)
+    }
+
+    /// `roomTarget` as fractions of the frame from the top left: the part of the frame the take's own picture fills.
+    package static func roomArea(camera: CGSize, place: CGRect, size: CGSize) -> CGRect {
+        let t = roomTarget(camera: camera, place: place, size: size)
+        return CGRect(x: t.minX / size.width, y: 1 - t.maxY / size.height, width: t.width / size.width, height: t.height / size.height)
+    }
+
     /// `room` and `desk` (canvas-sized) scaled to the frame, and `camera` kept to its shape and centered in `place` (fractions from the top left) between them.
     /// The camera's left, right and top edges fade into the room. The bottom fades too, unless the desk layer covers it. No camera: the room and desk alone.
     static func room(_ room: CIImage, desk: CIImage?, place: CGRect, size: CGSize, camera: CIImage?) -> CIImage {
@@ -238,11 +261,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             image.transformed(by: CGAffineTransform(scaleX: size.width / room.extent.width, y: size.height / room.extent.height))
         }
         guard let camera else { return (desk.map { toFrame($0).composited(over: toFrame(room)) } ?? toFrame(room)).cropped(to: whole) }
-        // y up, in pixels.
-        let box = CGRect(x: place.minX * size.width, y: (1 - place.maxY) * size.height, width: place.width * size.width, height: place.height * size.height)
-        let c = camera.extent, k = min(box.width / c.width, box.height / c.height)
-        let w = (c.width * k).rounded(), h = (c.height * k).rounded()
-        let target = CGRect(x: (box.midX - w / 2).rounded(), y: (box.midY - h / 2).rounded(), width: w, height: h)
+        let c = camera.extent, target = roomTarget(camera: c.size, place: place, size: size), w = target.width, h = target.height
         let fitted = camera.clampedToExtent()
             .transformed(by: CGAffineTransform(translationX: -c.minX, y: -c.minY).concatenating(CGAffineTransform(scaleX: w / c.width, y: h / c.height))
                 .concatenating(CGAffineTransform(translationX: target.minX, y: target.minY)))

@@ -501,4 +501,48 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertNotEqual(edit.timeline.room?.id, made.id)
         XCTAssertNil(job.again, "the next room is a new one")
     }
+
+    func testBlurAreaIsWhereTheExportPutsTheCamera() async throws {
+        let (edit, dir) = try await open()
+        defer { done(edit, dir) }
+        // A room made for a 4:3 camera, on this 16:9 take: the picture fills the box's width only, with room above and below.
+        let place = RoomCanvas.place(camera: CGSize(width: 480, height: 360), size: .medium)
+        let room = Room(name: "Square", frame: .init(x: place.minX / 3840, y: place.minY / 2160, width: place.width / 3840, height: place.height / 2160),
+                        camera: .init(width: 480, height: 360), size: .medium, words: "", model: KIE.model)
+        let saved = try Rooms.save(room, image: Self.noise(384, 216, seed: 9), desk: nil, reference: Self.noise(480, 360, seed: 3))
+        edit.setRoom(saved)
+        try await until { edit.media?.room?.id == saved.id }
+        let look = try XCTUnwrap(edit.media?.room)
+        let area = edit.blurArea
+        XCTAssertLessThan(area.height, look.place.height - 0.01, "not the whole box")
+        XCTAssertEqual(area.width, look.place.width, accuracy: 1 / 3840.0)
+
+        // The take's own picture with a red mark at (0.3, 0.6) from its top left, where a blur drawn there would be. Black elsewhere.
+        let mark = (x: 0.3, y: 0.6)
+        let c = Self.context(640, 360)
+        c.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+        c.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
+        c.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        c.fill(CGRect(x: mark.x * 640 - 4, y: (1 - mark.y) * 360 - 4, width: 8, height: 8))
+        let camera = CIImage(cgImage: c.makeImage()!)
+        let size = RoomCanvas.size
+        let frame = SceneCompositor.frame(SceneLayout(), size: size, camera: camera, screen: nil, cube: nil, blurs: [], at: 0, room: SceneCompositor.gradedRoom(look, cube: nil))
+
+        // Where the editor says the mark is, in pixels from the top left, and where the exported frame has it.
+        let want = CGPoint(x: (area.minX + mark.x * area.width) * size.width, y: (area.minY + mark.y * area.height) * size.height)
+        let window = CGRect(x: want.x - 40, y: size.height - want.y - 40, width: 80, height: 80)
+        let out = try XCTUnwrap(CIContext().createCGImage(frame, from: window, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!))
+        let px = Self.context(80, 80)
+        px.draw(out, in: CGRect(x: 0, y: 0, width: 80, height: 80))
+        let bytes = px.data!.assumingMemoryBound(to: UInt8.self), row = px.bytesPerRow
+        var sum = CGPoint.zero, n = 0.0
+        for y in 0..<80 { for x in 0..<80 {
+            let p = bytes + y * row + x * 4
+            if p[0] > 200, p[1] < 60, p[2] < 60 { sum.x += Double(x) + 0.5; sum.y += Double(y) + 0.5; n += 1 }
+        } }
+        XCTAssertGreaterThan(n, 10, "the mark is near where the editor puts it")
+        let got = CGPoint(x: window.minX + sum.x / n, y: size.height - window.maxY + sum.y / n)
+        XCTAssertEqual(got.x, want.x, accuracy: 2)
+        XCTAssertEqual(got.y, want.y, accuracy: 2)
+    }
 }

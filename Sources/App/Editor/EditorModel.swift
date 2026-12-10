@@ -1473,13 +1473,16 @@ final class EditorModel: ObservableObject {
     var frameSize: CGSize { media?.hasPicture == true && timeline.pictureOn ? media?.frameSize(timeline) ?? .zero : .zero }
 
     /// Where blurs live, as fractions of the shown frame from the top left. With a room on, and the layout at the playhead not Background,
-    /// the take's own picture sits in the room's camera box (`Room.frame`), so blurs are drawn and dragged inside it. Otherwise the whole frame.
+    /// the take's own picture sits in the room's camera box (`Room.frame`), kept to its shape, so blurs are drawn and dragged where it really is.
+    /// Worked out by the compositor's own `roomArea`, so the editor and the export agree. Otherwise the whole frame.
     var blurArea: CGRect {
         let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
-        guard let look = media?.room(timeline) else { return whole }
+        guard let media, let look = media.room(timeline) else { return whole }
         let t = head.recorded
         if let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }), s.media.layouts(timeline).scene(at: t - s.offset).mode == .background { return whole }
-        return look.place
+        var camera = media.uprightSize(timeline)
+        if let ratio = shapeFix(atRecorded: t)?.ratio { camera = SceneCompositor.unstretched(camera, to: ratio) }
+        return SceneCompositor.roomArea(camera: camera, place: look.place, size: RoomCanvas.size)
     }
 
     /// The room made ready for this take, from `prepareRoom`. Plays and exports from the next build on.

@@ -135,8 +135,13 @@ package struct EditMedia {
     /// The finished picture, in pixels.
     package func frameSize(_ t: Timeline) -> CGSize {
         if room(t) != nil { return RoomCanvas.size }
+        return frame(t).size(camera: uprightSize(t))
+    }
+
+    /// The camera's picture turned upright, as recorded, before any shape fix.
+    package func uprightSize(_ t: Timeline) -> CGSize {
         let base = base(t), turned = base.size.applying(base.transform)
-        return frame(t).size(camera: CGSize(width: abs(turned.width), height: abs(turned.height)))
+        return CGSize(width: abs(turned.width), height: abs(turned.height))
     }
 
     /// Its layouts, as recorded or as changed since.

@@ -86,19 +86,14 @@ struct EditorHeader: View {
     }
 
     @ViewBuilder private var tools: some View {
-        Picker("Frame", selection: Binding(get: { edit.room != nil ? FramePick.room : .shape(edit.frame) }, set: { pick in
-            switch pick {
-            case .room:
-                UserDefaults.standard.set("room", forKey: "editPanel")
-            case let .shape(new):
-                // A room coming off is a new frame too.
-                let changed = (new != edit.frame || edit.room != nil) && !edit.timeline.hidden.isEmpty
-                edit.pickFrame(new)
-                if changed { model.say("New frame. Check that your blurs still cover things.") }
+        // A menu of actions, not a picker: Frame: room opens Room every time, also when it is the one shown.
+        Menu {
+            ForEach(FrameShape.allCases) { shape in
+                Toggle(shape.label, isOn: Binding(get: { edit.room == nil && edit.frame == shape }, set: { _ in pickFrame(shape) }))
             }
-        })) {
-            ForEach(FrameShape.allCases) { Text($0.label).tag(FramePick.shape($0)) }
-            Text("Frame: room").tag(FramePick.room)
+            Toggle("Frame: room", isOn: Binding(get: { edit.room != nil }, set: { _ in UserDefaults.standard.set("room", forKey: "editPanel") }))
+        } label: {
+            Text(edit.room != nil ? "Frame: room" : edit.frame.label)
         }
         .labelsHidden().frame(width: 140).focusable(false)
         .howTo("Frame")
@@ -111,14 +106,18 @@ struct EditorHeader: View {
         MyCutsButton(edit: edit)
     }
 
+    private func pickFrame(_ new: FrameShape) {
+        // A room coming off is a new frame too.
+        let changed = (new != edit.frame || edit.room != nil) && !edit.timeline.hidden.isEmpty
+        edit.pickFrame(new)
+        if changed { model.say("New frame. Check that your blurs still cover things.") }
+    }
+
     @ViewBuilder private var send: some View {
         FootageButton(model: model, library: model.library, take: edit.take)
         if let job = model.export { ExportStatus(job: job, model: model) }
     }
 }
-
-/// What the Frame menu offers: a shape, or a room, which opens Room at the right.
-private enum FramePick: Hashable { case shape(FrameShape), room }
 
 private struct HeadClock: View {
     @ObservedObject var head: Playhead
