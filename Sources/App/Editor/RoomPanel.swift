@@ -304,11 +304,16 @@ struct RoomPanel: View {
 
     private func reload() { rooms = Rooms.all() }
 
-    /// Small pictures of the rooms, read off the main thread.
+    /// Small pictures of the rooms, read off the main thread. The camera box is filled from the room around it, as the picture does, so a frame from another session never shows.
     private func loadThumbs() async {
         for saved in rooms where thumbs[saved.id] == nil {
-            let image = saved.image, desk = saved.desk
-            let made = await Task.detached { (Self.small(image), desk.flatMap(Self.small)) }.value
+            let image = saved.image, desk = saved.desk, f = saved.room.frame
+            let made = await Task.detached {
+                let room = Self.small(image).map { r in
+                    RoomCanvas.emptied(room: r, place: CGRect(x: f.x * Double(r.width), y: f.y * Double(r.height), width: f.width * Double(r.width), height: f.height * Double(r.height)))
+                }
+                return (room, desk.flatMap(Self.small))
+            }.value
             if let room = made.0 { thumbs[saved.id] = (room, made.1) }
         }
     }

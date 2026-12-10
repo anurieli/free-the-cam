@@ -17,6 +17,8 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - Near your frame, the room takes on your frame's own light at its edge, side by side, and goes back to the room's over about a fifth of its height. The camera's darker corners or a lamp falling off never leave a box. Only plain stretches of the edge count, where the room and the frame show the same kind of thing, and the room is lightened, darkened or warmed a little, never tinted.
 - While a room is on, the picture is 3840 by 2160, and your camera is scaled down to fit its place in the room. The recording is never changed.
 - Camera and Overlay show the room. In Overlay the screen floats over the camera, inside the camera box. In Background the screen fills the picture, and the room is not used.
+- Where camera 2 plays, the picture is as without a room: camera 2 fills the 3840 by 2160 frame, with its own color, and blurs there cover the whole picture.
+- Where your camera does not cover its place in the room (a camera of another shape than the one the room was made with), the room fills it. A person from the session the room was made in never shows. The tiles show the same.
 - What plays in the editor is what exports. Hold `\` to see the picture without color, the room included.
 - A room is kept on this Mac, with a name. Rename it, or delete it to the macOS Trash from its right-click menu. A room is never written over. The same name again gets a number.
 - A take whose room is gone plays as before, and the tab says so.
@@ -64,6 +66,8 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | The frame sent to KIE showed what a blur hid. | The blurs at that moment are drawn on the copy that is sent, and the answer is lined up with that copy. The room's own files keep the real frame, since they stay on this Mac. |
 | 2026-12-10 | A take with Fix Stretched Picture sent its frame stretched. | The frame goes through the take's shape fix first, as it plays, for Make and for the tiles. |
 | 2026-12-10 | "About 9 cents" left out a picture made again, and the notes did not say the description goes too. | The tab says about 9 cents (up to 18), and Settings, the how-to and this page say the description goes with the picture. |
+| 2026-12-10 | A camera of another shape left the old session's frame showing above and below it. | The camera box in the room is filled from the room around it before the light is matched, for the picture and the tiles. |
+| 2026-12-10 | Camera 2 was drawn in camera 1's place in the room, with the room graded as camera 1. | Where camera 2 plays the picture is as without a room, with camera 2's own grade. The frame stays 3840 by 2160. |
 
 ## Known limits
 
@@ -72,6 +76,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - The picture is 3840 by 2160 while a room is on.
 - Blurs on a take framed horizontal or vertical move, and the app says so.
 - The room is a still picture. Rooms are 16:9, with one camera and no part of a take with another room.
+- Camera 2 plays without the room.
 - Arms that swing past the edge of your frame disappear at that edge.
 
 ## Code

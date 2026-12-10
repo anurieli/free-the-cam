@@ -39,12 +39,16 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let shapes: [ShapeRun]
     /// The room the camera sits in. nil: none.
     let room: RoomLook?
+    /// Where camera 2 is the camera drawn, in the edited video's time. There the picture is as without a room.
+    let second: [(at: Double, end: Double)]
 
     /// `scenes` in time order, in the edited video's time.
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
-         blurs: [Blur] = [], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil, passthrough: CMPersistentTrackID? = nil) {
+         blurs: [Blur] = [], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil,
+         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil) {
         self.shapes = shapes
         self.room = room
+        self.second = second
         passthroughTrackID = passthrough ?? kCMPersistentTrackID_Invalid
         cubes = colors.map { ($0.at, $0.grade.flatMap { GradeTools.cube($0) }) }
         self.blurs = blurs
@@ -59,6 +63,9 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
 
     /// The true shape of the camera's frame at `t` of the edited video, if the file stretched it.
     func shapeRatio(at t: Double) -> Double? { shapes.lazy.compactMap { $0.ratio(at: t) }.first }
+
+    /// Camera 2 is drawn at `t` of the edited video.
+    func secondCamera(at t: Double) -> Bool { second.contains { t >= $0.at - ShapeRun.slack && t < $0.end - ShapeRun.slack } }
 
     func turn(at t: Double) -> CGAffineTransform { turns.last { $0.at <= t + 0.0005 }?.transform ?? turns.first?.transform ?? .identity }
 
@@ -97,7 +104,8 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             var camera = image(plan.camera).map { Self.upright($0, plan.turn(at: now)) }
             if let ratio = plan.shapeRatio(at: now), let c = camera { camera = Self.unstretched(c, to: ratio) }
             let cube = plan.cube(at: now)
-            let room = plan.room.flatMap { look in scene.mode == .background ? nil : gradedRoom(look, cube) }
+            // Background, and camera 2, are drawn as without a room, at the frame's size.
+            let room = plan.room.flatMap { look in scene.mode == .background || plan.secondCamera(at: now) ? nil : gradedRoom(look, cube) }
             let picture = Self.frame(scene, size: size, camera: camera, screen: image(plan.screen), cube: cube, blurs: plan.blurs,
                                      at: plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces), room: room)
             context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: Self.space(of: request.sourceFrame(byTrackID: plan.camera)))

@@ -687,6 +687,27 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertNotEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1), "Camera: the camera box")
     }
 
+    func testBlurAreaIsTheWholeFrameOnCameraTwo() async throws {
+        let (edit, dir) = try await open { url in
+            try await self.movie(url.deletingLastPathComponent().appendingPathComponent("REC_2.mov"), seed: 12)
+            var file = try Edit.load(for: url), t = Timeline()
+            t.angles = ["REC_1.mov": [.init(file: "REC_2.mov", offset: 0)]]
+            t.angleRanges = ["REC_1.mov": [.init(start: 1, end: 3)]]
+            file.timeline = t
+            try file.save(for: url)
+        }
+        defer { done(edit, dir) }
+        let still = await edit.cameraStill()
+        let saved = try savedRoom(reference: try XCTUnwrap(still))
+        edit.setRoom(saved)
+        try await until { edit.media?.room?.id == saved.id }
+        XCTAssertEqual(edit.cameraAtHead, 1)
+        XCTAssertNotEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1), "camera 1: the camera box")
+        edit.head.time = 1.5
+        XCTAssertEqual(edit.cameraAtHead, 2)
+        XCTAssertEqual(edit.blurArea, CGRect(x: 0, y: 0, width: 1, height: 1), "camera 2 fills the picture, without the room")
+    }
+
     // MARK: What leaves the Mac, and when
 
     /// The spread of brightness over `r` (pixels from the top left) of `image`, in 8-bit levels.

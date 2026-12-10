@@ -20,11 +20,14 @@ package struct RoomLook {
         self.desk = desk.map { Self.matched($0, match) }
     }
 
-    /// Reads the room's files. With `take` (its camera-1 frame, as recorded), the room's light is matched to it from the edges of both pictures.
+    /// Reads the room's files. `room.png` holds the frame it was made from in its camera box: that is filled from the room around it, so a person from another session never shows,
+    /// where the take's camera is another shape or there is no camera. With `take` (its camera-1 frame, as recorded), the room's light is then matched to it from the edges of both pictures.
+    /// nil: the room's picture can't be read.
     package static func make(_ saved: Rooms.Saved, take: CGImage?) -> RoomLook? {
-        guard let room = Rooms.image(saved.image) else { return nil }
+        guard let made = Rooms.image(saved.image) else { return nil }
+        let f = saved.room.frame, w = CGFloat(made.width), h = CGFloat(made.height)
+        let room = RoomCanvas.emptied(room: made, place: CGRect(x: f.x * w, y: f.y * h, width: f.width * w, height: f.height * h))
         let match = take.flatMap { take in Rooms.image(saved.reference).map { RoomCanvas.matchCube(reference: $0, take: take) } }
-        let f = saved.room.frame
         return RoomLook(id: saved.id, room: room, desk: saved.desk.flatMap(Rooms.image), place: CGRect(x: f.x, y: f.y, width: f.width, height: f.height), match: match)
     }
 

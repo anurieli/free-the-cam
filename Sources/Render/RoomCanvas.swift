@@ -92,6 +92,18 @@ package enum RoomCanvas {
         }
     }
 
+    /// The room at its own size with the camera box filled as `withoutFrame` fills it, so no frame from the session it was made in shows
+    /// where the take's camera doesn't cover the box (a camera of another shape, or none). Outside the box, the room as it is, healed edge and all. `place` in pixels from the top left.
+    package static func emptied(room: CGImage, place: CGRect) -> CGImage {
+        let fill = withoutFrame(room: room, place: place, width: min(room.width, 1920))
+        let size = CGSize(width: room.width, height: room.height), full = CGRect(origin: .zero, size: size)
+        return picture(size) { c in
+            c.draw(room, in: full)
+            c.clip(to: flipped(place, height: size.height))
+            c.draw(fill, in: full)
+        }
+    }
+
     // MARK: Lining up
 
     /// Where the canvas is in the model's answer, from the frame area, where both hold the same picture. nil: it isn't found.

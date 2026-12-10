@@ -203,6 +203,7 @@ package struct EditMedia {
         var scenes: [SceneFile.Change] = []
         var colors: [(at: Double, grade: Grade?)] = []
         var stretched: [ShapeRun] = []
+        var second: [(at: Double, end: Double)] = []
         // Placed by running total, so picture and voice cannot drift apart.
         var total = 0.0
         for piece in pieces {
@@ -220,14 +221,17 @@ package struct EditMedia {
                         try track.insertTimeRange(part, of: source, at: at + (part.start - moved - range.start))
                     }
                     if m.hasPicture {
-                        turns.append((total + shot.range.start - r.start, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
+                        let begin = total + shot.range.start - r.start
+                        // Camera 2: graded with its own color, and drawn without a room.
+                        let two = from.map { t.angles?[$0.movie.lastPathComponent]?.contains { $0.file == m.movie.lastPathComponent } == true } ?? false
+                        if two { second.append((begin, begin + shot.range.length)) }
+                        turns.append((begin, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
                         if t.flipped == true || m.size != base.size || m.transform != base.transform { mixed = true }
                         // Only the recording's own frames: they are in its file's time. Another camera's file is not stretched.
                         if let from, m.movie == from.movie, let fixes = t.shapes?[from.movie.lastPathComponent], !fixes.isEmpty {
-                            let begin = total + shot.range.start - r.start
                             stretched.append(ShapeRun(at: begin, end: begin + shot.range.length, fileStart: shot.range.start, fixes: fixes))
                         }
-                        if t.hasColor, let from { colors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: t.angles?[from.movie.lastPathComponent]?.contains { $0.file == m.movie.lastPathComponent } == true, in: shot.range, at: total + shot.range.start - r.start) }
+                        if t.hasColor, let from { colors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: two, in: shot.range, at: begin) }
                     }
                 }
                 let plan = from?.layouts(t) ?? SceneFile()
@@ -256,7 +260,7 @@ package struct EditMedia {
             let end = max(out.duration, Self.time(total))
             func instruction(_ range: CMTimeRange, passthrough: Bool = false) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces,
-                                 colors: colored ? colors : [], shapes: stretched, room: room, passthrough: passthrough ? videoOut.trackID : nil)
+                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
             let plain = !hasScreen && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity
