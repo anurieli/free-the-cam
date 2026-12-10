@@ -16,7 +16,7 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 - Right-click one of the person's own presets: Rename or Delete. Delete puts the file in the Trash, and asks "Delete the preset <name>? Takes that use it keep their sound." An Undo link stays until the tab closes. Renaming the preset the open take uses renames it on that take too.
 - Behind the scenes: the app measures the voice tone of the take's own recording, once, and uses it for every part added to the take too, so an insert sounds like the take around it (a part uses its own tone only when the take has too little speech to measure). It builds an EQ toward the sound's target (never more than 6 dB either way, smoothed), evens the voice out, keeps "s" sounds from getting harsher, sets the loudness (-14 LUFS unless changed) and keeps the loudest moments under -1 dB.
 - The processed voice is a cache file, made the first time and kept. A 10 minute take takes a few seconds. Nothing is made while the sound is off. Voices made for sounds the take no longer has are removed when a new one is ready and when the editor closes, so the cache does not grow with every slider. Going back to an older setting makes it again.
-- With Voice off there is nothing to hear: the Sound button is dimmed, the tab says "Voice is off. Turn it on to change its sound." and nothing is made. The take keeps its sound, and it comes back when Voice is on.
+- With Voice off there is nothing to hear: the Sound button is dimmed, the tab says "Voice is off. Turn it on to change its sound." and no new sound can be picked. The take keeps its sound, and a voice-only export still has it.
 - Everything is saved with the edit and can be undone. Nothing is done when the take has no voice of its own.
 - Nothing is sent anywhere. Sounds are measurements, never audio, and stay on this Mac.
 - The raw package has the untouched voice, with `sound.json` saying what was set.
@@ -47,6 +47,7 @@ Settings: Remove noise, beside the timeline, has to be on. Use for new takes is 
 | 2026-12-10 | A short insert had too little speech for a tone of its own, so it got no tone change and sounded different from the take around it. | One tone per take: the take's own recording is measured once and every part uses its tone. |
 | 2026-12-10 | Every slider let go made a new full-length voice file, and none were ever removed. | Voices for sounds the take no longer has are removed when a new one is ready and when the editor closes. Only those cache files. |
 | 2026-12-10 | With Voice off, Sound stayed on and a pick still made a voice nobody could hear. | Sound is off while Voice is off. The take keeps its sound, and turning Voice on brings it back. |
+| 2026-12-10 | With Voice off a voice-only export had Clean's voice without the take's sound. | With Voice off the voice file keeps the take's sound (no picks, button dimmed). An export or Save to media keeps its voice file until it ends; pruning waits. |
 | 2026-12-10 | A podcast episode of hours, dropped on From a recording, was read whole into memory. | Only the first 20 minutes are read. The evenness is the middle of 60-second windows, so that is plenty. |
 
 ## Code

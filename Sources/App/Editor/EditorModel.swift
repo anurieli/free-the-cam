@@ -430,11 +430,10 @@ final class EditorModel: ObservableObject {
     }
 
     /// The voice to play: what the edit asks for, as it was before a drag until the drag ends, and without the sound while peeking.
-    /// With Voice off nothing is heard, so no sound is made; the take keeps it for when Voice is on again.
+    /// With Voice off the take keeps its sound in the voice file (so a voice-only export sounds like the take), but none can be picked.
     var wantedVoice: VoiceChoice {
         if peeking { return .init(clean: true, sound: nil) }
-        let t = dragStart ?? timeline
-        return t.voiceOn ? t.voiceChoice : .init(clean: t.clean, sound: nil)
+        return (dragStart ?? timeline).voiceChoice
     }
 
     /// A peek counts only while the edit has a sound to hear without.
@@ -1970,6 +1969,24 @@ final class ExportJob: ObservableObject {
     @Published private(set) var problem: String?
     let name: String
     var onEnd: (() -> Void)?
+    private var release: (() -> Void)?
+    private var afterRelease: (() -> Void)?
+
+    /// Keeps these voice files from being pruned while this job reads them; `then` runs when it lets go.
+    func hold(_ files: [URL], then: @escaping () -> Void) {
+        release?()
+        release = EditorModel.hold(files)
+        afterRelease = then
+        if !running { letGo() }
+    }
+
+    private func letGo() {
+        guard let release else { return }
+        self.release = nil
+        release()
+        afterRelease?()
+        afterRelease = nil
+    }
     /// Something to do with the finished video before the job counts as done, such as making pictures from it. Cancelling the job cancels it.
     var afterwards: ((URL) async -> Void)?
     private var finishing: Task<Void, Never>?
@@ -2023,6 +2040,7 @@ final class ExportJob: ObservableObject {
                 problem = session.status == .cancelled ? "Export cancelled."
                     : "Export failed: \(session.error?.localizedDescription ?? "unknown reason")"
             }
+            letGo()
             onEnd?()
         }
     }

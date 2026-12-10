@@ -215,6 +215,7 @@ extension AppModel {
                 let session = try ExportKind.mp4.session(media, t)
                 session.outputURL = Self.free(ScriptFile.fileName(take.title), "mp4", in: now.folder)
                 let job = ExportJob(session, name: take.name)
+                job.hold(media.voiceFiles) { [weak self] in self?.edit?.pruneSounds() }
                 let kit = NoteKitStore.shared.kit, general = kit.exportedGeneral(t)
                 let notes = t.placedNotes(in: media.length, files: Set(media.fills.keys), minimum: kit.minimumNoteLength)
                 job.onEnd = { [weak self, weak job] in
@@ -284,6 +285,7 @@ extension AppModel {
             do { session = try ExportKind.mp4.session(media, edit.timeline) } catch { FinishedPackage.discard(work); throw error }
             session.outputURL = work.appendingPathComponent(ExportKind.mp4.target(for: media.movie).lastPathComponent)
             let job = ExportJob(session, name: take.name), started = Date()
+            job.hold(media.voiceFiles) { [weak self] in self?.edit?.pruneSounds() }
             // Pictures of the finished video, made from the file itself once it is written, one at a time and off the main thread.
             job.afterwards = { video in _ = await package.makeStills(of: video, into: work.appendingPathComponent("stills", isDirectory: true)) }
             job.onEnd = { [weak self, weak job] in

@@ -1095,6 +1095,7 @@ final class AppModel: ObservableObject {
         do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {
             problem = error.localizedDescription
         }
+        export?.hold(media.voiceFiles) { [weak edit] in edit?.pruneSounds() }
         // The job changes by itself; this makes the Export button notice.
         let kit = edit.kits.kit, take = edit.take
         let notes = edit.timeline.placedNotes(in: media.length, files: Set(media.fills.keys), minimum: kit.minimumNoteLength)

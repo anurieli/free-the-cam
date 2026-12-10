@@ -470,6 +470,39 @@ extension SoundTests {
         XCTAssertEqual(left, Set(names).subtracting(gone))
     }
 
+    /// A voice file an export is reading is kept when the sound changes, and goes once the export has let go.
+    @MainActor func testPruningWaitsForARunningExport() async throws {
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        edit.choose(sound: Sound.builtIn[0])
+        try await edit.voiceReady()
+        await edit.pruning?.value
+        let held = edit.media!.voiceFiles[0]
+        XCTAssertTrue(FileManager.default.fileExists(atPath: held.path))
+        let release = EditorModel.hold([held])
+        edit.choose(sound: Sound.builtIn[1])
+        try await edit.voiceReady()
+        await edit.pruning?.value
+        XCTAssertNotEqual(edit.media!.voiceFiles[0], held)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: held.path), "the export's file survives")
+        release(); release()
+        edit.pruneSounds()
+        await edit.pruning?.value
+        XCTAssertFalse(FileManager.default.fileExists(atPath: held.path), "pruned once the export is done")
+    }
+
+    /// A take with no recording of its own names its parts like those recordings' own takes, so none are its to remove.
+    func testPruningATakeWithNoRecordingOfItsOwnRemovesNothing() throws {
+        let stem = SoundFixture.stem(dir)
+        let part = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 / 2)), in: dir, name: stem + "_2.WAV")
+        let name = "\(stem)_2-\(try Int64(XCTUnwrap(part.resourceValues(forKeys: [.fileSizeKey]).fileSize)))-sound1-abc123.wav"
+        let file = EditorModel.caches.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: EditorModel.caches, withIntermediateDirectories: true)
+        try Data().write(to: file)
+        EditorModel.prune([part], main: nil, keeping: [])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
     /// Each slider let go makes a new voice; the ones for sounds the take no longer has go, when one is put in place and when the editor closes.
     @MainActor func testOldSoundsAreRemovedFromTheCaches() async throws {
         let edit = try await SoundFixture.editor(in: dir)
@@ -498,7 +531,7 @@ extension SoundTests {
         XCTAssertEqual(try Edit.load(for: edit.take.movie).timeline?.sound, now)
     }
 
-    /// With Voice off there is nothing to hear: no sound is made or picked, and the take keeps its sound for when Voice is on again.
+    /// With Voice off no sound can be picked, but the voice file keeps the take's sound, so a voice-only export sounds like the take.
     @MainActor func testVoiceOffMeansNoSoundAndOnBringsItBack() async throws {
         let edit = try await SoundFixture.editor(in: dir)
         defer { edit.close() }
@@ -508,9 +541,12 @@ extension SoundTests {
         XCTAssertFalse(edit.timeline.voiceOn)
         XCTAssertFalse(edit.canSound)
         XCTAssertEqual(edit.timeline.sound, Sound.builtIn[0], "the take keeps its sound")
-        XCTAssertNil(edit.wantedVoice.sound)
+        XCTAssertEqual(edit.wantedVoice.sound, Sound.builtIn[0])
+        let file = edit.media!.voiceFiles[0], made = try Data(contentsOf: file)
         try await edit.voiceReady()
-        XCTAssertFalse(edit.media!.voiceFiles[0].lastPathComponent.contains("-sound1-"))
+        XCTAssertEqual(edit.media!.voiceFiles[0], file, "turning Voice off changes no voice file")
+        XCTAssertEqual(try Data(contentsOf: file), made)
+        XCTAssertTrue(file.lastPathComponent.contains(Sound.builtIn[0].fingerprint))
         edit.choose(sound: Sound.builtIn[2])
         XCTAssertEqual(edit.timeline.sound, Sound.builtIn[0], "no pick while Voice is off")
         edit.peekSound(true)

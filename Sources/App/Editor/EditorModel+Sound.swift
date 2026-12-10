@@ -66,6 +66,7 @@ extension EditorModel {
     /// keeping the ones `keep` asks for. Only those cache files: Clean's voice, the tone, the same recording in another take,
     /// and anything else in the folder stay.
     nonisolated static func prune(_ wavs: [URL], main: URL?, keeping keep: [VoiceChoice]) {
+        guard main != nil else { return }  // no recording of its own: its parts are named like those recordings' own, so none are this take's to remove
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: caches.path) else { return }
         let hex = Set("0123456789abcdef")
@@ -73,10 +74,42 @@ extension EditorModel {
             let length = size(of: wav)
             let kept = Set(keep.filter { $0.sound != nil }.map { voiceURL(for: wav, bytes: length, $0, main: main).lastPathComponent })
             let start = "\(wav.deletingPathExtension().lastPathComponent)-\(length)-sound1-", end = taken(wav, in: main) + ".wav"
-            for name in names where name.hasPrefix(start) && name.hasSuffix(end) && name.count > start.count + end.count && !kept.contains(name) {
+            for name in names where name.hasPrefix(start) && name.hasSuffix(end) && name.count > start.count + end.count && !kept.contains(name) && !isHeld(name) {
                 let fingerprint = name.dropFirst(start.count).dropLast(end.count)
                 guard fingerprint.allSatisfy(hex.contains) else { continue }
                 try? fm.removeItem(at: caches.appendingPathComponent(name))
+            }
+        }
+    }
+
+    /// Voice files an export or Save to media is reading. Pruning leaves them until the export lets go.
+    private nonisolated static let held = HeldFiles()
+
+    private final class HeldFiles: @unchecked Sendable {
+        let lock = NSLock()
+        var counts: [String: Int] = [:]
+    }
+
+    nonisolated static func isHeld(_ name: String) -> Bool {
+        held.lock.lock(); defer { held.lock.unlock() }
+        return (held.counts[name] ?? 0) > 0
+    }
+
+    /// Keeps these voice files from being pruned until the returned closure is called (once).
+    nonisolated static func hold(_ files: [URL]) -> () -> Void {
+        let names = files.map(\.lastPathComponent)
+        held.lock.lock()
+        for n in names { held.counts[n, default: 0] += 1 }
+        held.lock.unlock()
+        let once = HeldFiles()
+        return {
+            once.lock.lock(); defer { once.lock.unlock() }
+            guard once.counts["done"] == nil else { return }
+            once.counts["done"] = 1
+            held.lock.lock(); defer { held.lock.unlock() }
+            for n in names {
+                let c = (held.counts[n] ?? 1) - 1
+                held.counts[n] = c > 0 ? c : nil
             }
         }
     }
