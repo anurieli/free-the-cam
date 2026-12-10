@@ -159,19 +159,23 @@ package enum RoomCanvas {
             return (mean, (v.reduce(V.zero) { $0 + ($1 - mean) * ($1 - mean) } / n).squareRoot())
         }
         let a = stats(f), b = stats(t)
-        let ratio = simd_clamp(b.spread / simd_max(a.spread, V(repeating: 0.5)), V(repeating: 0.6), V(repeating: 1.6))
+        // Both spreads held to at least 0.5, so two plain pictures with the same small spread give 1, not 0.6.
+        let ratio = simd_clamp(simd_max(b.spread, V(repeating: 0.5)) / simd_max(a.spread, V(repeating: 0.5)), V(repeating: 0.6), V(repeating: 1.6))
         return cube { GradeTools.fit((GradeTools.lab($0) - a.mean) * ratio + b.mean) }
     }
 
     /// The rings line up: within 1% in scale and 1% of the width in position.
-    package static func fits(reference: CGImage, take: CGImage) -> Bool {
+    /// nil: could not measure, because the reference's rings are too plain to line anything up with. A take that can't be lined up with textured rings doesn't fit.
+    package static func fits(reference: CGImage, take: CGImage) -> Bool? {
         let shape = Double(reference.width) / Double(max(reference.height, 1)), other = Double(take.width) / Double(max(take.height, 1))
         guard abs(other / shape - 1) <= 0.01 else { return false }
         let wa = min(reference.width, 640), ha = Int((Double(wa) / shape).rounded())
         let a = Gray(reference, width: wa, height: ha), b = Gray(take, width: wa, height: ha)
         let w = Double(wa), h = Double(ha)
         let rings = [CGRect(x: 0, y: 0, width: 0.2 * w, height: h), CGRect(x: 0.8 * w, y: 0, width: 0.2 * w, height: h), CGRect(x: 0.2 * w, y: 0, width: 0.6 * w, height: 0.2 * h)]
-        guard let m = Registration.solve(a, b, areas: rings, reach: max(6, Int(0.03 * w))) else { return false }
+        let reach = max(6, Int(0.03 * w))
+        guard Registration.textured(a, areas: rings, reach: reach) >= 6 else { return nil }
+        guard let m = Registration.solve(a, b, areas: rings, reach: reach) else { return false }
         let center = m.apply(SIMD2(w / 2, h / 2))
         return abs(hypot(m.a, m.c) - 1) <= 0.01 && abs(hypot(m.b, m.d) - 1) <= 0.01 && abs(center.x - w / 2) <= 0.01 * w && abs(center.y - h / 2) <= 0.01 * w
     }
@@ -373,7 +377,7 @@ extension RoomCanvas {
             }
             guard var m = Affine.fit(pairs, within: 4) else { return nil }
             // Full size, near where the quarter said, to a fraction of a pixel.
-            let n = 32, patches = spots(areas, in: a, size: n, margin: reach + 2, most: 14)
+            let n = patch, patches = spots(areas, in: a, size: n, margin: reach + 2, most: 14)
             pairs = []
             for (x, y) in patches {
                 let p = SIMD2(Double(x), Double(y)) + Double(n) / 2, guess = (m.apply(p) - p).rounded(.toNearestOrEven)
@@ -389,6 +393,21 @@ extension RoomCanvas {
                 m = next
             }
             return m
+        }
+
+        /// The side of a patch at full size.
+        static let patch = 32
+        /// A patch whose brightness varies less than this, as a standard deviation, is too plain to match.
+        static let plain: Float = 0.004
+
+        /// How many full-size patches in `areas` have enough in them to match: the ones `solve` can use.
+        static func textured(_ a: Gray, areas: [CGRect], reach: Int) -> Int {
+            spots(areas, in: a, size: patch, margin: reach + 2, most: 14).filter { x, y in
+                var s: Float = 0, ss: Float = 0
+                for j in 0..<patch { for i in 0..<patch { let q = a.v[(y + j) * a.width + x + i]; s += q; ss += q * q } }
+                let n = Float(patch * patch)
+                return (ss / n - (s / n) * (s / n)).squareRoot() > plain
+            }.count
         }
 
         /// Top left corners of patches tiling `areas`, at most `most` each way per area, each `margin` inside the picture.
@@ -416,7 +435,7 @@ extension RoomCanvas {
             let mean = t.reduce(0, +) / count
             for i in t.indices { t[i] -= mean }
             let norm = sqrtf(t.reduce(0) { $0 + $1 * $1 })
-            guard norm / sqrtf(count) > 0.004 else { return nil }
+            guard norm / sqrtf(count) > plain else { return nil }
             let side = 2 * reach + 1
             var score = [Float](repeating: -2, count: side * side)
             t.withUnsafeBufferPointer { tp in b.v.withUnsafeBufferPointer { bp in

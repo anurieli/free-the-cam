@@ -316,10 +316,27 @@ final class RoomTests: XCTestCase {
         }
     }
 
+    func testPlainWallMatchedToItselfChangesNothing() {
+        // A neutral gray wall, the same fine grain on red, green and blue: its a and b spreads are tiny and equal.
+        let w = 320, h = 180
+        var rng = Seeded(state: 17)
+        var bytes = [UInt8](repeating: 255, count: w * h * 4)
+        for i in 0..<(w * h) { let v = UInt8(128 + Int.random(in: -2...2, using: &rng)); bytes[i * 4] = v; bytes[i * 4 + 1] = v; bytes[i * 4 + 2] = v }
+        let wall = image(bytes, w, h)
+        let colorful = noise(w, h, seed: 18)
+        let before = self.bytes(colorful)
+        for cube in [RoomCanvas.lightCube(model: wall, real: wall), RoomCanvas.matchCube(reference: wall, take: wall)] {
+            let after = applied(cube, to: colorful)
+            var worst = 0
+            for i in before.indices where i % 4 != 3 { worst = max(worst, abs(Int(before[i]) - Int(after[i]))) }
+            XCTAssertLessThanOrEqual(worst, 2)
+        }
+    }
+
     func testFits() {
         let w = 640, h = 480
         let reference = noise(w, h, seed: 8)
-        XCTAssertTrue(RoomCanvas.fits(reference: reference, take: reference))
+        XCTAssertEqual(RoomCanvas.fits(reference: reference, take: reference), true)
         func moved(_ dx: Int, middle: Bool = false) -> CGImage {
             let c = context(w, h)
             c.draw(noise(w, h, seed: 9), in: CGRect(x: 0, y: 0, width: w, height: h))
@@ -327,9 +344,16 @@ final class RoomTests: XCTestCase {
             if middle { c.draw(noise(w, h, seed: 30, tint: SIMD3(1, 0.4, 0.3)).cropping(to: CGRect(x: 128, y: 96, width: 384, height: 384))!, in: CGRect(x: 128, y: 0, width: 384, height: 384)) }
             return c.makeImage()!
         }
-        XCTAssertTrue(RoomCanvas.fits(reference: reference, take: moved(0, middle: true)), "the middle is never looked at")
-        XCTAssertTrue(RoomCanvas.fits(reference: reference, take: moved(2)), "0.3% of the width")
-        XCTAssertFalse(RoomCanvas.fits(reference: reference, take: moved(32)), "5% of the width")
+        XCTAssertEqual(RoomCanvas.fits(reference: reference, take: moved(0, middle: true)), true, "the middle is never looked at")
+        XCTAssertEqual(RoomCanvas.fits(reference: reference, take: moved(2)), true, "0.3% of the width")
+        XCTAssertEqual(RoomCanvas.fits(reference: reference, take: moved(32)), false, "5% of the width")
+        // Plain gray rings: nothing to line up with, so it can't say.
+        let gray = context(w, h)
+        gray.setFillColor(gray: 0.5, alpha: 1)
+        gray.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        let flat = gray.makeImage()!
+        XCTAssertNil(RoomCanvas.fits(reference: flat, take: flat))
+        XCTAssertNil(RoomCanvas.fits(reference: flat, take: reference))
     }
 
     func testLayers() {
@@ -341,9 +365,9 @@ final class RoomTests: XCTestCase {
         let (room, under) = RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: desk, light: light)
         XCTAssertEqual(room.width, 1280)
         let r = bytes(room), f = bytes(frame)
-        for (x, y) in [(0, 0), (100, 50), (575, 431), (300, 200)] {
-            XCTAssertEqual(pixel(r, 1280, x + Int(place.minX), y + Int(place.minY)), pixel(f, frame.width, x, y), "\(x),\(y)")
-        }
+        var off = 0
+        for y in 0..<frame.height { for x in 0..<frame.width where pixel(r, 1280, x + Int(place.minX), y + Int(place.minY)) != pixel(f, frame.width, x, y) { off += 1 } }
+        XCTAssertEqual(off, 0, "frame pixels changed")
         let d = bytes(try! XCTUnwrap(under))
         for x in [0, 400, 640, 1279] {
             XCTAssertEqual(pixel(d, 1280, x, Int(desk) - 3).w, 0, "above the line at \(x)")
