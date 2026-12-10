@@ -102,19 +102,6 @@ final class RoomTests: XCTestCase {
         return c.makeImage()!
     }
 
-    /// `picture` with a black and a white patch in each corner region, as a real frame has deep shadows and highlights. The cubes' tone match expects the whole range.
-    private func fullRange(_ picture: CGImage) -> CGImage {
-        let w = CGFloat(picture.width), h = CGFloat(picture.height), c = context(picture.width, picture.height)
-        c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
-        for (i, (x, y)) in [(0.02, 0.85), (0.86, 0.85), (0.02, 0.02), (0.86, 0.02)].enumerated() {
-            c.setFillColor(gray: i % 2 == 0 ? 0.02 : 0.98, alpha: 1)
-            c.fill(CGRect(x: x * w, y: y * h, width: 0.06 * w, height: 0.1 * h))
-            c.setFillColor(gray: i % 2 == 0 ? 0.98 : 0.02, alpha: 1)
-            c.fill(CGRect(x: (x + 0.06) * w, y: y * h, width: 0.06 * w, height: 0.1 * h))
-        }
-        return c.makeImage()!
-    }
-
     private func bytes(_ i: CGImage) -> [UInt8] { RoomCanvas.rgba(i) }
 
     private func pixel(_ b: [UInt8], _ w: Int, _ x: Int, _ y: Int) -> SIMD4<Int> {
@@ -275,7 +262,7 @@ final class RoomTests: XCTestCase {
 
     func testMatchCubeUsesRings() {
         let w = 320, h = 180
-        let reference = fullRange(noise(w, h, seed: 5, tint: SIMD3(0.5, 0.8, 1)))
+        let reference = noise(w, h, seed: 5, tint: SIMD3(0.5, 0.8, 1))
         var t = bytes(reference)
         let middle = bytes(noise(w, h, seed: 6, tint: SIMD3(1, 0.3, 0.2)))
         for y in 0..<h { for x in 0..<w {
@@ -299,7 +286,7 @@ final class RoomTests: XCTestCase {
 
     func testLightCubeMovesModelToReal() {
         let w = 320, h = 180
-        let real = fullRange(noise(w, h, seed: 7, tint: SIMD3(0.6, 0.9, 1)))
+        let real = noise(w, h, seed: 7, tint: SIMD3(0.6, 0.9, 1))
         var m = bytes(real)
         for i in stride(from: 0, to: m.count, by: 4) { m[i] = UInt8(min(255, Int(m[i]) + 18)); m[i + 2] = UInt8(max(0, Int(m[i + 2]) - 12)) }
         let model = image(m, w, h)
@@ -307,6 +294,26 @@ final class RoomTests: XCTestCase {
         let r = bytes(real)
         let before = colorDistance(m, r, w, h), after = colorDistance(applied(cube, to: model), r, w, h)
         XCTAssertLessThanOrEqual(after, before / 2, "before \(before), after \(after)")
+    }
+
+    func testLightCubeIdentityOnSamePicture() {
+        let w = 320, h = 180
+        // A plain wall: a soft gradient in the middle tones with a little grain. And a textured picture.
+        var rng = Seeded(state: 15)
+        var bytes = [UInt8](repeating: 255, count: w * h * 4)
+        for y in 0..<h { for x in 0..<w {
+            let i = (y * w + x) * 4, grain = Int.random(in: -3...3, using: &rng)
+            bytes[i] = UInt8(150 + x / 8 + grain); bytes[i + 1] = UInt8(140 + y / 6 + grain); bytes[i + 2] = UInt8(125 + grain)
+        } }
+        for picture in [image(bytes, w, h), noise(w, h, seed: 16)] {
+            let before = self.bytes(picture)
+            for cube in [RoomCanvas.lightCube(model: picture, real: picture), RoomCanvas.matchCube(reference: picture, take: picture)] {
+                let after = applied(cube, to: picture)
+                var worst = 0
+                for i in before.indices where i % 4 != 3 { worst = max(worst, abs(Int(before[i]) - Int(after[i]))) }
+                XCTAssertLessThanOrEqual(worst, 2)
+            }
+        }
     }
 
     func testFits() {

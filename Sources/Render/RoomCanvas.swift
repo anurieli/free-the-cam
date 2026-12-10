@@ -140,12 +140,27 @@ package enum RoomCanvas {
 
     /// A cube that moves the model's colors to the real frame's: `model` is the answer's frame area, `real` the frame.
     package static func lightCube(model: CGImage, real: CGImage) -> Data {
-        cube(GradeTools.matchCube(model, to: real))
+        transfer(model, to: real)
     }
 
     /// A cube that moves `reference`'s colors to `take`'s, from their rings only: the left and right 20% and the top 20%, never the middle.
     package static func matchCube(reference: CGImage, take: CGImage) -> Data {
-        cube(GradeTools.matchCube(ring(reference), to: ring(take)))
+        transfer(ring(reference), to: ring(take))
+    }
+
+    /// Lab mean and spread of `from` moved to those of `to`, each channel on its own, the spread ratio held to 0.6...1.6 as `GradeTools.matchCube` does.
+    /// No tone curve: the two pictures are nearly the same, and a picture matched to itself must come back as it was.
+    static func transfer(_ from: CGImage, to: CGImage) -> Data {
+        typealias V = GradeTools.V
+        let f = GradeTools.pixels(from).map(GradeTools.lab), t = GradeTools.pixels(to).map(GradeTools.lab)
+        guard f.count > 16, t.count > 16 else { return cube { $0 } }
+        func stats(_ v: [V]) -> (mean: V, spread: V) {
+            let n = Float(v.count), mean = v.reduce(V.zero, +) / n
+            return (mean, (v.reduce(V.zero) { $0 + ($1 - mean) * ($1 - mean) } / n).squareRoot())
+        }
+        let a = stats(f), b = stats(t)
+        let ratio = simd_clamp(b.spread / simd_max(a.spread, V(repeating: 0.5)), V(repeating: 0.6), V(repeating: 1.6))
+        return cube { GradeTools.fit((GradeTools.lab($0) - a.mean) * ratio + b.mean) }
     }
 
     /// The rings line up: within 1% in scale and 1% of the width in position.
@@ -228,7 +243,7 @@ package enum RoomCanvas {
         }
     }
 
-    /// The left and right 20% and the top 20% of a picture, as one picture: its pixels in reading order, 160 wide. Where they sit doesn't matter to matchCube, only their colors.
+    /// The left and right 20% and the top 20% of a picture, as one picture: its pixels in reading order, 160 wide. Where they sit doesn't matter to the transfer, only their colors.
     static func ring(_ image: CGImage) -> CGImage {
         let w = min(160, max(image.width, 1)), px = GradeTools.pixels(image, width: w), h = px.count / w
         var kept: [GradeTools.V] = []
@@ -243,19 +258,15 @@ package enum RoomCanvas {
         }
     }
 
-    /// .cube text as the cube data `GradeTools.apply(cube:to:)` takes: 33 points each way, red fastest, RGBA floats.
-    static func cube(_ text: String) -> Data {
+    /// A function of one color as the cube data `GradeTools.apply(cube:to:)` takes, the same as `GradeTools.cube(_:)` makes: 33 points each way, red fastest, RGBA floats.
+    static func cube(_ f: (GradeTools.V) -> GradeTools.V) -> Data {
         let n = GradeTools.points
-        var floats = [Float](repeating: 1, count: n * n * n * 4)
-        if let lut = try? CubeLUT.parse(text), lut.size == n {
-            for (i, c) in lut.data.enumerated() { floats[i * 4] = c.x; floats[i * 4 + 1] = c.y; floats[i * 4 + 2] = c.z }
-        } else {
-            var i = 0
-            for b in 0..<n { for g in 0..<n { for r in 0..<n {
-                floats[i] = Float(r) / Float(n - 1); floats[i + 1] = Float(g) / Float(n - 1); floats[i + 2] = Float(b) / Float(n - 1)
-                i += 4
-            } } }
-        }
+        var floats = [Float](repeating: 1, count: n * n * n * 4), i = 0
+        for b in 0..<n { for g in 0..<n { for r in 0..<n {
+            let o = GradeTools.clamp(f(GradeTools.V(Float(r), Float(g), Float(b)) / Float(n - 1)))
+            floats[i] = o.x; floats[i + 1] = o.y; floats[i + 2] = o.z
+            i += 4
+        } } }
         return floats.withUnsafeBufferPointer { Data(buffer: $0) }
     }
 }
