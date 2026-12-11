@@ -20,6 +20,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Camera settings says why an Osmo shows no 2.7K or 3K: over USB it sends only 720p, 1080p or 4K, wide or tall. Use its card switches to recording on the Osmo's own card.
 - 4K takes are under half the size: HEVC is now about 190 MB a minute instead of 450, and looks the same for talking to camera. The second camera too. The old size is HEVC, most detail, in Settings.
 - Looking for hums in the sound is faster, and the finds it holds up come in sooner. Two finder tests that failed on a busy Mac now wait for the finder and fail cleanly.
+- Now true for every test: the ones that open takes wrote heard words and sound tones into `~/Library/Caches/Recorder`. In a test run that folder is now a temporary one of its own, removed when the run ends. The test files left there were moved to the Trash.
 
 ## 1.37 (2026-12-09)
 

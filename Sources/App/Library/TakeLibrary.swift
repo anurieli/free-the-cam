@@ -392,7 +392,7 @@ final class TakeLibrary: ObservableObject {
         reload()
     }
 
-    nonisolated static var cache: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Recorder") }
+    nonisolated static var cache: URL { Caches.folder }
 
     /// The cleaned voice and the transcript, kept so they are only made once.
     nonisolated static func cached(_ movie: URL, in cache: URL) -> [URL] {
