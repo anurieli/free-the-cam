@@ -157,4 +157,14 @@ final class TranscriptTests: XCTestCase {
         try await Task.sleep(for: .seconds(0.5))
         XCTAssertEqual(size(), 10)
     }
+
+    /// Tests never write in the person's ~/Library/Caches/Recorder: heard words, voices, tones and the library's view of them all go to the run's own folder.
+    func testCachesStayOutOfTheLibraryInTests() {
+        let library = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Recorder").standardizedFileURL
+        XCTAssertNotEqual(Caches.folder.standardizedFileURL, library)
+        XCTAssertTrue(Caches.folder.path.hasPrefix(FileManager.default.temporaryDirectory.path))
+        XCTAssertEqual(Transcript.cache(for: URL(fileURLWithPath: "/tmp/REC_x.wav")).deletingLastPathComponent().path, Caches.folder.path)
+        XCTAssertEqual(TakeLibrary.cache, Caches.folder)
+        XCTAssertEqual(EditorModel.caches, Caches.folder)
+    }
 }

@@ -70,8 +70,8 @@ package enum Transcript {
 
     // MARK: Saved, so each recording is only listened to once
 
-    /// Where the words heard are kept. Tests point it at a folder of their own.
-    package nonisolated(unsafe) static var folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Recorder")
+    /// Where the words heard are kept. In a test run, a temporary folder (see `Caches`).
+    package nonisolated(unsafe) static var folder = Caches.folder
 
     static func cache(for wav: URL) -> URL {
         let bytes = (try? FileManager.default.attributesOfItem(atPath: wav.path)[.size] as? NSNumber)?.int64Value ?? 0

@@ -123,15 +123,6 @@ final class SoundTests: XCTestCase {
 
     private var dir: URL!
 
-    /// The editor's made voices, tones and heard words go to a folder of the tests' own, never ~/Library/Caches/Recorder.
-    /// It is not put back: work still finishing after the last test lands there too.
-    override class func setUp() {
-        super.setUp()
-        let own = FileManager.default.temporaryDirectory.appendingPathComponent("RecorderTests-Caches-\(ProcessInfo.processInfo.processIdentifier)")
-        EditorModel.caches = own
-        Transcript.folder = own
-    }
-
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
