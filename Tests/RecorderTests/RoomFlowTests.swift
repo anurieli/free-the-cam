@@ -54,7 +54,7 @@ final class RoomFlowTests: XCTestCase {
     nonisolated private static let deskRows = 30.0
 
     /// What KIE sends back: the canvas scaled by `scale` (about 5504 wide for 3840) and shifted, new noise around the frame, a desk over the frame's bottom.
-    nonisolated private static func answer(scale: Double, seed: UInt64) -> Data {
+    nonisolated private static func answer(scale: Double, seed: UInt64, canvas: CGImage = canvas) -> Data {
         let size = CGSize(width: (3840 * 1.433).rounded(), height: (2160 * 1.433).rounded())
         let c = context(Int(size.width), Int(size.height))
         c.draw(noise(Int(size.width) / 4, Int(size.height) / 4, seed: seed), in: CGRect(origin: .zero, size: size))
@@ -117,7 +117,9 @@ final class RoomFlowTests: XCTestCase {
                     return json(["code": 200, "data": ["state": "success", "resultJson": #"{"resultUrls":["https://f.example/\#(task).png"]}"#]])
                 default:
                     if junk { return (Data("not a picture".utf8), 200) }
-                    return (RoomFlowTests.answer(scale: 1.433 * (wrong ? 1.05 : 1), seed: UInt64(n)), 200)
+                    let sent = lock.withLock { requests.last { $0.url?.path == "/api/file-stream-upload" && $0.httpBody.map { String(decoding: $0, as: UTF8.self).contains(#"filename="canvas.jpg""#) } == true } }
+                    let canvas = sent?.httpBody.flatMap(RoomFlowTests.picture(in:)) ?? RoomFlowTests.canvas
+                    return (RoomFlowTests.answer(scale: 1.433 * (wrong ? 1.05 : 1), seed: UInt64(n), canvas: canvas), 200)
                 }
             }
         }
@@ -333,6 +335,14 @@ final class RoomFlowTests: XCTestCase {
     /// Waits up to 5 seconds for what the editor does by itself.
     private func until(_ ok: () -> Bool) async throws {
         for _ in 0..<100 where !ok() { try await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    /// Waits up to 60 seconds for a room to be made and saved: lining up two 4K answers takes a while.
+    private func made(_ job: RoomJob) async throws {
+        for _ in 0..<1200 where job.busy { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(job.busy, "the make ended")
+        XCTAssertNil(job.problem)
+        XCTAssertEqual(job.maker.state, .idle)
     }
 
     private func done(_ edit: EditorModel, _ dir: URL) { edit.close(); try? FileManager.default.removeItem(at: dir) }
@@ -589,39 +599,106 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(edit.undoName, "Room")
     }
 
-    func testJobSavesOnceAndPutsTheTakeInIt() async throws {
-        let (edit, dir) = try await open()
-        defer { done(edit, dir) }
+    /// Expand the Room with no rooms: one make, the first version saved and put on at once, no name or Save step. Other version saves the second and swaps to it, then back for free.
+    func testExpandPutsTheFirstVersionOnAndOtherVersionSwaps() async throws {
         let fake = FakeKIE(), job = RoomJob(maker: maker(fake))
+        let (edit, dir) = try await open(rooming: job)
+        defer { done(edit, dir) }
         job.words = "  "
-        await job.make(Self.frame, size: .medium)
-        XCTAssertEqual(job.maker.state, .picking)
+        job.start(edit, size: .medium)
+        job.start(edit, size: .medium)
+        try await made(job)
+        XCTAssertEqual(fake.uploads, 2, "one make for two clicks: the frame and its mask")
+        XCTAssertEqual(fake.started, 2)
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains(KIE.defaultRoom) }, "empty words: the default room")
-        job.use(try XCTUnwrap(job.maker.choices.last))
-        XCTAssertEqual(job.name, "Room")
-        // A second click while it saves does nothing.
-        async let first: Void = job.save(to: edit)
-        async let second: Void = job.save(to: edit)
-        _ = await (first, second)
-        XCTAssertEqual(Rooms.all().count, 1)
-        let made = try XCTUnwrap(Rooms.all().first)
-        XCTAssertEqual(made.room.name, "Room")
-        XCTAssertEqual(made.room.words, KIE.defaultRoom)
-        XCTAssertEqual(edit.timeline.room?.id, made.id, "put on the take")
-        XCTAssertNil(job.picked)
+        XCTAssertEqual(Rooms.all().count, 1, "only the first version is saved")
+        let first = try XCTUnwrap(Rooms.all().first)
+        XCTAssertEqual(first.room.name, "Room")
+        XCTAssertNil(first.room.from)
+        XCTAssertEqual(edit.timeline.room?.id, first.id, "put on the take")
+        XCTAssertEqual(job.shown?.id, first.id)
         XCTAssertEqual(job.maker.state, .idle)
+        XCTAssertNotNil(job.other)
 
-        // Made again for a take framed differently: saved beside the old one with a number, and put on.
-        job.again = made
-        await job.make(Self.frame, size: .medium)
-        XCTAssertTrue(fake.prompts.last!.contains("second image"))
-        job.use(try XCTUnwrap(job.maker.choices.first))
-        XCTAssertEqual(job.name, "Room 2")
-        await job.save(to: edit)
-        XCTAssertEqual(Rooms.all().count, 2)
-        XCTAssertEqual(edit.room?.room.name, "Room 2")
-        XCTAssertNotEqual(edit.timeline.room?.id, made.id)
-        XCTAssertNil(job.again, "the next room is a new one")
+        await job.swap(edit)
+        XCTAssertEqual(Rooms.all().count, 2, "the other version is saved when it is picked")
+        let second = try XCTUnwrap(edit.room)
+        XCTAssertNotEqual(second.id, first.id)
+        XCTAssertEqual(second.room.name, "Room 2")
+        XCTAssertEqual(job.shown?.id, second.id)
+        await job.swap(edit)
+        XCTAssertEqual(edit.timeline.room?.id, first.id, "and back")
+        XCTAssertEqual(Rooms.all().count, 2, "nothing more saved")
+        XCTAssertEqual(fake.started, 2, "nothing more sent")
+    }
+
+    /// A setting that fits this take's framing: put on, nothing sent.
+    func testSettingThatFitsIsAppliedFree() async throws {
+        let fake = FakeKIE(), job = RoomJob(maker: maker(fake))
+        let (edit, dir) = try await open(rooming: job)
+        defer { done(edit, dir) }
+        let still = await edit.cameraStill()
+        let setting = try savedRoom(reference: try XCTUnwrap(still))
+        await job.pick(setting, on: edit)
+        XCTAssertEqual(edit.timeline.room?.id, setting.id)
+        XCTAssertFalse(job.busy)
+        XCTAssertEqual(fake.count, 0)
+        await job.pick(setting, on: edit)
+        XCTAssertEqual(fake.count, 0, "in use: nothing")
+    }
+
+    /// A setting that doesn't fit is made again for this take, its desk sent beside the frame, saved with `from` and kept off the tiles. A second click puts that one on, free.
+    func testSettingThatDoesNotFitIsMadeAgainOnce() async throws {
+        let fake = FakeKIE(), job = RoomJob(maker: maker(fake))
+        let (edit, dir) = try await open(rooming: job)
+        defer { done(edit, dir) }
+        // The setting was made with the camera 12 pixels of 640 to the right: framed differently.
+        let c = Self.context(640, 360)
+        c.draw(Self.noise(640, 360, seed: 3), in: CGRect(x: 12, y: 0, width: 640, height: 360))
+        let setting = try savedRoom(reference: c.makeImage()!)
+        await job.pick(setting, on: edit)
+        try await made(job)
+        XCTAssertEqual(fake.uploads, 3, "the frame, its mask and the setting's desk")
+        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("second image") })
+        let remake = try XCTUnwrap(edit.room)
+        XCTAssertNotEqual(remake.id, setting.id)
+        XCTAssertEqual(remake.room.from, setting.id)
+        XCTAssertEqual(remake.room.name, "Office 2", "the setting's name, made unique")
+        XCTAssertEqual(remake.room.size, setting.room.size)
+        XCTAssertTrue(RoomJob.uses(edit, setting), "the tile shows as in use")
+        XCTAssertEqual(Rooms.all().filter { $0.room.from == nil }.map(\.id), [setting.id], "the tiles show only the setting")
+
+        // Off, then the same tile again on the same take: the remake goes back on, nothing sent.
+        edit.setRoom(nil)
+        let sent = fake.count
+        await job.pick(setting, on: edit)
+        XCTAssertEqual(edit.timeline.room?.id, remake.id)
+        XCTAssertEqual(fake.count, sent)
+        XCTAssertFalse(job.busy)
+
+        // A setting deleted: its remake keeps working for the take that uses it.
+        try Rooms.trash(setting.id)
+        edit.roomGone(setting.id)
+        XCTAssertEqual(edit.room?.id, remake.id)
+        XCTAssertFalse(edit.roomMissing)
+    }
+
+    /// `from` is saved in room.json; a file without it reads as nil.
+    func testRoomFileKeepsFrom() throws {
+        let original = UUID()
+        let room = Room(name: "Again", frame: .init(x: 0.2, y: 0.2, width: 0.6, height: 0.6), camera: .init(width: 640, height: 360), size: .medium, words: "", model: KIE.model, from: original)
+        let saved = try Rooms.save(room, image: Self.noise(384, 216, seed: 3), desk: nil, reference: Self.noise(64, 36, seed: 4))
+        XCTAssertEqual(Rooms.find(saved.id)?.room.from, original)
+        let json = saved.folder.appendingPathComponent("room.json")
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: json)) as? [String: Any])
+        XCTAssertEqual(object["from"] as? String, original.uuidString)
+        object["from"] = nil
+        try JSONSerialization.data(withJSONObject: object).write(to: json)
+        let old = try XCTUnwrap(Rooms.find(saved.id), "a file from before still reads")
+        XCTAssertNil(old.room.from)
+        let plain = try Rooms.save(Room(name: "New", frame: room.frame, camera: room.camera, size: .medium, words: "", model: KIE.model), image: Self.noise(384, 216, seed: 3), desk: nil, reference: Self.noise(64, 36, seed: 4))
+        let text = try String(contentsOf: plain.folder.appendingPathComponent("room.json"), encoding: .utf8)
+        XCTAssertFalse(text.contains("\"from\""), "a setting's file has no from")
     }
 
     func testBlurAreaIsWhereTheExportPutsTheCamera() async throws {
@@ -704,29 +781,27 @@ final class RoomFlowTests: XCTestCase {
         }
         let job = RoomJob(maker: RoomMaker(send: send, key: { "k" }, sleep: { _ in }))
         job.words = "a first room"
-        let first = Task { await job.make(Self.frame, size: .medium) }
+        let first = Task { await job.make(Self.frame, size: .medium, into: edit) }
         try await until { job.busy }
         XCTAssertTrue(job.busy)
 
         // Make it again, while the first one runs: nothing changes.
         let still = await edit.cameraStill()
         let other = try savedRoom(reference: try XCTUnwrap(still))
-        job.again = other
         job.words = "a second room"
-        await job.make(Self.noise(640, 360, seed: 5), size: .large)
+        await job.make(Self.noise(640, 360, seed: 5), size: .large, again: other, into: edit)
+        await job.pick(other, on: edit)
+        job.start(edit, size: .large)
         XCTAssertTrue(job.busy, "the first make goes on")
         XCTAssertNil(job.problem)
 
         gate.release()
         await first.value
-        XCTAssertEqual(job.maker.state, .picking)
-        XCTAssertEqual(job.maker.choices.count, 2)
         XCTAssertEqual(fake.uploads, 2, "only the first make sent anything")
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("a first room") && !$0.contains("second image") })
-        job.use(try XCTUnwrap(job.maker.choices.first))
-        XCTAssertEqual(job.name, "Room", "a new room, as the first make was")
-        await job.save(to: edit)
         let made = try XCTUnwrap(edit.room)
+        XCTAssertEqual(made.room.name, "Room", "a new room, as the first make was")
+        XCTAssertNil(made.room.from)
         XCTAssertNotEqual(made.id, other.id)
         XCTAssertEqual(made.room.camera, .init(width: 960, height: 540), "the first make's frame")
         XCTAssertEqual(made.room.size, .medium)
@@ -815,7 +890,7 @@ final class RoomFlowTests: XCTestCase {
     }
 
     /// The picture in a multipart upload's body.
-    private static func picture(in body: Data) -> CGImage? {
+    nonisolated static func picture(in body: Data) -> CGImage? {
         guard let start = body.firstRange(of: Data([0xFF, 0xD8]))?.lowerBound else { return nil }
         let end = body.firstRange(of: Data("\r\n--kie-".utf8), in: start..<body.endIndex)?.lowerBound ?? body.endIndex
         guard let source = CGImageSourceCreateWithData(body.subdata(in: start..<end) as CFData, nil) else { return nil }
@@ -929,10 +1004,8 @@ final class RoomFlowTests: XCTestCase {
         let (edit, dir) = try await open()
         defer { done(edit, dir) }
         let fake = FakeKIE(), job = RoomJob(maker: maker(fake))
-        await job.make(Self.frame, size: .medium, at: 1.25)
+        await job.make(Self.frame, size: .medium, at: 1.25, into: edit)
         XCTAssertNotEqual(edit.head.recorded, 1.25, "the playhead is elsewhere")
-        job.use(try XCTUnwrap(job.maker.choices.first))
-        await job.save(to: edit)
         XCTAssertEqual(edit.timeline.room?.at, 1.25, "the moment it was made from")
         // A saved room picked from the tiles: the playhead.
         let saved = try XCTUnwrap(edit.room)

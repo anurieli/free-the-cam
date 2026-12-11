@@ -93,10 +93,11 @@ final class RoomMaker: ObservableObject {
     }
 
     /// Saves the picked room, named `name` (made unique among the saved rooms), with the frame as its reference, off the main thread. Then there is nothing left to pick.
-    func keep(_ choice: Choice, frame: CGImage, size: RoomSize, words: String, name: String) async throws -> Rooms.Saved {
+    /// `from`: the setting it was made again from, if it was.
+    func keep(_ choice: Choice, frame: CGImage, size: RoomSize, words: String, name: String, from: UUID? = nil) async throws -> Rooms.Saved {
         let place = RoomCanvas.place(camera: CGSize(width: frame.width, height: frame.height), size: size), c = RoomCanvas.size
         let room = Room(name: name, frame: .init(x: place.minX / c.width, y: place.minY / c.height, width: place.width / c.width, height: place.height / c.height),
-                        desk: choice.deskLine, camera: .init(width: frame.width, height: frame.height), size: size, words: words, model: KIE.model)
+                        desk: choice.deskLine, camera: .init(width: frame.width, height: frame.height), size: size, words: words, model: KIE.model, from: from)
         let image = choice.room, desk = choice.desk
         let saved = try await Task.detached { try Rooms.save(room, image: image, desk: desk, reference: frame) }.value
         choices = []

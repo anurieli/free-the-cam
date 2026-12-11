@@ -62,8 +62,10 @@ package struct Room: Codable, Equatable, Identifiable {
     /// His description of the room.
     package var words: String
     package var model: String
+    /// The setting (a saved room shown as a tile) this one was made again from, for a take framed differently. nil: a setting of its own. Always the original, never another remake.
+    package var from: UUID?
 
-    package init(schema: String = Room.schema, id: UUID = UUID(), name: String, made: Date = Date(), frame: Box, desk: Double? = nil, camera: Pixels, size: RoomSize, words: String, model: String) {
+    package init(schema: String = Room.schema, id: UUID = UUID(), name: String, made: Date = Date(), frame: Box, desk: Double? = nil, camera: Pixels, size: RoomSize, words: String, model: String, from: UUID? = nil) {
         self.schema = schema
         self.id = id
         self.name = name
@@ -74,6 +76,7 @@ package struct Room: Codable, Equatable, Identifiable {
         self.size = size
         self.words = words
         self.model = model
+        self.from = from
     }
 }
 

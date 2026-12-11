@@ -495,7 +495,7 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 
 Put your take in a bigger room made by AI. Only the area around your frame is made new, and your recording is never changed.
 
-- **Rooms**: Pick Frame: room in the Frame menu to open Room at the right. Click a saved room to put your take in it. To make one, say what the room looks like, pick Small, Medium or Large, and click Make. Pick a moment where you sit still with your arms in. One still frame of your camera, with your blurs on it, and your description go to KIE, and two rooms come back to pick from, in about a minute. It costs about 9 cents, up to 18 if a picture has to be made again. Click Use this one, name it and click Save. If a room was made with the camera framed differently, you can make it again for this take, from Make, or use it anyway. The color is on the room too. Remove room, or another Frame, takes it off. Right-click a room to rename it or move it to the Trash. It needs a KIE key, in Settings, AI.
+- **Rooms**: Pick Frame: room in the Frame menu to open Room at the right. Pick a moment where you sit still with your arms in, and click Expand the Room. One still frame of your camera, with your blurs on it, and the room's words go to KIE, and in about a minute your take is in the new room. It costs about 9 cents, up to 18 if a picture has to be made again. Other version puts you in the second room KIE made, for free. Try again makes it again the same way. Options has the room's words and Small, Medium or Large. Your rooms are kept under Settings: click one to put your take in it. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 9 cents. The tooltip says which. The color is on the room too. Remove room, or another Frame, takes it off. Right-click a room to rename it or move it to the Trash. It needs a KIE key, in Settings, AI.
 
 ### AI
 
@@ -600,7 +600,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.38**: Put your take in a bigger room made by AI. Pick Frame: room, say what the room looks like, and keep it for any take. Your own picture is never redrawn. It needs a KIE key, in Settings, AI, and a room costs about 9 cents, up to 18 if a picture has to be made again.
+- **Version 1.38**: Put your take in a bigger room made by AI. Pick Frame: room and click Expand the Room. Every room is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is never redrawn. It needs a KIE key, in Settings, AI, and a room costs about 9 cents, up to 18 if a picture has to be made again.
 - **Version 1.37**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
 - **Version 1.36**: Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits.
 - **Version 1.35**: A cleaner Items panel. Repeats, pauses and fillers are found by themselves, and the numbers show only what is left. Your own cuts are in My cuts, next to Show cuts. Show Tour, in the Help menu, shows you around.
@@ -635,7 +635,7 @@ Good to know:
 - Silence can't be used on a part that was moved or copied. Silence it first, then move it.
 - A silence or blur shows on every copy of the part it is in.
 - Camera 2 plays without the room: it fills the picture, with its own color.
-- A room costs about 9 cents, up to 18 if a picture has to be made again. One still of you, with your blurs on it, and your description go to KIE to make it. With Make it again, two pictures go: this frame and the saved room's desk.
+- A room costs about 9 cents, up to 18 if a picture has to be made again. One still of you, with your blurs on it, and the room's words go to KIE to make it. When a setting is made again for a take, two pictures go: this frame and the setting's desk.
 - While a room is on, the picture is 3840 by 2160, and the camera in it is a little smaller than recorded.
 - Blurs on a take framed horizontal or vertical move when a room goes on or comes off, and the app says so.
 - A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.

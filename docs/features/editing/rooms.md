@@ -5,11 +5,11 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 ## Rules
 
 - Frame: room, in the Frame menu, opens the Room tab at the right. There is no new button in the window.
-- The tab shows the rooms you kept, each with this take's own frame in it. One click puts the take in that room. Remove room takes it off, and so does another Frame.
-- Making a room is the second half of the tab: say what the room looks like, pick Small, Medium or Large, and click Make. Pick a moment where you sit still with your arms in.
-- Before anything is sent, the tab says that one still frame of your camera and your description go to KIE, and that a room costs about 9 cents, up to 18 if a picture has to be made again. Nothing is sent without a click on Make.
+- The tab starts with one button, Expand the Room. One click makes a new room around the frame at the playhead and puts the take in it, with the room words and size under Options (closed at first: the description, empty for the default room, and Small, Medium or Large). Under the button one line says that one still frame of your camera and the room's words go to KIE, and that it costs about 9 cents, up to 18 if a picture has to be made again. Below it, small: pick a moment where you sit still with your arms in.
+- Nothing is sent without a click on Expand the Room, Try again, or a setting that has to be made again, and each says what it costs. Other version sends nothing. While a room is being made or saved, every other click that could send is ignored, so one click never sends twice.
+- There is no picking step. When KIE answers, the first room is saved and put on the take at once; a new room is called Room, with a number if that is taken. If KIE made two, Other version puts the take in the second (saving it then), and back again. Try again makes it again the same way. Rename a room from its right-click menu.
+- The rooms you kept are the settings, the tiles under Settings, each with this take's own frame in it. A click on a setting: in use already, nothing; fits this take's framing, put on at once, free; doesn't fit, made again for this take right away, at its size and with its words, and put on. The tile's tooltip says which, and the cost. Remove room takes it off, and so does another Frame.
 - The frame that goes to KIE has the take's blurs at that moment drawn on it, where they cover your camera, for any frame shape or layout. A blur over the screen only does not touch it. The room's own files keep the real frame, since they stay on this Mac.
-- You get two rooms to pick from, each with your frame in it. Nothing is kept until you pick one, name it and click Save.
 - Only the area outside your frame is ever made. KIE gets a mask that keeps your frame, so the AI never redraws it. The real video always covers the frame, and there is no box, line or jump where it ends. The room has no hands, arms or people outside the frame.
 - Your frame is lined up where it was put, by measuring, never by trusting the AI. A room that came back off by more than 1% or turned is thrown away and made once more.
 - Your frame is never covered. The desk's top edge sits on the bottom of your frame, so your arms and hands go behind it. The other edges fade into the room.
@@ -24,21 +24,20 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - A room is kept on this Mac, with a name. Rename it, or delete it to the macOS Trash from its right-click menu. A room is never written over. The same name again gets a number.
 - A take whose room is gone, or whose room picture can't be read, plays as before, and the tab says so.
 - Export and Save to media wait for the room to be made ready, so a video started the moment a room goes on has it.
-- A room made with the camera framed differently does not fit. The tab says so, and you can make it again for this take, or use it anyway. Make it again only sets up the Make section, which says that this frame and the saved room's desk will go. The desk, its wood and what is on it stay the same; the walls carry on from this take's own picture, so they always meet it. Nothing is sent until you click Make.
+- A setting made with the camera framed differently does not fit, and is always made again for this take: this frame and the setting's desk go, so the desk, its wood and what is on it stay the same, and the walls carry on from this take's own picture. The room made again keeps the setting's name and is saved with `from`, the setting's id, so it never shows as a tile; the setting's tile shows as in use. Clicking that setting again on a take it fits puts the room made again on, free, before anything is sent. A room is always made again from the original setting. Deleting a setting leaves the rooms made from it, so the takes that use them keep them.
 - A take with Fix Stretched Picture is made and shown in its true shape.
 - Blurs stay over what they covered. A take framed horizontal or vertical before gets the camera's own shape inside the room, so its blurs move as with any frame change. The app says "New frame. Check that your blurs still cover things." when a room goes on or comes off and the take has blurs.
-- The KIE key is in Settings, AI, kept in the keychain. Without one, Make links there, and the settings link back.
+- The KIE key is in Settings, AI, kept in the keychain. Without one, Expand the Room is a link there, and the settings link back.
 - Everything is saved with the edit and can be undone. The raw package has the recordings as they are, and a `room` folder. Its edit files have the camera's frame size, as without a room.
 
 ## How to
 
 1. Open a take. In the Frame menu, choose Frame: room. The Room tab opens at the right.
 2. If you have not added a KIE key, click Add your KIE key in Settings, AI, paste it and save it. You only do this once.
-3. Describe the room, such as "a spacious modern home office with a large dark walnut desk". Pick Small, Medium or Large for how big you are in it.
-4. Move to a moment where you sit still with your arms in, and click Make. It takes about a minute. Nothing is sent before this click.
-5. Two rooms come back. Click Use this one on the one you like, name it, and click Save. It is on your take now.
-6. On another take, open Frame: room and click the room. Right-click a room to rename it or move it to the Trash.
-7. To take it off, click Remove room, or pick another Frame.
+3. Move to a moment where you sit still with your arms in, and click Expand the Room. It takes about a minute, and your take is in the room. To say what the room looks like, or pick Small, Medium or Large, open Options first.
+4. Click Other version for the second room KIE made, or Try again for a new one.
+5. On another take, open Frame: room and click the room under Settings. If that take is framed differently, it is made again for it, with the same desk; the tooltip says when that costs about 9 cents. Right-click a room to rename it or move it to the Trash.
+6. To take it off, click Remove room, or pick another Frame.
 
 ## Decisions
 
@@ -82,11 +81,12 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | Ariel saw the mic cut at the desk edge: below the frame it jumped sideways and its knob was cut. | KIE is now told the desk's far edge is the frame's bottom edge and the mic continues to its arm on the desk. The part right below the frame is lined up with the real picture at the edge, easing back to the AI's own picture lower down. |
 | 2026-12-10 | The mic still jogged at the desk edge: the AI (`nano-banana-2-1`, no mask) redrew the frame, and its mic below followed its own redraw. Ariel's first prototype, made with Nano Banana 3 and a mask, never touched his frame, and the mic ran straight onto its arm. | Rooms are made with Nano Banana 3 and a mask on KIE, so your frame is never redrawn and the mic carries on onto the desk, as in the first prototype. The border around the frame is flat gray again: with the mask it worked, and the blurred edges made the AI draw a fake arm in one test. A real call kept the frame within about 1 level, with the desk starting right at its bottom edge. |
 | 2026-12-11 | Ariel wanted a laptop, a notebook and a pen on the desk, and the same room for every take, whatever the angle. Making it again from the whole saved room, KIE pasted the old room's walls and daylight around a take shot elsewhere at night: walls missed the real ones and a box showed round the frame. A fresh room for that take had no box. | The default room has an open laptop, a notebook and a pen on the desk. Make it again sends only the saved room's desk (everything below the frame), so the desk, its wood and what is on it stay the same, and the walls carry on from the take's own picture and light. Tested on the 8 Dec and 10 Dec takes: same desk and things in the same spots, no box. |
+| 2026-12-11 | Ariel: every room should be expanded with one button, Expand the Room, and a saved room (the setting) should be used as the reference and matched to his framing, automatically. Making a room took words, size, Make, Use this one, a name and Save, and a misfit room asked in an alert. | One button, Expand the Room, makes the room and puts it on: the first version is saved at once, Other version gives the second. Words and size moved under Options. Saved rooms are Settings: a click puts one on free if it fits, or makes it again for this take from its desk with no alert ("Use it anyway" is gone). A room made again is saved with `from` and kept off the tiles, and is reused, free, the next time that setting is clicked on a take it fits. |
 
 ## Known limits
 
 - A room costs about 9 cents, up to 18 if a picture has to be made again.
-- One still of you, with your blurs on it, and your description go to KIE. With Make it again, two pictures go: this frame and the saved room's desk.
+- One still of you, with your blurs on it, and the room's words go to KIE. When a setting is made again for a take, two pictures go: this frame and the setting's desk.
 - The picture is 3840 by 2160 while a room is on.
 - Blurs on a take framed horizontal or vertical move, and the app says so.
 - The room is a still picture. Rooms are 16:9, with one camera and no part of a take with another room.

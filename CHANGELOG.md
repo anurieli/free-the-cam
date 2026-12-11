@@ -11,7 +11,8 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - The desk has an open laptop, a notebook and a pen on it. Make it again keeps the same desk with the same things in the same spots on every take, and builds the walls from that take's own picture, so it fits any angle.
 - The raw package has a `room` folder with the room's picture, its desk and how it was made.
 - No box shows where your frame meets the room. Near the frame, the room takes on the frame's own light at its edge.
-- Nothing goes to KIE before you click Make, Make it again included. Where camera 2 plays, the picture is as without a room. A camera of another shape never shows the person from the session the room was made in.
+- One button, Expand the Room, makes a room for this take and puts you in it at once: no picking, naming or saving. Other version swaps to the second one. Your rooms are kept as Settings: click one and it is put on, free if it fits, or made again for this take with the same desk, about 9 cents.
+- Nothing goes to KIE without a click on Expand the Room, Try again, or a setting that has to be made again. Where camera 2 plays, the picture is as without a room. A camera of another shape never shows the person from the session the room was made in.
 
 ## 1.37 (2026-12-10)
 
