@@ -1,12 +1,13 @@
 import Foundation
 import Security
 
-/// Rooms, with KIE (kie.ai). The canvas goes up, KIE fills in the room around the frame, the picture comes back.
+/// Rooms, with KIE (kie.ai). The canvas and its mask go up, KIE fills in only the room around the frame (white in the mask), the picture comes back.
 /// All network access goes through `Send`, so tests never touch the network.
 package enum KIE {
     package typealias Send = @Sendable (URLRequest) async throws -> (Data, Int)
 
-    package static let model = "nano-banana-2-1"
+    /// Nano Banana 3 takes a mask, so the frame (black in it) is kept and never redrawn.
+    package static let model = "nano-banana-3"
 
     package enum Problem: LocalizedError, Equatable {
         case key, credits, busy, failed(String), timedOut, unreadable
@@ -61,7 +62,7 @@ package enum KIE {
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
     }
 
-    /// Puts the canvas where KIE can read it, and gives back its address.
+    /// Puts a picture (the canvas, its mask, a saved room) where KIE can read it, and gives back its address.
     package static func upload(_ data: Data, name: String, key: String, send: Send) async throws -> URL {
         let boundary = "kie-" + UUID().uuidString
         var body = Data()
@@ -87,10 +88,12 @@ package enum KIE {
     }
 
     /// Asks KIE to make the room. Gives back the task to wait for.
-    package static func start(prompt: String, images: [URL], key: String, send: Send) async throws -> String {
+    /// `images[0]` is the canvas, the picture that is changed; the rest only show KIE things to keep the same. `mask` is the canvas's mask, the same size as it:
+    /// white is painted, black is kept. With a mask the aspect ratio must be `auto`.
+    package static func start(prompt: String, images: [URL], mask: URL, key: String, send: Send) async throws -> String {
         let input: [String: Any] = [
-            "prompt": prompt, "image_input": images.map(\.absoluteString),
-            "aspect_ratio": "16:9", "resolution": "4K", "output_format": "png",
+            "prompt": prompt, "image_input": images.map(\.absoluteString), "mask_url": mask.absoluteString,
+            "aspect_ratio": "auto", "resolution": "4K", "output_format": "png",
         ]
         var request = URLRequest(url: createURL, timeoutInterval: 60)
         request.httpMethod = "POST"
@@ -170,12 +173,11 @@ package enum KIE {
     /// What KIE is told: a fixed part that keeps the photo as it is, then the room the person wished for.
     package static func words(_ wish: String, again: Bool) -> String {
         let fixed = """
-        The photo in the middle is surrounded by a blurry placeholder made by stretching its edges. Replace only that blurry area with a sharp, real continuation of the same room. \
-        Keep the photo exactly where it is, the same size, pixel for pixel. Do not move, crop, zoom, resize or redraw anything inside it, and do not reframe. \
-        Continue every line, wall, light and object across its edges, with the same camera, lens, perspective and light. \
-        The person sits behind a large desk. The desk's far edge runs exactly along the photo's bottom edge, so the desk top starts right there and hides the lower body; the desk ends somewhere in the room, with its corner and side showing. \
-        Anything in front of the desk that crosses the photo's bottom edge, such as a microphone, continues down without a break to its stand or arm, which rests on the desk. \
-        Draw no people, hands, arms or body parts outside the photo.
+        Outpaint only: fill the gray border around the photo. The photo in the middle is a fixed window into the scene; do not change, move, resize or redraw anything inside it. \
+        Continue every line, wall, light and object that touches its edges seamlessly outward, with the same camera, lens, perspective and light. \
+        Below the photo, a large desk spans the width; its top surface begins right at the bottom edge of the photo, so the person's lower body is hidden behind it, and the desk ends somewhere in the room with its corner showing. \
+        Anything that crosses the photo's bottom edge, such as a microphone, continues down without a break onto its stand or arm, which rests on or is clamped to the desk. \
+        Photorealistic and natural. No extra people, and no hands, arms or body parts outside the photo.
         """
         let clean = wish.trimmingCharacters(in: .whitespacesAndNewlines)
         var out = fixed + "\n\nThe room: " + (clean.isEmpty ? defaultRoom : clean)

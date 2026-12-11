@@ -32,10 +32,10 @@ enum RoomCheck {
     }
 
     private static let begin = Date()
-    /// What a check writes that is already in `out`, by name: the video, the picture sent, the choices and the frame. Empty: `out` is free to use.
+    /// What a check writes that is already in `out`, by name: the video, the pictures sent, the choices and the frame. Empty: `out` is free to use.
     static func taken(in out: URL) -> [String] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: out.path)) ?? []
-        return names.filter { ["room-check.mp4", "canvas.jpg", "frame-at-2s.png"].contains($0) || ($0.hasPrefix("choice-") && $0.hasSuffix(".png")) }.sorted()
+        return names.filter { ["room-check.mp4", "canvas.jpg", "mask.png", "frame-at-2s.png"].contains($0) || ($0.hasPrefix("choice-") && $0.hasSuffix(".png")) }.sorted()
     }
 
     private static func say(_ s: String) { FileHandle.standardOutput.write((s + "\n").data(using: .utf8)!) }
@@ -61,9 +61,11 @@ enum RoomCheck {
         guard let frame = await media.cameraFrame(Timeline(), at: seconds, camera: 1, maxWidth: 3840) else { throw RecorderError("Couldn't read camera 1 at \(seconds) s.") }
         log("frame \(frame.width)x\(frame.height) at \(seconds) s")
 
-        // The picture that goes to KIE, from the same calls RoomMaker makes.
-        let canvasURL = out.appendingPathComponent("canvas.jpg")
-        try RoomMaker.canvas(frame: frame, size: .medium, again: nil).jpeg.write(to: canvasURL)
+        // The pictures that go to KIE, from the same calls RoomMaker makes.
+        let canvasURL = out.appendingPathComponent("canvas.jpg"), maskURL = out.appendingPathComponent("mask.png")
+        let sent = try RoomMaker.canvas(frame: frame, size: .medium, again: nil)
+        try sent.jpeg.write(to: canvasURL)
+        try sent.mask.write(to: maskURL)
 
         // 2. The room, with every step said.
         let maker = RoomMaker(send: KIE.live, key: { key })
@@ -73,7 +75,7 @@ enum RoomCheck {
         if case let .failed(why) = maker.state { throw RecorderError(why) }
         guard case .picking = maker.state, let first = maker.choices.first else { throw RecorderError("No room came back.") }
 
-        var written = [canvasURL]
+        var written = [canvasURL, maskURL]
         for (n, choice) in maker.choices.enumerated() {
             let room = out.appendingPathComponent("choice-\(n + 1).png")
             try png(choice.room, to: room)

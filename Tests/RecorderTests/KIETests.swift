@@ -56,18 +56,22 @@ final class KIETests: XCTestCase {
 
     func testStartSendsModelAndInput() async throws {
         let fake = Fake(["api.kie.ai/api/v1/jobs/createTask": [(#"{"code":200,"data":{"taskId":"t1"}}"#, 200)]])
-        let task = try await KIE.start(prompt: "p", images: [URL(string: "https://f.example/a.png")!], key: "k", send: fake.send)
+        let images = [URL(string: "https://f.example/a.png")!, URL(string: "https://f.example/room.jpg")!]
+        let task = try await KIE.start(prompt: "p", images: images, mask: URL(string: "https://f.example/mask.png")!, key: "k", send: fake.send)
         XCTAssertEqual(task, "t1")
         let request = try XCTUnwrap(fake.requests.first)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer k")
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
-        XCTAssertEqual(json["model"] as? String, "nano-banana-2-1")
+        XCTAssertEqual(json["model"] as? String, "nano-banana-3")
         let input = try XCTUnwrap(json["input"] as? [String: Any])
         XCTAssertEqual(input["prompt"] as? String, "p")
-        XCTAssertEqual(input["aspect_ratio"] as? String, "16:9")
+        XCTAssertEqual(input["aspect_ratio"] as? String, "auto", "a mask needs auto")
+        XCTAssertEqual(input["mask_url"] as? String, "https://f.example/mask.png")
         XCTAssertEqual(input["resolution"] as? String, "4K")
         XCTAssertEqual(input["output_format"] as? String, "png")
-        XCTAssertEqual(input["image_input"] as? [String], ["https://f.example/a.png"])
+        XCTAssertEqual(input["image_input"] as? [String], ["https://f.example/a.png", "https://f.example/room.jpg"], "the canvas first: it is the one changed")
+        XCTAssertNil(input["background"])
+        XCTAssertNil(input["video_url"])
     }
 
     func testWaitReturnsFirstResultURL() async throws {
@@ -98,7 +102,7 @@ final class KIETests: XCTestCase {
                 Self.info: [(body, 200)],
             ])
             do { _ = try await KIE.upload(Data(), name: "a.png", key: "k", send: fake.send); XCTFail("upload \(code)") } catch { XCTAssertEqual(error as? KIE.Problem, problem) }
-            do { _ = try await KIE.start(prompt: "p", images: [], key: "k", send: fake.send); XCTFail("start \(code)") } catch { XCTAssertEqual(error as? KIE.Problem, problem) }
+            do { _ = try await KIE.start(prompt: "p", images: [], mask: URL(string: "https://f.example/mask.png")!, key: "k", send: fake.send); XCTFail("start \(code)") } catch { XCTAssertEqual(error as? KIE.Problem, problem) }
             do { _ = try await KIE.wait(task: "t", key: "k", send: fake.send, sleep: Self.noSleep); XCTFail("wait \(code)") } catch { XCTAssertEqual(error as? KIE.Problem, problem) }
         }
     }
@@ -154,11 +158,11 @@ final class KIETests: XCTestCase {
 
     func testOtherCodesUseKIEsWords() async {
         let inside = Fake(["api.kie.ai/api/v1/jobs/createTask": [(#"{"code":422,"msg":"prompt too long"}"#, 200)]])
-        do { _ = try await KIE.start(prompt: "p", images: [], key: "k", send: inside.send); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, .failed("prompt too long")) }
+        do { _ = try await KIE.start(prompt: "p", images: [], mask: URL(string: "https://f.example/mask.png")!, key: "k", send: inside.send); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, .failed("prompt too long")) }
         let status = Fake(["api.kie.ai/api/v1/jobs/createTask": [(#"{"msg":"bad input"}"#, 422)]])
-        do { _ = try await KIE.start(prompt: "p", images: [], key: "k", send: status.send); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, .failed("bad input")) }
+        do { _ = try await KIE.start(prompt: "p", images: [], mask: URL(string: "https://f.example/mask.png")!, key: "k", send: status.send); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, .failed("bad input")) }
         let bare = Fake(["api.kie.ai/api/v1/jobs/createTask": [("", 422)]])
-        do { _ = try await KIE.start(prompt: "p", images: [], key: "k", send: bare.send); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, .failed("error 422")) }
+        do { _ = try await KIE.start(prompt: "p", images: [], mask: URL(string: "https://f.example/mask.png")!, key: "k", send: bare.send); XCTFail() } catch { XCTAssertEqual(error as? KIE.Problem, .failed("error 422")) }
     }
 
     func testSuccessWithoutURLs() async {
@@ -188,7 +192,9 @@ final class KIETests: XCTestCase {
     func testWordsDefaultAndAgain() {
         let plain = KIE.words("", again: false)
         XCTAssertTrue(plain.contains("The room: a spacious modern home office with a large dark walnut desk, a bookshelf and a plant"))
-        XCTAssertTrue(plain.contains("pixel for pixel"))
+        XCTAssertTrue(plain.hasPrefix("Outpaint only: fill the gray border around the photo."))
+        XCTAssertTrue(plain.contains("do not change, move, resize or redraw anything inside it. Continue every line"))
+        XCTAssertTrue(plain.contains("onto its stand or arm, which rests on or is clamped to the desk."))
         XCTAssertFalse(plain.contains("The second image"))
         let asked = KIE.words("a loft with brick walls", again: true)
         XCTAssertTrue(asked.contains("The room: a loft with brick walls"))

@@ -169,16 +169,39 @@ final class RoomTests: XCTestCase {
         var off = 0
         for y in 0..<frame.height { for x in 0..<fw where pixel(c, w, x + 352, y + 122) != pixel(f, fw, x, y) { off += 1 } }
         XCTAssertEqual(off, 0, "frame pixels changed")
-        // Just outside each edge: near the edge pixel next to it.
-        for k in 1..<10 {
-            let x = 352 + k * 576 / 10, y = 122 + k * 432 / 10
-            for (o, i) in [((x, 121), (x, 122)), ((x, 554), (x, 553)), ((351, y), (352, y)), ((928, y), (927, y))] {
-                let d = pixel(c, w, o.0, o.1) &- pixel(c, w, i.0, i.1)
-                XCTAssertLessThanOrEqual([abs(d.x), abs(d.y), abs(d.z)].max()!, 40, "\(o)")
-            }
-        }
-        let corner = pixel(c, w, 0, 0)
-        XCTAssertGreaterThan([abs(corner.x - 128), abs(corner.y - 128), abs(corner.z - 128)].max()!, 3, "flat gray corner")
+        // Everything outside the frame is flat mid gray, right up to its edge.
+        let gray = SIMD4<Int>(128, 128, 128, 255)
+        var notGray = 0
+        for y in 0..<720 { for x in 0..<w where !place.contains(CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5)) && pixel(c, w, x, y) != gray { notGray += 1 } }
+        XCTAssertEqual(notGray, 0, "the border is flat gray")
+        XCTAssertEqual(pixel(c, w, 351, 300), gray)
+        XCTAssertEqual(pixel(c, w, 600, 554), gray, "right under the frame")
+    }
+
+    /// The mask KIE gets with the canvas: the canvas's size, black exactly over the frame, white everywhere else, opaque.
+    func testMaskKeepsExactlyTheFrame() {
+        let size = CGSize(width: 1280, height: 720)
+        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
+        let mask = RoomCanvas.mask(place: place, size: size)
+        XCTAssertEqual(mask.width, 1280)
+        XCTAssertEqual(mask.height, 720)
+        let m = bytes(mask)
+        var wrong = 0
+        for y in 0..<720 { for x in 0..<1280 {
+            let inside = place.contains(CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5))
+            if pixel(m, 1280, x, y) != (inside ? SIMD4(0, 0, 0, 255) : SIMD4(255, 255, 255, 255)) { wrong += 1 }
+        } }
+        XCTAssertEqual(wrong, 0)
+        // The edges, one pixel either side of each.
+        XCTAssertEqual(pixel(m, 1280, 352, 122).x, 0)
+        XCTAssertEqual(pixel(m, 1280, 351, 122).x, 255)
+        XCTAssertEqual(pixel(m, 1280, 352, 121).x, 255)
+        XCTAssertEqual(pixel(m, 1280, 927, 553).x, 0)
+        XCTAssertEqual(pixel(m, 1280, 928, 553).x, 255)
+        XCTAssertEqual(pixel(m, 1280, 927, 554).x, 255)
+        // At the real canvas size too, the default.
+        let big = RoomCanvas.mask(place: RoomCanvas.place(camera: CGSize(width: 1920, height: 1080), size: .large))
+        XCTAssertEqual(CGSize(width: big.width, height: big.height), RoomCanvas.size)
     }
 
     func testRegisterRecoversScaleAndShift() {
@@ -282,6 +305,13 @@ final class RoomTests: XCTestCase {
         // The desk already starts inside the frame: nothing is pulled up, even with a step under it.
         let inside = bytes(RoomCanvas.layers(aligned: deskPicture(1280, 720, step: b + 40), frame: frame, place: place, desk: 20, light: light).room)
         XCTAssertLessThanOrEqual(abs(pixel(inside, 1280, 0, b)[1] - 70), 3)
+        // With the mask the model got it right: its desk starts right at the frame's bottom edge. At most a couple of rows move, and the desk still starts there.
+        let right = deskPicture(1280, 720, step: b), kept = bytes(RoomCanvas.layers(aligned: right, frame: frame, place: place, desk: nil, light: light).room), was = bytes(right)
+        for x in [0, x0 + 100, x1 + 20, 1279] {
+            XCTAssertLessThanOrEqual(abs(pixel(kept, 1280, x, b)[1] - Int(Self.wood[1])), 3, "desk at the edge, at \(x)")
+            XCTAssertLessThanOrEqual(abs(pixel(kept, 1280, x, b - 1)[1] - 70), 3, "wall above, at \(x)")
+            for y in [b + 20, b + 60, 719] { XCTAssertEqual(pixel(kept, 1280, x, y), pixel(was, 1280, x, y), "below, at \(x), \(y)") }
+        }
     }
 
     /// A `w` x `h` picture of gray 200 with a dark bar from column `bar` 40 wide, top to bottom.
@@ -310,6 +340,13 @@ final class RoomTests: XCTestCase {
         // Halfway down it is between the two.
         let half = barStart(after, 1280, b + reach / 2) ?? 0
         XCTAssertTrue((601...611).contains(half), "halfway: \(half)")
+    }
+
+    /// With the mask the frame is kept: the model's frame is the real one, so nothing under the edge moves.
+    func testMatchBelowLeavesAKeptFrameAlone() {
+        let place = deskPlace, x0 = Int(place.minX)
+        let aligned = barPicture(1280, 720, bar: 600), frame = barPicture(Int(place.width), Int(place.height), bar: 600 - x0)
+        XCTAssertEqual(bytes(RoomCanvas.matchBelow(aligned: aligned, frame: frame, place: place)), bytes(aligned))
     }
 
     func testMatchBelowLeavesPlainPicturesAlone() {

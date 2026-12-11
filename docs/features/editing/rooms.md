@@ -10,10 +10,10 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - Before anything is sent, the tab says that one still frame of your camera and your description go to KIE, and that a room costs about 9 cents, up to 18 if a picture has to be made again. Nothing is sent without a click on Make.
 - The frame that goes to KIE has the take's blurs at that moment drawn on it, where they cover your camera, for any frame shape or layout. A blur over the screen only does not touch it. The room's own files keep the real frame, since they stay on this Mac.
 - You get two rooms to pick from, each with your frame in it. Nothing is kept until you pick one, name it and click Save.
-- Only the area outside your frame is ever made. The real video always covers the frame, and there is no box, line or jump where it ends. The room has no hands, arms or people outside the frame.
+- Only the area outside your frame is ever made. KIE gets a mask that keeps your frame, so the AI never redraws it. The real video always covers the frame, and there is no box, line or jump where it ends. The room has no hands, arms or people outside the frame.
 - Your frame is lined up where it was put, by measuring, never by trusting the AI. A room that came back off by more than 1% or turned is thrown away and made once more.
 - Your frame is never covered. The desk's top edge sits on the bottom of your frame, so your arms and hands go behind it. The other edges fade into the room.
-- A mic or anything else in front of the desk carries on below your frame down to its arm or stand on the desk, lined up with your picture right at the edge.
+- A mic or anything else in front of the desk carries on below your frame down to its arm or stand on the desk, straight on from your real picture at the edge.
 - The room's light is matched to this take, and the grade covers the room and you together, so you never look like two pictures.
 - Near your frame, the room takes on your frame's own light at its top and sides, side by side, and goes back to the room's over about a fifth of its height. The camera's darker corners or a lamp falling off never leave a box. Only plain stretches of the edge count, where the room and the frame show the same kind of thing, and the room is lightened, darkened or warmed a little, never tinted.
 - While a room is on, the picture is 3840 by 2160, and your camera is scaled down to fit its place in the room. The recording is never changed.
@@ -45,7 +45,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-09 | Wanted the video to look like a wider shot of a bigger room, with his footage exactly as filmed. | Only the area around the frame is made. The real video covers the frame, and a desk strip goes over its bottom edge. |
-| 2026-12-09 | A flat gray border gave a visible box and a room in different light. | The area around the frame is the frame's own edges, stretched out and blurred, so the room keeps the same light. |
+| 2026-12-09 | A flat gray border gave a visible box and a room in different light. | The area around the frame is the frame's own edges, stretched out and blurred, so the room keeps the same light. (Undone 2026-12-10: with a mask, gray works.) |
 | 2026-12-09 | The AI returns the picture at another size, with the frame moved a few pixels. | The app finds the frame by measuring, and puts it back exactly. A bad one is thrown away and made once more. |
 | 2026-12-09 | Rooms could be called by name. | Each room has its own id, so renaming it never takes it off the takes that use it. |
 | 2026-12-09 | A room made in another session has different light. | Each take matches the room to its own frame, using only the edges, never the person. The time of that frame is saved in the take. |
@@ -80,6 +80,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | Before a room was on, blurs were drawn on the frame sent to KIE as if the camera filled the picture, so on a take framed vertical or horizontal, or in Background, they missed what they hid. | Each blur is moved onto the camera as the layout places it at that moment, and cut off where it leaves the camera. With a room on, in Camera or Overlay, they are already on the camera's own picture. |
 | 2026-12-10 | Ariel saw his sleeve fade into a fake arm and a fake hand under his frame: the AI carried his arms on below the frame before its desk started. | The desk is pulled up to the frame's bottom edge, full width, which is now a hard line, so whatever the camera cut off is cut off by the desk. The room is not evened toward the frame along the bottom. |
 | 2026-12-10 | Ariel saw the mic cut at the desk edge: below the frame it jumped sideways and its knob was cut. | KIE is now told the desk's far edge is the frame's bottom edge and the mic continues to its arm on the desk. The part right below the frame is lined up with the real picture at the edge, easing back to the AI's own picture lower down. |
+| 2026-12-10 | The mic still jogged at the desk edge: the AI (`nano-banana-2-1`, no mask) redrew the frame, and its mic below followed its own redraw. Ariel's first prototype, made with Nano Banana 3 and a mask, never touched his frame, and the mic ran straight onto its arm. | Rooms are made with Nano Banana 3 and a mask on KIE, so your frame is never redrawn and the mic carries on onto the desk, as in the first prototype. The border around the frame is flat gray again: with the mask it worked, and the blurred edges made the AI draw a fake arm in one test. A real call kept the frame within about 1 level, with the desk starting right at its bottom edge. |
 
 ## Known limits
 
@@ -96,7 +97,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 ## Code
 
 - `Sources/Document/Room.swift`: the room and the take's room.
-- `Render`: `RoomCanvas.swift` (the picture sent, lining up, the desk line, pulling the desk up to the frame, the light, healing the edge), `Rooms.swift` (the saved rooms), `RoomLook.swift` (the room made ready for a take), and the room path in `SceneCompositor`.
+- `Render`: `RoomCanvas.swift` (the picture sent and its mask, lining up, the desk line, pulling the desk up to the frame, the light, healing the edge), `Rooms.swift` (the saved rooms), `RoomLook.swift` (the room made ready for a take), and the room path in `SceneCompositor`.
 - `Assist`: `KIE.swift`, the KIE client.
 - `App`: `RoomMaker.swift`, `EditorModel+Room.swift` and `RoomPanel.swift`, and `RoomCheck.swift`, `--room-check`, which makes a real room from a take (see `docs/ARCHITECTURE.md`).
 - `Interop`: `RawPackage.swift` copies the room folder.

@@ -157,7 +157,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(maker.state, .picking)
         XCTAssertEqual(maker.choices.count, 2)
         XCTAssertEqual(fake.started, 2, "two calls at once")
-        XCTAssertEqual(fake.uploads, 1, "the frame goes up once")
+        XCTAssertEqual(fake.uploads, 2, "the frame and its mask go up once")
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("a library") })
         for choice in maker.choices {
             XCTAssertEqual(choice.room.width, 3840)
@@ -168,6 +168,40 @@ final class RoomFlowTests: XCTestCase {
             XCTAssertEqual(desk.width, 3840)
         }
         XCTAssertNotEqual(maker.choices[0].id, maker.choices[1].id)
+    }
+
+    /// What goes up: the canvas as a JPEG, then its mask as a PNG of the same size, black over the frame; each call names the mask.
+    func testMaskGoesWithTheCanvas() async throws {
+        let fake = FakeKIE(), maker = maker(fake)
+        await maker.make(frame: Self.frame, size: .medium, words: "", again: nil)
+        XCTAssertEqual(maker.state, .picking)
+        let bodies = fake.uploaded
+        XCTAssertEqual(bodies.count, 2)
+        XCTAssertTrue(String(decoding: bodies[0], as: UTF8.self).contains(#"filename="canvas.jpg""#))
+        let second = String(decoding: bodies[1], as: UTF8.self)
+        XCTAssertTrue(second.contains(#"filename="mask.png""#) && second.contains("Content-Type: image/png"))
+        let png = Data([0x89, 0x50, 0x4E, 0x47])
+        let start = try XCTUnwrap(bodies[1].firstRange(of: png)?.lowerBound)
+        let end = try XCTUnwrap(bodies[1].firstRange(of: Data("\r\n--kie-".utf8), in: start..<bodies[1].endIndex)?.lowerBound)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(bodies[1].subdata(in: start..<end) as CFData, nil))
+        let mask = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        XCTAssertEqual(mask.width, 3840)
+        XCTAssertEqual(mask.height, 2160)
+        let m = RoomCanvas.rgba(mask), p = Self.place
+        func at(_ x: CGFloat, _ y: CGFloat) -> UInt8 { m[(Int(y) * 3840 + Int(x)) * 4] }
+        XCTAssertEqual(at(p.midX, p.midY), 0)
+        XCTAssertEqual(at(p.minX, p.minY), 0)
+        XCTAssertEqual(at(p.minX - 1, p.midY), 255)
+        XCTAssertEqual(at(p.midX, p.maxY), 255)
+        XCTAssertEqual(at(0, 0), 255)
+        for body in fake.prompts {
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
+            let input = try XCTUnwrap(json["input"] as? [String: Any])
+            XCTAssertEqual(json["model"] as? String, "nano-banana-3")
+            XCTAssertNotNil(input["mask_url"] as? String)
+            XCTAssertEqual(input["aspect_ratio"] as? String, "auto")
+            XCTAssertEqual((input["image_input"] as? [String])?.count, 1, "only the canvas")
+        }
     }
 
     func testRetryOnceWhenOff() async throws {
@@ -222,7 +256,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(saved.room.name, "Office")
         XCTAssertEqual(saved.room.words, "a loft")
         XCTAssertEqual(saved.room.size, .medium)
-        XCTAssertEqual(saved.room.model, "nano-banana-2-1")
+        XCTAssertEqual(saved.room.model, "nano-banana-3")
         XCTAssertEqual(saved.room.camera, .init(width: 960, height: 540))
         XCTAssertEqual(saved.room.desk, picked.deskLine)
         let place = Self.place
@@ -256,7 +290,7 @@ final class RoomFlowTests: XCTestCase {
         let before = fake.uploads
         await maker.make(frame: Self.frame, size: .medium, words: "", again: old)
         XCTAssertEqual(maker.state, .picking)
-        XCTAssertEqual(fake.uploads - before, 2, "the frame and the saved room without the person")
+        XCTAssertEqual(fake.uploads - before, 3, "the frame, its mask and the saved room without the person")
         XCTAssertTrue(fake.prompts.last!.contains("second image"))
     }
 
@@ -687,7 +721,7 @@ final class RoomFlowTests: XCTestCase {
         await first.value
         XCTAssertEqual(job.maker.state, .picking)
         XCTAssertEqual(job.maker.choices.count, 2)
-        XCTAssertEqual(fake.uploads, 1, "only the first make sent anything")
+        XCTAssertEqual(fake.uploads, 2, "only the first make sent anything")
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("a first room") && !$0.contains("second image") })
         job.use(try XCTUnwrap(job.maker.choices.first))
         XCTAssertEqual(job.name, "Room", "a new room, as the first make was")

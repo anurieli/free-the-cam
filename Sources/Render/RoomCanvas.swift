@@ -11,8 +11,8 @@ package enum RoomCanvas {
     package static let size = CGSize(width: 3840, height: 2160)
     /// The frame's top, as a fraction of the canvas height.
     static let top = 0.17
-    /// The blurred-edge fill's sigma at 3840 wide.
-    static let sigma = 90.0
+    /// The border around the frame on the canvas: flat mid gray, 128 on red, green and blue.
+    package static let border: UInt8 = 128
 
     /// How the model's answer sits on the canvas: result pixel = rotate(canvas pixel * scale) + d, from the top left. `rotation` in degrees, clockwise on screen.
     package struct Fit: Equatable {
@@ -43,23 +43,29 @@ package enum RoomCanvas {
         return CGRect(x: ((canvas.width - w) / 2).rounded(), y: (canvas.height * top).rounded(), width: w, height: h)
     }
 
-    /// The frame at `place`, and around it the frame's own edges stretched outward and blurred. Never flat gray.
-    /// Right at the frame the stretched edge shows as it is, so there is no seam, and it turns into the blur over a third of the blur's size.
+    /// The frame at `place`, and around it flat mid gray (`border`), which the model paints where the mask is white.
+    /// The blurred, stretched edges used before made the model draw a fake arm in one test; with the mask, gray worked.
     package static func canvas(frame: CGImage, place: CGRect, size: CGSize = RoomCanvas.size) -> CGImage {
-        let full = CGRect(origin: .zero, size: size), box = flipped(place, height: size.height), s = sigma * size.width / 3840
-        let photo = CIImage(cgImage: frame).transformed(by: CGAffineTransform(scaleX: box.width / CGFloat(frame.width), y: box.height / CGFloat(frame.height)).concatenating(CGAffineTransform(translationX: box.minX, y: box.minY)))
-        let stretched = photo.clampedToExtent()
-        // The stretched edge, opaque at the frame's edge and clear a little way out, over the blur.
-        let near = CIImage(color: .white).cropped(to: box).applyingGaussianBlur(sigma: s / 3)
-            .applyingFilter("CIColorMatrix", parameters: ["inputRVector": CIVector(x: 2, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 2, z: 0, w: 0), "inputBVector": CIVector(x: 0, y: 0, z: 2, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 2)])
-            .applyingFilter("CIColorClamp")
-        // Each made on its own and layered here: Core Image composited over the endless blur came back clear in places.
-        let blurred = render(stretched.applyingGaussianBlur(sigma: s).cropped(to: full), full)
-        let edge = render(stretched.applyingFilter("CISourceInCompositing", parameters: [kCIInputBackgroundImageKey: near]).cropped(to: full), full)
+        let gray = CGFloat(border) / 255
         return picture(size) { c in
-            for layer in [blurred, edge] { if let layer { c.draw(layer, in: full) } }
-            c.draw(frame, in: box)
+            c.setFillColor(CGColor(colorSpace: GradeTools.space, components: [gray, gray, gray, 1])!)
+            c.fill(CGRect(origin: .zero, size: size))
+            c.draw(frame, in: flipped(place, height: size.height))
         }
+    }
+
+    /// The mask sent with the canvas, the same size: white where the model may paint, black exactly over the frame at `place`, which it keeps.
+    /// Opaque, with no alpha, red green and blue the same.
+    package static func mask(place: CGRect, size: CGSize = RoomCanvas.size) -> CGImage {
+        // Only fails for a size of zero or a lack of memory.
+        let c = CGContext(data: nil, width: max(1, Int(size.width)), height: max(1, Int(size.height)), bitsPerComponent: 8, bytesPerRow: 0,
+                          space: GradeTools.space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        c.setShouldAntialias(false)
+        c.setFillColor(CGColor(colorSpace: GradeTools.space, components: [1, 1, 1, 1])!)
+        c.fill(CGRect(origin: .zero, size: size))
+        c.setFillColor(CGColor(colorSpace: GradeTools.space, components: [0, 0, 0, 1])!)
+        c.fill(flipped(place.integral, height: size.height))
+        return c.makeImage()!
     }
 
     /// The frame with the blurs that cover `t` (recording seconds) drawn on it, as the picture draws them on the camera inside a room: places are fractions of the frame.

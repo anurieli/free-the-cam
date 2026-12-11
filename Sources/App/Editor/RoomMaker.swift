@@ -5,7 +5,7 @@ import Foundation
 import ImageIO
 import Render
 
-/// Makes a room: the camera frame goes into a bigger canvas, KIE fills in the room around it twice at once, each answer is lined up with the frame and lit to match, and the two are offered to pick from.
+/// Makes a room: the camera frame goes into a bigger canvas with a mask that keeps the frame, KIE fills in the room around it twice at once, each answer is lined up with the frame and lit to match, and the two are offered to pick from.
 /// Nothing is saved until one is kept. The picture work runs off the main thread.
 @MainActor
 final class RoomMaker: ObservableObject {
@@ -56,8 +56,9 @@ final class RoomMaker: ObservableObject {
         do {
             // The pictures are made before anything is sent, so a room that can't be read sends nothing.
             let canvas = try await Task.detached { try Self.canvas(frame: sent, size: size, again: again) }.value
-            // One upload for both calls: the same picture, sent once.
+            // One upload for both calls: the same pictures, sent once. The canvas, then its mask, then with `again` the saved room.
             var images = [try await KIE.upload(canvas.jpeg, name: "canvas.jpg", key: key, send: send)]
+            let mask = try await KIE.upload(canvas.mask, name: "mask.png", key: key, send: send)
             if let old = canvas.old { images.append(try await KIE.upload(old, name: "room.jpg", key: key, send: send)) }
             // Stopped while sending, as when the take closes: no room is asked for.
             try Task.checkCancellation()
@@ -67,7 +68,7 @@ final class RoomMaker: ObservableObject {
                 for i in 0..<2 {
                     group.addTask {
                         do {
-                            return (i, .success(try await Self.call(canvas: canvas.image, place: canvas.place, frame: frame, sent: sent, prompt: prompt, images: images, key: key, send: send, sleep: sleep, lining: lining)))
+                            return (i, .success(try await Self.call(canvas: canvas.image, place: canvas.place, frame: frame, sent: sent, prompt: prompt, images: images, mask: mask, key: key, send: send, sleep: sleep, lining: lining)))
                         } catch {
                             return (i, .failure(error))
                         }
@@ -114,25 +115,25 @@ final class RoomMaker: ObservableObject {
 
     // MARK: Off the main thread
 
-    /// The canvas to send, as a picture and as a JPEG, where the frame is in it, and with `again` the saved room without the person, as a JPEG.
-    /// `frame` is the copy that leaves the Mac. Not private so `--room-check` can write the exact picture that was sent.
-    nonisolated static func canvas(frame: CGImage, size: RoomSize, again: Rooms.Saved?) throws -> (image: CGImage, place: CGRect, jpeg: Data, old: Data?) {
+    /// The canvas to send, as a picture and as a JPEG, where the frame is in it, its mask as a PNG (black over the frame, white around it), and with `again` the saved room without the person, as a JPEG.
+    /// `frame` is the copy that leaves the Mac. Not private so `--room-check` can write the exact pictures that were sent.
+    nonisolated static func canvas(frame: CGImage, size: RoomSize, again: Rooms.Saved?) throws -> (image: CGImage, place: CGRect, jpeg: Data, mask: Data, old: Data?) {
         let place = RoomCanvas.place(camera: CGSize(width: frame.width, height: frame.height), size: size)
         let image = RoomCanvas.canvas(frame: frame, place: place)
-        guard let sent = jpeg(image) else { throw RecorderError("The frame couldn't be made ready to send.") }
-        guard let again else { return (image, place, sent, nil) }
+        guard let sent = jpeg(image), let mask = png(RoomCanvas.mask(place: place)) else { throw RecorderError("The frame couldn't be made ready to send.") }
+        guard let again else { return (image, place, sent, mask, nil) }
         guard let room = Rooms.image(again.image) else { throw RecorderError("The saved room's picture can't be read.") }
         let f = again.room.frame, w = CGFloat(room.width), h = CGFloat(room.height)
         let old = RoomCanvas.withoutFrame(room: room, place: CGRect(x: f.x * w, y: f.y * h, width: f.width * w, height: f.height * h))
         guard let data = jpeg(old) else { throw RecorderError("The saved room couldn't be made ready to send.") }
-        return (image, place, sent, data)
+        return (image, place, sent, mask, data)
     }
 
     /// One call: start, wait, fetch, line up. Made once more when the answer doesn't line up. The answer is lined up with the canvas that was sent, made from `sent`.
-    private nonisolated static func call(canvas: CGImage, place: CGRect, frame: CGImage, sent: CGImage, prompt: String, images: [URL], key: String,
+    private nonisolated static func call(canvas: CGImage, place: CGRect, frame: CGImage, sent: CGImage, prompt: String, images: [URL], mask: URL, key: String,
                                          send: KIE.Send, sleep: Sleep, lining: @Sendable () async -> Void) async throws -> Choice {
         for _ in 0..<2 {
-            let task = try await KIE.start(prompt: prompt, images: images, key: key, send: send)
+            let task = try await KIE.start(prompt: prompt, images: images, mask: mask, key: key, send: send)
             let url = try await KIE.wait(task: task, key: key, send: send, sleep: sleep)
             let data = try await KIE.download(url, send: send)
             await lining()
@@ -161,6 +162,13 @@ final class RoomMaker: ObservableObject {
         let data = NSMutableData()
         guard let out = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(out, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
+        return CGImageDestinationFinalize(out) ? data as Data : nil
+    }
+
+    private nonisolated static func png(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let out = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(out, image, nil)
         return CGImageDestinationFinalize(out) ? data as Data : nil
     }
 
