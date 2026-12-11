@@ -18,6 +18,19 @@ final class CameraTests: XCTestCase {
     }
 
     /// Nothing turns on before the app has asked for access.
+    /// HEVC is 25 Mb/s at 4K 30, by pixels and frames. Most detail keeps the old 60. Both are written as hevc.
+    func testHEVCRate() {
+        typealias C = VideoCodecChoice
+        XCTAssertEqual(C.hevcRate(width: 3840, height: 2160, fps: 30), 25_000_000)
+        XCTAssertEqual(C.hevcRate(width: 3840, height: 2160, fps: 60), 50_000_000)
+        XCTAssertEqual(C.hevcRate(width: 2160, height: 3840, fps: 30), 25_000_000, "tall is the same")
+        XCTAssertEqual(C.hevcRate(width: 1920, height: 1080, fps: 30), 8_000_000, "never under 8")
+        XCTAssertEqual(C.hevcRate(width: 3840, height: 2160, fps: 30, mostDetail: true), 60_000_000)
+        XCTAssertEqual(C.hevcRate(width: 1920, height: 1080, fps: 30, mostDetail: true), 16_000_000)
+        XCTAssertEqual(C.hevcMostDetail.jsonName, "hevc")
+        XCTAssertEqual(C(rawValue: "hevc"), .hevc, "a saved HEVC setting gets the smaller files")
+    }
+
     func testStaysOff() {
         let engine = CaptureEngine()
         engine.turnOn()

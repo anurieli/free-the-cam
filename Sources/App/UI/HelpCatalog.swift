@@ -294,7 +294,7 @@ enum HelpCatalog {
         .init(title: "Settings", group: "More", note: "Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.", entries: [
             .init(name: "Where takes go", text: "The folder your recordings are saved in. Takes you already have stay where they are."),
             .init(name: "After each take", text: "Copy every take to a second drive, run your own command, or do nothing."),
-            .init(name: "Video codec", text: "How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more."),
+            .init(name: "Video codec", text: "How the video is saved. HEVC is right for nearly everyone: at 4K a minute is about 190 MB, and it looks the same for talking to camera. HEVC, most detail is about 450 MB a minute. ProRes is 2 GB a minute or more."),
             .init(name: "Ask before Record over and Insert", text: "On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same."),
             .init(name: "Undo steps", text: "How many changes you can take back in each take. They're kept after you quit."),
             .init(name: "Restart now", text: "Shows up when a newer Free the Cam is ready on your Mac. Click it to switch. Or just quit, and you have it next time."),

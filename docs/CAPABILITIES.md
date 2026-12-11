@@ -583,7 +583,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 - **Where takes go**: The folder your recordings are saved in. Takes you already have stay where they are.
 - **After each take**: Copy every take to a second drive, run your own command, or do nothing.
-- **Video codec**: How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more.
+- **Video codec**: How the video is saved. HEVC is right for nearly everyone: at 4K a minute is about 190 MB, and it looks the same for talking to camera. HEVC, most detail is about 450 MB a minute. ProRes is 2 GB a minute or more.
 - **Ask before Record over and Insert**: On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same.
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
 - **Restart now**: Shows up when a newer Free the Cam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.

@@ -17,7 +17,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Camera, mic and picture size](features/recording/basics.md) | Menus for the camera, mic, size, frames a second and type. Auto uses the best size that works. Reconnect, and Try a lower setting. With an Osmo, says 2.7K and 3K are only on its own card | Built |
 | [Camera and mic off when idle](features/recording/basics.md) | They only run when you need them, to save battery. Press R and recording starts when they are ready | Built |
 | [Frame and Mirror](features/recording/basics.md) | Horizontal, vertical or the camera's own shape, and a mirrored picture for new takes | Built |
-| [Video codec](features/recording/basics.md) | HEVC, or ProRes if you want it. Asks once if you record ProRes | Built, checked by hand |
+| [Video codec](features/recording/basics.md) | HEVC (about 190 MB a minute at 4K), HEVC, most detail, or ProRes if you want it. Asks once if you record ProRes | Built, checked by hand |
 | [Levels, drops and disk space](features/recording/basics.md) | Mic level with CLIP, dropped frames, file size, and a warning when the disk is nearly full | Built |
 | [Another app takes your camera](features/recording/basics.md) | The take keeps its shape, nothing is stretched, a message says so, and a note marks the spot on the timeline | Built |
 | [No picture, and camera details](features/recording/basics.md) | Says when no picture arrives, Reconnect, and Copy Camera Details in the Help menu | Built |
