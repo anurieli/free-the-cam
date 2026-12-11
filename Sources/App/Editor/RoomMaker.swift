@@ -43,7 +43,7 @@ final class RoomMaker: ObservableObject {
 
     /// Two calls at once, each made once more if its answer doesn't line up with the frame. Ends `.picking` with one or two choices, in a stable order, or `.failed` with the first call's problem.
     /// `sent` is the copy of `frame` that goes to KIE, with the take's blurs on it (the frame itself when nil): the canvas is made from it and the answer lined up with it.
-    /// The room keeps the real `frame`, since it stays on the Mac. With `again`, the saved room goes too, without the person in it, so KIE keeps the same room.
+    /// The room keeps the real `frame`, since it stays on the Mac. With `again`, the saved room's desk goes too, so KIE keeps the same desk and what is on it.
     func make(frame: CGImage, sent: CGImage? = nil, size: RoomSize, words: String, again: Rooms.Saved?) async {
         if case .working = state { return }
         choices = []
@@ -56,7 +56,7 @@ final class RoomMaker: ObservableObject {
         do {
             // The pictures are made before anything is sent, so a room that can't be read sends nothing.
             let canvas = try await Task.detached { try Self.canvas(frame: sent, size: size, again: again) }.value
-            // One upload for both calls: the same pictures, sent once. The canvas, then its mask, then with `again` the saved room.
+            // One upload for both calls: the same pictures, sent once. The canvas, then its mask, then with `again` the saved room's desk.
             var images = [try await KIE.upload(canvas.jpeg, name: "canvas.jpg", key: key, send: send)]
             let mask = try await KIE.upload(canvas.mask, name: "mask.png", key: key, send: send)
             if let old = canvas.old { images.append(try await KIE.upload(old, name: "room.jpg", key: key, send: send)) }
@@ -115,7 +115,7 @@ final class RoomMaker: ObservableObject {
 
     // MARK: Off the main thread
 
-    /// The canvas to send, as a picture and as a JPEG, where the frame is in it, its mask as a PNG (black over the frame, white around it), and with `again` the saved room without the person, as a JPEG.
+    /// The canvas to send, as a picture and as a JPEG, where the frame is in it, its mask as a PNG (black over the frame, white around it), and with `again` the saved room's desk, as a JPEG.
     /// `frame` is the copy that leaves the Mac. Not private so `--room-check` can write the exact pictures that were sent.
     nonisolated static func canvas(frame: CGImage, size: RoomSize, again: Rooms.Saved?) throws -> (image: CGImage, place: CGRect, jpeg: Data, mask: Data, old: Data?) {
         let place = RoomCanvas.place(camera: CGSize(width: frame.width, height: frame.height), size: size)
@@ -124,8 +124,8 @@ final class RoomMaker: ObservableObject {
         guard let again else { return (image, place, sent, mask, nil) }
         guard let room = Rooms.image(again.image) else { throw RecorderError("The saved room's picture can't be read.") }
         let f = again.room.frame, w = CGFloat(room.width), h = CGFloat(room.height)
-        let old = RoomCanvas.withoutFrame(room: room, place: CGRect(x: f.x * w, y: f.y * h, width: f.width * w, height: f.height * h))
-        guard let data = jpeg(old) else { throw RecorderError("The saved room couldn't be made ready to send.") }
+        guard let old = RoomCanvas.deskBand(room: room, place: CGRect(x: f.x * w, y: f.y * h, width: f.width * w, height: f.height * h)),
+              let data = jpeg(old) else { throw RecorderError("The saved room couldn't be made ready to send.") }
         return (image, place, sent, mask, data)
     }
 

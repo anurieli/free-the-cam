@@ -43,7 +43,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 ## Checks outside the tests
 
 - `swift run Recorder --selftest synthetic /tmp/x` records and edits a made-up take with no camera, and checks what comes out. Run it after `swift test`.
-- `swift run Recorder --room-check <movie> <seconds> <out-folder> [words]` makes a real room with KIE from camera 1 at that time, saves it in `<out-folder>/Rooms`, writes the pictures sent (`canvas.jpg` and its mask, `mask.png`), both choices, and a 10 second `room-check.mp4` with the room on. It uses the KIE key from `KIE_KEY` or Settings, so it costs money: it is never run by `swift test`, and it refuses an out folder that already has files from an earlier run. The code is `Sources/App/RoomCheck.swift`.
+- `swift run Recorder --room-check <movie> <seconds> <out-folder> [--again <saved room folder>] [words]` makes a real room with KIE from camera 1 at that time (with `--again`, makes that saved room again for this take, from a copy, at its size), saves it in `<out-folder>/Rooms`, writes the pictures sent (`canvas.jpg` and its mask, `mask.png`, and with `--again` the saved room's desk, `room-sent.jpg`), both choices, and a 10 second `room-check.mp4` with the room on. It uses the KIE key from `KIE_KEY` or Settings, so it costs money: it is never run by `swift test`, and it refuses an out folder that already has files from an earlier run. The code is `Sources/App/RoomCheck.swift`.
 
 ## Three kinds of time
 

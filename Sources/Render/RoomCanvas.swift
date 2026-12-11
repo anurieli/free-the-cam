@@ -92,6 +92,15 @@ package enum RoomCanvas {
         return render(Blur.draw(blurs, at: t, on: CIImage(cgImage: frame), size: size), CGRect(origin: .zero, size: size)) ?? frame
     }
 
+    /// The desk of a saved room: everything below the frame (`place`, in the room's pixels, top-left origin), at `width`. What is sent to make the same room again:
+    /// only the desk and what is on it, so the AI keeps them and builds the walls from the new frame, where the whole old room got pasted around it with its own walls and light.
+    package static func deskBand(room: CGImage, place: CGRect, width: Int = 1920) -> CGImage? {
+        let top = Int(place.maxY.rounded()), rows = room.height - top
+        guard rows > 0, let band = room.cropping(to: CGRect(x: 0, y: top, width: room.width, height: rows)) else { return nil }
+        let k = CGFloat(width) / CGFloat(room.width), size = CGSize(width: CGFloat(width), height: max(1, (CGFloat(rows) * k).rounded()))
+        return picture(size) { $0.draw(band, in: CGRect(origin: .zero, size: size)) }
+    }
+
     /// The room at `width`, with the frame's area filled from the room around it, heavily blurred, so no person shows.
     package static func withoutFrame(room: CGImage, place: CGRect, width: Int = 1920) -> CGImage {
         let k = CGFloat(width) / CGFloat(room.width)

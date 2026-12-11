@@ -290,7 +290,7 @@ final class RoomFlowTests: XCTestCase {
         let before = fake.uploads
         await maker.make(frame: Self.frame, size: .medium, words: "", again: old)
         XCTAssertEqual(maker.state, .picking)
-        XCTAssertEqual(fake.uploads - before, 3, "the frame, its mask and the saved room without the person")
+        XCTAssertEqual(fake.uploads - before, 3, "the frame, its mask and the saved room's desk")
         XCTAssertTrue(fake.prompts.last!.contains("second image"))
     }
 

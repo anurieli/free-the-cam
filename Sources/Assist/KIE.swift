@@ -168,7 +168,7 @@ package enum KIE {
         }
     }
 
-    package static let defaultRoom = "a spacious modern home office with a large dark walnut desk, a bookshelf and a plant"
+    package static let defaultRoom = "a spacious modern home office with a large dark walnut desk, a bookshelf and a plant. On the desk, off to one side, an open laptop, a notebook and a pen"
 
     /// What KIE is told: a fixed part that keeps the photo as it is, then the room the person wished for.
     package static func words(_ wish: String, again: Bool) -> String {
@@ -181,7 +181,11 @@ package enum KIE {
         """
         let clean = wish.trimmingCharacters(in: .whitespacesAndNewlines)
         var out = fixed + "\n\nThe room: " + (clean.isEmpty ? defaultRoom : clean)
-        if again { out += "\n\nThe second image shows this same room: keep it the same room, same furniture and walls." }
+        if again {
+            out += "\n\nThe second image is the desk from a room made before for another take. Use the same desk, the same wood, " +
+                "and the same things on it in the same spots, apart from any microphone, which follows this photo. " +
+                "Build the rest of the room outward from this photo's own walls, doors, corners, lines and light, so no edge of the photo shows."
+        }
         return out
     }
 }

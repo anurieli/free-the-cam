@@ -635,7 +635,7 @@ Good to know:
 - Silence can't be used on a part that was moved or copied. Silence it first, then move it.
 - A silence or blur shows on every copy of the part it is in.
 - Camera 2 plays without the room: it fills the picture, with its own color.
-- A room costs about 9 cents, up to 18 if a picture has to be made again. One still of you, with your blurs on it, and your description go to KIE to make it. With Make it again, two pictures go: this frame and the saved room without you.
+- A room costs about 9 cents, up to 18 if a picture has to be made again. One still of you, with your blurs on it, and your description go to KIE to make it. With Make it again, two pictures go: this frame and the saved room's desk.
 - While a room is on, the picture is 3840 by 2160, and the camera in it is a little smaller than recorded.
 - Blurs on a take framed horizontal or vertical move when a room goes on or comes off, and the app says so.
 - A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.

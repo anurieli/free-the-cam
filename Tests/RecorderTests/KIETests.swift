@@ -191,14 +191,16 @@ final class KIETests: XCTestCase {
 
     func testWordsDefaultAndAgain() {
         let plain = KIE.words("", again: false)
-        XCTAssertTrue(plain.contains("The room: a spacious modern home office with a large dark walnut desk, a bookshelf and a plant"))
+        XCTAssertTrue(plain.contains("The room: a spacious modern home office with a large dark walnut desk, a bookshelf and a plant. On the desk, off to one side, an open laptop, a notebook and a pen"))
         XCTAssertTrue(plain.hasPrefix("Outpaint only: fill the gray border around the photo."))
         XCTAssertTrue(plain.contains("do not change, move, resize or redraw anything inside it. Continue every line"))
         XCTAssertTrue(plain.contains("onto its stand or arm, which rests on or is clamped to the desk."))
         XCTAssertFalse(plain.contains("The second image"))
         let asked = KIE.words("a loft with brick walls", again: true)
         XCTAssertTrue(asked.contains("The room: a loft with brick walls"))
-        XCTAssertTrue(asked.contains("The second image shows this same room: keep it the same room, same furniture and walls."))
+        XCTAssertTrue(asked.contains("The second image is the desk from a room made before for another take. Use the same desk, the same wood,"))
+        XCTAssertTrue(asked.contains("the same things on it in the same spots, apart from any microphone, which follows this photo."))
+        XCTAssertTrue(asked.contains("Build the rest of the room outward from this photo's own walls, doors, corners, lines and light, so no edge of the photo shows."))
         XCTAssertFalse(plain.contains("\u{2014}") || asked.contains("\u{2014}"))
     }
 

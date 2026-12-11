@@ -237,7 +237,7 @@ struct RoomPanel: View {
             .pickerStyle(.segmented).labelsHidden().disabled(working).accessibilityLabel("Size")
             .howTo("Rooms", "How big you are in the room. Small leaves the most room around you.")
         Text(job.again == nil ? "One still frame of your camera, with your blurs on it, and your description go to KIE. About 9 cents (up to 18)."
-            : "Two pictures and your description go to KIE: this frame, with your blurs on it, and the saved room without you. About 9 cents (up to 18).")
+            : "Two pictures and your description go to KIE: this frame, with your blurs on it, and the saved room's desk, so it stays the same. About 9 cents (up to 18).")
             .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         Text("Pick a moment where you sit still with your arms in.").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if !keyThere {

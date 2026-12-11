@@ -8,6 +8,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Your frame is never covered, and the room's desk starts right at its bottom edge, so your arms and hands go behind the desk.
 - The mic and anything in front of the desk carry on below your frame to the desk.
 - Rooms are made with Nano Banana 3 and a mask on KIE, so your frame is never redrawn and the mic carries on onto the desk, as in the first prototype.
+- The desk has an open laptop, a notebook and a pen on it. Make it again keeps the same desk with the same things in the same spots on every take, and builds the walls from that take's own picture, so it fits any angle.
 - The raw package has a `room` folder with the room's picture, its desk and how it was made.
 - No box shows where your frame meets the room. Near the frame, the room takes on the frame's own light at its edge.
 - Nothing goes to KIE before you click Make, Make it again included. Where camera 2 plays, the picture is as without a room. A camera of another shape never shows the person from the session the room was made in.

@@ -24,7 +24,7 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 - A room is kept on this Mac, with a name. Rename it, or delete it to the macOS Trash from its right-click menu. A room is never written over. The same name again gets a number.
 - A take whose room is gone, or whose room picture can't be read, plays as before, and the tab says so.
 - Export and Save to media wait for the room to be made ready, so a video started the moment a room goes on has it.
-- A room made with the camera framed differently does not fit. The tab says so, and you can make it again for this take, or use it anyway. Make it again only sets up the Make section, which says that this frame and the saved room without you will go. Nothing is sent until you click Make.
+- A room made with the camera framed differently does not fit. The tab says so, and you can make it again for this take, or use it anyway. Make it again only sets up the Make section, which says that this frame and the saved room's desk will go. The desk, its wood and what is on it stay the same; the walls carry on from this take's own picture, so they always meet it. Nothing is sent until you click Make.
 - A take with Fix Stretched Picture is made and shown in its true shape.
 - Blurs stay over what they covered. A take framed horizontal or vertical before gets the camera's own shape inside the room, so its blurs move as with any frame change. The app says "New frame. Check that your blurs still cover things." when a room goes on or comes off and the take has blurs.
 - The KIE key is in Settings, AI, kept in the keychain. Without one, Make links there, and the settings link back.
@@ -81,11 +81,12 @@ Put your take in a bigger room made by AI. Only the area around your frame is ma
 | 2026-12-10 | Ariel saw his sleeve fade into a fake arm and a fake hand under his frame: the AI carried his arms on below the frame before its desk started. | The desk is pulled up to the frame's bottom edge, full width, which is now a hard line, so whatever the camera cut off is cut off by the desk. The room is not evened toward the frame along the bottom. |
 | 2026-12-10 | Ariel saw the mic cut at the desk edge: below the frame it jumped sideways and its knob was cut. | KIE is now told the desk's far edge is the frame's bottom edge and the mic continues to its arm on the desk. The part right below the frame is lined up with the real picture at the edge, easing back to the AI's own picture lower down. |
 | 2026-12-10 | The mic still jogged at the desk edge: the AI (`nano-banana-2-1`, no mask) redrew the frame, and its mic below followed its own redraw. Ariel's first prototype, made with Nano Banana 3 and a mask, never touched his frame, and the mic ran straight onto its arm. | Rooms are made with Nano Banana 3 and a mask on KIE, so your frame is never redrawn and the mic carries on onto the desk, as in the first prototype. The border around the frame is flat gray again: with the mask it worked, and the blurred edges made the AI draw a fake arm in one test. A real call kept the frame within about 1 level, with the desk starting right at its bottom edge. |
+| 2026-12-11 | Ariel wanted a laptop, a notebook and a pen on the desk, and the same room for every take, whatever the angle. Making it again from the whole saved room, KIE pasted the old room's walls and daylight around a take shot elsewhere at night: walls missed the real ones and a box showed round the frame. A fresh room for that take had no box. | The default room has an open laptop, a notebook and a pen on the desk. Make it again sends only the saved room's desk (everything below the frame), so the desk, its wood and what is on it stay the same, and the walls carry on from the take's own picture and light. Tested on the 8 Dec and 10 Dec takes: same desk and things in the same spots, no box. |
 
 ## Known limits
 
 - A room costs about 9 cents, up to 18 if a picture has to be made again.
-- One still of you, with your blurs on it, and your description go to KIE. With Make it again, two pictures go: this frame and the saved room without you.
+- One still of you, with your blurs on it, and your description go to KIE. With Make it again, two pictures go: this frame and the saved room's desk.
 - The picture is 3840 by 2160 while a room is on.
 - Blurs on a take framed horizontal or vertical move, and the app says so.
 - The room is a still picture. Rooms are 16:9, with one camera and no part of a take with another room.

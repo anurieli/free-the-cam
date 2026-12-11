@@ -619,6 +619,27 @@ final class RoomTests: XCTestCase {
         XCTAssertLessThan(edge[1], 160, "\(edge)")
     }
 
+    func testDeskBandIsOnlyBelowTheFrame() throws {
+        let size = CGSize(width: 1280, height: 720)
+        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
+        // Red above the frame's bottom edge, blue below it (drawn bottom-left origin).
+        let c = context(1280, 720)
+        c.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        c.fill(CGRect(origin: .zero, size: size))
+        c.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+        c.fill(CGRect(x: 0, y: 0, width: 1280, height: 720 - place.maxY))
+        let out = try XCTUnwrap(RoomCanvas.deskBand(room: c.makeImage()!, place: place, width: 640))
+        XCTAssertEqual(out.width, 640)
+        XCTAssertEqual(out.height, Int(((720 - place.maxY.rounded()) / 2).rounded()))
+        let o = bytes(out)
+        for (x, y) in [(5, 0), (320, out.height / 2), (630, out.height - 1)] {
+            let p = pixel(o, 640, x, y)
+            XCTAssertLessThan(p.x, 20, "no red from above the frame at \(x), \(y)")
+            XCTAssertGreaterThan(p.z, 230)
+        }
+        XCTAssertNil(RoomCanvas.deskBand(room: c.makeImage()!, place: CGRect(x: 0, y: 0, width: 1280, height: 720)), "nothing below a frame that fills the room")
+    }
+
     func testWithoutFrame() {
         let size = CGSize(width: 1280, height: 720)
         let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
