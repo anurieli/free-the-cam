@@ -593,6 +593,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.39**: Moody blue is a cool, quiet look now. The whole room goes cool, colors are soft and blacks stay deep, while skin stays warm.
 - **Version 1.38**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
 - **Version 1.37**: Color looks professional. Each palette is a film-like look instead of a tint, skin stays natural, and bright parts roll off softly.
 - **Version 1.36**: Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits.
@@ -600,7 +601,6 @@ The last few versions. The full list is in the changelog on GitHub.
 - **Version 1.34**: Notes can say where they go, such as Full screen or Beside me, and can have a link. Claude also gets a picture for each note. Words to get right, in the AI settings, fixes names the transcript gets wrong.
 - **Version 1.33**: Copy Finished Video for Claude, under Export, hands over the video with your cuts in it. Right-click Note to write notes for the whole video, and to change your tags and template. Exports end with the title you gave the video.
 - **Version 1.32**: Finds much more of what you said twice, also in other words or in the middle of a sentence. You can pick the AI model, and a log shows which one read and what it cut.
-- **Version 1.31**: Crossed-out words in the transcript are the ones that are really cut. If another app takes your camera in the middle of a take, nothing is stretched. To fix an older take, right-click the picture and choose Fix Stretched Picture.
 
 ## Where a take goes
 

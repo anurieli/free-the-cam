@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.39 (2026-12-11)
+
+- Moody blue is new: a cool, quiet look. The whole room goes cool, white walls too, colors are soft, blacks stay deep and contrast is gentle. Skin stays warm.
+- Takes already on Moody blue show the new look. Nothing else changes.
+
 ## 1.38 (2026-12-10)
 
 - Sound, beside Color. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.

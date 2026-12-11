@@ -181,10 +181,10 @@ package enum GradeTools {
                        Band(105, 22, shift: -12), Band(25, 18, shift: 10), Band(320, 30, saturation: 0.6)]
             r.shadows = tint(215, 0.035); r.lights = tint(65, 0.015)
         case .moody:
-            t.warmth = -0.3
-            r.exposure = -0.35; r.contrast = 1.12; r.saturation = 0.72; r.skin = 0.9; r.density = 0.3
-            r.bands = [Band(142, 30, shift: 20, saturation: 0.7), Band(105, 25, saturation: 0.7), Band(30, 20, saturation: 0.85)]
-            r.shadows = tint(250, 0.04); r.lights = tint(235, 0.012)
+            t.warmth = -0.06; t.highlights = -0.5
+            r.exposure = -0.62; r.contrast = 1.0; r.saturation = 0.6; r.skin = 0.95; r.density = 0.3
+            r.bands = [Band(142, 30, shift: 20, saturation: 0.6), Band(105, 25, shift: -18, saturation: 0.5), Band(70, 25, saturation: 0.6), Band(30, 20, saturation: 0.75)]
+            r.shadows = tint(255, 0.03); r.lights = tint(258, 0.034)
         case .film:
             r.contrast = 1.14; r.lift = 0.004; r.saturation = 1.0; r.skin = 0.98; r.density = 1.0
             r.bands = [Band(140, 30, shift: 18, saturation: 0.95), Band(255, 25, shift: -8, saturation: 0.9), Band(100, 18, shift: -8)]
