@@ -79,6 +79,7 @@ struct CameraPanel: View {
                 row("Frames a second", rates(now).map { ($0, "\($0)") }, now.rate) { pick(size: now.size, rate: $0) }
                 row("Type", kinds(now).map { ($0, name(kind: $0)) }, now.kind) { pick(size: now.size, rate: now.rate, kind: $0) }
             }
+            if isOsmo, !model.ownCard { osmoSizes }
             if let speed = model.cameraSpeed {
                 Text(speed > 480 ? "USB: \(speed / 1000) Gb/s" : "USB: \(speed) Mb/s. Fine for 1080p. 4K may need a faster cable (5 Gb/s or more).")
                     .font(.system(size: 13)).foregroundStyle(speed > 480 ? Color.secondary : .yellow)
@@ -130,10 +131,22 @@ struct CameraPanel: View {
         return all.filter { seen.insert($0).inserted }
     }
 
+    private var isOsmo: Bool { model.cameraName?.lowercased().contains("osmo") == true }
+
+    /// The Osmo's 2.7K, 3K and other sizes are only on its card: over USB it sends 720p, 1080p and 4K.
+    @ViewBuilder private var osmoSizes: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Over USB the Osmo sends 720p, 1080p or 4K, wide or tall. For 2.7K or 3K, it records to its own card.")
+                .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button("Use its card") { model.selectCamera(AppModel.card) }
+                .howTo("Camera records to its own card")
+        }
+    }
+
     /// What each type really is depends on the camera, and only the Osmo's are known.
     private func name(kind: String) -> String {
-        let osmo = model.cameraName?.lowercased().contains("osmo") == true
-        if osmo { return kind == "420v" ? "MJPEG (best)" : kind == "2vuy" ? "H.264 (may stay black)" : kind }
+        if isOsmo { return kind == "420v" ? "MJPEG (best)" : kind == "2vuy" ? "H.264 (may stay black)" : kind }
         return kind
     }
 

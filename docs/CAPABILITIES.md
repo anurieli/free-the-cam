@@ -283,7 +283,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 - **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
 - **Camera on and off**: To save battery, the camera and mic are only on when you need them. Click the black picture to see yourself, or just press R. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
-- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. A green dot means the picture is arriving.
+- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.

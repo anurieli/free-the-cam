@@ -7,6 +7,7 @@ Record, pause, stop, mute, throw away.
 - One key for each thing, and it works without clicking anywhere first.
 - The picture is recorded at the camera's own size. Nothing is scaled.
 - Auto uses the biggest picture that works. It goes to a smaller one only when nothing arrives, and says so.
+- With an Osmo, Camera settings says it sends only 720p, 1080p or 4K over USB, wide or tall, and that 2.7K or 3K means recording to its own card, with a button for that.
 - The camera and mic are on during a take, or after someone turns them on. Otherwise they are off. They go off after a take, in the editor, when the window is hidden, when the Mac sleeps, and after 2 minutes without a click or key. Follow Voice stops only the last of these.
 - Pressing Record with the camera off turns it on, and starts when picture and sound arrive.
 - Mirror flips a camera's picture for new takes. It only says so in the take's edit.
@@ -46,6 +47,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-07 | The camera and mic ran the whole time the app was open, also while editing, and used battery. | They are off unless you record or turn them on. |
 | 2026-12-08 | Two cameras filmed one take, and the second one's file had to be lined up by sound afterwards. | A second camera can record at the same time, on the same clock, so its place is known exactly. With None, recording is as before. |
 | 2026-12-08 | Another app opened the same camera in the middle of a take and macOS changed its size. The new frames were stretched into the file for the rest of the take, and nobody was told. | Frames of another size are fitted with bars, never stretched. A message, tries to set the format again, and notes on the timeline. |
+| 2026-12-10 | 2.7K and 3K were missing from the Osmo's sizes, and nothing said why. The Osmo doesn't send them over USB. | A line in Camera settings says so, with a button to record to its own card. |
 | 2026-12-07 | ProRes made a 17 minute take 35 GB, and nothing said the setting was why. | Someone on ProRes is asked once whether to switch to HEVC. The setting never changes by itself. |
 
 ## Code
