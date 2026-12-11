@@ -77,8 +77,8 @@ final class GradeTests: XCTestCase {
         func luma(_ c: V) -> Float { GradeTools.luma(c) }
         XCTAssertGreaterThan(luma(through(slider(\.exposure, 0.5), gray(0.4))), 0.4)
         XCTAssertLessThan(luma(through(slider(\.exposure, -0.5), gray(0.4))), 0.4)
-        // About 1.5 stops at the ends: a quarter of the light, or four times it.
-        XCTAssertEqual(GradeTools.toLinear(through(slider(\.exposure, -1), gray(0.8)).x), GradeTools.toLinear(0.8) / 2.83, accuracy: 0.01)
+        // About 1.5 stops at the ends. Measured in scene light now, since exposure works there, not in the screen's light.
+        XCTAssertEqual(GradeTools.light(through(slider(\.exposure, -1), gray(0.8)).x), GradeTools.light(0.8) / 2.83, accuracy: 0.002)
         XCTAssertLessThan(through(slider(\.contrast, 0.6), gray(0.25)).x, 0.25)
         XCTAssertGreaterThan(through(slider(\.contrast, 0.6), gray(0.75)).x, 0.75)
         XCTAssertGreaterThan(through(slider(\.contrast, -0.6), gray(0.25)).x, 0.25)
@@ -159,6 +159,73 @@ final class GradeTests: XCTestCase {
         g.intensity = 1
         let full = through(g, samples[4])
         XCTAssertLessThan(simd_distance(half, samples[4]), simd_distance(full, samples[4]))
+    }
+
+    func testContrastKeepsHue() {
+        // Contrast works on brightness only, so a saturated color keeps its hue.
+        func hue(_ c: V) -> Float { let l = GradeTools.oklab(GradeTools.linear(c)); return atan2f(l.z, l.y) * 180 / .pi }
+        for c in [V(0.8, 0.2, 0.2), V(0.2, 0.6, 0.3), V(0.2, 0.3, 0.7), V(0.86, 0.65, 0.54), V(0.7, 0.6, 0.2), V(0.5, 0.25, 0.6)] {
+            for v in [0.8, -0.8] {
+                let o = through(slider(\.contrast, v), c)
+                var d = abs(hue(o) - hue(c))
+                if d > 180 { d = 360 - d }
+                XCTAssertLessThan(d, 5, "\(c) \(v)")
+            }
+        }
+    }
+
+    func testHighlightsRollOff() {
+        // Exposure works in scene light and the display curve rolls the lights off: near white stays below white, in order.
+        let g = slider(\.exposure, 1)
+        XCTAssertLessThan(through(g, gray(0.9)).x, 0.99)
+        XCTAssertLessThan(through(g, gray(0.95)).x, 0.999)
+        var last: Float = 0, white = 0
+        for i in 0...1000 {
+            let x = Float(i) / 1000, o = through(g, gray(x)).x
+            XCTAssertGreaterThanOrEqual(o, last, "\(x)")
+            if x <= 0.96 && x > 0 { XCTAssertGreaterThan(o, last, "flat at \(x)") }
+            if o >= 0.9999 { white += 1 }
+            last = o
+        }
+        // Only what the display curve itself reaches white from: the top 3 percent.
+        XCTAssertLessThan(white, 30)
+        // A bright warm color keeps getting brighter instead of clipping one channel early.
+        let warm = V(0.9, 0.8, 0.6)
+        XCTAssertLessThan(through(g, warm).max(), 0.995)
+        XCTAssertGreaterThan(through(g, warm).max(), through(g, warm * 0.97).max())
+    }
+
+    func testNoJumpsNearALamp() {
+        // A bright warm off-white, like a lampshade: every look moves it smoothly, with no blotch where a mask starts.
+        let lamp = V(0.98, 0.90, 0.72)
+        let ramps: [[V]] = [
+            (0...80).map { lamp * (0.6 + 0.4 * Float($0) / 80) },
+            (0...80).map { V(0.94, 0.93, 0.91) + (V(0.98, 0.80, 0.50) - V(0.94, 0.93, 0.91)) * Float($0) / 80 },
+            (0...80).map { V(0.98, 0.95, 0.85) + (V(0.85, 0.55, 0.40) - V(0.98, 0.95, 0.85)) * Float($0) / 80 },
+        ]
+        for look in Grade.Look.allCases {
+            var g = Grade()
+            g.look = look
+            for (r, ramp) in ramps.enumerated() {
+                let out = ramp.map { through(g, $0) }
+                let steps = zip(out, out.dropFirst()).map { simd_distance($0, $1) }, input = simd_distance(ramp[0], ramp[1])
+                // Each step is like the one before it: a step that grows or shrinks by more than a quarter is an edge.
+                let bend = zip(steps, steps.dropFirst()).map { abs($0 - $1) / max($0, $1, input / 4) }.max() ?? 0
+                XCTAssertLessThan(steps.max() ?? 0, input * 3, "\(look) ramp \(r)")
+                XCTAssertLessThan(bend, 0.25, "\(look) ramp \(r)")
+            }
+        }
+    }
+
+    func testCubeIsQuick() {
+        // A slider drag bakes a new cube up to 20 times a second. Release builds take a few milliseconds; this only catches a slow mistake.
+        var g = Grade()
+        g.look = .tealOrange
+        g.contrast = 0.2; g.saturation = 0.1; g.warmth = 0.1
+        let start = Date()
+        for i in 0..<5 { g.exposure = 0.1 + Double(i) / 100; _ = GradeTools.cube(g) }
+        let each = Date().timeIntervalSince(start) / 5
+        XCTAssertLessThan(each, 0.5)
     }
 
     // MARK: LUT files

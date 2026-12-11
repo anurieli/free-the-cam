@@ -176,7 +176,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | A picture of the finished video at each note's start, in the finished folder | Export, Copy Finished Video for Claude | Pictures made from a made-up video with the box drawn, skipped when one fails, cancel, reuse and the prompt tested. Not run from the menu |
 | Write notes about editing the whole video, one for each take, with a template for new videos | Right-click Note, then Notes for the Whole Video | Saving, template and own copy, one undo step, nothing lost on close and the exports tested. The page is built |
 | Change what the tags are called and mean, add, delete, reorder, reset, and edit the template | Right-click Note, then Notes Settings, or Settings, Notes | Tag rules, saved settings and the exports tested. The tab is built |
-| Change how the picture looks with one click: a palette, shown on your own frame | Color, at the right | Picking, undo, saving and loading tested, how it looks needs the color engine |
+| Change how the picture looks with one click: a palette, shown on your own frame. Each palette is a film-like look done on the picture's light, with skin kept | Color, at the right | Picking, undo, saving and loading tested. Every look checked on two frames of a real take; hue under contrast, highlight roll-off, smooth bright colors and cube speed tested. Not yet watched playing in the app |
 | Make a palette from a photo, save your own, import or export a LUT | From a photo, Advanced | Tested with a made-up engine, the real colors not checked yet |
 | Fix light and color in one click, and match camera 2 to camera 1 | Color | Tested with a made-up engine, the real result not checked yet |
 | Exposure, contrast, highlights, shadows, warmth, tint and saturation, live while it plays | Advanced, under Color | Updates at most 20 times a second without a new player, tested. Looking at it needs the color engine |
@@ -593,7 +593,8 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.37**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
+- **Version 1.38**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
+- **Version 1.37**: Color looks professional. Each palette is a film-like look instead of a tint, skin stays natural, and bright parts roll off softly.
 - **Version 1.36**: Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits.
 - **Version 1.35**: A cleaner Items panel. Repeats, pauses and fillers are found by themselves, and the numbers show only what is left. Your own cuts are in My cuts, next to Show cuts. Show Tour, in the Help menu, shows you around.
 - **Version 1.34**: Notes can say where they go, such as Full screen or Beside me, and can have a link. Claude also gets a picture for each note. Words to get right, in the AI settings, fixes names the transcript gets wrong.

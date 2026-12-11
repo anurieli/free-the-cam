@@ -1,6 +1,6 @@
 import Foundation
 
-/// How the voice sounds: a tone to move toward, how much to even out the loudness, and a few simple nudges. Kept in the take's timeline. New in 1.37.
+/// How the voice sounds: a tone to move toward, how much to even out the loudness, and a few simple nudges. Kept in the take's timeline. New in 1.38.
 package struct Sound: Codable, Equatable {
     /// The third-octave bands the tone is described in, in hertz.
     package static let bands: [Double] = [50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000]

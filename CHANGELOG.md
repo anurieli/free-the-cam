@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.37 (2026-12-10)
+## 1.38 (2026-12-10)
 
 - Sound, beside Color. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.
 - Bright and even, Lean and Warm come with the app. Make your own from a recording of a voice you like, or save what you set. Rename and delete them with a right-click.
@@ -17,6 +17,10 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - No click when what plays changes under the playhead: a newer sound, undo, Voice off or a peek crossfade over 10 ms. While it plays, the whole voice takes over at the next pause or jump, and the voice still playing is never removed.
 - A newer sound change stops the one being made, so changes never queue up.
 - Tests no longer leave files in your Library; the old ones were moved to the Trash.
+
+## 1.37 (2026-12-09)
+
+- Color looks professional. The palettes are now looks like a film stock, not a tint: colors get richer or lean the way the look wants, skin stays natural, and bright parts like a lamp roll off softly instead of turning flat. Contrast no longer shifts colors. Same palettes and sliders, and your saved color still opens.
 
 ## 1.36 (2026-12-08)
 

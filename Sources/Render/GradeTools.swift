@@ -64,13 +64,97 @@ package enum GradeTools {
     /// Changes fade out in the deepest shadows and brightest lights, so black stays black.
     static func edges(_ l: Float) -> Float { smooth(0, 16, l) * (1 - 0.75 * smooth(86, 100, l)) }
 
+    // MARK: Scene light
+
+    /// The display curve, scene light to the screen's light: Narkowicz's filmic fit, a soft shoulder that reaches 1 at about 7.24.
+    static func tone(_ s: Float) -> Float {
+        let x = max(s, 0)
+        return min(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 1)
+    }
+
+    /// The screen's light, 0 to 1, back to scene light: the curve's quadratic, solved without losing digits.
+    static func untone(_ y: Float) -> Float {
+        let x = min(max(y, 0), 1), a = 2.43 * x - 2.51, b = 0.59 * x - 0.03, c = 0.14 * x, root = sqrtf(max(b * b - 4 * a * c, 0))
+        if b > 0 { return (-b - root) / (2 * a) }
+        return root - b > 0 ? 2 * c / (root - b) : 0
+    }
+
+    /// The brightest channel, rounded off where two are nearly equal so the curve has no crease where they cross. A grey gives its own level.
+    static func peak(_ c: V) -> Float {
+        let m = c.max()
+        guard m > 0 else { return 0 }
+        let w: Float = 0.05, k = w / (4 - w)
+        func bump(_ x: Float) -> Float { let t = max(x / m - (1 - w), 0) / w; return t * t }
+        return m * (1 + k * (bump(c.x) + bump(c.y) + bump(c.z) - 1)) / (1 + 2 * k)
+    }
+
+    /// Linear light on screen to scene light, and back. The curve works on the brightest channel and the others keep their ratio to it,
+    /// so a bright warm lamp keeps its color in scene light instead of turning orange when it is made darker. A round trip gives the same color.
+    static func scene(_ lin: V) -> V { let n = peak(lin); return n > 0 ? lin * (untone(n) / n) : .zero }
+    static func display(_ s: V) -> V { let n = peak(s); return n > 0 ? encoded(s * (tone(n) / n)) : .zero }
+
+    /// Mid grey, in stops of scene light: what shows as sRGB 0.46. Contrast turns around it.
+    static let pivot = log2f(untone(toLinear(0.46)))
+
+    static let toLMS = simd_float3x3(rows: [V(0.4122214708, 0.5363325363, 0.0514459929), V(0.2119034982, 0.6806995451, 0.1073969566), V(0.0883024619, 0.2817188376, 0.6299787005)])
+    static let lmsToLab = simd_float3x3(rows: [V(0.2104542553, 0.7936177850, -0.0040720468), V(1.9779984951, -2.4285922050, 0.4505937099), V(0.0259040371, 0.7827717662, -0.8086757660)])
+    static let labToLMS = lmsToLab.inverse, fromLMS = toLMS.inverse
+
+    /// Oklab from linear light, and back.
+    static func oklab(_ c: V) -> V { let m = toLMS * c; return lmsToLab * V(cbrtf(m.x), cbrtf(m.y), cbrtf(m.z)) }
+    static func fromOklab(_ l: V) -> V { let m = labToLMS * l; return fromLMS * (m * m * m) }
+
+    static let skinHue = SIMD2<Float>(cosf(52 * .pi / 180), sinf(52 * .pi / 180))
+
+    /// 0 to 1: how much a color on screen looks like skin, by Oklab hue, chroma and lightness. Bright lights are not skin, so a warm lamp is left out.
+    static func skinWeight(_ l: V) -> Float {
+        let c = hypotf(l.y, l.z)
+        guard c > 0.02 else { return 0 }
+        let near = (l.y * skinHue.x + l.z * skinHue.y) / c
+        return smooth(0.829, 0.961, near) * smooth(0.02, 0.04, c) * (1 - smooth(0.13, 0.19, c)) * smooth(0.25, 0.35, l.x) * (1 - smooth(0.70, 0.82, l.x))
+    }
+
+    /// Colors past the edge of sRGB lose chroma toward their own brightness, softly, so none clips into another hue.
+    static func compress(_ s: V) -> V {
+        let y = luma(s)
+        guard y > 1e-7 else { return V(repeating: max(y, 0)) }
+        let d = (y - s.min()) / y
+        guard d > 0.9 else { return s }
+        let e = 0.9 + 0.1 * tanhf((d - 0.9) / 0.1)
+        return V(repeating: y) + (s - V(repeating: y)) * (e / d)
+    }
+
     // MARK: Sliders and looks
+
+    /// Hues near `degrees` in Oklab turn by `shift` degrees and get `saturation` times the chroma. A bell curve `width` degrees wide, so nothing has an edge.
+    struct Band {
+        let direction: SIMD2<Float>, sharp: Float, turn: Float, saturation: Float
+
+        init(_ degrees: Float, _ width: Float, shift: Float = 0, saturation: Float = 1) {
+            let r = degrees * .pi / 180, w = width * .pi / 180
+            direction = SIMD2(cosf(r), sinf(r)); sharp = 2 / (w * w); turn = shift * .pi / 180; self.saturation = saturation
+        }
+
+        func weight(_ hue: SIMD2<Float>) -> Float { expf(sharp * (simd_dot(hue, direction) - 1)) }
+    }
+
+    /// A look, the way film stock and a print would make it: contrast in stops, chroma for skin and the rest, denser saturated colors, hues moved, a split tone, a black lift.
+    struct Recipe {
+        var exposure: Float = 0, contrast: Float = 1, lift: Float = 0
+        var saturation: Float = 1, skin: Float = 1, density: Float = 0
+        var bands: [Band] = []
+        /// Oklab a and b added to the shadows and the lights.
+        var shadows = SIMD2<Float>.zero, lights = SIMD2<Float>.zero
+        /// Black and white, from this mix of red, green and blue.
+        var mix: V?
+    }
+
+    static func tint(_ degrees: Float, _ amount: Float) -> SIMD2<Float> { SIMD2(cosf(degrees * .pi / 180), sinf(degrees * .pi / 180)) * amount }
 
     struct Tune {
         var exposure: Float = 0, contrast: Float = 0, highlights: Float = 0, shadows: Float = 0, warmth: Float = 0, tint: Float = 0, saturation: Float = 0
-        var lift: Float = 0, mono = false
-        var palette: (look: Grade.Look, strength: Float)?
-        var isZero: Bool { exposure == 0 && contrast == 0 && highlights == 0 && shadows == 0 && warmth == 0 && tint == 0 && saturation == 0 && lift == 0 && !mono && palette == nil }
+        var recipe: Recipe?
+        var isZero: Bool { exposure == 0 && contrast == 0 && highlights == 0 && shadows == 0 && warmth == 0 && tint == 0 && saturation == 0 && recipe == nil }
 
         init() {}
         init(_ g: Grade) {
@@ -79,96 +163,120 @@ package enum GradeTools {
         }
     }
 
-    /// What each palette does besides its colors.
+    /// Each look's recipe. Hues in Oklab: red 29, orange 55, yellow 110, green 142, cyan 195, blue 264, purple 310.
     static func tune(_ look: Grade.Look) -> Tune {
-        var t = Tune()
-        func set(_ strength: Float, contrast: Float, saturation: Float, lift: Float = 0, exposure: Float = 0, highlights: Float = 0, shadows: Float = 0) {
-            t.palette = (look, strength)
-            t.contrast = contrast; t.saturation = saturation; t.lift = lift; t.exposure = exposure; t.highlights = highlights; t.shadows = shadows
-        }
+        var t = Tune(), r = Recipe()
         switch look {
-        case .natural: set(0.10, contrast: 0.10, saturation: 0.06, highlights: -0.08)
-        case .golden: set(0.34, contrast: 0.12, saturation: 0.10, lift: 0.01, exposure: 0.03)
-        case .tealOrange: set(0.40, contrast: 0.25, saturation: 0.12, shadows: -0.05)
-        case .moody: set(0.65, contrast: 0.30, saturation: -0.10, lift: 0.03, exposure: -0.18, highlights: -0.10)
-        case .film: set(0.32, contrast: -0.10, saturation: -0.14, lift: 0.04, highlights: -0.12)
-        case .pastel: set(0.40, contrast: -0.28, saturation: -0.18, lift: 0.07, exposure: 0.06)
-        case .earth: set(0.55, contrast: 0.14, saturation: -0.04, lift: 0.02)
-        case .noir: set(0, contrast: 0.32, saturation: 0, lift: 0.01, shadows: -0.08); t.mono = true
+        case .natural:
+            r.contrast = 1.06; r.saturation = 1.04; r.density = 0.15
+            r.bands = [Band(142, 30, shift: 4)]
+        case .golden:
+            t.warmth = 0.28
+            r.exposure = 0.12; r.contrast = 0.96; r.lift = 0.002; r.saturation = 1.04; r.skin = 1.08; r.density = 0.2
+            r.bands = [Band(105, 25, shift: -10), Band(142, 30, shift: -10, saturation: 0.9), Band(260, 35, saturation: 0.75)]
+            r.shadows = tint(50, 0.012); r.lights = tint(55, 0.016)
+        case .tealOrange:
+            r.contrast = 1.14; r.skin = 1.03; r.density = 0.4
+            r.bands = [Band(142, 30, shift: 28, saturation: 0.85), Band(264, 30, shift: -22), Band(200, 25, saturation: 1.15),
+                       Band(105, 22, shift: -12), Band(25, 18, shift: 10), Band(320, 30, saturation: 0.6)]
+            r.shadows = tint(215, 0.035); r.lights = tint(65, 0.015)
+        case .moody:
+            t.warmth = -0.3
+            r.exposure = -0.35; r.contrast = 1.12; r.saturation = 0.72; r.skin = 0.9; r.density = 0.3
+            r.bands = [Band(142, 30, shift: 20, saturation: 0.7), Band(105, 25, saturation: 0.7), Band(30, 20, saturation: 0.85)]
+            r.shadows = tint(250, 0.04); r.lights = tint(235, 0.012)
+        case .film:
+            r.contrast = 1.14; r.lift = 0.004; r.saturation = 1.0; r.skin = 0.98; r.density = 1.0
+            r.bands = [Band(140, 30, shift: 18, saturation: 0.95), Band(255, 25, shift: -8, saturation: 0.9), Band(100, 18, shift: -8)]
+            r.shadows = tint(236, 0.01); r.lights = tint(70, 0.012)
+        case .pastel:
+            r.exposure = 0.25; r.contrast = 0.78; r.lift = 0.025; r.saturation = 0.72; r.skin = 0.92
+            r.bands = [Band(310, 40, saturation: 1.1)]
+            r.shadows = tint(300, 0.015); r.lights = tint(40, 0.01)
+        case .earth:
+            t.warmth = 0.12
+            r.contrast = 1.05; r.lift = 0.003; r.saturation = 0.85; r.density = 0.5
+            r.bands = [Band(142, 28, shift: -22, saturation: 0.8), Band(260, 35, shift: -5, saturation: 0.5), Band(200, 30, saturation: 0.6), Band(105, 22, shift: -6)]
+            r.shadows = tint(60, 0.014); r.lights = tint(85, 0.012)
+        case .noir:
+            r.contrast = 1.3; r.lift = 0.003; r.mix = V(0.45, 0.45, 0.10)
         }
+        t.recipe = r
         return t
     }
 
-    /// The a and b of each palette's colors.
-    static let chromas: [Grade.Look: [SIMD2<Float>]] = Dictionary(uniqueKeysWithValues: Grade.Look.allCases.map { look in
-        (look, look.swatches.map { s in let l = lab(V(Float(s[0]), Float(s[1]), Float(s[2]))); return SIMD2(l.y, l.z) })
-    })
-
-    /// Darks lean to the dark colors, lights to the light ones, in Lab so lightness stays.
-    static func toned(_ c: V, _ look: Grade.Look, _ strength: Float) -> V {
-        guard strength > 0, let ab = chromas[look] else { return c }
-        let l = lab(c), pos = min(max(l.x / 100, 0), 1) * 4, i = min(Int(pos), 3), f = pos - Float(i)
-        let target = ab[i] + (ab[i + 1] - ab[i]) * f
-        let k = strength * edges(l.x) * (1 - 0.7 * skin(l)) * (1 + 0.8 * abs(pos - 2) / 2)
-        return fit(V(l.x, l.y + target.x * k, l.z + target.y * k))
-    }
-
-    static func contrast(_ x: Float, _ c: Float) -> Float {
-        let p: Float = 0.46
-        if c > 0 {
-            let g = 1 + 0.75 * c
-            return x < p ? p * powf(x / p, g) : 1 - (1 - p) * powf((1 - x) / (1 - p), g)
+    /// The look on a color in scene light. `skin` is how much it was skin on screen: skin keeps its hue and gets its own chroma, and the lights are left to roll off.
+    static func look(_ s: V, _ r: Recipe, skin k: Float) -> V {
+        var l = oklab(s), ab = SIMD2(l.y, l.z)
+        let c = simd_length(ab), mids = 1 - smooth(0.6, 0.92, l.x), other = 1 - k
+        var sat = mix(r.saturation, r.skin, k)
+        if c > 1e-5, !r.bands.isEmpty {
+            let hue = ab / c
+            var turn: Float = 0
+            for b in r.bands {
+                let w = b.weight(hue)
+                turn += b.turn * w
+                sat *= 1 + (b.saturation - 1) * w * other
+            }
+            turn *= other * mids
+            if turn != 0 { let cs = cosf(turn), sn = sinf(turn); ab = SIMD2(ab.x * cs - ab.y * sn, ab.x * sn + ab.y * cs) }
         }
-        return c < 0 ? x - 1.3 * -c * x * (1 - x) * (x - p) : x
+        sat = 1 + (sat - 1) * (0.4 + 0.6 * mids)
+        ab *= sat
+        // Saturated colors get denser, not brighter.
+        l.x *= max(1 - r.density * c * sat * other * mids, 0.5)
+        let shade = smooth(0, 0.15, l.x) * (1 - smooth(0.2, 0.62, l.x)), light = smooth(0.45, 0.75, l.x) * (1 - smooth(0.8, 1.2, l.x))
+        ab += (r.shadows * shade + r.lights * light) * (1 - 0.5 * k)
+        return fromOklab(V(l.x, ab.x, ab.y))
     }
 
-    static func knee(_ x: Float) -> Float { x <= 0.8 ? x : 0.8 + 0.2 * tanhf((x - 0.8) / 0.2) }
-
-    static func saturate(_ c: V, _ s: Float) -> V {
-        let y = luma(c), d = c - V(repeating: y), top = max(c.x, max(c.y, c.z)), bottom = min(c.x, min(c.y, c.z))
-        var f = s > 0 ? 1 + 0.75 * s * (1 - 0.6 * (top > 0 ? (top - bottom) / top : 0)) : 1 + s
-        for i in 0..<3 {
-            if d[i] > 1e-6 { f = min(f, max((1 - y) / d[i], 1)) } else if d[i] < -1e-6 { f = min(f, max(y / -d[i], 1)) }
-        }
-        return clamp(V(repeating: y) + d * max(f, 0))
+    /// Brightness times `gain`, hue kept. Darks that are lifted keep less of their color, or the faint cast of a black shirt turns into a blue one.
+    static func brighten(_ s: V, _ y: Float, _ stops: Float, _ gain: Float) -> V {
+        guard gain > 1 && stops < 0 else { return s * gain }
+        let grey = V(repeating: y * gain)
+        return grey + (s * gain - grey) * powf(gain, -0.6 * (1 - smooth(-1.5, 0, stops)))
     }
 
-    /// One color through the sliders, in this order: exposure, highlights and shadows, contrast, palette, warmth and tint, saturation.
+    /// One color through the sliders, in scene light, in this order: exposure, warmth and tint, highlights and shadows, contrast, look, saturation. Then the display curve rolls the lights off.
     static func run(_ input: V, _ t: Tune) -> V {
         if t.isZero { return input }
-        var lin = linear(clamp(input))
-        if t.exposure != 0 {
-            let gain = exp2f(1.5 * t.exposure)
-            lin *= gain
-            // More light rolls off toward white, which stays white.
-            if gain > 1 { lin = lin * (V(repeating: 1) + lin / (gain * gain)) / (V(repeating: 1) + lin) }
-        }
-        if t.highlights != 0 || t.shadows != 0 {
-            let ye = toEncoded(min(luma(lin), 1))
-            lin *= exp2f(0.6 * t.highlights * smooth(0.45, 1, ye) + t.shadows * (1 - smooth(0, 0.55, ye)))
-        }
-        var c = encoded(lin)
-        let w = min(max(t.highlights, 0), 1)
-        if w > 0 { c = V(Self.mix(c.x, knee(c.x), w), Self.mix(c.y, knee(c.y), w), Self.mix(c.z, knee(c.z), w)) }
-        c = clamp(c)
-        if t.lift > 0 { c = c * (1 - t.lift) + V(repeating: t.lift) }
-        if t.contrast != 0 { c = V(contrast(c.x, t.contrast), contrast(c.y, t.contrast), contrast(c.z, t.contrast)) }
-        if let p = t.palette { c = toned(c, p.look, p.strength) }
+        let enc = clamp(input), r = t.recipe, lin = linear(enc)
+        var s = scene(lin)
+        let exposure = 1.5 * t.exposure + (r?.exposure ?? 0)
+        if exposure != 0 { s *= exp2f(exposure) }
         if t.warmth != 0 || t.tint != 0 {
-            let l = linear(c), gain = V(exp2f(0.4 * t.warmth), exp2f(-0.22 * t.tint), exp2f(-0.4 * t.warmth))
-            let after = luma(l * gain)
-            let keep: Float = after > 0 ? luma(l) / after : 1
-            var o = l * gain * keep
-            let m = max(o.x, max(o.y, o.z))
-            if m > 1 { o /= m }
-            c = encoded(o)
+            let gain = V(exp2f(0.4 * t.warmth), exp2f(-0.22 * t.tint), exp2f(-0.4 * t.warmth)), after = luma(s * gain)
+            s *= gain * (after > 0 ? luma(s) / after : 1)
         }
-        if t.saturation != 0 { c = saturate(c, t.saturation) }
-        if t.mono { c = V(repeating: toEncoded(luma(linear(c)))) }
-        return clamp(c)
+        if t.highlights != 0 || t.shadows != 0, luma(s) > 0 {
+            let y = luma(s), stops = log2f(y) - pivot
+            s = brighten(s, y, stops, exp2f(2 * t.highlights * smooth(0, 4, stops) + 1.5 * t.shadows * (1 - smooth(-3.5, 0.5, stops))))
+        }
+        // Contrast in stops around mid grey, on brightness only: hue and saturation stay.
+        let k = (t.contrast >= 0 ? 1 + 0.5 * t.contrast : 1 + 0.4 * t.contrast) * (r?.contrast ?? 1)
+        if k != 1, luma(s) > 0 {
+            let y = luma(s), stops = log2f(y) - pivot
+            s = brighten(s, y, stops, exp2f(stops * (k - 1)))
+        }
+        if let r { s = look(s, r, skin: skinWeight(oklab(lin))) }
+        if t.saturation != 0, luma(s) > 0 {
+            let y = luma(s)
+            var l = oklab(s)
+            // More of it goes to dull colors than to colors that are already strong, and less to the lights.
+            let c = hypotf(l.y, l.z) / max(l.x, 0.1)
+            let f = t.saturation > 0 ? 1 + 0.7 * t.saturation * (1 - 0.6 * smooth(0.06, 0.4, c)) * (1 - 0.5 * smooth(0.7, 1.2, l.x)) : 1 + t.saturation
+            l.y *= f; l.z *= f
+            s = fromOklab(l)
+            let after = luma(s)
+            if after > 0 { s *= y / after }
+        }
+        if r != nil || t.saturation != 0 { s = compress(s) }
+        if let m = r?.mix { s = V(repeating: simd_dot(s, m)) }
+        if let lift = r?.lift, lift > 0 { s += V(repeating: lift) }
+        return clamp(display(s))
     }
 
-    /// The whole grade for one color: LUT, then palette, then sliders. A missing LUT is left out.
+    /// The whole grade for one color: LUT, then look, then sliders. A missing LUT is left out.
     struct Pipeline {
         let lut: CubeLUT?
         let look: Tune?
@@ -212,12 +320,18 @@ package enum GradeTools {
         lock.unlock()
         let run = Pipeline(g), n = points
         var floats = [Float](repeating: 1, count: n * n * n * 4)
-        var i = 0
-        for b in 0..<n { for gr in 0..<n { for r in 0..<n {
-            let o = run(V(Float(r), Float(gr), Float(b)) / Float(n - 1))
-            floats[i] = o.x; floats[i + 1] = o.y; floats[i + 2] = o.z
-            i += 4
-        } } }
+        // One slice of blue per core: a slider drag bakes up to 20 cubes a second.
+        floats.withUnsafeMutableBufferPointer { out in
+            let base = out.baseAddress!
+            DispatchQueue.concurrentPerform(iterations: n) { b in
+                var i = b * n * n * 4
+                for gr in 0..<n { for r in 0..<n {
+                    let o = run(V(Float(r), Float(gr), Float(b)) / Float(n - 1))
+                    base[i] = o.x; base[i + 1] = o.y; base[i + 2] = o.z
+                    i += 4
+                } }
+            }
+        }
         let data = floats.withUnsafeBufferPointer { Data(buffer: $0) }
         lock.lock()
         cached = Array(([(k, data)] + cached.filter { $0.key != k }).prefix(8))
@@ -308,6 +422,9 @@ package enum GradeTools {
         }
     }
 
+    /// Scene light of an sRGB grey: exposure works in it.
+    static func light(_ x: Float) -> Float { untone(toLinear(x)) }
+
     static func shrink(_ x: Float, _ dead: Float) -> Float { x > 0 ? max(0, x - dead) : min(0, x + dead) }
     static func limit(_ x: Float, _ m: Float) -> Float { min(max(x, -m), m) }
 
@@ -322,8 +439,9 @@ package enum GradeTools {
 
         let first = Stats(source)
         let target = min(max(first.median, 0.40), 0.56)
-        var stops = log2f(toLinear(target) / toLinear(max(first.median, 0.01))) * 0.85
-        if stops > 0 { stops = max(0, min(stops, log2f(1.4 / max(toLinear(first.p98), 0.01)))) }
+        var stops = log2f(light(target) / light(max(first.median, 0.01))) * 0.85
+        // Not so far that the brightest parts go flat white.
+        if stops > 0 { stops = max(0, min(stops, log2f(light(0.985) / light(max(first.p98, 0.01))))) }
         tune.exposure = limit(stops / 1.5, 1)
 
         let second = Stats(seen())
@@ -336,7 +454,7 @@ package enum GradeTools {
         for _ in 0..<3 {
             guard let cast = Stats(seen()).cast else { break }
             let length = hypotf(cast.x, cast.y), s = length > 0 ? shrink(length, 2.5) / length : 0
-            tune.warmth = limit(tune.warmth - cast.y * s / 18 * 0.9, 0.7)
+            tune.warmth = limit(tune.warmth - cast.y * s / 12 * 0.9, 1)
             tune.tint = limit(tune.tint - cast.x * s / 22 * 0.9, 0.7)
         }
         out.exposure = Double(tune.exposure); out.contrast = Double(tune.contrast); out.shadows = Double(tune.shadows); out.highlights = Double(tune.highlights)
@@ -353,7 +471,7 @@ package enum GradeTools {
         var tune = Tune()
         for _ in 0..<6 {
             let now = Stats(source.map { run($0, tune) })
-            tune.exposure = limit(tune.exposure + log2f(toLinear(max(goal.median, 0.01)) / toLinear(max(now.median, 0.01))) / 1.5 * 0.8, 1)
+            tune.exposure = limit(tune.exposure + log2f(light(max(goal.median, 0.01)) / light(max(now.median, 0.01))) / 1.5 * 0.8, 1)
             tune.contrast = limit(tune.contrast + ((goal.p90 - goal.p10) - (now.p90 - now.p10)) * 1.5, 0.7)
             tune.warmth = limit(tune.warmth + (goal.b - now.b) / 18 * 0.8, 1)
             tune.tint = limit(tune.tint + (goal.a - now.a) / 22 * 0.8, 1)
