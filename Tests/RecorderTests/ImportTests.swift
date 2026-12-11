@@ -796,6 +796,16 @@ final class ImportTests: XCTestCase {
         return (edit, wav)
     }
 
+    /// Waits until the look by itself has put its finds in the lists. The look scans the sound for hums too, which takes a while on a busy Mac,
+    /// so it gets a minute; one that never ends fails here, not as an empty list later.
+    @MainActor private func finished(_ edit: EditorModel, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let end = Date().addingTimeInterval(60)
+        while edit.finder.done != nil || edit.finds?.local == nil {
+            guard Date() < end else { return XCTFail("The look for finds did not finish in a minute.", file: file, line: line) }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     private func mac(_ picks: UserDefaults, ask: @escaping @Sendable (String, String) async -> Bool = { _, _ in false }) -> Cleaner.Source {
         picks.set("mac", forKey: "cleanUpWith")
         var answers = Cleaner.Source(ask: ask, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
@@ -814,12 +824,12 @@ final class ImportTests: XCTestCase {
         let learning = Learning(file: dir.appendingPathComponent("learning.jsonl"), defaults: picks)
         edit.learning = learning
         edit.autoFind()
-        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        try await finished(edit)
         XCTAssertEqual(edit.found(.repeats).count, 3, "three cuts, two lines")
         let rows = edit.foundRows(.repeats)
         XCTAssertEqual(rows.count, 2, "two rows")
         XCTAssertEqual(edit.left(.repeats), 2, "the chip counts rows")
-        guard case let .group(three) = rows[0], case let .group(two) = rows[1] else { return XCTFail("groups") }
+        guard rows.count == 2, case let .group(three) = rows[0], case let .group(two) = rows[1] else { return XCTFail("groups") }
         XCTAssertEqual(three.title, "Said 3 times, kept the last")
         XCTAssertEqual(two.title, "Said twice, kept the last")
         // Keep this one before cutting: a find changes in the list, and it is not a step to undo.
@@ -942,7 +952,7 @@ final class ImportTests: XCTestCase {
         edit.change("Cut") { $0.cuts.append(.init(start: handStart, end: handEnd, why: "By hand")) }
         let hand = try XCTUnwrap(edit.timeline.cuts.first { $0.why == "By hand" })
         edit.autoFind()
-        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        try await finished(edit)
         let slip = try XCTUnwrap(edit.found(.slips).first)
         edit.dontCut([slip.id])
         let declined = edit.timeline.declined
@@ -1010,7 +1020,7 @@ final class ImportTests: XCTestCase {
                                                   sound: talk(40, seed: 8), seconds: 40, answers: answers)
         defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
         edit.autoFind()
-        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        try await finished(edit)
         func shot<V: View>(_ view: V, _ name: String, _ width: Double, _ height: Double = 600) async throws {
             let host = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
             host.frame = NSRect(x: 0, y: 0, width: width, height: height)
@@ -1082,7 +1092,7 @@ final class ImportTests: XCTestCase {
         try await shot("1-nothing-found", 294)
         edit.mayFind = { true }
         edit.autoFind()
-        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        try await finished(edit)
         try await shot("2-finds-left", 294)
         try await shot("2-finds-left-narrow", 220)
         edit.show(.fillers)
@@ -1129,7 +1139,7 @@ final class ImportTests: XCTestCase {
         for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
         edit.mayFind = { true }
         edit.autoFind()
-        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        try await finished(edit)
         edit.change("Cut") { $0.cuts.append(.init(start: 30, end: 31.5, why: "Cut")) }
         edit.change("Cut") { $0.cuts.append(.init(start: 35, end: 36, why: "Cut")) }
         edit.show(.repeats)
@@ -1181,7 +1191,7 @@ final class ImportTests: XCTestCase {
         for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
         edit.mayFind = { true }
         edit.autoFind()
-        for _ in 0..<200 where edit.finder.done != nil || edit.finds?.local == nil { try await Task.sleep(for: .milliseconds(50)) }
+        try await finished(edit)
         let first = try XCTUnwrap(edit.found(.repeats).first), n = edit.left(.repeats)
         XCTAssertGreaterThan(n, 1)
         // Said no to: gone, and still gone after another look, and Undo brings it back.
@@ -1291,8 +1301,7 @@ final class ImportTests: XCTestCase {
         edit.learning = learning
         for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
         edit.autoFind()
-        try await Task.sleep(for: .milliseconds(100))
-        for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        try await finished(edit)
         let id = try XCTUnwrap(edit.found(.repeats).first).id
         XCTAssertEqual(learning.all(), [], "finding decides nothing")
         // Cut keeps it, and Cmd Z takes it back.

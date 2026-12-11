@@ -17,6 +17,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - No click when what plays changes under the playhead: a newer sound, undo, Voice off or a peek crossfade over 10 ms. While it plays, the whole voice takes over at the next pause or jump, and the voice still playing is never removed.
 - A newer sound change stops the one being made, so changes never queue up.
 - Tests no longer leave files in your Library; the old ones were moved to the Trash.
+- Looking for hums in the sound is faster, and the finds it holds up come in sooner. Two finder tests that failed on a busy Mac now wait for the finder and fail cleanly.
 
 ## 1.37 (2026-12-09)
 
