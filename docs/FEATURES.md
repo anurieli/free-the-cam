@@ -28,7 +28,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Write and open scripts](features/editing/script.md) | Write, paste or open a text or Markdown file. Edit a line while recording. Recent scripts | Built |
 | [Generate a script](features/editing/script.md) | Say what it is about or paste a link, pick a type, a style and a length, and a script is written from your content library and opens ready to read. Long ones come in parts that each stand alone. Never during a take | Built |
 | [Rate a script](features/editing/script.md) | Good or Bad, and why, above a script that was written for you. The next one takes it into account | Built |
-| [Copy a style from a reel](features/editing/script.md) | Paste a reel's link or drop its video in, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu | Built |
+| [Copy a style from a reel](features/editing/script.md) | Paste a reel's link, drop its video in, or paste its words, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. Add to Style asks first and puts the old version in the Trash | Built |
 | [Screen sharing](features/recording/screen-sharing.md) | Record a screen, window or app while you talk. Just you, screen over you, or you over the screen, switched while recording. Fill, move and resize | Built |
 | [Words as you talk](features/recording/marks.md) | Your words show on the recording bar as you speak, on macOS 26 | Built |
 

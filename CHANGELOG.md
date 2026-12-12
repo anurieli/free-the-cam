@@ -8,6 +8,13 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Good and Bad above a script that was written for you, with a reason. They are kept in `_Playbook/script-feedback.md`, and the next script takes them into account.
 - Copy a style: paste a reel's link or drop its video in, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. A link needs `yt-dlp` on your Mac.
 - Content library folder, in Settings, AI, Scripts. Types and styles are read from it each time and never copied. With no folder, the built-in types are used.
+- A reel's words can be pasted as the style to copy. They come before the link and the video, and need no `yt-dlp`.
+- Add to Style asks first, sends the style as it stands to be updated, keeps its front matter, and moves the old version to the Trash. Save This Style and Add to Style say Style saved or Style updated, and stop when a take starts.
+- With the content library folder gone, ratings and style saves say so and write nothing, instead of making a new folder at the old path.
+- A link that isn't a web page with text, such as a PDF, says so and nothing is sent. A dropped file that isn't a video is refused.
+- The style file asks for real opening lines and the words a reel leans on and never uses, as the format says.
+- Limits: a reel's words to 20,000 characters, playbook text to 400,000. YouTube links fetch sound the app can open.
+- A new script goes in Recent Scripts first, and the app says so when it can't open it right away. A Why you typed is kept when you switch scripts or start a take.
 
 ## 1.39 (2026-12-11)
 

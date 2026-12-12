@@ -15,8 +15,13 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - It uses your Claude plan through Claude Code, or your key when Settings, AI says key.
 - The content library folder is read each time and never copied. The app writes two things there: `_Playbook/script-feedback.md` (your ratings) and, when you save a style, a file in `_Playbook/script-styles/`. With no folder set, ratings go in the app's own folder and the built-in types (Educational, Story, News take) are used.
 - If the feedback file is there but cannot be read, a rating is not saved and the file is left alone.
-- Picking Add to Style rewrites that saved style, with this reel's style folded in.
-- Getting a reel from a link needs `yt-dlp` on this Mac. Without it, drop the video file in.
+- If the content library folder is set but can't be found, ratings, Save This Style and Add to Style say "Your content library folder can't be found. Pick it again in Settings." and write nothing. No folder is made at the old path.
+- Picking Add to Style asks first. Add rewrites that saved style with this reel folded in, and the old version goes to the Trash.
+- Save This Style and Add to Style show "Reading the style..." while they work. Starting a take stops them, and nothing is written or trashed.
+- Getting a reel from a link needs `yt-dlp` on this Mac. Without it, drop the video file in, or paste the reel's words.
+- Pasted words come first, then the link, then the video. Only the first 20,000 characters of a reel's words are used.
+- A link in About must be a web page with text. A PDF, an image, or a page built by JavaScript with no text says so, and nothing is sent. Paste the text in instead.
+- A dropped file that isn't a video is refused: "That isn't a video."
 - Lengths: 30, 60 and 90 seconds are short form. 2, 3, 5, 8 and 10 minutes are long form, in headed parts that each stand alone.
 
 ## How to
@@ -28,10 +33,11 @@ To have one written for you:
 
 1. Press `Cmd+Shift+N`, or choose Generate Script in the script menu or the File menu.
 2. In About, say what it is about, or paste a link on its own line.
-3. Pick a Type, a Style and a Length. For a style from a reel, pick Style, From a link or video, and paste the link or drop the video in. Save This Style keeps it.
-4. Click Generate. The script opens in the panel, ready to read. Cancel stops it.
+3. Pick a Type, a Style and a Length. For a style from a reel, pick Style, From a link or video, and paste the link, drop the video in, or paste the reel's words. Save This Style keeps it.
+4. Click Generate. The script opens in the panel, ready to read. Cancel stops it. If the window can't switch to it, it is in Recent Scripts.
 5. Click Good or Bad above it and say why. The next script takes it into account.
-6. To point it at your content library, choose the folder in Settings, AI, Scripts.
+6. To add another reel to a saved style, open a script made from that reel, click the `...` above it, and pick the style under Add to Style. Click Add.
+7. To point it at your content library, choose the folder in Settings, AI, Scripts, or click the gear in the Generate Script sheet.
 
 ## Decisions
 
@@ -39,7 +45,8 @@ To have one written for you:
 |---|---|---|
 | 2026-12-07 | A script opened in a pop-up window, and not while recording. | It is edited in the panel. |
 | 2026-12-11 | A script was written in another program and pasted in. | Generate Script writes it here from your content library, learns from Good and Bad, and can copy a reel's style. |
+| 2026-12-11 | Add to Style rewrote the style file in place with one click, and a hand-tuned style could be lost. | It asks first, and the old version goes to the Trash. |
 
 ## Code
 
-`ScriptEditing.swift` and `ScriptFile.swift`. Generating: `GenerateScriptSheet.swift`, `ScriptRatingBar.swift`, `ScriptMaker.swift` and `ReelWords.swift` in `Prompter`, and `ScriptWriter.swift` and `ScriptFeedback.swift` in `Assist`.
+`ScriptEditing.swift` and `ScriptFile.swift`. Generating: `GenerateScriptSheet.swift`, `ScriptRatingBar.swift`, `ScriptMaker.swift` and `ReelWords.swift` in `Prompter`, and `ScriptWriter.swift`, `ScriptFeedback.swift`, `ContentLibrary.swift` and `PageText.swift` in `Assist`.
