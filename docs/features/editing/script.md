@@ -15,6 +15,7 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - It uses your Claude plan through Claude Code, or your key when Settings, AI says key.
 - The content library folder is read each time and never copied. The app writes two things there: `_Playbook/script-feedback.md` (your ratings) and, when you save a style, a file in `_Playbook/script-styles/`. With no folder set, ratings go in the app's own folder and the built-in types (Educational, Story, News take) are used.
 - If the feedback file is there but cannot be read, a rating is not saved and the file is left alone.
+- Picking Add to Style rewrites that saved style, with this reel's style folded in.
 - Getting a reel from a link needs `yt-dlp` on this Mac. Without it, drop the video file in.
 - Lengths: 30, 60 and 90 seconds are short form. 2, 3, 5, 8 and 10 minutes are long form, in headed parts that each stand alone.
 
