@@ -1391,8 +1391,10 @@ final class AppModel: ObservableObject {
 
     func scrap() {
         addMark { s, t in
-            let again = s.scrapSpan(at: t, rule: markSettings.scrap, words: clock.bar.said).again != nil
-            return s.scrap(at: t, rule: markSettings.scrap, words: clock.bar.said) ? (again ? "Cut one more sentence" : "Cut last sentence") : nil
+            let span = s.scrapSpan(at: t, rule: markSettings.scrap, words: clock.bar.said)
+            guard s.scrap(at: t, rule: markSettings.scrap, words: clock.bar.said) else { return nil }
+            clock.place.reach(back: span.start, t)
+            return span.again != nil ? "Cut one more sentence" : "Cut last sentence"
         }
     }
     func markIn() {

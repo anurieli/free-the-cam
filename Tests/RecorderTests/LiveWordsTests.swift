@@ -126,4 +126,35 @@ final class LiveWordsTests: XCTestCase {
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(name).png"))
         }
     }
+
+    func testScrapAgainAfterAWait() {
+        let s = session(60, quiet: [10...11, 20...21, 30...31, 40...41, 50...51])
+        s.scrap(at: 60)
+        s.scrap(at: 60)                       // paused: the clock did not move
+        let words = [Word(text: "end.", start: 59, end: 59.5)]
+        add(s, 60, 70, [60...70])             // ten seconds of quiet, and room noise below -45 dB
+        s.scrap(at: 70, words: words)
+        XCTAssertEqual(s.marks.count, 1, "a wait does not start a new cut")
+        guard case let .cut(start, end, .scrap, _) = s.marks[0] else { return XCTFail() }
+        XCTAssertEqual(start, 31, accuracy: 0.06)
+        XCTAssertEqual(end, 70)
+    }
+
+    func testScrapAfterNewWordsIsANewCut() {
+        let s = session(30, quiet: [10...11, 20...21])
+        s.scrap(at: 30)
+        add(s, 30, 33, [])
+        let words = [Word(text: "again", start: 31, end: 32)]
+        s.scrap(at: 33, words: words)
+        XCTAssertEqual(s.marks.count, 2)
+    }
+
+    func testScrapGoesBackToTheStart() {
+        let quiet = stride(from: 3.0, to: 120, by: 4).map { $0...($0 + 0.8) }
+        let s = session(120, quiet: quiet)
+        for _ in 0..<40 { s.scrap(at: 120) }
+        guard case let .cut(start, _, _, _) = s.marks.last else { return XCTFail() }
+        XCTAssertEqual(start, 0)
+        XCTAssertEqual(s.marks.count, 1)
+    }
 }

@@ -168,10 +168,10 @@ package final class TakeSession {
         levels.append((t, rmsDB))
     }
 
-    /// What Scrap would cut now. `again` is the cut it makes longer: pressing it again right away goes back another sentence.
+    /// What Scrap would cut now. `again` is the cut it makes longer: pressing it again, however long after, goes back another sentence until something new is said.
     package func scrapSpan(at now: Double, rule: ScrapRule, words: [Word] = []) -> (start: Double, end: Double, again: Int?) {
         if let i = marks.indices.last, case let .cut(start, end, .scrap, _) = marks[i], now >= end,
-           now - end < 1.5 || now - end < 6 && sound(from: end, to: now) < 0.5 {
+           words.isEmpty ? sound(from: end, to: now) < 0.5 : !words.contains(where: { $0.start >= end - 0.05 }) {
             return (sentence(before: start, rule, words) ?? back(start, rule, words), now, i)
         }
         return (sentence(before: now, rule, words) ?? back(now, rule, words), now, nil)

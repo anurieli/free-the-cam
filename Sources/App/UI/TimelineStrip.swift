@@ -88,6 +88,17 @@ struct BarPlace: Equatable {
     func slider(_ length: Double) -> Double { min(1, max(0, log(perSecond(length) / least(length)) / max(log(Self.most / least(length)), 0.01))) }
     mutating func slide(to v: Double, _ length: Double) { zoom(by: least(length) * exp(v * log(Self.most / least(length))) / perSecond(length), length) }
 
+    /// Zooms out, staying live, until `t` is in view with two seconds to spare.
+    mutating func reach(back t: Double, _ length: Double) {
+        guard t < start(length) else { return }
+        let need = max(length - (t - 2), 1)
+        let fit = room / need
+        if fit <= least(length) * 1.001 { return showAll() }
+        whole = false
+        scale = fit
+        left = nil
+    }
+
     mutating func showAll() { whole = true; left = nil }
     mutating func live() { if whole { whole = false; scale = Self.usual }; left = nil }
 }

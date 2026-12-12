@@ -115,4 +115,20 @@ final class BarTests: XCTestCase {
         XCTAssertNil(model.clock.bar.picked)
         model.pickOnBar(from: 50, to: 60)
     }
+
+    func testReachBackStaysLive() {
+        var p = BarPlace()
+        p.width = 404                          // 10 seconds at the usual scale
+        p.reach(back: 70, 100)
+        XCTAssertTrue(p.following)
+        XCTAssertLessThanOrEqual(p.start(100), 70)
+        var q = BarPlace()
+        q.width = 404
+        q.reach(back: 95, 100)                 // already in view: nothing changes
+        XCTAssertEqual(q, BarPlace(width: 404))
+        XCTAssertEqual(q.start(100), 90, accuracy: 0.5)
+        let was = p
+        p.reach(back: 95, 100)                 // zoomed out already, and 95 is in view
+        XCTAssertEqual(p, was)
+    }
 }
