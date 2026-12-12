@@ -23,7 +23,8 @@ The one list of what the app does today. Updated with every change. Last updated
 | Finish the take before quitting | Automatic | Built |
 | Warn under 10 GB free, stop under 2 GB | Automatic | Built |
 | Pick size, frames a second and type, reconnect, see the USB speed | Camera settings | Choosing tested, panel and reconnecting built |
-| Show only what a camera can change: Center Stage on or off, a phone's Desk View as a camera and the way back, and the Mac's Video Effects panel. No zoom, focus or exposure, because macOS gives apps none | Camera settings, Picture | Which camera gets which row tested with made-up cameras. Checked on a real iPhone only for what it reports; switching Center Stage and Desk View in a take not tried yet |
+| Zoom in on any camera, 1x to 4x, and move the zoomed picture left, right, up and down. Kept for each camera. The recording keeps the whole picture; only the finished video is zoomed, in the preview, the editor and every export | Picture, Zoom | Placement, the picture drawn, and a whole export checked by pixels with generated video. Real camera not tried by hand |
+| Show what a camera can change: Center Stage (wider view) on or off, and the Mac's Video Effects panel. Nothing for a camera that has neither | Picture | Which camera gets which row tested with made-up cameras. Checked on a real iPhone only for what it reports |
 | Go down a size when nothing arrives | Automatic, in Auto | Which size is tested, the rest built |
 | Camera and mic off when not recording | Automatic, click the picture to turn on | When they go off is tested, with a real camera built |
 | Mirror a camera for new takes | Picture panel | Built |
@@ -286,7 +287,8 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
 - **Camera on and off**: To save battery, the camera and mic are only on when you need them. Click the black picture to see yourself, or just press R. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
 - **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving.
-- **Camera look**: In Picture, under the sizes, when your camera can do it. Center Stage uses the wide lens and keeps you in the picture, also in Control Center. With an iPhone, Desk View is a wide picture of your desk: choose Use it, and Back to go to the phone's camera. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app zoom a camera or set its focus. The picture is still saved at the camera's own size.
+- **Zoom the picture**: In Picture, the Zoom slider zooms in on the middle of your camera's picture, from Wide (all of it) up to 4x. The buttons jump to 1.5x, 2x or 3x. When you are zoomed in, two more sliders move left and right and up and down. Zoom is kept for each camera. Your recording always keeps the whole picture: only the finished video is zoomed, so you can change it later in the editor. A big zoom looks softer, because it is a smaller part of the picture. It works with any camera.
+- **Camera look**: In Picture, when your camera can do it. Wider view turns on Center Stage, which uses an iPhone's wide lens and keeps you in the picture. It is also in Control Center. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app change a lens or a camera's focus, so zoom is done on the picture.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
@@ -596,7 +598,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.40**: Camera look, in Picture. With an iPhone, turn on Center Stage for a wide picture that follows you, or use its Desk View. Video Effects opens the Mac's panel for Studio Light and portrait. Only what your camera can do is shown.
+- **Version 1.41**: Zoom, in Picture. Zoom in on the middle of any camera, up to 4x, and move left, right, up and down. The recording keeps the whole picture. With an iPhone you can also turn on Center Stage for a wider view, and Video Effects opens the Mac's panel for Studio Light and portrait.
 - **Version 1.39**: Moody blue is a cool, quiet look now. The whole room goes cool, colors are soft and blacks stay deep, while skin stays warm.
 - **Version 1.38**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
 - **Version 1.37**: Color looks professional. Each palette is a film-like look instead of a tint, skin stays natural, and bright parts roll off softly.
