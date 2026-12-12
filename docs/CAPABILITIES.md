@@ -15,6 +15,7 @@ The one list of what the app does today. Updated with every change. Last updated
 | Save the mic as its own 48 kHz, 24-bit WAV | Automatic | Tested |
 | Keep a playable file if the app crashes | Automatic | Tested with a forced quit |
 | Pick the camera, mic and picture size | Menus at the top | Built |
+| A camera that sends its picture the other way up, between black bands, is set to the same size turned around before a take, with a message | Automatic | Band finding tested with generated frames and a real frame from an Osmo held sideways at 1080x1920. The turn itself not yet tried with a live camera |
 | Pick the landscape picture when the same size comes both ways up | Format set to Auto | Tested |
 | Skip Bluetooth mics unless nothing else is there | Automatic | Built |
 | Save as HEVC or ProRes 422 HQ | Settings | HEVC tested, ProRes used for a real take |
@@ -283,7 +284,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 - **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
 - **Camera on and off**: To save battery, the camera and mic are only on when you need them. Click the black picture to see yourself, or just press R. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
-- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. A green dot means the picture is arriving.
+- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.

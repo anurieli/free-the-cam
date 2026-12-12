@@ -32,6 +32,7 @@ Record, pause, stop, mute, throw away.
 5. To record a second camera too, click Picture and choose a Second camera. To film to your camera's own card instead, see [Camera records to its own card](own-card.md).
 6. To save a take as vertical, change Frame before you record, or later in the editor.
 7. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
+8. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, Free the Cam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
 
 ## Decisions
 
@@ -46,6 +47,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-07 | The camera and mic ran the whole time the app was open, also while editing, and used battery. | They are off unless you record or turn them on. |
 | 2026-12-08 | Two cameras filmed one take, and the second one's file had to be lined up by sound afterwards. | A second camera can record at the same time, on the same clock, so its place is known exactly. With None, recording is as before. |
 | 2026-12-08 | Another app opened the same camera in the middle of a take and macOS changed its size. The new frames were stretched into the file for the rest of the take, and nobody was told. | Frames of another size are fitted with bars, never stretched. A message, tries to set the format again, and notes on the timeline. |
+| 2026-12-12 | An Osmo held sideways was set to 1080p tall. It sent a 1080x607 picture between black bands in a tall frame, so with you over the screen the camera floated as a tall box with black ends, and the small picture was blown up and soft. | Before a take, black bands at both ends of the picture for 3 seconds set the same size turned around, at the same speed and type, and say so. It turns once for each setting, so a camera that bands both ways is not turned back and forth. |
 | 2026-12-07 | ProRes made a 17 minute take 35 GB, and nothing said the setting was why. | Someone on ProRes is asked once whether to switch to HEVC. The setting never changes by itself. |
 
 ## Code

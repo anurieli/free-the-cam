@@ -335,6 +335,7 @@ final class AppModel: ObservableObject {
         }
         if let camera = engine as? CaptureEngine {
             camera.onPictureChange = { [weak self] text in DispatchQueue.main.async { MainActor.assumeIsolated { self?.pictureNotice = text } } }
+            camera.onTurned = { [weak self] text in DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(text) } } }
             camera.onSecondProblem = { [weak self] why in DispatchQueue.main.async { MainActor.assumeIsolated { self?.problem = why } } }
             camera.secondPicture = { [weak self] image in
                 DispatchQueue.main.async { MainActor.assumeIsolated { if let self, self.isTaking { self.secondPicture = image } } }

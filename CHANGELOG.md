@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.39.1 (2026-12-12)
+
+- A camera held sideways but set to send a tall picture puts black bars above and below you, and your picture is small. Free the Cam now sees the bars before you record and sets the same size turned around, so you come through whole and sharp. With you over the screen, the camera box is your picture again, not a tall box with black ends. A message at the top says what changed.
+
 ## 1.39 (2026-12-11)
 
 - Moody blue is new: a cool, quiet look. The whole room goes cool, white walls too, colors are soft, blacks stay deep and contrast is gentle. Skin stays warm.
