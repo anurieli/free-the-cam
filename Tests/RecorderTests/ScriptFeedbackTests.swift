@@ -95,6 +95,17 @@ final class ScriptFeedbackTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), bytes)
     }
 
+    /// An editor that trims trailing spaces leaves "Why:" and "Script:" with nothing after the colon.
+    func testEntryWithoutTheSpaceAfterTheColonIsRead() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "# Script feedback\n\n## 2026-12-11 | Good | Story | None | 60 seconds\nScript:a.md\nWhy:\n".write(to: file, atomically: true, encoding: .utf8)
+        let log = ScriptFeedback(file: file)
+        XCTAssertEqual(log.all(), [ScriptRating(date: "2026-12-11", good: true, type: "Story", style: "None", length: "60 seconds", script: "a.md", why: "")])
+        try log.save(rating("a.md", good: false, why: "now"))
+        XCTAssertEqual(log.all().count, 1)
+        XCTAssertEqual(log.all().first?.why, "now")
+    }
+
     func testNoFileIsEmpty() {
         let log = ScriptFeedback(file: file)
         XCTAssertTrue(log.all().isEmpty)

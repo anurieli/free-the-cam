@@ -72,6 +72,18 @@ final class ContentLibraryTests: XCTestCase {
         XCTAssertEqual(library.types().first?.text, "Rant body")
     }
 
+    func testFrontMatterIsStrippedFromCRLFFiles() throws {
+        try write("_Playbook/script-types/Rant.md", "---\r\ntype: x\r\n---\r\nRant body\r\n")
+        XCTAssertEqual(ContentLibrary(folder: dir).types().first?.text, "Rant body")
+    }
+
+    func testSameNameTwiceIsOneChoiceAndMarkdownWins() throws {
+        try write("_Playbook/script-styles/Rant.txt", "TEXT")
+        try write("_Playbook/script-styles/Rant.md", "MARKDOWN")
+        let styles = ContentLibrary(folder: dir).styles()
+        XCTAssertEqual(styles, [ContentLibrary.Choice(name: "Rant", text: "MARKDOWN")])
+    }
+
     func testMissingFolder() {
         let library = ContentLibrary(folder: dir.appendingPathComponent("not-there"))
         XCTAssertTrue(library.missing)

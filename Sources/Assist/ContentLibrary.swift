@@ -57,12 +57,15 @@ package struct ContentLibrary: Sendable {
     // MARK: Reading
 
     /// The `.md` and `.txt` files in a folder, by name without regard to case. Dot files are skipped.
+    /// One choice per name: with `Rant.md` and `Rant.txt`, the first in that order wins.
     private static func choices(in folder: URL) -> [Choice] {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        var seen = Set<String>()
         return files
             .filter { ["md", "txt"].contains($0.pathExtension.lowercased()) && !$0.lastPathComponent.hasPrefix(".") }
             .sorted { $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending }
             .compactMap { file in read(file).map { Choice(name: file.deletingPathExtension().lastPathComponent, text: $0) } }
+            .filter { seen.insert($0.name.lowercased()).inserted }
     }
 
     /// UTF-8 text, not empty, not over `largest`, with any front matter taken off.
@@ -74,10 +77,11 @@ package struct ContentLibrary: Sendable {
     }
 
     /// A leading `---` block, up to the next `---` line, is not part of the words.
+    /// Any line ending counts, so a file saved with Windows line endings reads the same.
     private static func withoutFrontMatter(_ text: String) -> String {
-        let lines = text.components(separatedBy: "\n")
-        guard lines.first?.trimmingCharacters(in: .whitespaces) == "---",
-              let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" }) else { return text }
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        guard lines.first?.trimmingCharacters(in: .whitespacesAndNewlines) == "---",
+              let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == "---" }) else { return text }
         return lines[(end + 1)...].joined(separator: "\n")
     }
 

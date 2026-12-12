@@ -51,6 +51,8 @@ final class ScriptMakerTests: XCTestCase {
     override func tearDownWithError() throws {
         defaults.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: dir)
+        // With no library folder, ratings go to the app's own file, which in tests is one shared file in temp.
+        try? FileManager.default.removeItem(at: ScriptFeedback.url)
     }
 
     private func write(_ path: String, _ text: String) throws {
@@ -291,6 +293,49 @@ final class ScriptMakerTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? Trouble, Trouble("Pick a content library folder in Settings first."))
         }
+    }
+
+    private static let gone = Trouble("Your content library folder can't be found. Pick it again in Settings.")
+
+    /// A script made from a reel, then the library folder renamed away.
+    private func madeThenLibraryGone() async throws -> (ScriptMaker, URL) {
+        let m = maker()
+        m.about = "notes"
+        m.style = .copy
+        m.copyLink = "https://x"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        try FileManager.default.removeItem(at: library)
+        calls.answer = #"{"manifest":"M"}"#
+        return (m, url)
+    }
+
+    func testRatingWithTheLibraryGoneWritesNothing() async throws {
+        let (m, url) = try await madeThenLibraryGone()
+        XCTAssertThrowsError(try m.rate(url, good: true, why: "x")) { XCTAssertEqual($0 as? Trouble, Self.gone) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: library.path))
+    }
+
+    func testSaveStyleWithTheLibraryGoneWritesNothing() async throws {
+        let (m, url) = try await madeThenLibraryGone()
+        do {
+            try await m.saveStyle(from: url, name: "Punchy")
+            XCTFail("should refuse")
+        } catch {
+            XCTAssertEqual(error as? Trouble, Self.gone)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: library.path))
+    }
+
+    func testAddToStyleWithTheLibraryGoneWritesNothing() async throws {
+        let (m, url) = try await madeThenLibraryGone()
+        do {
+            try await m.addToStyle("Punchy", from: url)
+            XCTFail("should refuse")
+        } catch {
+            XCTAssertEqual(error as? Trouble, Self.gone)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: library.path))
     }
 
     func testMissingLibraryStillGenerates() async throws {

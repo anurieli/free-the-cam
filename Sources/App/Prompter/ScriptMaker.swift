@@ -245,7 +245,15 @@ final class ScriptMaker: ObservableObject {
         day.dateFormat = "yyyy-MM-dd"
         let rating = ScriptRating(date: day.string(from: source.today()), good: good, type: made.type, style: made.style, length: made.length,
                                   script: script.lastPathComponent, why: why)
-        try ScriptFeedback.picked(source.library()).save(rating)
+        try ScriptFeedback.picked(writableLibrary()).save(rating)
+    }
+
+    /// The library to write in. A folder that is set and gone is never made again: that would hide that it moved,
+    /// and split the log. Only `_Playbook` and `_Playbook/script-styles` are ever created, under a folder that is there.
+    private func writableLibrary() throws -> ContentLibrary {
+        let library = source.library()
+        if library.missing { throw Trouble("Your content library folder can't be found. Pick it again in Settings.") }
+        return library
     }
 
     func rating(_ script: URL) -> ScriptRating? {
@@ -255,7 +263,7 @@ final class ScriptMaker: ObservableObject {
     // MARK: Styles
 
     private func styleFolder() throws -> URL {
-        guard let folder = source.library().stylesFolder else { throw Trouble("Pick a content library folder in Settings first.") }
+        guard let folder = try writableLibrary().stylesFolder else { throw Trouble("Pick a content library folder in Settings first.") }
         return folder
     }
 

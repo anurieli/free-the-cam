@@ -54,12 +54,20 @@ package struct ScriptFeedback: Sendable {
     }
 
     /// The entry that starts at this line, if one does.
+    /// "Script:" and "Why:" are read with or without the space after the colon, since an editor may trim it.
     private static func entry(_ lines: [String], at i: Int) -> ScriptRating? {
-        guard i + 2 < lines.count, lines[i].hasPrefix("## "), lines[i + 1].hasPrefix("Script: "), lines[i + 2].hasPrefix("Why: ") else { return nil }
+        guard i + 2 < lines.count, lines[i].hasPrefix("## "),
+              let script = value(lines[i + 1], "Script:"), let why = value(lines[i + 2], "Why:") else { return nil }
         let parts = lines[i].dropFirst(3).components(separatedBy: " | ")
         guard parts.count == 5, parts[1] == "Good" || parts[1] == "Bad" else { return nil }
-        return ScriptRating(date: parts[0], good: parts[1] == "Good", type: parts[2], style: parts[3], length: parts[4],
-                            script: String(lines[i + 1].dropFirst(8)), why: String(lines[i + 2].dropFirst(5)))
+        return ScriptRating(date: parts[0], good: parts[1] == "Good", type: parts[2], style: parts[3], length: parts[4], script: script, why: why)
+    }
+
+    /// What follows the label, one space after it taken off.
+    private static func value(_ line: String, _ label: String) -> String? {
+        guard line.hasPrefix(label) else { return nil }
+        let rest = line.dropFirst(label.count)
+        return String(rest.hasPrefix(" ") ? rest.dropFirst() : rest)
     }
 
     /// Newest first.
