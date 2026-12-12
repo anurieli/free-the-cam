@@ -1,3 +1,4 @@
+import Document
 import Capture
 import SwiftUI
 
@@ -13,31 +14,106 @@ struct CameraButton: View {
             }
         }
         .focusable(false)
-        .disabled(model.isTaking)
-        .howTo("Camera settings", "Choose the size and speed of the picture, or reconnect the camera.")
-        .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock) }
+        // Open during a take too: Zoom can be changed while recording. The rest of the panel waits.
+        .howTo("Camera settings", "Choose the size and speed of the picture, zoom in, or reconnect the camera.")
+        .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock, scene: model.scene) }
     }
 }
 
 struct CameraPanel: View {
     @ObservedObject var model: AppModel
     @ObservedObject var clock: ClockModel
+    @ObservedObject var scene: SceneModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.ownCard ? "Camera records to its own card" : model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
-            if model.ownCard { reference } else { arriving }
-            if !model.ownCard, model.cameraID != nil {
-                Toggle("Mirror: flip new takes left to right", isOn: Binding(get: { model.isMirrored(model.cameraID) }, set: { model.setMirrored($0) }))
-                    .howTo("Mirror")
+            // Zoom is only a change to the finished picture, so it works during a take, and is noted at that moment.
+            if !model.ownCard, model.cameraID != nil { zoom }
+            Group {
+                if model.ownCard { reference } else { arriving }
+                if !model.ownCard, model.cameraID != nil {
+                    Toggle("Mirror: flip new takes left to right", isOn: Binding(get: { model.isMirrored(model.cameraID) }, set: { model.setMirrored($0) }))
+                        .howTo("Mirror")
+                }
+                if !model.ownCard, model.cameraID != nil { second }
+                if !model.ownCard || model.cameraID != nil { settings }
             }
-            if !model.ownCard, model.cameraID != nil { second }
-            if !model.ownCard || model.cameraID != nil { settings }
+            .disabled(model.state != .idle)
         }
         .focusable(false)
         .padding(18)
         .frame(width: 350)
-        .disabled(model.state != .idle)
+        .onAppear { model.refreshLook() }
+    }
+
+    /// Only what this camera can do. macOS gives apps no lens control, so besides Zoom it is Center Stage and Video Effects.
+    @ViewBuilder private var looks: some View {
+        let look = model.look
+        if !look.isEmpty {
+            Divider()
+            if look.centerStage {
+                Toggle("Wider view: Center Stage keeps you in the picture", isOn: Binding(get: { look.centerStageOn }, set: { model.setCenterStage($0) }))
+                    .howTo("Camera look", "Uses the wide lens and keeps you in the picture. It is a setting of your Mac, also in Control Center.")
+            }
+            if look.effects {
+                lookRow("Studio Light, portrait and reactions", button: "Video Effects") { model.openVideoEffects() }
+            }
+        }
+    }
+
+    private func lookRow(_ text: String, button: String, _ action: @escaping () -> Void) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button(button, action: action).howTo("Camera look")
+        }
+    }
+
+    /// The slider sticks to Wide and to the steps on the buttons, so it is easy to land on them.
+    static func snapped(_ z: Double) -> Double {
+        for k in [1.0, 1.5, 2.0, 3.0] where abs(z - k) < (k == 1 ? 0.08 : 0.05) { return k }
+        return z
+    }
+
+    /// Looking at the middle is easy to land on too.
+    static func centered(_ v: Double) -> Double { abs(v) < 0.06 ? 0 : v }
+
+    /// Zoom in on the picture. The camera still records all of it: only the finished picture is cropped, so it can be changed later.
+    @ViewBuilder private var zoom: some View {
+        let z = scene.zoom
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Zoom")
+                Slider(value: Binding(get: { z }, set: { model.setZoom(Self.snapped($0)) }), in: 1...SceneLayout.mostZoom)
+                Text(String(format: "%.1fx", z)).monospacedDigit().frame(width: 38, alignment: .trailing)
+            }
+            .howTo("Zoom the picture", "Zooms in on the middle of the picture. The camera still records all of it.")
+            HStack(spacing: 6) {
+                ForEach([1.0, 1.5, 2.0, 3.0], id: \.self) { k in
+                    Button(k == 1 ? "Wide" : String(format: "%g", k) + "x") { model.setZoom(k) }
+                        .buttonStyle(.bordered).controlSize(.small)
+                        .disabled(abs(z - k) < 0.01)
+                        .howTo("Zoom the picture")
+                }
+            }
+            if z > 1.0001 {
+                HStack {
+                    Text("Left and right")
+                    Slider(value: Binding(get: { scene.panX }, set: { model.setZoom(z, panX: Self.centered($0)) }), in: -1...1)
+                }
+                .howTo("Zoom the picture", "Moves the zoomed picture left or right.")
+                HStack {
+                    Text("Up and down")
+                    Slider(value: Binding(get: { scene.panY }, set: { model.setZoom(z, panY: Self.centered($0)) }), in: -1...1)
+                }
+                .howTo("Zoom the picture", "Moves the zoomed picture up or down.")
+                if clock.width > 0 {
+                    Text("Shows the middle \(Int(Double(clock.width) / z)) x \(Int(Double(clock.height) / z)) of the camera. The recording keeps all of it.")
+                        .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 
     /// Another camera, filmed at the same time. Each take gets its file, and nothing is switched for you.

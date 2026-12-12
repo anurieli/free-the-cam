@@ -31,6 +31,11 @@ package struct EditMedia {
     private let assets: [AVAsset]
     /// The takes recorded over parts of this one, by movie file name.
     package var fills: [String: EditMedia] = [:]
+    /// The room made ready for this take. Drawn only while the timeline names it.
+    package var room: RoomLook?
+
+    /// The room to draw for `t`, if it names the one made ready.
+    package func room(_ t: Timeline) -> RoomLook? { room.flatMap { t.room?.id == $0.id ? $0 : nil } }
 
     package func pieces(_ t: Timeline) -> [Timeline.Piece] { t.pieces(in: length, files: Set(fills.keys)) }
 
@@ -136,9 +141,16 @@ package struct EditMedia {
     }
 
     /// The finished picture, in pixels.
-    package func frameSize(_ t: Timeline) -> CGSize {
+    /// The edited picture's size. `room: false`: the camera's frame as without a room, which is what the raw package describes, since it carries the recordings, not the room's picture.
+    package func frameSize(_ t: Timeline, room withRoom: Bool = true) -> CGSize {
+        if withRoom, room(t) != nil { return RoomCanvas.size }
+        return frame(t).size(camera: uprightSize(t))
+    }
+
+    /// The camera's picture turned upright, as recorded, before any shape fix.
+    package func uprightSize(_ t: Timeline) -> CGSize {
         let base = base(t), turned = base.size.applying(base.transform)
-        return frame(t).size(camera: CGSize(width: abs(turned.width), height: abs(turned.height)))
+        return CGSize(width: abs(turned.width), height: abs(turned.height))
     }
 
     /// Its layouts, as recorded or as changed since.
@@ -203,6 +215,7 @@ package struct EditMedia {
         var stretched: [ShapeRun] = []
         var voiceMap: [LiveVoice.Segment] = [], wavs: [URL] = []
         func samples(_ t: CMTime) -> Int { Int(CMTimeConvertScale(t, timescale: 48000, method: .roundHalfAwayFromZero).value) }
+        var second: [(at: Double, end: Double)] = []
         // Placed by running total, so picture and voice cannot drift apart.
         var total = 0.0
         for piece in pieces {
@@ -228,14 +241,17 @@ package struct EditMedia {
                         }
                     }
                     if m.hasPicture {
-                        turns.append((total + shot.range.start - r.start, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
+                        let begin = total + shot.range.start - r.start
+                        // Camera 2: graded with its own color, and drawn without a room.
+                        let two = from.map { t.angles?[$0.movie.lastPathComponent]?.contains { $0.file == m.movie.lastPathComponent } == true } ?? false
+                        if two { second.append((begin, begin + shot.range.length)) }
+                        turns.append((begin, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
                         if t.flipped == true || m.size != base.size || m.transform != base.transform { mixed = true }
                         // Only the recording's own frames: they are in its file's time. Another camera's file is not stretched.
                         if let from, m.movie == from.movie, let fixes = t.shapes?[from.movie.lastPathComponent], !fixes.isEmpty {
-                            let begin = total + shot.range.start - r.start
                             stretched.append(ShapeRun(at: begin, end: begin + shot.range.length, fileStart: shot.range.start, fixes: fixes))
                         }
-                        if t.hasColor, let from { colors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: t.angles?[from.movie.lastPathComponent]?.contains { $0.file == m.movie.lastPathComponent } == true, in: shot.range, at: total + shot.range.start - r.start) }
+                        if t.hasColor, let from { colors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: two, in: shot.range, at: begin) }
                     }
                 }
                 let plan = from?.layouts(t) ?? SceneFile()
@@ -254,8 +270,10 @@ package struct EditMedia {
         }
         var video: AVMutableVideoComposition?
         let colored = colors.contains { $0.grade != nil }
+        let room = room(t)
         stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
-        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty {
+        let zoomed = scenes.contains { $0.scene.isZoomed }
+        if let videoOut, hasScreen || zoomed || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = frameSize(t)
@@ -263,10 +281,10 @@ package struct EditMedia {
             let end = max(out.duration, Self.time(total))
             func instruction(_ range: CMTimeRange, passthrough: Bool = false) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces,
-                                 colors: colored ? colors : [], shapes: stretched, passthrough: passthrough ? videoOut.trackID : nil)
+                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
-            let plain = !hasScreen && shape == .native && t.hidden.isEmpty && !mixed && !colored && base.transform == .identity
+            let plain = !hasScreen && !zoomed && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity
             if plain, !stretched.isEmpty {
                 var parts: [CMTimeRange] = []
                 for run in stretched {

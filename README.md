@@ -22,13 +22,15 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Fix it while you record.** Flub a sentence? Press `X`, say it again, and the bad one is marked to cut. Mark a longer bad part with `I` and `O`, star a good moment with `K`, or scroll back and cut an older sentence. Pause a new take and you can play it back, split it, bring a cut back, or hide the cuts to see only what stays, then continue recording. Press `E` to go back and fix a part right there, then `E` again to keep recording, all in one video.
 
-**Script and screen.** Read from a teleprompter, beside you or in a box over the picture, and let Follow Voice scroll it as you read. Share a screen, a window or an app, over you or behind you, and switch while you record.
+**Script and screen.** Read from a teleprompter, beside you or in a box over the picture, and let Follow Voice scroll it as you read. Or have a script written for you from a link or your notes, in your own content library's voice, in the background while the panel shows how it is going, and rate it Good or Bad so the next one is better. Copy how a reel you like is written from its link, its video or its words. Share a screen, a window or an app, over you or behind you, and switch while you record.
 
 ![On macOS 26, your words show up as you talk. The red part is cut.](docs/images/recording-bar.png)
 
 **Bring in a video filmed somewhere else.** Filmed on a real camera? Import its file, or attach it to the take you recorded here. It's lined up with your mic by sound, part by part if you paused, and your cuts stay. The original is never moved.
 
 **Edit.** Open a take to play it with the cuts skipped. Cut, split, move a part, make it shorter, duplicate it, silence the voice, and clean up the sound. Record over a part, insert one you forgot, or continue from the end. Undo anything, even after you quit. Your recording is never changed.
+
+**Rooms.** Film in a corner and look like you filmed in a big office. Click Expand the Room and the AI makes a room around your frame, and puts you in it. Your own picture is always the real one. It is the same room every time, with the same desk, laptop, mug, poster, plant and bookcase, so two takes look like one room. Every room is kept as a setting: click it on any take, and if that take is framed differently it is made again to fit, with the same desk. If a room is not good, click Give feedback and write what is off: it is kept on your Mac with the room's pictures, for the next round of fixes. It needs a KIE key, and a room costs about 25 cents, up to 50 if a picture has to be made again.
 
 **Masking.** Hide a face, a name or anything else with a box, an oval or a shape you draw. It can stay still or follow the thing. It's hidden in the videos you export, and your recording is not changed.
 

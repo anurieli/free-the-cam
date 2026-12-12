@@ -86,12 +86,14 @@ struct EditorHeader: View {
     }
 
     @ViewBuilder private var tools: some View {
-        Picker("Frame", selection: Binding(get: { edit.frame }, set: { new in
-            let changed = new != edit.frame && !edit.timeline.hidden.isEmpty
-            edit.setFrame(new)
-            if changed { model.say("New frame. Check that your blurs still cover things.") }
-        })) {
-            ForEach(FrameShape.allCases) { Text($0.label).tag($0) }
+        // A menu of actions, not a picker: Frame: room opens Room every time, also when it is the one shown.
+        Menu {
+            ForEach(FrameShape.allCases) { shape in
+                Toggle(shape.label, isOn: Binding(get: { edit.room == nil && edit.frame == shape }, set: { _ in edit.pickFrame(shape) }))
+            }
+            Toggle("Frame: room", isOn: Binding(get: { edit.room != nil }, set: { _ in UserDefaults.standard.set("room", forKey: "editPanel") }))
+        } label: {
+            Text(edit.room != nil ? "Frame: room" : edit.frame.label)
         }
         .labelsHidden().frame(width: 140).focusable(false)
         .howTo("Frame")

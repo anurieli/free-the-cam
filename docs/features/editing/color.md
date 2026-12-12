@@ -48,6 +48,7 @@ Change how the picture looks. Only the picture changes: while it plays and in ev
 | 2026-12-08 | A part's own color must survive moves and copies. | Kept per recording, in that recording's time. |
 | 2026-12-08 | Videos that went through the compositor came out a little bright in the middle tones. | It writes frames back in the color space they came in. |
 | 2026-12-09 | Palettes pulled the picture toward five colors, so they looked like a flat tint, and contrast was set on each channel apart, which shifted colors. | The engine works like a colorist's: in light, contrast on brightness, skin kept, each palette a film-like look, a soft roll-off in the highlights. Same palettes, same saved files, tried first on a real take. Grain and other texture were left out on purpose: color is only color. |
+| 2026-12-11 | The owner shared a reference look to aim for, a cool, quiet room, and Moody blue did not match it. | Moody blue was retuned to it: cool everywhere, the brights too, so white walls go blue-grey; quiet colors; deep blacks; gentle contrast; skin kept warm. Chosen over adding a ninth palette, to keep the panel small. Takes already on Moody blue show the new look. |
 
 ## Code
 

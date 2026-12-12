@@ -1,6 +1,6 @@
 # What Free the Cam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-08.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-12.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -15,6 +15,7 @@ The one list of what the app does today. Updated with every change. Last updated
 | Save the mic as its own 48 kHz, 24-bit WAV | Automatic | Tested |
 | Keep a playable file if the app crashes | Automatic | Tested with a forced quit |
 | Pick the camera, mic and picture size | Menus at the top | Built |
+| A camera that sends its picture the other way up, between black bands, is set to the same size turned around before a take, with a message | Automatic | Band finding tested with generated frames and a real frame from an Osmo held sideways at 1080x1920. The turn itself not yet tried with a live camera |
 | Pick the landscape picture when the same size comes both ways up | Format set to Auto | Tested |
 | Skip Bluetooth mics unless nothing else is there | Automatic | Built |
 | Save as HEVC or ProRes 422 HQ | Settings | HEVC tested, ProRes used for a real take |
@@ -22,6 +23,8 @@ The one list of what the app does today. Updated with every change. Last updated
 | Finish the take before quitting | Automatic | Built |
 | Warn under 10 GB free, stop under 2 GB | Automatic | Built |
 | Pick size, frames a second and type, reconnect, see the USB speed | Camera settings | Choosing tested, panel and reconnecting built |
+| Zoom in on any camera, 1x to 4x, and move the zoomed picture left, right, up and down. Kept for each camera. The recording keeps the whole picture; only the finished video is zoomed, in the preview, the editor and every export | Picture, Zoom | Placement, the picture drawn, and a whole export checked by pixels with generated video. Real camera not tried by hand |
+| Show what a camera can change: Center Stage (wider view) on or off, and the Mac's Video Effects panel. Nothing for a camera that has neither | Picture | Which camera gets which row tested with made-up cameras. Checked on a real iPhone only for what it reports |
 | Go down a size when nothing arrives | Automatic, in Auto | Which size is tested, the rest built |
 | Camera and mic off when not recording | Automatic, click the picture to turn on | When they go off is tested, with a real camera built |
 | Mirror a camera for new takes | Picture panel | Built |
@@ -61,6 +64,13 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Jump to a line | Click it | Built |
 | Change the script's text size | Buttons above the script, or `+`, `-` | Sizes tested, buttons built |
 | Follow Voice, processed on this Mac | `V`, or the switch above the script | Matching tested, real speech not |
+| Write a script from what you say or a link, a type, a style and a length, as a new file that opens ready to read | `Cmd+Shift+N`, script menu, File menu | Built, not tried with Claude |
+| Say "Stop the take first" during a take, and "Still writing a script" while one is being written. Starting a take stops it | Automatic | Built |
+| Long scripts in headed parts that each stand alone | Length 2 to 10 minutes | Built, not tried with Claude |
+| Good or Bad with a reason, kept in `_Playbook/script-feedback.md` and used for the next script | Above a generated script | Built, not tried with Claude |
+| Copy a style from a reel's link, a dropped video or its pasted words, and save it in `_Playbook/script-styles/`. Add to Style asks first and moves the old version to the Trash | Style, From a link or video | Built. A link needs `yt-dlp` |
+| Read types and styles from your content library folder each time, never copy it | Settings, AI, Scripts | Built |
+| Keep every generated script in a log on this Mac: what you put in, what was pulled in, what was sent, what came out and each rating, one file each, never deleted by the app | Settings, AI, Scripts, Generation log, Show in Finder | Built |
 
 ## Mark cuts while recording
 
@@ -102,6 +112,15 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
+| Put the take in a bigger room made by AI, keep it, and use it on any take | Frame: room, then the Room tab | Built |
+| The same standard room every time: desk, laptop, mug, poster, plant, bookcase, and no mic arm | Automatic | Built |
+| Your mic is finished under your frame from a picture of it on its slim stand: thin rod, thin cable, in one piece across the frame's edge | Automatic | Built |
+| An ordinary desk with corners, and a square room | Automatic | Built |
+| A laptop or mug in front of a corner of your frame stays whole | Automatic | Built |
+| See and change what the AI is told | Room tab, Options, Prompt | Built |
+| Say what is off with a room. It is kept on this Mac with the room's pictures, for later fixes, and nothing is sent | Room tab, Give feedback... | What is kept and the list are tested, the box is built |
+| The room has the take's own color, and the grade covers both | Automatic | Built |
+| Rooms in the raw package | Export, Raw package | Built |
 
 The recorder's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use a second screen.
 
@@ -291,9 +310,11 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 - **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
 - **Camera on and off**: To save battery, the camera and mic are only on when you need them. Click the black picture to see yourself, or just press R. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
-- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
+- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
+- **Zoom the picture**: In Picture, the Zoom slider zooms in on the middle of your camera's picture, from Wide (all of it) up to 4x. The buttons jump to 1.5x, 2x or 3x. When you are zoomed in, two more sliders move left and right and up and down. Zoom is kept for each camera. Your recording always keeps the whole picture: only the finished video is zoomed, so you can change it later in the editor. A big zoom looks softer, because it is a smaller part of the picture. It works with any camera.
+- **Camera look**: In Picture, when your camera can do it. Wider view turns on Center Stage, which uses an iPhone's wide lens and keeps you in the picture. It is also in Control Center. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app change a lens or a camera's focus, so zoom is done on the picture.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
-- **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
+- **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: room puts you in a bigger room.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **No picture**: Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
@@ -322,6 +343,10 @@ Mark what went wrong while you record. Nothing is deleted, and you can put it ba
 Read from a script while you record. You can fix the words as you go.
 
 - **New Script** (`Cmd N`): An empty script, ready to type or paste into. It saves itself when you click away.
+- **Generate Script** (`Cmd Shift N`): Say what it's about, or paste a link anywhere in it. Pick a type, a style and a length, and click Generate. If your content library has audiences, an Audience menu picks who it is for, and None leaves it out. The sheet closes, the script panel shows the script being written, and it opens ready to read when it is done. Cancel in the panel stops it. Long ones come in parts you can cut into reels. It uses your Claude plan.
+- **Rate a script**: Click Good or Bad above a script that was written for you, and say why. The next one takes it into account.
+- **Copy a style**: In Generate Script, pick Style, From a link or video. Paste a reel's link or drop its video in, or paste its words. The script copies how that reel is written, never its words. Save This Style keeps it in the Style menu. Add to Style adds the reel to a saved style. It asks first, and the old version goes to the Trash.
+- **Content library folder**: In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. Leave it empty to use the built-in types. Every script the app writes is also kept in a generation log, with what went in and how you rated it. Settings, AI, Scripts has Show in Finder for it.
 - **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
 - **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
 - **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.
@@ -501,6 +526,12 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 - **Reset sound**: Takes the changes you made off, back to the sound as you picked it.
 - **Hear changes at once**: Move a slider, click a sound, Reset or undo while the take plays and you hear the change right away, even on the first pick from None. The next 10 seconds from the playhead are made exactly within a moment, and more as it plays. Updating, with a small spinner, shows while the whole voice is made, which takes over at the next pause or jump. Exports wait for it.
 
+#### Rooms
+
+Put your take in a bigger room made by AI. Only the area around your frame is made new, and your recording is never changed.
+
+- **Rooms**: Pick Frame: room in the Frame menu to open Room at the right. Pick a moment where you sit still with your arms in, and click Expand the Room. One still frame of your camera, with your blurs on it, and the room's words go to KIE, and in about a minute your take is in the new room. It costs about 25 cents, up to 50 if a picture has to be made again. Every room is your standard room: the same desk, laptop, mug, poster, plant and bookcase, with your own walls carried on around you. Your mic carries on under your picture on its slim stand with one thin cable, and never gets an arm. Other version puts you in the second room KIE made, for free. Try again makes it again the same way. Options has the room's words and Small, Medium or Large, and under Prompt everything KIE is told: change it to send your own words, and Reset brings the app's back. Your rooms are kept under Settings: click one to put your take in it. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 25 cents. The tooltip says which. The color is on the room too. Remove room, or another Frame, takes it off. Right-click a room to rename it or move it to the Trash. If a room is not good, click Give feedback, beside Remove room, and write what is off: it is kept on this Mac with the room's pictures for the next round of fixes, and nothing is sent. It needs a KIE key, in Settings, AI.
+
 ### AI
 
 #### Cut with AI
@@ -583,7 +614,7 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 #### Export
 
 - **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
-- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it.
+- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take is in a room, the room is in a room folder.
 - **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 
 ### More
@@ -604,7 +635,12 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.39**: Scrap keeps going back a sentence each time you press it. While a new take is paused, you can play it back, split it, bring a cut back and hide the cuts, then continue recording.
+- **Version 1.45**: Scrap keeps going back a sentence each time you press it. While a new take is paused, you can play it back, split it, bring a cut back and hide the cuts, then continue recording.
+- **Version 1.44**: Put your take in a bigger room made by AI. Pick Frame: room and click Expand the Room. Every room is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every room is the same standard room, with the same desk, laptop and mug. It needs a KIE key, in Settings, AI, and a room costs about 25 cents, up to 50 if a picture has to be made again.
+- **Version 1.43**: Generate Script can write for an audience. Add a file for each one to your content library, and pick it in the new Audience menu.
+- **Version 1.42**: Generate Script writes a script for you from a link or your notes, in the type, style and length you pick. Rate it Good or Bad and the next one learns. It can copy the style of a reel you like.
+- **Version 1.41**: Zoom, in Picture. Zoom in on the middle of any camera, up to 4x, and move left, right, up and down. The recording keeps the whole picture. With an iPhone you can also turn on Center Stage for a wider view, and Video Effects opens the Mac's panel for Studio Light and portrait.
+- **Version 1.39**: Moody blue is a cool, quiet look now. The whole room goes cool, colors are soft and blacks stay deep, while skin stays warm.
 - **Version 1.38**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
 - **Version 1.37**: Color looks professional. Each palette is a film-like look instead of a tint, skin stays natural, and bright parts roll off softly.
 - **Version 1.36**: Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits.
@@ -612,7 +648,6 @@ The last few versions. The full list is in the changelog on GitHub.
 - **Version 1.34**: Notes can say where they go, such as Full screen or Beside me, and can have a link. Claude also gets a picture for each note. Words to get right, in the AI settings, fixes names the transcript gets wrong.
 - **Version 1.33**: Copy Finished Video for Claude, under Export, hands over the video with your cuts in it. Right-click Note to write notes for the whole video, and to change your tags and template. Exports end with the title you gave the video.
 - **Version 1.32**: Finds much more of what you said twice, also in other words or in the middle of a sentence. You can pick the AI model, and a log shows which one read and what it cut.
-- **Version 1.31**: Crossed-out words in the transcript are the ones that are really cut. If another app takes your camera in the middle of a take, nothing is stretched. To fix an older take, right-click the picture and choose Fix Stretched Picture.
 
 ## Where a take goes
 
@@ -639,6 +674,10 @@ Good to know:
 - Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.
 - Silence can't be used on a part that was moved or copied. Silence it first, then move it.
 - A silence or blur shows on every copy of the part it is in.
+- Camera 2 plays without the room: it fills the picture, with its own color.
+- A room costs about 25 cents, up to 50 if a picture has to be made again. One still of you, with your blurs on it, and the room's words go to KIE to make it.
+- While a room is on, the picture is 3840 by 2160, and the camera in it is a little smaller than recorded.
+- Blurs on a take framed horizontal or vertical move when a room goes on or comes off, and the app says so.
 - A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
 - A blur over a part added from another recording covers that whole part, if it covers the spot where the part was added.
 - Not built: titles and effects, joining old takes, more than two cameras, streaming, cloud upload.

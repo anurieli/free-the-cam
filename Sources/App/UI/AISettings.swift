@@ -46,6 +46,8 @@ struct AISettings: View {
                 CleanUpSettings()
                 heading("Make it fit you").padding(.top, 14)
                 AIYouSettings()
+                heading("Scripts").padding(.top, 14)
+                ScriptSettings()
                 heading("What's ready on this Mac").padding(.top, 14)
                 AIState()
                 if stubbed != nil || Bark.works {
@@ -56,6 +58,8 @@ struct AISettings: View {
                 WordsSettings(defaults: stubbed ?? WordsToGetRight.home)
                 heading("Let Claude edit").padding(.top, 14)
                 AgentSettings()
+                heading("Rooms").padding(.top, 14)
+                RoomKeySettings()
             }
             .padding(24)
         }
@@ -63,6 +67,43 @@ struct AISettings: View {
     }
 
     private func heading(_ title: String) -> some View { Text(title).font(.headline).accessibilityAddTraits(.isHeader) }
+}
+
+/// The KIE key, for making rooms. Kept in the keychain, like the Anthropic key.
+struct RoomKeySettings: View {
+    @State private var key = ""
+    @State private var there = false
+    @State private var problem = ""
+
+    var body: some View {
+        LabeledContent("KIE key") {
+            HStack {
+                if there { Text("Saved in your keychain").foregroundStyle(.secondary) } else {
+                    SecureField("", text: $key).labelsHidden().frame(width: 220).onSubmit(save).help("Paste your key from kie.ai here.").accessibilityLabel("KIE key")
+                }
+                if there {
+                    Button("Remove") { KIEKey.save(""); there = false }.help("Takes the key out of your keychain.")
+                } else {
+                    Button("Save", action: save).disabled(clean.isEmpty).help("Keeps the key in your keychain.")
+                }
+            }
+        }
+        .howTo("Rooms", "Your KIE key, for making rooms. It stays in your keychain.")
+        if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(.yellow) }
+        Text("For Rooms. When you click Expand the Room, or a room that has to be made again for a take, one still frame of your camera, with your blurs on it, and the room's words go to KIE. About 25 cents a room, up to 50 if a picture has to be made again. Make a key at kie.ai.")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .onAppear { there = KIEKey.there }
+    }
+
+    /// The key as pasted, without spaces around it. Only spaces is no key.
+    private var clean: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func save() {
+        guard !clean.isEmpty else { return }
+        there = KIEKey.save(clean)
+        problem = there ? "" : "The key couldn't be saved in your keychain."
+        if there { key = "" }
+    }
 }
 
 /// Which of the programs Clean up can ask are here, and signed in.

@@ -10,6 +10,9 @@ Record, pause, stop, mute, throw away.
 - Auto uses the biggest picture that works. It goes to a smaller one only when nothing arrives, and says so.
 - With an Osmo, Camera settings says it sends only 720p, 1080p or 4K over USB, wide or tall, and that 2.7K or 3K means recording to its own card, with a button for that.
 - The camera and mic are on during a take, or after someone turns them on. Otherwise they are off. They go off after a take, in the editor, when the window is hidden, when the Mac sleeps, and after 2 minutes without a click or key. Follow Voice stops only the last of these.
+- Zoom, in Picture, works during a take too, noted at that moment. Its sliders stick to Wide and the button steps. It zooms in on the middle of any camera's picture, 1x to 4x, with sliders to look left, right, up and down. It is kept for each camera. macOS gives apps no lens zoom, so it is done on the picture: the camera still records all of it, at its own size, and only the finished video is cropped. In the preview, the editor and every export it is the same. A big zoom is a smaller part of the camera's picture, so it looks softer, and Picture says how much is shown.
+- Camera look, also in Picture, shows only what the camera in use can do. macOS gives apps no focus, exposure or white balance for a camera (checked on an iPhone: it reports none). What is offered: Wider view, which turns on Center Stage (an iPhone's wide lens, keeping you in the picture), and a button for the Mac's Video Effects panel (Studio Light, portrait, reactions). A camera that can do none shows nothing.
+- Center Stage is the Mac's setting, shared with Control Center: a change there shows when Picture opens. It does not change the size the picture is recorded at.
 - Pressing Record with the camera off turns it on, and starts when picture and sound arrive.
 - Mirror flips a camera's picture for new takes. It only says so in the take's edit.
 - A pause leaves no gap: one take is one video.
@@ -43,6 +46,8 @@ Record, pause, stop, mute, throw away.
 6. To save a take as vertical, change Frame before you record, or later in the editor.
 7. While a new take is paused, click the recording bar and press `Space` to watch it back. `S` splits where you are, click a cut and press `Delete` to bring it back, `H` hides the cuts. Press `Return` to continue recording.
 8. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
+9. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, Free the Cam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
+10. To zoom, click Picture and move Zoom, or click Wide, 1.5x, 2x or 3x. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
 
 ## Decisions
 
@@ -59,6 +64,9 @@ Record, pause, stop, mute, throw away.
 | 2026-12-08 | Another app opened the same camera in the middle of a take and macOS changed its size. The new frames were stretched into the file for the rest of the take, and nobody was told. | Frames of another size are fitted with bars, never stretched. A message, tries to set the format again, and notes on the timeline. |
 | 2026-12-10 | 2.7K and 3K were missing from the Osmo's sizes, and nothing said why. The Osmo doesn't send them over USB. | A line in Camera settings says so, with a button to record to its own card. |
 | 2026-12-10 | 4K HEVC took 450 MB a minute, and the only way to shrink it was a smaller picture, which the Osmo doesn't send. On a real 4K take, 25 Mb/s looked the same as 60 and scored almost the same. | HEVC is 25 Mb/s at 4K, under half the size. The old rate is HEVC, most detail. A saved HEVC setting gets the smaller files. |
+| 2026-12-12 | Zoom was locked while recording, with the whole Picture panel greyed, so there was no way back to Wide mid-take, and the slider was hard to land exactly on 1x. | Picture opens during a take with only Zoom live, and the sliders stick to Wide, the button steps and the middle. |
+| 2026-12-12 | Wanting to zoom in or go wide with a plugged-in iPhone. macOS gives apps no zoom, focus or exposure for cameras, so the first try (Camera look) offered Center Stage and an iPhone's Desk View instead, and no zoom. | Zoom, done on the picture: the recording keeps the whole picture and only the finished video is cropped, so it can still be changed. Desk View was taken out, since moving the camera does the same. Center Stage stays as Wider view. |
+| 2026-12-12 | An Osmo held sideways was set to 1080p tall. It sent a 1080x607 picture between black bands in a tall frame, so with you over the screen the camera floated as a tall box with black ends, and the small picture was blown up and soft. | Before a take, black bands at both ends of the picture for 3 seconds set the same size turned around, at the same speed and type, and say so. It turns once for each setting, so a camera that bands both ways is not turned back and forth. |
 | 2026-12-07 | ProRes made a 17 minute take 35 GB, and nothing said the setting was why. | Someone on ProRes is asked once whether to switch to HEVC. The setting never changes by itself. |
 | 2026-12-12 | A paused take could not be checked or fixed until it was stopped and opened. | While a new take is paused, it plays back, splits, brings cuts back, hides the cuts, and continues at the end. |
 

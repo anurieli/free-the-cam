@@ -44,7 +44,8 @@ extension EditMedia {
             }
         }
         return RawPackage(
-            name: name, title: title, fps: Double(base(t).fps), size: frameSize(t),
+            // The camera's frame, as without a room: the recordings go as they are, and the room is a folder beside them.
+            name: name, title: title, fps: Double(base(t).fps), size: frameSize(t, room: false),
             videos: all.map { source($0.movie, $0.ownLength, $0.size.applying($0.transform), sound: $0.hasVoice) },
             audios: all.compactMap { m in Self.wav(of: m.movie).map { source($0, m.ownLength) } },
             screens: all.flatMap { $0.screens.compactMap { $0 } }.map { source($0.url, $0.range.end.seconds, $0.size) },

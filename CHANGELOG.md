@@ -2,13 +2,79 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.39 (2026-12-12)
+## 1.45 (2026-12-12)
 
 - Paused: Show cuts on the recording bar. Turn it off to see only what stays. The cuts are still there.
 - Paused, a new take is a small editor. Space plays it back where the camera was, from where you click on the bar. Continue recording (Return) records again at the end. S splits, Don't cut brings a cut back, H shows or hides the cuts. Clicking an older part of the bar while recording pauses.
 - Scrap pressed again keeps going back a sentence at a time, as far as the start of the take, until you say something new. The bar zooms out to show where the cut starts.
 - With nothing clicked, S splits at the end of the take, and the split shows on the bar once recording continues.
 - Splits, and cuts or splits you took away while recording, are saved with the take. A cut you took away opens in the editor as a cut that is off. Nothing you take away is thrown away.
+
+## 1.44 (2026-12-12)
+
+- Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 25 cents, up to 50 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.
+- The room's desk starts right at the bottom edge of your frame, so your arms and hands go behind the desk. It is an ordinary desk with corners, and the floor shows beside it.
+- The room is built square: straight walls and door frames, a flat ceiling, no fisheye.
+- The mic and anything in front of the desk carry on below your frame to the desk.
+- Rooms are made with GPT Image 2.6 on KIE, at 4K, with a mask, so the room looks real and your own picture is always the one that shows.
+- Every room is your standard room: a walnut desk with your open Cut The Edge MacBook Pro on the left, a notebook and a black Cut The Edge mug on the right, a framed poster, a plant, and a bookcase with a small statue. The walls around you are your own, carried on from your picture. Nothing else is on the desk, and the mic never gets an arm. A room made again for another take keeps them all.
+- Of the two rooms made each time, the one that joins your picture best goes on your take first.
+- The mic carries on under your picture in one piece, with no line across it, and a doorway at the top of your picture is no longer cut partway.
+- Your mic is now a known thing, like the mug and the laptop: under your picture it sits on its slim stand, a thin rod with a small round base and one thin cable. No more long tube, thick stand or thick cable. The AI is told the set that never changes and to show it from your take's exact camera position.
+- Fixed the cut across the mic at the bottom of your picture: the laptop and the mic on the desk made the app move everything under your picture up, and the mic lost its knob.
+- Prompt, under Options, shows everything the AI is told, and you can change it.
+- Give feedback..., beside Remove room: write what is off with a room. It is kept on this Mac with the room's pictures, for the next round of fixes. Nothing is sent.
+- The join between your picture and the room moves a little inside your frame where the AI painted over its edge, so no box shows. A mug or laptop on the desk is never cut at the desk line, or by the edge of your frame: if the AI stands one in front of a bottom corner of your picture, it stays whole and stands in front of it.
+- The raw package has a `room` folder with the room's picture, its desk, where your picture shows over it, and how it was made.
+- No box shows where your frame meets the room. Near the frame, the room takes on the frame's own light at its edge.
+- One button, Expand the Room, makes a room for this take and puts you in it at once: no picking, naming or saving. Other version swaps to the second one. Your rooms are kept as Settings: click one and it is put on, free if it fits, or made again for this take with the same desk, about 25 cents.
+- Nothing goes to KIE without a click on Expand the Room, Try again, or a setting that has to be made again. Where camera 2 plays, the picture is as without a room. A camera of another shape never shows the person from the session the room was made in.
+
+## 1.43 (unreleased)
+
+- Generate Script has an Audience menu, between Style and Length, when your content library has audiences. Each audience is a file in `_Playbook/script-audiences/`. None is the default and leaves the script as it was. Good and Bad are read back with the same audience first, and Generate Again keeps it.
+
+## 1.42 (unreleased)
+
+- Generate Script, with `Cmd+Shift+N` and in the script menu. Say what it is about or paste a link, pick a type, a style and a length from 30 seconds to 10 minutes, and a script is written and opens ready to read. It is always a new file, never during a take, and long ones come in parts that each stand alone. It uses your Claude plan.
+- Generate closes the sheet at once and the script is written in the background. The script panel says "Generating script..." with the step it is on and a Cancel button, in place of the open script, which comes back if the write is cancelled or fails. A failure shows as a red line at the top of the panel with Try Again and Dismiss. Generate Again does the same.
+- A link anywhere in what you type is read now, not only one alone on a line. The writer is told to use only what you gave it and to leave a bracketed note where a specific is missing, instead of inventing one.
+- Good and Bad above a script that was written for you, with a reason. They are kept in `_Playbook/script-feedback.md`, and the next script takes them into account.
+- Copy a style: paste a reel's link or drop its video in, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. A link needs `yt-dlp` on your Mac.
+- Content library folder, in Settings, AI, Scripts. Types and styles are read from it each time and never copied. With no folder, the built-in types are used.
+- A reel's words can be pasted as the style to copy. They come before the link and the video, and need no `yt-dlp`.
+- Add to Style asks first, sends the style as it stands to be updated, keeps its front matter, and moves the old version to the Trash. Save This Style and Add to Style say Style saved or Style updated, and stop when a take starts.
+- With the content library folder gone, ratings and style saves say so and write nothing, instead of making a new folder at the old path.
+- A link that isn't a web page with text, such as a PDF, says so and nothing is sent. A dropped file that isn't a video is refused.
+- The style file asks for real opening lines and the words a reel leans on and never uses, as the format says.
+- Limits: a reel's words to 20,000 characters. Playbook text over 400,000 characters is refused with a message and nothing is sent. YouTube links fetch sound the app can open.
+- A generation log. Every script the app writes is kept, with what you put in, what was pulled in, exactly what was sent, what came out and each Good or Bad you gave it, in one file each in `~/Library/Application Support/Free the Cam/Generations`. Settings, AI, Scripts has Show in Finder for it. It stays on this Mac, is never sent anywhere and is never deleted by the app.
+- A new script goes in Recent Scripts first, and the app says so when it can't open it right away. A Why you typed is kept when you switch scripts or start a take.
+
+## 1.41.1 (unreleased)
+
+- Zoom can be changed while you record. Picture opens during a take and only Zoom is live; the rest waits. The change is noted at that moment, so the finished video zooms at the same point.
+- The Zoom slider sticks to Wide, 1.5x, 2x and 3x, and the left, right, up and down sliders stick to the middle, so they are easy to land on.
+
+## 1.41 (unreleased)
+
+- Zoom, in Picture. Zoom in on the middle of any camera, from 1x to 4x, with sliders to look left, right, up and down. It is kept for each camera, and shows in the preview, the editor and every export. The recording keeps the whole picture at the camera's own size; only the finished video is zoomed. Picture says how much of the camera's picture is shown.
+- Desk View is taken out of the camera menus. Moving the camera does the same.
+- Camera look is now Wider view (Center Stage) and Video Effects, shown only for a camera that has them.
+
+## 1.40 (2026-12-12)
+
+- Camera look, in Picture. It shows only what the camera in use can do: Center Stage on or off (the wide lens, following you), an iPhone's Desk View as a camera with a way back, and a Video Effects button for the Mac's Studio Light, portrait and reactions panel. A camera that can do none shows nothing. The Mac gives apps no zoom or focus, so there are none.
+- An iPhone's Desk View now shows in the camera menus, and can be the second camera.
+
+## 1.39.1 (2026-12-12)
+
+- A camera held sideways but set to send a tall picture puts black bars above and below you, and your picture is small. Free the Cam now sees the bars before you record and sets the same size turned around, so you come through whole and sharp. With you over the screen, the camera box is your picture again, not a tall box with black ends. A message at the top says what changed.
+
+## 1.39 (2026-12-11)
+
+- Moody blue is new: a cool, quiet look. The whole room goes cool, white walls too, colors are soft, blacks stay deep and contrast is gentle. Skin stays warm.
+- Takes already on Moody blue show the new look. Nothing else changes.
 
 ## 1.38 (2026-12-10)
 

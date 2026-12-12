@@ -6,23 +6,24 @@ import SwiftUI
 @MainActor
 final class LiveBlur: ObservableObject {
     @Published private(set) var image: CGImage?
-    private var key: (Timeline, Double)?
+    private var key: (Timeline, Double, CGRect)?
     private var still: StillFrame?
     private var loading: Task<Void, Never>?
     private var wanted: ([Blur], Double)?
     private var drawing = false
     private var showing = false
 
-    /// Gets the frame, so the first drag starts at once.
-    func prepare(_ media: EditMedia, _ timeline: Timeline, _ pieces: [Timeline.Piece], at output: Double) {
+    /// Gets the frame, so the first drag starts at once. `area` is where blurs live, as fractions of the frame from the top left (`EditorModel.blurArea`):
+    /// only that part is kept, so with a room the blurs are drawn on the take's own picture inside the camera box.
+    func prepare(_ media: EditMedia, _ timeline: Timeline, _ pieces: [Timeline.Piece], at output: Double, area: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) {
         var bare = timeline
         bare.blurs = nil
-        if let key, key.0 == bare, abs(key.1 - output) < 0.001 { return }
-        key = (bare, output)
+        if let key, key.0 == bare, abs(key.1 - output) < 0.001, key.2 == area { return }
+        key = (bare, output, area)
         still = nil
         loading?.cancel()
         loading = Task { [weak self] in
-            let new = try? await media.still(bare, pieces: pieces, at: output)
+            let new = try? await media.still(bare, pieces: pieces, at: output, area: area)
             guard let self, !Task.isCancelled else { return }
             if new == nil { self.key = nil }
             self.still = new
