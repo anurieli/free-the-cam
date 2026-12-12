@@ -58,7 +58,7 @@ Ariel picked A, with: going back pauses, Play and Continue recording are separat
 - **Stop stays Stop:** same button, same `Cmd+.`, saves and stays on the recording screen as today. `E` is still the way to finish and open the editor.
 - **What pauses:** clicking an older sentence or dragging over a part pauses. Dragging the edge of a cut that is already there, or clicking inside the last sentence or the Scrap that is still growing, does not, so fixing a Scrap with the mouse keeps rolling.
 - **Show cuts only while paused.** While rolling, cuts always show, so what Scrap will cut is always on the bar (the marks rule). It is its own setting, not the editor's, starts on, and is remembered.
-- **Don't cut on the bar removes the mark.** `Cmd+Z` brings it back. No new on/off state in the saved take.
+- **Nothing removed is thrown away** (Ariel, 2026-12-12: "keep them"). Don't cut takes a cut off the bar, and Remove split takes a split away, but both stay in the take's document, switched off, the way the editor keeps a cut it turned off. `Cmd+Z` brings them back during the take; in the editor, a cut removed while recording shows as a cut that is off and can be turned on again.
 - **Recording into an earlier take** (record more, insert) keeps today's behavior in this first version. Paused mode is for new takes.
 - **Show cuts starts on**, so scraps are visible by default; it is remembered.
 - **Playback position:** starts at the playhead; with nothing clicked, at the start of the last sentence.

@@ -132,8 +132,9 @@ git commit -m "Scrap keeps going back until you say something new (ARI-495)"
 - Docs: `docs/FORMAT.md` (take JSON: `splits`)
 
 **Interfaces:**
-- Produces: `TakeSession.split(at t: Double) -> Bool` (false within 0.1 s of another split, or at 0 or `now`), `TakeSession.splits: [Double]` (sorted), `TakeSession.remove(_ ref: MarkRef) -> Bool`, `Take.splits: [Double]` (a new last `init` parameter, default `[]`), `Timeline.init(marks: [Mark], splits: [Double] = [])`.
-- `TakeSession.Marks` gains `splits`, so `saved` and undo cover them.
+- Produces: `TakeSession.split(at t: Double) -> Bool` (false within 0.1 s of another split, or at 0 or `now`), `TakeSession.splits: [Double]` (sorted), `TakeSession.remove(_ ref: MarkRef) -> Bool`, `TakeSession.removeSplit(near t: Double) -> Bool` (the split within 0.15 s of `t`; false when none), `TakeSession.removed: [Mark]` and `TakeSession.removedSplits: [Double]` (what was taken away, switched off, never thrown away), `Take.splits`, `Take.removed`, `Take.removedSplits` (new last `init` parameters, default `[]`), `Timeline.init(marks: [Mark], splits: [Double] = [], removed: [Mark] = [])`.
+- `TakeSession.Marks` gains `splits`, `removed` and `removedSplits`, so `saved` and undo cover them.
+- Nothing removed is thrown away (Ariel, 2026-12-12): `remove(.mark(i))` moves the mark into `removed`, `removeSplit` moves the split into `removedSplits`. `remove(.open)` only cancels an open In (nothing was made yet). `Timeline(marks:splits:removed:)` turns each removed cut into a timeline cut with `on` false and no `hint`, so the editor shows it as a cut that is off and it can be turned back on. Removed keepers and removed splits stay only in the take's document.
 
 - [ ] **Step 1: Write the failing tests** in `TakeSessionTests`:
 
@@ -166,26 +167,46 @@ func testUndoSplitAndRemove() {
     let b = s.saved
     XCTAssertTrue(s.remove(.mark(0)))
     XCTAssertTrue(s.marks.isEmpty)
+    XCTAssertEqual(s.removed.count, 1, "a cut taken away is kept, switched off")
     s.saved = b
     XCTAssertEqual(s.marks.count, 1)
+    XCTAssertTrue(s.removed.isEmpty)
     s.saved = a
     XCTAssertEqual(s.splits, [])
+}
+
+func testRemovedIsKeptAndTheEditorShowsItOff() throws {
+    let s = session()
+    feed(s, to: 10, quiet: [3...4])
+    s.scrap(at: 8)
+    XCTAssertTrue(s.split(at: 6))
+    XCTAssertTrue(s.remove(.mark(0)))
+    XCTAssertTrue(s.removeSplit(near: 6.1))
+    XCTAssertFalse(s.removeSplit(near: 6.1), "nothing left there")
+    XCTAssertEqual(s.splits, [])
+    let back = try JSONDecoder().decode(Take.self, from: s.take(at: 10).jsonData())
+    XCTAssertEqual(back.removed.count, 1)
+    XCTAssertEqual(back.removedSplits, [6])
+    let timeline = Timeline(marks: back.marks, splits: back.splits, removed: back.removed)
+    XCTAssertEqual(timeline.cuts.count, 1)
+    XCTAssertEqual(timeline.cuts.first?.on, false)
+    XCTAssertEqual(timeline.splits, [])
 }
 ```
 
 - [ ] **Step 2: Run to see them fail**
 
 Run: `swift test --filter TakeSessionTests`
-Expected: FAIL, `split`, `remove` and `splits` not defined.
+Expected: FAIL, `split`, `remove`, `removeSplit`, `removed` and `splits` not defined.
 
-- [ ] **Step 3: Implement.** `Take.splits` is encoded under `"splits"` only when not empty, and read with `decodeIfPresent` (older takes and older versions are fine). `take(at:)` rounds splits like other times. `remove(.open)` cancels an open In. Callers of `Timeline(marks:)` that have the take pass `take.splits`.
+- [ ] **Step 3: Implement.** `Take.splits`, `Take.removed` and `Take.removedSplits` are encoded under `"splits"`, `"removed_marks"` and `"removed_splits"` only when not empty, and read with `decodeIfPresent` (older takes and older versions are fine; removed marks use the same form as `marks`). `take(at:)` rounds them like other times. Callers of `Timeline(marks:)` that have the take pass `take.splits` and `take.removed`.
 
 - [ ] **Step 4: Run all tests**
 
 Run: `swift test`
 Expected: PASS
 
-- [ ] **Step 5: `FORMAT.md`:** under the take's JSON, "`splits`, optional, new in 1.39: points where the take was split while recording, in seconds. The editor starts its `timeline.splits` from them. Files without it are fine."
+- [ ] **Step 5: `FORMAT.md`:** in the **recording** paragraph, "`splits`, optional, new in 1.39: points where the take was split while recording, in seconds. The editor starts its `timeline.splits` from them. `removed_marks` and `removed_splits`, optional, new in 1.39: marks and splits taken away while recording, kept so nothing is lost. A removed cut opens in the editor as a cut that is off. Files without them are fine."
 
 - [ ] **Step 6: Commit**
 
@@ -322,7 +343,8 @@ git commit -m "Show cuts on the recording bar while paused (ARI-495)"
 - Consumes: `PausedPlayback` (Task 3), `TakeSession.split/remove/splits` (Task 2), `BarAxis`, `RecordingBar.showCuts` (Task 4).
 - Produces: `enum PausedCommand { case play, continueRecording, split, toggleCuts }` and `static func pausedCommand(key: String, keyCode: UInt16, paused: Bool, over: Bool) -> PausedCommand?` on `AppModel` (nil when not paused, or when `over`). `Space` gives `.play`, `Return` (36, 76) `.continueRecording`, `s` `.split`, `h` `.toggleCuts`.
 - Produces: `static func pausesForPick(_ span: ClosedRange<Double>, last: ClosedRange<Double>?, growing: ClosedRange<Double>?) -> Bool`: true unless the pick is inside the last sentence or the Scrap still growing.
-- Produces: `RecordingBar.playhead: Double?`, `AppModel.playback: PausedPlayback`, `AppModel.continueRecording()`, `AppModel.splitHere()`, `AppModel.dontCut()`, `AppModel.togglePlayback()`.
+- Consumes also: `TakeSession.removeSplit(near:)` (Task 2).
+- Produces: `RecordingBar.playhead: Double?`, `AppModel.playback: PausedPlayback`, `AppModel.continueRecording()`, `AppModel.splitHere()` (splits, or removes the split under the playhead), `AppModel.dontCut()`, `AppModel.togglePlayback()`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -370,7 +392,7 @@ Expected: FAIL, `pausedCommand` and `pausesForPick` not defined.
 - [ ] **Step 5: UI.**
   - `transport`: while paused and `over == nil`, the yellow button is **Continue recording** (`Return`, `record.circle`), and a **Play** / **Stop playing** button (`Space`) sits next to it. Otherwise as today.
   - `PreviewArea`: while paused with a playhead set, a `PlayerView` (move the editor's private one to a shared file) shows `playback.player` over the camera preview.
-  - Bar: a white playhead line, a thin line at each split, and in `controls`, while paused, **Split** (`S`) and **Don't cut** (shown only when a cut mark is selected).
+  - Bar: a white playhead line, a thin line at each split, and in `controls`, while paused, **Split** (`S`) and **Don't cut** (shown only when a cut mark is selected). When the playhead is on a split (within 0.15 s), the Split button reads **Remove split** and `S` calls `removeSplit(near:)` through `mark { }` (one undo step, message "Split removed").
   - Every new control gets `.howTo` text; add those to `HelpCatalog`.
 
 - [ ] **Step 6: Run all checks**
