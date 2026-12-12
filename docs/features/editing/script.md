@@ -11,6 +11,12 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - Generate Script never opens or runs during a take. It says "Stop the take first". Starting a take stops any script being written, and nothing is left behind.
 - One script is written at a time. Asking for another says "Still writing a script".
 - A generated script is always a new file. The open script is never replaced.
+- Generate closes the sheet at once and the script is written in the background. If something is missing ("Say what the script is about.", a reel to copy, `yt-dlp`) or a take is going ("Stop the take first"), the sheet stays and says so.
+- While a script is written the script panel shows, centered, a spinner, "Generating script...", the step under it (Reading the link..., Getting the reel..., Writing...) and a Cancel button. It takes the place of the open script until the write ends; the open script file is not touched, and comes back if the write is cancelled or fails. If the panel was hidden, Generate shows it. Generate Again from the bar above a script does the same.
+- Reading a style (Save This Style, Add to Style) is not writing a script, and does not show that view.
+- When a write fails, the panel goes back to what it showed and a red line at its top says why, with Try Again (opens the sheet with everything you typed still in it) and Dismiss. The line clears on Dismiss, on the next Generate, or when the sheet opens. Cancelling, or a take starting, leaves no line.
+- A link anywhere in About is read: in a sentence, in brackets, two in one line. A full stop or comma right after it is not part of it.
+- The writer uses only the facts, events, names, numbers and dates in what you typed, the pages and your own files. It never invents a story, a date, a figure or a name. Where a beat needs one it isn't given, it writes in general terms or leaves a bracketed note like [your example here] for you to fill in.
 - Only what you typed, the text of pages you linked, a reel's words and your content library's text are sent to Claude. No take, transcript or file path. Claude has no tools and no web access: the app fetches the links.
 - It uses your Claude plan through Claude Code, or your key when Settings, AI says key.
 - The content library folder is read each time and never copied. The app writes two things there: `_Playbook/script-feedback.md` (your ratings) and, when you save a style, a file in `_Playbook/script-styles/`. With no folder set, ratings go in the app's own folder and the built-in types (Educational, Story, News take) are used.
@@ -33,9 +39,9 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 To have one written for you:
 
 1. Press `Cmd+Shift+N`, or choose Generate Script in the script menu or the File menu.
-2. In About, say what it is about, or paste a link on its own line.
+2. In About, say what it is about, or paste a link anywhere in it.
 3. Pick a Type, a Style and a Length. For a style from a reel, pick Style, From a link or video, and paste the link, drop the video in, or paste the reel's words. Save This Style keeps it.
-4. Click Generate. The script opens in the panel, ready to read. Cancel stops it. If the window can't switch to it, it is in Recent Scripts.
+4. Click Generate. The sheet closes and the script panel says "Generating script..." with the step it is on. Cancel in the panel stops it. When it is done the script opens in the panel, ready to read. If the window can't switch to it, it is in Recent Scripts. If it fails, a red line at the top of the panel says why: Try Again reopens the sheet with what you typed.
 5. Click Good or Bad above it and say why. The next script takes it into account.
 6. To add another reel to a saved style, open a script made from that reel, click the `...` above it, and pick the style under Add to Style. Click Add.
 7. To point it at your content library, choose the folder in Settings, AI, Scripts, or click the gear in the Generate Script sheet.
@@ -47,6 +53,9 @@ To have one written for you:
 | 2026-12-07 | A script opened in a pop-up window, and not while recording. | It is edited in the panel. |
 | 2026-12-11 | A script was written in another program and pasted in. | Generate Script writes it here from your content library, learns from Good and Bad, and can copy a reel's style. |
 | 2026-12-11 | Add to Style rewrote the style file in place with one click, and a hand-tuned style could be lost. | It asks first, and the old version goes to the Trash. |
+| 2026-12-12 | The Generate Script sheet stayed open with a small spinner until the script was written, 20 to 70 seconds, and it was not clear what was happening. | The sheet closes on Generate and the script panel shows the write, with the step and a Cancel button, so the window stays yours. A failure shows as a red line at the top of the panel with Try Again and Dismiss. |
+| 2026-12-12 | A link typed inside a sentence was never read, so the writer worked from a bare address and made the content up. | A link anywhere in About is read. |
+| 2026-12-12 | The writer invented first-person events, dates and figures. | It is told to use only what you typed, the pages and your files, and to write in general terms or leave a bracketed note where a specific is missing. |
 | 2026-12-12 | Feedback given while using the app could only be tested by hand each time. | Every generation is logged with what went in, what was sent, what came out and each rating, so it can be read back later in one place. |
 
 ## Code

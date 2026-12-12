@@ -719,6 +719,159 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scripts.path), [first.lastPathComponent])
     }
 
+    // MARK: Starting in the background
+
+    func testCantStartSaysWhatIsMissing() {
+        let m = maker()
+        XCTAssertEqual(m.cantStart(), "Say what the script is about.")
+        m.about = "notes"
+        XCTAssertNil(m.cantStart())
+        m.style = .copy
+        XCTAssertEqual(m.cantStart(), "Add a link to a reel, drop its video in, or paste its words.")
+        m.copyLink = "https://x"
+        XCTAssertNil(m.cantStart())
+        m.copyLink = ""
+        m.copyWords = "the reel's words"
+        XCTAssertNil(m.cantStart())
+    }
+
+    /// A reel alone is enough to start, with nothing typed.
+    func testCantStartAllowsAReelWithNothingTyped() {
+        let m = maker()
+        m.style = .copy
+        m.copyWords = "words"
+        XCTAssertNil(m.cantStart())
+    }
+
+    func testCantStartNeedsYtDlpForALinkOnly() {
+        pull = false
+        let m = maker()
+        m.about = "notes"
+        m.style = .copy
+        m.copyLink = "https://x"
+        XCTAssertEqual(m.cantStart(), "Getting a reel from a link needs yt-dlp. Drop the video in instead, or install it with: brew install yt-dlp")
+        m.copyWords = "words"
+        XCTAssertNil(m.cantStart())
+    }
+
+    /// `make` says the same words as `cantStart`.
+    func testGenerateSaysWhatCantStartSays() async {
+        let m = maker()
+        m.style = .copy
+        m.about = "notes"
+        let says = m.cantStart()
+        let url = await m.generate()
+        XCTAssertNil(url)
+        XCTAssertEqual(m.problem, says)
+    }
+
+    func testWritingScriptIsTrueWhileGeneratingAndFalseAfter() async throws {
+        slow = true
+        let m = maker()
+        m.about = "notes"
+        XCTAssertFalse(m.writingScript)
+        let task = Task { await m.generate() }
+        while calls.systems.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(m.writingScript)
+        XCTAssertNotNil(m.working)
+        m.cancel()
+        _ = await task.value
+        XCTAssertFalse(m.writingScript)
+    }
+
+    func testWritingScriptIsFalseAfterFinishing() async {
+        let m = maker()
+        m.about = "notes"
+        let url = await m.generate()
+        XCTAssertNotNil(url)
+        XCTAssertFalse(m.writingScript)
+    }
+
+    func testWritingScriptIsTrueDuringAgain() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await m.generate()
+        let first = try XCTUnwrap(made)
+        slow = true
+        let s = maker()
+        let task = Task { await s.again(first) }
+        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(s.writingScript)
+        s.cancel()
+        _ = await task.value
+        XCTAssertFalse(s.writingScript)
+    }
+
+    /// Reading a style is not writing a script.
+    func testWritingScriptIsFalseDuringSaveStyle() async throws {
+        let first = try await copied(maker())
+        slow = true
+        let s = maker()
+        let task = Task { try await s.saveStyle(from: first, name: "Punchy") }
+        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(s.working, "Reading the style...")
+        XCTAssertFalse(s.writingScript)
+        s.cancel()
+        _ = try await task.value
+    }
+
+    func testWritingScriptIsFalseAfterAFailure() async {
+        let m = maker(fetch: { _ in throw Trouble("down") })
+        m.about = "see https://a.com/x"
+        let url = await m.generate()
+        XCTAssertNil(url)
+        XCTAssertFalse(m.writingScript)
+        XCTAssertNotNil(m.problem)
+    }
+
+    func testAFailedWriteLeavesTheProblemAndACancelledOneDoesNot() async throws {
+        let failing = maker(fetch: { _ in throw Trouble("down") })
+        failing.about = "https://a.com/x"
+        _ = await failing.generate()
+        XCTAssertEqual(failing.problem, "down")
+        XCTAssertNil(failing.working)
+
+        slow = true
+        let m = maker()
+        m.about = "notes"
+        let task = Task { await m.generate() }
+        while calls.systems.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        m.cancel()
+        _ = await task.value
+        XCTAssertNil(m.problem)
+    }
+
+    /// The next write clears the last one's problem.
+    func testTheNextWriteClearsTheProblem() async {
+        let m = maker()
+        _ = await m.generate()
+        XCTAssertNotNil(m.problem)
+        m.about = "notes"
+        let url = await m.generate()
+        XCTAssertNotNil(url)
+        XCTAssertNil(m.problem)
+    }
+
+    func testALinkInsideAboutIsFetched() async throws {
+        let m = maker()
+        m.about = "Make a video about https://a.com/x. Keep it short."
+        let url = await m.generate()
+        XCTAssertNotNil(url)
+        XCTAssertEqual(calls.fetched.map(\.absoluteString), ["https://a.com/x"])
+        XCTAssertTrue(calls.texts[0].contains("<page link=\"https://a.com/x\">"))
+    }
+
+    /// Generate Again does not count a link in a sentence twice.
+    func testAgainDoesNotDoubleCountALinkInASentence() async throws {
+        let m = maker()
+        m.about = "Make a video about https://a.com/x."
+        let made = await m.generate()
+        let first = try XCTUnwrap(made)
+        let again = await m.again(first)
+        let second = try XCTUnwrap(again)
+        XCTAssertEqual(m.made(second)?.links, ["https://a.com/x"])
+    }
+
     // MARK: The window's words
 
     private static let entries = ["Generate Script", "Rate a script", "Copy a style", "Content library folder"]

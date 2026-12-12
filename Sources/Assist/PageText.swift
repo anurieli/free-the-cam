@@ -2,11 +2,21 @@ import Foundation
 
 /// Plain text out of a web page the person linked. No AppKit: this is string work.
 package enum PageText {
-    /// Lines that are only an http or https link.
+    /// Every http or https link, wherever it is in the text, each once, in order.
+    /// A link in brackets or quotes, or at the end of a sentence, is cleaned of them.
     package static func links(in text: String) -> [String] {
-        text.components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { ($0.hasPrefix("http://") || $0.hasPrefix("https://")) && !$0.contains(where: \.isWhitespace) }
+        let before = CharacterSet(charactersIn: "([<\"'\u{201C}\u{2018}")
+        let after = CharacterSet(charactersIn: ")]>.,;:!?\"'\u{201D}\u{2019}")
+        var found: [String] = []
+        for word in text.components(separatedBy: .whitespacesAndNewlines) {
+            var token = Substring(word)
+            while let first = token.unicodeScalars.first, before.contains(first) { token = token.dropFirst() }
+            guard token.hasPrefix("http://") || token.hasPrefix("https://") else { continue }
+            while let last = token.unicodeScalars.last, after.contains(last) { token = token.dropLast() }
+            let link = String(token)
+            if link != "http://", link != "https://", !found.contains(link) { found.append(link) }
+        }
+        return found
     }
 
     private static func strip(_ pattern: String, in text: String, with replacement: String) -> String {

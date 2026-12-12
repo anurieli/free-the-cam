@@ -1553,6 +1553,21 @@ final class AppModel: ObservableObject {
         showGenerate = true
     }
 
+    /// Writes a script in the background and opens it when it is done. The sheet has already closed; the script panel shows the write.
+    /// With `again`, another of that script, from the same choices.
+    func startGenerating(again script: URL? = nil) {
+        guard state == .idle, !scriptMaker.writingScript else { return }
+        endScriptEdit(keep: true)
+        if prompter.layout == .hidden { prompter.layout = .side }
+        // With the editor open and no script, the side panel isn't there to show it.
+        if over != nil, prompter.script == nil { say("Generating script...") }
+        Task {
+            let url: URL?
+            if let script { url = await scriptMaker.again(script) } else { url = await scriptMaker.generate() }
+            if let url { openGenerated(url) }
+        }
+    }
+
     /// Why Generate Script can't open now: never during a take, and one script at a time.
     nonisolated static func cantGenerate(idle: Bool, writing: Bool) -> String? {
         if !idle { return "Stop the take first" }

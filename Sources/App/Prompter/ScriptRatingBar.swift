@@ -109,15 +109,8 @@ struct ScriptRatingBar: View {
         do { try maker.rate(script, good: good, why: text) } catch { model.problem = error.localizedDescription }
     }
 
-    private func again() {
-        Task {
-            if let url = await maker.again(script) {
-                model.openGenerated(url)
-            } else if let problem = maker.problem {
-                model.problem = problem
-            }
-        }
-    }
+    /// The script panel shows the write, and a problem.
+    private func again() { model.startGenerating(again: script) }
 
     private func saveStyle() {
         style("Style saved") { try await maker.saveStyle(from: script, name: name) }

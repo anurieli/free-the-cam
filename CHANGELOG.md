@@ -5,6 +5,8 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 ## 1.40 (2026-12-11)
 
 - Generate Script, with `Cmd+Shift+N` and in the script menu. Say what it is about or paste a link, pick a type, a style and a length from 30 seconds to 10 minutes, and a script is written and opens ready to read. It is always a new file, never during a take, and long ones come in parts that each stand alone. It uses your Claude plan.
+- Generate closes the sheet at once and the script is written in the background. The script panel says "Generating script..." with the step it is on and a Cancel button, in place of the open script, which comes back if the write is cancelled or fails. A failure shows as a red line at the top of the panel with Try Again and Dismiss. Generate Again does the same.
+- A link anywhere in what you type is read now, not only one alone on a line. The writer is told to use only what you gave it and to leave a bracketed note where a specific is missing, instead of inventing one.
 - Good and Bad above a script that was written for you, with a reason. They are kept in `_Playbook/script-feedback.md`, and the next script takes them into account.
 - Copy a style: paste a reel's link or drop its video in, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. A link needs `yt-dlp` on your Mac.
 - Content library folder, in Settings, AI, Scripts. Types and styles are read from it each time and never copied. With no folder, the built-in types are used.

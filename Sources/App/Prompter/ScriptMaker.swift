@@ -69,6 +69,8 @@ final class ScriptMaker: ObservableObject {
     @Published var length = ScriptLength.standard
     /// "Reading the link...", "Getting the reel...", "Writing...", "Reading the style...". nil: idle.
     @Published private(set) var working: String?
+    /// True while a script is being written, Generate Again included. A style being read is not a script: `working` is set and this is not.
+    @Published private(set) var writingScript = false
     @Published var problem: String?
     @Published private(set) var types: [ContentLibrary.Choice] = []
     @Published private(set) var styles: [ContentLibrary.Choice] = []
@@ -115,12 +117,31 @@ final class ScriptMaker: ObservableObject {
         var styleSource: String?
     }
 
-    /// Returns the new file, or nil if it failed or was cancelled. `problem` says why.
-    func generate() async -> URL? {
+    /// What the sheet holds now.
+    private func current() -> Request {
         let pasted = copyWords.trimmingCharacters(in: .whitespacesAndNewlines)
-        return await perform(Request(about: about, type: type, style: style, copyLink: copyLink, copyVideo: copyVideo,
-                                     copyWords: style == .copy && !pasted.isEmpty ? pasted : nil, seconds: length.seconds))
+        return Request(about: about, type: type, style: style, copyLink: copyLink, copyVideo: copyVideo,
+                       copyWords: style == .copy && !pasted.isEmpty ? pasted : nil, seconds: length.seconds)
     }
+
+    /// Why a script can't be started now, from what needs no waiting. nil: it can. The sheet asks before it closes.
+    func cantStart() -> String? { cantStart(current()) }
+
+    private func cantStart(_ request: Request) -> String? {
+        let about = request.about.trimmingCharacters(in: .whitespacesAndNewlines)
+        let link = request.copyLink.trimmingCharacters(in: .whitespacesAndNewlines)
+        let copying = request.style == .copy
+        let hasSource = request.copyWords != nil || !link.isEmpty || request.copyVideo != nil
+        if about.isEmpty, !(copying && hasSource) { return "Say what the script is about." }
+        if copying, !hasSource { return "Add a link to a reel, drop its video in, or paste its words." }
+        if copying, request.copyWords == nil, !link.isEmpty, !source.canPullLinks() {
+            return "Getting a reel from a link needs yt-dlp. Drop the video in instead, or install it with: brew install yt-dlp"
+        }
+        return nil
+    }
+
+    /// Returns the new file, or nil if it failed or was cancelled. `problem` says why.
+    func generate() async -> URL? { await perform(current()) }
 
     /// The same choices, a new file.
     func again(_ script: URL) async -> URL? {
@@ -139,6 +160,8 @@ final class ScriptMaker: ObservableObject {
     private func perform(_ request: Request) async -> URL? {
         guard stop == nil else { return nil }
         problem = nil
+        writingScript = true
+        defer { writingScript = false }
         do {
             return try await exclusive(nil) { try await self.make(request) }
         } catch {
@@ -173,15 +196,10 @@ final class ScriptMaker: ObservableObject {
     private static func kept(_ text: String) -> String { String(text.prefix(longestKept)) }
 
     private func make(_ request: Request) async throws -> URL {
+        if let why = cantStart(request) { throw Trouble(why) }
         let about = request.about.trimmingCharacters(in: .whitespacesAndNewlines)
         let link = request.copyLink.trimmingCharacters(in: .whitespacesAndNewlines)
         let copying = request.style == .copy
-        let hasSource = request.copyWords != nil || !link.isEmpty || request.copyVideo != nil
-        if about.isEmpty, !(copying && hasSource) { throw Trouble("Say what the script is about.") }
-        if copying, !hasSource { throw Trouble("Add a link to a reel, drop its video in, or paste its words.") }
-        if copying, request.copyWords == nil, !link.isEmpty, !source.canPullLinks() {
-            throw Trouble("Getting a reel from a link needs yt-dlp. Drop the video in instead, or install it with: brew install yt-dlp")
-        }
 
         let library = source.library()
         let type = library.types().first { $0.name == request.type } ?? library.types()[0]
@@ -384,7 +402,7 @@ final class ScriptMaker: ObservableObject {
         guard let old = try? String(contentsOf: file, encoding: .utf8) else { throw Trouble("That style can't be read.") }
         let made = try reel(of: script)
         var links: [String] = []
-        for link in Self.links(in: old) + made.links where !links.contains(link) { links.append(link) }
+        for link in PageText.links(in: old) + made.links where !links.contains(link) { links.append(link) }
         let split = ContentLibrary.frontMatter(old)
         let current = split.body.trimmingCharacters(in: .whitespacesAndNewlines)
         let run = try source.run()
@@ -398,17 +416,5 @@ final class ScriptMaker: ObservableObject {
         } != nil
         if done { refresh() }
         return done
-    }
-
-    /// The http and https links in a style file, without trailing `).,;`, each once.
-    private static func links(in text: String) -> [String] {
-        var found: [String] = []
-        for word in text.components(separatedBy: .whitespacesAndNewlines) {
-            guard let start = word.range(of: "https://") ?? word.range(of: "http://") else { continue }
-            var link = String(word[start.lowerBound...])
-            while let last = link.last, ").,;".contains(last) { link.removeLast() }
-            if !link.isEmpty, !found.contains(link) { found.append(link) }
-        }
-        return found
     }
 }

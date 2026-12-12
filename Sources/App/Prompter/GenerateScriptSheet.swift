@@ -2,23 +2,12 @@ import Assist
 import Capture
 import SwiftUI
 
-/// Holds the Generate Script sheet. A new script opens once the sheet has gone, so the window is free to switch.
+/// Holds the Generate Script sheet. Generate closes it at once; the script is written in the background and opens when it is done.
 struct GenerateScriptSheets: View {
     @ObservedObject var model: AppModel
-    @State private var made: URL?
 
     var body: some View {
-        Color.clear.sheet(isPresented: $model.showGenerate, onDismiss: open) {
-            GenerateScriptSheet(model: model) { made = $0 }
-        }
-        // One left over from an earlier sheet is never opened by this one.
-        .onChange(of: model.showGenerate) { _, showing in if showing { made = nil } }
-    }
-
-    private func open() {
-        guard let url = made else { return }
-        made = nil
-        model.openGenerated(url)
+        Color.clear.sheet(isPresented: $model.showGenerate) { GenerateScriptSheet(model: model) }
     }
 }
 
@@ -26,16 +15,14 @@ struct GenerateScriptSheets: View {
 struct GenerateScriptSheet: View {
     let model: AppModel
     @ObservedObject private var maker: ScriptMaker
-    /// Called with the new file, just before the sheet closes.
-    private let done: (URL) -> Void
     @State private var dropping = false
 
-    init(model: AppModel, done: @escaping (URL) -> Void) {
+    init(model: AppModel) {
         self.model = model
-        self.done = done
         _maker = ObservedObject(wrappedValue: model.scriptMaker)
     }
 
+    /// Generate Script does not open while anything is being written, so this is a guard.
     private var busy: Bool { maker.working != nil }
 
     var body: some View {
@@ -86,15 +73,9 @@ struct GenerateScriptSheet: View {
                 Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                if let working = maker.working {
-                    ProgressView().controlSize(.small)
-                    Text(working).foregroundStyle(.secondary)
-                }
                 Spacer()
-                Button("Cancel") {
-                    if busy { maker.cancel() } else { model.showGenerate = false }
-                }
-                .keyboardShortcut(.cancelAction)
+                Button("Cancel") { model.showGenerate = false }
+                    .keyboardShortcut(.cancelAction)
                 Button("Generate") { generate() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(busy)
@@ -102,7 +83,6 @@ struct GenerateScriptSheet: View {
         }
         .padding(18)
         .frame(width: 460)
-        .onDisappear { maker.cancel() }
     }
 
     private var about: some View {
@@ -167,10 +147,11 @@ struct GenerateScriptSheet: View {
             maker.problem = "Stop the take first"
             return
         }
-        Task {
-            guard let url = await maker.generate() else { return }
-            done(url)
-            model.showGenerate = false
+        if let why = maker.cantStart() {
+            maker.problem = why
+            return
         }
+        model.showGenerate = false
+        model.startGenerating()
     }
 }

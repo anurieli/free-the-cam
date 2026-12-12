@@ -318,7 +318,7 @@ Mark what went wrong while you record. Nothing is deleted, and you can put it ba
 Read from a script while you record. You can fix the words as you go.
 
 - **New Script** (`Cmd N`): An empty script, ready to type or paste into. It saves itself when you click away.
-- **Generate Script** (`Cmd Shift N`): Say what it's about, or paste a link. Pick a type, a style and a length, and a script is written for you and opens ready to read. Long ones come in parts you can cut into reels. It uses your Claude plan.
+- **Generate Script** (`Cmd Shift N`): Say what it's about, or paste a link anywhere in it. Pick a type, a style and a length, and click Generate. The sheet closes, the script panel shows the script being written, and it opens ready to read when it is done. Cancel in the panel stops it. Long ones come in parts you can cut into reels. It uses your Claude plan.
 - **Rate a script**: Click Good or Bad above a script that was written for you, and say why. The next one takes it into account.
 - **Copy a style**: In Generate Script, pick Style, From a link or video. Paste a reel's link or drop its video in, or paste its words. The script copies how that reel is written, never its words. Save This Style keeps it in the Style menu. Add to Style adds the reel to a saved style. It asks first, and the old version goes to the Trash.
 - **Content library folder**: In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. Leave it empty to use the built-in types. Every script the app writes is also kept in a generation log, with what went in and how you rated it. Settings, AI, Scripts has Show in Finder for it.

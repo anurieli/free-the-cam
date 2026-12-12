@@ -5,8 +5,24 @@ import SwiftUI
 struct PrompterView: View {
     @ObservedObject var model: PrompterModel
     let overlay: Bool
+    @ObservedObject private var maker = AppModel.shared.scriptMaker
 
     var body: some View {
+        VStack(spacing: 0) {
+            ScriptProblemLine(maker: maker, app: .shared)
+            // While a script is being written the panel shows that instead; the open script is not touched.
+            if maker.writingScript, model.draft == nil {
+                GeneratingScript(maker: maker)
+            } else {
+                content
+            }
+        }
+        .background(overlay ? Color.clear : Color(white: 0.06))
+        .focusable(false)
+        .focusEffectDisabled()
+    }
+
+    private var content: some View {
         Group {
             if let draft = model.draft {
                 ScriptTextBox(draft: draft, size: model.fontSize) { [weak draft] keep in
@@ -36,9 +52,6 @@ struct PrompterView: View {
                 .onTapGesture { AppModel.shared.editScript() }
             }
         }
-        .background(overlay ? Color.clear : Color(white: 0.06))
-        .focusable(false)
-        .focusEffectDisabled()
     }
 
     private func scroller(_ lines: [String], size: CGSize) -> some View {
@@ -96,4 +109,46 @@ struct PrompterView: View {
     }
 
     private struct Marker: Hashable { let line: Int }
+}
+
+/// In place of the script while one is being written: what is happening, and a way to stop it.
+private struct GeneratingScript: View {
+    @ObservedObject var maker: ScriptMaker
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ProgressView().controlSize(.regular)
+            Text("Generating script...").font(.title3)
+            if let step = maker.working { Text(step).font(.callout).foregroundStyle(.white.opacity(0.5)) }
+            Button("Cancel") { maker.cancel() }.padding(.top, 4)
+        }
+        .foregroundStyle(.white.opacity(0.85))
+        .multilineTextAlignment(.center)
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Why the last script wasn't written, at the top of the script panel, while the sheet is closed.
+/// Try Again opens the sheet with everything still filled in. It clears on Dismiss, on the next Generate, or when the sheet opens.
+private struct ScriptProblemLine: View {
+    @ObservedObject var maker: ScriptMaker
+    @ObservedObject var app: AppModel
+
+    var body: some View {
+        if let problem = maker.problem, !maker.writingScript, !app.showGenerate {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Try Again") { app.generateScript() }
+                    Button("Dismiss") { maker.problem = nil }
+                }
+                .controlSize(.small)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(Color.black.opacity(0.7))
+        }
+    }
 }

@@ -116,7 +116,39 @@ final class ScriptWriterTests: XCTestCase {
     }
 
     func testLinks() {
-        XCTAssertEqual(PageText.links(in: "read this\nhttps://a.com/x\n see https://b.com inline\nhttp://c.org"), ["https://a.com/x", "http://c.org"])
+        XCTAssertEqual(PageText.links(in: "read this\nhttps://a.com/x\n see https://b.com inline\nhttp://c.org"), ["https://a.com/x", "https://b.com", "http://c.org"])
+    }
+
+    func testALinkEndingASentence() {
+        XCTAssertEqual(PageText.links(in: "Make it about https://a.com/x."), ["https://a.com/x"])
+    }
+
+    func testTwoLinksInOneLine() {
+        XCTAssertEqual(PageText.links(in: "compare https://a.com/x and http://b.com/y, please"), ["https://a.com/x", "http://b.com/y"])
+    }
+
+    func testALinkInBrackets() {
+        XCTAssertEqual(PageText.links(in: "(https://a.com/x) <https://b.com/y> [https://c.com/z]; \"https://d.com\"!"), ["https://a.com/x", "https://b.com/y", "https://c.com/z", "https://d.com"])
+    }
+
+    func testTheSameLinkTwiceIsOnce() {
+        XCTAssertEqual(PageText.links(in: "https://a.com/x then https://a.com/x again\nhttps://a.com/x"), ["https://a.com/x"])
+    }
+
+    func testALineThatIsOnlyALink() {
+        XCTAssertEqual(PageText.links(in: "https://a.com/x"), ["https://a.com/x"])
+        XCTAssertEqual(PageText.links(in: "  https://a.com/x  \n"), ["https://a.com/x"])
+    }
+
+    func testNoLink() {
+        XCTAssertEqual(PageText.links(in: "just words, a.com and httpx://no"), [])
+        XCTAssertEqual(PageText.links(in: ""), [])
+    }
+
+    func testTheSystemTextForbidsInventing() {
+        let system = ScriptWriter.system(ask())
+        XCTAssertTrue(system.contains("Use only the facts, events, names, numbers and dates that are in what the person typed, the pages and their own files."))
+        XCTAssertTrue(system.contains("[your example here]"))
     }
 
     func testPlain() {
