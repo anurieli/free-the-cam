@@ -1,0 +1,137 @@
+import Foundation
+
+/// What the person said about one script they were given: good or bad, and why.
+package struct ScriptRating: Equatable, Sendable {
+    /// "2026-12-11".
+    package var date: String
+    package var good: Bool
+    package var type: String
+    /// "None" with no style.
+    package var style: String
+    /// For example "60 seconds".
+    package var length: String
+    /// The script's file name.
+    package var script: String
+    /// One line.
+    package var why: String
+
+    package init(date: String, good: Bool, type: String, style: String, length: String, script: String, why: String) {
+        self.date = date
+        self.good = good
+        self.type = type
+        self.style = style
+        self.length = length
+        self.script = script
+        self.why = why
+    }
+}
+
+/// The good or bad log, a Markdown file the person can read and edit. Newest first, under `# Script feedback`.
+/// Anything in it that is not a readable entry stays exactly where it is.
+package struct ScriptFeedback: Sendable {
+    package static let title = "# Script feedback"
+    /// Entries of the same type and style that go to the AI, then others.
+    package static let alike = 6, others = 4
+    /// Characters.
+    package static let longest = 300
+
+    /// Tests never write in the person's own file.
+    package static let url = NSClassFromString("XCTestCase") == nil ? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Recorder/script-feedback.md")
+        : FileManager.default.temporaryDirectory.appendingPathComponent("ftc-test-script-feedback.md")
+
+    package let file: URL
+
+    package init(file: URL) { self.file = file }
+
+    /// The library's file, or the app's own with no library folder.
+    package static func picked(_ library: ContentLibrary) -> ScriptFeedback { ScriptFeedback(file: library.feedbackFile ?? url) }
+
+    // MARK: Reading
+
+    private var lines: [String] {
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
+        return text.components(separatedBy: "\n")
+    }
+
+    /// The entry that starts at this line, if one does.
+    /// "Script:" and "Why:" are read with or without the space after the colon, since an editor may trim it.
+    private static func entry(_ lines: [String], at i: Int) -> ScriptRating? {
+        guard i + 2 < lines.count, lines[i].hasPrefix("## "),
+              let script = value(lines[i + 1], "Script:"), let why = value(lines[i + 2], "Why:") else { return nil }
+        let parts = lines[i].dropFirst(3).components(separatedBy: " | ")
+        guard parts.count == 5, parts[1] == "Good" || parts[1] == "Bad" else { return nil }
+        return ScriptRating(date: parts[0], good: parts[1] == "Good", type: parts[2], style: parts[3], length: parts[4], script: script, why: why)
+    }
+
+    /// What follows the label, one space after it taken off.
+    private static func value(_ line: String, _ label: String) -> String? {
+        guard line.hasPrefix(label) else { return nil }
+        let rest = line.dropFirst(label.count)
+        return String(rest.hasPrefix(" ") ? rest.dropFirst() : rest)
+    }
+
+    /// Newest first.
+    package func all() -> [ScriptRating] {
+        let lines = lines
+        return lines.indices.compactMap { Self.entry(lines, at: $0) }
+    }
+
+    /// The entry for a script file, found the way `save` stores its name.
+    package func rating(forScript name: String) -> ScriptRating? {
+        let name = Self.name(name)
+        return all().first { $0.script == name }
+    }
+
+    // MARK: Saving
+
+    private static func name(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ").replacingOccurrences(of: "|", with: "/")
+    }
+
+    private static func block(_ r: ScriptRating) -> [String] {
+        ["## \(name(r.date)) | \(r.good ? "Good" : "Bad") | \(name(r.type)) | \(name(r.style)) | \(name(r.length))",
+         "Script: \(name(r.script))",
+         "Why: \(Learning.short(r.why, longest))"]
+    }
+
+    /// Adds on top. An entry for the same script file is replaced.
+    /// A file that is there but cannot be read is never overwritten: this throws.
+    package func save(_ rating: ScriptRating) throws {
+        var lines: [String] = []
+        if FileManager.default.fileExists(atPath: file.path) {
+            lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+        }
+        let script = Self.name(rating.script)
+        var i = 0
+        while i < lines.count {
+            if let old = Self.entry(lines, at: i), old.script == script {
+                lines.removeSubrange(i..<i + 3)
+                if i > 0, lines[i - 1].isEmpty { lines.remove(at: i - 1); i -= 1 }
+            } else { i += 1 }
+        }
+        let top = lines.firstIndex(of: Self.title) ?? {
+            lines.insert(Self.title, at: 0)
+            return 0
+        }()
+        lines.insert(contentsOf: [""] + Self.block(rating), at: top + 1)
+        if lines.last != "" { lines.append("") }
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(lines.joined(separator: "\n").utf8).write(to: file, options: .atomic)
+    }
+
+    // MARK: What goes to the AI
+
+    /// Up to 6 for this type and style, then up to 4 more of the newest others.
+    package func toSend(type: String, style: String) -> [ScriptRating] {
+        let all = all()
+        let alike = all.filter { $0.type == type && $0.style == style }
+        let first = Array(alike.prefix(Self.alike))
+        let rest = all.filter { r in !first.contains(r) }
+        return first + rest.prefix(Self.others)
+    }
+
+    /// One line each, for the prompt.
+    package static func lines(_ ratings: [ScriptRating]) -> String {
+        ratings.map { "\($0.good ? "Good" : "Bad") (\($0.type), \($0.style), \($0.length)): \($0.why)" }.joined(separator: "\n")
+    }
+}

@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.42 (2026-12-12)
+## 1.43 (2026-12-12)
 
 - Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 25 cents, up to 50 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.
 - The room's desk starts right at the bottom edge of your frame, so your arms and hands go behind the desk. It is an ordinary desk with corners, and the floor shows beside it.
@@ -21,6 +21,23 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - No box shows where your frame meets the room. Near the frame, the room takes on the frame's own light at its edge.
 - One button, Expand the Room, makes a room for this take and puts you in it at once: no picking, naming or saving. Other version swaps to the second one. Your rooms are kept as Settings: click one and it is put on, free if it fits, or made again for this take with the same desk, about 25 cents.
 - Nothing goes to KIE without a click on Expand the Room, Try again, or a setting that has to be made again. Where camera 2 plays, the picture is as without a room. A camera of another shape never shows the person from the session the room was made in.
+
+## 1.42 (unreleased)
+
+- Generate Script, with `Cmd+Shift+N` and in the script menu. Say what it is about or paste a link, pick a type, a style and a length from 30 seconds to 10 minutes, and a script is written and opens ready to read. It is always a new file, never during a take, and long ones come in parts that each stand alone. It uses your Claude plan.
+- Generate closes the sheet at once and the script is written in the background. The script panel says "Generating script..." with the step it is on and a Cancel button, in place of the open script, which comes back if the write is cancelled or fails. A failure shows as a red line at the top of the panel with Try Again and Dismiss. Generate Again does the same.
+- A link anywhere in what you type is read now, not only one alone on a line. The writer is told to use only what you gave it and to leave a bracketed note where a specific is missing, instead of inventing one.
+- Good and Bad above a script that was written for you, with a reason. They are kept in `_Playbook/script-feedback.md`, and the next script takes them into account.
+- Copy a style: paste a reel's link or drop its video in, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. A link needs `yt-dlp` on your Mac.
+- Content library folder, in Settings, AI, Scripts. Types and styles are read from it each time and never copied. With no folder, the built-in types are used.
+- A reel's words can be pasted as the style to copy. They come before the link and the video, and need no `yt-dlp`.
+- Add to Style asks first, sends the style as it stands to be updated, keeps its front matter, and moves the old version to the Trash. Save This Style and Add to Style say Style saved or Style updated, and stop when a take starts.
+- With the content library folder gone, ratings and style saves say so and write nothing, instead of making a new folder at the old path.
+- A link that isn't a web page with text, such as a PDF, says so and nothing is sent. A dropped file that isn't a video is refused.
+- The style file asks for real opening lines and the words a reel leans on and never uses, as the format says.
+- Limits: a reel's words to 20,000 characters. Playbook text over 400,000 characters is refused with a message and nothing is sent. YouTube links fetch sound the app can open.
+- A generation log. Every script the app writes is kept, with what you put in, what was pulled in, exactly what was sent, what came out and each Good or Bad you gave it, in one file each in `~/Library/Application Support/Free the Cam/Generations`. Settings, AI, Scripts has Show in Finder for it. It stays on this Mac, is never sent anywhere and is never deleted by the app.
+- A new script goes in Recent Scripts first, and the app says so when it can't open it right away. A Why you typed is kept when you switch scripts or start a take.
 
 ## 1.41.1 (unreleased)
 

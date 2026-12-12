@@ -90,6 +90,9 @@ final class AppModel: ObservableObject {
         show("Camera details copied")
     }
     let scripts = ScriptLibrary()
+    /// Writes scripts for the Generate Script sheet.
+    let scriptMaker: ScriptMaker
+    @Published var showGenerate = false
     /// Watches for a click away from the script being edited.
     private var clicks: Any?
     let library = TakeLibrary()
@@ -97,7 +100,13 @@ final class AppModel: ObservableObject {
     let scene = SceneModel()
 
     @Published private(set) var state: EngineState = .idle {
-        didSet { if state != .idle { tour.cancel() } }
+        didSet {
+            if state != .idle {
+                tour.cancel()
+                // No script is written during a take. A cancelled one makes no file.
+                scriptMaker.cancel()
+            }
+        }
     }
     @Published private(set) var cameras: [DeviceInfo] = []
     /// What Camera settings can offer for this camera.
@@ -330,6 +339,7 @@ final class AppModel: ObservableObject {
     private init() {
         voice = VoiceFollower(prompter: prompter)
         live = LiveWords { [engine = engine] in engine.fileTime?.seconds }
+        scriptMaker = ScriptMaker(source: .live(folder: { [scripts] in scripts.folder }))
         engine.delegate = self
         engine.audioBufferTap = { [voice, live] in voice.append($0); live.append($0) }
         engine.pictureTap = { [weak self] image, t in
@@ -1568,6 +1578,40 @@ final class AppModel: ObservableObject {
         edit(ScriptDraft(file: nil))
     }
 
+    /// The Generate Script sheet. What it writes opens as a new file, never over the one that is open.
+    func generateScript() {
+        if let why = Self.cantGenerate(idle: state == .idle, writing: scriptMaker.working != nil) { return show(why) }
+        guard window?.attachedSheet == nil, !showGenerate else { return }
+        scriptMaker.refresh()
+        scriptMaker.problem = nil
+        showGenerate = true
+    }
+
+    /// Writes a script in the background and opens it when it is done. The sheet has already closed; the script panel shows the write.
+    /// With `again`, another of that script, from the same choices.
+    func startGenerating(again script: URL? = nil) {
+        guard state == .idle, !scriptMaker.writingScript else { return }
+        // If the open edit can't be saved, nothing starts. The save says why.
+        guard endScriptEdit(keep: true) else { return }
+        if prompter.layout == .hidden { prompter.layout = .side }
+        // With the editor open and no script, the side panel isn't there to show it.
+        if over != nil, prompter.script == nil { say("Generating script...") }
+        Task {
+            // A take may have started since the click.
+            guard state == .idle else { return }
+            let url: URL?
+            if let script { url = await scriptMaker.again(script) } else { url = await scriptMaker.generate() }
+            if let url { openGenerated(url) }
+        }
+    }
+
+    /// Why Generate Script can't open now: never during a take, and one script at a time.
+    nonisolated static func cantGenerate(idle: Bool, writing: Bool) -> String? {
+        if !idle { return "Stop the take first" }
+        if writing { return "Still writing a script" }
+        return nil
+    }
+
     /// Puts the cursor in the script, at a line.
     func editScript(at line: Int? = nil) {
         guard window?.attachedSheet == nil, prompter.draft == nil else { return }
@@ -1671,6 +1715,13 @@ final class AppModel: ObservableObject {
     func openRecent(_ url: URL) {
         guard canSwitch else { return }
         loadScript(url)
+    }
+
+    /// A script Generate Script just wrote. It goes in Recent Scripts first, so it is not lost when the window can't switch now.
+    func openGenerated(_ url: URL) {
+        scripts.used(url)
+        openRecent(url)
+        if prompter.script?.url?.standardizedFileURL.path != url.standardizedFileURL.path { show("The new script is in Recent Scripts.") }
     }
 
     private func loadScript(_ url: URL) {
@@ -1779,10 +1830,10 @@ final class AppModel: ObservableObject {
     }
 
     /// Settings has a button for it: the card is in the main window.
-    func openHowTo() {
+    func openHowTo(_ entry: String? = nil) {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
-        showHelp = true
+        explain(entry)
     }
 
     // MARK: Tour
