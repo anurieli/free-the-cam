@@ -83,6 +83,7 @@ struct GenerateScriptSheet: View {
         }
         .padding(18)
         .frame(width: 460)
+        .onDisappear { maker.sheetClosed() }
     }
 
     private var about: some View {
@@ -151,6 +152,7 @@ struct GenerateScriptSheet: View {
             maker.problem = why
             return
         }
+        maker.startedFromSheet()
         model.showGenerate = false
         model.startGenerating()
     }

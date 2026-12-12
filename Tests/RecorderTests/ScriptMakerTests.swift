@@ -872,6 +872,49 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertEqual(m.made(second)?.links, ["https://a.com/x"])
     }
 
+    // MARK: A sheet that closes
+
+    /// A message the sheet showed, with nothing started, is gone when the sheet closes by any route.
+    func testClosingTheSheetWithoutWritingClearsTheProblem() {
+        let m = maker()
+        m.problem = "Say what the script is about."
+        m.sheetClosed()
+        XCTAssertNil(m.problem)
+    }
+
+    /// Generate closes the sheet too: a problem from the write that follows is kept, once.
+    func testClosingTheSheetForAWriteKeepsTheProblem() {
+        let m = maker()
+        m.problem = "down"
+        m.startedFromSheet()
+        m.sheetClosed()
+        XCTAssertEqual(m.problem, "down")
+        // Only that one close. The next sheet closing with nothing started clears it.
+        m.sheetClosed()
+        XCTAssertNil(m.problem)
+    }
+
+    func testClosingTheSheetNeverTouchesAWriteThatRuns() async throws {
+        slow = true
+        let m = maker()
+        m.about = "notes"
+        let task = Task { await m.generate() }
+        while calls.systems.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        m.sheetClosed()
+        XCTAssertTrue(m.writingScript)
+        m.cancel()
+        _ = await task.value
+    }
+
+    func testAWriteThatFailedAfterTheSheetClosedKeepsItsProblem() async {
+        let m = maker(fetch: { _ in throw Trouble("down") })
+        m.about = "https://a.com/x"
+        m.startedFromSheet()
+        m.sheetClosed()
+        _ = await m.generate()
+        XCTAssertEqual(m.problem, "down")
+    }
+
     // MARK: The window's words
 
     private static let entries = ["Generate Script", "Rate a script", "Copy a style", "Content library folder"]

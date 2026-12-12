@@ -1557,11 +1557,14 @@ final class AppModel: ObservableObject {
     /// With `again`, another of that script, from the same choices.
     func startGenerating(again script: URL? = nil) {
         guard state == .idle, !scriptMaker.writingScript else { return }
-        endScriptEdit(keep: true)
+        // If the open edit can't be saved, nothing starts. The save says why.
+        guard endScriptEdit(keep: true) else { return }
         if prompter.layout == .hidden { prompter.layout = .side }
         // With the editor open and no script, the side panel isn't there to show it.
         if over != nil, prompter.script == nil { say("Generating script...") }
         Task {
+            // A take may have started since the click.
+            guard state == .idle else { return }
             let url: URL?
             if let script { url = await scriptMaker.again(script) } else { url = await scriptMaker.generate() }
             if let url { openGenerated(url) }

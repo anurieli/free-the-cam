@@ -140,6 +140,14 @@ final class ScriptWriterTests: XCTestCase {
         XCTAssertEqual(PageText.links(in: "  https://a.com/x  \n"), ["https://a.com/x"])
     }
 
+    func testALinkKeepsItsOwnBrackets() {
+        XCTAssertEqual(PageText.links(in: "see https://en.wikipedia.org/wiki/Foo_(bar)"), ["https://en.wikipedia.org/wiki/Foo_(bar)"])
+        XCTAssertEqual(PageText.links(in: "(https://en.wikipedia.org/wiki/Foo_(bar))."), ["https://en.wikipedia.org/wiki/Foo_(bar)"])
+        XCTAssertEqual(PageText.links(in: "https://x.com/a[1]"), ["https://x.com/a[1]"])
+        XCTAssertEqual(PageText.links(in: "(https://x.com/a)"), ["https://x.com/a"])
+        XCTAssertEqual(PageText.links(in: "https://x.com/a)."), ["https://x.com/a"])
+    }
+
     func testNoLink() {
         XCTAssertEqual(PageText.links(in: "just words, a.com and httpx://no"), [])
         XCTAssertEqual(PageText.links(in: ""), [])

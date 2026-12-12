@@ -12,12 +12,18 @@ package enum PageText {
             var token = Substring(word)
             while let first = token.unicodeScalars.first, before.contains(first) { token = token.dropFirst() }
             guard token.hasPrefix("http://") || token.hasPrefix("https://") else { continue }
-            while let last = token.unicodeScalars.last, after.contains(last) { token = token.dropLast() }
+            while let last = token.unicodeScalars.last, after.contains(last) {
+                // A closing bracket the link opened itself stays: Foo_(bar).
+                if let open = Self.opener[last], token.filter({ $0.unicodeScalars.first == open }).count >= token.filter({ $0.unicodeScalars.first == last }).count { break }
+                token = token.dropLast()
+            }
             let link = String(token)
             if link != "http://", link != "https://", !found.contains(link) { found.append(link) }
         }
         return found
     }
+
+    private static let opener: [Unicode.Scalar: Unicode.Scalar] = [")": "(", "]": "[", ">": "<"]
 
     private static func strip(_ pattern: String, in text: String, with replacement: String) -> String {
         text.replacingOccurrences(of: pattern, with: replacement, options: [.regularExpression, .caseInsensitive])

@@ -97,6 +97,18 @@ final class ScriptMaker: ObservableObject {
 
     func cancel() { stop?() }
 
+    /// Set when Generate closes the sheet to start a write, so closing it then keeps what the write says.
+    private var started = false
+
+    func startedFromSheet() { started = true }
+
+    /// The sheet went away. A message it showed with nothing started is cleared, so it is not left on the panel.
+    /// A write that is running, or that failed after the sheet closed, keeps its own.
+    func sheetClosed() {
+        defer { started = false }
+        if !started, !writingScript { problem = nil }
+    }
+
     // MARK: Writing
 
     /// What one script is made from.
