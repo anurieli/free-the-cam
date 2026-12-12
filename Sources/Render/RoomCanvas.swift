@@ -481,6 +481,87 @@ package enum RoomCanvas {
         }
     }
 
+    /// How far under the frame's bottom edge `carryBelow` reaches, and how many rows it reads on each side of the edge, as fractions of the picture's height.
+    static let carryReach = 0.2, carryBand = 4.0 / 2160
+    /// How far apart two colors may be, in stops, to be the same thing carrying on.
+    static let carryLike: Float = 0.2
+
+    /// `lit` with what crosses the frame's bottom edge (a mic) given, under the edge, the tone the real frame has just above it.
+    /// The model redraws the frame too, and shades what it carries on its own way: a mic a fifth darker than the real one, where the wall around it is as it was.
+    /// `relight` and the cube follow the frame's light as it changes slowly from place to place, so they can't follow that, and the real frame over the model's picture showed a line across the mic.
+    /// Read in cells a 960th of the width wide. For each cell along the edge: the real frame's last rows against the room's first rows under them, red, green and blue as powers of two, held to a half...double.
+    /// That counts only where the model's own picture has no edge there (its rows above against its rows under, within `carryLike`): where the desk starts at the frame's bottom, nothing carries on.
+    /// It then goes down row by row, each cell taking it from the cells above that are its color, four each way, so it stays inside the mic as the mic widens or leans and never reaches the desk beside it,
+    /// easing to nothing by `carryReach`, where the model's own picture takes over. Rows above the edge and columns beside the frame as they are. `place` is from the top left.
+    static func carryBelow(lit: CGImage, frame: CGImage, place: CGRect) -> CGImage {
+        let W = lit.width, H = lit.height
+        let x0 = Int(place.minX.rounded()), x1 = Int(place.maxX.rounded()), y0 = Int(place.minY.rounded()), b = Int(place.maxY.rounded())
+        let bw = x1 - x0, bh = b - y0, k = max(1, W / 960), win = 4
+        let band = max(2, Int((carryBand * Double(H)).rounded())), cw = bw / k, rows = min(Int(carryReach * Double(H)), H - b) / k
+        guard x0 >= 0, x1 <= W, y0 >= 0, cw > 2 * win, rows >= 2, bh > band, b + band <= H else { return lit }
+        let p = rgba(lit), real = rgba(frame, width: bw, height: bh)
+        /// The mean color of `count` rows from row `y` of `q`, `stride` wide, for each cell of columns from column `x`.
+        func cells(_ q: [UInt8], _ stride: Int, _ x: Int, _ y: Int, _ count: Int) -> [SIMD3<Float>] {
+            (0..<cw).map { c in
+                var sum = SIMD3<Float>(repeating: 0)
+                for r in y..<y + count { for i in 0..<k { let j = (r * stride + x + c * k + i) * 4; sum += SIMD3(Float(q[j]), Float(q[j + 1]), Float(q[j + 2])) } }
+                return sum / Float(count * k)
+            }
+        }
+        func stops(_ a: SIMD3<Float>, over z: SIMD3<Float>, _ floor: Float) -> SIMD3<Float> {
+            SIMD3(log2((a.x + floor) / (z.x + floor)), log2((a.y + floor) / (z.y + floor)), log2((a.z + floor) / (z.z + floor)))
+        }
+        /// 1 for one color, falling to nothing as they part.
+        func like(_ a: SIMD3<Float>, _ z: SIMD3<Float>) -> Float {
+            let d = stops(a, over: z, 16), u = (abs(d.x) + abs(d.y) + abs(d.z)) / 3 / carryLike
+            return exp(-u * u)
+        }
+        let above = cells(real, bw, 0, bh - band, band), under = cells(p, W, x0, b, band), model = cells(p, W, x0, b - band, band)
+        var gain = (0..<cw).map { simd_clamp(stops(above[$0], over: under[$0], 4), SIMD3(repeating: -1), SIMD3(repeating: 1)) }
+        var sure = (0..<cw).map { like(model[$0], under[$0]) }
+        // Under a hundredth of a stop nowhere along the edge: nothing to carry.
+        guard (0..<cw).contains(where: { simd_reduce_max(simd_abs(gain[$0])) * sure[$0] > 0.015 }) else { return lit }
+        let side = (0...win).map { d -> Float in let u = Float(d) / (Float(win) / 1.5); return exp(-u * u) }
+        var field = [SIMD3<Float>](repeating: .zero, count: rows * cw), color = under
+        for r in 0..<rows {
+            let here = cells(p, W, x0, b + r * k, k), t = (Float(r) + 0.5) / Float(rows), fade = 1 - t * t * (3 - 2 * t)
+            var next = [SIMD3<Float>](repeating: .zero, count: cw), kept = [Float](repeating: 0, count: cw)
+            for c in 0..<cw {
+                var sum = SIMD3<Float>(repeating: 0), total: Float = 0, best: Float = 0
+                for d in -win...win {
+                    let i = c + d
+                    guard i >= 0, i < cw, sure[i] > 0.001 else { continue }
+                    let w = like(here[c], color[i]) * side[abs(d)] * sure[i]
+                    sum += gain[i] * w
+                    total += w
+                    best = max(best, w)
+                }
+                if total > 1e-4 { next[c] = sum / total; kept[c] = best }
+                field[r * cw + c] = next[c] * kept[c] * fade
+            }
+            gain = next; sure = kept; color = here
+        }
+        return picture(CGSize(width: W, height: H)) { c in
+            c.draw(lit, in: CGRect(x: 0, y: 0, width: W, height: H))
+            guard let data = c.data else { return }
+            let px = data.assumingMemoryBound(to: UInt8.self), stride = c.bytesPerRow, cell = Float(k)
+            for y in b..<b + rows * k {
+                let fy = min(max((Float(y - b) + 0.5) / cell - 0.5, 0), Float(rows - 1)), j = min(Int(fy), rows - 2), v = fy - Float(j)
+                for x in x0..<x0 + cw * k {
+                    let fx = min(max((Float(x - x0) + 0.5) / cell - 0.5, 0), Float(cw - 1)), i = min(Int(fx), cw - 2), u = fx - Float(i)
+                    let top = field[j * cw + i] * (1 - u) + field[j * cw + i + 1] * u, low = field[(j + 1) * cw + i] * (1 - u) + field[(j + 1) * cw + i + 1] * u
+                    let f = top * (1 - v) + low * v
+                    guard simd_reduce_max(simd_abs(f)) > 0.004 else { continue }
+                    let at = y * stride + x * 4
+                    for ch in 0..<3 {
+                        let value = ((Float(px[at + ch]) + 4) * exp2(f[ch]) - 4).rounded()
+                        px[at + ch] = UInt8(min(max(value, 0), 255))
+                    }
+                }
+            }
+        }
+    }
+
     /// The least texture, as the mean squared step in brightness between neighboring pixels, for a block to be lined up by: under it, a block is too plain to tell.
     static let matchTexture: Float = 8
 
@@ -534,6 +615,7 @@ package enum RoomCanvas {
     /// so the camera's bottom edge meets the desk's top: arms and hands cut off by the camera go behind the desk. Under `deskReach` only; with no step under the frame, with one within `deskNear` of it, or when `desk` says the desk already starts inside it, as it is.
     /// What stands on the desk beside the frame moves up with it (`lift`'s ease), so it is never cut along the frame's bottom row.
     /// Then what the model carries on under the frame's bottom edge is lined up with the real frame just above it (`matchBelow`), so a mic carries straight on across the edge.
+    /// and, once lit, given the real frame's tone there (`carryBelow`), so no line shows across it.
     /// With `matte` (`matte(lit:real:place:)` makes one from the lit room, as it was before its desk was pulled up), the frame is drawn only where it is white, faded as it fades: the room's own picture stays in the strips the camera gives up.
     package static func layers(aligned: CGImage, frame: CGImage, place: CGRect, desk: Double?, light: Data, matte: ((CGImage) -> CGImage)? = nil) -> (room: CGImage, desk: CGImage?, matte: CGImage?) {
         let size = CGSize(width: aligned.width, height: aligned.height), full = CGRect(origin: .zero, size: size)
@@ -546,7 +628,8 @@ package enum RoomCanvas {
         }
         source = matchBelow(aligned: source, measured: pulled == nil ? nil : aligned, frame: frame, place: place)
         func relit(_ image: CGImage) -> CGImage { render(GradeTools.apply(cube: light, to: CIImage(cgImage: image)), full) ?? image }
-        let lit = relit(source)
+        // Last, what crosses the bottom edge takes the real frame's tone there: the cube and `relight` change light slowly from place to place, a mic the model shaded its own way is not that.
+        let lit = carryBelow(lit: relit(source), frame: frame, place: place)
         // Where the model painted over the frame's edges is read before the desk was pulled up: pulling moves the model's own copy of the frame, which is not the model painting over it.
         // What it gives up then moves up with the picture, so a laptop the model stood in front of a corner is shown where the pulled room has it.
         let shows = matte.map { made in pulled.map { lifted(matte: made(relit(aligned)), from: $0.from, to: b, ease: $0.ease) } ?? made(lit) }
@@ -702,6 +785,9 @@ package enum RoomCanvas {
 
     /// How far in from an edge the join may move, as a fraction of the frame's side; and how wide the fade is, in pixels of a 2160-high picture (as `SceneCompositor.feather`).
     static let matteReach = 0.08, matteFade = 24.0
+    /// From the top edge the join may move further in, as a fraction of the frame's height: a doorway the model closed with its own header a little under the frame's top is then the model's down to that header,
+    /// and not cut partway, the real doorway showing dark above the header the model drew.
+    static let matteTop = 0.14
     /// By the frame's bottom corners the join may move further in from the left and right edges: `reach` of the frame's width, over the bottom `rows` of its height.
     /// A laptop or a mug the model stood in front of a corner of the frame is then whole, standing in front of the camera's picture as the desk does, and not cut along the frame's edge.
     static let matteCorner = (rows: 0.4, reach: 0.25)
@@ -739,7 +825,7 @@ package enum RoomCanvas {
                 let wide = (0..<n).map { i in v[max(0, i - run)...min(n - 1, i + run)].max() ?? 0 }
                 return (0..<n).map { i in let part = wide[max(0, i - run)...min(n - 1, i + run)]; return Double(part.reduce(0, +)) / Double(part.count) }
             }
-            let dx = max(1, Int(matteReach * Double(w))), dy = max(1, Int(matteReach * Double(h)))
+            let dx = max(1, Int(matteReach * Double(w))), dy = max(1, Int(matteTop * Double(h)))
             let low = Int((1 - matteCorner.rows) * Double(h)), deep = max(dx, Int(matteCorner.reach * Double(w)))
             /// By the bottom corners, what is given up at a row is given up at every row under it: a thing that stands on the desk in front of a corner fills it from its top down to the desk,
             /// also where it happens to look like what the camera has behind it (a white mug in front of a white bowl).

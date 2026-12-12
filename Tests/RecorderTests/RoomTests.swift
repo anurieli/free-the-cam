@@ -698,6 +698,46 @@ final class RoomTests: XCTestCase {
         XCTAssertLessThan(RoomCanvas.step(answer: carried, place: place), cut / 2)
     }
 
+    /// A wall with a bar (a mic) from top to bottom, a desk under the frame's bottom edge beside the bar.
+    private func crossing(_ w: Int, _ h: Int, edge: Int, bar: Range<Int>, wall: SIMD3<Int>, mic: SIMD3<Int>, desk: SIMD3<Int>) -> CGImage {
+        painted(w, h) { x, y in bar.contains(x) ? mic : y >= edge ? desk : wall }
+    }
+
+    /// The model drew the mic darker than it is, and carried its own on under the frame. Right under the edge the mic now has the real frame's tone, easing back to the model's by `carryReach`;
+    /// the desk beside it and everything above the edge are as they were.
+    func testCarryBelowGivesWhatCrossesTheEdgeTheFramesTone() {
+        let place = plainPlace, b = Int(place.maxY), x0 = Int(place.minX), bar = (x0 + 200)..<(x0 + 280)
+        let wall = SIMD3(150, 140, 130), desk = SIMD3(110, 80, 60)
+        let lit = crossing(1280, 720, edge: b, bar: bar, wall: wall, mic: SIMD3(40, 40, 40), desk: desk)
+        let frame = painted(Int(place.width), Int(place.height)) { x, _ in (200..<280).contains(x) ? SIMD3(60, 60, 60) : wall }
+        let before = bytes(lit), after = bytes(RoomCanvas.carryBelow(lit: lit, frame: frame, place: place))
+        XCTAssertEqual(pixel(after, 1280, x0 + 240, b).x, 60, accuracy: 3, "right under the edge the mic is the real one's tone")
+        let reach = Int(RoomCanvas.carryReach * 720)
+        XCTAssertEqual(pixel(after, 1280, x0 + 240, b + reach + 2).x, 40, accuracy: 1, "past the reach it is the model's")
+        let half = pixel(after, 1280, x0 + 240, b + reach / 2).x
+        XCTAssertTrue((43...57).contains(half), "halfway: \(half)")
+        XCTAssertEqual(Array(after[0..<(b * 1280 * 4)]), Array(before[0..<(b * 1280 * 4)]), "above the edge")
+        for x in [x0 + 100, x0 + 180, x0 + 300, x0 + 400] {
+            XCTAssertEqual(pixel(after, 1280, x, b + 6).x, 110, accuracy: 1, "the desk beside the mic, at \(x)")
+        }
+    }
+
+    /// Where the desk starts at the frame's bottom edge nothing carries on, however unlike the frame's last rows are: the picture is as it was.
+    func testCarryBelowLeavesTheDeskAlone() {
+        let place = plainPlace, b = Int(place.maxY)
+        let lit = painted(1280, 720) { _, y in y >= b ? SIMD3(110, 80, 60) : SIMD3(30, 30, 36) }
+        let frame = flat(Int(place.width), Int(place.height), SIMD3(22, 22, 26))
+        XCTAssertEqual(bytes(RoomCanvas.carryBelow(lit: lit, frame: frame, place: place)), bytes(lit))
+    }
+
+    /// The model kept the frame's tone: nothing changes.
+    func testCarryBelowLeavesAKeptToneAlone() {
+        let place = plainPlace, b = Int(place.maxY), x0 = Int(place.minX), wall = SIMD3(150, 140, 130)
+        let lit = crossing(1280, 720, edge: b, bar: (x0 + 200)..<(x0 + 280), wall: wall, mic: SIMD3(40, 40, 40), desk: SIMD3(110, 80, 60))
+        let frame = painted(Int(place.width), Int(place.height)) { x, _ in (200..<280).contains(x) ? SIMD3(40, 40, 40) : wall }
+        XCTAssertEqual(bytes(RoomCanvas.carryBelow(lit: lit, frame: frame, place: place)), bytes(lit))
+    }
+
     /// A gray picture's value at (x, y) from the top left.
     private func gray(_ image: CGImage, _ x: Int, _ y: Int) -> Int { Int(RoomCanvas.rgba(image)[(y * image.width + x) * 4]) }
 
