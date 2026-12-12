@@ -6,7 +6,7 @@ Native Mac app for talking-head takes. Called Recorder at first: the code, the b
 
 Hard rules: record at the camera's own size (set `activeFormat`, never a session preset, never scale); never overwrite a recording, and never delete one unless the person does (then to the macOS Trash, with a way back); cut marks are metadata only; mute writes silence; no em dashes in UI text.
 
-`docs/ARCHITECTURE.md` is how it is built and why. `docs/ROOMS.md` is the engineer's guide to Rooms (background expansion): how a room is made, where the prompt is, what goes to KIE, and every file involved. `docs/FORMAT.md` is what is on disk: update it with any change to a saved file.
+`docs/ARCHITECTURE.md` is how it is built and why. `docs/FRAME-EXPANSION.md` is the engineer's guide to Frame expansion (called Room in the code): how an expansion is made, where the prompt is, what goes to KIE, and every file involved. `docs/FORMAT.md` is what is on disk: update it with any change to a saved file.
 
 `docs/FEATURES.md` is the tracked list of every feature, one line each, with its status. A new or changed feature updates its line there and its **How to** on its `docs/features/` page in the same commit. The README's "What it does" says the same in plain words.
 

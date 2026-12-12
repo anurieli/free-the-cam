@@ -1,8 +1,8 @@
-# Rooms
+# Frame expansion
 
-Put your take in a bigger room made by AI. Only the area around your frame is made new, and your recording is never changed.
+Widen your take: AI paints a bigger scene around your frame and puts the take in it. Only the area around your frame is made new, and your recording is never changed. In the app it is still Frame: room, the Room tab and Expand the Room, and below the picture it makes is called a room.
 
-For engineers: how it is built, where the prompt is, what goes to KIE and every file involved is in [ROOMS.md](../../ROOMS.md).
+For engineers: how it is built, where the prompt is, what goes to KIE and every file involved is in [FRAME-EXPANSION.md](../../FRAME-EXPANSION.md).
 
 ## Rules
 

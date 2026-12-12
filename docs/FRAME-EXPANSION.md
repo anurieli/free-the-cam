@@ -1,6 +1,8 @@
-# Rooms: the engineer's guide
+# Frame expansion: the engineer's guide
 
-**Rooms** is the feature that expands the background, called *background expansion* in conversation. The take is set inside a bigger room made by AI. Only the area around the camera's frame is new; the real video is never redrawn, and the recording file is never changed. In the app it lives under **Frame: room**, which opens the Room tab with its one button, **Expand the Room**.
+**Frame expansion** widens the take's picture: AI paints a bigger scene around the camera's frame, so a take filmed in a corner looks like it was filmed in a full studio. Only the area around the frame is new; the real video is never redrawn, and the recording file is never changed.
+
+**Names.** The feature is Frame expansion. One picture it makes, saved on this Mac, is an *expansion*. The fixed set every expansion shows (the desk, laptop, mug, poster, plant and bookcase) is the *standard room*. The code, the files on disk and the app's buttons still say Room, from before the feature was renamed: `Room`, `Rooms`, `RoomCanvas`, `RoomMaker`, the folder `~/Library/Application Support/Free the Cam/Rooms/`, `timeline.room` in a take, and in the app **Frame: room**, the Room tab and **Expand the Room**. The names on disk stay, so saved expansions and takes keep working.
 
 This page is how it works and where everything is, for whoever changes it next. Two other pages go with it:
 
@@ -18,7 +20,7 @@ Expand the Room (Room tab)
   -> 2 KIE jobs at once, same prompt (GPT Image 2.6, 4K, with the mask)
   -> each answer: lined up with the canvas, lit back to the real frame, desk and mic fixed at the frame's bottom edge, matte made
   -> sorted by how well it joins the frame; the best is saved and put on the take, the other waits behind Other version
-  -> playback and export: the room is drawn behind the camera at 3840 x 2160, the take's grade over both
+  -> playback and export: the expansion is drawn behind the camera at 3840 x 2160, the take's grade over both
 ```
 
 ## The prompt: where it is and how to change it
@@ -27,10 +29,10 @@ Everything KIE is told is in **`Sources/Assist/KIE.swift`**. It is plain Swift s
 
 | Piece | What it says |
 |---|---|
-| `KIE.guide` | The rules every room is made by: the three images and the fixed set, then sections The photo, Its edges, The camera, The desk, Finish. Each line is there because a room came back wrong without it. |
+| `KIE.guide` | The rules every expansion is made by: the three images and the fixed set, then sections The photo, Its edges, The camera, The desk, Finish. Each line is there because an expansion came back wrong without it. |
 | `KIE.reference` | How to use the second image, the standard room: what is on the desk and where (laptop left front, notebook and mug right), nothing else on the desk. |
 | `KIE.microphone` | How to use the third image, the mic sheet: how the mic is finished below the frame (short body, swing mount, thin rod a fifth of the body's width, one thin cable, no boom arm, same blur as the photo). |
-| `KIE.defaultRoom` | The room when he gives no description: the standard room as it is (poster, plant, bookcase, floor, ceiling), with his own walls carried on in the gray middle. |
+| `KIE.defaultRoom` | The scene when he gives no description: the standard room as it is (poster, plant, bookcase, floor, ceiling), with his own walls carried on in the gray middle. |
 | `KIE.ownRoom` | Added after a description he wrote: keep only the desk and what is on it from the reference. |
 | `KIE.words(_ wish:)` | Builds the full prompt: `guide` + "The reference room" + `reference` + "The microphone" + `microphone` + "The room" + (`defaultRoom`, or his words + `ownRoom`). |
 
@@ -42,12 +44,12 @@ Also in that file: `KIE.model` (`gpt-image-2-6/sunburst-image-to-image`), the re
 
 1. Edit the constant in `KIE.swift`. Keep the order the images are named in (canvas, reference room, mic sheet); it must match the upload order in `RoomMaker.make`.
 2. Run `swift test --filter KIETests` (`testWordsForTheDefaultRoomAndAWish` checks how the pieces are put together) and `swift test --filter Room`.
-3. Try it for real with `--room-check` (below). This costs money (about 25 to 50 cents a room).
+3. Try it for real with `--room-check` (below). This costs money (about 25 to 50 cents an expansion).
 4. Add a line to the Decisions in `docs/features/editing/rooms.md` saying what came back wrong and what line fixed it. The comment above each constant in `KIE.swift` says the same, short.
 
 ## What goes in
 
-Four pictures and one prompt, for each make. Both KIE jobs share them, uploaded once.
+Four pictures and one prompt, for each expansion. Both KIE jobs share them, uploaded once.
 
 | # | What | Made by | Notes |
 |---|---|---|---|
@@ -56,7 +58,7 @@ Four pictures and one prompt, for each make. Both KIE jobs share them, uploaded 
 | 3 | **Standard room**, `Resources/Room/room.jpg` | A file in the repo | His favorite first room: walnut desk, Cut The Edge MacBook left, notebook and black Cut The Edge mug right, poster, plant, bookcase with a statue. Its middle is flat gray, so the walls around him are his own, carried on from the frame. |
 | 4 | **Mic sheet**, `Resources/Room/mic.jpg` | A file in the repo | His mic, whole, on its slim stand, made from the mic in his own takes as his camera sees it. Without it KIE made up long tubes, thick stands and hose-like cables. |
 
-The frame in the canvas is the copy with the take's blurs drawn on it (`EditorModel.roomFrame()`, which uses `RoomCanvas.inCamera` and `RoomCanvas.withBlurs`), so anything he blurred never leaves the Mac. The saved room keeps the real frame.
+The frame in the canvas is the copy with the take's blurs drawn on it (`EditorModel.roomFrame()`, which uses `RoomCanvas.inCamera` and `RoomCanvas.withBlurs`), so anything he blurred never leaves the Mac. The saved expansion keeps the real frame.
 
 Each upload gets a name of its own (`canvas-<8 chars>.jpg` and so on), because KIE keeps a file by its name: two makes with one name got each other's pictures.
 
@@ -97,29 +99,29 @@ KIE paints through the mask but redraws the frame a pixel or two off, and someti
 ### 4. Keeping one (`RoomMaker.keep`, `Sources/Render/Rooms.swift`)
 
 - The two answers are sorted by `step`, then by order. The first is saved and put on the take at once; the second waits behind **Other version** and is saved only if he picks it.
-- `Rooms.save` writes a new folder `~/Library/Application Support/Free the Cam/Rooms/<UUID>/`: `room.png` (the room with the real frame inside), `reference.jpg` (the frame it was made from), `desk.png`, `matte.png`, `room.json`. A folder is never written over; deleting a room moves it to the Trash.
-- The take only stores which room and when: `timeline.room = { id, name, at }` in the take's JSON (`Timeline.RoomRef` in `Sources/Document/Room.swift`). `at` is the camera 1 time its light is matched to. Set by `EditorModel.setRoom`, one undo step.
+- `Rooms.save` writes a new folder `~/Library/Application Support/Free the Cam/Rooms/<UUID>/`: `room.png` (the room with the real frame inside), `reference.jpg` (the frame it was made from), `desk.png`, `matte.png`, `room.json`. A folder is never written over; deleting an expansion moves it to the Trash.
+- The take only stores which expansion and when: `timeline.room = { id, name, at }` in the take's JSON (`Timeline.RoomRef` in `Sources/Document/Room.swift`). `at` is the camera 1 time its light is matched to. Set by `EditorModel.setRoom`, one undo step.
 
 ### 5. Playing and exporting (`Sources/Render/RoomLook.swift`, `EditMedia.swift`, `SceneCompositor.swift`)
 
-- When the take opens or `timeline.room` changes, `EditorModel.prepareRoom` (in `EditorModel+Room.swift`) reads the room and makes a `RoomLook`: the room with the camera box filled from around it (`RoomCanvas.emptied`), so no person from another session shows where this take's camera doesn't cover, and its light matched to this take's frame at `at` (`RoomCanvas.matchCube`). Made once, never per frame.
-- `EditMedia.room` holds it. With a room, the picture is 3840 x 2160 (`EditMedia.frameSize`), and the camera is scaled into its place (`SceneCompositor.roomTarget`).
-- `SceneCompositor` draws, per frame: the room, the camera through the matte, then the desk layer on top, then the take's grade over all of it, so he and the room are one picture. The graded room is cached while the room and grade stay the same.
-- Not drawn in Background layout, or where camera 2 plays: there the picture is as without a room.
-- Export waits for the room (`EditorModel.roomReady`), so what plays is what exports. The raw package copies the room's files into a `room/` folder.
+- When the take opens or `timeline.room` changes, `EditorModel.prepareRoom` (in `EditorModel+Room.swift`) reads the expansion and makes a `RoomLook`: the picture with the camera box filled from around it (`RoomCanvas.emptied`), so no person from another session shows where this take's camera doesn't cover, and its light matched to this take's frame at `at` (`RoomCanvas.matchCube`). Made once, never per frame.
+- `EditMedia.room` holds it. With an expansion, the picture is 3840 x 2160 (`EditMedia.frameSize`), and the camera is scaled into its place (`SceneCompositor.roomTarget`).
+- `SceneCompositor` draws, per frame: the expansion, the camera through the matte, then the desk layer on top, then the take's grade over all of it, so he and the expansion are one picture. The graded expansion is cached while it and the grade stay the same.
+- Not drawn in Background layout, or where camera 2 plays: there the picture is as without an expansion.
+- Export waits for the expansion (`EditorModel.roomReady`), so what plays is what exports. The raw package copies the expansion's files into a `room/` folder.
 
-### 6. Using a room on another take
+### 6. Using an expansion on another take
 
-The rooms he kept are the **settings**, the tiles in the Room tab. A click on one (`RoomJob.pick`):
+The expansions he kept are the **settings**, the tiles in the Room tab. A click on one (`RoomJob.pick`):
 
 - Already in use: nothing.
-- Fits this take's framing (`RoomCanvas.fits`: the edges of the room's reference frame and this take's frame line up within 1%): put on at once, free.
-- A room already made again from it fits: that one is put on, free.
+- Fits this take's framing (`RoomCanvas.fits`: the edges of the expansion's reference frame and this take's frame line up within 1%): put on at once, free.
+- An expansion already made again from it fits: that one is put on, free.
 - Otherwise it is **made again** for this take, at its size and with its words, and saved with `from` set to the original's id.
 
 ### 7. Feedback
 
-**Give feedback...**, beside Remove room, saves what he says is off to `~/Library/Application Support/Free the Cam/Room feedback/<date> <room name>/`: `feedback.json` (his note, the take, the time, the room, the exact prompt) and copies of the room's pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
+**Give feedback...**, beside Remove room, saves what he says is off with an expansion to `~/Library/Application Support/Free the Cam/Room feedback/<date> <room name>/`: `feedback.json` (his note, the take, the time, the expansion, the exact prompt) and copies of its pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
 
 ## Every file that is part of it
 
@@ -129,41 +131,41 @@ The rooms he kept are the **settings**, the tiles in the Room tab. A click on on
 | `Resources/Room/room.jpg` | The standard room picture (second image) |
 | `Resources/Room/mic.jpg` | His mic on its stand (third image) |
 | `Sources/App/Editor/RoomThings.swift` | Finds those two pictures in the app or the repo |
-| `Sources/App/Editor/RoomMaker.swift` | One make: canvas, uploads, two jobs, line up, finish, keep |
+| `Sources/App/Editor/RoomMaker.swift` | One expansion: canvas, uploads, two jobs, line up, finish, keep |
 | `Sources/App/Editor/RoomPanel.swift` | The Room tab: `RoomJob` (start, retry, pick, other version, own prompt, feedback) and `RoomPanel` (the view) |
-| `Sources/App/Editor/EditorModel+Room.swift` | The take's side: set or remove a room, grab the frame, check a room fits, prepare it for playback |
+| `Sources/App/Editor/EditorModel+Room.swift` | The take's side: set or remove an expansion, grab the frame, check one fits, prepare it for playback |
 | `Sources/Render/RoomCanvas.swift` | All the picture math: canvas, mask, desk shape, lining up, relight, desk line, pull-up, mic joins, matte, scores, fits |
-| `Sources/Render/RoomLook.swift` | A room made ready to draw behind one take |
-| `Sources/Render/Rooms.swift` | Saved rooms on disk: list, find, save, rename, trash |
+| `Sources/Render/RoomLook.swift` | An expansion made ready to draw behind one take |
+| `Sources/Render/Rooms.swift` | Saved expansions on disk: list, find, save, rename, trash |
 | `Sources/Render/RoomFeedback.swift` | Saved feedback on disk |
-| `Sources/Render/SceneCompositor.swift`, `Sources/Render/EditMedia.swift` | Drawing the room behind the camera when playing and exporting |
+| `Sources/Render/SceneCompositor.swift`, `Sources/Render/EditMedia.swift` | Drawing the expansion behind the camera when playing and exporting |
 | `Sources/Document/Room.swift` | `Room` (`room.json`), `RoomSize`, `Timeline.RoomRef` |
 | `Sources/App/UI/AISettings.swift` | Where he puts his KIE key |
 | `Sources/App/RoomCheck.swift` | The `--room-check` command |
 | `Sources/App/UI/HelpCatalog.swift` | The words in How to and the tooltips for the Room tab |
 | `Tests/RecorderTests/KIETests.swift` | The client and the prompt's assembly, with a fake network |
-| `Tests/RecorderTests/RoomTests.swift` | The picture math and saved rooms |
-| `Tests/RecorderTests/RoomFlowTests.swift` | A whole make with a fake KIE: what is uploaded, in what order, what is saved |
+| `Tests/RecorderTests/RoomTests.swift` | The picture math and saved expansions |
+| `Tests/RecorderTests/RoomFlowTests.swift` | A whole expansion with a fake KIE: what is uploaded, in what order, what is saved |
 | `Tests/RecorderTests/RoomFeedbackTests.swift` | Saving feedback |
 
 ## Trying a change for real
 
 `swift run Recorder --room-check <movie> <seconds> <out-folder> [--again <saved room folder>] [--answer <png>] [words]`
 
-Makes a real room from camera 1 at that time and writes everything into `<out-folder>`: `canvas.jpg`, `mask.png`, `prompt.txt` (what was sent), `answer-1.png`, `answer-2.png` (what KIE gave), `choice-1.png` and its matte, the saved room under `Rooms/`, and a 10 second `room-check.mp4` with the room on.
+Makes a real expansion from camera 1 at that time and writes everything into `<out-folder>`: `canvas.jpg`, `mask.png`, `prompt.txt` (what was sent), `answer-1.png`, `answer-2.png` (what KIE gave), `choice-1.png` and its matte, the saved expansion under `Rooms/`, and a 10 second `room-check.mp4` with it on.
 
 - It uses `KIE_KEY` from the environment, or the key in Settings. **It costs money.** `swift test` never runs it.
 - `--answer <png>` uses a saved answer in place of KIE: nothing is sent, nothing is paid. Use it when you change the lining up, light or join code, not the prompt. The answer must come from the same take at the same time.
-- `--again <folder>` makes that saved room again for this take.
+- `--again <folder>` makes that saved expansion again for this take.
 - It refuses an out folder that already has files in it.
 
-Look at the result on his real takes, not only in a scratch folder: put the new room on the take he will open, and move rooms made by an older recipe to the Trash, so what he sees in the app is what you tested.
+Look at the result on his real takes, not only in a scratch folder: put the new expansion on the take he will open, and move expansions made by an older recipe to the Trash, so what he sees in the app is what you tested.
 
 ## Rules that must not break
 
 - The frame is never redrawn. Whatever KIE returns, the real video is what shows inside the frame.
 - Nothing is sent without a click, and each button says what it costs.
 - Blurs are drawn on the frame before it leaves the Mac.
-- A room folder is never written over; deleting goes to the macOS Trash.
+- An expansion's folder is never written over; deleting goes to the macOS Trash.
 - Tests never touch the network: everything goes through `KIE.Send`.
 - No em dashes in any text people see.
