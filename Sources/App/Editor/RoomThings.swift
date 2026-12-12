@@ -11,9 +11,14 @@ enum RoomThings {
     ].compactMap { $0 }
 
     /// The sheet, as a JPEG. nil: it isn't there.
-    static func sheet() -> Data? {
+    static func sheet() -> Data? { file(KIE.sheet) }
+
+    /// The picture of his microphone on its stand (`KIE.mic`), as a JPEG. nil: it isn't there.
+    static func mic() -> Data? { file(KIE.mic) }
+
+    private static func file(_ name: String) -> Data? {
         for folder in folders {
-            if let data = try? Data(contentsOf: folder.appendingPathComponent(KIE.sheet + ".jpg")) { return data }
+            if let data = try? Data(contentsOf: folder.appendingPathComponent(name + ".jpg")) { return data }
         }
         return nil
     }

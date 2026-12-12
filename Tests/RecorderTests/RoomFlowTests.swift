@@ -127,9 +127,11 @@ final class RoomFlowTests: XCTestCase {
 
     /// What stands in for the sheet of things in these tests.
     nonisolated private static let sheet = Data("a sheet of things".utf8)
+    /// What stands in for the picture of his microphone on its stand.
+    nonisolated private static let mic = Data("a mic on its stand".utf8)
 
     private func maker(_ fake: FakeKIE, key: String? = "k") -> RoomMaker {
-        RoomMaker(send: fake.send, key: { key }, sleep: { _ in }, things: { Self.sheet })
+        RoomMaker(send: fake.send, key: { key }, sleep: { _ in }, things: { Self.sheet }, mic: { Self.mic })
     }
 
     /// Never the real rooms folder, and never the real Trash.
@@ -162,7 +164,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(maker.state, .picking)
         XCTAssertEqual(maker.choices.count, 2)
         XCTAssertEqual(fake.started, 2, "two calls at once")
-        XCTAssertEqual(fake.uploads, 3, "the frame, its mask and the sheet of things go up once")
+        XCTAssertEqual(fake.uploads, 4, "the frame, its mask, the sheet of things and the microphone go up once")
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("a library") })
         for choice in maker.choices {
             XCTAssertEqual(choice.room.width, 3840)
@@ -175,13 +177,13 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertNotEqual(maker.choices[0].id, maker.choices[1].id)
     }
 
-    /// What goes up: the canvas as a JPEG, then its mask as a PNG of the same size, solid over the frame and clear around it, then the sheet of things; each call names the mask and both pictures.
+    /// What goes up: the canvas as a JPEG, then its mask as a PNG of the same size, solid over the frame and clear around it, then the sheet of things, then his microphone on its stand; each call names the mask and the three pictures.
     func testMaskAndThingsGoWithTheCanvas() async throws {
         let fake = FakeKIE(), maker = maker(fake)
         await maker.make(frame: Self.frame, size: .medium, words: "")
         XCTAssertEqual(maker.state, .picking)
         let bodies = fake.uploaded
-        XCTAssertEqual(bodies.count, 3)
+        XCTAssertEqual(bodies.count, 4)
         XCTAssertTrue(String(decoding: bodies[0], as: UTF8.self).contains(#"filename="canvas-"#))
         let second = String(decoding: bodies[1], as: UTF8.self)
         XCTAssertTrue(second.contains(#"filename="mask-"#) && second.contains(#".png""#) && second.contains("Content-Type: image/png"))
@@ -201,6 +203,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(at(p.midX, p.maxY), 0)
         XCTAssertEqual(at(0, 0), 0)
         XCTAssertTrue(bodies[2].firstRange(of: Data(#"filename="room-"#.utf8)) != nil)
+        XCTAssertTrue(bodies[3].firstRange(of: Data(#"filename="mic-"#.utf8)) != nil)
         // Each make names its files its own way, so two makes never share a file at KIE.
         func name(_ body: Data) -> String? {
             let text = String(decoding: body.prefix(400), as: UTF8.self)
@@ -209,15 +212,16 @@ final class RoomFlowTests: XCTestCase {
         }
         let first = try XCTUnwrap(name(bodies[0]))
         await maker.make(frame: Self.frame, size: .medium, words: "")
-        XCTAssertNotEqual(name(fake.uploaded[3]), first)
+        XCTAssertNotEqual(name(fake.uploaded[4]), first)
         XCTAssertNotNil(bodies[2].firstRange(of: Self.sheet), "the sheet goes up as it is")
+        XCTAssertNotNil(bodies[3].firstRange(of: Self.mic), "then his microphone on its stand")
         for body in fake.prompts {
             let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
             let input = try XCTUnwrap(json["input"] as? [String: Any])
             XCTAssertEqual(json["model"] as? String, "gpt-image-2-6/sunburst-image-to-image")
             XCTAssertNotNil(input["mask_url"] as? String)
             XCTAssertEqual(input["aspect_ratio"] as? String, "16:9")
-            XCTAssertEqual((input["input_urls"] as? [String])?.count, 2, "the canvas, then the sheet")
+            XCTAssertEqual((input["input_urls"] as? [String])?.count, 3, "the canvas, then the sheet, then the microphone")
             XCTAssertEqual(input["prompt"] as? String, KIE.words(""))
         }
     }
@@ -231,16 +235,30 @@ final class RoomFlowTests: XCTestCase {
             let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
             XCTAssertEqual((json["input"] as? [String: Any])?["prompt"] as? String, "Just widen it.")
         }
-        XCTAssertEqual(fake.uploads, 3, "the sheet goes with it")
+        XCTAssertEqual(fake.uploads, 4, "the sheet and the microphone go with it")
     }
 
     /// The sheet isn't in the app: nothing is sent, and the problem says so.
     func testNoSheetSendsNothing() async {
         let fake = FakeKIE()
-        let maker = RoomMaker(send: fake.send, key: { "k" }, sleep: { _ in }, things: { nil })
+        let maker = RoomMaker(send: fake.send, key: { "k" }, sleep: { _ in }, things: { nil }, mic: { Self.mic })
         await maker.make(frame: Self.frame, size: .medium, words: "")
         XCTAssertEqual(maker.state, .failed(RoomMaker.noThings))
         XCTAssertEqual(fake.count, 0)
+        // The same without the picture of his microphone.
+        let other = RoomMaker(send: fake.send, key: { "k" }, sleep: { _ in }, things: { Self.sheet }, mic: { nil })
+        await other.make(frame: Self.frame, size: .medium, words: "")
+        XCTAssertEqual(other.state, .failed(RoomMaker.noThings))
+        XCTAssertEqual(fake.count, 0)
+    }
+
+    /// The picture of his microphone on its stand is in the repo: upright, taller than wide.
+    func testTheMicSheetIsInTheRepo() throws {
+        let data = try XCTUnwrap(RoomThings.mic())
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let mic = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        XCTAssertEqual(Double(mic.width) / Double(mic.height), 3.0 / 4, accuracy: 0.01)
+        XCTAssertGreaterThanOrEqual(mic.height, 1024)
     }
 
     /// The reference room in the repo is there: a wide picture, gray in its middle, where the frame and the frame's own walls go.
@@ -290,7 +308,7 @@ final class RoomFlowTests: XCTestCase {
 
     func testKIEProblemIsShown() async {
         let send: KIE.Send = { _ in (Data(#"{"code":402,"msg":"no"}"#.utf8), 200) }
-        let maker = RoomMaker(send: send, key: { "k" }, sleep: { _ in }, things: { Self.sheet })
+        let maker = RoomMaker(send: send, key: { "k" }, sleep: { _ in }, things: { Self.sheet }, mic: { Self.mic })
         await maker.make(frame: Self.frame, size: .medium, words: "")
         XCTAssertEqual(maker.state, .failed(KIE.Problem.credits.errorDescription!))
     }
@@ -690,7 +708,7 @@ final class RoomFlowTests: XCTestCase {
         job.start(edit, size: .medium)
         job.start(edit, size: .medium)
         try await made(job)
-        XCTAssertEqual(fake.uploads, 3, "one make for two clicks: the frame, its mask and the sheet")
+        XCTAssertEqual(fake.uploads, 4, "one make for two clicks: the frame, its mask, the sheet and the microphone")
         XCTAssertEqual(fake.started, 2)
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("The room is the reference room") && $0.contains("the same walnut bookcase") }, "empty words: the default room")
         XCTAssertEqual(Rooms.all().count, 1, "only the first version is saved")
@@ -740,7 +758,7 @@ final class RoomFlowTests: XCTestCase {
         let setting = try savedRoom(reference: c.makeImage()!)
         await job.pick(setting, on: edit)
         try await made(job)
-        XCTAssertEqual(fake.uploads, 3, "the frame, its mask and the sheet")
+        XCTAssertEqual(fake.uploads, 4, "the frame, its mask, the sheet and the microphone")
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("The room is the reference room") }, "the setting's own words: none, so the default room")
         let remake = try XCTUnwrap(edit.room)
         XCTAssertNotEqual(remake.id, setting.id)
@@ -879,7 +897,7 @@ final class RoomFlowTests: XCTestCase {
 
         gate.release()
         await first.value
-        XCTAssertEqual(fake.uploads, 3, "only the first make sent anything")
+        XCTAssertEqual(fake.uploads, 4, "only the first make sent anything")
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("a first room") && !$0.contains("a second room") })
         let made = try XCTUnwrap(edit.room)
         XCTAssertEqual(made.room.name, "Room", "a new room, as the first make was")

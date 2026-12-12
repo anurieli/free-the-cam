@@ -39,10 +39,13 @@ final class RoomMaker: ObservableObject {
     private let sleep: Sleep
     /// The picture of the standard room (`KIE.sheet`), as a JPEG. nil: it isn't in the app.
     private let things: @Sendable () -> Data?
+    /// The picture of his microphone on its stand (`KIE.mic`), as a JPEG. nil: it isn't in the app.
+    private let mic: @Sendable () -> Data?
 
     init(send: @escaping KIE.Send = KIE.live, key: @escaping () -> String? = KIEKey.read, sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
-         things: @escaping @Sendable () -> Data? = RoomThings.sheet) {
+         things: @escaping @Sendable () -> Data? = RoomThings.sheet, mic: @escaping @Sendable () -> Data? = RoomThings.mic) {
         self.things = things
+        self.mic = mic
         self.send = send
         self.key = key
         self.sleep = sleep
@@ -51,11 +54,11 @@ final class RoomMaker: ObservableObject {
     nonisolated static let noKey = "Add your KIE key in Settings, AI."
     nonisolated static let offLine = "The room came back out of line with the frame. Try again."
 
-    nonisolated static let noThings = "The picture of your standard room is missing from the app. Install Free the Cam again."
+    nonisolated static let noThings = "The pictures of your standard room are missing from the app. Install Free the Cam again."
 
     /// Two calls at once, each made once more if its answer doesn't line up with the frame. Ends `.picking` with one or two choices, the one that kept the frame best first, or `.failed` with the first call's problem.
     /// `sent` is the copy of `frame` that goes to KIE, with the take's blurs on it (the frame itself when nil): the canvas is made from it and the answer lined up with it.
-    /// The room keeps the real `frame`, since it stays on the Mac. `words` is the room wished for; the picture of the standard room goes with it (`KIE.sheet`).
+    /// The room keeps the real `frame`, since it stays on the Mac. `words` is the room wished for; the picture of the standard room goes with it (`KIE.sheet`), and the one of his microphone on its stand (`KIE.mic`).
     /// `prompt`, when not empty, is sent in place of the built words.
     func make(frame: CGImage, sent: CGImage? = nil, size: RoomSize, words: String, prompt: String = "") async {
         if case .working = state { return }
@@ -70,13 +73,14 @@ final class RoomMaker: ObservableObject {
         do {
             // The pictures are made before anything is sent, so a room that can't be read sends nothing.
             let canvas = try await Task.detached { try Self.canvas(frame: sent, size: size) }.value
-            guard let sheet = things() else { throw RecorderError(Self.noThings) }
-            // One upload for both calls: the same pictures, sent once. The canvas, then its mask, then the picture of the standard room.
+            guard let sheet = things(), let stand = mic() else { throw RecorderError(Self.noThings) }
+            // One upload for both calls: the same pictures, sent once. The canvas, then its mask, then the picture of the standard room, then the one of his microphone on its stand.
             // Each under a name of this make's own: KIE keeps a file by its name, so two makes with one name (two takes at once, two Macs with one key) got each other's picture.
             let tag = "-" + UUID().uuidString.prefix(8).lowercased()
             var images = [try await KIE.upload(canvas.jpeg, name: "canvas\(tag).jpg", key: key, send: send)]
             let mask = try await KIE.upload(canvas.mask, name: "mask\(tag).png", key: key, send: send)
             images.append(try await KIE.upload(sheet, name: KIE.sheet + "\(tag).jpg", key: key, send: send))
+            images.append(try await KIE.upload(stand, name: KIE.mic + "\(tag).jpg", key: key, send: send))
             // Stopped while sending, as when the take closes: no room is asked for.
             try Task.checkCancellation()
             state = .working("Making the room, about a minute")

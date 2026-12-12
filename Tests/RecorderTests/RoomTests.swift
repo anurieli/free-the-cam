@@ -378,6 +378,27 @@ final class RoomTests: XCTestCase {
         }
     }
 
+    /// A laptop and a notebook on a desk that already starts at the frame's bottom edge are not the desk's start: nothing is pulled up, so a mic that crosses the edge is not cut.
+    /// (The step `deskTop` finds there is their tops. Pulled up by it, everything under the frame moved up 45 to 80 pixels of 2160.)
+    func testThingsOnTheDeskAreNotItsStart() {
+        let place = deskPlace, b = Int(place.maxY), x0 = Int(place.minX), x1 = Int(place.maxX), w = 1280, h = 720
+        // The camera's last rows are a dark sweater. The model's desk starts at the edge, and 30 rows under it most of the frame's columns are a dark laptop.
+        let frame = flat(Int(place.width), Int(place.height), SIMD3(30, 30, 34)), light = RoomCanvas.cube { $0 }
+        var px = bytes(deskPicture(w, h, step: b))
+        for y in (b + 30)..<(b + 130) { for x in (x0 + 20)..<(x1 - 20) { let i = (y * w + x) * 4; px[i] = 52; px[i + 1] = 52; px[i + 2] = 55 } }
+        let aligned = image(px, w, h)
+        XCTAssertNotNil(RoomCanvas.deskTop(aligned: aligned, place: place), "the laptop's top reads as a step")
+        XCTAssertFalse(RoomCanvas.carriedOn(aligned: aligned, frame: frame, place: place))
+        let room = bytes(RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: nil, light: light).room)
+        for x in [x0 + 100, 560, 720] {
+            for y in [b + 4, b + 24] { XCTAssertEqual(pixel(room, w, x, y), pixel(px, w, x, y), "desk kept at \(x), \(y)") }
+            XCTAssertEqual(pixel(room, w, x, b + 34), pixel(px, w, x, b + 34), "laptop where it was, at \(x)")
+        }
+        // The model did paint the sweater on under the edge, and its desk starts 40 rows down: carried on, and pulled up as before.
+        let sleeve = flat(Int(place.width), Int(place.height), SIMD3(70, 70, 70))
+        XCTAssertTrue(RoomCanvas.carriedOn(aligned: deskPicture(w, h, step: b + 40), frame: sleeve, place: place))
+    }
+
     /// Pulling the desk up moves what stands on it too, in one piece: a white mug across the desk's edge, beside the frame, is still white all the way down, and the wall high above is as it was.
     func testLiftNeverCutsWhatStandsOnTheDesk() throws {
         let w = 1280, h = 720, from = 594, to = 554, ease = 160

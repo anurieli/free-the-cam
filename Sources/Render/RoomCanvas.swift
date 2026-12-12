@@ -277,6 +277,38 @@ package enum RoomCanvas {
         return best?.row
     }
 
+    /// How much of the frame's bottom row the model must have carried on under it for its desk to be pulled up, 0...1 of the frame's columns.
+    /// Over 26 answers: where it painted a sleeve or a wall on under the frame, a half to four fifths; with its desk at the frame's edge, a third at most (a mic that crosses, a sweater the wood's color).
+    static let deskCarried = 0.45
+
+    /// Whether the model carried the frame on below its bottom edge before its desk starts: in at least `deskCarried` of the frame's columns, its rows just under the edge
+    /// have the color the real frame's last rows have there (within 20 levels of 255, red, green and blue each, both evened a little along the edge).
+    /// `deskTop` alone can't tell: it takes the strongest step under the frame, and with a laptop, a notebook and a mic on the desk that step is their tops, not the desk's.
+    /// Pulled up to the frame then, the picture under it moved up by that much, and a mic crossing the edge was cut: its knob gone, its body squared off.
+    package static func carriedOn(aligned: CGImage, frame: CGImage, place: CGRect) -> Bool {
+        let W = aligned.width, H = aligned.height
+        let x0 = max(0, Int(place.minX.rounded())), x1 = min(W, Int(place.maxX.rounded())), b = Int(place.maxY.rounded()), bw = x1 - x0, bh = Int(place.height.rounded())
+        let rows = max(2, Int((5.0 / 2160 * Double(H)).rounded())), gap = max(1, Int((3.0 / 2160 * Double(H)).rounded())), run = max(1, Int((4.0 / 3840 * Double(W)).rounded()))
+        guard bw > 2 * run, bh > rows + 1, b + gap + rows <= H, let under = aligned.cropping(to: CGRect(x: x0, y: b + gap, width: bw, height: rows)) else { return false }
+        let real = rgba(frame, width: bw, height: bh), model = rgba(under, width: bw, height: rows)
+        // Each column's mean over the rows, then over `run` columns each way.
+        func line(_ px: [UInt8], from: Int) -> [SIMD3<Float>] {
+            var sums = [SIMD3<Float>](repeating: .zero, count: bw + 1)
+            for x in 0..<bw {
+                var v = SIMD3<Float>.zero
+                for y in from..<(from + rows) { let i = (y * bw + x) * 4; v += SIMD3(Float(px[i]), Float(px[i + 1]), Float(px[i + 2])) }
+                sums[x + 1] = sums[x] + v / Float(rows)
+            }
+            return (0..<bw).map { x in
+                let from = max(0, x - run), to = min(bw, x + run + 1)
+                return (sums[to] - sums[from]) / Float(to - from)
+            }
+        }
+        let above = line(real, from: bh - 1 - rows), below = line(model, from: 0)
+        let same = (0..<bw).filter { simd_reduce_max(simd_abs(above[$0] - below[$0])) < 20 }.count
+        return Double(same) >= deskCarried * Double(bw)
+    }
+
     /// How far above the frame's bottom edge the room gives way when its desk is pulled up, as a fraction of the picture's height, and as a multiple of how far the desk is pulled.
     static let liftEase = (height: 0.1, pull: 4.0)
 
@@ -612,7 +644,7 @@ package enum RoomCanvas {
     /// The room lit to match (`light`, on top of `relight`), with the real frame at `place`; and the desk layer: transparent above `desk`, the lit room below it, full width.
     /// The room's edge by the frame is not evened any further: comparing the room just outside with the frame just inside brightened a wall under a ceiling the model drew along the frame's top edge, and `relight` already carries the frame's own light out.
     /// When the model carried the frame on below its bottom edge before its desk starts (`deskTop`), the desk is first pulled up to the frame's bottom edge, full width,
-    /// so the camera's bottom edge meets the desk's top: arms and hands cut off by the camera go behind the desk. Under `deskReach` only; with no step under the frame, with one within `deskNear` of it, or when `desk` says the desk already starts inside it, as it is.
+    /// so the camera's bottom edge meets the desk's top: arms and hands cut off by the camera go behind the desk. Only when the model did carry the frame on (`carriedOn`), and under `deskReach` only; with no step under the frame, with one within `deskNear` of it, or when `desk` says the desk already starts inside it, as it is.
     /// What stands on the desk beside the frame moves up with it (`lift`'s ease), so it is never cut along the frame's bottom row.
     /// Then what the model carries on under the frame's bottom edge is lined up with the real frame just above it (`matchBelow`), so a mic carries straight on across the edge.
     /// and, once lit, given the real frame's tone there (`carryBelow`), so no line shows across it.
@@ -621,7 +653,8 @@ package enum RoomCanvas {
         let size = CGSize(width: aligned.width, height: aligned.height), full = CGRect(origin: .zero, size: size)
         let b = Int(place.maxY.rounded())
         var source = aligned, pulled: (from: Int, ease: Int)?
-        if desk == nil, let d = deskTop(aligned: aligned, place: place), Double(d - b) > deskNear * size.height, Double(d - b) <= deskReach * size.height {
+        if desk == nil, let d = deskTop(aligned: aligned, place: place), Double(d - b) > deskNear * size.height, Double(d - b) <= deskReach * size.height,
+           carriedOn(aligned: aligned, frame: frame, place: place) {
             let ease = max(Int(liftEase.height * size.height), Int(liftEase.pull * Double(d - b)))
             source = lift(aligned, from: d, to: b, ease: ease)
             pulled = (d, ease)
