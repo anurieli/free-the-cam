@@ -1,4 +1,3 @@
-@testable import Capture
 @testable import Document
 @testable import Editing
 @testable import Render
@@ -149,9 +148,8 @@ final class PauseTests: XCTestCase {
         XCTAssertTrue(AppModel.keepsSelection(dragging: true, expired: true, paused: false, clicked: false))
     }
 
-    func testFollowVoiceDoesNotListenWhilePaused() {
-        XCTAssertFalse(AppModel.followsVoice(.paused))
-        XCTAssertTrue(AppModel.followsVoice(.recording))
-        XCTAssertTrue(AppModel.followsVoice(.idle))
+    func testFollowVoiceDoesNotListenToPlayback() {
+        XCTAssertFalse(AppModel.followsVoice(playing: true))
+        XCTAssertTrue(AppModel.followsVoice(playing: false), "paused and not playing, reading ahead still moves the script")
     }
 }

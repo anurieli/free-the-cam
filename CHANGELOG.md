@@ -11,7 +11,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Splits, and cuts or splits you took away while recording, are saved with the take. A cut you took away opens in the editor as a cut that is off. Nothing you take away is thrown away.
 - Paused, Delete brings back only a cut you clicked. Pressing it twice, or holding it, no longer cuts a part and then brings it straight back.
 - Paused, Space after playing to the end plays your last sentence again, and a click in the last second or two plays from just before it, never from 0:00.
-- Follow Voice stops listening while a take is paused, so playing it back never moves the script past the line you mean to redo.
+- Follow Voice ignores a paused take playing back, so watching it never moves the script past the line you mean to redo. Paused and not playing, it still listens.
 - Scrap pressed again starts a new cut once you have started speaking again, even before your words are written out.
 
 ## 1.44 (2026-12-12)

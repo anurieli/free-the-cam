@@ -109,8 +109,6 @@ final class AppModel: ObservableObject {
 
     @Published private(set) var state: EngineState = .idle {
         didSet {
-            // Paused, the mic hears the playback, not a line being read.
-            if (state == .paused) != (oldValue == .paused) { voice.hold(!Self.followsVoice(state)) }
             if state != .idle {
                 tour.cancel()
                 // No script is written during a take. A cancelled one makes no file.
@@ -366,6 +364,8 @@ final class AppModel: ObservableObject {
             }
         }
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
+        // While the paused take plays back, the mic hears it, not a line being read.
+        playback.onPlaying = { [voice] playing in voice.hold(!Self.followsVoice(playing: playing)) }
         scene.onProblem = { [weak self] in self?.problem = $0 }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
@@ -2179,8 +2179,9 @@ extension AppModel {
         return nil
     }
 
-    /// Follow Voice listens only while the take is not paused. Paused, the mic hears the playback, and the prompter only moves forward.
-    nonisolated static func followsVoice(_ state: EngineState) -> Bool { state != .paused }
+    /// Follow Voice listens while paused too, so you can read ahead. Not while the take plays back: the mic hears the line
+    /// you mean to redo, and the prompter only moves forward.
+    nonisolated static func followsVoice(playing: Bool) -> Bool { !playing }
 
     /// A pick on the bar pauses, unless it is inside the last sentence or the Scrap still growing: fixing a Scrap keeps rolling.
     nonisolated static func pausesForPick(_ span: ClosedRange<Double>, last: ClosedRange<Double>?, growing: ClosedRange<Double>?) -> Bool {

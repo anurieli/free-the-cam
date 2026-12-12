@@ -5,7 +5,11 @@ import Foundation
 /// The movie file is open and growing, so every `load` reads it fresh.
 @MainActor
 final class PausedPlayback: ObservableObject {
-    @Published private(set) var isPlaying = false
+    @Published private(set) var isPlaying = false {
+        didSet { if isPlaying != oldValue { onPlaying?(isPlaying) } }
+    }
+    /// Told when playing starts and when it stops, ends or recording goes on.
+    var onPlaying: (@MainActor (Bool) -> Void)?
     @Published private(set) var time: Double = 0
     /// The only sound here. Tests must never be heard.
     let player: AVPlayer = {

@@ -60,7 +60,7 @@ final class VoiceFollower: NSObject, ObservableObject {
     /// Any thread. Does nothing while voice follow is off, or held.
     nonisolated func append(_ buffer: CMSampleBuffer) { feed.append(buffer) }
 
-    /// Held while a take is paused: the mic hears the playback then, and the matcher only moves forward,
+    /// Held while a paused take plays back: the mic hears the playback then, and the matcher only moves forward,
     /// so hearing the line you mean to redo would move past it. Let go, it starts a fresh request.
     func hold(_ on: Bool) {
         feed.hold(on)

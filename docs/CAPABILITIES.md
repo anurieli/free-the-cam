@@ -63,7 +63,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Move one line | `Up`, `Down` | Built |
 | Jump to a line | Click it | Built |
 | Change the script's text size | Buttons above the script, or `+`, `-` | Sizes tested, buttons built |
-| Follow Voice, processed on this Mac, not listening while a take is paused | `V`, or the switch above the script | Matching and the pause rule tested, real speech not |
+| Follow Voice, processed on this Mac, not listening while a paused take plays back | `V`, or the switch above the script | Matching and the playback rule tested, real speech not |
 | Write a script from what you say or a link, a type, a style and a length, as a new file that opens ready to read | `Cmd+Shift+N`, script menu, File menu | Built, not tried with Claude |
 | Say "Stop the take first" during a take, and "Still writing a script" while one is being written. Starting a take stops it | Automatic | Built |
 | Long scripts in headed parts that each stand alone | Length 2 to 10 minutes | Built, not tried with Claude |
@@ -354,7 +354,7 @@ Read from a script while you record. You can fix the words as you go.
 - **Move the script box**: Drag the box anywhere on the picture. Drag a corner or an edge to make it wider, taller or smaller. Double-click its top bar to put it back. The box is never in your video.
 - **Move a line** (`Up`, `Down`): Moves without marking a cut. You can also click a line.
 - **Text size** (`+`, `-`): Makes the script larger or smaller. The two letter buttons above the script do the same.
-- **Follow Voice** (`V`): Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are muted. It stops listening while a take is paused, so playing it back never moves the script. It only moves forward, and it never changes the recording.
+- **Follow Voice** (`V`): Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are paused or muted. It ignores the take playing back, so watching it never moves the script. It only moves forward, and it never changes the recording.
 
 #### Screen sharing
 
