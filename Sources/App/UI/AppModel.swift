@@ -757,11 +757,11 @@ final class AppModel: ObservableObject {
         do { json = try done.writer.save(take) } catch {
             problem = "Could not write the take file: \(error.localizedDescription)"
         }
-        let second = keepSecond(result, marks: take.marks)
+        let second = keepSecond(result, marks: take.marks, splits: take.splits, removed: take.removed)
         let waits = ownCard && !throwAway && result.durationSeconds > 0
-        if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks) }
-        if over == nil, !throwAway, result.durationSeconds > 0 { SoundDefaults.apply(to: result.files.movie, marks: take.marks) }
-        if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks) }
+        if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks, splits: take.splits, removed: take.removed) }
+        if over == nil, !throwAway, result.durationSeconds > 0 { SoundDefaults.apply(to: result.files.movie, marks: take.marks, splits: take.splits, removed: take.removed) }
+        if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks, splits: take.splits, removed: take.removed) }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
         if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
         askedTitle = nil
@@ -846,7 +846,7 @@ final class AppModel: ObservableObject {
 
     /// What the second camera recorded is kept with the take, and added as its camera 2. Nothing switches by itself.
     /// Returns it when the take goes into another one, which does the same.
-    private func keepSecond(_ result: TakeResult, marks: [Mark]) -> SecondResult? {
+    private func keepSecond(_ result: TakeResult, marks: [Mark], splits: [Double], removed: [Mark]) -> SecondResult? {
         guard let two = result.second else { return nil }
         guard two.duration > 0 else {
             if !throwAway { problem = "The second camera recorded nothing, so there is no camera 2. " + (two.problem ?? "") }
@@ -858,16 +858,16 @@ final class AppModel: ObservableObject {
         let name = cameras.first { $0.id == secondID }?.name ?? "Second camera"
         attempt {
             try two.keep(partOf: result.files.baseName, startedAt: result.startedAt, camera: name)
-            try two.attach(to: result.files.movie, marks: marks)
+            try two.attach(to: result.files.movie, marks: marks, splits: splits, removed: removed)
         }
         return nil
     }
 
     /// Editor notes where the camera's picture changed size, so whoever edits knows why it is smaller there. Notes are never in an export.
-    private func notePictureChanges(_ result: TakeResult, marks: [Mark]) {
+    private func notePictureChanges(_ result: TakeResult, marks: [Mark], splits: [Double], removed: [Mark]) {
         attempt {
             var edit = try Edit.load(for: result.files.movie)
-            var timeline = edit.timeline ?? Timeline(marks: marks)
+            var timeline = edit.timeline ?? Timeline(marks: marks, splits: splits, removed: removed)
             timeline.notes = (timeline.notes ?? []) + result.pictureNotes.map {
                 Note($0.text, start: min($0.at, result.durationSeconds), end: min($0.at + 4, result.durationSeconds), x: 0.03, y: 0.03, width: 0.4, height: 0.1)
             }
@@ -876,10 +876,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func mirror(_ movie: URL, _ marks: [Mark]) {
+    private func mirror(_ movie: URL, _ marks: [Mark], splits: [Double], removed: [Mark]) {
         attempt {
             var edit = try Edit.load(for: movie)
-            edit.timeline = edit.timeline ?? Timeline(marks: marks)
+            edit.timeline = edit.timeline ?? Timeline(marks: marks, splits: splits, removed: removed)
             edit.timeline?.flipped = true
             try edit.save(for: movie)
         }

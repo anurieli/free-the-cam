@@ -33,9 +33,9 @@ extension SecondResult {
     }
 
     /// On a take that has just been recorded.
-    package func attach(to movie: URL, marks: [Mark]) throws {
+    package func attach(to movie: URL, marks: [Mark], splits: [Double] = [], removed: [Mark] = []) throws {
         var edit = try Edit.load(for: movie)
-        var t = edit.timeline ?? Timeline(marks: marks)
+        var t = edit.timeline ?? Timeline(marks: marks, splits: splits, removed: removed)
         t.angles = (t.angles ?? [:]).merging([movie.lastPathComponent: [picture]]) { $1 }
         edit.timeline = t
         try edit.save(for: movie)
