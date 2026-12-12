@@ -64,6 +64,13 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Jump to a line | Click it | Built |
 | Change the script's text size | Buttons above the script, or `+`, `-` | Sizes tested, buttons built |
 | Follow Voice, processed on this Mac | `V`, or the switch above the script | Matching tested, real speech not |
+| Write a script from what you say or a link, a type, a style and a length, as a new file that opens ready to read | `Cmd+Shift+N`, script menu, File menu | Built, not tried with Claude |
+| Say "Stop the take first" during a take, and "Still writing a script" while one is being written. Starting a take stops it | Automatic | Built |
+| Long scripts in headed parts that each stand alone | Length 2 to 10 minutes | Built, not tried with Claude |
+| Good or Bad with a reason, kept in `_Playbook/script-feedback.md` and used for the next script | Above a generated script | Built, not tried with Claude |
+| Copy a style from a reel's link, a dropped video or its pasted words, and save it in `_Playbook/script-styles/`. Add to Style asks first and moves the old version to the Trash | Style, From a link or video | Built. A link needs `yt-dlp` |
+| Read types and styles from your content library folder each time, never copy it | Settings, AI, Scripts | Built |
+| Keep every generated script in a log on this Mac: what you put in, what was pulled in, what was sent, what came out and each rating, one file each, never deleted by the app | Settings, AI, Scripts, Generation log, Show in Finder | Built |
 
 ## Mark cuts while recording
 
@@ -316,6 +323,10 @@ Mark what went wrong while you record. Nothing is deleted, and you can put it ba
 Read from a script while you record. You can fix the words as you go.
 
 - **New Script** (`Cmd N`): An empty script, ready to type or paste into. It saves itself when you click away.
+- **Generate Script** (`Cmd Shift N`): Say what it's about, or paste a link anywhere in it. Pick a type, a style and a length, and click Generate. The sheet closes, the script panel shows the script being written, and it opens ready to read when it is done. Cancel in the panel stops it. Long ones come in parts you can cut into reels. It uses your Claude plan.
+- **Rate a script**: Click Good or Bad above a script that was written for you, and say why. The next one takes it into account.
+- **Copy a style**: In Generate Script, pick Style, From a link or video. Paste a reel's link or drop its video in, or paste its words. The script copies how that reel is written, never its words. Save This Style keeps it in the Style menu. Add to Style adds the reel to a saved style. It asks first, and the old version goes to the Trash.
+- **Content library folder**: In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. Leave it empty to use the built-in types. Every script the app writes is also kept in a generation log, with what went in and how you rated it. Settings, AI, Scripts has Show in Finder for it.
 - **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
 - **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
 - **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.
@@ -598,6 +609,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.42**: Generate Script writes a script for you from a link or your notes, in the type, style and length you pick. Rate it Good or Bad and the next one learns. It can copy the style of a reel you like.
 - **Version 1.41**: Zoom, in Picture. Zoom in on the middle of any camera, up to 4x, and move left, right, up and down. The recording keeps the whole picture. With an iPhone you can also turn on Center Stage for a wider view, and Video Effects opens the Mac's panel for Studio Light and portrait.
 - **Version 1.39**: Moody blue is a cool, quiet look now. The whole room goes cool, colors are soft and blacks stay deep, while skin stays warm.
 - **Version 1.38**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.

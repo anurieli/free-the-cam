@@ -20,6 +20,7 @@ struct RecorderApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Script") { model.newScript() }.keyboardShortcut("n")
+                Button("Generate Script...") { model.generateScript() }.keyboardShortcut("n", modifiers: [.command, .shift])
                 Button("Edit Script") { model.editScript() }.keyboardShortcut("e")
                 Button("Open Script...") { model.openScript() }.keyboardShortcut("o")
                 RecentScriptsMenu(model: model, scripts: model.scripts)

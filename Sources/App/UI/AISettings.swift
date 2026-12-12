@@ -46,6 +46,8 @@ struct AISettings: View {
                 CleanUpSettings()
                 heading("Make it fit you").padding(.top, 14)
                 AIYouSettings()
+                heading("Scripts").padding(.top, 14)
+                ScriptSettings()
                 heading("What's ready on this Mac").padding(.top, 14)
                 AIState()
                 if stubbed != nil || Bark.works {
