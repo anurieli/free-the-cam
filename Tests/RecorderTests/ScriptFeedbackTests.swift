@@ -116,4 +116,49 @@ final class ScriptFeedbackTests: XCTestCase {
     func testLines() {
         XCTAssertEqual(ScriptFeedback.lines([rating("x.md")]), "Bad (Educational, None, 60 seconds): The hook took three lines to get to the point.")
     }
+
+    // MARK: Audience
+
+    private func rated(_ script: String, audience: String, good: Bool = false) -> ScriptRating {
+        ScriptRating(date: "2026-12-11", good: good, type: "Educational", style: "None", audience: audience, length: "60 seconds", script: script, why: "w")
+    }
+
+    func testAudienceRoundTrips() throws {
+        let log = ScriptFeedback(file: file)
+        let one = rated("a.md", audience: "Founders", good: true)
+        try log.save(one)
+        XCTAssertEqual(log.all(), [one])
+        XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("## 2026-12-11 | Good | Educational | None | 60 seconds | Founders\nScript: a.md"))
+    }
+
+    func testNoAudienceWritesTheOldLine() throws {
+        let log = ScriptFeedback(file: file)
+        try log.save(rated("a.md", audience: "None"))
+        XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("## 2026-12-11 | Bad | Educational | None | 60 seconds\nScript: a.md"))
+        XCTAssertEqual(log.all().first?.audience, "None")
+    }
+
+    func testAnOldLineWithoutAnAudienceStillParsesAndIsSent() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "# Script feedback\n\n## 2026-12-01 | Good | Educational | None | 60 seconds\nScript: old.md\nWhy: kept\n".write(to: file, atomically: true, encoding: .utf8)
+        let log = ScriptFeedback(file: file)
+        XCTAssertEqual(log.all().map(\.audience), ["None"])
+        XCTAssertEqual(log.toSend(type: "Educational", style: "None", audience: "Founders").map(\.script), ["old.md"])
+    }
+
+    func testTheSameAudienceIsSentFirst() throws {
+        let log = ScriptFeedback(file: file)
+        for i in 0..<7 { try log.save(rated("f\(i).md", audience: "Founders")) }
+        for i in 0..<5 { try log.save(rated("n\(i).md", audience: "None")) }
+        let sent = log.toSend(type: "Educational", style: "None", audience: "Founders")
+        XCTAssertEqual(sent.prefix(6).map(\.audience), Array(repeating: "Founders", count: 6))
+        XCTAssertEqual(sent.count, 10)
+        XCTAssertEqual(sent.suffix(4).map(\.audience), ["None", "None", "None", "None"])
+        // With no audience the others still go after the ones with none.
+        XCTAssertEqual(log.toSend(type: "Educational", style: "None").prefix(5).map(\.audience), Array(repeating: "None", count: 5))
+    }
+
+    func testLinesNameTheAudience() {
+        XCTAssertEqual(ScriptFeedback.lines([rated("a.md", audience: "Founders")]), "Bad (Educational, None, 60 seconds, for Founders): w")
+    }
 }

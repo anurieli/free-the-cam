@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.43 (2026-12-12)
+## 1.44 (2026-12-12)
 
 - Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 25 cents, up to 50 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.
 - The room's desk starts right at the bottom edge of your frame, so your arms and hands go behind the desk. It is an ordinary desk with corners, and the floor shows beside it.
@@ -21,6 +21,10 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - No box shows where your frame meets the room. Near the frame, the room takes on the frame's own light at its edge.
 - One button, Expand the Room, makes a room for this take and puts you in it at once: no picking, naming or saving. Other version swaps to the second one. Your rooms are kept as Settings: click one and it is put on, free if it fits, or made again for this take with the same desk, about 25 cents.
 - Nothing goes to KIE without a click on Expand the Room, Try again, or a setting that has to be made again. Where camera 2 plays, the picture is as without a room. A camera of another shape never shows the person from the session the room was made in.
+
+## 1.43 (unreleased)
+
+- Generate Script has an Audience menu, between Style and Length, when your content library has audiences. Each audience is a file in `_Playbook/script-audiences/`. None is the default and leaves the script as it was. Good and Bad are read back with the same audience first, and Generate Again keeps it.
 
 ## 1.42 (unreleased)
 

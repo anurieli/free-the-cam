@@ -52,6 +52,12 @@ struct GenerateScriptSheet: View {
             }
             .howTo("Copy a style")
             if maker.style == .copy { copy }
+            if !maker.audiences.isEmpty {
+                Picker("Audience", selection: $maker.audience) {
+                    Text("None").tag("")
+                    ForEach(maker.audiences) { Text($0.name).tag($0.name) }
+                }
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Picker("Length", selection: Binding(get: { maker.length.seconds }, set: { maker.length = ScriptLength(seconds: $0) })) {
                     ForEach(ScriptLength.allCases.filter(\.short)) { Text($0.label).tag($0.seconds) }

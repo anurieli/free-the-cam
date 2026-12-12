@@ -944,4 +944,85 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertEqual(m.type, m.types[0].name)
         XCTAssertEqual(m.type, "Apple")
     }
+
+    // MARK: Audience
+
+    func testAudiencesAreListedAndNoneIsTheDefault() throws {
+        try write("_Playbook/script-audiences/Founders.md", "Busy. Never say synergy.")
+        let m = maker()
+        XCTAssertEqual(m.audiences.map(\.name), ["Founders"])
+        XCTAssertEqual(m.audience, "")
+    }
+
+    func testNoAudiencesWithoutFilesAndNoneAddsNothingToThePrompt() async throws {
+        let m = maker()
+        XCTAssertTrue(m.audiences.isEmpty)
+        m.about = "notes"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        XCTAssertFalse(calls.systems.last?.contains("audience") ?? true)
+        XCTAssertEqual(log.all().first?.input["audience"], "None")
+        XCTAssertFalse(log.all().first?.pulled.contains { $0.role == "audience" } ?? true)
+        XCTAssertNil(m.made(url)?.audience)
+    }
+
+    func testAPickedAudienceGoesToTheWriterTheLogAndThePulledList() async throws {
+        try write("_Playbook/script-audiences/Founders.md", "Busy. Never say synergy.")
+        let m = maker()
+        m.about = "notes"
+        m.audience = "Founders"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        XCTAssertTrue(calls.systems.last?.contains("<audience name=\"Founders\">\nBusy. Never say synergy.\n</audience>") ?? false)
+        let one = try XCTUnwrap(log.all().first)
+        XCTAssertEqual(one.input["audience"], "Founders")
+        XCTAssertTrue(one.pulled.contains(.init(role: "audience", name: "Founders", characters: 24)))
+        XCTAssertEqual(m.made(url)?.audience, "Founders")
+    }
+
+    func testAnAudienceThatIsGoneFallsBackToNone() throws {
+        try write("_Playbook/script-audiences/Founders.md", "F")
+        let m = maker()
+        m.audience = "Founders"
+        m.refresh()
+        XCTAssertEqual(m.audience, "Founders")
+        try FileManager.default.removeItem(at: library.appendingPathComponent("_Playbook/script-audiences/Founders.md"))
+        m.refresh()
+        XCTAssertEqual(m.audience, "")
+        XCTAssertTrue(m.audiences.isEmpty)
+    }
+
+    func testAgainKeepsTheAudience() async throws {
+        try write("_Playbook/script-audiences/Founders.md", "Busy. Never say synergy.")
+        let m = maker()
+        m.about = "notes"
+        m.audience = "Founders"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        m.audience = ""
+        let next = await m.again(url)
+        XCTAssertEqual(next.flatMap(m.made)?.audience, "Founders")
+        XCTAssertTrue(calls.systems.last?.contains("<audience name=\"Founders\">") ?? false)
+        XCTAssertEqual(log.all().last?.input["audience"], "Founders")
+    }
+
+    func testAScriptSavedBeforeAudiencesReadsAsNone() throws {
+        let old = #"{"made":{"type":"Story","style":"None","length":"60 seconds","seconds":60,"about":"x","links":[]},"order":0}"#
+        defaults.set(["/tmp/old.md": Data(old.utf8)], forKey: "generatedScripts")
+        let m = maker()
+        let made = try XCTUnwrap(m.made(URL(fileURLWithPath: "/tmp/old.md")))
+        XCTAssertNil(made.audience)
+    }
+
+    func testARatingCarriesTheAudienceAndIsReadBackWithIt() async throws {
+        try write("_Playbook/script-audiences/Founders.md", "F")
+        let m = maker()
+        m.about = "notes"
+        m.audience = "Founders"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        try m.rate(url, good: true, why: "nice")
+        XCTAssertEqual(m.rating(url)?.audience, "Founders")
+        XCTAssertTrue((read(library.appendingPathComponent("_Playbook/script-feedback.md")) ?? "").contains("| 60 seconds | Founders"))
+    }
 }

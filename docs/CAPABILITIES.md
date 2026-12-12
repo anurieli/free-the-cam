@@ -332,7 +332,7 @@ Mark what went wrong while you record. Nothing is deleted, and you can put it ba
 Read from a script while you record. You can fix the words as you go.
 
 - **New Script** (`Cmd N`): An empty script, ready to type or paste into. It saves itself when you click away.
-- **Generate Script** (`Cmd Shift N`): Say what it's about, or paste a link anywhere in it. Pick a type, a style and a length, and click Generate. The sheet closes, the script panel shows the script being written, and it opens ready to read when it is done. Cancel in the panel stops it. Long ones come in parts you can cut into reels. It uses your Claude plan.
+- **Generate Script** (`Cmd Shift N`): Say what it's about, or paste a link anywhere in it. Pick a type, a style and a length, and click Generate. If your content library has audiences, an Audience menu picks who it is for, and None leaves it out. The sheet closes, the script panel shows the script being written, and it opens ready to read when it is done. Cancel in the panel stops it. Long ones come in parts you can cut into reels. It uses your Claude plan.
 - **Rate a script**: Click Good or Bad above a script that was written for you, and say why. The next one takes it into account.
 - **Copy a style**: In Generate Script, pick Style, From a link or video. Paste a reel's link or drop its video in, or paste its words. The script copies how that reel is written, never its words. Save This Style keeps it in the Style menu. Add to Style adds the reel to a saved style. It asks first, and the old version goes to the Trash.
 - **Content library folder**: In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. Leave it empty to use the built-in types. Every script the app writes is also kept in a generation log, with what went in and how you rated it. Settings, AI, Scripts has Show in Finder for it.
@@ -624,7 +624,8 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.43**: Put your take in a bigger room made by AI. Pick Frame: room and click Expand the Room. Every room is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every room is the same standard room, with the same desk, laptop and mug. It needs a KIE key, in Settings, AI, and a room costs about 25 cents, up to 50 if a picture has to be made again.
+- **Version 1.44**: Put your take in a bigger room made by AI. Pick Frame: room and click Expand the Room. Every room is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every room is the same standard room, with the same desk, laptop and mug. It needs a KIE key, in Settings, AI, and a room costs about 25 cents, up to 50 if a picture has to be made again.
+- **Version 1.43**: Generate Script can write for an audience. Add a file for each one to your content library, and pick it in the new Audience menu.
 - **Version 1.42**: Generate Script writes a script for you from a link or your notes, in the type, style and length you pick. Rate it Good or Bad and the next one learns. It can copy the style of a reel you like.
 - **Version 1.41**: Zoom, in Picture. Zoom in on the middle of any camera, up to 4x, and move left, right, up and down. The recording keeps the whole picture. With an iPhone you can also turn on Center Stage for a wider view, and Video Effects opens the Mac's panel for Studio Light and portrait.
 - **Version 1.39**: Moody blue is a cool, quiet look now. The whole room goes cool, colors are soft and blacks stay deep, while skin stays warm.
