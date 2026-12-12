@@ -184,6 +184,8 @@ struct PreviewArea: View {
     var body: some View {
         ZStack {
             PreviewView(model: model)
+            // Paused, with a place picked on the bar: the take plays back here, over the camera.
+            if model.pausedHere, model.playbackLoaded { PausedPicture(clock: model.clock, player: model.playback.player) }
             RemoveScreenButton(scene: model.scene)
             emptyMessage
             GeometryReader { geo in
@@ -265,6 +267,18 @@ struct PreviewArea: View {
 
     private func message(_ text: String) -> some View {
         Text(text).font(.system(size: 28, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+    }
+}
+
+/// The paused take's picture, shown once the playhead is set.
+private struct PausedPicture: View {
+    @ObservedObject var clock: ClockModel
+    let player: AVPlayer
+
+    var body: some View {
+        if clock.bar.playhead != nil {
+            PlayerView(player: player).allowsHitTesting(false).accessibilityLabel("Playback of the take")
+        }
     }
 }
 

@@ -105,4 +105,28 @@ final class PauseTests: XCTestCase {
         }
         for p in find(t, .init(atLeast: 1, leave: 0.2), own, others) { print("LOOK pause \(p)") }
     }
+
+    // MARK: Paused mode (ARI-495)
+
+    func testPausedKeys() {
+        XCTAssertEqual(AppModel.pausedCommand(key: " ", keyCode: 49, paused: true, over: false), .play)
+        XCTAssertEqual(AppModel.pausedCommand(key: "\r", keyCode: 36, paused: true, over: false), .continueRecording)
+        XCTAssertEqual(AppModel.pausedCommand(key: "s", keyCode: 1, paused: true, over: false), .split)
+        XCTAssertEqual(AppModel.pausedCommand(key: "h", keyCode: 4, paused: true, over: false), .toggleCuts)
+    }
+
+    func testPlayOnlyWhilePaused() {
+        XCTAssertNil(AppModel.pausedCommand(key: " ", keyCode: 49, paused: false, over: false), "Space while rolling still pauses")
+    }
+
+    func testOverKeepsOldKeys() {
+        XCTAssertNil(AppModel.pausedCommand(key: " ", keyCode: 49, paused: true, over: true))
+        XCTAssertNil(AppModel.pausedCommand(key: "\r", keyCode: 36, paused: true, over: true))
+    }
+
+    func testWhatPicksPause() {
+        XCTAssertTrue(AppModel.pausesForPick(10...12, last: 20...25, growing: nil))
+        XCTAssertFalse(AppModel.pausesForPick(21...22, last: 20...25, growing: nil))
+        XCTAssertFalse(AppModel.pausesForPick(12...13, last: 20...25, growing: 11...25))
+    }
 }

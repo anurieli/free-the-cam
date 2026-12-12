@@ -22,6 +22,8 @@ struct RecordingBar {
     var next: ClosedRange<Double>?
     /// What Scrap just cut. Pressing it again cuts `next` too.
     var done: ClosedRange<Double>?
+    /// Paused only: where playback starts, and where it is while playing. Take time.
+    var playhead: Double?
     /// Paused only: false closes the cut parts up, to see what stays. Remembered.
     var showCuts: Bool = UserDefaults.standard.object(forKey: "barShowCuts") as? Bool ?? true {
         didSet { UserDefaults.standard.set(showCuts, forKey: "barShowCuts") }
@@ -257,7 +259,11 @@ struct TimelineStrip: View {
                 Button("Back to live") { clock.place.live() }.foregroundStyle(.red).bold().howTo("See the whole take", "Goes back to what you're recording now.")
             }
             if model.state == .paused, model.over == nil {
-                Toggle("Show cuts", isOn: Binding(get: { clock.bar.showCuts }, set: { clock.bar.showCuts = $0 }))
+                if model.selectedIsCut {
+                    Button("Don't cut") { model.dontCut() }.foregroundStyle(.red).bold().howTo("Bring a cut back")
+                }
+                Button(model.onSplit ? "Remove split" : "Split") { model.splitHere() }.howTo("Split while paused")
+                Toggle("Show cuts", isOn: Binding(get: { clock.bar.showCuts }, set: { model.setShowCuts($0) }))
                     .toggleStyle(.checkbox).controlSize(.mini)
                     .howTo("Show cuts")
             }
@@ -411,6 +417,19 @@ struct TimelineStrip: View {
             context.stroke(Path(roundedRect: frame, cornerRadius: 4), with: .color(.white), lineWidth: 2)
         }
         context.fill(Path(CGRect(x: x(take.duration) - 1, y: 0, width: 2, height: large)), with: .color(.white))
+        for split in take.splits where axis.shown(split) > from && axis.shown(split) < to {
+            context.fill(Path(CGRect(x: x(split) - 0.5, y: body.minY - 3, width: 1, height: body.height + 6)), with: .color(.white.opacity(0.85)))
+        }
+        if let at = clock.bar.playhead, model.state == .paused, axis.shown(at) >= from, axis.shown(at) <= to {
+            let px = x(at)
+            context.fill(Path(CGRect(x: px - 1, y: ruler - 4, width: 2, height: large - ruler + 4)), with: .color(.white))
+            var head = Path()
+            head.move(to: CGPoint(x: px - 5, y: ruler - 9))
+            head.addLine(to: CGPoint(x: px + 5, y: ruler - 9))
+            head.addLine(to: CGPoint(x: px, y: ruler - 2))
+            head.closeSubpath()
+            context.fill(head, with: .color(.white))
+        }
     }
 
     private struct Rows { let y: Double, height: Double }
@@ -419,13 +438,14 @@ struct TimelineStrip: View {
         let scale = size.width / max(axis.length, 30), y = large + 4
         func block(_ a: Double, _ b: Double, _ color: Color) {
             let a = axis.shown(a), b = axis.shown(b)
-            if axis.closed, a == b, color != .yellow { return }
+            if axis.closed, a == b, color != .yellow, color != .white { return }
             context.fill(Path(CGRect(x: a * scale, y: y + 2, width: max(1.5, (b - a) * scale), height: whole - 4)), with: .color(color))
         }
         for s in take.segments { block(s.start, s.end, .blue.opacity(0.7)) }
         for m in take.mutes { block(m.start, m.end, Color(white: 0.5)) }
         if !axis.closed { for mark in take.marks { if case let .cut(a, b, _, _) = mark { block(a, b, .red) } } }
         for case let .keeper(at) in take.marks { block(at, at, .yellow) }
+        if let at = clock.bar.playhead, model.state == .paused { block(at, at, .white) }
         // The part shown large.
         if from > 0 || to < axis.length {
             let frame = CGRect(x: from * scale, y: y, width: (min(to, axis.length) - from) * scale, height: whole)

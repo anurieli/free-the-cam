@@ -5,6 +5,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 ## Next
 
 - Paused: Show cuts on the recording bar. Turn it off to see only what stays. The cuts are still there.
+- Paused, a new take is a small editor. Space plays it back where the camera was, from where you click on the bar. Continue recording (Return) records again at the end. S splits, Don't cut brings a cut back, H shows or hides the cuts. Clicking an older part of the bar while recording pauses.
 
 ## 1.38 (2026-12-10)
 

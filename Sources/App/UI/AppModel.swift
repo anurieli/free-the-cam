@@ -58,6 +58,14 @@ final class AppModel: ObservableObject {
     private let live: LiveWords
     let meter = MeterModel()
     let clock = ClockModel()
+    /// Plays back a new take while it is paused.
+    let playback = PausedPlayback()
+    /// The paused take is read and can be played.
+    @Published private(set) var playbackLoaded = false
+    private var playbackLoads = 0
+    private var playbackLoading = false
+    private var playWhenLoaded = false
+    private var followingPlayback = false
     /// The camera is on, but has sent nothing for some seconds.
     @Published private(set) var noPicture = false
     private var lastFrame = Date()
@@ -674,6 +682,8 @@ final class AppModel: ObservableObject {
 
     func stop() {
         guard isTaking else { return }
+        if pausedHere { clock.place.live() }
+        endPlayback()
         engine.stop()
     }
 
@@ -693,10 +703,11 @@ final class AppModel: ObservableObject {
         stop()
     }
 
+    /// Never plays back. Resuming stops playback first.
     func togglePause() {
         switch engine.state {
         case .recording: engine.pause()
-        case .paused: engine.resume()
+        case .paused: if over == nil { continueRecording() } else { engine.resume() }
         default: break
         }
     }
@@ -713,6 +724,11 @@ final class AppModel: ObservableObject {
         let t = engine.currentTime
         clock.time = t
         clock.take = active.session.take(at: t)
+        // The playhead follows playback, and stays where it stopped.
+        if playback.isPlaying || followingPlayback {
+            followingPlayback = playback.isPlaying
+            if clock.bar.playhead != playback.time { clock.bar.playhead = playback.time }
+        }
         updateBar()
         showSelection()
         if state == .recording, Date().timeIntervalSince(active.lastSave) >= 5 { autosave() }
@@ -1294,7 +1310,8 @@ final class AppModel: ObservableObject {
     }
 
     private func showSelection() {
-        if drag == nil, Date() > selectedUntil { selection = nil }
+        // While paused it stays, for Don't cut.
+        if drag == nil, Date() > selectedUntil, !pausedHere { selection = nil }
         let now = engine.currentTime
         let span = selection.flatMap { active?.session.span(of: $0, now: now) }
         if span == nil { selection = nil }
@@ -1329,17 +1346,36 @@ final class AppModel: ObservableObject {
         }
         guard let drag, time != drag.grab else { return true }
         session.move(drag.ref, drag.part, to: drag.start + time - drag.grab, now: now)
+        // Paused, the picture follows the edge.
+        if pausedHere, let span = session.span(of: drag.ref, now: now) { setPlayhead(drag.part == .end ? span.upperBound : span.lowerBound) }
         clock.take = session.take(at: now)
         showSelection()
         return true
     }
 
     /// A click picks the sentence there, a drag what it goes over. What Scrap cuts stays the same.
+    /// Going back to an older part pauses a new take. Paused, a click also moves the playhead.
     func pickOnBar(from a: Double, to b: Double) {
         let length = clock.take?.duration ?? 0
         let low = min(max(0, min(a, b)), length), high = min(max(a, b), length)
         let new = a != b ? (low < high ? low...high : nil) : a > length ? nil : clock.bar.sentences.last { $0.contains(a) }
         if clock.bar.picked != new { clock.bar.picked = new }
+        guard isTaking, over == nil else { return }
+        var paused = state == .paused
+        if state == .recording, let new, Self.pausesForPick(new, last: clock.bar.sentences.last, growing: growingScrap) {
+            engine.pause()
+            paused = true
+        }
+        guard paused, a == b else { return }
+        if selection != nil { select(nil) }
+        setPlayhead(min(max(0, a), length))
+    }
+
+    /// The Scrap that X again makes longer.
+    private var growingScrap: ClosedRange<Double>? {
+        guard let done = clock.bar.done else { return nil }
+        guard let next = clock.bar.next else { return done }
+        return min(done.lowerBound, next.lowerBound)...max(done.upperBound, next.upperBound)
     }
 
     func zoomBar(_ k: Double) { clock.place.zoom(by: k, clock.take?.duration ?? 0) }
@@ -1362,6 +1398,7 @@ final class AppModel: ObservableObject {
         cutting = active.session.cutIn != nil
         clock.take = active.session.take(at: engine.currentTime)
         updateBar()
+        refreshSkipping()
         autosave()
     }
 
@@ -1493,6 +1530,129 @@ final class AppModel: ObservableObject {
                 if let self, self.flashCount == mine { self.flash = nil }
             }
         }
+    }
+
+    // MARK: Paused
+
+    /// A new take is paused: the recording screen is a small editor.
+    var pausedHere: Bool { state == .paused && over == nil }
+
+    /// Reads the take so far. The file is still open and grows, so it is read again at every pause.
+    private func loadPlayback() {
+        guard pausedHere, let movie = liveMovie else { return }
+        playbackLoads += 1
+        let mine = playbackLoads
+        playbackLoading = true
+        Task { [weak self] in
+            guard let self else { return }
+            let ok = await self.playback.load(movie)
+            guard mine == self.playbackLoads else { return }
+            self.playbackLoading = false
+            guard ok, self.pausedHere else {
+                // Nothing to show yet. What an earlier pause loaded is not kept.
+                self.playback.stop()
+                self.playback.player.replaceCurrentItem(with: nil)
+                self.playbackLoaded = false
+                self.playWhenLoaded = false
+                return
+            }
+            self.playbackLoaded = true
+            self.refreshSkipping()
+            if let at = self.clock.bar.playhead { self.playback.seek(to: at) }
+            if self.playWhenLoaded {
+                self.playWhenLoaded = false
+                self.togglePlayback()
+            }
+        }
+    }
+
+    /// Stops playback and lets go of the file, before recording again or closing the take.
+    private func endPlayback() {
+        playbackLoads += 1
+        playbackLoading = false
+        playWhenLoaded = false
+        followingPlayback = false
+        playback.stop()
+        playback.skipping = []
+        if playback.player.currentItem != nil { playback.player.replaceCurrentItem(with: nil) }
+        if playbackLoaded { playbackLoaded = false }
+        if clock.bar.playhead != nil { clock.bar.playhead = nil }
+    }
+
+    private func setPlayhead(_ t: Double) {
+        if clock.bar.playhead != t { clock.bar.playhead = t }
+        if playbackLoaded { playback.seek(to: t) }
+    }
+
+    /// With the cuts hidden, playback jumps over them.
+    private func refreshSkipping() {
+        let cuts = pausedHere && !clock.bar.showCuts ? (clock.take?.marks ?? []).compactMap { mark -> ClosedRange<Double>? in
+            if case let .cut(a, b, _, _) = mark { return a...max(a, b) } else { return nil }
+        } : []
+        if playback.skipping != cuts { playback.skipping = cuts }
+    }
+
+    /// Space while paused. From the playhead, or from the start of the last sentence.
+    func togglePlayback() {
+        guard pausedHere else { return }
+        if playback.isPlaying { return playback.stop() }
+        guard playbackLoaded else {
+            if playbackLoading { playWhenLoaded = true } else { show("Nothing to play yet") }
+            return
+        }
+        refreshSkipping()
+        setPlayhead(clock.bar.playhead ?? clock.bar.sentences.last?.lowerBound ?? 0)
+        playback.play()
+    }
+
+    /// Return while paused. Recording carries on at the end of the take, as one video.
+    func continueRecording() {
+        guard state == .paused else { return }
+        endPlayback()
+        engine.resume()
+        if over == nil { clock.place.live() }
+    }
+
+    /// The playhead is on a split, so S takes it away. With no playhead, the end of the take.
+    var onSplit: Bool {
+        guard let session = active?.session else { return false }
+        let at = clock.bar.playhead ?? engine.currentTime
+        return session.splits.contains { abs($0 - at) <= 0.15 }
+    }
+
+    /// S while paused: splits at the playhead, or takes away the split there.
+    func splitHere() {
+        guard pausedHere else { return }
+        mark { s, t in
+            let at = clock.bar.playhead ?? t
+            if s.removeSplit(near: at) { return "Split removed" }
+            return s.split(at: at) ? "Split" : nil
+        }
+    }
+
+    /// The selected mark is a cut, or a cut still open.
+    var selectedIsCut: Bool {
+        guard let ref = selection, let session = active?.session else { return false }
+        switch ref {
+        case .open: return session.cutIn != nil
+        case let .mark(i):
+            guard session.marks.indices.contains(i), case .cut = session.marks[i] else { return false }
+            return true
+        }
+    }
+
+    /// The selected cut stays in the video after all. It is kept, switched off, and Cmd Z brings it back.
+    func dontCut() {
+        guard pausedHere, selectedIsCut, let ref = selection else { return }
+        mark { s, _ in s.remove(ref) ? "Brought back" : nil }
+        select(nil)
+    }
+
+    /// H while paused, and the Show cuts switch.
+    func setShowCuts(_ on: Bool, say: Bool = false) {
+        clock.bar.showCuts = on
+        refreshSkipping()
+        if say { show(on ? "Cuts shown" : "Cuts hidden") }
     }
 
     // MARK: Script
@@ -1834,8 +1994,22 @@ final class AppModel: ObservableObject {
         }
         guard modifiers.isEmpty else { return false }
 
+        // A paused new take is a small editor: Space plays, Return records again.
+        if isTaking, let command = Self.pausedCommand(key: key, keyCode: event.keyCode, paused: state == .paused, over: over != nil) {
+            if !event.isARepeat {
+                switch command {
+                case .play: togglePlayback()
+                case .continueRecording: continueRecording()
+                case .split: splitHere()
+                case .toggleCuts: setShowCuts(!clock.bar.showCuts, say: true)
+                }
+            }
+            return true
+        }
+
         switch event.keyCode {
         case 51 where clock.bar.picked != nil && isTaking, 117 where clock.bar.picked != nil && isTaking: cutPicked(); return true
+        case 51 where pausedHere && selectedIsCut, 117 where pausedHere && selectedIsCut: dontCut(); return true
         case 53 where clock.bar.picked != nil: clock.bar.picked = nil; return true
         case 125: prompter.next(); return true
         case 126: prompter.previous(); return true
@@ -1867,6 +2041,31 @@ final class AppModel: ObservableObject {
 }
 
 extension AppModel {
+    /// What a key does while a new take is paused.
+    enum PausedCommand: Equatable { case play, continueRecording, split, toggleCuts }
+
+    /// nil while rolling, and while recording into an earlier take: there the keys mean what they always did.
+    nonisolated static func pausedCommand(key: String, keyCode: UInt16, paused: Bool, over: Bool) -> PausedCommand? {
+        guard paused, !over else { return nil }
+        switch keyCode {
+        case 49: return .play
+        case 36, 76: return .continueRecording
+        default: break
+        }
+        switch key {
+        case " ": return .play
+        case "\r": return .continueRecording
+        case "s": return .split
+        case "h": return .toggleCuts
+        default: return nil
+        }
+    }
+
+    /// A pick on the bar pauses, unless it is inside the last sentence or the Scrap still growing: fixing a Scrap keeps rolling.
+    nonisolated static func pausesForPick(_ span: ClosedRange<Double>, last: ClosedRange<Double>?, growing: ClosedRange<Double>?) -> Bool {
+        ![last, growing].contains { $0.map { $0.lowerBound <= span.lowerBound && span.upperBound <= $0.upperBound } ?? false }
+    }
+
     private func editKey(_ event: NSEvent, _ key: String, _ edit: EditorModel) -> Bool {
         // Meant for the note, which is about to have the focus.
         if edit.typing != nil { return true }
@@ -1945,12 +2144,14 @@ extension AppModel: CaptureEngineDelegate {
             state = new
             switch new {
             case .recording:
+                endPlayback()
                 active?.session.resume(at: engine.currentTime)
             case .paused:
                 active?.session.pause(at: engine.currentTime)
                 autosave()
+                loadPlayback()
             case .finishing, .idle:
-                break
+                endPlayback()
             }
         }
     }
