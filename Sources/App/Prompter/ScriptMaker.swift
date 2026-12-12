@@ -251,12 +251,7 @@ final class ScriptMaker: ObservableObject {
     }
 
     func rating(_ script: URL) -> ScriptRating? {
-        let name = Self.collapsed(script.lastPathComponent)
-        return ScriptFeedback.picked(source.library()).all().first { $0.script == name }
-    }
-
-    private static func collapsed(_ text: String) -> String {
-        text.split(whereSeparator: \.isWhitespace).joined(separator: " ").replacingOccurrences(of: "|", with: "/")
+        ScriptFeedback.picked(source.library()).rating(forScript: script.lastPathComponent)
     }
 
     // MARK: Styles
@@ -276,8 +271,11 @@ final class ScriptMaker: ObservableObject {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw Trouble("Give the style a name.") }
         let folder = try styleFolder()
-        let file = folder.appendingPathComponent(ScriptFile.fileName(name) + ".md")
-        guard !FileManager.default.fileExists(atPath: file.path) else { throw Trouble("There is already a style with that name.") }
+        let stem = ScriptFile.fileName(name)
+        let file = folder.appendingPathComponent(stem + ".md")
+        let taken = source.library().styles().contains { $0.name.caseInsensitiveCompare(stem) == .orderedSame }
+            || ["md", "txt"].contains { FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(stem).\($0)").path) }
+        guard !taken else { throw Trouble("There is already a style with that name.") }
         let made = try reel(of: script)
         let manifest = try await ScriptWriter.manifest(name: name, links: made.links, words: [made.copy ?? ""], run: try source.run())
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

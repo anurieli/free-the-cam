@@ -9,7 +9,7 @@ final class ScriptMakerTests: XCTestCase {
     private var library = URL(fileURLWithPath: "/")
     private var scripts = URL(fileURLWithPath: "/")
     private var suite = ""
-    private var defaults = UserDefaults.standard
+    private var defaults = UserDefaults(suiteName: "ftc-maker-unset")!
 
     /// What the stubs were asked.
     private final class Calls: @unchecked Sendable {
@@ -49,7 +49,7 @@ final class ScriptMakerTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        UserDefaults.standard.removePersistentDomain(forName: suite)
+        defaults.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: dir)
     }
 
@@ -241,6 +241,24 @@ final class ScriptMakerTests: XCTestCase {
             XCTAssertEqual(error as? Trouble, Trouble("There is already a style with that name."))
         }
         XCTAssertEqual(read(file), "M")
+    }
+
+    func testATextStyleBlocksTheSameName() async throws {
+        try write("_Playbook/script-styles/Punchy.txt", "T")
+        let m = maker()
+        m.about = "notes"
+        m.style = .copy
+        m.copyLink = "https://x"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        calls.answer = #"{"manifest":"M"}"#
+        do {
+            try await m.saveStyle(from: url, name: "punchy")
+            XCTFail("should refuse")
+        } catch {
+            XCTAssertEqual(error as? Trouble, Trouble("There is already a style with that name."))
+        }
+        XCTAssertEqual(m.styles.map(\.name), ["Punchy"])
     }
 
     func testAddToStyle() async throws {

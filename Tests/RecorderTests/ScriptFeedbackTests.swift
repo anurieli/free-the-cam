@@ -54,6 +54,13 @@ final class ScriptFeedbackTests: XCTestCase {
         XCTAssertEqual(log.all()[0].type, "Q / A")
     }
 
+    func testFindsAScriptByTheNameItWasSavedUnder() throws {
+        let log = ScriptFeedback(file: file)
+        try log.save(rating("A  Q | B.md", good: true))
+        XCTAssertEqual(log.rating(forScript: "A  Q | B.md")?.good, true)
+        XCTAssertNil(log.rating(forScript: "Other.md"))
+    }
+
     func testToSendPrefersTypeAndStyle() throws {
         let log = ScriptFeedback(file: file)
         for i in 0..<8 { try log.save(rating("edu\(i).md", type: "Educational")) }

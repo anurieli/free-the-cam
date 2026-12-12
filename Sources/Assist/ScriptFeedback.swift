@@ -68,6 +68,12 @@ package struct ScriptFeedback: Sendable {
         return lines.indices.compactMap { Self.entry(lines, at: $0) }
     }
 
+    /// The entry for a script file, found the way `save` stores its name.
+    package func rating(forScript name: String) -> ScriptRating? {
+        let name = Self.name(name)
+        return all().first { $0.script == name }
+    }
+
     // MARK: Saving
 
     private static func name(_ text: String) -> String {
