@@ -46,6 +46,29 @@ final class PausedPlaybackTests: XCTestCase {
         XCTAssertEqual(PausedPlayback.skip(2.5, [2...3, 3...4, 6...7]), 4)
     }
 
+    func testStepNeverJumpsTwiceToTheSameSpot() {
+        let cuts = [2...3.1234]
+        XCTAssertEqual(PausedPlayback.step(2.5, cuts, duration: 10), .jump(to: 3.1234))
+        XCTAssertEqual(PausedPlayback.step(3.1234, cuts, duration: 10), .carryOn, "exactly at the end")
+        // The seek lands on a 1/600 tick at or after the end, never below it.
+        let landed = Double(Int64((3.1234 * 600).rounded(.up))) / 600
+        XCTAssertGreaterThanOrEqual(landed, 3.1234)
+        XCTAssertEqual(PausedPlayback.step(landed, cuts, duration: 10), .carryOn)
+        XCTAssertEqual(PausedPlayback.step(1.9, cuts, duration: 10), .carryOn)
+    }
+
+    func testStepStopsAtTheEnd() {
+        XCTAssertEqual(PausedPlayback.step(9.5, [9...10], duration: 10), .finish)
+        XCTAssertEqual(PausedPlayback.step(2.5, [2...3, 3...4], duration: 10), .jump(to: 4))
+    }
+
+    func testTickDoesNothingWhileNotPlaying() async {
+        let playback = await PausedPlayback()
+        await playback.tick(5)
+        let t = await playback.time
+        XCTAssertEqual(t, 0)
+    }
+
     func testReadsTheMovieWhileItIsOpen() async throws {
         let files = try CaptureEngine.newFiles(root: dir, date: Date())
         let writer = TakeWriter(files: files, codec: .hevc, fps: 30, channels: 1)

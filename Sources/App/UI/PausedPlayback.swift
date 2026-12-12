@@ -29,6 +29,7 @@ final class PausedPlayback: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, note.object as? AVPlayerItem === self.player.currentItem else { return }
                 self.isPlaying = false
+                self.time = self.duration
             }
         }
     }
@@ -69,7 +70,8 @@ final class PausedPlayback: ObservableObject {
     func seek(to t: Double) {
         let to = min(max(0, t), duration)
         time = to
-        player.seek(to: CMTime(seconds: to, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        // Rounded up to the next tick, so the time we land on is never just below `to`.
+        player.seek(to: CMTime(value: CMTimeValue((to * 600).rounded(.up)), timescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     func play() {
@@ -84,13 +86,20 @@ final class PausedPlayback: ObservableObject {
         player.pause()
     }
 
-    private func tick(_ t: Double) {
+    enum Step: Equatable { case carryOn, jump(to: Double), finish }
+
+    /// What to do at time `t` while playing. A cut's end is outside the cut, so landing on it never jumps again.
+    nonisolated static func step(_ t: Double, _ cuts: [ClosedRange<Double>], duration: Double) -> Step {
+        guard let to = skip(t, cuts), t < to else { return .carryOn }
+        return to >= duration ? .finish : .jump(to: to)
+    }
+
+    func tick(_ t: Double) {
         guard isPlaying else { return }
-        if let to = Self.skip(t, skipping) {
-            if to >= duration { stop(); time = duration; return }
-            seek(to: to)
-            return
+        switch Self.step(t, skipping, duration: duration) {
+        case .carryOn: time = t
+        case .jump(let to): seek(to: to)
+        case .finish: stop(); time = duration
         }
-        time = t
     }
 }
