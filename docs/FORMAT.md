@@ -118,6 +118,18 @@ The sound new takes start with is one key, `soundForNewTakes`, in the app's sett
 
 Renaming changes only `name` in `room.json`. A name is shown, never used as a path. Two rooms may not share a name: the same name again gets a number (`Office 2`). A room folder is never written over, and deleting a room moves its folder to the Trash. Rooms whose `from` names it stay, and keep working for the takes that use them. New in 1.38.
 
+## Room feedback
+
+`~/Library/Application Support/Free the Cam/Room feedback/<yyyy-MM-dd HH.mm.ss> <room name>/` is one thing he said is off with a room, written by Give feedback... in the Room tab. The time is this Mac's clock when it was saved. In the room's name a slash, a backslash or a colon is written as `-`, and it is cut at 80 letters. If the folder is there already it gets a number (` 2`, ` 3`), so one is never written over. It has:
+
+- `feedback.json`: `schema` (`freethecam.roomfeedback/1`), `note` (his words, trimmed at the ends), `date` (ISO 8601, with parts of a second), `take` (the take's movie file name; missing if not known), `time` (the playhead, in recording seconds; missing if not known), `room` (the room it is about: `id`, `name`, `size`, `words`, `model` and `camera` with `width` and `height`, as in its `room.json`), `prompt` (what the AI would be told for this room when he wrote it: his own prompt if he set one, else the app's words for the room's `words`) and `app` (the app's version; missing if it has none).
+- `room.png`: a copy of the room's `room.png`.
+- `frame.jpg`: a copy of the room's `reference.jpg`, the frame it was made from. Only if the room has one.
+- `desk.png`, `matte.png`: copies of the room's. Only if the room has them.
+- `room.json`: a copy of the room's, for where the frame sits and where the desk starts.
+
+The copies are the files as they are on disk, never encoded again. The room's own folder is only read. Nothing here is sent anywhere, and the app shows no list of it: it is for whoever fixes how rooms are made next. `RoomFeedback.all()` reads them, newest first. A folder with no readable `feedback.json` is skipped. New in 1.38.
+
 ## Versions
 
 The number at the end of `schema` goes up only when older versions could misread the file. New keys that can be missing don't need a new number. A program that finds a number it doesn't know should not write the file.

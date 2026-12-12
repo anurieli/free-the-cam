@@ -635,6 +635,52 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(edit.undoName, "Room")
     }
 
+    /// Give feedback, in the Room panel: his words are kept with the take's file name, the playhead, what KIE would be told for this room, and the room's files. Nothing is sent.
+    func testFeedbackIsKeptWithTheTakeAndThePlayhead() async throws {
+        let kept = FileManager.default.temporaryDirectory.appendingPathComponent("room-feedback-" + UUID().uuidString)
+        let real = RoomFeedback.folder
+        RoomFeedback.folder = kept
+        defer { RoomFeedback.folder = real; try? FileManager.default.removeItem(at: kept) }
+        let fake = FakeKIE(), job = RoomJob(maker: maker(fake))
+        let (edit, dir) = try await open(rooming: job)
+        defer { done(edit, dir) }
+
+        // No room on the take: there is nothing to say it about.
+        do {
+            _ = try await job.feedback("The mic is too thick.", on: edit)
+            XCTFail("refused without a room")
+        } catch {
+            XCTAssertEqual(RoomMaker.words(error), RoomJob.noRoom)
+        }
+        XCTAssertEqual(RoomFeedback.all().count, 0)
+
+        let still = await edit.cameraStill()
+        let saved = try savedRoom(reference: try XCTUnwrap(still))
+        edit.setRoom(saved)
+        edit.head.time = 1.5
+        let one = try await job.feedback("The mic is too thick.", on: edit)
+        XCTAssertEqual(one.note.note, "The mic is too thick.")
+        XCTAssertEqual(one.note.take, "REC_1.mov")
+        XCTAssertEqual(one.note.time, 1.5)
+        XCTAssertEqual(one.note.room.id, saved.id)
+        XCTAssertEqual(one.note.room.name, "Office")
+        XCTAssertEqual(one.note.prompt, RoomJob.sent(words: saved.room.words, prompt: job.prompt))
+        XCTAssertEqual(try Data(contentsOf: one.folder.appendingPathComponent("room.png")), try Data(contentsOf: saved.image))
+        XCTAssertEqual(try Data(contentsOf: one.folder.appendingPathComponent("frame.jpg")), try Data(contentsOf: saved.reference))
+        XCTAssertEqual(RoomFeedback.all().map(\.folder.lastPathComponent), [one.folder.lastPathComponent])
+
+        // An empty note is refused, and what was kept stays.
+        do {
+            _ = try await job.feedback("  \n", on: edit)
+            XCTFail("an empty note is refused")
+        } catch {
+            XCTAssertEqual(RoomMaker.words(error), RoomFeedback.empty)
+        }
+        XCTAssertEqual(RoomFeedback.all().count, 1)
+        XCTAssertEqual(fake.count, 0, "nothing goes to KIE")
+        XCTAssertEqual(edit.timeline.room?.id, saved.id, "the take keeps its room")
+    }
+
     /// Expand the Room with no rooms: one make, the first version saved and put on at once, no name or Save step. Other version saves the second and swaps to it, then back for free.
     func testExpandPutsTheFirstVersionOnAndOtherVersionSwaps() async throws {
         let fake = FakeKIE(), job = RoomJob(maker: maker(fake))

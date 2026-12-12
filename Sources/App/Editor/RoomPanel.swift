@@ -58,6 +58,23 @@ final class RoomJob: ObservableObject {
         return clean.isEmpty ? KIE.defaultRoom : clean
     }
 
+    /// What goes to KIE for a room with these words: his own prompt when he set one, as it is sent, else the words the app builds.
+    nonisolated static func sent(words: String, prompt: String) -> String {
+        let own = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        return own.isEmpty ? KIE.words(words) : own
+    }
+
+    nonisolated static let noRoom = "There is no room on this take."
+
+    /// Give feedback: what he says is off with the room on the take is kept on this Mac, with the take's file name, the playhead, what KIE would be told for this room,
+    /// and copies of the room's files (`RoomFeedback`). Written off the main thread. Nothing is sent.
+    func feedback(_ note: String, on edit: EditorModel) async throws -> RoomFeedback.Saved {
+        guard let saved = edit.room else { throw RecorderError(Self.noRoom) }
+        let told = Self.sent(words: saved.room.words, prompt: prompt), take = edit.take.movie.lastPathComponent, time = edit.head.recorded
+        let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        return try await Task.detached { try RoomFeedback.save(note, about: saved, prompt: told, take: take, time: time, app: app) }.value
+    }
+
     private var making: Bool { if case .working = maker.state { return true } else { return false } }
 
     /// Something is being sent, saved or checked: every click that could send is ignored until it ends.
@@ -197,6 +214,14 @@ struct RoomPanel: View {
     @State private var renaming: Rooms.Saved?
     @State private var newName = ""
     @State private var deleting: Rooms.Saved?
+    /// Give feedback is open.
+    @State private var feedback = false
+    /// What he is writing. Kept here, so a click outside the box loses nothing.
+    @State private var feedbackNote = ""
+    @State private var feedbackProblem: String?
+    @State private var feedbackSaving = false
+    /// The last note was kept, and the panel says so until the room changes.
+    @State private var feedbackKept = false
 
     init(edit: EditorModel) {
         _edit = ObservedObject(wrappedValue: edit)
@@ -218,8 +243,15 @@ struct RoomPanel: View {
                 expand
                 if let problem = job.problem { Text(problem).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
                 if edit.timeline.room != nil {
-                    Button("Remove room") { edit.setRoom(nil) }.disabled(job.busy)
-                        .howTo("Rooms", "Takes the room off. Your take shows as it did before.")
+                    HStack(alignment: .firstTextBaseline) {
+                        Button("Remove room") { edit.setRoom(nil) }.disabled(job.busy)
+                            .howTo("Rooms", "Takes the room off. Your take shows as it did before.")
+                        Spacer()
+                        if edit.room != nil { giveFeedback }
+                    }
+                    if feedbackKept {
+                        Text(Self.feedbackKeptLine).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 if !rooms.isEmpty {
                     Divider()
@@ -233,7 +265,10 @@ struct RoomPanel: View {
         }
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in keyThere = KIEKey.there }
-        .onChange(of: edit.timeline.room) { reload() }
+        .onChange(of: edit.timeline.room) {
+            reload()
+            feedbackKept = false
+        }
         .task(id: rooms.map(\.id)) { await loadThumbs() }
         .task(id: edit.media == nil) { take = await edit.media?.cameraFrame(edit.timeline, at: edit.head.recorded, camera: 1, maxWidth: 480) }
         .task(id: TileCheck(rooms: rooms.map(\.id), media: edit.media != nil, room: edit.timeline.room?.id)) { await checkTiles() }
@@ -323,6 +358,66 @@ struct RoomPanel: View {
                     Button("Try again") { job.retry(edit) }.controlSize(.small)
                         .howTo("Rooms", "Makes the last room again the same way, from the frame at the playhead, and puts your take in it. About 25 cents (up to 50).")
                 }
+            }
+        }
+    }
+
+    // MARK: Give feedback
+
+    static let feedbackKeptLine = "Saved. It is kept with the room's pictures for the next round of fixes."
+
+    /// A small link beside Remove room, only while the take has a room. It opens a box to write what is off.
+    private var giveFeedback: some View {
+        Button("Give feedback...") {
+            feedbackKept = false
+            feedbackProblem = nil
+            feedback = true
+        }
+        .buttonStyle(.link).font(.system(size: 12)).focusable(false)
+        .howTo("Rooms", "Write what is off with this room. It is kept on this Mac with the room's pictures, for fixing how rooms are made. Nothing is sent.")
+        .popover(isPresented: $feedback, arrowEdge: .leading) { feedbackBox }
+    }
+
+    private var feedbackBox: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("What is off with this room?").font(.system(size: 13, weight: .semibold))
+            TextField("The mic, the desk, the light, something cut off...", text: $feedbackNote, axis: .vertical)
+                .lineLimit(4...8).textFieldStyle(.roundedBorder).disabled(feedbackSaving)
+                .accessibilityLabel("What is off with this room")
+            if let feedbackProblem {
+                Text(feedbackProblem).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) {
+                    feedbackNote = ""
+                    feedback = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Save") { keepFeedback() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(feedbackSaving || feedbackNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .font(.system(size: 13))
+        .padding(14)
+        .frame(width: 300)
+    }
+
+    /// Save, in the box. Kept: the box closes and the panel says so. Not kept: the box stays open with his words and says why.
+    private func keepFeedback() {
+        guard !feedbackSaving else { return }
+        feedbackSaving = true
+        feedbackProblem = nil
+        Task {
+            defer { feedbackSaving = false }
+            do {
+                _ = try await job.feedback(feedbackNote, on: edit)
+                feedbackNote = ""
+                feedback = false
+                feedbackKept = true
+            } catch {
+                feedbackProblem = RoomMaker.words(error)
             }
         }
     }
