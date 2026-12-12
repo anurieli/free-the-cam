@@ -52,7 +52,7 @@ final class RoomMaker: ObservableObject {
     }
 
     nonisolated static let noKey = "Add your KIE key in Settings, AI."
-    nonisolated static let offLine = "The room came back out of line with the frame. Try again."
+    nonisolated static let offLine = "The expansion came back out of line with the frame. Try again."
 
     nonisolated static let noThings = "The pictures of your standard room are missing from the app. Install Free the Cam again."
 
@@ -83,7 +83,7 @@ final class RoomMaker: ObservableObject {
             images.append(try await KIE.upload(stand, name: KIE.mic + "\(tag).jpg", key: key, send: send))
             // Stopped while sending, as when the take closes: no room is asked for.
             try Task.checkCancellation()
-            state = .working("Making the room, about a minute")
+            state = .working("Making the expansion, about a minute")
             let lining: @Sendable () async -> Void = { [weak self] in await self?.liningUp() }
             let results = await withTaskGroup(of: (Int, Result<Choice, Error>).self) { group in
                 for i in 0..<2 {

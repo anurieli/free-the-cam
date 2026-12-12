@@ -86,14 +86,14 @@ struct EditorHeader: View {
     }
 
     @ViewBuilder private var tools: some View {
-        // A menu of actions, not a picker: Frame: room opens Room every time, also when it is the one shown.
+        // A menu of actions, not a picker: Frame: expanded opens Expansion every time, also when it is the one shown.
         Menu {
             ForEach(FrameShape.allCases) { shape in
                 Toggle(shape.label, isOn: Binding(get: { edit.room == nil && edit.frame == shape }, set: { _ in edit.pickFrame(shape) }))
             }
-            Toggle("Frame: room", isOn: Binding(get: { edit.room != nil }, set: { _ in UserDefaults.standard.set("room", forKey: "editPanel") }))
+            Toggle("Frame: expanded", isOn: Binding(get: { edit.room != nil }, set: { _ in UserDefaults.standard.set("room", forKey: "editPanel") }))
         } label: {
-            Text(edit.room != nil ? "Frame: room" : edit.frame.label)
+            Text(edit.room != nil ? "Frame: expanded" : edit.frame.label)
         }
         .labelsHidden().frame(width: 140).focusable(false)
         .howTo("Frame")

@@ -135,7 +135,7 @@ final class RawPackageTests: XCTestCase {
         let out = temp.appendingPathComponent("out")
         let with = try package(room: id).write(in: out)
         XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: with.appendingPathComponent("room").path)), ["room.png", "desk.png", "matte.png", "room.json"])
-        XCTAssertTrue(try String(contentsOf: with.appendingPathComponent("README.txt")).contains("room/ has the room"))
+        XCTAssertTrue(try String(contentsOf: with.appendingPathComponent("README.txt")).contains("room/ has the frame expansion"))
         XCTAssertEqual(try Data(contentsOf: with.appendingPathComponent("room/room.json")), try Data(contentsOf: dir.appendingPathComponent("room.json")))
         let gone = try package(room: UUID()).write(in: out)
         XCTAssertFalse(fm.fileExists(atPath: gone.appendingPathComponent("room").path))

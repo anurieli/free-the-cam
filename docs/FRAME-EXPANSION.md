@@ -2,7 +2,7 @@
 
 **Frame expansion** widens the take's picture: AI paints a bigger scene around the camera's frame, so a take filmed in a corner looks like it was filmed in a full studio. Only the area around the frame is new; the real video is never redrawn, and the recording file is never changed.
 
-**Names.** The feature is Frame expansion. One picture it makes, saved on this Mac, is an *expansion*. The fixed set every expansion shows (the desk, laptop, mug, poster, plant and bookcase) is the *standard room*. The code, the files on disk and the app's buttons still say Room, from before the feature was renamed: `Room`, `Rooms`, `RoomCanvas`, `RoomMaker`, the folder `~/Library/Application Support/Free the Cam/Rooms/`, `timeline.room` in a take, and in the app **Frame: room**, the Room tab and **Expand the Room**. The names on disk stay, so saved expansions and takes keep working.
+**Names.** The feature is Frame expansion. One picture it makes, saved on this Mac, is an *expansion*. The fixed set every expansion shows (the desk, laptop, mug, poster, plant and bookcase) is the *standard room*. In the app it is **Frame: expanded** in the Frame menu, the **Expansion** tab and the **Expand the Frame** button. The code and the files on disk still say Room, from before the feature was renamed: `Room`, `Rooms`, `RoomCanvas`, `RoomMaker`, `RoomPanel`, the folders `~/Library/Application Support/Free the Cam/Rooms/` and `Room feedback/`, and `timeline.room` in a take. Those names stay, so saved expansions and takes keep working.
 
 This page is how it works and where everything is, for whoever changes it next. Two other pages go with it:
 
@@ -12,7 +12,7 @@ This page is how it works and where everything is, for whoever changes it next. 
 ## In one picture
 
 ```
-Expand the Room (Room tab)
+Expand the Frame (Expansion tab)
   -> camera 1 frame at the playhead, plus a copy with the take's blurs drawn on it
   -> canvas 3840 x 2160: frame in the middle, flat gray around it, flat brown desk shape under it
   -> mask: solid over the frame (keep), clear everywhere else (paint)
@@ -38,7 +38,7 @@ Everything KIE is told is in **`Sources/Assist/KIE.swift`**. It is plain Swift s
 
 Also in that file: `KIE.model` (`gpt-image-2-6/sunburst-image-to-image`), the request settings in `KIE.start` (16:9, 4K, high quality, PNG), and the names of the two reference pictures, `KIE.sheet = "room"` and `KIE.mic = "mic"`.
 
-**He can override it in the app.** Room tab, Options, Prompt shows the full text and can be edited. An edited prompt is sent as it is, in place of `KIE.words(...)`, and the description field is ignored. It is kept in `UserDefaults` under `roomPrompt` (`RoomJob.promptKey` in `Sources/App/Editor/RoomPanel.swift`). Reset clears it. If he has an override, changes you make in `KIE.swift` do not reach him until he presses Reset.
+**He can override it in the app.** Expansion tab, Options, Prompt shows the full text and can be edited. An edited prompt is sent as it is, in place of `KIE.words(...)`, and the description field is ignored. It is kept in `UserDefaults` under `roomPrompt` (`RoomJob.promptKey` in `Sources/App/Editor/RoomPanel.swift`). Reset clears it. If he has an override, changes you make in `KIE.swift` do not reach him until he presses Reset.
 
 **To change the prompt:**
 
@@ -112,7 +112,7 @@ KIE paints through the mask but redraws the frame a pixel or two off, and someti
 
 ### 6. Using an expansion on another take
 
-The expansions he kept are the **settings**, the tiles in the Room tab. A click on one (`RoomJob.pick`):
+The expansions he kept are the **settings**, the tiles in the Expansion tab. A click on one (`RoomJob.pick`):
 
 - Already in use: nothing.
 - Fits this take's framing (`RoomCanvas.fits`: the edges of the expansion's reference frame and this take's frame line up within 1%): put on at once, free.
@@ -121,7 +121,7 @@ The expansions he kept are the **settings**, the tiles in the Room tab. A click 
 
 ### 7. Feedback
 
-**Give feedback...**, beside Remove room, saves what he says is off with an expansion to `~/Library/Application Support/Free the Cam/Room feedback/<date> <room name>/`: `feedback.json` (his note, the take, the time, the expansion, the exact prompt) and copies of its pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
+**Give feedback...**, beside Remove expansion, saves what he says is off with an expansion to `~/Library/Application Support/Free the Cam/Room feedback/<date> <room name>/`: `feedback.json` (his note, the take, the time, the expansion, the exact prompt) and copies of its pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
 
 ## Every file that is part of it
 
@@ -132,7 +132,7 @@ The expansions he kept are the **settings**, the tiles in the Room tab. A click 
 | `Resources/Room/mic.jpg` | His mic on its stand (third image) |
 | `Sources/App/Editor/RoomThings.swift` | Finds those two pictures in the app or the repo |
 | `Sources/App/Editor/RoomMaker.swift` | One expansion: canvas, uploads, two jobs, line up, finish, keep |
-| `Sources/App/Editor/RoomPanel.swift` | The Room tab: `RoomJob` (start, retry, pick, other version, own prompt, feedback) and `RoomPanel` (the view) |
+| `Sources/App/Editor/RoomPanel.swift` | The Expansion tab: `RoomJob` (start, retry, pick, other version, own prompt, feedback) and `RoomPanel` (the view) |
 | `Sources/App/Editor/EditorModel+Room.swift` | The take's side: set or remove an expansion, grab the frame, check one fits, prepare it for playback |
 | `Sources/Render/RoomCanvas.swift` | All the picture math: canvas, mask, desk shape, lining up, relight, desk line, pull-up, mic joins, matte, scores, fits |
 | `Sources/Render/RoomLook.swift` | An expansion made ready to draw behind one take |
@@ -142,7 +142,7 @@ The expansions he kept are the **settings**, the tiles in the Room tab. A click 
 | `Sources/Document/Room.swift` | `Room` (`room.json`), `RoomSize`, `Timeline.RoomRef` |
 | `Sources/App/UI/AISettings.swift` | Where he puts his KIE key |
 | `Sources/App/RoomCheck.swift` | The `--room-check` command |
-| `Sources/App/UI/HelpCatalog.swift` | The words in How to and the tooltips for the Room tab |
+| `Sources/App/UI/HelpCatalog.swift` | The words in How to and the tooltips for the Expansion tab |
 | `Tests/RecorderTests/KIETests.swift` | The client and the prompt's assembly, with a fake network |
 | `Tests/RecorderTests/RoomTests.swift` | The picture math and saved expansions |
 | `Tests/RecorderTests/RoomFlowTests.swift` | A whole expansion with a fake KIE: what is uploaded, in what order, what is saved |

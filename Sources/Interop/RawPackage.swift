@@ -475,7 +475,7 @@ package struct RawPackage {
         if edit.clean, edit.sound != nil { lines.append("The raw voice has no sound change. sound.json says what was set.") }
         if !roomCopied.isEmpty {
             let what = [("room.png", "room.png is the picture"), ("desk.png", "desk.png is the room's desk below the desk line, if you want it in front"), ("matte.png", "matte.png is where the camera shows over the room (white) and where the room does (black)"), ("room.json", "room.json says how it was made")].filter { roomCopied.contains($0.0) }.map(\.1)
-            lines.append("room/ has the room the take sits in: " + what.joined(separator: ", ") + ". The raw files are the camera alone, without the room.")
+            lines.append("room/ has the frame expansion the take sits in: " + what.joined(separator: ", ") + ". The raw files are the camera alone, without the expansion.")
         }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
         let lost = missing + roomFailed

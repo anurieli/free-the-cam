@@ -58,7 +58,7 @@ struct AISettings: View {
                 WordsSettings(defaults: stubbed ?? WordsToGetRight.home)
                 heading("Let Claude edit").padding(.top, 14)
                 AgentSettings()
-                heading("Rooms").padding(.top, 14)
+                heading("Frame expansion").padding(.top, 14)
                 RoomKeySettings()
             }
             .padding(24)
@@ -88,9 +88,9 @@ struct RoomKeySettings: View {
                 }
             }
         }
-        .howTo("Rooms", "Your KIE key, for making rooms. It stays in your keychain.")
+        .howTo("Frame expansion", "Your KIE key, for frame expansion. It stays in your keychain.")
         if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(.yellow) }
-        Text("For Rooms. When you click Expand the Room, or a room that has to be made again for a take, one still frame of your camera, with your blurs on it, and the room's words go to KIE. About 25 cents a room, up to 50 if a picture has to be made again. Make a key at kie.ai.")
+        Text("For frame expansion. When you click Expand the Frame, or an expansion that has to be made again for a take, one still frame of your camera, with your blurs on it, and the words for it go to KIE. About 25 cents an expansion, up to 50 if a picture has to be made again. Make a key at kie.ai.")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             .onAppear { there = KIEKey.there }
     }

@@ -2,9 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.44.1 (2026-12-12)
+
+- Rooms is now Frame expansion. In the Frame menu pick Frame: expanded, then click Expand the Frame in the Expansion tab. Remove expansion takes it off. Your saved ones and takes work as before.
+
 ## 1.44 (2026-12-12)
 
-- Rooms is now called Frame expansion. For engineers: docs/FRAME-EXPANSION.md explains how it works, where the prompt is kept, what goes to KIE, and every file that is part of it.
+- For engineers: docs/FRAME-EXPANSION.md explains how it works, where the prompt is kept, what goes to KIE, and every file that is part of it.
 - Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 25 cents, up to 50 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.
 - The room's desk starts right at the bottom edge of your frame, so your arms and hands go behind the desk. It is an ordinary desk with corners, and the floor shows beside it.
 - The room is built square: straight walls and door frames, a flat ceiling, no fisheye.

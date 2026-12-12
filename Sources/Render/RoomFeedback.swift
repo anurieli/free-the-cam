@@ -8,7 +8,7 @@ package enum RoomFeedback {
     package static var folder: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Free the Cam/Room feedback")
 
     package static let empty = "Write what is off first."
-    package static let gone = "That room isn't saved any more."
+    package static let gone = "That expansion isn't saved any more."
 
     /// `feedback.json`.
     package struct Note: Codable, Equatable {
@@ -109,7 +109,7 @@ package enum RoomFeedback {
     private static func plain(_ name: String) -> String {
         let bad = CharacterSet(charactersIn: "/:\\").union(.controlCharacters).union(.newlines)
         let clean = String(name.unicodeScalars.map { bad.contains($0) ? "-" : Character($0) }).trimmingCharacters(in: .whitespaces)
-        return clean.isEmpty ? "Room" : String(clean.prefix(80))
+        return clean.isEmpty ? "Expansion" : String(clean.prefix(80))
     }
 
     private static let stamp: DateFormatter = {

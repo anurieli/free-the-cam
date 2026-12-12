@@ -106,14 +106,14 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
-| Put the take in a bigger room made by AI, keep it, and use it on any take | Frame: room, then the Room tab | Built |
+| Frame expansion: widen the take with a bigger scene made by AI, keep it, and use it on any take | Frame: expanded, then the Expansion tab | Built |
 | The same standard room every time: desk, laptop, mug, poster, plant, bookcase, and no mic arm | Automatic | Built |
 | Your mic is finished under your frame from a picture of it on its slim stand: thin rod, thin cable, in one piece across the frame's edge | Automatic | Built |
 | An ordinary desk with corners, and a square room | Automatic | Built |
 | A laptop or mug in front of a corner of your frame stays whole | Automatic | Built |
-| See and change what the AI is told | Room tab, Options, Prompt | Built |
-| Say what is off with a room. It is kept on this Mac with the room's pictures, for later fixes, and nothing is sent | Room tab, Give feedback... | What is kept and the list are tested, the box is built |
-| The room has the take's own color, and the grade covers both | Automatic | Built |
+| See and change what the AI is told | Expansion tab, Options, Prompt | Built |
+| Say what is off with an expansion. It is kept on this Mac with its pictures, for later fixes, and nothing is sent | Expansion tab, Give feedback... | What is kept and the list are tested, the box is built |
+| The expansion has the take's own color, and the grade covers both | Automatic | Built |
 | Rooms in the raw package | Export, Raw package | Built |
 
 The recorder's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use a second screen.
@@ -306,7 +306,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Zoom the picture**: In Picture, the Zoom slider zooms in on the middle of your camera's picture, from Wide (all of it) up to 4x. The buttons jump to 1.5x, 2x or 3x. When you are zoomed in, two more sliders move left and right and up and down. Zoom is kept for each camera. Your recording always keeps the whole picture: only the finished video is zoomed, so you can change it later in the editor. A big zoom looks softer, because it is a smaller part of the picture. It works with any camera.
 - **Camera look**: In Picture, when your camera can do it. Wider view turns on Center Stage, which uses an iPhone's wide lens and keeps you in the picture. It is also in Control Center. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app change a lens or a camera's focus, so zoom is done on the picture.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
-- **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: room puts you in a bigger room.
+- **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: expanded widens your frame with a bigger scene made by AI.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **No picture**: Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
@@ -515,11 +515,11 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 - **Reset sound**: Takes the changes you made off, back to the sound as you picked it.
 - **Hear changes at once**: Move a slider, click a sound, Reset or undo while the take plays and you hear the change right away, even on the first pick from None. The next 10 seconds from the playhead are made exactly within a moment, and more as it plays. Updating, with a small spinner, shows while the whole voice is made, which takes over at the next pause or jump. Exports wait for it.
 
-#### Rooms
+#### Frame expansion
 
-Put your take in a bigger room made by AI. Only the area around your frame is made new, and your recording is never changed.
+Widen your take with a bigger scene made by AI. Only the area around your frame is made new, and your recording is never changed.
 
-- **Rooms**: Pick Frame: room in the Frame menu to open Room at the right. Pick a moment where you sit still with your arms in, and click Expand the Room. One still frame of your camera, with your blurs on it, and the room's words go to KIE, and in about a minute your take is in the new room. It costs about 25 cents, up to 50 if a picture has to be made again. Every room is your standard room: the same desk, laptop, mug, poster, plant and bookcase, with your own walls carried on around you. Your mic carries on under your picture on its slim stand with one thin cable, and never gets an arm. Other version puts you in the second room KIE made, for free. Try again makes it again the same way. Options has the room's words and Small, Medium or Large, and under Prompt everything KIE is told: change it to send your own words, and Reset brings the app's back. Your rooms are kept under Settings: click one to put your take in it. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 25 cents. The tooltip says which. The color is on the room too. Remove room, or another Frame, takes it off. Right-click a room to rename it or move it to the Trash. If a room is not good, click Give feedback, beside Remove room, and write what is off: it is kept on this Mac with the room's pictures for the next round of fixes, and nothing is sent. It needs a KIE key, in Settings, AI.
+- **Frame expansion**: Pick Frame: expanded in the Frame menu to open Expansion at the right. Pick a moment where you sit still with your arms in, and click Expand the Frame. One still frame of your camera, with your blurs on it, and the words for it go to KIE, and in about a minute your take is widened into a bigger scene. It costs about 25 cents, up to 50 if a picture has to be made again. Every expansion shows your standard room: the same desk, laptop, mug, poster, plant and bookcase, with your own walls carried on around you. Your mic carries on under your picture on its slim stand with one thin cable, and never gets an arm. Other version puts the second one KIE made on your take, for free. Try again makes it again the same way. Options has the words for it and Small, Medium or Large, and under Prompt everything KIE is told: change it to send your own words, and Reset brings the app's back. Your expansions are kept under Settings: click one to put it on your take. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 25 cents. The tooltip says which. The color is on the expansion too. Remove expansion, or another Frame, takes it off. Right-click one to rename it or move it to the Trash. If one is not good, click Give feedback, beside Remove expansion, and write what is off: it is kept on this Mac with its pictures for the next round of fixes, and nothing is sent. It needs a KIE key, in Settings, AI.
 
 ### AI
 
@@ -603,7 +603,7 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 #### Export
 
 - **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
-- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take is in a room, the room is in a room folder.
+- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take has a frame expansion, it is in a room folder.
 - **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 
 ### More
@@ -624,7 +624,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.44**: Put your take in a bigger room made by AI. Pick Frame: room and click Expand the Room. Every room is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every room is the same standard room, with the same desk, laptop and mug. It needs a KIE key, in Settings, AI, and a room costs about 25 cents, up to 50 if a picture has to be made again.
+- **Version 1.44**: Frame expansion: widen your take with a bigger scene made by AI. Pick Frame: expanded and click Expand the Frame. Every expansion is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every expansion shows the same standard room, with the same desk, laptop and mug. It needs a KIE key, in Settings, AI, and an expansion costs about 25 cents, up to 50 if a picture has to be made again.
 - **Version 1.43**: Generate Script can write for an audience. Add a file for each one to your content library, and pick it in the new Audience menu.
 - **Version 1.42**: Generate Script writes a script for you from a link or your notes, in the type, style and length you pick. Rate it Good or Bad and the next one learns. It can copy the style of a reel you like.
 - **Version 1.41**: Zoom, in Picture. Zoom in on the middle of any camera, up to 4x, and move left, right, up and down. The recording keeps the whole picture. With an iPhone you can also turn on Center Stage for a wider view, and Video Effects opens the Mac's panel for Studio Light and portrait.

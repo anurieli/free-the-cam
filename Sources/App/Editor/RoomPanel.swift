@@ -64,7 +64,7 @@ final class RoomJob: ObservableObject {
         return own.isEmpty ? KIE.words(words) : own
     }
 
-    nonisolated static let noRoom = "There is no room on this take."
+    nonisolated static let noRoom = "There is no frame expansion on this take."
 
     /// Give feedback: what he says is off with the room on the take is kept on this Mac, with the take's file name, the playhead, what KIE would be told for this room,
     /// and copies of the room's files (`RoomFeedback`). Written off the main thread. Nothing is sent.
@@ -172,14 +172,14 @@ final class RoomJob: ObservableObject {
         running = nil
     }
 
-    /// Saves a version and puts the take in it. A new room is named "Room", one made again the setting's name, made unique among the saved rooms.
+    /// Saves a version and puts the take in it. A new one is named "Expansion", one made again the setting's name, made unique among the saved rooms.
     private func keep(_ choice: RoomMaker.Choice, into edit: EditorModel) async -> Rooms.Saved? {
         guard let made else { return nil }
         saving = true
         defer { saving = false }
         let from = made.again.map { $0.room.from ?? $0.id }
         do {
-            let saved = try await maker.keep(choice, frame: made.frame, size: made.size, words: made.words, name: made.again?.room.name ?? "Room", from: from)
+            let saved = try await maker.keep(choice, frame: made.frame, size: made.size, words: made.words, name: made.again?.room.name ?? "Expansion", from: from)
             edit.setRoom(saved, at: made.at)
             return saved
         } catch {
@@ -229,23 +229,23 @@ struct RoomPanel: View {
         _maker = ObservedObject(wrappedValue: edit.rooming.maker)
     }
 
-    static let cost = "One still frame of your camera, with your blurs on it, and the room's words go to KIE. About 25 cents (up to 50)."
+    static let cost = "One still frame of your camera, with your blurs on it, and the words for it go to KIE. About 25 cents (up to 50)."
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Puts your take in a bigger room. Only the area around your frame is made new.")
+                Text("Widens your frame with a bigger scene made by AI. Only the area around your frame is made new.")
                     .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    .howTo("Rooms")
+                    .howTo("Frame expansion")
                 if edit.roomMissing {
-                    Text("The room this take used is gone. It plays without it.").font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
+                    Text("The expansion this take used is gone. It plays without it.").font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
                 }
                 expand
                 if let problem = job.problem { Text(problem).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
                 if edit.timeline.room != nil {
                     HStack(alignment: .firstTextBaseline) {
-                        Button("Remove room") { edit.setRoom(nil) }.disabled(job.busy)
-                            .howTo("Rooms", "Takes the room off. Your take shows as it did before.")
+                        Button("Remove expansion") { edit.setRoom(nil) }.disabled(job.busy)
+                            .howTo("Frame expansion", "Takes the expansion off. Your take shows as it did before.")
                         Spacer()
                         if edit.room != nil { giveFeedback }
                     }
@@ -272,16 +272,16 @@ struct RoomPanel: View {
         .task(id: rooms.map(\.id)) { await loadThumbs() }
         .task(id: edit.media == nil) { take = await edit.media?.cameraFrame(edit.timeline, at: edit.head.recorded, camera: 1, maxWidth: 480) }
         .task(id: TileCheck(rooms: rooms.map(\.id), media: edit.media != nil, room: edit.timeline.room?.id)) { await checkTiles() }
-        .alert("Rename the room", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { saved in
+        .alert("Rename the expansion", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { saved in
             TextField("Name", text: $newName)
             Button("Save") { rename(saved) }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog("Delete \(deleting?.room.name ?? "the room")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { saved in
+        .confirmationDialog("Delete \(deleting?.room.name ?? "the expansion")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { saved in
             Button("Move to Trash", role: .destructive) { delete(saved) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Moves this room to the Trash. Takes that use it show without it.")
+            Text("Moves this expansion to the Trash. Takes that use it show without it.")
         }
     }
 
@@ -290,21 +290,21 @@ struct RoomPanel: View {
     @ViewBuilder private var expand: some View {
         if !keyThere {
             AISettingsButton { Text("Add your KIE key in Settings, AI") }
-                .howTo("Rooms", "Opens the AI settings, where the KIE key goes.")
+                .howTo("Frame expansion", "Opens the AI settings, where the KIE key goes.")
         } else {
-            Button { job.start(edit, size: size) } label: { Text("Expand the Room").frame(maxWidth: .infinity) }
+            Button { job.start(edit, size: size) } label: { Text("Expand the Frame").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(job.busy || edit.frameSize == .zero)
-                .howTo("Rooms", "Makes a new room around your frame at the playhead and puts your take in it. \(Self.cost)")
+                .howTo("Frame expansion", "Makes a new expansion around your frame at the playhead and puts your take in it. \(Self.cost)")
             Text(Self.cost).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         DisclosureGroup("Options", isExpanded: $options) {
             VStack(alignment: .leading, spacing: 8) {
                 TextField("Your standard room", text: $job.words, axis: .vertical).lineLimit(2...4).textFieldStyle(.roundedBorder).disabled(job.busy || job.ownPrompt)
-                    .accessibilityLabel("What the room looks like")
-                    .howTo("Rooms", "Say what a new room looks like. Empty, it's your standard room: the walnut desk, the poster, the plant and the bookcase. The desk with your laptop, notebook and mug is there either way.")
+                    .accessibilityLabel("What the expansion looks like")
+                    .howTo("Frame expansion", "Say what a new expansion looks like. Empty, it's your standard room: the walnut desk, the poster, the plant and the bookcase. The desk with your laptop, notebook and mug is there either way.")
                 Picker("", selection: $size) { ForEach(RoomSize.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().disabled(job.busy).accessibilityLabel("Size")
-                    .howTo("Rooms", "How big you are in a new room. Small leaves the most room around you.")
+                    .howTo("Frame expansion", "How big you are in a new expansion. Small leaves the most space around you.")
                 DisclosureGroup("Prompt", isExpanded: $showPrompt) {
                     VStack(alignment: .leading, spacing: 6) {
                         TextEditor(text: Binding(get: { job.told }, set: { job.told = $0 }))
@@ -317,19 +317,19 @@ struct RoomPanel: View {
                             Spacer()
                             if job.ownPrompt {
                                 Button("Reset") { job.prompt = "" }.controlSize(.small).disabled(job.busy)
-                                    .howTo("Rooms", "Goes back to the words the app builds.")
+                                    .howTo("Frame expansion", "Goes back to the words the app builds.")
                             }
                         }
                         .font(.system(size: 11))
                     }
                     .padding(.top, 4)
                 }
-                .howTo("Rooms", "Everything KIE is told to make a new room. The second picture it gets is your standard room: the desk with your laptop and mug, the poster, the plant and the bookcase.")
+                .howTo("Frame expansion", "Everything KIE is told to make a new expansion. The second picture it gets is your standard room: the desk with your laptop and mug, the poster, the plant and the bookcase.")
             }
             .padding(.top, 4)
         }
         .font(.system(size: 12))
-        .howTo("Rooms", "What a new room looks like, and how big you are in it.")
+        .howTo("Frame expansion", "What a new expansion looks like, and how big you are in it.")
         Text("Pick a moment where you sit still with your arms in.").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         if keyThere { progress }
     }
@@ -345,18 +345,18 @@ struct RoomPanel: View {
             Text(text).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
         case .idle, .picking:
             if job.saving {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Saving the room").font(.system(size: 12)) }
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Saving the expansion").font(.system(size: 12)) }
             }
         }
         if !job.busy {
             HStack {
                 if job.other != nil, let shown = job.shown, edit.timeline.room?.id == shown.id {
                     Button("Other version") { Task { await job.swap(edit) } }.controlSize(.small)
-                        .howTo("Rooms", "Puts your take in the other room KIE made with this one. Free: nothing is sent.")
+                        .howTo("Frame expansion", "Puts your take in the other expansion KIE made with this one. Free: nothing is sent.")
                 }
                 if job.last != nil {
                     Button("Try again") { job.retry(edit) }.controlSize(.small)
-                        .howTo("Rooms", "Makes the last room again the same way, from the frame at the playhead, and puts your take in it. About 25 cents (up to 50).")
+                        .howTo("Frame expansion", "Makes the last expansion again the same way, from the frame at the playhead, and puts your take in it. About 25 cents (up to 50).")
                 }
             }
         }
@@ -364,7 +364,7 @@ struct RoomPanel: View {
 
     // MARK: Give feedback
 
-    static let feedbackKeptLine = "Saved. It is kept with the room's pictures for the next round of fixes."
+    static let feedbackKeptLine = "Saved. It is kept with the expansion's pictures for the next round of fixes."
 
     /// A small link beside Remove room, only while the take has a room. It opens a box to write what is off.
     private var giveFeedback: some View {
@@ -374,16 +374,16 @@ struct RoomPanel: View {
             feedback = true
         }
         .buttonStyle(.link).font(.system(size: 12)).focusable(false)
-        .howTo("Rooms", "Write what is off with this room. It is kept on this Mac with the room's pictures, for fixing how rooms are made. Nothing is sent.")
+        .howTo("Frame expansion", "Write what is off with this expansion. It is kept on this Mac with its pictures, for fixing how expansions are made. Nothing is sent.")
         .popover(isPresented: $feedback, arrowEdge: .leading) { feedbackBox }
     }
 
     private var feedbackBox: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("What is off with this room?").font(.system(size: 13, weight: .semibold))
+            Text("What is off with this expansion?").font(.system(size: 13, weight: .semibold))
             TextField("The mic, the desk, the light, something cut off...", text: $feedbackNote, axis: .vertical)
                 .lineLimit(4...8).textFieldStyle(.roundedBorder).disabled(feedbackSaving)
-                .accessibilityLabel("What is off with this room")
+                .accessibilityLabel("What is off with this expansion")
             if let feedbackProblem {
                 Text(feedbackProblem).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
             }
@@ -431,7 +431,7 @@ struct RoomPanel: View {
                     Task { await job.pick(saved, on: edit) }
                 }
                 .disabled(job.busy)
-                .howTo("Rooms", tip(saved))
+                .howTo("Frame expansion", tip(saved))
                 .contextMenu {
                     Button("Rename...") { newName = saved.room.name; renaming = saved }
                     Button("Delete...") { deleting = saved }
@@ -444,12 +444,12 @@ struct RoomPanel: View {
     private func tip(_ saved: Rooms.Saved) -> String {
         let click: String
         if RoomJob.uses(edit, saved) {
-            click = "Your take is in this room."
+            click = "Your take uses this expansion."
         } else {
             switch sends[saved.id] {
-            case true?: click = "Makes this room again for this take. About 25 cents."
-            case false?: click = "Puts your take in this room. Free."
-            case nil: click = "Puts your take in this room, free if it fits. If not, makes it again for this take, about 25 cents."
+            case true?: click = "Makes this expansion again for this take. About 25 cents."
+            case false?: click = "Puts this expansion on your take. Free."
+            case nil: click = "Puts this expansion on your take, free if it fits. If not, makes it again for this take, about 25 cents."
             }
         }
         return click + " Right-click to rename or delete it."
@@ -549,7 +549,7 @@ private struct RoomTile: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false)
-        .accessibilityLabel("Room \(saved.room.name)").accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityLabel("Expansion \(saved.room.name)").accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
     @ViewBuilder private func picture(_ size: CGSize) -> some View {
