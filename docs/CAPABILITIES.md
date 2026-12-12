@@ -311,6 +311,10 @@ Mark what went wrong while you record. Nothing is deleted, and you can put it ba
 Read from a script while you record. You can fix the words as you go.
 
 - **New Script** (`Cmd N`): An empty script, ready to type or paste into. It saves itself when you click away.
+- **Generate Script** (`Cmd Shift N`): Say what it's about, or paste a link. Pick a type, a style and a length, and a script is written for you and opens ready to read. Long ones come in parts you can cut into reels. It uses your Claude plan.
+- **Rate a script**: Click Good or Bad above a script that was written for you, and say why. The next one takes it into account.
+- **Copy a style**: In Generate Script, pick Style, From a link or video. Paste a reel's link or drop its video in. The script copies how that reel is written, never its words. Save This Style keeps it in the Style menu.
+- **Content library folder**: In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. Leave it empty to use the built-in types.
 - **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
 - **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
 - **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.

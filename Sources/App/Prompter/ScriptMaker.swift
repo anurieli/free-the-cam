@@ -15,11 +15,12 @@ final class ScriptMaker: ObservableObject {
         var canPullLinks: () -> Bool
         var library: () -> ContentLibrary
         /// Where new scripts go.
-        var folder: () -> URL
+        var folder: @MainActor () -> URL
         var defaults: UserDefaults
         var today: () -> Date
 
-        static var live: Source {
+        /// `folder` is the app's script folder, from `ScriptLibrary`.
+        static func live(folder: @escaping @MainActor () -> URL) -> Source {
             Source(
                 run: { Cleaner.picked(.standard) == .claude ? try Cleaner.Source().reader(.claude) : ClaudeCode.run },
                 fetch: Self.page,
@@ -27,10 +28,7 @@ final class ScriptMaker: ObservableObject {
                 reelVideo: ReelWords.words(ofVideo:),
                 canPullLinks: { ReelWords.program != nil },
                 library: { ContentLibrary.picked(.standard) },
-                folder: {
-                    UserDefaults.standard.string(forKey: "newScriptFolder").map { URL(fileURLWithPath: $0) }
-                        ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Recordings/Recorder/Scripts")
-                },
+                folder: folder,
                 defaults: .standard,
                 today: Date.init)
         }
@@ -45,7 +43,7 @@ final class ScriptMaker: ObservableObject {
         }
     }
 
-    enum StylePick: Equatable { case none, saved(String), copy }
+    enum StylePick: Hashable { case none, saved(String), copy }
 
     @Published var about = ""
     /// A type's name.
@@ -64,7 +62,7 @@ final class ScriptMaker: ObservableObject {
     private let source: Source
     private var task: Task<URL, Error>?
 
-    init(source: Source = .live) {
+    init(source: Source) {
         self.source = source
         refresh()
     }

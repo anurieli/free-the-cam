@@ -331,4 +331,34 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertNil(m.made(urls[1]))
         XCTAssertNotNil(m.made(urls[101]))
     }
+
+    // MARK: The window's words
+
+    private static let entries = ["Generate Script", "Rate a script", "Copy a style", "Content library folder"]
+
+    private var scriptHelp: [HelpSection.Entry] { HelpCatalog.sections.first { $0.title == "Script" }?.entries ?? [] }
+
+    func testHelpHasTheEntries() {
+        let names = scriptHelp.map(\.name)
+        for name in Self.entries { XCTAssertTrue(names.contains(name), name) }
+    }
+
+    func testNoEmDashes() {
+        let found = scriptHelp.filter { Self.entries.contains($0.name) }
+        XCTAssertEqual(found.count, Self.entries.count)
+        for entry in found { XCTAssertFalse(entry.text.contains("\u{2014}"), entry.name) }
+    }
+
+    func testRefreshKeepsAPickThatStillExists() throws {
+        try write("_Playbook/script-types/Apple.md", "A")
+        try write("_Playbook/script-types/Rant.md", "R")
+        let m = maker()
+        m.type = "Rant"
+        m.refresh()
+        XCTAssertEqual(m.type, "Rant")
+        try FileManager.default.removeItem(at: library.appendingPathComponent("_Playbook/script-types/Rant.md"))
+        m.refresh()
+        XCTAssertEqual(m.type, m.types[0].name)
+        XCTAssertEqual(m.type, "Apple")
+    }
 }

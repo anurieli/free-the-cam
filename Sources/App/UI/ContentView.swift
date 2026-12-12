@@ -57,7 +57,10 @@ struct MainView: View {
         .dialogSuppressionToggle("Don't ask again", isSuppressed: Binding(get: { !model.askFirst }, set: { model.askFirst = !$0 }))
         .background { TrashQuestion(model: model) }
         .background { LeftOutQuestion(model: model) }
-        .background { ImportSheets(model: model) }
+        .background {
+            ImportSheets(model: model)
+            GenerateScriptSheets(model: model)
+        }
     }
 
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
@@ -137,6 +140,7 @@ private struct TopBar: View {
     @ViewBuilder private var right: some View {
         Menu {
             Button("New Script") { model.newScript() }
+            Button("Generate Script...") { model.generateScript() }.disabled(model.state != .idle)
             Button("Edit Script") { model.editScript() }
             Group {
                 Button("Open Script...") { model.openScript() }

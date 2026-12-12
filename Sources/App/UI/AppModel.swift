@@ -90,6 +90,9 @@ final class AppModel: ObservableObject {
         show("Camera details copied")
     }
     let scripts = ScriptLibrary()
+    /// Writes scripts for the Generate Script sheet.
+    let scriptMaker: ScriptMaker
+    @Published var showGenerate = false
     /// Watches for a click away from the script being edited.
     private var clicks: Any?
     let library = TakeLibrary()
@@ -328,6 +331,7 @@ final class AppModel: ObservableObject {
     private init() {
         voice = VoiceFollower(prompter: prompter)
         live = LiveWords { [engine = engine] in engine.fileTime?.seconds }
+        scriptMaker = ScriptMaker(source: .live(folder: { [scripts] in scripts.folder }))
         engine.delegate = self
         engine.audioBufferTap = { [voice, live] in voice.append($0); live.append($0) }
         engine.pictureTap = { [weak self] image, t in
@@ -1534,6 +1538,15 @@ final class AppModel: ObservableObject {
         edit(ScriptDraft(file: nil))
     }
 
+    /// The Generate Script sheet. What it writes opens as a new file, never over the one that is open.
+    func generateScript() {
+        guard state == .idle else { return show("Stop the take first") }
+        guard window?.attachedSheet == nil, !showGenerate else { return }
+        scriptMaker.refresh()
+        if scriptMaker.working == nil { scriptMaker.problem = nil }
+        showGenerate = true
+    }
+
     /// Puts the cursor in the script, at a line.
     func editScript(at line: Int? = nil) {
         guard window?.attachedSheet == nil, prompter.draft == nil else { return }
@@ -1745,10 +1758,10 @@ final class AppModel: ObservableObject {
     }
 
     /// Settings has a button for it: the card is in the main window.
-    func openHowTo() {
+    func openHowTo(_ entry: String? = nil) {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
-        showHelp = true
+        explain(entry)
     }
 
     // MARK: Tour
