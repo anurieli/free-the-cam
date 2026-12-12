@@ -332,6 +332,32 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertNotNil(m.made(urls[101]))
     }
 
+    func testCantGenerateDuringATakeOrWhileWriting() {
+        XCTAssertEqual(AppModel.cantGenerate(idle: false, writing: false), "Stop the take first")
+        XCTAssertEqual(AppModel.cantGenerate(idle: false, writing: true), "Stop the take first")
+        XCTAssertEqual(AppModel.cantGenerate(idle: true, writing: true), "Still writing a script")
+        XCTAssertNil(AppModel.cantGenerate(idle: true, writing: false))
+    }
+
+    /// A take starting cancels Generate Again: no file, no problem.
+    func testCancelAgain() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await m.generate()
+        let first = try XCTUnwrap(made)
+        slow = true
+        let s = maker()
+        let task = Task { await s.again(first) }
+        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNotNil(s.working)
+        s.cancel()
+        let url = await task.value
+        XCTAssertNil(url)
+        XCTAssertNil(s.problem)
+        XCTAssertNil(s.working)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scripts.path), [first.lastPathComponent])
+    }
+
     // MARK: The window's words
 
     private static let entries = ["Generate Script", "Rate a script", "Copy a style", "Content library folder"]

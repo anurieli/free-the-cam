@@ -100,7 +100,13 @@ final class AppModel: ObservableObject {
     let scene = SceneModel()
 
     @Published private(set) var state: EngineState = .idle {
-        didSet { if state != .idle { tour.cancel() } }
+        didSet {
+            if state != .idle {
+                tour.cancel()
+                // No script is written during a take. A cancelled one makes no file.
+                scriptMaker.cancel()
+            }
+        }
     }
     @Published private(set) var cameras: [DeviceInfo] = []
     @Published private(set) var mics: [DeviceInfo] = []
@@ -1540,11 +1546,18 @@ final class AppModel: ObservableObject {
 
     /// The Generate Script sheet. What it writes opens as a new file, never over the one that is open.
     func generateScript() {
-        guard state == .idle else { return show("Stop the take first") }
+        if let why = Self.cantGenerate(idle: state == .idle, writing: scriptMaker.working != nil) { return show(why) }
         guard window?.attachedSheet == nil, !showGenerate else { return }
         scriptMaker.refresh()
-        if scriptMaker.working == nil { scriptMaker.problem = nil }
+        scriptMaker.problem = nil
         showGenerate = true
+    }
+
+    /// Why Generate Script can't open now: never during a take, and one script at a time.
+    nonisolated static func cantGenerate(idle: Bool, writing: Bool) -> String? {
+        if !idle { return "Stop the take first" }
+        if writing { return "Still writing a script" }
+        return nil
     }
 
     /// Puts the cursor in the script, at a line.
