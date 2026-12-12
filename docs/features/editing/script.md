@@ -22,6 +22,7 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - Pasted words come first, then the link, then the video. Only the first 20,000 characters of a reel's words are used.
 - A link in About must be a web page with text. A PDF, an image, or a page built by JavaScript with no text says so, and nothing is sent. Paste the text in instead.
 - A dropped file that isn't a video is refused: "That isn't a video."
+- Every generated script is logged: what you put in, what was pulled in to write it, exactly what was sent, what came out, and each Good or Bad you gave it. The log stays on this Mac and is never sent anywhere or read back into a prompt. The app only adds to it. Settings, AI, Scripts has Show in Finder for it.
 - Lengths: 30, 60 and 90 seconds are short form. 2, 3, 5, 8 and 10 minutes are long form, in headed parts that each stand alone.
 
 ## How to
@@ -46,7 +47,8 @@ To have one written for you:
 | 2026-12-07 | A script opened in a pop-up window, and not while recording. | It is edited in the panel. |
 | 2026-12-11 | A script was written in another program and pasted in. | Generate Script writes it here from your content library, learns from Good and Bad, and can copy a reel's style. |
 | 2026-12-11 | Add to Style rewrote the style file in place with one click, and a hand-tuned style could be lost. | It asks first, and the old version goes to the Trash. |
+| 2026-12-12 | Feedback given while using the app could only be tested by hand each time. | Every generation is logged with what went in, what was sent, what came out and each rating, so it can be read back later in one place. |
 
 ## Code
 
-`ScriptEditing.swift` and `ScriptFile.swift`. Generating: `GenerateScriptSheet.swift`, `ScriptRatingBar.swift`, `ScriptMaker.swift` and `ReelWords.swift` in `Prompter`, and `ScriptWriter.swift`, `ScriptFeedback.swift`, `ContentLibrary.swift` and `PageText.swift` in `Assist`.
+`ScriptEditing.swift` and `ScriptFile.swift`. Generating: `GenerateScriptSheet.swift`, `ScriptRatingBar.swift`, `ScriptMaker.swift` and `ReelWords.swift` in `Prompter`, and `ScriptWriter.swift`, `ScriptFeedback.swift`, `GenerationLog.swift`, `ContentLibrary.swift` and `PageText.swift` in `Assist`.

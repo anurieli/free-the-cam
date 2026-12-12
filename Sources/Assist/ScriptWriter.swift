@@ -44,7 +44,7 @@ package struct ScriptAsk: Sendable {
     }
 }
 
-/// What came back: a title for the file name, the parts, and the Markdown to save.
+/// What came back: a title for the file name, the parts, and the Markdown to save, and what was sent to get it.
 package struct WrittenScript: Equatable, Sendable {
     package struct Part: Equatable, Sendable, Decodable {
         package var heading: String
@@ -54,6 +54,9 @@ package struct WrittenScript: Equatable, Sendable {
     package var title: String
     package var parts: [Part]
     package var markdown: String
+    /// The exact system text and user text that went to the model.
+    package var system: String
+    package var text: String
 }
 
 package enum ScriptWriter {
@@ -105,6 +108,17 @@ package enum ScriptWriter {
         return out
     }
 
+    /// One entry for each piece that went in, in the order they are sent, with its length as sent.
+    package static func pulled(_ ask: ScriptAsk) -> [GenerationLog.Pulled] {
+        var out = ask.doctrine.map { GenerationLog.Pulled(role: "playbook", name: $0.name, characters: plain($0.text).count) }
+        out.append(.init(role: "type", name: ask.type.name, characters: plain(ask.type.text).count))
+        if let style = ask.style { out.append(.init(role: "style", name: style.name, characters: plain(style.text).count)) }
+        if !ask.feedback.isEmpty { out.append(.init(role: "feedback", name: "Earlier ratings", characters: plain(ScriptFeedback.lines(ask.feedback)).count)) }
+        out += ask.pages.map { .init(role: "page", name: $0.link, characters: plain($0.text).count) }
+        if let copy = ask.copy { out.append(.init(role: "reel", name: "Reel", characters: plain(copy).count)) }
+        return out
+    }
+
     private struct Answer: Decodable {
         var title: String
         var parts: [WrittenScript.Part]
@@ -115,7 +129,8 @@ package enum ScriptWriter {
         guard system.count <= largestSystem else {
             throw Trouble("Your playbook files are too big to send together. Trim them, or pick a smaller folder in Settings.")
         }
-        let data = try await run(system, text(ask), schema)
+        let text = text(ask)
+        let data = try await run(system, text, schema)
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw Trouble("The answer couldn't be read. Try again.") }
         let kept = answer.parts.compactMap { part -> WrittenScript.Part? in
             let lines = part.lines.map(unmarked).filter { !$0.isEmpty }
@@ -126,7 +141,7 @@ package enum ScriptWriter {
         }
         let title = answer.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !parts.isEmpty, !title.isEmpty else { throw Trouble("The script came back empty. Try again.") }
-        return WrittenScript(title: title, parts: parts, markdown: markdown(parts))
+        return WrittenScript(title: title, parts: parts, markdown: markdown(parts), system: system, text: text)
     }
 
     /// Trimmed, with leading `#` marks and spaces taken off, so a line can't become a heading of its own.

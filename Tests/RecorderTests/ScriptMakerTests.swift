@@ -9,6 +9,9 @@ final class ScriptMakerTests: XCTestCase {
     private var library = URL(fileURLWithPath: "/")
     private var scripts = URL(fileURLWithPath: "/")
     private var suite = ""
+    /// Where the generation log goes: in the temp folder, removed with `dir`.
+    private var logFolder = URL(fileURLWithPath: "/")
+    private var log: GenerationLog { GenerationLog(folder: logFolder) }
     private var defaults = UserDefaults(suiteName: "ftc-maker-unset")!
 
     /// What the stubs were asked.
@@ -43,6 +46,7 @@ final class ScriptMakerTests: XCTestCase {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("ftc-maker-\(UUID().uuidString)")
         library = dir.appendingPathComponent("library")
         scripts = dir.appendingPathComponent("scripts")
+        logFolder = dir.appendingPathComponent("generations")
         try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
         suite = "ftc-maker-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)!
@@ -92,6 +96,7 @@ final class ScriptMakerTests: XCTestCase {
             folder: { scripts },
             defaults: defaults,
             today: { Date(timeIntervalSince1970: 1_800_000_000) },
+            log: GenerationLog(folder: logFolder), reader: { "plan" },
             trash: { file in
                 if trashFails { throw CocoaError(.fileWriteNoPermission) }
                 try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
@@ -321,6 +326,127 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertEqual(next.flatMap(m.made)?.type, "Story")
     }
 
+    // MARK: The generation log
+
+    func testGenerateWritesOneRecordOfWhatWasSent() async throws {
+        let m = maker()
+        m.about = "notes about cats"
+        m.type = "Story"
+        m.length = ScriptLength(seconds: 90)
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        let records = log.all()
+        XCTAssertEqual(records.count, 1)
+        let one = try XCTUnwrap(records.first)
+        XCTAssertEqual(one.kind, "script")
+        XCTAssertEqual(one.sent.system, calls.systems.first)
+        XCTAssertEqual(one.sent.text, calls.texts.first)
+        XCTAssertEqual(one.sent.reader, "plan")
+        XCTAssertEqual(one.output.file, url.lastPathComponent)
+        XCTAssertEqual(one.output.title, "My Title")
+        XCTAssertEqual(one.output.text, read(url))
+        XCTAssertEqual(one.input["about"], "notes about cats")
+        XCTAssertEqual(one.input["type"], "Story")
+        XCTAssertEqual(one.input["seconds"], "90")
+        XCTAssertEqual(one.input["length"], "90 seconds")
+        XCTAssertEqual(one.input["styleSource"], "none")
+        XCTAssertEqual(one.at, Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertTrue(one.pulled.contains { $0.role == "type" && $0.name == "Story" })
+        XCTAssertNil(one.again)
+        XCTAssertEqual(m.made(url)?.log, one.id)
+        XCTAssertNil(m.problem)
+    }
+
+    func testTheRecordSaysWhereTheStyleCameFrom() async throws {
+        try write("_Playbook/script-styles/Punchy.md", "FAST")
+        // The stub clock is fixed, so records are told apart by what was typed.
+        func record(_ about: String) -> GenerationLog.Record? { log.all().first { $0.input["about"] == about } }
+        let m = maker()
+        m.about = "one"
+        m.style = .saved("Punchy")
+        _ = await m.generate()
+        XCTAssertEqual(record("one")?.input["styleSource"], "saved")
+        XCTAssertEqual(record("one")?.pulled.first { $0.role == "style" }?.name, "Punchy")
+        m.about = "two"
+        m.style = .copy
+        m.copyLink = "https://x"
+        _ = await m.generate()
+        XCTAssertEqual(record("two")?.input["styleSource"], "link")
+        XCTAssertEqual(record("two")?.input["links"], "https://x")
+        XCTAssertTrue(record("two")?.pulled.contains { $0.role == "reel" } ?? false)
+        m.about = "three"
+        m.copyWords = "PASTED"
+        _ = await m.generate()
+        XCTAssertEqual(record("three")?.input["styleSource"], "pasted")
+        m.about = "four"
+        m.style = .none
+        _ = await m.generate()
+        XCTAssertEqual(record("four")?.input["styleSource"], "none")
+    }
+
+    func testAgainWritesASecondRecordPointingAtTheFirst() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        let next = await m.again(url)
+        let records = log.all()
+        XCTAssertEqual(records.count, 2)
+        let first = try XCTUnwrap(m.made(url)?.log), second = try XCTUnwrap(next.flatMap { m.made($0)?.log })
+        XCTAssertNotEqual(first, second)
+        XCTAssertNil(log.record(first)?.again)
+        XCTAssertEqual(log.record(second)?.again, first)
+        XCTAssertEqual(log.record(second)?.output.file, next?.lastPathComponent)
+    }
+
+    func testRatingAppendsFeedbackToTheRecord() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        try m.rate(url, good: false, why: "slow")
+        try m.rate(url, good: true, why: "fixed")
+        let feedback = try XCTUnwrap(log.all().first?.feedback)
+        XCTAssertEqual(feedback.map(\.good), [false, true])
+        XCTAssertEqual(feedback.map(\.why), ["slow", "fixed"])
+        XCTAssertEqual(feedback.first?.at, Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertEqual(feedback.map(\.edited), [nil, nil])
+    }
+
+    func testRatingAfterEditingKeepsTheEditedText() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        try Data("my own words\n".utf8).write(to: url)
+        try m.rate(url, good: true, why: "close")
+        let one = try XCTUnwrap(log.all().first)
+        XCTAssertEqual(one.output.text, "a\n")
+        XCTAssertEqual(one.feedback.first?.edited, "my own words\n")
+    }
+
+    func testALogThatCantBeWrittenNeverFailsTheScript() async throws {
+        let blocker = dir.appendingPathComponent("blocker")
+        try Data("x".utf8).write(to: blocker)
+        logFolder = blocker.appendingPathComponent("generations")
+        let m = maker()
+        m.about = "notes"
+        let made = await m.generate()
+        let url = try XCTUnwrap(made)
+        XCTAssertEqual(read(url), "a\n")
+        XCTAssertNil(m.problem)
+        XCTAssertNil(m.made(url)?.log)
+        try m.rate(url, good: true, why: "fine")
+        XCTAssertEqual(m.rating(url)?.good, true)
+    }
+
+    func testAStoredMadeWithoutALogStillDecodes() throws {
+        let old = #"{"type":"Educational","style":"None","length":"60 seconds","seconds":60,"about":"x","links":[]}"#
+        let made = try JSONDecoder().decode(ScriptMaker.Made.self, from: Data(old.utf8))
+        XCTAssertNil(made.log)
+        XCTAssertEqual(made.about, "x")
+    }
+
     func testSaveStyle() async throws {
         let m = maker()
         m.about = "notes"
@@ -481,6 +607,7 @@ final class ScriptMakerTests: XCTestCase {
         let source = ScriptMaker.Source(
             run: { { _, _, _ in Data(answer.utf8) } }, fetch: { _ in "" }, reelLink: { _ in "" }, reelVideo: { _ in "" },
             canPullLinks: { false }, library: { ContentLibrary.picked(defaults) }, folder: { scripts }, defaults: defaults, today: { Date() },
+            log: GenerationLog(folder: logFolder), reader: { "plan" },
             trash: { _ in XCTFail("nothing is trashed") })
         let m = ScriptMaker(source: source)
         m.refresh()

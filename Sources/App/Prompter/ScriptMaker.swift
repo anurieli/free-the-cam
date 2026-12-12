@@ -18,6 +18,10 @@ final class ScriptMaker: ObservableObject {
         var folder: @MainActor () -> URL
         var defaults: UserDefaults
         var today: () -> Date
+        /// Every script written is kept here, with what went in and how it was rated.
+        var log: GenerationLog
+        /// "key" when Settings says key, else "plan": the same choice `run` makes.
+        var reader: @MainActor () -> String
         /// Moves a file to the macOS Trash. The one thing the app removes from the library is a style it rewrites.
         var trash: (URL) throws -> Void
 
@@ -33,6 +37,8 @@ final class ScriptMaker: ObservableObject {
                 folder: folder,
                 defaults: .standard,
                 today: Date.init,
+                log: .standard,
+                reader: { Cleaner.picked(.standard) == .claude ? "key" : "plan" },
                 trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         }
 
@@ -103,6 +109,10 @@ final class ScriptMaker: ObservableObject {
         /// Links to remember as the style's sources, besides the ones in `about`.
         var sources: [String] = []
         var seconds: Int
+        /// The log record this one started from, for Generate Again.
+        var again: String?
+        /// How the style to copy was given, when it is known better than the request says: Generate Again passes the reel's words.
+        var styleSource: String?
     }
 
     /// Returns the new file, or nil if it failed or was cancelled. `problem` says why.
@@ -120,8 +130,10 @@ final class ScriptMaker: ObservableObject {
         }
         let pick: StylePick = made.copy != nil ? .copy : made.style == Self.noStyle ? .none : .saved(made.style)
         let inAbout = Set(PageText.links(in: made.about))
+        let first = made.log.flatMap { source.log.record($0) }
         return await perform(Request(about: made.about, type: made.type, style: pick, copyWords: made.copy,
-                                     sources: made.links.filter { !inAbout.contains($0) }, seconds: made.seconds))
+                                     sources: made.links.filter { !inAbout.contains($0) }, seconds: made.seconds,
+                                     again: first?.id, styleSource: first?.input["styleSource"]))
     }
 
     private func perform(_ request: Request) async -> URL? {
@@ -217,10 +229,25 @@ final class ScriptMaker: ObservableObject {
                             doctrine: library.doctrine(short: length.short),
                             feedback: ScriptFeedback.picked(library).toSend(type: type.name, style: styleName))
         working = "Writing..."
+        let reader = source.reader()
+        let began = source.today()
         let written = try await ScriptWriter.write(ask, run: try source.run())
+        let took = source.today().timeIntervalSince(began)
         try Task.checkCancellation()
         let file = try ScriptFile.create(title: written.title, text: written.markdown, in: source.folder())
-        remember(Made(type: type.name, style: styleName, length: length.label, seconds: length.seconds, about: Self.kept(about), copy: words, links: links), for: file)
+        // A log that can't be written never fails or undoes a script.
+        let id = UUID().uuidString
+        let styleSource = copying ? request.styleSource ?? (request.copyWords != nil ? "pasted" : link.isEmpty ? "video" : "link") : style == nil ? "none" : "saved"
+        let record = GenerationLog.Record(
+            id: id, kind: "script", at: source.today(), again: request.again,
+            input: ["about": about, "type": type.name, "style": styleName, "length": length.label, "seconds": String(length.seconds),
+                    "styleSource": styleSource, "links": links.joined(separator: "\n")],
+            pulled: ScriptWriter.pulled(ask),
+            sent: .init(system: written.system, text: written.text, reader: reader),
+            output: .init(title: written.title, file: file.lastPathComponent, text: written.markdown, seconds: took))
+        let logged = (try? source.log.add(record)) != nil
+        remember(Made(type: type.name, style: styleName, length: length.label, seconds: length.seconds, about: Self.kept(about), copy: words, links: links,
+                      log: logged ? id : nil), for: file)
         return file
     }
 
@@ -233,6 +260,8 @@ final class ScriptMaker: ObservableObject {
         /// The reel's words, so Save This Style and Generate Again work later.
         var copy: String?
         var links: [String]
+        /// The generation log's record for this script, nil when it couldn't be written.
+        var log: String?
     }
 
     private struct Kept: Codable {
@@ -279,6 +308,12 @@ final class ScriptMaker: ObservableObject {
         let rating = ScriptRating(date: day.string(from: source.today()), good: good, type: made.type, style: made.style, length: made.length,
                                   script: script.lastPathComponent, why: why)
         try ScriptFeedback.picked(writableLibrary()).save(rating)
+        // The rating is saved; the log is a record of it, and a failure here is ignored.
+        guard let id = made.log else { return }
+        let current = try? String(contentsOf: script, encoding: .utf8)
+        let original = source.log.record(id)?.output.text
+        let edited = current != nil && current != original ? current : nil
+        try? source.log.rate(id, GenerationLog.Feedback(at: source.today(), good: good, why: why, edited: edited))
     }
 
     /// The library to write in. A folder that is set and gone is never made again: that would hide that it moved,

@@ -17,11 +17,23 @@ struct ScriptSettings: View {
             }
             Text("Generate Script reads your playbook, types and styles from here each time. Nothing is copied.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            LabeledContent("Generation log") {
+                Button("Show in Finder") { showLog() }
+            }
+            Text("Every script the app writes is kept here with what went in and how you rated it. It stays on this Mac.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             LabeledContent("How to") {
                 Button("Generate Script") { AppModel.shared.openHowTo("Generate Script") }
                     .buttonStyle(.link).help("Opens the How to card in the main window.")
             }
         }
+    }
+
+    /// Makes the folder first if it isn't there, so Finder always has something to show.
+    private func showLog() {
+        let folder = GenerationLog.standard.folder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(folder)
     }
 
     private func choose() {

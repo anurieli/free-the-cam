@@ -183,4 +183,33 @@ final class ScriptWriterTests: XCTestCase {
         let script = try await ScriptWriter.write(ask(seconds: 300), run: run(json))
         XCTAssertEqual(script.markdown, "## H1\n\nsneaky\n\nalso\n\n## Part 2\n\nb\n")
     }
+
+    func testWriteReturnsWhatWasSent() async throws {
+        let seen = Seen()
+        let a = ask(about: "Topic <b>", style: ContentLibrary.Choice(name: "Punchy", text: "FAST"), copy: "REEL", doctrine: [("scripts.md", "LOOPS")])
+        let script = try await ScriptWriter.write(a, run: run(answer, seen))
+        XCTAssertEqual(script.system, seen.system)
+        XCTAssertEqual(script.text, seen.text)
+        XCTAssertEqual(script.system, ScriptWriter.system(a))
+        XCTAssertEqual(script.text, ScriptWriter.text(a))
+    }
+
+    func testPulledListsEachPieceInSentOrder() {
+        let bad = ScriptRating(date: "2026-12-11", good: false, type: "Educational", style: "Punchy", length: "60 seconds", script: "a.md", why: "slow hook")
+        var a = ask(style: ContentLibrary.Choice(name: "Punchy", text: "FAST"), copy: "REEL <i>", doctrine: [("scripts.md", "LOOPS"), ("hooks.md", "HOOKS!")], feedback: [bad])
+        a.pages = [(link: "https://a.com/x", text: "PAGE <b>BODY</b>")]
+        XCTAssertEqual(ScriptWriter.pulled(a), [
+            .init(role: "playbook", name: "scripts.md", characters: 5),
+            .init(role: "playbook", name: "hooks.md", characters: 6),
+            .init(role: "type", name: "Educational", characters: 5),
+            .init(role: "style", name: "Punchy", characters: 4),
+            .init(role: "feedback", name: "Earlier ratings", characters: ScriptFeedback.lines([bad]).count),
+            .init(role: "page", name: "https://a.com/x", characters: "PAGE (b)BODY(/b)".count),
+            .init(role: "reel", name: "Reel", characters: "REEL (i)".count),
+        ])
+    }
+
+    func testPulledLeavesOutWhatWasNotUsed() {
+        XCTAssertEqual(ScriptWriter.pulled(ask()), [.init(role: "type", name: "Educational", characters: 5)])
+    }
 }

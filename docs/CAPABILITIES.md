@@ -67,6 +67,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Good or Bad with a reason, kept in `_Playbook/script-feedback.md` and used for the next script | Above a generated script | Built, not tried with Claude |
 | Copy a style from a reel's link, a dropped video or its pasted words, and save it in `_Playbook/script-styles/`. Add to Style asks first and moves the old version to the Trash | Style, From a link or video | Built. A link needs `yt-dlp` |
 | Read types and styles from your content library folder each time, never copy it | Settings, AI, Scripts | Built |
+| Keep every generated script in a log on this Mac: what you put in, what was pulled in, what was sent, what came out and each rating, one file each, never deleted by the app | Settings, AI, Scripts, Generation log, Show in Finder | Built |
 
 ## Mark cuts while recording
 
@@ -320,7 +321,7 @@ Read from a script while you record. You can fix the words as you go.
 - **Generate Script** (`Cmd Shift N`): Say what it's about, or paste a link. Pick a type, a style and a length, and a script is written for you and opens ready to read. Long ones come in parts you can cut into reels. It uses your Claude plan.
 - **Rate a script**: Click Good or Bad above a script that was written for you, and say why. The next one takes it into account.
 - **Copy a style**: In Generate Script, pick Style, From a link or video. Paste a reel's link or drop its video in, or paste its words. The script copies how that reel is written, never its words. Save This Style keeps it in the Style menu. Add to Style adds the reel to a saved style. It asks first, and the old version goes to the Trash.
-- **Content library folder**: In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. Leave it empty to use the built-in types.
+- **Content library folder**: In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. Leave it empty to use the built-in types. Every script the app writes is also kept in a generation log, with what went in and how you rated it. Settings, AI, Scripts has Show in Finder for it.
 - **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
 - **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
 - **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.

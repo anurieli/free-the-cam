@@ -13,7 +13,8 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - With the content library folder gone, ratings and style saves say so and write nothing, instead of making a new folder at the old path.
 - A link that isn't a web page with text, such as a PDF, says so and nothing is sent. A dropped file that isn't a video is refused.
 - The style file asks for real opening lines and the words a reel leans on and never uses, as the format says.
-- Limits: a reel's words to 20,000 characters, playbook text to 400,000. YouTube links fetch sound the app can open.
+- Limits: a reel's words to 20,000 characters. Playbook text over 400,000 characters is refused with a message and nothing is sent. YouTube links fetch sound the app can open.
+- A generation log. Every script the app writes is kept, with what you put in, what was pulled in, exactly what was sent, what came out and each Good or Bad you gave it, in one file each in `~/Library/Application Support/Free the Cam/Generations`. Settings, AI, Scripts has Show in Finder for it. It stays on this Mac, is never sent anywhere and is never deleted by the app.
 - A new script goes in Recent Scripts first, and the app says so when it can't open it right away. A Why you typed is kept when you switch scripts or start a take.
 
 ## 1.39 (2026-12-11)
