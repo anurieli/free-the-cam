@@ -91,4 +91,17 @@ final class GenerationLogTests: XCTestCase {
         XCTAssertTrue(text.contains("\n  \"id\""), "pretty printed")
         XCTAssertTrue(text.contains("2027-01-15T"), "ISO 8601 dates")
     }
+
+    func testTheAudienceKeyRoundTripsAndOldRecordsStillDecode() throws {
+        var with = record("11111111-2222-3333-4444-555555555555")
+        with.input["audience"] = "Founders"
+        try log.add(with)
+        XCTAssertEqual(log.record(with.id)?.input["audience"], "Founders")
+        XCTAssertEqual(with.version, 1)
+        // A record from before audiences has no key and reads as it was written.
+        let old = record("66666666-7777-8888-9999-000000000000", at: 1_800_000_100)
+        try log.add(old)
+        XCTAssertNil(log.record(old.id)?.input["audience"])
+        XCTAssertEqual(log.record(old.id), old)
+    }
 }

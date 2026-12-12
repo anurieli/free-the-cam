@@ -88,7 +88,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Script", group: "Recording", note: "Read from a script while you record. You can fix the words as you go.", entries: [
             .init(name: "New Script", keys: ["Cmd N"], text: "An empty script, ready to type or paste into. It saves itself when you click away."),
-            .init(name: "Generate Script", keys: ["Cmd Shift N"], text: "Say what it's about, or paste a link anywhere in it. Pick a type, a style and a length, and click Generate. The sheet closes, the script panel shows the script being written, and it opens ready to read when it is done. Cancel in the panel stops it. Long ones come in parts you can cut into reels. It uses your Claude plan."),
+            .init(name: "Generate Script", keys: ["Cmd Shift N"], text: "Say what it's about, or paste a link anywhere in it. Pick a type, a style and a length, and click Generate. If your content library has audiences, an Audience menu picks who it is for, and None leaves it out. The sheet closes, the script panel shows the script being written, and it opens ready to read when it is done. Cancel in the panel stops it. Long ones come in parts you can cut into reels. It uses your Claude plan."),
             .init(name: "Rate a script", text: "Click Good or Bad above a script that was written for you, and say why. The next one takes it into account."),
             .init(name: "Copy a style", text: "In Generate Script, pick Style, From a link or video. Paste a reel's link or drop its video in, or paste its words. The script copies how that reel is written, never its words. Save This Style keeps it in the Style menu. Add to Style adds the reel to a saved style. It asks first, and the old version goes to the Trash."),
             .init(name: "Content library folder", text: "In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. Leave it empty to use the built-in types. Every script the app writes is also kept in a generation log, with what went in and how you rated it. Settings, AI, Scripts has Show in Finder for it."),
@@ -307,6 +307,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.43", text: "Generate Script can write for an audience. Add a file for each one to your content library, and pick it in the new Audience menu."),
             .init(name: "Version 1.42", text: "Generate Script writes a script for you from a link or your notes, in the type, style and length you pick. Rate it Good or Bad and the next one learns. It can copy the style of a reel you like."),
             .init(name: "Version 1.41", text: "Zoom, in Picture. Zoom in on the middle of any camera, up to 4x, and move left, right, up and down. The recording keeps the whole picture. With an iPhone you can also turn on Center Stage for a wider view, and Video Effects opens the Mac's panel for Studio Light and portrait."),
             .init(name: "Version 1.39", text: "Moody blue is a cool, quiet look now. The whole room goes cool, colors are soft and blacks stay deep, while skin stays warm."),

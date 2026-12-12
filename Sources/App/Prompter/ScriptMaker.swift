@@ -62,6 +62,8 @@ final class ScriptMaker: ObservableObject {
     /// A type's name.
     @Published var type = ""
     @Published var style = StylePick.none
+    /// An audience's name. "" is None.
+    @Published var audience = ""
     @Published var copyLink = ""
     @Published var copyVideo: URL?
     /// A reel's words, pasted. Used before the link and the video.
@@ -74,6 +76,7 @@ final class ScriptMaker: ObservableObject {
     @Published var problem: String?
     @Published private(set) var types: [ContentLibrary.Choice] = []
     @Published private(set) var styles: [ContentLibrary.Choice] = []
+    @Published private(set) var audiences: [ContentLibrary.Choice] = []
     @Published private(set) var libraryMissing = false
 
     private let source: Source
@@ -91,6 +94,8 @@ final class ScriptMaker: ObservableObject {
         libraryMissing = library.missing
         types = library.types()
         styles = library.styles()
+        audiences = library.audiences()
+        if !audiences.contains(where: { $0.name == audience }) { audience = "" }
         if !types.contains(where: { $0.name == type }) { type = types.first?.name ?? "" }
         if case let .saved(name) = style, !styles.contains(where: { $0.name == name }) { style = .none }
     }
@@ -116,6 +121,8 @@ final class ScriptMaker: ObservableObject {
         var about: String
         var type: String
         var style: StylePick
+        /// "" is None.
+        var audience = ""
         var copyLink = ""
         var copyVideo: URL?
         /// A reel's words that are already known.
@@ -132,7 +139,7 @@ final class ScriptMaker: ObservableObject {
     /// What the sheet holds now.
     private func current() -> Request {
         let pasted = copyWords.trimmingCharacters(in: .whitespacesAndNewlines)
-        return Request(about: about, type: type, style: style, copyLink: copyLink, copyVideo: copyVideo,
+        return Request(about: about, type: type, style: style, audience: audience, copyLink: copyLink, copyVideo: copyVideo,
                        copyWords: style == .copy && !pasted.isEmpty ? pasted : nil, seconds: length.seconds)
     }
 
@@ -164,7 +171,7 @@ final class ScriptMaker: ObservableObject {
         let pick: StylePick = made.copy != nil ? .copy : made.style == Self.noStyle ? .none : .saved(made.style)
         let inAbout = Set(PageText.links(in: made.about))
         let first = made.log.flatMap { source.log.record($0) }
-        return await perform(Request(about: made.about, type: made.type, style: pick, copyWords: made.copy,
+        return await perform(Request(about: made.about, type: made.type, style: pick, audience: made.audience ?? "", copyWords: made.copy,
                                      sources: made.links.filter { !inAbout.contains($0) }, seconds: made.seconds,
                                      again: first?.id, styleSource: first?.input["styleSource"]))
     }
@@ -218,6 +225,8 @@ final class ScriptMaker: ObservableObject {
         var style: ContentLibrary.Choice?
         if case let .saved(name) = request.style { style = library.styles().first { $0.name == name } }
 
+        let audience = request.audience.isEmpty ? nil : library.audiences().first { $0.name == request.audience }
+
         var pages: [(link: String, text: String)] = []
         var links = PageText.links(in: about)
         for found in links {
@@ -255,9 +264,9 @@ final class ScriptMaker: ObservableObject {
 
         let styleName = style?.name ?? (copying ? Self.copied : Self.noStyle)
         let length = ScriptLength(seconds: request.seconds)
-        let ask = ScriptAsk(about: about, pages: pages, type: type, style: style, copy: words, length: length,
+        let ask = ScriptAsk(about: about, pages: pages, type: type, style: style, audience: audience, copy: words, length: length,
                             doctrine: library.doctrine(short: length.short),
-                            feedback: ScriptFeedback.picked(library).toSend(type: type.name, style: styleName))
+                            feedback: ScriptFeedback.picked(library).toSend(type: type.name, style: styleName, audience: audience?.name ?? Self.noStyle))
         working = "Writing..."
         let reader = source.reader()
         let began = source.today()
@@ -270,14 +279,14 @@ final class ScriptMaker: ObservableObject {
         let styleSource = copying ? request.styleSource ?? (request.copyWords != nil ? "pasted" : link.isEmpty ? "video" : "link") : style == nil ? "none" : "saved"
         let record = GenerationLog.Record(
             id: id, kind: "script", at: source.today(), again: request.again,
-            input: ["about": about, "type": type.name, "style": styleName, "length": length.label, "seconds": String(length.seconds),
+            input: ["about": about, "type": type.name, "style": styleName, "audience": audience?.name ?? Self.noStyle, "length": length.label, "seconds": String(length.seconds),
                     "styleSource": styleSource, "links": links.joined(separator: "\n")],
             pulled: ScriptWriter.pulled(ask),
             sent: .init(system: written.system, text: written.text, reader: reader),
             output: .init(title: written.title, file: file.lastPathComponent, text: written.markdown, seconds: took))
         let logged = (try? source.log.add(record)) != nil
         remember(Made(type: type.name, style: styleName, length: length.label, seconds: length.seconds, about: Self.kept(about), copy: words, links: links,
-                      log: logged ? id : nil), for: file)
+                      log: logged ? id : nil, audience: audience?.name), for: file)
         return file
     }
 
@@ -292,6 +301,8 @@ final class ScriptMaker: ObservableObject {
         var links: [String]
         /// The generation log's record for this script, nil when it couldn't be written.
         var log: String?
+        /// nil: none. Scripts saved before audiences have no key and read as none.
+        var audience: String?
     }
 
     private struct Kept: Codable {
@@ -335,7 +346,7 @@ final class ScriptMaker: ObservableObject {
         let day = DateFormatter()
         day.locale = Locale(identifier: "en_US_POSIX")
         day.dateFormat = "yyyy-MM-dd"
-        let rating = ScriptRating(date: day.string(from: source.today()), good: good, type: made.type, style: made.style, length: made.length,
+        let rating = ScriptRating(date: day.string(from: source.today()), good: good, type: made.type, style: made.style, audience: made.audience ?? Self.noStyle, length: made.length,
                                   script: script.lastPathComponent, why: why)
         try ScriptFeedback.picked(writableLibrary()).save(rating)
         // The rating is saved; the log is a record of it, and a failure here is ignored.

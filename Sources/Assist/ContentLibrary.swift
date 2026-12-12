@@ -1,6 +1,6 @@
 import Foundation
 
-/// The person's content folder: their script types and styles, and the playbook and voice files the AI writes from.
+/// The person's content folder: their script types, styles and audiences, and the playbook and voice files the AI writes from.
 package struct ContentLibrary: Sendable {
     /// Where the chosen folder's path is kept.
     package static let key = "contentLibraryFolder"
@@ -33,6 +33,7 @@ package struct ContentLibrary: Sendable {
 
     package var feedbackFile: URL? { folder?.appendingPathComponent("_Playbook/script-feedback.md") }
     package var stylesFolder: URL? { folder?.appendingPathComponent("_Playbook/script-styles") }
+    private var audiencesFolder: URL? { folder?.appendingPathComponent("_Playbook/script-audiences") }
     private var typesFolder: URL? { folder?.appendingPathComponent("_Playbook/script-types") }
 
     /// Files in `_Playbook/script-types`, by name, or the built-in three.
@@ -43,6 +44,9 @@ package struct ContentLibrary: Sendable {
 
     /// Files in `_Playbook/script-styles`, by name. Empty with no folder.
     package func styles() -> [Choice] { stylesFolder.map(Self.choices) ?? [] }
+
+    /// Files in `_Playbook/script-audiences`, by name. Empty with no folder or no files: there is no built-in audience.
+    package func audiences() -> [Choice] { audiencesFolder.map(Self.choices) ?? [] }
 
     /// Playbook and voice files that exist, in a fixed order, as (name, text).
     package func doctrine(short: Bool) -> [(name: String, text: String)] {

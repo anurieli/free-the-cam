@@ -116,4 +116,18 @@ final class ContentLibraryTests: XCTestCase {
         defaults.set(dir.path, forKey: ContentLibrary.key)
         XCTAssertEqual(ContentLibrary.picked(defaults).folder?.path, dir.path)
     }
+
+    func testAudiencesComeFromTheirFolder() throws {
+        try write("_Playbook/script-audiences/Founders.md", "Founders text")
+        try write("_Playbook/script-audiences/agencies.txt", "Agencies text")
+        try write("_Playbook/script-audiences/.hidden.md", "no")
+        let library = ContentLibrary(folder: dir)
+        XCTAssertEqual(library.audiences().map(\.name), ["agencies", "Founders"])
+        XCTAssertEqual(library.audiences().map(\.text), ["Agencies text", "Founders text"])
+    }
+
+    func testNoAudiencesWithoutAFolderOrFiles() {
+        XCTAssertTrue(ContentLibrary(folder: nil).audiences().isEmpty)
+        XCTAssertTrue(ContentLibrary(folder: dir).audiences().isEmpty)
+    }
 }
