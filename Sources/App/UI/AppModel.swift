@@ -438,7 +438,7 @@ final class AppModel: ObservableObject {
             } else {
                 do {
                     var edit = try Edit.load(for: take.movie)
-                    let was = edit.timeline ?? Timeline(marks: take.marks)
+                    let was = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
                     var new = was
                     n = note.put(in: &new, length: take.length, cut: cut)
                     if new != was {
@@ -520,7 +520,7 @@ final class AppModel: ObservableObject {
         if let edit, edit.take.id == take.id { return edit.flip() }
         attempt {
             var edit = try Edit.load(for: take.movie)
-            var new = edit.timeline ?? Timeline(marks: take.marks)
+            var new = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
             let screen = !SceneFile.screenURLs(for: take.movie).isEmpty
             new.flip(blurs: !screen)
             edit.step("Flip Picture")

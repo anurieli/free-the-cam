@@ -209,7 +209,8 @@ package struct Timeline: Codable, Equatable {
 
     package init() {}
 
-    package init(marks: [Mark]) {
+    package init(marks: [Mark], splits: [Double] = [], removed: [Mark] = []) {
+        self.splits = splits.sorted()
         for mark in marks {
             switch mark {
             case let .cut(start, end, reason, _):
@@ -221,6 +222,18 @@ package struct Timeline: Codable, Equatable {
                 }
                 cuts.append(.init(start: start, end: end, why: why))
             case let .keeper(at): stars.append(at)
+            }
+        }
+        // Taken away while recording: still there, switched off, so it can be turned back on.
+        for mark in removed {
+            if case let .cut(start, end, reason, _) = mark {
+                let why: String
+                switch reason {
+                case .scrap: why = "Scrap"
+                case .manual: why = "Cut"
+                case .retake: why = "Redone line"
+                }
+                cuts.append(.init(start: start, end: end, why: why, on: false))
             }
         }
         cuts.sort { $0.start < $1.start }

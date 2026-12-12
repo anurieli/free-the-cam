@@ -15,7 +15,7 @@ package struct AgentLibrary {
         package let movie: URL, project: String, edit: Edit, recording: Document.Take?
         package var id: String { AgentLibrary.id(movie) }
         var title: String { edit.title ?? movie.deletingPathExtension().lastPathComponent }
-        var timeline: Timeline { edit.timeline ?? Timeline(marks: recording?.marks ?? []) }
+        var timeline: Timeline { edit.timeline ?? Timeline(marks: recording?.marks ?? [], splits: recording?.splits ?? [], removed: recording?.removed ?? []) }
         var length: Double { (recording?.duration ?? 0) + (edit.more ?? []).reduce(0) { $0 + $1.length } }
     }
 

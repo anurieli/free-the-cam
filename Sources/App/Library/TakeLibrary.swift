@@ -33,6 +33,9 @@ struct TakeItem: Identifiable, Equatable {
     var misfit: Timeline.Picture?
     /// Filmed somewhere else.
     var imported = false
+    /// Split while recording, and the marks taken away then (kept, switched off).
+    var splits: [Double] = []
+    var removed: [Mark] = []
 
     var folder: URL { movie.deletingLastPathComponent() }
 }
@@ -177,9 +180,9 @@ final class TakeLibrary: ObservableObject {
         if length <= 0 { length = (try? await AVURLAsset(url: movie).load(.duration).seconds) ?? 0 }
         length += (edit?.more ?? []).reduce(0) { $0 + $1.length }
         let date = take?.startedAt ?? (try? movie.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-        let timeline = edit?.timeline ?? Timeline(marks: take?.marks ?? [])
+        let timeline = edit?.timeline ?? Timeline(marks: take?.marks ?? [], splits: take?.splits ?? [], removed: take?.removed ?? [])
         let cameras = Set(Array((timeline.pictures ?? [:]).values.joined()).compactMap(\.from)).union(Array((timeline.angles ?? [:]).values.joined()).compactMap(\.from))
-        return TakeItem(
+        var item = TakeItem(
             name: name, movie: movie, wav: wav, project: project,
             title: edit?.title ?? Self.plainTitle(date),
             date: date, length: length.isFinite ? length : 0, bytes: bytes,
@@ -190,6 +193,9 @@ final class TakeLibrary: ObservableObject {
             waiting: edit?.missing(movie.lastPathComponent) ?? [], cameraFiles: cameras,
             misfit: (take?.segments.count ?? 0) > 1 ? edit?.timeline?.pictures?[movie.lastPathComponent]?.last { $0.start == nil && $0.end == nil } : nil,
             imported: take?.camera == "Imported")
+        item.splits = take?.splits ?? []
+        item.removed = take?.removed ?? []
+        return item
     }
 
     nonisolated static func plainTitle(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }

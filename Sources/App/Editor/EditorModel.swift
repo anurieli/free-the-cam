@@ -203,12 +203,12 @@ final class EditorModel: ObservableObject {
         self.kits = kits
         do {
             let edit = try Edit.load(for: take.movie)
-            timeline = edit.timeline ?? Timeline(marks: take.marks)
+            timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
             more = edit.more ?? []
             history = edit.history ?? History()
             finds = edit.finds
         } catch {
-            timeline = Timeline(marks: take.marks)
+            timeline = Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
             canSave = false
             problem = "The saved edits for this take could not be read, so changes here will not be saved."
         }
@@ -371,7 +371,7 @@ final class EditorModel: ObservableObject {
 
     /// A take as it would be exported, without opening it on screen.
     nonisolated static func opened(_ take: TakeItem) async throws -> (EditMedia, Timeline) {
-        let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks)
+        let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         let voice = try take.wav.flatMap { try cleaned($0, voice: t.voiceChoice, main: $0) }
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice)
@@ -1030,7 +1030,7 @@ final class EditorModel: ObservableObject {
         guard let name = body(&edit) else { return nil }
         history = edit.history ?? History()
         let before = timeline
-        timeline = edit.timeline ?? Timeline(marks: take.marks)
+        timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         if timeline.pictures != before.pictures || timeline.angles != before.angles || timeline.angleRanges != before.angleRanges { Task { await loadPictures() } }
         let other = edit.more ?? [], moreChanged = other != more
         if moreChanged {  // the take is longer or shorter now
@@ -1348,7 +1348,7 @@ final class EditorModel: ObservableObject {
             throw TakeLibrary.Problem("The new recording is a different picture size, so it was saved as its own take.")
         }
         var edit = try Edit.load(for: take.movie)
-        var t = edit.timeline ?? Timeline(marks: take.marks)
+        var t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         var after = edit.more
         let length = (edit.more ?? []).reduce(old.length) { $0 + $1.length }
         if over.kind == .more {
