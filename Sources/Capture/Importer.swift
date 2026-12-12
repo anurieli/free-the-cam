@@ -114,7 +114,7 @@ package enum Importer {
     }
 
     /// Its first sound track as a WAV, lined up with the picture. False: it has none.
-    private static func sound(of asset: AVAsset, to url: URL) async throws -> Bool {
+    package static func sound(of asset: AVAsset, to url: URL) async throws -> Bool {
         guard let track = try await asset.loadTracks(withMediaType: .audio).first,
               let basic = try await track.load(.formatDescriptions).first.flatMap({ CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee }) else { return false }
         let channels = min(2, max(1, Int(basic.mChannelsPerFrame)))
