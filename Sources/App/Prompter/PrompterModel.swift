@@ -4,6 +4,9 @@ import Foundation
 enum PrompterLayout: String, CaseIterable {
     case side, overlay, hidden
 
+    /// Where Pick one shows: the side panel, never the box over the picture.
+    var forPicking: PrompterLayout { self == .side ? self : .side }
+
     var next: PrompterLayout {
         switch self {
         case .side: return .overlay

@@ -8,6 +8,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Long scripts: the three are openings. Use This writes the rest after the one you pick and keeps it word for word. If that fails, the three openings come back.
 - Train on this, beside Good and Bad: keeps the script as you left it, what you changed from the version you picked, and your reason. The next scripts are written with up to 3 of your trained scripts as examples, the same type first. It stays on this Mac.
 - The generation log holds everything about a run in one file: the three versions and how long each took, the calls that failed, what was picked, each rating and each Train on this, with the app version. Files are named with the time and a short title. A README in the folder says what each field means.
+- The three versions show in the side panel even when the script was in the box over the picture or hidden. A rest that gives the opening again no longer puts part 1 in the file twice. The generation log finds a run by its file name instead of reading every file.
 - Settings, AI, Scripts has Export Training Data..., which saves every run as one .jsonl file.
 
 ## 1.44 (2026-12-12)

@@ -82,6 +82,11 @@ package struct WrittenScript: Equatable, Sendable {
     package struct Part: Equatable, Sendable, Decodable {
         package var heading: String
         package var lines: [String]
+
+        package init(heading: String, lines: [String]) {
+            self.heading = heading
+            self.lines = lines
+        }
     }
 
     package var title: String
@@ -174,7 +179,7 @@ package enum ScriptWriter {
             out += "\n\nWrite only the first part."
         case let .rest(opening):
             out += "\n\n<chosen_opening>\n\(plain(opening))\n</chosen_opening>"
-            out += "\n\nKeep this part word for word as the first part and write the remaining parts after it. Return only the remaining parts; the first part is added for you."
+            out += "\n\nKeep this part word for word as the first part and write the remaining parts after it. Return only the parts after the opening, and do not repeat the opening; it is added for you."
         }
         return out
     }

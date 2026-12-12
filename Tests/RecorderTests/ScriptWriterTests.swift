@@ -359,7 +359,7 @@ final class ScriptWriterTests: XCTestCase {
         let rest = #"{"title":"T","parts":[{"heading":"","lines":["b"]},{"heading":"","lines":["c"]}]}"#
         let written = try await ScriptWriter.write(ask(seconds: 180), stage: .rest(opening: "## Hook\n\na\n"), run: run(rest, seen))
         XCTAssertTrue(seen.text.contains("<chosen_opening>\n## Hook\n\na\n\n</chosen_opening>"))
-        XCTAssertTrue(seen.text.hasSuffix("Keep this part word for word as the first part and write the remaining parts after it. Return only the remaining parts; the first part is added for you."))
+        XCTAssertTrue(seen.text.hasSuffix("Keep this part word for word as the first part and write the remaining parts after it. Return only the parts after the opening, and do not repeat the opening; it is added for you."))
         XCTAssertFalse(seen.text.contains("Angle:"))
         XCTAssertEqual(written.parts.map(\.heading), ["Part 2", "Part 3"])
     }

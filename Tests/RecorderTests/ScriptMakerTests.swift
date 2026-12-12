@@ -44,7 +44,7 @@ final class ScriptMakerTests: XCTestCase {
     /// Each of the three answers with its own angle in the title and the line; a rest call answers with `restAnswer`.
     private var distinct = false
     private var slowRest = false
-    private let restAnswer = #"{"title":"Rest","parts":[{"heading":"R","lines":["rest"]}]}"#
+    private var restAnswer = #"{"title":"Rest","parts":[{"heading":"R","lines":["rest"]}]}"#
     /// Stands in for the macOS Trash.
     private var trash: URL { dir.appendingPathComponent("trash") }
 
@@ -1140,6 +1140,7 @@ final class ScriptMakerTests: XCTestCase {
         let record = try XCTUnwrap(log.all().first)
         XCTAssertEqual(record.failed?.map(\.angle), ["Cost"])
         XCTAssertEqual(record.failed?.first?.message, "No answer for costs the viewer")
+        XCTAssertEqual(record.failed?.first?.text, record.sent.text + "\n\n" + ScriptAngle.cost.line)
         XCTAssertEqual(record.drafts?.map(\.angle), ["Story", "Claim"])
     }
 
@@ -1237,6 +1238,7 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertNil(m.working)
         XCTAssertEqual(scriptFiles(), [])
         XCTAssertEqual(log.all().first?.failed?.map(\.angle), ["Rest"])
+        XCTAssertTrue(log.all().first?.failed?.first?.text?.contains("<chosen_opening>") ?? false)
         XCTAssertNil(log.all().first?.picked)
     }
 
@@ -1308,5 +1310,61 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertTrue(system.contains("<approved_examples>\n<example>\nMy approved script."))
         XCTAssertTrue(system.contains("<openings_passed_over>\nline-Cost\nline-Claim\n</openings_passed_over>"))
         XCTAssertTrue(log.all().contains { $0.input["about"] == "again" && $0.pulled.contains { $0.role == "examples" && $0.name == "Approved scripts" } })
+    }
+
+    func testARestThatRepeatsTheOpeningNeverDoublesPartOne() async throws {
+        distinct = true
+        // The model gives the opening again as its first part, then one more part with no heading.
+        restAnswer = #"{"title":"Rest","parts":[{"heading":"H","lines":["line-Story"]},{"heading":"","lines":["more"]}]}"#
+        let m = maker()
+        m.about = "notes"
+        m.length = ScriptLength(seconds: 180)
+        await m.generate()
+        let made = await m.use(.story)
+        let text = try XCTUnwrap(read(try XCTUnwrap(made)))
+        XCTAssertEqual(text, "## H\n\nline-Story\n\n## Part 2\n\nmore\n")
+        XCTAssertEqual(text.components(separatedBy: "line-Story").count, 2)
+    }
+
+    func testARestThatRepeatsTheOpeningWithOtherWordsIsAlsoDroppedByHeading() async throws {
+        distinct = true
+        restAnswer = #"{"title":"Rest","parts":[{"heading":" h ","lines":["a slightly different opening"]},{"heading":"R","lines":["rest"]}]}"#
+        let m = maker()
+        m.about = "notes"
+        m.length = ScriptLength(seconds: 180)
+        await m.generate()
+        let made = await m.use(.story)
+        XCTAssertEqual(read(try XCTUnwrap(made)), "## H\n\nline-Story\n\n## R\n\nrest\n")
+    }
+
+    func testARestThatIsOnlyTheOpeningFailsAndBringsTheOpeningsBack() async throws {
+        distinct = true
+        restAnswer = #"{"title":"Rest","parts":[{"heading":"H","lines":["line-Story"]}]}"#
+        let m = maker()
+        m.about = "notes"
+        m.length = ScriptLength(seconds: 180)
+        await m.generate()
+        let made = await m.use(.story)
+        XCTAssertNil(made)
+        XCTAssertEqual(m.problem, "The rest came back empty. Try again.")
+        XCTAssertEqual(m.choices?.items.count, 3)
+        XCTAssertEqual(scriptFiles(), [])
+        XCTAssertEqual(log.all().first?.failed?.map(\.angle), ["Rest"])
+    }
+
+    func testPickOneShowsInTheSidePanelNeverTheOverlay() {
+        XCTAssertEqual(PrompterLayout.overlay.forPicking, .side)
+        XCTAssertEqual(PrompterLayout.hidden.forPicking, .side)
+        XCTAssertEqual(PrompterLayout.side.forPicking, .side)
+    }
+
+    func testTrainWithTheRunRecordGoneSaysSo() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await one(m)
+        let url = try XCTUnwrap(made)
+        try FileManager.default.removeItem(at: logFolder)
+        XCTAssertThrowsError(try m.train(url, why: "")) { XCTAssertEqual($0.localizedDescription, "This script's run record can't be found.") }
+        XCTAssertThrowsError(try m.train(scripts.appendingPathComponent("other.md"), why: "")) { XCTAssertEqual($0.localizedDescription, "This script wasn't written here.") }
     }
 }

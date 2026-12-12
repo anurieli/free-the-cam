@@ -70,6 +70,8 @@ To have one written for you:
 | 2026-12-12 | The two versions you did not pick would clutter the scripts folder. | Nothing is written before the pick, and the other two live only in the generation log. |
 | 2026-12-12 | The writer never learned from the scripts you edited into shape. | Train on this keeps the final, the diff and the reason, and up to 3 trained scripts go to the writer as examples, from this Mac. |
 | 2026-12-12 | The log was spread over files that had to be opened one at a time to train anything. | Each run is one complete file, with a README, and Export Training Data... makes one .jsonl file. |
+| 2026-12-12 | With the script in the box over the picture, the three versions never showed, and the box went back to the old script. | When the three are ready the panel moves to the side. Pick one still never shows during a take. |
+| 2026-12-12 | The model could give the chosen opening again at the start of the rest, and part 1 would be in the file twice. | A repeated opening is dropped from the rest. |
 
 ## Code
 

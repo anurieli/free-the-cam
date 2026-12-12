@@ -282,7 +282,56 @@ final class GenerationLogTests: XCTestCase {
         let kept = log.examples(type: "Educational", audience: "None")
         XCTAssertEqual(kept.map { String($0.final.first!) }, ["2", "3"])
         XCTAssertLessThanOrEqual(kept.reduce(0) { $0 + $1.final.count }, 12_000)
-        XCTAssertEqual(log.examples(type: "Educational", audience: "None", cap: 4_000), [])
+        // One alone that is still too long is cut to fit, not dropped.
+        let cut = log.examples(type: "Educational", audience: "None", cap: 4_000)
+        XCTAssertEqual(cut.count, 1)
+        XCTAssertEqual(cut.first?.final, String(repeating: "3", count: 4_000))
+        XCTAssertEqual(cut.first?.passedOver, [])
         XCTAssertEqual(GenerationLog(folder: dir.appendingPathComponent("none")).examples(type: "a", audience: "b"), [])
+    }
+
+    func testARecordIsFoundByTheIdInItsFileNameAmongMany() throws {
+        for i in 0..<30 {
+            try log.add(record(String(format: "%08d-0000-0000-0000-000000000000", i), at: 1_800_000_000 + Double(i)))
+        }
+        let target = "00000017-0000-0000-0000-000000000000"
+        let before = try files().map { ($0, try Data(contentsOf: log.folder.appendingPathComponent($0))) }
+        XCTAssertEqual(log.record(target)?.id, target)
+        let t = GenerationLog.Trained(at: Date(timeIntervalSince1970: 1_800_001_000), final: "f", changed: false, removed: [], added: [], why: "")
+        try log.train(target, t)
+        let after = try files().map { ($0, try Data(contentsOf: log.folder.appendingPathComponent($0))) }
+        XCTAssertEqual(after.filter { name, data in before.first { $0.0 == name }?.1 != data }.map(\.0).count, 1)
+        XCTAssertEqual(log.record(target)?.trained?.count, 1)
+        XCTAssertNil(log.record("00000099-0000-0000-0000-000000000000"))
+    }
+
+    func testARecordWithAnOldStyleNameIsStillFoundAndChanged() throws {
+        let json = """
+        {"version":1,"id":"99999999-0000-0000-0000-000000000000","kind":"script","at":"2027-01-15T08:00:00Z","input":{"about":"old"},"pulled":[],
+         "sent":{"system":"S","text":"T","reader":"plan"},"output":{"title":"Old","file":"Old.md","text":"x\\n","seconds":2},"feedback":[]}
+        """
+        try FileManager.default.createDirectory(at: log.folder, withIntermediateDirectories: true)
+        // A name with no id in it at all.
+        try Data(json.utf8).write(to: log.folder.appendingPathComponent("legacy.json"))
+        try log.add(record("11111111-2222-3333-4444-555555555555"))
+        XCTAssertEqual(log.record("99999999-0000-0000-0000-000000000000")?.output.title, "Old")
+        try log.train("99999999-0000-0000-0000-000000000000", .init(at: Date(), final: "f", changed: true, removed: [], added: [], why: "w"))
+        XCTAssertEqual(log.record("99999999-0000-0000-0000-000000000000")?.trained?.count, 1)
+        XCTAssertEqual(files().count, 2)
+    }
+
+    func testExamplesSkipTheBigSentTextAndAnUntrainedFile() throws {
+        var big = full("00000001-0000-0000-0000-000000000000", trained: ["kept"])
+        big.sent.system = String(repeating: "s", count: 300_000)
+        try log.add(big)
+        try log.add(record("00000002-0000-0000-0000-000000000000"))
+        XCTAssertEqual(log.examples(type: "Educational", audience: "None").map(\.final), ["kept"])
+    }
+
+    func testAFailureKeepsTheTextItSent() throws {
+        let one = record()
+        try log.add(one)
+        try log.fail(one.id, .init(angle: "Rest", message: "m", seconds: 1, text: "SENT"))
+        XCTAssertEqual(log.record(one.id)?.failed?.first?.text, "SENT")
     }
 }

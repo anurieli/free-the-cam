@@ -303,10 +303,14 @@ final class ScriptMaker: ObservableObject {
 
         let styleName = style?.name ?? (copying ? Self.copied : Self.noStyle)
         let length = ScriptLength(seconds: request.seconds)
+        // Reading the log is not done on the main actor: it can hold many large files.
+        let log = source.log, typeName = type.name, audienceName = audience?.name ?? Self.noStyle
+        let examples = await Task.detached { log.examples(type: typeName, audience: audienceName) }.value
+        try Task.checkCancellation()
         let ask = ScriptAsk(about: about, pages: pages, type: type, style: style, audience: audience, copy: words, length: length,
                             doctrine: library.doctrine(short: length.short),
                             feedback: ScriptFeedback.picked(library).toSend(type: type.name, style: styleName, audience: audience?.name ?? Self.noStyle),
-                            examples: source.log.examples(type: type.name, audience: audience?.name ?? Self.noStyle))
+                            examples: examples)
         let long = !length.short
         working = long ? "Writing three openings..." : "Writing three versions..."
         let reader = source.reader()
@@ -354,7 +358,7 @@ final class ScriptMaker: ObservableObject {
                 came[item.angle].map { .init(angle: item.angle.label, title: item.title, text: item.text, user: $0.0.text, seconds: $0.1) }
             },
             failed: missed.isEmpty ? nil : ScriptAngle.allCases.compactMap { angle in
-                missed.first { $0.0 == angle }.map { .init(angle: angle.label, message: $0.1, seconds: $0.2) }
+                missed.first { $0.0 == angle }.map { .init(angle: angle.label, message: $0.1, seconds: $0.2, text: ScriptWriter.text(ask, angle: angle, stage: stage)) }
             })
         let logged = (try? source.log.add(record)) != nil
         pending = Pending(ask: ask, made: Made(type: type.name, style: styleName, length: length.label, seconds: length.seconds, about: Self.kept(about), copy: words, links: links,
@@ -383,24 +387,44 @@ final class ScriptMaker: ObservableObject {
             let run = try source.run()
             return try await exclusive("Writing the rest...") {
                 let began = self.source.today()
+                let stage = ScriptWriter.Stage.rest(opening: choice.text)
                 let written: WrittenScript
+                let after: [WrittenScript.Part]
                 do {
-                    written = try await ScriptWriter.write(pending.ask, stage: .rest(opening: choice.text), run: run)
+                    written = try await ScriptWriter.write(pending.ask, stage: stage, run: run)
+                    after = try Self.afterOpening(written.parts, opening: choice.parts[0])
                 } catch {
                     if error is CancellationError || Task.isCancelled { throw error }
                     if let id = pending.logID {
-                        try? self.source.log.fail(id, .init(angle: "Rest", message: error.localizedDescription, seconds: self.source.today().timeIntervalSince(began)))
+                        try? self.source.log.fail(id, .init(angle: "Rest", message: error.localizedDescription, seconds: self.source.today().timeIntervalSince(began),
+                                                            text: ScriptWriter.text(pending.ask, stage: stage)))
                     }
                     throw error
                 }
                 try Task.checkCancellation()
                 let took = self.source.today().timeIntervalSince(began)
                 // The chosen opening is kept as written; only what comes after it is new.
-                return try self.finish(choice, parts: choice.parts + written.parts, rest: .init(text: written.text, seconds: took))
+                return try self.finish(choice, parts: choice.parts + after, rest: .init(text: written.text, seconds: took))
             }
         } catch {
             problem = error.localizedDescription
             return nil
+        }
+    }
+
+    /// The parts written after the opening. If the model gave the opening again as its first part (the same lines, or the same heading),
+    /// that part is dropped, so part 1 is never in the file twice. Parts that were numbered automatically are numbered again from 2.
+    private static func afterOpening(_ parts: [WrittenScript.Part], opening: WrittenScript.Part) throws -> [WrittenScript.Part] {
+        func plain(_ lines: [String]) -> [String] { lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty } }
+        var rest = parts
+        if let first = rest.first {
+            let sameLines = plain(first.lines) == plain(opening.lines)
+            let sameHeading = first.heading.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(opening.heading.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame
+            if sameLines || sameHeading { rest.removeFirst() }
+        }
+        guard !rest.isEmpty else { throw Trouble("The rest came back empty. Try again.") }
+        return rest.enumerated().map { i, part in
+            part.heading.range(of: #"^Part \d+$"#, options: .regularExpression) != nil ? WrittenScript.Part(heading: "Part \(i + 2)", lines: part.lines) : part
         }
     }
 
@@ -488,7 +512,8 @@ final class ScriptMaker: ObservableObject {
 
     /// Train on this: keeps the script as it is now, with what changed from the picked version and why, in the log. Each call adds one.
     func train(_ script: URL, why: String) throws {
-        guard let id = made(script)?.log, let record = source.log.record(id) else { throw Trouble("This script wasn't written here.") }
+        guard let id = made(script)?.log else { throw Trouble("This script wasn't written here.") }
+        guard let record = source.log.record(id) else { throw Trouble("This script's run record can't be found.") }
         guard let final = try? String(contentsOf: script, encoding: .utf8) else { throw Trouble("The script can't be read.") }
         let diff = GenerationLog.Trained.diff(from: record.output.text, to: final)
         try source.log.train(id, .init(at: source.today(), final: final, changed: final != record.output.text, removed: diff.removed, added: diff.added,

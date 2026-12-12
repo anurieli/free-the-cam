@@ -73,11 +73,14 @@ package struct GenerationLog: Sendable {
         package var angle: String
         package var message: String
         package var seconds: Double
+        /// The user text that call sent. Absent in records that did not keep it.
+        package var text: String?
 
-        package init(angle: String, message: String, seconds: Double) {
+        package init(angle: String, message: String, seconds: Double, text: String? = nil) {
             self.angle = angle
             self.message = message
             self.seconds = seconds
+            self.text = text
         }
     }
 
@@ -271,7 +274,7 @@ package struct GenerationLog: Sendable {
 
     /// Rewrites one record's own file, whole and atomically. Throws when the id isn't there.
     private func change(_ id: String, _ body: (inout Record) -> Void) throws {
-        guard var found = entries().first(where: { $0.record.id == id }) else { throw CocoaError(.fileNoSuchFile) }
+        guard var found = find(id) else { throw CocoaError(.fileNoSuchFile) }
         body(&found.record)
         try Self.encoder().encode(found.record).write(to: found.file, options: .atomic)
     }
@@ -318,15 +321,35 @@ package struct GenerationLog: Sendable {
         return "free-the-cam-training-\(format.string(from: day)).jsonl"
     }
 
+    /// Just what choosing examples needs, so `sent` (up to 400,000 characters) is never decoded.
+    private struct Trainable: Decodable {
+        var at: Date
+        var input: [String: String]
+        var drafts: [Draft]?
+        var picked: String?
+        var trained: [Trained]?
+    }
+
     /// Up to `limit` scripts the person trained on, for the writer: the same type first, then the same audience, then the newest.
     /// The final text of the last Train on this, and the first line of each version that was not picked. Together at most `cap`
-    /// characters: when they are more, the older ones are dropped. `audience` "None" is no audience.
+    /// characters: when they are more, the older ones are dropped, and one that is alone and still too long is cut. `audience` "None" is no audience.
     package func examples(type: String, audience: String, limit: Int = 3, cap: Int = 12_000) -> [ScriptExample] {
-        let trained = all().filter { !($0.trained ?? []).isEmpty }
-        func rank(_ record: Record) -> Int {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
+        let decoder = Self.decoder()
+        let marker = Data("\"trained\"".utf8)
+        var found: [(record: Trainable, index: Int)] = []
+        for (index, name) in names.filter({ $0.hasSuffix(".json") }).sorted().enumerated() {
+            // Most files were never trained on: they are read, and not decoded.
+            guard let data = try? Data(contentsOf: folder.appendingPathComponent(name)), data.range(of: marker) != nil,
+                  let one = try? decoder.decode(Trainable.self, from: data), !(one.trained ?? []).isEmpty else { continue }
+            found.append((one, index))
+        }
+        // Oldest first, as `all()` is.
+        let trained = found.sorted { ($0.record.at, $0.index) < ($1.record.at, $1.index) }.map(\.record)
+        func rank(_ record: Trainable) -> Int {
             (record.input["type"] == type ? 2 : 0) + ((record.input["audience"] ?? "None") == audience ? 1 : 0)
         }
-        // Best rank first, the newest first within a rank. `all()` is oldest first.
+        // Best rank first, the newest first within a rank.
         let order = trained.enumerated().sorted { a, b in
             rank(a.element) != rank(b.element) ? rank(a.element) > rank(b.element) : a.offset > b.offset
         }.prefix(limit).map(\.element)
@@ -338,7 +361,13 @@ package struct GenerationLog: Sendable {
             return ScriptExample(final: record.trained?.last?.final ?? "", passedOver: passed)
         }
         func size(_ example: ScriptExample) -> Int { example.final.count + example.passedOver.reduce(0) { $0 + $1.count } }
-        while !chosen.isEmpty, chosen.reduce(0, { $0 + size($1) }) > cap { chosen.removeFirst() }
+        while chosen.count > 1, chosen.reduce(0, { $0 + size($1) }) > cap { chosen.removeFirst() }
+        // The newest alone is still too long: its opening lines are left out and its text is cut to fit.
+        if var only = chosen.first, size(only) > cap {
+            only.passedOver = []
+            only.final = String(only.final.prefix(cap))
+            chosen = [only]
+        }
         return chosen
     }
 
@@ -391,7 +420,20 @@ package struct GenerationLog: Sendable {
         return found.enumerated().sorted { ($0.element.record.at, $0.offset) < ($1.element.record.at, $1.offset) }.map(\.element)
     }
 
-    package func record(_ id: String) -> Record? { entries().first { $0.record.id == id }?.record }
+    package func record(_ id: String) -> Record? { find(id)?.record }
+
+    /// One record by id. The file name has the id's first 8 characters, so those files are read first; every file is read only
+    /// when no name matches (a file named some older way).
+    private func find(_ id: String) -> (file: URL, record: Record)? {
+        if let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            let decoder = Self.decoder()
+            for name in names.sorted() where name.hasSuffix(".json") && name.contains("-" + id.prefix(8)) {
+                let file = folder.appendingPathComponent(name)
+                if let data = try? Data(contentsOf: file), let record = try? decoder.decode(Record.self, from: data), record.id == id { return (file, record) }
+            }
+        }
+        return entries().first { $0.record.id == id }
+    }
 
     /// Oldest first.
     package func all() -> [Record] { entries().map(\.record) }

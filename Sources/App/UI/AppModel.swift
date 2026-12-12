@@ -1601,7 +1601,8 @@ final class AppModel: ObservableObject {
             guard state == .idle else { return }
             if let script { await scriptMaker.again(script) } else { await scriptMaker.generate() }
             // The three versions are waiting in the script panel; it opens on Use This.
-            if scriptMaker.choices != nil, prompter.layout == .hidden { prompter.layout = .side }
+            // The three show in the side panel only: a hidden panel, or the box over the picture, moves to it.
+            if scriptMaker.choices != nil { prompter.layout = prompter.layout.forPicking }
         }
     }
 
