@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.40 (unreleased)
+
+- Camera look, in Picture. It shows only what the camera in use can do: Center Stage on or off (the wide lens, following you), an iPhone's Desk View as a camera with a way back, and a Video Effects button for the Mac's Studio Light, portrait and reactions panel. A camera that can do none shows nothing. The Mac gives apps no zoom or focus, so there are none.
+- An iPhone's Desk View now shows in the camera menus, and can be the second camera.
+
 ## 1.39.1 (2026-12-12)
 
 - A camera held sideways but set to send a tall picture puts black bars above and below you, and your picture is small. Free the Cam now sees the bars before you record and sets the same size turned around, so you come through whole and sharp. With you over the screen, the camera box is your picture again, not a tall box with black ends. A message at the top says what changed.

@@ -110,6 +110,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     private func begin() {
         guard timer == nil else { return devicesChanged() }
+        CameraLook.shareCenterStage()
         videoOut.alwaysDiscardsLateVideoFrames = false
         videoOut.setSampleBufferDelegate(self, queue: work)
         audioOut.audioSettings = [
@@ -295,10 +296,22 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     // MARK: devices
 
+    /// A phone's Desk View is a camera of its own.
+    static let cameraTypes: [AVCaptureDevice.DeviceType] = [.external, .builtInWideAngleCamera, .continuityCamera, .deskViewCamera]
+
     private static func cameras() -> [AVCaptureDevice] {
-        AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.external, .builtInWideAngleCamera, .continuityCamera], mediaType: .video, position: .unspecified
-        ).devices
+        AVCaptureDevice.DiscoverySession(deviceTypes: cameraTypes, mediaType: .video, position: .unspecified).devices
+    }
+
+    /// What can be changed about the camera in use.
+    package var look: CameraLook {
+        let all = Self.cameras().map(CameraTraits.init(device:))
+        return CameraLook.make(selected: all.first { $0.id == selectedVideoID }, all: all, centerStageOn: CameraLook.centerStageIsOn)
+    }
+
+    package func setCenterStage(_ on: Bool) {
+        CameraLook.setCenterStage(on)
+        delegate?.engineDevicesChanged()
     }
 
     private static func mics() -> [AVCaptureDevice] {
@@ -784,7 +797,7 @@ extension CaptureEngine {
 
     /// The second camera runs when the first does, and only for a camera of the Mac's own recording. Called whenever something changes.
     func syncSecond() {
-        let device = secondID.flatMap { id in AVCaptureDevice.DiscoverySession(deviceTypes: [.external, .builtInWideAngleCamera, .continuityCamera], mediaType: .video, position: .unspecified).devices.first { $0.uniqueID == id } }
+        let device = secondID.flatMap { id in AVCaptureDevice.DiscoverySession(deviceTypes: Self.cameraTypes, mediaType: .video, position: .unspecified).devices.first { $0.uniqueID == id } }
         let want = isOn && !ownCard && secondID != selectedVideoID ? device : nil
         if let want {
             if second == nil {

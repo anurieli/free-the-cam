@@ -138,6 +138,9 @@ package protocol CaptureControlling: AnyObject {
     var isAuto: Bool { get }
     /// The USB connection of the camera, in megabits a second.
     var linkSpeed: Int? { get }
+    /// What can be changed about the camera in use: Center Stage, Desk View, Video Effects.
+    var look: CameraLook { get }
+    func setCenterStage(_ on: Bool)
     func selectAudio(_ id: String)
     /// Throws with a readable message when there is no camera or mic. Creates the files and folder.
     /// `small`: the picture is only for reference.

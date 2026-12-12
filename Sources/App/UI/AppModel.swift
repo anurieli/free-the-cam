@@ -100,6 +100,8 @@ final class AppModel: ObservableObject {
         didSet { if state != .idle { tour.cancel() } }
     }
     @Published private(set) var cameras: [DeviceInfo] = []
+    /// What Camera settings can offer for this camera.
+    @Published private(set) var look = CameraLook()
     @Published private(set) var mics: [DeviceInfo] = []
     @Published private(set) var cameraID: String?
     @Published private(set) var ownCard = false
@@ -546,12 +548,22 @@ final class AppModel: ObservableObject {
         cameras = engine.videoDevices
         mics = engine.audioDevices
         cameraID = engine.selectedVideoID
+        refreshLook()
         secondID = (engine as? CaptureEngine)?.secondID
         micID = engine.selectedAudioID
         formats = engine.formats
         if format != engine.activeFormat { lastFrame = Date() }
         format = engine.activeFormat
     }
+
+    /// Also when Camera settings opens, as Center Stage can be changed in Control Center.
+    func refreshLook() {
+        let now = engine.look
+        if now != look { look = now }
+    }
+
+    func setCenterStage(_ on: Bool) { engine.setCenterStage(on); refreshLook() }
+    func openVideoEffects() { CameraLook.openVideoEffects() }
 
     func selectCamera(_ id: String) {
         if id == Self.card { engine.setOwnCard(true, camera: nil) } else if ownCard { engine.setOwnCard(false, camera: id) } else { engine.selectVideo(id) }
