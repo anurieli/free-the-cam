@@ -74,11 +74,43 @@ final class ScriptMaker: ObservableObject {
     /// True while a script is being written, Generate Again included. A style being read is not a script: `working` is set and this is not.
     @Published private(set) var writingScript = false
     @Published var problem: String?
+    /// Three versions waiting for a pick. Kept here, so they are still there after a take, and until one is used or they are discarded.
+    @Published private(set) var choices: Choices?
     @Published private(set) var types: [ContentLibrary.Choice] = []
     @Published private(set) var styles: [ContentLibrary.Choice] = []
     @Published private(set) var audiences: [ContentLibrary.Choice] = []
     @Published private(set) var libraryMissing = false
 
+    /// One of the three versions.
+    struct Choice: Identifiable, Equatable {
+        var angle: ScriptAngle
+        var title: String
+        /// What is shown: the script, or for a long one only its opening, with the heading.
+        var text: String
+        var parts: [WrittenScript.Part]
+        var id: String { angle.id }
+    }
+
+    /// What Pick one shows.
+    struct Choices: Equatable {
+        var items: [Choice]
+        /// How many of the three could not be written.
+        var missed: Int
+        /// Long scripts: these are openings, and Use This writes the rest.
+        var long: Bool
+    }
+
+    /// What Use This needs, which Pick one does not show.
+    private struct Pending {
+        var ask: ScriptAsk
+        var made: Made
+        /// The log record, nil when it couldn't be written.
+        var logID: String?
+        /// How long each call took.
+        var seconds: [ScriptAngle: Double]
+    }
+
+    private var pending: Pending?
     private let source: Source
     /// Stops the one piece of work running: a script, or a style.
     private var stop: (() -> Void)?
@@ -159,34 +191,41 @@ final class ScriptMaker: ObservableObject {
         return nil
     }
 
-    /// Returns the new file, or nil if it failed or was cancelled. `problem` says why.
-    func generate() async -> URL? { await perform(current()) }
+    /// Writes three versions at the same time. They wait in `choices` for a pick; nothing is written to the scripts folder.
+    /// `problem` says why when none came back.
+    func generate() async { await perform(current()) }
 
-    /// The same choices, a new file.
-    func again(_ script: URL) async -> URL? {
+    /// The same choices, three new versions.
+    func again(_ script: URL) async {
         guard let made = made(script) else {
             problem = "This script wasn't written here."
-            return nil
+            return
         }
         let pick: StylePick = made.copy != nil ? .copy : made.style == Self.noStyle ? .none : .saved(made.style)
         let inAbout = Set(PageText.links(in: made.about))
         let first = made.log.flatMap { source.log.record($0) }
-        return await perform(Request(about: made.about, type: made.type, style: pick, audience: made.audience ?? "", copyWords: made.copy,
+        await perform(Request(about: made.about, type: made.type, style: pick, audience: made.audience ?? "", copyWords: made.copy,
                                      sources: made.links.filter { !inAbout.contains($0) }, seconds: made.seconds,
                                      again: first?.id, styleSource: first?.input["styleSource"]))
     }
 
-    private func perform(_ request: Request) async -> URL? {
-        guard stop == nil else { return nil }
+    private func perform(_ request: Request) async {
+        guard stop == nil else { return }
         problem = nil
         writingScript = true
         defer { writingScript = false }
         do {
-            return try await exclusive(nil) { try await self.make(request) }
+            _ = try await exclusive(nil) { try await self.make(request) }
         } catch {
             problem = error.localizedDescription
-            return nil
         }
+    }
+
+    /// Drops the three versions. They stay in the generation log.
+    func discard() {
+        guard stop == nil else { return }
+        choices = nil
+        pending = nil
     }
 
     /// One piece of work at a time, a script or a style, and `cancel()` stops it.
@@ -214,7 +253,7 @@ final class ScriptMaker: ObservableObject {
     static let longestKept = 20_000
     private static func kept(_ text: String) -> String { String(text.prefix(longestKept)) }
 
-    private func make(_ request: Request) async throws -> URL {
+    private func make(_ request: Request) async throws {
         if let why = cantStart(request) { throw Trouble(why) }
         let about = request.about.trimmingCharacters(in: .whitespacesAndNewlines)
         let link = request.copyLink.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -266,14 +305,40 @@ final class ScriptMaker: ObservableObject {
         let length = ScriptLength(seconds: request.seconds)
         let ask = ScriptAsk(about: about, pages: pages, type: type, style: style, audience: audience, copy: words, length: length,
                             doctrine: library.doctrine(short: length.short),
-                            feedback: ScriptFeedback.picked(library).toSend(type: type.name, style: styleName, audience: audience?.name ?? Self.noStyle))
-        working = "Writing..."
+                            feedback: ScriptFeedback.picked(library).toSend(type: type.name, style: styleName, audience: audience?.name ?? Self.noStyle),
+                            examples: source.log.examples(type: type.name, audience: audience?.name ?? Self.noStyle))
+        let long = !length.short
+        working = long ? "Writing three openings..." : "Writing three versions..."
         let reader = source.reader()
         let began = source.today()
-        let written = try await ScriptWriter.write(ask, run: try source.run())
-        let took = source.today().timeIntervalSince(began)
+        let run = try source.run()
+        let stage: ScriptWriter.Stage = long ? .opening : .whole
+        // The same ask three times, each with its own angle, at the same time.
+        var came: [ScriptAngle: (WrittenScript, Double)] = [:]
+        var missed: [(ScriptAngle, String, Double)] = []
+        await withTaskGroup(of: (ScriptAngle, Result<WrittenScript, Error>).self) { group in
+            for angle in ScriptAngle.allCases {
+                group.addTask {
+                    do { return (angle, .success(try await ScriptWriter.write(ask, angle: angle, stage: stage, run: run))) } catch { return (angle, .failure(error)) }
+                }
+            }
+            for await (angle, result) in group {
+                let took = source.today().timeIntervalSince(began)
+                switch result {
+                case let .success(written): came[angle] = (written, took)
+                case let .failure(error): missed.append((angle, error.localizedDescription, took))
+                }
+            }
+        }
         try Task.checkCancellation()
-        let file = try ScriptFile.create(title: written.title, text: written.markdown, in: source.folder())
+        let items = ScriptAngle.allCases.compactMap { angle -> Choice? in
+            guard let (written, _) = came[angle] else { return nil }
+            return Choice(angle: angle, title: written.title, text: written.markdown, parts: written.parts)
+        }
+        guard let written = items.first.flatMap({ came[$0.angle]?.0 }) else {
+            let why = missed.sorted { $0.0.rawValue < $1.0.rawValue }.first?.1
+            throw Trouble(why ?? "The script came back empty. Try again.")
+        }
         // A log that can't be written never fails or undoes a script.
         let id = UUID().uuidString
         let styleSource = copying ? request.styleSource ?? (request.copyWords != nil ? "pasted" : link.isEmpty ? "video" : "link") : style == nil ? "none" : "saved"
@@ -282,11 +347,75 @@ final class ScriptMaker: ObservableObject {
             input: ["about": about, "type": type.name, "style": styleName, "audience": audience?.name ?? Self.noStyle, "length": length.label, "seconds": String(length.seconds),
                     "styleSource": styleSource, "links": links.joined(separator: "\n")],
             pulled: ScriptWriter.pulled(ask),
-            sent: .init(system: written.system, text: written.text, reader: reader),
-            output: .init(title: written.title, file: file.lastPathComponent, text: written.markdown, seconds: took))
+            sent: .init(system: written.system, text: ScriptWriter.text(ask), reader: reader),
+            output: .init(title: "", file: "", text: "", seconds: 0),
+            app: GenerationLog.appVersion,
+            drafts: items.compactMap { item in
+                came[item.angle].map { .init(angle: item.angle.label, title: item.title, text: item.text, user: $0.0.text, seconds: $0.1) }
+            },
+            failed: missed.isEmpty ? nil : ScriptAngle.allCases.compactMap { angle in
+                missed.first { $0.0 == angle }.map { .init(angle: angle.label, message: $0.1, seconds: $0.2) }
+            })
         let logged = (try? source.log.add(record)) != nil
-        remember(Made(type: type.name, style: styleName, length: length.label, seconds: length.seconds, about: Self.kept(about), copy: words, links: links,
-                      log: logged ? id : nil, audience: audience?.name), for: file)
+        pending = Pending(ask: ask, made: Made(type: type.name, style: styleName, length: length.label, seconds: length.seconds, about: Self.kept(about), copy: words, links: links,
+                                               log: logged ? id : nil, audience: audience?.name),
+                          logID: logged ? id : nil, seconds: Dictionary(uniqueKeysWithValues: came.map { ($0.key, $0.value.1) }))
+        choices = Choices(items: items, missed: missed.count, long: long)
+    }
+
+    // MARK: Using one of the three
+
+    /// Makes the script from one of the three. Short: one new file, now. Long: the rest is written first ("Writing the rest..."),
+    /// and the file is made only when that finishes; if it fails, `problem` says so and the three openings stay.
+    /// Nil when nothing was made.
+    func use(_ angle: ScriptAngle) async -> URL? {
+        guard stop == nil, let choices, let pending, let choice = choices.items.first(where: { $0.angle == angle }) else { return nil }
+        problem = nil
+        if !choices.long {
+            do { return try finish(choice, parts: choice.parts, rest: nil) } catch {
+                problem = error.localizedDescription
+                return nil
+            }
+        }
+        writingScript = true
+        defer { writingScript = false }
+        do {
+            let run = try source.run()
+            return try await exclusive("Writing the rest...") {
+                let began = self.source.today()
+                let written: WrittenScript
+                do {
+                    written = try await ScriptWriter.write(pending.ask, stage: .rest(opening: choice.text), run: run)
+                } catch {
+                    if error is CancellationError || Task.isCancelled { throw error }
+                    if let id = pending.logID {
+                        try? self.source.log.fail(id, .init(angle: "Rest", message: error.localizedDescription, seconds: self.source.today().timeIntervalSince(began)))
+                    }
+                    throw error
+                }
+                try Task.checkCancellation()
+                let took = self.source.today().timeIntervalSince(began)
+                // The chosen opening is kept as written; only what comes after it is new.
+                return try self.finish(choice, parts: choice.parts + written.parts, rest: .init(text: written.text, seconds: took))
+            }
+        } catch {
+            problem = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Creates the file, sets the record's output and what was picked, remembers how it was made, and clears Pick one.
+    private func finish(_ choice: Choice, parts: [WrittenScript.Part], rest: GenerationLog.Rest?) throws -> URL {
+        guard let pending else { throw Trouble("These versions are gone. Generate again.") }
+        let markdown = ScriptWriter.markdown(parts)
+        let file = try ScriptFile.create(title: choice.title, text: markdown, in: source.folder())
+        if let id = pending.logID {
+            let took = (pending.seconds[choice.angle] ?? 0) + (rest?.seconds ?? 0)
+            try? source.log.pick(id, angle: choice.angle.label, output: .init(title: choice.title, file: file.lastPathComponent, text: markdown, seconds: took), rest: rest)
+        }
+        remember(pending.made, for: file)
+        choices = nil
+        self.pending = nil
         return file
     }
 
@@ -355,6 +484,15 @@ final class ScriptMaker: ObservableObject {
         let original = source.log.record(id)?.output.text
         let edited = current != nil && current != original ? current : nil
         try? source.log.rate(id, GenerationLog.Feedback(at: source.today(), good: good, why: why, edited: edited))
+    }
+
+    /// Train on this: keeps the script as it is now, with what changed from the picked version and why, in the log. Each call adds one.
+    func train(_ script: URL, why: String) throws {
+        guard let id = made(script)?.log, let record = source.log.record(id) else { throw Trouble("This script wasn't written here.") }
+        guard let final = try? String(contentsOf: script, encoding: .utf8) else { throw Trouble("The script can't be read.") }
+        let diff = GenerationLog.Trained.diff(from: record.output.text, to: final)
+        try source.log.train(id, .init(at: source.today(), final: final, changed: final != record.output.text, removed: diff.removed, added: diff.added,
+                                       why: why.trimmingCharacters(in: .whitespacesAndNewlines)))
     }
 
     /// The library to write in. A folder that is set and gone is never made again: that would hide that it moved,

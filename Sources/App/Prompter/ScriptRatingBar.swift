@@ -14,6 +14,8 @@ struct ScriptRatingBar: View {
     @State private var name = ""
     /// The saved style picked under Add to Style, waiting for Add or Cancel.
     @State private var adding: String?
+    /// How many times Train on this was clicked for this script, since it opened.
+    @State private var trained = 0
 
     init(model: AppModel, script: URL, made: ScriptMaker.Made) {
         self.model = model
@@ -57,6 +59,12 @@ struct ScriptRatingBar: View {
                 .focused($typing)
                 .onSubmit { save() }
                 .onChange(of: typing) { was, now in if was, !now { save() } }
+            Button { train() } label: {
+                Label(trained > 0 ? "Saved" : "Train on this", systemImage: trained > 0 ? "checkmark" : "graduationcap")
+            }
+            .buttonStyle(.borderless).controlSize(.small)
+            .howTo("Train on this")
+            .accessibilityLabel("Train on this")
             if let working = maker.working {
                 ProgressView().controlSize(.small)
                 Text(working).font(.system(size: 12)).foregroundStyle(.secondary)
@@ -107,6 +115,17 @@ struct ScriptRatingBar: View {
         let text = why.trimmingCharacters(in: .whitespacesAndNewlines)
         if let now = maker.rating(script), now.good == good, now.why == text { return }
         do { try maker.rate(script, good: good, why: text) } catch { model.problem = error.localizedDescription }
+    }
+
+    /// Saves the script as it is now, with the reason in the Why field. Only between takes: nothing is written during one.
+    private func train() {
+        guard model.state == .idle else { return }
+        do {
+            try maker.train(script, why: why)
+            trained += 1
+        } catch {
+            model.problem = error.localizedDescription
+        }
     }
 
     /// The script panel shows the write, and a problem.

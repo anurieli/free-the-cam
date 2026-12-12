@@ -29,7 +29,11 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - Pasted words come first, then the link, then the video. Only the first 20,000 characters of a reel's words are used.
 - A link in About must be a web page with text. A PDF, an image, or a page built by JavaScript with no text says so, and nothing is sent. Paste the text in instead.
 - A dropped file that isn't a video is refused: "That isn't a video."
-- Every generated script is logged: what you put in, what was pulled in to write it, exactly what was sent, what came out, and each Good or Bad you gave it. The log stays on this Mac and is never sent anywhere or read back into a prompt. The app only adds to it. Settings, AI, Scripts has Show in Finder for it.
+- Every run is logged in one file with everything about it: what you put in, what was pulled in to write it, what was sent, each of the three versions with its angle and how long its call took, any call that failed and why, which version you picked, what came out, and every Good, Bad and Train on this after. The log stays on this Mac and is never sent anywhere. The writer reads the scripts you trained on back into the prompt, from this Mac. The app only adds to it. Settings, AI, Scripts has Show in Finder, and Export Training Data..., for it.
+- Generate writes three versions at the same time, a Story (opens on one moment), a Cost (opens on what the problem costs the viewer, using only numbers the source gives) and a Claim (opens on the belief the script flips). Nothing is written to your scripts folder until you click Use This, and the other two stay in the log only. One or two failing still shows the rest, with "One version couldn't be written.". Cancel cancels all three.
+- Pick one is held by the app, so it is still there after a take, and it never shows over a take.
+- Long scripts: the three are openings, the first part only. Use This writes the rest and keeps the opening word for word as part 1. The file is made only when that finishes. If it fails, the red line says why and the three openings are back.
+- Train on this keeps the script's text as it is now, whether it changed from the version you picked, a line diff (lines removed, lines added) and the Why you typed. Each click adds an entry; the last is the final. The writer is given up to 3 trained scripts, the same type first, then the same audience, 12,000 characters at most, with the first line of the versions you passed over.
 - Lengths: 30, 60 and 90 seconds are short form. 2, 3, 5, 8 and 10 minutes are long form, in headed parts that each stand alone.
 
 ## How to
@@ -42,10 +46,12 @@ To have one written for you:
 1. Press `Cmd+Shift+N`, or choose Generate Script in the script menu or the File menu.
 2. In About, say what it is about, or paste a link anywhere in it.
 3. Pick a Type, a Style, an Audience and a Length. Audience only shows when your content library has files in `_Playbook/script-audiences/`; None, the first choice, is the default and writes as before. For a style from a reel, pick Style, From a link or video, and paste the link, drop the video in, or paste the reel's words. Save This Style keeps it.
-4. Click Generate. The sheet closes and the script panel says "Generating script..." with the step it is on. Cancel in the panel stops it. When it is done the script opens in the panel, ready to read. If the window can't switch to it, it is in Recent Scripts. If it fails, a red line at the top of the panel says why: Try Again reopens the sheet with what you typed.
+4. Click Generate. The sheet closes and the script panel says "Generating script..." with the step it is on ("Writing three versions...", or "Writing three openings..." for a long script). Cancel in the panel stops it. When the three are ready the panel shows Pick one: Story, Cost and Claim side by side, or as A, B and C tabs when the panel is narrow. Click Use This on one and it opens in the panel, ready to read. For a long script it writes the rest first ("Writing the rest..."). Discard drops all three; they stay in the log. If the window can't switch to the script, it is in Recent Scripts. If it fails, a red line at the top of the panel says why: Try Again reopens the sheet with what you typed.
 5. Click Good or Bad above it and say why. The next script takes it into account.
-6. To add another reel to a saved style, open a script made from that reel, click the `...` above it, and pick the style under Add to Style. Click Add.
-7. To point it at your content library, choose the folder in Settings, AI, Scripts, or click the gear in the Generate Script sheet.
+6. When a script is how you want it, after you edit it, click Train on this, with a reason in the Why box if you like. Click it again later to keep a newer version. The next scripts are written like your trained ones.
+7. Your data: every run is one file in `~/Library/Application Support/Free the Cam/Generations/`, with a README that says what each field means. Settings, AI, Scripts, Export Training Data... saves them all as one `.jsonl` file, one run on each line, newest last. The originals are not touched.
+8. To add another reel to a saved style, open a script made from that reel, click the `...` above it, and pick the style under Add to Style. Click Add.
+9. To point it at your content library, choose the folder in Settings, AI, Scripts, or click the gear in the Generate Script sheet.
 
 ## Decisions
 
@@ -59,7 +65,12 @@ To have one written for you:
 | 2026-12-12 | The writer invented first-person events, dates and figures. | It is told to use only what you typed, the pages and your files, and to write in general terms or leave a bracketed note where a specific is missing. |
 | 2026-12-12 | A script could not be aimed at one kind of viewer without retyping who they are every time. | Audiences are library files like types and styles, none by default, and the menu is hidden when there are none. |
 | 2026-12-12 | Feedback given while using the app could only be tested by hand each time. | Every generation is logged with what went in, what was sent, what came out and each rating, so it can be read back later in one place. |
+| 2026-12-12 | One write gave one script, and a weak opening meant Generate Again and hoping. | Generate writes three versions at the same time, each with its own angle (Story, Cost, Claim), and you pick one. |
+| 2026-12-12 | For a long script, three full scripts would cost three times the time and money, and the opening is what decides the rest. | The three are openings only. Use This writes the rest after the one you pick, and keeps it word for word. |
+| 2026-12-12 | The two versions you did not pick would clutter the scripts folder. | Nothing is written before the pick, and the other two live only in the generation log. |
+| 2026-12-12 | The writer never learned from the scripts you edited into shape. | Train on this keeps the final, the diff and the reason, and up to 3 trained scripts go to the writer as examples, from this Mac. |
+| 2026-12-12 | The log was spread over files that had to be opened one at a time to train anything. | Each run is one complete file, with a README, and Export Training Data... makes one .jsonl file. |
 
 ## Code
 
-`ScriptEditing.swift` and `ScriptFile.swift`. Generating: `GenerateScriptSheet.swift`, `ScriptRatingBar.swift`, `ScriptMaker.swift` and `ReelWords.swift` in `Prompter`, and `ScriptWriter.swift`, `ScriptFeedback.swift`, `GenerationLog.swift`, `ContentLibrary.swift` and `PageText.swift` in `Assist`.
+`ScriptEditing.swift` and `ScriptFile.swift`. Generating: `GenerateScriptSheet.swift`, `ScriptRatingBar.swift`, `ScriptMaker.swift` and `ReelWords.swift` in `Prompter`, and `ScriptWriter.swift` (angles and stages), `ScriptFeedback.swift`, `GenerationLog.swift` (records, export, examples, README), `ContentLibrary.swift` and `PageText.swift` in `Assist`.

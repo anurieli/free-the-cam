@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.45 (2026-12-12)
+
+- Generate Script writes three versions at the same time, a Story, a Cost and a Claim, and shows them under Pick one: side by side, or as A, B and C when the panel is narrow. Use This turns the one you pick into your script and opens it. Discard drops all three. Nothing is written to your scripts folder before you pick, and the other two stay in the generation log. If one or two fail you still get the rest. Generate Again also makes three.
+- Long scripts: the three are openings. Use This writes the rest after the one you pick and keeps it word for word. If that fails, the three openings come back.
+- Train on this, beside Good and Bad: keeps the script as you left it, what you changed from the version you picked, and your reason. The next scripts are written with up to 3 of your trained scripts as examples, the same type first. It stays on this Mac.
+- The generation log holds everything about a run in one file: the three versions and how long each took, the calls that failed, what was picked, each rating and each Train on this, with the app version. Files are named with the time and a short title. A README in the folder says what each field means.
+- Settings, AI, Scripts has Export Training Data..., which saves every run as one .jsonl file.
+
 ## 1.44 (2026-12-12)
 
 - Rooms is now called Frame expansion. For engineers: docs/FRAME-EXPANSION.md explains how it works, where the prompt is kept, what goes to KIE, and every file that is part of it.

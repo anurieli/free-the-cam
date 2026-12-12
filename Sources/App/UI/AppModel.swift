@@ -1587,7 +1587,7 @@ final class AppModel: ObservableObject {
         showGenerate = true
     }
 
-    /// Writes a script in the background and opens it when it is done. The sheet has already closed; the script panel shows the write.
+    /// Writes three versions in the background; the script panel shows them to pick from. The sheet has already closed; the script panel shows the write.
     /// With `again`, another of that script, from the same choices.
     func startGenerating(again script: URL? = nil) {
         guard state == .idle, !scriptMaker.writingScript else { return }
@@ -1599,9 +1599,9 @@ final class AppModel: ObservableObject {
         Task {
             // A take may have started since the click.
             guard state == .idle else { return }
-            let url: URL?
-            if let script { url = await scriptMaker.again(script) } else { url = await scriptMaker.generate() }
-            if let url { openGenerated(url) }
+            if let script { await scriptMaker.again(script) } else { await scriptMaker.generate() }
+            // The three versions are waiting in the script panel; it opens on Use This.
+            if scriptMaker.choices != nil, prompter.layout == .hidden { prompter.layout = .side }
         }
     }
 
