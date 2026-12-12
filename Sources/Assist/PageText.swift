@@ -15,8 +15,8 @@ package enum PageText {
 
     /// Tags, scripts and styles out, entities read, blank runs closed, cut to `limit` characters.
     package static func plain(html: String, limit: Int = 40_000) -> String {
-        var text = strip("<(script|style|noscript|template)\\b[^>]*>.*?</\\1\\s*>", in: html, with: "")
-        text = strip("<!--.*?-->", in: text, with: "")
+        var text = strip("(?s)<(script|style|noscript|template)\\b[^>]*>.*?</\\1\\s*>", in: html, with: "")
+        text = strip("(?s)<!--.*?-->", in: text, with: "")
         text = strip("</?(p|br|div|li|ul|ol|tr|table|section|article|header|footer|h[1-6]|blockquote|pre)\\b[^>]*>", in: text, with: "\n")
         text = strip("<[^>]*>", in: text, with: "")
         text = decode(text)

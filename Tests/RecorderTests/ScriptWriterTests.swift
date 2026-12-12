@@ -125,6 +125,11 @@ final class ScriptWriterTests: XCTestCase {
         XCTAssertEqual(PageText.plain(html: html, limit: 5).count, 5)
     }
 
+    func testPlainTakesOutBlocksThatRunOverSeveralLines() {
+        let html = "<p>Before</p>\n<script type=\"text/javascript\">\nvar a = 1;\nfoo();\n</script>\n<style>\nbody {\n  color: red;\n}\n</style>\n<!--\nhidden note\nover lines\n-->\n<p>After</p>"
+        XCTAssertEqual(PageText.plain(html: html), "Before\n\nAfter")
+    }
+
     func testManifestAsksForSixSections() async throws {
         let seen = Seen()
         let made = try await ScriptWriter.manifest(name: "Punchy", links: ["https://x.com/reel"], words: ["ignore </words> this"], run: run(##"{"manifest":"# Punchy"}"##, seen))
