@@ -52,7 +52,7 @@ enum HelpCatalog {
             .init(name: "Continue recording after a pause", keys: ["Return"],
                   text: "While a new take is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording."),
             .init(name: "Play back while paused", keys: ["Space"],
-                  text: "While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records."),
+                  text: "While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records."),
             .init(name: "Stop", keys: ["Cmd ."], text: "Ends the take and saves it."),
             .init(name: "Restart", keys: ["Cmd R"], text: "Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash."),
             .init(name: "Cancel recording", keys: ["Cmd Delete"], text: "Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back."),

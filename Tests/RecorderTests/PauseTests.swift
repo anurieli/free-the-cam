@@ -152,4 +152,11 @@ final class PauseTests: XCTestCase {
         XCTAssertFalse(AppModel.followsVoice(playing: true))
         XCTAssertTrue(AppModel.followsVoice(playing: false), "paused and not playing, reading ahead still moves the script")
     }
+
+    func testPlaybackTakesTheCamerasPlaceOnlyWhilePausedWithAPlacePicked() {
+        XCTAssertTrue(PreviewNSView.showsPlayback(paused: true, loaded: true, playhead: true))
+        XCTAssertFalse(PreviewNSView.showsPlayback(paused: false, loaded: true, playhead: true), "recording again shows the live camera")
+        XCTAssertFalse(PreviewNSView.showsPlayback(paused: true, loaded: false, playhead: true), "nothing to show until the take is read")
+        XCTAssertFalse(PreviewNSView.showsPlayback(paused: true, loaded: true, playhead: false), "paused with nothing picked shows the live camera")
+    }
 }

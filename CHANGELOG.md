@@ -14,6 +14,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Follow Voice ignores a paused take playing back, so watching it never moves the script past the line you mean to redo. Paused and not playing, it still listens.
 - Scrap pressed again starts a new cut once you have started speaking again, even before your words are written out.
 
+- Paused playback shows in the camera's place, mirrored, zoomed and framed like the live picture, so nothing jumps when it starts. A screen in the picture stays live.
 ## 1.44 (2026-12-12)
 
 - Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 25 cents, up to 50 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.

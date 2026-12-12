@@ -42,18 +42,27 @@ final class PreviewNSView: NSView {
         preview.session = model.engine.session
         screen.videoGravity = .resize
         clip.addSublayer(screen)
-        for layer in [preview, clip] {
+        played.player = model.playback.player
+        played.isHidden = true
+        for layer in [preview, played, clip] {
             layer.masksToBounds = true
             frameLayer.addSublayer(layer)
         }
         model.scene.onLayout = { [weak self] in self?.needsLayout = true }
-        // The camera's size can change at any time.
-        sizes = model.objectWillChange.merge(with: model.clock.$width.removeDuplicates().map { _ in })
+        // The camera's size can change at any time, and a paused take's playback comes and goes.
+        sizes = model.objectWillChange
+            .merge(with: model.clock.$width.removeDuplicates().map { _ in },
+                   model.clock.$bar.map { $0.playhead != nil }.removeDuplicates().map { _ in })
             .receive(on: RunLoop.main).sink { [weak self] _ in self?.needsLayout = true }
     }
 
+    /// The paused take's picture shows in place of the camera once a place is picked on the bar.
+    nonisolated static func showsPlayback(paused: Bool, loaded: Bool, playhead: Bool) -> Bool { paused && loaded && playhead }
+
     private let frameLayer = CALayer()
     private let preview = AVCaptureVideoPreviewLayer()
+    /// A paused take playing back, placed, mirrored and zoomed exactly as the camera is, so nothing jumps.
+    private let played = AVPlayerLayer()
     private var screen: AVSampleBufferDisplayLayer { model.scene.screen.display }
     /// Shows only the part of the screen with something in it.
     private let clip = CALayer()
@@ -79,9 +88,14 @@ final class PreviewNSView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         frameLayer.frame = shown
-        preview.transform = CATransform3DIdentity
-        preview.frame = flipped(place.camera)
-        if model.isMirrored(model.cameraID) { preview.transform = CATransform3DMakeScale(-1, 1, 1) }
+        let playing = Self.showsPlayback(paused: model.pausedHere, loaded: model.playbackLoaded, playhead: clock.bar.playhead != nil)
+        for layer in [preview, played] as [CALayer] {
+            layer.transform = CATransform3DIdentity
+            layer.frame = flipped(place.camera)
+            if model.isMirrored(model.cameraID) { layer.transform = CATransform3DMakeScale(-1, 1, 1) }
+        }
+        preview.isHidden = playing
+        played.isHidden = !playing
         clip.isHidden = place.screen == nil
         if let r = place.screen, let whole = model.scene.screenSize {
             clip.frame = flipped(r)
@@ -89,10 +103,13 @@ final class PreviewNSView: NSView {
             screen.frame = CGRect(x: -part.minX * k, y: (part.maxY - whole.height) * k, width: whole.width * k, height: whole.height * k)
         }
         preview.cornerRadius = scene.mode == .background ? place.radius : 0
+        played.cornerRadius = preview.cornerRadius
         clip.cornerRadius = scene.mode == .overlay ? place.radius : 0
         // All of the camera, even if its size is not known yet.
         preview.videoGravity = model.scene.frame == .native && scene.mode == .camera ? .resizeAspect : .resizeAspectFill
+        played.videoGravity = preview.videoGravity
         preview.zPosition = scene.mode == .background ? 2 : 0
+        played.zPosition = preview.zPosition
         clip.zPosition = 1
         CATransaction.commit()
         front = place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
@@ -184,8 +201,6 @@ struct PreviewArea: View {
     var body: some View {
         ZStack {
             PreviewView(model: model)
-            // Paused, with a place picked on the bar: the take plays back here, over the camera.
-            if model.pausedHere, model.playbackLoaded { PausedPicture(clock: model.clock, player: model.playback.player) }
             RemoveScreenButton(scene: model.scene)
             emptyMessage
             GeometryReader { geo in
@@ -267,18 +282,6 @@ struct PreviewArea: View {
 
     private func message(_ text: String) -> some View {
         Text(text).font(.system(size: 28, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
-    }
-}
-
-/// The paused take's picture, shown once the playhead is set.
-private struct PausedPicture: View {
-    @ObservedObject var clock: ClockModel
-    let player: AVPlayer
-
-    var body: some View {
-        if clock.bar.playhead != nil {
-            PlayerView(player: player).allowsHitTesting(false).accessibilityLabel("Playback of the take")
-        }
     }
 }
 
