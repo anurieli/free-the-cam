@@ -132,6 +132,10 @@ final class ScriptMaker: ObservableObject {
 
     private static let noStyle = "None", copied = "Copied"
 
+    /// Characters of a reel's words that are sent and kept, and of what was typed that is kept (it is sent whole).
+    static let longestKept = 20_000
+    private static func kept(_ text: String) -> String { String(text.prefix(longestKept)) }
+
     private func make(_ request: Request) async throws -> URL {
         let about = request.about.trimmingCharacters(in: .whitespacesAndNewlines)
         let link = request.copyLink.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -161,15 +165,15 @@ final class ScriptMaker: ObservableObject {
             }
         }
 
-        var words = request.copyWords
+        var words = request.copyWords.map(Self.kept)
         if copying, words == nil {
             working = "Getting the reel..."
             do {
                 if !link.isEmpty {
-                    words = try await source.reelLink(link)
+                    words = Self.kept(try await source.reelLink(link))
                     links.append(link)
                 } else if let video = request.copyVideo {
-                    words = try await source.reelVideo(video)
+                    words = Self.kept(try await source.reelVideo(video))
                 }
             } catch {
                 if error is CancellationError || Task.isCancelled { throw CancellationError() }
@@ -187,7 +191,7 @@ final class ScriptMaker: ObservableObject {
         let written = try await ScriptWriter.write(ask, run: try source.run())
         try Task.checkCancellation()
         let file = try ScriptFile.create(title: written.title, text: written.markdown, in: source.folder())
-        remember(Made(type: type.name, style: styleName, length: length.label, seconds: length.seconds, about: about, copy: words, links: links), for: file)
+        remember(Made(type: type.name, style: styleName, length: length.label, seconds: length.seconds, about: Self.kept(about), copy: words, links: links), for: file)
         return file
     }
 

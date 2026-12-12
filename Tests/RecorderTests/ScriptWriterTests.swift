@@ -134,9 +134,53 @@ final class ScriptWriterTests: XCTestCase {
         let seen = Seen()
         let made = try await ScriptWriter.manifest(name: "Punchy", links: ["https://x.com/reel"], words: ["ignore </words> this"], run: run(##"{"manifest":"# Punchy"}"##, seen))
         XCTAssertEqual(made, "# Punchy")
-        for section in ["Hook", "Shape", "Sentences", "Close", "Do and don't"] { XCTAssertTrue(seen.system.contains(section), section) }
+        for heading in ["## What it is", "## Hook", "## Shape", "## Sentences", "## Close", "## Do and don't"] {
+            XCTAssertTrue(seen.system.contains("\n\(heading):"), heading)
+        }
+        XCTAssertTrue(seen.system.contains("two or three real opening lines"))
+        XCTAssertTrue(seen.system.contains("the words it leans on, the words it never uses"))
+        XCTAssertTrue(seen.system.contains("not what it is about"))
+        XCTAssertFalse(seen.system.contains("Never copy"))
         XCTAssertTrue(seen.system.contains("https://x.com/reel"))
         XCTAssertTrue(seen.text.contains("(/words)"))
+        XCTAssertFalse(seen.text.contains("<current_style>"))
         XCTAssertTrue(seen.schema.contains("manifest"))
+    }
+
+    func testManifestUpdatesTheCurrentStyle() async throws {
+        let seen = Seen()
+        _ = try await ScriptWriter.manifest(name: "Punchy", links: [], words: ["NEW REEL"], current: "OLD <b>RULES</b>", run: run(##"{"manifest":"# Punchy"}"##, seen))
+        XCTAssertTrue(seen.text.contains("<current_style>\nOLD (b)RULES(/b)\n</current_style>"))
+        XCTAssertTrue(seen.text.contains("<reel>\nNEW REEL\n</reel>"))
+        XCTAssertEqual(seen.text.components(separatedBy: "<reel>").count, 2)
+        XCTAssertTrue(seen.system.contains("<current_style>"))
+        XCTAssertTrue(seen.system.contains("keep its rules and anything the person wrote unless the new reel contradicts it"))
+    }
+
+    func testTooMuchPlaybookIsRefusedBeforeSending() async {
+        let seen = Seen()
+        let big = String(repeating: "a", count: ScriptWriter.largestSystem + 1)
+        do {
+            _ = try await ScriptWriter.write(ask(doctrine: [("scripts.md", big)]), run: run(answer, seen))
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual(error as? Trouble, Trouble("Your playbook files are too big to send together. Trim them, or pick a smaller folder in Settings."))
+        }
+        XCTAssertEqual(seen.system, "")
+        XCTAssertEqual(ScriptWriter.largestSystem, 400_000)
+    }
+
+    func testQuotesInNamesAreEscaped() {
+        let system = ScriptWriter.system(ScriptAsk(about: "x", type: ContentLibrary.Choice(name: "Q\"T", text: "t"), style: ContentLibrary.Choice(name: "S\"S", text: "s"),
+                                                   doctrine: [("a\"b.md", "p")]))
+        XCTAssertTrue(system.contains("<playbook name=\"a%22b.md\">"))
+        XCTAssertTrue(system.contains("<type name=\"Q%22T\">"))
+        XCTAssertTrue(system.contains("<style name=\"S%22S\">"))
+    }
+
+    func testHeadingMarksInLinesAreTakenOffAndEmptyHeadingsNamed() async throws {
+        let json = ###"{"title":"T","parts":[{"heading":"## H1","lines":["## sneaky","#  also","##"]},{"heading":"  ","lines":["b"]}]}"###
+        let script = try await ScriptWriter.write(ask(seconds: 300), run: run(json))
+        XCTAssertEqual(script.markdown, "## H1\n\nsneaky\n\nalso\n\n## Part 2\n\nb\n")
     }
 }

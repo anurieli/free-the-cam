@@ -158,6 +158,23 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertEqual(url.flatMap(m.made)?.links, ["https://x"])
     }
 
+    func testReelWordsAndAboutAreCappedWhenKept() async throws {
+        let long = String(repeating: "w", count: ScriptMaker.longestKept + 500)
+        let m = maker(reel: long)
+        m.about = long
+        m.style = .copy
+        m.copyLink = "https://x"
+        let url = await m.generate()
+        let made = try XCTUnwrap(url.flatMap(m.made))
+        XCTAssertEqual(ScriptMaker.longestKept, 20_000)
+        XCTAssertEqual(made.copy?.count, 20_000)
+        XCTAssertEqual(made.about.count, 20_000)
+        let text = try XCTUnwrap(calls.texts.first)
+        // The reel's words are cut before they are sent; what was typed is sent whole.
+        XCTAssertTrue(text.contains("<copy_this_style>\n" + String(long.prefix(20_000)) + "\n</copy_this_style>"))
+        XCTAssertTrue(text.contains("<about>\n" + long + "\n</about>"))
+    }
+
     func testCopyThatFailsSaysSo() async throws {
         let m = maker(reelFails: true)
         m.style = .copy
