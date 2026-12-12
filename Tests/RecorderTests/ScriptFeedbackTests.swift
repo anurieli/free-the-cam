@@ -78,6 +78,16 @@ final class ScriptFeedbackTests: XCTestCase {
         XCTAssertTrue(text.contains("## broken heading"))
     }
 
+    func testUnreadableFileIsNeverOverwritten() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let bytes = Data([0xFF, 0xFE, 0x80, 0x81, 0x0A, 0xC3, 0x28])
+        try bytes.write(to: file)
+        let log = ScriptFeedback(file: file)
+        XCTAssertTrue(log.all().isEmpty)
+        XCTAssertThrowsError(try log.save(rating("x.md")))
+        XCTAssertEqual(try Data(contentsOf: file), bytes)
+    }
+
     func testNoFileIsEmpty() {
         let log = ScriptFeedback(file: file)
         XCTAssertTrue(log.all().isEmpty)

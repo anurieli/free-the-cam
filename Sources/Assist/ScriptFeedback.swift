@@ -81,8 +81,12 @@ package struct ScriptFeedback: Sendable {
     }
 
     /// Adds on top. An entry for the same script file is replaced.
+    /// A file that is there but cannot be read is never overwritten: this throws.
     package func save(_ rating: ScriptRating) throws {
-        var lines = lines
+        var lines: [String] = []
+        if FileManager.default.fileExists(atPath: file.path) {
+            lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+        }
         let script = Self.name(rating.script)
         var i = 0
         while i < lines.count {
