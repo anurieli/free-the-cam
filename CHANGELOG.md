@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.40 (unreleased)
+## 1.42 (unreleased)
 
 - Generate Script, with `Cmd+Shift+N` and in the script menu. Say what it is about or paste a link, pick a type, a style and a length from 30 seconds to 10 minutes, and a script is written and opens ready to read. It is always a new file, never during a take, and long ones come in parts that each stand alone. It uses your Claude plan.
 - Generate closes the sheet at once and the script is written in the background. The script panel says "Generating script..." with the step it is on and a Cancel button, in place of the open script, which comes back if the write is cancelled or fails. A failure shows as a red line at the top of the panel with Try Again and Dismiss. Generate Again does the same.
@@ -18,6 +18,20 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Limits: a reel's words to 20,000 characters. Playbook text over 400,000 characters is refused with a message and nothing is sent. YouTube links fetch sound the app can open.
 - A generation log. Every script the app writes is kept, with what you put in, what was pulled in, exactly what was sent, what came out and each Good or Bad you gave it, in one file each in `~/Library/Application Support/Free the Cam/Generations`. Settings, AI, Scripts has Show in Finder for it. It stays on this Mac, is never sent anywhere and is never deleted by the app.
 - A new script goes in Recent Scripts first, and the app says so when it can't open it right away. A Why you typed is kept when you switch scripts or start a take.
+
+## 1.41.1 (unreleased)
+
+- Zoom can be changed while you record. Picture opens during a take and only Zoom is live; the rest waits. The change is noted at that moment, so the finished video zooms at the same point.
+- The Zoom slider sticks to Wide, 1.5x, 2x and 3x, and the left, right, up and down sliders stick to the middle, so they are easy to land on.
+
+## 1.41 (unreleased)
+
+- Zoom, in Picture. Zoom in on the middle of any camera, from 1x to 4x, with sliders to look left, right, up and down. It is kept for each camera, and shows in the preview, the editor and every export. The recording keeps the whole picture at the camera's own size; only the finished video is zoomed. Picture says how much of the camera's picture is shown.
+- Desk View is taken out of the camera menus. Moving the camera does the same.
+- Camera look is now Wider view (Center Stage) and Video Effects, shown only for a camera that has them.
+
+## 1.40 (2026-12-12)
+
 - Camera look, in Picture. It shows only what the camera in use can do: Center Stage on or off (the wide lens, following you), an iPhone's Desk View as a camera with a way back, and a Video Effects button for the Mac's Studio Light, portrait and reactions panel. A camera that can do none shows nothing. The Mac gives apps no zoom or focus, so there are none.
 - An iPhone's Desk View now shows in the camera menus, and can be the second camera.
 

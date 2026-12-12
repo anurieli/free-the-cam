@@ -255,7 +255,8 @@ package struct EditMedia {
         var video: AVMutableVideoComposition?
         let colored = colors.contains { $0.grade != nil }
         stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
-        if let videoOut, hasScreen || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty {
+        let zoomed = scenes.contains { $0.scene.isZoomed }
+        if let videoOut, hasScreen || zoomed || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = frameSize(t)
@@ -266,7 +267,7 @@ package struct EditMedia {
                                  colors: colored ? colors : [], shapes: stretched, passthrough: passthrough ? videoOut.trackID : nil)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
-            let plain = !hasScreen && shape == .native && t.hidden.isEmpty && !mixed && !colored && base.transform == .identity
+            let plain = !hasScreen && !zoomed && shape == .native && t.hidden.isEmpty && !mixed && !colored && base.transform == .identity
             if plain, !stretched.isEmpty {
                 var parts: [CMTimeRange] = []
                 for run in stretched {
