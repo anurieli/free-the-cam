@@ -1,0 +1,54 @@
+import Foundation
+
+/// Plain text out of a web page the person linked. No AppKit: this is string work.
+package enum PageText {
+    /// Lines that are only an http or https link.
+    package static func links(in text: String) -> [String] {
+        text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { ($0.hasPrefix("http://") || $0.hasPrefix("https://")) && !$0.contains(where: \.isWhitespace) }
+    }
+
+    private static func strip(_ pattern: String, in text: String, with replacement: String) -> String {
+        text.replacingOccurrences(of: pattern, with: replacement, options: [.regularExpression, .caseInsensitive])
+    }
+
+    /// Tags, scripts and styles out, entities read, blank runs closed, cut to `limit` characters.
+    package static func plain(html: String, limit: Int = 40_000) -> String {
+        var text = strip("<(script|style|noscript|template)\\b[^>]*>.*?</\\1\\s*>", in: html, with: "")
+        text = strip("<!--.*?-->", in: text, with: "")
+        text = strip("</?(p|br|div|li|ul|ol|tr|table|section|article|header|footer|h[1-6]|blockquote|pre)\\b[^>]*>", in: text, with: "\n")
+        text = strip("<[^>]*>", in: text, with: "")
+        text = decode(text)
+        var lines: [String] = []
+        for raw in text.components(separatedBy: .newlines) {
+            let line = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if line.isEmpty, lines.last?.isEmpty ?? true { continue }
+            lines.append(line)
+        }
+        let joined = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(joined.prefix(limit))
+    }
+
+    private static let named = ["&nbsp;": " ", "&quot;": "\"", "&apos;": "'", "&lt;": "<", "&gt;": ">", "&ndash;": "-", "&mdash;": "-", "&hellip;": "...", "&rsquo;": "'", "&lsquo;": "'", "&ldquo;": "\"", "&rdquo;": "\""]
+
+    /// Named and numeric entities. `&amp;` goes last so `&amp;lt;` stays `&lt;`.
+    private static func decode(_ text: String) -> String {
+        var out = text
+        for (entity, plain) in named { out = out.replacingOccurrences(of: entity, with: plain) }
+        if let numeric = try? NSRegularExpression(pattern: "&#(x[0-9a-fA-F]+|[0-9]+);") {
+            let ns = out as NSString
+            var result = ""
+            var last = 0
+            for match in numeric.matches(in: out, range: NSRange(location: 0, length: ns.length)) {
+                result += ns.substring(with: NSRange(location: last, length: match.range.location - last))
+                let digits = ns.substring(with: match.range(at: 1))
+                let code = digits.hasPrefix("x") || digits.hasPrefix("X") ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits)
+                result += code.flatMap(Unicode.Scalar.init).map { String(Character($0)) } ?? ns.substring(with: match.range)
+                last = match.range.location + match.range.length
+            }
+            out = result + ns.substring(from: last)
+        }
+        return out.replacingOccurrences(of: "&amp;", with: "&")
+    }
+}
