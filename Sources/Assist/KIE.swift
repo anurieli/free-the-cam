@@ -89,7 +89,7 @@ package enum KIE {
     }
 
     /// Asks KIE to make the room. Gives back the task to wait for.
-    /// `images[0]` is the canvas, the picture that is changed; the rest show KIE the things to put in the room (`sheet`). `mask` is the canvas's mask, the same size as it:
+    /// `images[0]` is the canvas, the picture that is changed; the rest show KIE the room it is set in (`sheet`). `mask` is the canvas's mask, the same size as it:
     /// clear is painted, solid is kept. The canvas is 16:9, and comes back at 3840 x 2160.
     package static func start(prompt: String, images: [URL], mask: URL, key: String, send: Send) async throws -> String {
         let input: [String: Any] = [
@@ -187,7 +187,7 @@ package enum KIE {
     The camera
     - The same camera position, height, tilt, lens and perspective as the photo. Straight lines stay straight and aim at the photo's own vanishing points.
     - An ordinary room with flat walls, built square. Wall corners, door frames and window frames are upright, and the lines where walls meet the ceiling and the floor are straight. Nothing bows, leans, bends or stretches toward the corners of the picture: no fisheye, no warped walls, no slanted ceiling.
-    - Above the photo is more of the wall its top edge shows, going straight up. A ceiling is shown only where the room's height would put it in view, flat and plain.
+    - Above the photo is more of the wall its top edge shows, going straight up, in exactly the color and brightness it has at the photo's top edge.
     - The same focus. What is close to the camera (a microphone, the near desk) is as blurred outside the photo as it is inside, and the background is as soft as the photo's background. Nothing outside is sharper or cleaner than the photo.
     - The same exposure, white balance, contrast, color and grain. Light comes only from the sources the photo shows or implies, and falls off with distance from them. Just outside each edge, the brightness and color are the same as just inside it.
 
@@ -200,35 +200,40 @@ package enum KIE {
     - No hands, arms, sleeves or any other part of a person outside the photo. No other people.
 
     Finish
-    - A real, lived-in room photographed as it is: natural and slightly imperfect, nothing staged or glossy. No text or logos other than the ones on the laptop and the mug. No borders, frames, vignettes, split screens or leftover gray or flat brown.
+    - A real, lived-in room photographed as it is: natural and slightly imperfect, nothing staged or glossy. No text or logos other than the ones the reference room shows. No borders, frames, vignettes, split screens or leftover gray or flat brown.
     """
 
-    /// The picture of the things every room has, the same ones every time, so two takes look like one desk: one sheet with the laptop, the mug and the bookshelf side by side.
-    /// It is a file in the app, and goes to KIE after the canvas, as the second image. One sheet, not three pictures: KIE copies them as well, for under half the price.
-    package static let sheet = "things"
+    /// The picture of the room every take is set in, the same one every time, so two takes look like one room: a walnut desk with the Cut The Edge laptop, a notebook and the black Cut The Edge mug,
+    /// a framed poster on the left wall, a plant and a bookcase with a small statue at the right, a flat ceiling with crown moulding. Its middle, where the frame and the frame's own walls go, is flat gray:
+    /// with the walls shown there, KIE copied them and the frame looked pasted in. It is a file in the app, and goes to KIE after the canvas, as the second image.
+    package static let sheet = "room"
 
-    /// What is on the desk, in every room.
-    package static let onDesk = """
-    The second image is a sheet of three things to put in the room: a laptop on its left, a mug in its middle and a bookcase on its right. They are the same objects as on the sheet, but they are in this room now: lit only by the room's own light, with the shadows and reflections that light gives, and as soft as the photo is at their distance.
-    - On the desk's left side, wholly left of the photo, stands the laptop from the sheet: that exact black MacBook Pro, with that exact Cut The Edge sticker under the Apple logo. It is open and faces the person, so the camera sees the back of its lid and the sticker. A 14 inch laptop: its lid is no wider than the person's shoulders.
-    - On the desk's right side, wholly right of the photo, stands the mug from the sheet: that exact white mug with its handle, its Cut The Edge logo facing the camera. An ordinary coffee mug, clearly smaller than the person's head.
-    - Nothing else is on the desk: no notebook, no pen, no second cup, no cables.
+    /// What every room has, from the reference room.
+    package static let reference = """
+    The second image is the reference room: the room this picture is always set in, seen by the same camera. Its large flat gray area is not part of the room: it only covers the place where the photo and the photo's own surroundings go. What the reference shows on the desk is in this picture too, each thing where the reference has it, the same object in the same design at the same size:
+    - The same walnut desk with the same grain, clear and tidy.
+    - On the desk's left front, the same open black MacBook Pro seen from behind, with the Apple logo and the same Cut The Edge sticker on its lid. The whole laptop is below the photo's bottom edge, with a strip of bare desk between the photo and the top of its lid.
+    - On the desk's right, the same notebook with its pen, and the same matte black Cut The Edge mug with coffee in it. Both are below the photo's bottom edge.
+    - Nothing else is on the desk: no other things, no second cup, no cables.
+    - The reference shows the desk without a microphone. A microphone the photo's bottom edge cuts through still carries on below the photo, in front of the desk and of anything on the desk that is behind it.
+    - The light, the time of day, the exposure and the white balance are the photo's. In a dim or lamp-lit photo the desk and everything on it are dim and lamp-lit in the same way, with the shadows that light gives.
     """
 
-    /// The room every take gets unless the person describes another: simple, with one bookshelf, so two takes look like one room.
+    /// The room every take gets unless the person describes another: the reference room as it is, so two takes look like one room.
     package static let defaultRoom = """
-    - A simple, uncluttered home office in the same home as the photo. The walls, doors, windows, ceiling and floor are the photo's own, carried on. Where the photo shows a plain wall at an edge, the wall carries on plain.
-    - The desk is a plain dark walnut desk with a matte top, clear and tidy.
-    - One bookcase, the one from the sheet, with its plant on top, stands on the floor against the wall behind the person, at the right side of the picture, well clear of the photo's edges. It is a real piece of furniture in this room, about 180 cm tall, so it stands taller than the seated person, and its foot is on the floor, hidden behind the desk where the desk is in front of it. The room's light falls on it and it casts a soft shadow on the wall. Its books are a real person's books: mixed sizes and colors, some leaning, not arranged. It is the only bookcase and the only added furniture. No furniture starts at, or runs along, an edge of the photo.
+    - The room is the reference room, with each thing where the reference has it in the picture, the same object in the same design at the same size: on the side wall at the left, the same framed poster; at the right, the same fiddle-leaf plant on its wooden stand, and at the right edge the same walnut bookcase with the same books and things on its shelves and the same small bronze statue on top; the same wood floor and white baseboards beside the desk; the same flat ceiling with its crown moulding and small recessed lights. Nothing else is added: no other furniture.
+    - Where the reference is gray, the room is the photo's own room, carried on from the photo's four edges by the rules above: its walls, doors, door frames, lamps, furniture and light go on from exactly where the edges cut them, up to the ceiling, out to the two side walls and down behind the desk. Nothing from the reference is put there, and no door, wall corner or beam is invented there.
+    - The walls are the photo's walls in the photo's own color, and the reference's side walls and ceiling take that color and the photo's light too.
+    - Something the photo's edges cut through (a door, a bed, a lamp, a coat) carries on where it is, as far as it really goes. A reference thing that would stand in its way moves a little aside along the same wall, or is left out. It is never put in front of the photo.
     """
 
-    /// Added to a room the person describes: the sheet's bookshelf is the default room's.
-    package static let noShelf = "- The bookcase on the sheet is left out, unless this room is said to have one."
+    /// Added to a room the person describes: the desk and what is on it stay the reference's, the rest of the reference room is the default room's.
+    package static let ownRoom = "- From the reference, this room keeps only the desk and what is on it. The reference's poster, plant, bookcase, floor and ceiling are left out, unless this room is said to have them."
 
-    /// What KIE is told for a room: the rules, what is on the desk, then the room the person wished for, or the default one (for no wish, or the default one's own words, as a saved room keeps them).
+    /// What KIE is told for a room: the rules, what every room has, then the room the person wished for, or the default one (for no wish, or the default one's own words, as a saved room keeps them).
     package static func words(_ wish: String) -> String {
         let clean = wish.trimmingCharacters(in: .whitespacesAndNewlines)
-        return guide + "\n\nOn the desk\n" + onDesk + "\n\nThe room\n" + (clean.isEmpty || clean == defaultRoom ? defaultRoom : clean + "\n" + noShelf)
+        return guide + "\n\nThe reference room\n" + reference + "\n\nThe room\n" + (clean.isEmpty || clean == defaultRoom ? defaultRoom : clean + "\n" + ownRoom)
     }
 }
 

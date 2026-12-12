@@ -1,7 +1,7 @@
 import Assist
 import Foundation
 
-/// The sheet of things every room has (`KIE.sheet`): the laptop, the mug and the bookcase, side by side in one picture.
+/// The picture of the room every take is set in (`KIE.sheet`): the desk with the laptop and the mug, the poster, the plant and the bookcase, gray where the frame and its own walls go.
 /// It is a file in the app, `Resources/Room` in the repo, so every room is made with the very same ones.
 enum RoomThings {
     /// In the app, or beside the sources when run from the repo (`swift run`, the tests).

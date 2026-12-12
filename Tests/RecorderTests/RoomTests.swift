@@ -645,7 +645,7 @@ final class RoomTests: XCTestCase {
 
     /// Light the model changed in one part of the frame is put back there, and carried out beside that part; the rest is left alone.
     func testRelightFollowsLocalLight() {
-        let place = plainPlace, w = 1280, x0 = Int(place.minX), real = SIMD3(150, 120, 90), dark = SIMD3(90, 72, 54)
+        let place = plainPlace, w = 1280, x0 = Int(place.minX), real = SIMD3(150, 120, 90), dark = SIMD3(125, 100, 75)
         let frame = flat(Int(place.width), Int(place.height), real)
         // The model darkened everything left of a line a third of the way into the frame.
         let model = painted(w, 720) { x, _ in x < x0 + 192 ? dark : real }
@@ -665,6 +665,37 @@ final class RoomTests: XCTestCase {
         XCTAssertLessThan(pixel(out, w, x0 + 208, y0 + 208).x, 60, "the thing itself stays dark")
         close(pixel(out, w, x0 + 260, y0 + 208), real, within: 3, "beside it")
         close(pixel(out, w, x0 + 208, y0 + 150), real, within: 3, "above it")
+    }
+
+    /// A big part of the frame the model drew again (a doorway it closed, a wall where the hall was) is not light either: the room beside it is not darkened or brightened by it.
+    func testRelightIgnoresABigPartDrawnAgain() {
+        let place = plainPlace, w = 1280, x0 = Int(place.minX), y0 = Int(place.minY), real = SIMD3(150, 120, 90)
+        // The real frame has a dark hall in its top left corner, a quarter of its width and height. The model drew plain wall there.
+        let frame = painted(Int(place.width), Int(place.height)) { x, y in x < Int(place.width) / 4 && y < Int(place.height) / 4 ? SIMD3(50, 45, 40) : real }
+        let out = bytes(RoomCanvas.relight(aligned: flat(w, 720, real), real: frame, place: place))
+        close(pixel(out, w, x0 - 20, y0 + 30), real, within: 3, "left of the hall")
+        close(pixel(out, w, x0 + 40, y0 - 20), real, within: 3, "above the hall")
+        close(pixel(out, w, x0 - 20, y0 - 20), real, within: 3, "off its corner")
+    }
+
+    /// An answer that carries the frame's wall on has no line where the frame ended. One whose wall is another color from the frame's edge out has a strong one, a thing that stops at the frame's top has some,
+    /// and a desk under the frame adds nothing.
+    func testStepIsTheLineTheAnswerDrewAroundTheFrame() {
+        let place = plainPlace, b = Int(place.maxY), x0 = Int(place.minX), y0 = Int(place.minY), real = SIMD3(150, 120, 90)
+        XCTAssertEqual(RoomCanvas.step(answer: flat(1280, 720, real), place: place), 0, accuracy: 0.5)
+        let desk = painted(1280, 720) { _, y in y >= b ? SIMD3(60, 40, 30) : real }
+        XCTAssertEqual(RoomCanvas.step(answer: desk, place: place), 0, accuracy: 0.5, "the bottom edge is the desk's")
+        let other = painted(1280, 720) { x, y in place.contains(CGPoint(x: x, y: y)) ? real : SIMD3(110, 100, 95) }
+        XCTAssertGreaterThan(RoomCanvas.step(answer: other, place: place), 20, "another wall starts at the frame's edge")
+        // A lamp's glow that stops at the frame's top, over the middle third of its width.
+        let third = Int(place.width) / 3
+        let glow = painted(1280, 720) { x, y in y >= y0 && y < b && x >= x0 + third && x < x0 + 2 * third ? SIMD3(240, 230, 200) : real }
+        let cut = RoomCanvas.step(answer: glow, place: place)
+        XCTAssertGreaterThan(cut, 5)
+        XCTAssertLessThan(cut, RoomCanvas.step(answer: other, place: place))
+        // The same glow carried on above the frame: no line along the top.
+        let carried = painted(1280, 720) { x, y in y < b && x >= x0 + third && x < x0 + 2 * third ? SIMD3(240, 230, 200) : real }
+        XCTAssertLessThan(RoomCanvas.step(answer: carried, place: place), cut / 2)
     }
 
     /// A gray picture's value at (x, y) from the top left.

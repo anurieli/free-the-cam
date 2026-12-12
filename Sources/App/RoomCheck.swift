@@ -205,7 +205,7 @@ enum RoomCheck {
         for (n, c) in choices.enumerated() {
             let fit = c.fit.map { String(format: "scale %.4f x %.4f, shift %.1f, %.1f px, turn %.3f", $0.scaleX, $0.scaleY, $0.dx, $0.dy, $0.rotation) } ?? "none"
             let desk = c.deskLine.map { String(format: "%.3f of the height", $0) } ?? "none"
-            say("choice \(n + 1): fit \(fit); desk line \(desk); edges given up \(String(format: "%.3f", c.given))")
+            say("choice \(n + 1): fit \(fit); desk line \(desk); edges given up \(String(format: "%.3f", c.given)); step at the edges \(String(format: "%.1f", c.step))")
         }
         guard size == RoomCanvas.size else { throw RecorderError("The export is \(Int(size.width))x\(Int(size.height)), not 3840x2160.") }
         say("OK")

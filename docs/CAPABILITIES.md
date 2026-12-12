@@ -97,7 +97,7 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
 | Put the take in a bigger room made by AI, keep it, and use it on any take | Frame: room, then the Room tab | Built |
-| The same laptop, mug and bookcase in every room, and no mic arm | Automatic | Built |
+| The same standard room every time: desk, laptop, mug, poster, plant, bookcase, and no mic arm | Automatic | Built |
 | An ordinary desk with corners, and a square room | Automatic | Built |
 | A laptop or mug in front of a corner of your frame stays whole | Automatic | Built |
 | See and change what the AI is told | Room tab, Options, Prompt | Built |
@@ -499,7 +499,7 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 
 Put your take in a bigger room made by AI. Only the area around your frame is made new, and your recording is never changed.
 
-- **Rooms**: Pick Frame: room in the Frame menu to open Room at the right. Pick a moment where you sit still with your arms in, and click Expand the Room. One still frame of your camera, with your blurs on it, and the room's words go to KIE, and in about a minute your take is in the new room. It costs about 25 cents, up to 50 if a picture has to be made again. Every room has the same laptop and the same mug on the desk, and the mic never gets an arm or a stand. Other version puts you in the second room KIE made, for free. Try again makes it again the same way. Options has the room's words and Small, Medium or Large, and under Prompt everything KIE is told: change it to send your own words, and Reset brings the app's back. Your rooms are kept under Settings: click one to put your take in it. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 25 cents. The tooltip says which. The color is on the room too. Remove room, or another Frame, takes it off. Right-click a room to rename it or move it to the Trash. It needs a KIE key, in Settings, AI.
+- **Rooms**: Pick Frame: room in the Frame menu to open Room at the right. Pick a moment where you sit still with your arms in, and click Expand the Room. One still frame of your camera, with your blurs on it, and the room's words go to KIE, and in about a minute your take is in the new room. It costs about 25 cents, up to 50 if a picture has to be made again. Every room is your standard room: the same desk, laptop, mug, poster, plant and bookcase, with your own walls carried on around you, and the mic never gets an arm. Other version puts you in the second room KIE made, for free. Try again makes it again the same way. Options has the room's words and Small, Medium or Large, and under Prompt everything KIE is told: change it to send your own words, and Reset brings the app's back. Your rooms are kept under Settings: click one to put your take in it. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 25 cents. The tooltip says which. The color is on the room too. Remove room, or another Frame, takes it off. Right-click a room to rename it or move it to the Trash. It needs a KIE key, in Settings, AI.
 
 ### AI
 
@@ -604,7 +604,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.38**: Put your take in a bigger room made by AI. Pick Frame: room and click Expand the Room. Every room is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every room has the same laptop and mug on the desk. It needs a KIE key, in Settings, AI, and a room costs about 25 cents, up to 50 if a picture has to be made again.
+- **Version 1.38**: Put your take in a bigger room made by AI. Pick Frame: room and click Expand the Room. Every room is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every room is the same standard room, with the same desk, laptop and mug. It needs a KIE key, in Settings, AI, and a room costs about 25 cents, up to 50 if a picture has to be made again.
 - **Version 1.37**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
 - **Version 1.36**: Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits.
 - **Version 1.35**: A cleaner Items panel. Repeats, pauses and fillers are found by themselves, and the numbers show only what is left. Your own cuts are in My cuts, next to Show cuts. Show Tour, in the Help menu, shows you around.

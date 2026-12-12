@@ -567,11 +567,15 @@ package enum RoomCanvas {
 
     /// How far a thing the model drew differently may reach and still be dropped from the light, and how far out the frame's own light is carried, as fractions of the picture's height.
     static let relightPlain = 0.04, relightReach = 0.3
+    /// The most the model changes the light of a place, as a power of two (0.4 is about a third brighter or darker). Over twelve rooms it changed the light by a twentieth, and all that was further off was drawn again:
+    /// a doorway it closed above the frame's top, a face, a microphone. Counted as light, a redrawn doorway threw a gray smudge on the wall beside the frame.
+    static let relightMost: Float = 0.4
 
     /// The answer lit to the real frame everywhere, from what the two share. The model draws the frame's area again nearly as it is, so the real frame over the model's, there, is the light the model changed and nothing else:
     /// a lamp it made hotter, a wall it warmed. One cube for the whole picture can't follow that.
     /// Worked out at an eighth of the size. In each cell the ratio for red, green and blue, as a power of two, held to a half...double;
-    /// a median over `relightPlain` each way drops what the model drew differently (a mount it tidied away, an edge it moved), which is not light; then it is smoothed.
+    /// what is further than `relightMost` from the frame's usual ratio was drawn again, and takes the ratio around it; a median over `relightPlain` each way drops the small things the model drew differently
+    /// (a mount it tidied away, an edge it moved); then it is smoothed.
     /// Outside the frame a cell takes the ratio at the nearest point of the frame, eased over `relightReach` to the middle ratio of the whole frame, so the far corners move as one.
     /// `real` is the frame as it was sent; `place` is from the top left. Encoded sRGB, 8 bits a channel.
     package static func relight(aligned: CGImage, real: CGImage, place: CGRect) -> CGImage {
@@ -580,9 +584,18 @@ package enum RoomCanvas {
         guard bw >= 8, bh >= 8, CGRect(x: 0, y: 0, width: w, height: h).contains(box), let inside = aligned.cropping(to: box) else { return aligned }
         let model = rgba(inside, width: bw, height: bh), frame = rgba(real, width: bw, height: bh)
         let reach = max(1, Int((relightPlain * Double(h) / Double(k)).rounded()))
-        var planes = (0..<3).map { c -> [Float] in
+        let raw = (0..<3).map { c -> [Float] in
             var p = [Float](repeating: 0, count: bw * bh)
             for i in 0..<bw * bh { p[i] = min(max(log2((Float(frame[i * 4 + c]) + 4) / (Float(model[i * 4 + c]) + 4)), -1), 1) }
+            return p
+        }
+        // What is further than `relightMost` from the frame's usual ratio was drawn again, not lit again: it takes the light of what is around it.
+        let usual = raw.map { p -> Float in p.sorted()[p.count / 2] }
+        let kept = (0..<bw * bh).map { i -> Float in (0..<3).contains { abs(raw[$0][i] - usual[$0]) > relightMost } ? 0 : 1 }
+        let share = smoothed(kept, width: bw, height: bh, sigma: Double(reach))
+        var planes = (0..<3).map { c -> [Float] in
+            let around = smoothed(zip(raw[c], kept).map { $0 * $1 }, width: bw, height: bh, sigma: Double(reach))
+            let p = (0..<bw * bh).map { kept[$0] > 0 ? raw[c][$0] : share[$0] > 0.05 ? around[$0] / share[$0] : usual[c] }
             return smoothed(middles(p, width: bw, height: bh, reach: reach), width: bw, height: bh, sigma: Double(reach) / 2)
         }
         let whole = planes.map { p -> Float in p.sorted()[p.count / 2] }
@@ -637,6 +650,52 @@ package enum RoomCanvas {
             out[y * w + x] = v
         } }
         return out
+    }
+
+    // MARK: How well the room joins
+
+    /// How wide the strip read on each side of the frame's outline is, and how far along the outline it is evened, as fractions of the picture's height (5 and 16 pixels of 2160).
+    static let stepStrip = 5.0 / 2160, stepRun = 16.0 / 2160
+
+    /// How much of the frame's outline the model drew as a line, in levels of 255: in its answer, the strip just outside the frame against the strip just inside, along the top and the sides, averaged.
+    /// An answer that carries the frame's walls and light on has 1 to 6: there is no line where the frame ended. One that stops them there, so the frame looks cut out and pasted in, had 8 and 12:
+    /// a lamp's glow and a doorway ending at the frame's top, another wall starting at its side. Read right at the outline, so a thing that ends a little way outside the frame, as a mount does, doesn't count.
+    /// The bottom edge is the desk's and is left out, with the bottom tenth of the sides, where the desk and what stands on it are.
+    /// `answer` is the model's whole picture, lined up; `place` is from the top left.
+    package static func step(answer: CGImage, place: CGRect) -> Double {
+        let W = answer.width, H = answer.height, x0 = Int(place.minX), y0 = Int(place.minY), w = Int(place.width), h = Int(place.height) * 9 / 10
+        let b = max(2, Int((stepStrip * Double(H)).rounded())), run = max(1, Int((stepRun * Double(H)).rounded()))
+        guard w > 4 * run, h > 4 * run, x0 > b, y0 > b, x0 + w + b < W, y0 + h < H else { return 0 }
+        let p = rgba(answer)
+        /// The mean color of the `b - 1` pixels from `from` on, going `by` each step, for each place along an edge.
+        func strip(_ count: Int, _ at: (Int, Int) -> Int) -> [SIMD3<Float>] {
+            (0..<count).map { i in
+                var sum = SIMD3<Float>(repeating: 0)
+                for d in 1..<b { let j = at(i, d) * 4; sum += SIMD3(Float(p[j]), Float(p[j + 1]), Float(p[j + 2])) }
+                return sum / Float(b - 1)
+            }
+        }
+        /// Evened along the edge over `run`, then the mean difference of the two sides.
+        func change(_ out: [SIMD3<Float>], _ inside: [SIMD3<Float>]) -> (sum: Double, count: Int) {
+            var sum = 0.0, count = 0
+            var i = 0
+            while i + run <= out.count {
+                var a = SIMD3<Float>(repeating: 0), c = a
+                for k in i..<i + run { a += out[k]; c += inside[k] }
+                let d = (a - c) / Float(run)
+                sum += Double(abs(d.x) + abs(d.y) + abs(d.z)) / 3
+                count += 1
+                i += run
+            }
+            return (sum, count)
+        }
+        let edges = [
+            change(strip(w) { i, d in (y0 - d) * W + x0 + i }, strip(w) { i, d in (y0 + d) * W + x0 + i }),
+            change(strip(h) { i, d in (y0 + i) * W + x0 - d }, strip(h) { i, d in (y0 + i) * W + x0 + d }),
+            change(strip(h) { i, d in (y0 + i) * W + x0 + w - 1 + d }, strip(h) { i, d in (y0 + i) * W + x0 + w - 1 - d }),
+        ]
+        let count = edges.reduce(0) { $0 + $1.count }
+        return count > 0 ? edges.reduce(0) { $0 + $1.sum } / Double(count) : 0
     }
 
     // MARK: Where the camera shows

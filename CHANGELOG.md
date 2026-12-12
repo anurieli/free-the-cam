@@ -9,7 +9,8 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - The room is built square: straight walls and door frames, a flat ceiling, no fisheye.
 - The mic and anything in front of the desk carry on below your frame to the desk.
 - Rooms are made with GPT Image 2.6 on KIE, at 4K, with a mask, so the room looks real and your own picture is always the one that shows.
-- Every room has the same things: one MacBook Pro with the Cut The Edge sticker on the left of the desk, one Cut The Edge mug on the right, and one bookcase, a real, used one, lit by the room. Nothing else is on the desk, and the mic never gets an arm or a stand. A room made again for another take keeps them, and builds the walls from that take's own picture.
+- Every room is your standard room: a walnut desk with your open Cut The Edge MacBook Pro on the left, a notebook and a black Cut The Edge mug on the right, a framed poster, a plant, and a bookcase with a small statue. The walls around you are your own, carried on from your picture. Nothing else is on the desk, and the mic never gets an arm. A room made again for another take keeps them all.
+- Of the two rooms made each time, the one that joins your picture best goes on your take first.
 - Prompt, under Options, shows everything the AI is told, and you can change it.
 - The join between your picture and the room moves a little inside your frame where the AI painted over its edge, so no box shows. A mug or laptop on the desk is never cut at the desk line, or by the edge of your frame: if the AI stands one in front of a bottom corner of your picture, it stays whole and stands in front of it.
 - The raw package has a `room` folder with the room's picture, its desk, where your picture shows over it, and how it was made.

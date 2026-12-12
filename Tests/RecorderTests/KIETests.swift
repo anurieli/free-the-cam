@@ -56,7 +56,7 @@ final class KIETests: XCTestCase {
 
     func testStartSendsModelAndInput() async throws {
         let fake = Fake(["api.kie.ai/api/v1/jobs/createTask": [(#"{"code":200,"data":{"taskId":"t1"}}"#, 200)]])
-        let images = [URL(string: "https://f.example/a.png")!, URL(string: "https://f.example/things.jpg")!]
+        let images = [URL(string: "https://f.example/a.png")!, URL(string: "https://f.example/room.jpg")!]
         let task = try await KIE.start(prompt: "p", images: images, mask: URL(string: "https://f.example/mask.png")!, key: "k", send: fake.send)
         XCTAssertEqual(task, "t1")
         let request = try XCTUnwrap(fake.requests.first)
@@ -70,7 +70,7 @@ final class KIETests: XCTestCase {
         XCTAssertEqual(input["mask_url"] as? String, "https://f.example/mask.png")
         XCTAssertEqual(input["resolution"] as? String, "4K")
         XCTAssertEqual(input["output_format"] as? String, "png")
-        XCTAssertEqual(input["input_urls"] as? [String], ["https://f.example/a.png", "https://f.example/things.jpg"], "the canvas first: it is the one changed")
+        XCTAssertEqual(input["input_urls"] as? [String], ["https://f.example/a.png", "https://f.example/room.jpg"], "the canvas first: it is the one changed")
         XCTAssertNil(input["image_input"])
         XCTAssertNil(input["background"])
         XCTAssertNil(input["video_url"])
@@ -199,19 +199,20 @@ final class KIETests: XCTestCase {
         XCTAssertTrue(plain.contains("an ordinary home desk"), "a normal desk, not a slab from wall to wall")
         XCTAssertTrue(plain.contains("no fisheye, no warped walls"))
         XCTAssertTrue(plain.contains("There is no boom arm, no desk stand, no clamp and no cable anywhere on the desk."), "never an arm across the desk")
-        XCTAssertTrue(plain.contains("The second image is a sheet of three things"))
-        XCTAssertTrue(plain.contains("stands the laptop from the sheet: that exact black MacBook Pro, with that exact Cut The Edge sticker"))
-        XCTAssertTrue(plain.contains("stands the mug from the sheet: that exact white mug"))
-        XCTAssertTrue(plain.contains("no notebook, no pen, no second cup, no cables"))
+        XCTAssertTrue(plain.contains("The second image is the reference room"))
+        XCTAssertTrue(plain.contains("the same open black MacBook Pro seen from behind, with the Apple logo and the same Cut The Edge sticker"))
+        XCTAssertTrue(plain.contains("the same matte black Cut The Edge mug"))
+        XCTAssertTrue(plain.contains("no other things, no second cup, no cables"))
         XCTAssertTrue(plain.hasSuffix(KIE.defaultRoom))
-        XCTAssertTrue(plain.contains("One bookcase, the one from the sheet"))
-        XCTAssertTrue(plain.contains("It is the only bookcase"))
-        XCTAssertFalse(plain.contains(KIE.noShelf))
+        XCTAssertTrue(plain.contains("the same framed poster"))
+        XCTAssertTrue(plain.contains("the same walnut bookcase"))
+        XCTAssertTrue(plain.contains("Where the reference is gray, the room is the photo's own room"), "the frame's own walls carry on: with the reference's walls there, the frame looked pasted in")
+        XCTAssertFalse(plain.contains(KIE.ownRoom))
         XCTAssertEqual(KIE.words(KIE.defaultRoom), plain, "a saved room keeps the default room's words: still the default room")
         let asked = KIE.words("a loft with brick walls")
-        XCTAssertTrue(asked.hasSuffix("The room\na loft with brick walls\n" + KIE.noShelf))
-        XCTAssertTrue(asked.contains("stands the laptop from the sheet"), "the laptop and the mug are in every room")
-        XCTAssertFalse(asked.contains("One bookcase, the one from the sheet"))
+        XCTAssertTrue(asked.hasSuffix("The room\na loft with brick walls\n" + KIE.ownRoom))
+        XCTAssertTrue(asked.contains("the same open black MacBook Pro"), "the desk, the laptop and the mug are in every room")
+        XCTAssertFalse(asked.contains("the same framed poster"))
         XCTAssertFalse(plain.contains("\u{2014}") || asked.contains("\u{2014}"))
     }
 

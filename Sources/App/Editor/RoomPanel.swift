@@ -264,9 +264,9 @@ struct RoomPanel: View {
         }
         DisclosureGroup("Options", isExpanded: $options) {
             VStack(alignment: .leading, spacing: 8) {
-                TextField("A simple home office with one bookcase", text: $job.words, axis: .vertical).lineLimit(2...4).textFieldStyle(.roundedBorder).disabled(job.busy || job.ownPrompt)
+                TextField("Your standard room", text: $job.words, axis: .vertical).lineLimit(2...4).textFieldStyle(.roundedBorder).disabled(job.busy || job.ownPrompt)
                     .accessibilityLabel("What the room looks like")
-                    .howTo("Rooms", "Say what a new room looks like. Empty, it's a simple home office with one bookcase. Your laptop and mug are on the desk either way.")
+                    .howTo("Rooms", "Say what a new room looks like. Empty, it's your standard room: the walnut desk, the poster, the plant and the bookcase. The desk with your laptop, notebook and mug is there either way.")
                 Picker("", selection: $size) { ForEach(RoomSize.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().disabled(job.busy).accessibilityLabel("Size")
                     .howTo("Rooms", "How big you are in a new room. Small leaves the most room around you.")
@@ -289,7 +289,7 @@ struct RoomPanel: View {
                     }
                     .padding(.top, 4)
                 }
-                .howTo("Rooms", "Everything KIE is told to make a new room. The second picture it gets is the sheet with your laptop, mug and bookcase.")
+                .howTo("Rooms", "Everything KIE is told to make a new room. The second picture it gets is your standard room: the desk with your laptop and mug, the poster, the plant and the bookcase.")
             }
             .padding(.top, 4)
         }

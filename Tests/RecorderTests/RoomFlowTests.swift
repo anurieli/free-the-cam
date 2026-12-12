@@ -200,7 +200,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(at(p.minX - 1, p.midY), 0)
         XCTAssertEqual(at(p.midX, p.maxY), 0)
         XCTAssertEqual(at(0, 0), 0)
-        XCTAssertTrue(bodies[2].firstRange(of: Data(#"filename="things-"#.utf8)) != nil)
+        XCTAssertTrue(bodies[2].firstRange(of: Data(#"filename="room-"#.utf8)) != nil)
         // Each make names its files its own way, so two makes never share a file at KIE.
         func name(_ body: Data) -> String? {
             let text = String(decoding: body.prefix(400), as: UTF8.self)
@@ -243,12 +243,14 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(fake.count, 0)
     }
 
-    /// The sheet in the repo is there, and is a picture with the three things side by side.
+    /// The reference room in the repo is there: a wide picture, gray in its middle, where the frame and the frame's own walls go.
     func testTheSheetIsInTheRepo() throws {
         let data = try XCTUnwrap(RoomThings.sheet())
         let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
         let sheet = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        XCTAssertGreaterThan(sheet.width, sheet.height * 2, "three things side by side")
+        XCTAssertEqual(Double(sheet.width) / Double(sheet.height), 16.0 / 9, accuracy: 0.01, "the shape of the picture it is the reference for")
+        let p = RoomCanvas.rgba(sheet), at = (sheet.height / 2 * sheet.width + sheet.width / 2) * 4
+        for c in 0..<3 { XCTAssertEqual(Int(p[at + c]), 128, accuracy: 6, "gray in the middle") }
     }
 
     func testRetryOnceWhenOff() async throws {
@@ -644,7 +646,7 @@ final class RoomFlowTests: XCTestCase {
         try await made(job)
         XCTAssertEqual(fake.uploads, 3, "one make for two clicks: the frame, its mask and the sheet")
         XCTAssertEqual(fake.started, 2)
-        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("A simple, uncluttered home office") && $0.contains("It is the only bookcase") }, "empty words: the default room")
+        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("The room is the reference room") && $0.contains("the same walnut bookcase") }, "empty words: the default room")
         XCTAssertEqual(Rooms.all().count, 1, "only the first version is saved")
         let first = try XCTUnwrap(Rooms.all().first)
         XCTAssertEqual(first.room.name, "Room")
@@ -693,7 +695,7 @@ final class RoomFlowTests: XCTestCase {
         await job.pick(setting, on: edit)
         try await made(job)
         XCTAssertEqual(fake.uploads, 3, "the frame, its mask and the sheet")
-        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("A simple, uncluttered home office") }, "the setting's own words: none, so the default room")
+        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("The room is the reference room") }, "the setting's own words: none, so the default room")
         let remake = try XCTUnwrap(edit.room)
         XCTAssertNotEqual(remake.id, setting.id)
         XCTAssertEqual(remake.room.from, setting.id)

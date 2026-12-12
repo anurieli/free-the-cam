@@ -22,6 +22,8 @@ final class RoomMaker: ObservableObject {
         var matte: CGImage? = nil
         /// How much of the frame's edges the join gave up, 0...1: the answer that kept the frame best has the least.
         var given = 0.0
+        /// How much of the frame's outline the answer drew as a line (`RoomCanvas.step`): the answer that carries the frame's walls and light on best has the least.
+        var step = 0.0
         /// How the answer was lined up with the canvas. Kept for `--room-check`; nothing else reads it.
         var fit: RoomCanvas.Fit? = nil
     }
@@ -35,7 +37,7 @@ final class RoomMaker: ObservableObject {
     private let key: () -> String?
     /// How waiting for KIE sleeps between asks. Tests pass one that returns at once.
     private let sleep: Sleep
-    /// The sheet of things every room has (`KIE.sheet`), as a JPEG. nil: it isn't in the app.
+    /// The picture of the standard room (`KIE.sheet`), as a JPEG. nil: it isn't in the app.
     private let things: @Sendable () -> Data?
 
     init(send: @escaping KIE.Send = KIE.live, key: @escaping () -> String? = KIEKey.read, sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
@@ -49,11 +51,11 @@ final class RoomMaker: ObservableObject {
     nonisolated static let noKey = "Add your KIE key in Settings, AI."
     nonisolated static let offLine = "The room came back out of line with the frame. Try again."
 
-    nonisolated static let noThings = "The picture of the laptop, the mug and the bookshelf is missing from the app. Install Free the Cam again."
+    nonisolated static let noThings = "The picture of your standard room is missing from the app. Install Free the Cam again."
 
     /// Two calls at once, each made once more if its answer doesn't line up with the frame. Ends `.picking` with one or two choices, the one that kept the frame best first, or `.failed` with the first call's problem.
     /// `sent` is the copy of `frame` that goes to KIE, with the take's blurs on it (the frame itself when nil): the canvas is made from it and the answer lined up with it.
-    /// The room keeps the real `frame`, since it stays on the Mac. `words` is the room wished for; the sheet with the laptop, the mug and the bookshelf goes with it (`KIE.sheet`).
+    /// The room keeps the real `frame`, since it stays on the Mac. `words` is the room wished for; the picture of the standard room goes with it (`KIE.sheet`).
     /// `prompt`, when not empty, is sent in place of the built words.
     func make(frame: CGImage, sent: CGImage? = nil, size: RoomSize, words: String, prompt: String = "") async {
         if case .working = state { return }
@@ -69,7 +71,7 @@ final class RoomMaker: ObservableObject {
             // The pictures are made before anything is sent, so a room that can't be read sends nothing.
             let canvas = try await Task.detached { try Self.canvas(frame: sent, size: size) }.value
             guard let sheet = things() else { throw RecorderError(Self.noThings) }
-            // One upload for both calls: the same pictures, sent once. The canvas, then its mask, then the sheet of things for the room.
+            // One upload for both calls: the same pictures, sent once. The canvas, then its mask, then the picture of the standard room.
             // Each under a name of this make's own: KIE keeps a file by its name, so two makes with one name (two takes at once, two Macs with one key) got each other's picture.
             let tag = "-" + UUID().uuidString.prefix(8).lowercased()
             var images = [try await KIE.upload(canvas.jpeg, name: "canvas\(tag).jpg", key: key, send: send)]
@@ -99,8 +101,8 @@ final class RoomMaker: ObservableObject {
                 let first = results.compactMap { r -> Error? in if case let .failure(e) = r { return e } else { return nil } }.first
                 state = .failed(first.map(Self.words) ?? Self.offLine)
             } else {
-                // The one that kept the frame best goes first: it is the one put on the take.
-                choices = made.enumerated().sorted { ($0.element.given, $0.offset) < ($1.element.given, $1.offset) }.map(\.element)
+                // The one that joins the frame best goes first: it is the one put on the take. The other can stop the frame's walls and light at its edge, so the frame looks pasted in.
+                choices = made.enumerated().sorted { ($0.element.step, $0.offset) < ($1.element.step, $1.offset) }.map(\.element)
                 state = .picking
             }
         } catch {
@@ -173,7 +175,7 @@ final class RoomMaker: ObservableObject {
             given = m.given
             return m.image
         }
-        return Choice(room: made.room, desk: made.desk, deskLine: line.map { $0 / Double(aligned.height) }, matte: made.matte, given: given, fit: fit)
+        return Choice(room: made.room, desk: made.desk, deskLine: line.map { $0 / Double(aligned.height) }, matte: made.matte, given: given, step: RoomCanvas.step(answer: aligned, place: place), fit: fit)
     }
 
     private nonisolated static func jpeg(_ image: CGImage) -> Data? {
