@@ -14,10 +14,13 @@ package struct RoomLook {
     package let desk: CIImage?
     /// The camera box, as fractions of the frame from the top left (`Room.frame`).
     package let place: CGRect
+    /// Where the camera's picture shows, at the canvas size: white shows it, black the room. nil: the camera fades at its own left, right and top edges.
+    package let matte: CIImage?
 
-    package init(id: UUID, room: CGImage, empty: CGImage? = nil, desk: CGImage?, place: CGRect, match: Data?) {
+    package init(id: UUID, room: CGImage, empty: CGImage? = nil, desk: CGImage?, place: CGRect, match: Data?, matte: CGImage? = nil) {
         self.id = id
         self.place = place
+        self.matte = matte.map { Self.matched($0, nil) }
         image = Self.matched(room, match)
         self.empty = empty.map { Self.matched($0, match) }
         self.desk = desk.map { Self.matched($0, match) }
@@ -32,12 +35,16 @@ package struct RoomLook {
         let f = saved.room.frame, w = CGFloat(made.width), h = CGFloat(made.height)
         let place = CGRect(x: f.x, y: f.y, width: f.width, height: f.height), box = CGRect(x: f.x * w, y: f.y * h, width: f.width * w, height: f.height * h)
         let empty = RoomCanvas.emptied(room: made, place: box)
+        // The matte was made for the frame the room was made around: it holds only for a take whose camera fills the same box.
+        var matte: CGImage?
         let room = take.map { take in
             let size = CGSize(width: w, height: h), target = SceneCompositor.roomTarget(camera: CGSize(width: take.width, height: take.height), place: place, size: size)
-            return RoomCanvas.emptied(room: made, place: box, keep: RoomCanvas.flipped(target, height: h))
+            let keep = RoomCanvas.flipped(target, height: h)
+            if keep.insetBy(dx: -1.5, dy: -1.5).contains(box) { matte = saved.matte.flatMap(Rooms.image) }
+            return RoomCanvas.emptied(room: made, place: box, keep: keep)
         } ?? empty
         let match = take.flatMap { take in Rooms.image(saved.reference).map { RoomCanvas.matchCube(reference: $0, take: take) } }
-        return RoomLook(id: saved.id, room: room, empty: room === empty ? nil : empty, desk: saved.desk.flatMap(Rooms.image), place: place, match: match)
+        return RoomLook(id: saved.id, room: room, empty: room === empty ? nil : empty, desk: saved.desk.flatMap(Rooms.image), place: place, match: match, matte: matte)
     }
 
     /// At the canvas size, with `match` drawn in once, so playing never applies it again.

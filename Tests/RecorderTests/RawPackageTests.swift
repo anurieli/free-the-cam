@@ -116,7 +116,7 @@ final class RawPackageTests: XCTestCase {
         let id = UUID()
         let dir = Rooms.folder.appendingPathComponent(id.uuidString)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        for f in ["room.png", "desk.png", "reference.jpg"] { try Data(f.utf8).write(to: dir.appendingPathComponent(f)) }
+        for f in ["room.png", "desk.png", "matte.png", "reference.jpg"] { try Data(f.utf8).write(to: dir.appendingPathComponent(f)) }
         let room = Room(id: id, name: "Office", made: Date(timeIntervalSince1970: 1_800_000_000), frame: .init(x: 0.2, y: 0.17, width: 0.6, height: 0.6),
                         desk: 0.8, camera: .init(width: 1920, height: 1440), size: .medium, words: "An office", model: "nano-banana-2-1")
         let encoder = JSONEncoder()
@@ -134,7 +134,7 @@ final class RawPackageTests: XCTestCase {
         }
         let out = temp.appendingPathComponent("out")
         let with = try package(room: id).write(in: out)
-        XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: with.appendingPathComponent("room").path)), ["room.png", "desk.png", "room.json"])
+        XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: with.appendingPathComponent("room").path)), ["room.png", "desk.png", "matte.png", "room.json"])
         XCTAssertTrue(try String(contentsOf: with.appendingPathComponent("README.txt")).contains("room/ has the room"))
         XCTAssertEqual(try Data(contentsOf: with.appendingPathComponent("room/room.json")), try Data(contentsOf: dir.appendingPathComponent("room.json")))
         let gone = try package(room: UUID()).write(in: out)

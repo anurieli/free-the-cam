@@ -13,6 +13,11 @@ final class RoomJob: ObservableObject {
     let maker: RoomMaker
     /// His description of a new room, under Options. Empty: the default one.
     @Published var words = ""
+    /// His own words for KIE, in place of the ones built from the rules and `words`, under Options, Prompt. Empty: the built ones. Kept between launches.
+    @Published var prompt = UserDefaults.standard.string(forKey: RoomJob.promptKey) ?? "" {
+        didSet { if prompt != oldValue { UserDefaults.standard.set(prompt, forKey: Self.promptKey) } }
+    }
+    nonisolated static let promptKey = "roomPrompt"
     /// The setting being made again for this take, while it is made. nil: a new room.
     @Published private(set) var again: Rooms.Saved?
     @Published private(set) var saving = false
@@ -40,6 +45,14 @@ final class RoomJob: ObservableObject {
     /// What KIE is told a new room is.
     var description: String { Self.description(words) }
 
+    /// Everything KIE is told for a new room, as it goes: his own words, or the ones built from the rules and the description.
+    var told: String {
+        get { prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? KIE.words(words) : prompt }
+        set { prompt = newValue.trimmingCharacters(in: .whitespacesAndNewlines) == KIE.words(words) ? "" : newValue }
+    }
+    /// His own words are sent, not the built ones.
+    var ownPrompt: Bool { !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     nonisolated static func description(_ words: String) -> String {
         let clean = words.trimmingCharacters(in: .whitespacesAndNewlines)
         return clean.isEmpty ? KIE.defaultRoom : clean
@@ -66,7 +79,7 @@ final class RoomJob: ObservableObject {
         last = (again, size, words)
         self.again = again
         defer { self.again = nil }
-        await maker.make(frame: frame, sent: sent, size: size, words: words, again: again)
+        await maker.make(frame: frame, sent: sent, size: size, words: words, prompt: prompt)
         guard case .picking = maker.state, let first = maker.choices.first else { return }
         let second = maker.choices.dropFirst().first
         other = nil
@@ -180,6 +193,7 @@ struct RoomPanel: View {
     /// Whether a click on each setting goes to KIE (true) or is free (false), for its tooltip. Missing: not known yet.
     @State private var sends: [UUID: Bool] = [:]
     @State private var options = false
+    @State private var showPrompt = false
     @State private var renaming: Rooms.Saved?
     @State private var newName = ""
     @State private var deleting: Rooms.Saved?
@@ -190,7 +204,7 @@ struct RoomPanel: View {
         _maker = ObservedObject(wrappedValue: edit.rooming.maker)
     }
 
-    static let cost = "One still frame of your camera, with your blurs on it, and the room's words go to KIE. About 9 cents (up to 18)."
+    static let cost = "One still frame of your camera, with your blurs on it, and the room's words go to KIE. About 25 cents (up to 50)."
 
     var body: some View {
         ScrollView {
@@ -250,12 +264,32 @@ struct RoomPanel: View {
         }
         DisclosureGroup("Options", isExpanded: $options) {
             VStack(alignment: .leading, spacing: 8) {
-                TextField(KIE.defaultRoom, text: $job.words, axis: .vertical).lineLimit(2...4).textFieldStyle(.roundedBorder).disabled(job.busy)
+                TextField("A simple home office with one bookcase", text: $job.words, axis: .vertical).lineLimit(2...4).textFieldStyle(.roundedBorder).disabled(job.busy || job.ownPrompt)
                     .accessibilityLabel("What the room looks like")
-                    .howTo("Rooms", "Say what a new room looks like. Empty, it's a home office with a walnut desk and a laptop on it.")
+                    .howTo("Rooms", "Say what a new room looks like. Empty, it's a simple home office with one bookcase. Your laptop and mug are on the desk either way.")
                 Picker("", selection: $size) { ForEach(RoomSize.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().disabled(job.busy).accessibilityLabel("Size")
                     .howTo("Rooms", "How big you are in a new room. Small leaves the most room around you.")
+                DisclosureGroup("Prompt", isExpanded: $showPrompt) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        TextEditor(text: Binding(get: { job.told }, set: { job.told = $0 }))
+                            .font(.system(size: 11)).frame(height: 220).scrollContentBackground(.hidden).padding(4)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
+                            .disabled(job.busy).accessibilityLabel("What KIE is told")
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(job.ownPrompt ? "Your own words are sent. The description above is not used." : "This is what KIE is told. Change it to send your own.")
+                                .foregroundStyle(job.ownPrompt ? .yellow : .secondary).fixedSize(horizontal: false, vertical: true)
+                            Spacer()
+                            if job.ownPrompt {
+                                Button("Reset") { job.prompt = "" }.controlSize(.small).disabled(job.busy)
+                                    .howTo("Rooms", "Goes back to the words the app builds.")
+                            }
+                        }
+                        .font(.system(size: 11))
+                    }
+                    .padding(.top, 4)
+                }
+                .howTo("Rooms", "Everything KIE is told to make a new room. The second picture it gets is the sheet with your laptop, mug and bookcase.")
             }
             .padding(.top, 4)
         }
@@ -287,7 +321,7 @@ struct RoomPanel: View {
                 }
                 if job.last != nil {
                     Button("Try again") { job.retry(edit) }.controlSize(.small)
-                        .howTo("Rooms", "Makes the last room again the same way, from the frame at the playhead, and puts your take in it. About 9 cents (up to 18).")
+                        .howTo("Rooms", "Makes the last room again the same way, from the frame at the playhead, and puts your take in it. About 25 cents (up to 50).")
                 }
             }
         }
@@ -318,9 +352,9 @@ struct RoomPanel: View {
             click = "Your take is in this room."
         } else {
             switch sends[saved.id] {
-            case true?: click = "Makes this room again for this take. About 9 cents."
+            case true?: click = "Makes this room again for this take. About 25 cents."
             case false?: click = "Puts your take in this room. Free."
-            case nil: click = "Puts your take in this room, free if it fits. If not, makes it again for this take, about 9 cents."
+            case nil: click = "Puts your take in this room, free if it fits. If not, makes it again for this take, about 25 cents."
             }
         }
         return click + " Right-click to rename or delete it."

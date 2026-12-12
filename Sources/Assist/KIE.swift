@@ -1,13 +1,14 @@
 import Foundation
 import Security
 
-/// Rooms, with KIE (kie.ai). The canvas and its mask go up, KIE fills in only the room around the frame (white in the mask), the picture comes back.
+/// Rooms, with KIE (kie.ai). The canvas and its mask go up, KIE fills in the room around the frame (clear in the mask), the picture comes back.
 /// All network access goes through `Send`, so tests never touch the network.
 package enum KIE {
     package typealias Send = @Sendable (URLRequest) async throws -> (Data, Int)
 
-    /// Nano Banana 3 takes a mask, so the frame (black in it) is kept and never redrawn.
-    package static let model = "nano-banana-3"
+    /// GPT Image 2.6 with a mask. On the same frame of a night take, with the same words, Nano Banana 3 left a box, a second lamp and a new wall at the frame's edge,
+    /// and was busy one time in three; this one carried the walls, the lamp's light and the mic on with no edge to see, and gave the same kind of room for two takes.
+    package static let model = "gpt-image-2-6/sunburst-image-to-image"
 
     package enum Problem: LocalizedError, Equatable {
         case key, credits, busy, failed(String), timedOut, unreadable
@@ -62,7 +63,7 @@ package enum KIE {
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
     }
 
-    /// Puts a picture (the canvas, its mask, a saved room) where KIE can read it, and gives back its address.
+    /// Puts a picture (the canvas, its mask, a thing for the room) where KIE can read it, and gives back its address.
     package static func upload(_ data: Data, name: String, key: String, send: Send) async throws -> URL {
         let boundary = "kie-" + UUID().uuidString
         var body = Data()
@@ -88,12 +89,12 @@ package enum KIE {
     }
 
     /// Asks KIE to make the room. Gives back the task to wait for.
-    /// `images[0]` is the canvas, the picture that is changed; the rest only show KIE things to keep the same. `mask` is the canvas's mask, the same size as it:
-    /// white is painted, black is kept. With a mask the aspect ratio must be `auto`.
+    /// `images[0]` is the canvas, the picture that is changed; the rest show KIE the things to put in the room (`sheet`). `mask` is the canvas's mask, the same size as it:
+    /// clear is painted, solid is kept. The canvas is 16:9, and comes back at 3840 x 2160.
     package static func start(prompt: String, images: [URL], mask: URL, key: String, send: Send) async throws -> String {
         let input: [String: Any] = [
-            "prompt": prompt, "image_input": images.map(\.absoluteString), "mask_url": mask.absoluteString,
-            "aspect_ratio": "auto", "resolution": "4K", "output_format": "png",
+            "prompt": prompt, "input_urls": images.map(\.absoluteString), "mask_url": mask.absoluteString,
+            "aspect_ratio": "16:9", "resolution": "4K", "quality": "high", "output_format": "png",
         ]
         var request = URLRequest(url: createURL, timeoutInterval: 60)
         request.httpMethod = "POST"
@@ -168,25 +169,66 @@ package enum KIE {
         }
     }
 
-    package static let defaultRoom = "a spacious modern home office with a large dark walnut desk, a bookshelf and a plant. On the desk, off to one side, an open laptop, a notebook and a pen"
+    /// The rules every room is made by. Each line is there because a room came back wrong without it: a second lamp beside the real one, a new wall starting at the frame's edge,
+    /// a mount at the frame's edge painted out, a mic sharper below the frame than in it, a boom arm across the desk, a laptop drawn half over the frame.
+    package static let guide = """
+    Widen this photograph. The first image is a canvas: a real photo sits in the middle, flat gray surrounds it at its sides and above it, and a flat brown shape lies below it. Paint only the gray and the brown, so the finished picture is one single photograph, taken by the same camera at the same moment with a wider lens. Nobody may be able to tell where the original photo ended.
 
-    /// What KIE is told: a fixed part that keeps the photo as it is, then the room the person wished for.
-    package static func words(_ wish: String, again: Bool) -> String {
-        let fixed = """
-        Outpaint only: fill the gray border around the photo. The photo in the middle is a fixed window into the scene; do not change, move, resize or redraw anything inside it. \
-        Continue every line, wall, light and object that touches its edges seamlessly outward, with the same camera, lens, perspective and light. \
-        Below the photo, a large desk spans the width; its top surface begins right at the bottom edge of the photo, so the person's lower body is hidden behind it, and the desk ends somewhere in the room with its corner showing. \
-        Anything that crosses the photo's bottom edge, such as a microphone, continues down without a break onto its stand or arm, which rests on or is clamped to the desk. \
-        Photorealistic and natural. No extra people, and no hands, arms or body parts outside the photo.
-        """
+    The photo
+    - Leave every pixel of the photo as it is. Do not move, resize, recolor, relight, sharpen or redraw it, and do not remove or tidy anything in it.
+    - Dark, blurred or half-seen things at the very edge of the photo (equipment, a mount, a monitor, a door, a curtain) are real objects. Keep them, and finish them just outside the photo: each one ends close to the edge it is cut by, small and out of focus. It never grows, and never reaches across the room or over the desk.
+    - Everything that is added stands wholly in the gray. Nothing new overlaps the photo or crosses its edges.
+
+    Its edges
+    - Everything the photo's edges cut through carries on outside from exactly where it is cut: walls, door frames, trim, ceiling and floor lines, furniture, lamps, clothes on a hook, a bed, cables, shadows and gradients of light. The same position, angle, thickness, color, brightness and blur on both sides of the edge.
+    - Finish each cut object once. Never paint a second copy of something the photo already shows: no second lamp, plant, door, picture or microphone.
+    - A plain surface at an edge (a wall, a door, a panel) is the same surface outside it. No new corner, seam, line or change of color runs along an edge of the photo.
+
+    The camera
+    - The same camera position, height, tilt, lens and perspective as the photo. Straight lines stay straight and aim at the photo's own vanishing points.
+    - An ordinary room with flat walls, built square. Wall corners, door frames and window frames are upright, and the lines where walls meet the ceiling and the floor are straight. Nothing bows, leans, bends or stretches toward the corners of the picture: no fisheye, no warped walls, no slanted ceiling.
+    - Above the photo is more of the wall its top edge shows, going straight up. A ceiling is shown only where the room's height would put it in view, flat and plain.
+    - The same focus. What is close to the camera (a microphone, the near desk) is as blurred outside the photo as it is inside, and the background is as soft as the photo's background. Nothing outside is sharper or cleaner than the photo.
+    - The same exposure, white balance, contrast, color and grain. Light comes only from the sources the photo shows or implies, and falls off with distance from them. Just outside each edge, the brightness and color are the same as just inside it.
+
+    The desk
+    - The person sits at an ordinary home desk, about 160 cm wide, seen from the camera's side of it. It is a normal desk, not a long table or a counter, and it does not reach the sides of the room.
+    - The brown shape is the desk's top, and only that. The desk's far edge is the top of the brown shape: one straight level line exactly along the bottom edge of the photo and a little way past it on each side, so the desk hides the person's body below the photo. That edge ends at the brown shape's two top corners, which are the desk's far corners. From them the desk's side edges come toward the camera along the brown shape's slanted sides. The desk top fills the whole brown shape, and nothing but the desk top is painted there.
+    - Beside the desk, in the gray left and right of the brown shape, is the room: the wall carried down to the floor, and the floor, seen past the desk's ends.
+    - A microphone the photo's bottom edge cuts through carries on below it as the same microphone, on the same line, to its end. What holds it goes straight down and out of the bottom of the picture, close to the camera. There is no boom arm, no desk stand, no clamp and no cable anywhere on the desk.
+    - Anything else the bottom edge cuts through continues below it without a break, and only once.
+    - No hands, arms, sleeves or any other part of a person outside the photo. No other people.
+
+    Finish
+    - A real, lived-in room photographed as it is: natural and slightly imperfect, nothing staged or glossy. No text or logos other than the ones on the laptop and the mug. No borders, frames, vignettes, split screens or leftover gray or flat brown.
+    """
+
+    /// The picture of the things every room has, the same ones every time, so two takes look like one desk: one sheet with the laptop, the mug and the bookshelf side by side.
+    /// It is a file in the app, and goes to KIE after the canvas, as the second image. One sheet, not three pictures: KIE copies them as well, for under half the price.
+    package static let sheet = "things"
+
+    /// What is on the desk, in every room.
+    package static let onDesk = """
+    The second image is a sheet of three things to put in the room: a laptop on its left, a mug in its middle and a bookcase on its right. They are the same objects as on the sheet, but they are in this room now: lit only by the room's own light, with the shadows and reflections that light gives, and as soft as the photo is at their distance.
+    - On the desk's left side, wholly left of the photo, stands the laptop from the sheet: that exact black MacBook Pro, with that exact Cut The Edge sticker under the Apple logo. It is open and faces the person, so the camera sees the back of its lid and the sticker. A 14 inch laptop: its lid is no wider than the person's shoulders.
+    - On the desk's right side, wholly right of the photo, stands the mug from the sheet: that exact white mug with its handle, its Cut The Edge logo facing the camera. An ordinary coffee mug, clearly smaller than the person's head.
+    - Nothing else is on the desk: no notebook, no pen, no second cup, no cables.
+    """
+
+    /// The room every take gets unless the person describes another: simple, with one bookshelf, so two takes look like one room.
+    package static let defaultRoom = """
+    - A simple, uncluttered home office in the same home as the photo. The walls, doors, windows, ceiling and floor are the photo's own, carried on. Where the photo shows a plain wall at an edge, the wall carries on plain.
+    - The desk is a plain dark walnut desk with a matte top, clear and tidy.
+    - One bookcase, the one from the sheet, with its plant on top, stands on the floor against the wall behind the person, at the right side of the picture, well clear of the photo's edges. It is a real piece of furniture in this room, about 180 cm tall, so it stands taller than the seated person, and its foot is on the floor, hidden behind the desk where the desk is in front of it. The room's light falls on it and it casts a soft shadow on the wall. Its books are a real person's books: mixed sizes and colors, some leaning, not arranged. It is the only bookcase and the only added furniture. No furniture starts at, or runs along, an edge of the photo.
+    """
+
+    /// Added to a room the person describes: the sheet's bookshelf is the default room's.
+    package static let noShelf = "- The bookcase on the sheet is left out, unless this room is said to have one."
+
+    /// What KIE is told for a room: the rules, what is on the desk, then the room the person wished for, or the default one (for no wish, or the default one's own words, as a saved room keeps them).
+    package static func words(_ wish: String) -> String {
         let clean = wish.trimmingCharacters(in: .whitespacesAndNewlines)
-        var out = fixed + "\n\nThe room: " + (clean.isEmpty ? defaultRoom : clean)
-        if again {
-            out += "\n\nThe second image is the desk from a room made before for another take. Use the same desk, the same wood, " +
-                "and the same things on it in the same spots, apart from any microphone, which follows this photo. " +
-                "Build the rest of the room outward from this photo's own walls, doors, corners, lines and light, so no edge of the photo shows."
-        }
-        return out
+        return guide + "\n\nOn the desk\n" + onDesk + "\n\nThe room\n" + (clean.isEmpty || clean == defaultRoom ? defaultRoom : clean + "\n" + noShelf)
     }
 }
 

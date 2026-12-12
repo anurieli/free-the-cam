@@ -169,16 +169,63 @@ final class RoomTests: XCTestCase {
         var off = 0
         for y in 0..<frame.height { for x in 0..<fw where pixel(c, w, x + 352, y + 122) != pixel(f, fw, x, y) { off += 1 } }
         XCTAssertEqual(off, 0, "frame pixels changed")
-        // Everything outside the frame is flat mid gray, right up to its edge.
-        let gray = SIMD4<Int>(128, 128, 128, 255)
-        var notGray = 0
-        for y in 0..<720 { for x in 0..<w where !place.contains(CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5)) && pixel(c, w, x, y) != gray { notGray += 1 } }
-        XCTAssertEqual(notGray, 0, "the border is flat gray")
+        // Outside the frame: flat mid gray, right up to its edge, where the room goes; and flat dark brown in the shape of an ordinary desk's top, where the desk goes.
+        let gray = SIMD4<Int>(128, 128, 128, 255), brown = SIMD4<Int>(64, 44, 34, 255)
+        var wrong = 0, high = 0
+        for y in 0..<720 { for x in 0..<w where !place.contains(CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5)) {
+            let p = pixel(c, w, x, y)
+            if p != gray && p != brown { wrong += 1 }
+            if p == brown && y < 554 { high += 1 }
+        } }
+        XCTAssertEqual(wrong, 0, "flat gray or flat brown, nothing between")
+        XCTAssertEqual(high, 0, "no desk above the frame's bottom edge")
         XCTAssertEqual(pixel(c, w, 351, 300), gray)
-        XCTAssertEqual(pixel(c, w, 600, 554), gray, "right under the frame")
+        XCTAssertEqual(pixel(c, w, 351, 553), gray, "beside the frame's last row")
+        // The desk's far edge: along the frame's bottom row, and past it to 73% of the width in all, 173 to 1107.
+        for x in [352, 600, 927, 180, 1100] { XCTAssertEqual(pixel(c, w, x, 554), brown, "the far edge at \(x)") }
+        for x in [0, 100, 165, 1115, 1279] { XCTAssertEqual(pixel(c, w, x, 554), gray, "the room beside the desk's far corner, at \(x)") }
+        // Its sides come toward the camera and out to the picture's sides, 96 rows down; under that the desk is the whole width.
+        XCTAssertEqual(pixel(c, w, 100, 580), gray, "the floor beside the desk")
+        XCTAssertEqual(pixel(c, w, 100, 610), brown, "the desk, nearer the camera")
+        XCTAssertEqual(pixel(c, w, 1180, 580), gray)
+        XCTAssertEqual(pixel(c, w, 1180, 610), brown)
+        XCTAssertEqual(pixel(c, w, 0, 640), gray)
+        XCTAssertEqual(pixel(c, w, 0, 660), brown)
+        XCTAssertEqual(pixel(c, w, 1279, 640), gray)
+        XCTAssertEqual(pixel(c, w, 1279, 660), brown)
+        XCTAssertEqual(pixel(c, w, 640, 719), brown)
     }
 
-    /// The mask KIE gets with the canvas: the canvas's size, black exactly over the frame, white everywhere else, opaque.
+    /// The desk's shape: its far edge on the frame's bottom row, at least 73% of the canvas wide and 5% of it past a wide frame on each side; its sides aim at a point above the frame's middle.
+    func testDeskShape() {
+        let size = CGSize(width: 3840, height: 2160)
+        // A 4:3 camera: the frame is narrow, so the desk is 73% of the width.
+        var s = RoomCanvas.deskShape(place: CGRect(x: 1056, y: 367, width: 1728, height: 1296), size: size)
+        XCTAssertEqual(s.count, 6)
+        XCTAssertEqual(s[0].x, 518.4, accuracy: 0.01)
+        XCTAssertEqual(s[1].x, 3321.6, accuracy: 0.01)
+        XCTAssertEqual(s[0].y, 1663)
+        XCTAssertEqual(s[1].y, 1663)
+        // The left side, from the far corner, carried on along the line from (1920, 885.4): it leaves the canvas at its left side.
+        XCTAssertEqual(s[5].x, 0)
+        XCTAssertEqual(s[5].y, 1663 + 777.6 * (1920 / 1401.6 - 1), accuracy: 0.01)
+        XCTAssertEqual(s[2].x, 3840)
+        XCTAssertEqual(s[2].y, s[5].y, accuracy: 0.01)
+        XCTAssertEqual(s[3], CGPoint(x: 3840, y: 2160))
+        XCTAssertEqual(s[4], CGPoint(x: 0, y: 2160))
+        // A 16:9 camera at Large: the frame is wider than that, so the desk goes 5% of the width past it.
+        s = RoomCanvas.deskShape(place: CGRect(x: 384, y: 216, width: 3072, height: 1728), size: size)
+        XCTAssertEqual(s[0].x, 384 - 192, accuracy: 0.01)
+        XCTAssertEqual(s[1].x, 3456 + 192, accuracy: 0.01)
+        // A frame as wide as the canvas: the desk is too, and has no sides.
+        s = RoomCanvas.deskShape(place: CGRect(x: 0, y: 367, width: 3840, height: 1296), size: size)
+        XCTAssertEqual(s[0], CGPoint(x: 0, y: 1663))
+        XCTAssertEqual(s[1], CGPoint(x: 3840, y: 1663))
+        XCTAssertEqual(s[2].y, 1663)
+        XCTAssertEqual(s[5].y, 1663)
+    }
+
+    /// The mask KIE gets with the canvas: the canvas's size, solid black exactly over the frame, clear everywhere else, where KIE paints.
     func testMaskKeepsExactlyTheFrame() {
         let size = CGSize(width: 1280, height: 720)
         let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
@@ -189,16 +236,16 @@ final class RoomTests: XCTestCase {
         var wrong = 0
         for y in 0..<720 { for x in 0..<1280 {
             let inside = place.contains(CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5))
-            if pixel(m, 1280, x, y) != (inside ? SIMD4(0, 0, 0, 255) : SIMD4(255, 255, 255, 255)) { wrong += 1 }
+            if pixel(m, 1280, x, y) != (inside ? SIMD4(0, 0, 0, 255) : SIMD4(0, 0, 0, 0)) { wrong += 1 }
         } }
         XCTAssertEqual(wrong, 0)
         // The edges, one pixel either side of each.
-        XCTAssertEqual(pixel(m, 1280, 352, 122).x, 0)
-        XCTAssertEqual(pixel(m, 1280, 351, 122).x, 255)
-        XCTAssertEqual(pixel(m, 1280, 352, 121).x, 255)
-        XCTAssertEqual(pixel(m, 1280, 927, 553).x, 0)
-        XCTAssertEqual(pixel(m, 1280, 928, 553).x, 255)
-        XCTAssertEqual(pixel(m, 1280, 927, 554).x, 255)
+        XCTAssertEqual(pixel(m, 1280, 352, 122).w, 255)
+        XCTAssertEqual(pixel(m, 1280, 351, 122).w, 0)
+        XCTAssertEqual(pixel(m, 1280, 352, 121).w, 0)
+        XCTAssertEqual(pixel(m, 1280, 927, 553).w, 255)
+        XCTAssertEqual(pixel(m, 1280, 928, 553).w, 0)
+        XCTAssertEqual(pixel(m, 1280, 927, 554).w, 0)
         // At the real canvas size too, the default.
         let big = RoomCanvas.mask(place: RoomCanvas.place(camera: CGSize(width: 1920, height: 1080), size: .large))
         XCTAssertEqual(CGSize(width: big.width, height: big.height), RoomCanvas.size)
@@ -239,6 +286,23 @@ final class RoomTests: XCTestCase {
         let fit = try XCTUnwrap(RoomCanvas.register(canvas: canvas, result: result, place: place))
         XCTAssertEqual(fit.rotation, 1, accuracy: 0.05)
         XCTAssertFalse(RoomCanvas.acceptable(fit, canvas: size, result: out))
+    }
+
+    /// A model that paints through a mask gives the canvas back in place. A fit that reads its pixel jitter as a small shrink and turn is dropped for the answer laid straight;
+    /// an answer that really came back another size and moved keeps the fit that was found.
+    func testSettledTakesAnAnswerInPlaceAsItIs() throws {
+        let size = CGSize(width: 1280, height: 720)
+        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
+        let canvas = RoomCanvas.canvas(frame: noise(Int(place.width), Int(place.height), seed: 2), place: place, size: size)
+        let inPlace = answer(canvas, place: place, size: size, sx: 1, sy: 1, dx: 0, dy: 0, seed: 20)
+        let straight = RoomCanvas.Fit(scaleX: 1, scaleY: 1, dx: 0, dy: 0, rotation: 0)
+        let jitter = RoomCanvas.Fit(scaleX: 0.9985, scaleY: 0.9985, dx: 1.2, dy: 0.7, rotation: 0.03)
+        XCTAssertEqual(RoomCanvas.settled(jitter, canvas: canvas, result: inPlace, place: place), straight)
+        XCTAssertEqual(RoomCanvas.settled(straight, canvas: canvas, result: inPlace, place: place), straight)
+        let out = CGSize(width: 1834, height: 1032)
+        let moved = answer(canvas, place: place, size: out, sx: 1.433, sy: 1.433, dx: 3.3, dy: -2.6, seed: 21)
+        let fit = try XCTUnwrap(RoomCanvas.register(canvas: canvas, result: moved, place: place))
+        XCTAssertEqual(RoomCanvas.settled(fit, canvas: canvas, result: moved, place: place), fit, "a real shift is kept")
     }
 
     func testUnacceptableFit() {
@@ -297,7 +361,7 @@ final class RoomTests: XCTestCase {
             let p = pixel(room, 1280, x, b)
             for j in 0..<3 { XCTAssertLessThanOrEqual(abs(p[j] - Int(Self.wood[j])), 3, "at \(x): \(p)") }
         }
-        // Above the frame's bottom nothing moved: the wall beside it is still gray.
+        // Above the frame's bottom is still wall: the desk stops at the frame's bottom row.
         for x in [0, x0 - 20, x1 + 20, 1279] { XCTAssertLessThanOrEqual(abs(pixel(room, 1280, x, b - 1)[1] - 70), 3, "above, at \(x)") }
         // No step under the frame: the room as it was.
         let plain = bytes(RoomCanvas.layers(aligned: deskPicture(1280, 720, step: nil), frame: frame, place: place, desk: nil, light: light).room)
@@ -305,13 +369,37 @@ final class RoomTests: XCTestCase {
         // The desk already starts inside the frame: nothing is pulled up, even with a step under it.
         let inside = bytes(RoomCanvas.layers(aligned: deskPicture(1280, 720, step: b + 40), frame: frame, place: place, desk: 20, light: light).room)
         XCTAssertLessThanOrEqual(abs(pixel(inside, 1280, 0, b)[1] - 70), 3)
-        // With the mask the model got it right: its desk starts right at the frame's bottom edge. At most a couple of rows move, and the desk still starts there.
+        // With the brown band the model gets it right: its desk starts right at the frame's bottom edge. Nothing is pulled, and the desk still starts there.
         let right = deskPicture(1280, 720, step: b), kept = bytes(RoomCanvas.layers(aligned: right, frame: frame, place: place, desk: nil, light: light).room), was = bytes(right)
         for x in [0, x0 + 100, x1 + 20, 1279] {
             XCTAssertLessThanOrEqual(abs(pixel(kept, 1280, x, b)[1] - Int(Self.wood[1])), 3, "desk at the edge, at \(x)")
             XCTAssertLessThanOrEqual(abs(pixel(kept, 1280, x, b - 1)[1] - 70), 3, "wall above, at \(x)")
             for y in [b + 20, b + 60, 719] { XCTAssertEqual(pixel(kept, 1280, x, y), pixel(was, 1280, x, y), "below, at \(x), \(y)") }
         }
+    }
+
+    /// Pulling the desk up moves what stands on it too, in one piece: a white mug across the desk's edge, beside the frame, is still white all the way down, and the wall high above is as it was.
+    func testLiftNeverCutsWhatStandsOnTheDesk() throws {
+        let w = 1280, h = 720, from = 594, to = 554, ease = 160
+        var b = bytes(deskPicture(w, h, step: from))
+        for y in (from - 60)..<(from + 60) { for x in 100..<160 { for j in 0..<3 { b[(y * w + x) * 4 + j] = 240 } } }
+        let before = b, after = bytes(RoomCanvas.lift(image(b, w, h), from: from, to: to, ease: ease))
+        // The desk starts at the frame's bottom row, beside the mug and far from it.
+        for x in [20, 300, 1200] {
+            XCTAssertLessThanOrEqual(abs(pixel(after, w, x, to + 1).x - Int(Self.wood[0])), 4, "desk at \(x)")
+            XCTAssertLessThanOrEqual(abs(pixel(after, w, x, to - 2).x - 70), 4, "wall at \(x)")
+        }
+        // The mug: one white run down its column, across the desk's edge, with no wall or wood in it.
+        let column = (0..<h).map { pixel(after, w, 130, $0).x > 200 }
+        let first = try XCTUnwrap(column.firstIndex(of: true)), last = try XCTUnwrap(column.lastIndex(of: true))
+        XCTAssertTrue(column[first...last].allSatisfy { $0 }, "the mug is in one piece")
+        XCTAssertTrue(first < to && last > to, "it stands across the desk's edge: \(first)...\(last)")
+        XCTAssertGreaterThan(last - first, 100, "and keeps its height, about")
+        // Above the ease nothing moved.
+        XCTAssertEqual(Array(after[0..<((to - ease) * w * 4)]), Array(before[0..<((to - ease) * w * 4)]))
+        // With no ease the rows above the edge stay where they were, as before.
+        let hard = bytes(RoomCanvas.lift(image(b, w, h), from: from, to: to))
+        XCTAssertEqual(Array(hard[0..<(to * w * 4)]), Array(before[0..<(to * w * 4)]))
     }
 
     /// A `w` x `h` picture of gray 200 with a dark bar from column `bar` 40 wide, top to bottom.
@@ -340,6 +428,32 @@ final class RoomTests: XCTestCase {
         // Halfway down it is between the two.
         let half = barStart(after, 1280, b + reach / 2) ?? 0
         XCTAssertTrue((601...611).contains(half), "halfway: \(half)")
+    }
+
+    /// Nothing outside the frame's columns moves, however far the model's frame is off: a mug standing just beside the frame keeps its shape.
+    func testMatchBelowLeavesWhatIsBesideTheFrameAlone() {
+        let place = deskPlace, b = Int(place.maxY), x0 = Int(place.minX), x1 = Int(place.maxX)
+        var a = bytes(barPicture(1280, 720, bar: 612))
+        // A second bar, 10 px right of the frame, top to bottom.
+        for y in 0..<720 { for x in (x1 + 10)..<(x1 + 50) { for j in 0..<3 { a[(y * 1280 + x) * 4 + j] = 25 } } }
+        let frame = barPicture(Int(place.width), Int(place.height), bar: 600 - x0)
+        let after = bytes(RoomCanvas.matchBelow(aligned: image(a, 1280, 720), frame: frame, place: place))
+        XCTAssertEqual(barStart(after, 1280, b) ?? 0, 600, accuracy: 1, "under the frame it is lined up")
+        var moved = 0
+        for y in 0..<720 { for x in 0..<1280 where (x < x0 || x >= x1) && pixel(after, 1280, x, y) != pixel(a, 1280, x, y) { moved += 1 } }
+        XCTAssertEqual(moved, 0, "beside the frame nothing moves")
+    }
+
+    /// The model's frame is read from the picture as it was before its desk was pulled up, when one is given.
+    func testMatchBelowReadsThePictureItIsGiven() {
+        let place = deskPlace, b = Int(place.maxY), x0 = Int(place.minX)
+        let frame = barPicture(Int(place.width), Int(place.height), bar: 600 - x0)
+        let shown = barPicture(1280, 720, bar: 612), kept = barPicture(1280, 720, bar: 600)
+        // Read from a picture whose frame is the real one: nothing moves, though the picture shown is 12 px off.
+        XCTAssertEqual(bytes(RoomCanvas.matchBelow(aligned: shown, measured: kept, frame: frame, place: place)), bytes(shown))
+        // Read from one that is off: the picture shown is moved by what was read.
+        let after = bytes(RoomCanvas.matchBelow(aligned: kept, measured: shown, frame: frame, place: place))
+        XCTAssertEqual(barStart(after, 1280, b) ?? 0, 588, accuracy: 1)
     }
 
     /// With the mask the frame is kept: the model's frame is the real one, so nothing under the edge moves.
@@ -479,7 +593,8 @@ final class RoomTests: XCTestCase {
         let aligned = noise(1280, 720, seed: 11), frame = noise(Int(place.width), Int(place.height), seed: 12)
         let light = RoomCanvas.lightCube(model: aligned, real: frame)
         let desk = Double(place.maxY - 20)
-        let (room, under) = RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: desk, light: light)
+        let made = RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: desk, light: light), room = made.room, under = made.desk
+        XCTAssertNil(made.matte, "no join asked for, none made")
         XCTAssertEqual(room.width, 1280)
         let r = bytes(room), f = bytes(frame)
         var off = 0
@@ -494,7 +609,7 @@ final class RoomTests: XCTestCase {
         XCTAssertNil(RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: nil, light: light).desk)
     }
 
-    // MARK: Healing
+    // MARK: The light and the join
 
     /// A plain picture, red green blue.
     private func flat(_ w: Int, _ h: Int, _ rgb: SIMD3<Int>) -> CGImage {
@@ -503,141 +618,162 @@ final class RoomTests: XCTestCase {
         return image(b, w, h)
     }
 
-    private let healSize = CGSize(width: 1280, height: 720)
-    private var healPlace: CGRect { RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: healSize) }
+    private let plainSize = CGSize(width: 1280, height: 720)
+    private var plainPlace: CGRect { RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: plainSize) }
 
-    func testHealMatchesTheEdge() {
-        let place = healPlace, w = 1280, reach = RoomCanvas.healReach * 720
-        let frame = flat(Int(place.width), Int(place.height), SIMD3(120, 130, 140))
-        let out = bytes(RoomCanvas.heal(room: flat(w, 720, SIMD3(180, 180, 180)), frame: frame, place: place))
-        let mx = Int(place.midX), my = Int(place.midY), x0 = Int(place.minX), y0 = Int(place.minY), x1 = Int(place.maxX), y1 = Int(place.maxY)
-        for (x, y) in [(mx, y0 - 8), (x1 + 7, my), (x0 - 8, my)] {
-            let p = pixel(out, w, x, y)
-            for (j, want) in [120, 130, 140].enumerated() { XCTAssertLessThanOrEqual(abs(p[j] - want), 4, "at \(x), \(y): \(p)") }
-        }
-        // Farther than the reach, the room is as it was.
-        for (x, y) in [(5, 5), (1274, 5), (5, 714), (1274, 714), (20, my), (1259, my)] {
-            XCTAssertGreaterThan(hypot(Double(max(x0 - x, 0, x - x1)), Double(max(y0 - y, 0, y - y1))), reach)
-            let p = pixel(out, w, x, y)
-            for j in 0..<3 { XCTAssertLessThanOrEqual(abs(p[j] - 180), 1, "at \(x), \(y): \(p)") }
-        }
-        // Going out from the box, it only climbs back to the room.
-        for j in 0..<3 {
-            var last = 0
-            for x in x1..<w { let v = pixel(out, w, x, my)[j]; XCTAssertGreaterThanOrEqual(v, last, "right, at \(x)"); last = v }
-            last = 0
-            for y in stride(from: y0 - 1, through: 0, by: -1) { let v = pixel(out, w, mx, y)[j]; XCTAssertGreaterThanOrEqual(v, last, "up, at \(y)"); last = v }
-        }
-    }
-
-    func testHealLeavesUnderTheFrameAlone() {
-        // The room under the frame is the desk, not the frame's light: whatever the frame's bottom shows, nothing at or below its bottom row changes.
-        let place = healPlace, w = 1280, h = 720, y1 = Int(place.maxY)
-        let room = flat(w, h, SIMD3(180, 180, 180)), frame = flat(Int(place.width), Int(place.height), SIMD3(120, 130, 140))
-        let before = bytes(room), after = bytes(RoomCanvas.heal(room: room, frame: frame, place: place))
-        var changed = 0
-        for i in (y1 * w * 4)..<(h * w * 4) where i % 4 != 3 && before[i] != after[i] { changed += 1 }
-        XCTAssertEqual(changed, 0)
-        // The sides still heal.
-        let side = pixel(after, w, Int(place.minX) - 8, Int(place.midY))
-        for (j, want) in [120, 130, 140].enumerated() { XCTAssertLessThanOrEqual(abs(side[j] - want), 4, "\(side)") }
-    }
-
-    func testHealLeavesAMatchAlone() {
-        // A wall: soft gradients, a slow wave and fine grain, the same on both sides of the edge.
-        let place = healPlace, w = 1280, h = 720
-        var rng = Seeded(state: 41)
+/// A picture `w` x `h` where `color(x, y)` gives each pixel's red, green and blue.
+    private func painted(_ w: Int, _ h: Int, _ color: (Int, Int) -> SIMD3<Int>) -> CGImage {
         var b = [UInt8](repeating: 255, count: w * h * 4)
-        for y in 0..<h { for x in 0..<w {
-            let i = (y * w + x) * 4, wave = 8 * sin(Double(x + y) / 70), grain = Double(Int.random(in: -4...4, using: &rng))
-            b[i] = UInt8(120 + Double(x) / 16 + wave + grain); b[i + 1] = UInt8(110 + Double(y) / 10 + wave + grain); b[i + 2] = UInt8(90 + Double(x + y) / 30 + grain)
-        } }
-        let room = image(b, w, h), frame = room.cropping(to: place)!
-        let before = bytes(room), after = bytes(RoomCanvas.heal(room: room, frame: frame, place: place))
-        // Inside the box the frame covers the room, so only outside counts.
-        var worst = 0
-        for i in before.indices where i % 4 != 3 && !place.contains(CGPoint(x: (i / 4) % w, y: (i / 4) / w)) { worst = max(worst, abs(Int(before[i]) - Int(after[i]))) }
-        XCTAssertLessThanOrEqual(worst, 2)
+        for y in 0..<h { for x in 0..<w { let c = color(x, y); for j in 0..<3 { b[(y * w + x) * 4 + j] = UInt8(min(max(c[j], 0), 255)) } } }
+        return image(b, w, h)
     }
 
-    func testHealIsLocalAlongTheEdge() {
-        let place = healPlace, w = 1280, fw = Int(place.width), fh = Int(place.height)
-        let c = context(fw, fh)
-        c.setFillColor(red: 180 / 255, green: 180 / 255, blue: 180 / 255, alpha: 1)
-        c.fill(CGRect(x: 0, y: 0, width: fw / 2, height: fh))
-        c.setFillColor(red: 120 / 255, green: 120 / 255, blue: 120 / 255, alpha: 1)
-        c.fill(CGRect(x: fw / 2, y: 0, width: fw - fw / 2, height: fh))
-        let out = bytes(RoomCanvas.heal(room: flat(w, 720, SIMD3(180, 180, 180)), frame: c.makeImage()!, place: place))
-        let my = Int(place.midY)
-        let right = pixel(out, w, Int(place.maxX) + 7, my), left = pixel(out, w, Int(place.minX) - 8, my)
-        for j in 0..<3 {
-            XCTAssertLessThanOrEqual(abs(right[j] - 120), 4, "right \(right)")
-            XCTAssertLessThanOrEqual(abs(left[j] - 180), 2, "left \(left)")
+    private func close(_ p: SIMD4<Int>, _ rgb: SIMD3<Int>, within: Int, _ why: String, file: StaticString = #filePath, line: UInt = #line) {
+        for j in 0..<3 { XCTAssertLessThanOrEqual(abs(p[j] - rgb[j]), within, "\(why): \(p)", file: file, line: line) }
+    }
+
+    /// The model made the whole picture a fifth darker: the frame's own light comes back, inside the frame and all around it.
+    func testRelightBringsBackTheFramesLight() {
+        let place = plainPlace, w = 1280, real = SIMD3(150, 120, 90)
+        let frame = flat(Int(place.width), Int(place.height), real)
+        let out = bytes(RoomCanvas.relight(aligned: flat(w, 720, SIMD3(120, 96, 72)), real: frame, place: place))
+        close(pixel(out, w, 640, 340), real, within: 3, "inside the frame")
+        close(pixel(out, w, Int(place.minX) - 20, 340), real, within: 3, "just left of it")
+        close(pixel(out, w, 640, Int(place.maxY) + 30), real, within: 3, "under it")
+        close(pixel(out, w, 5, 5), real, within: 3, "the far corner")
+    }
+
+    /// Light the model changed in one part of the frame is put back there, and carried out beside that part; the rest is left alone.
+    func testRelightFollowsLocalLight() {
+        let place = plainPlace, w = 1280, x0 = Int(place.minX), real = SIMD3(150, 120, 90), dark = SIMD3(90, 72, 54)
+        let frame = flat(Int(place.width), Int(place.height), real)
+        // The model darkened everything left of a line a third of the way into the frame.
+        let model = painted(w, 720) { x, _ in x < x0 + 192 ? dark : real }
+        let out = bytes(RoomCanvas.relight(aligned: model, real: frame, place: place))
+        close(pixel(out, w, x0 + 60, 340), real, within: 5, "the darkened part of the frame")
+        close(pixel(out, w, x0 + 420, 340), real, within: 3, "the rest of the frame")
+        close(pixel(out, w, x0 - 30, 340), real, within: 10, "beside the darkened part")
+        close(pixel(out, w, Int(place.maxX) + 30, 340), real, within: 3, "beside the rest")
+    }
+
+    /// A small thing the model drew differently is not light: it stays as drawn, and what is around it is not lit by it.
+    func testRelightIgnoresWhatWasDrawnDifferently() {
+        let place = plainPlace, w = 1280, x0 = Int(place.minX), y0 = Int(place.minY), real = SIMD3(150, 120, 90)
+        let frame = flat(Int(place.width), Int(place.height), real)
+        let model = painted(w, 720) { x, y in (x0 + 200..<x0 + 216).contains(x) && (y0 + 200..<y0 + 216).contains(y) ? SIMD3(10, 10, 10) : real }
+        let out = bytes(RoomCanvas.relight(aligned: model, real: frame, place: place))
+        XCTAssertLessThan(pixel(out, w, x0 + 208, y0 + 208).x, 60, "the thing itself stays dark")
+        close(pixel(out, w, x0 + 260, y0 + 208), real, within: 3, "beside it")
+        close(pixel(out, w, x0 + 208, y0 + 150), real, within: 3, "above it")
+    }
+
+    /// A gray picture's value at (x, y) from the top left.
+    private func gray(_ image: CGImage, _ x: Int, _ y: Int) -> Int { Int(RoomCanvas.rgba(image)[(y * image.width + x) * 4]) }
+
+    /// The model kept the frame: the camera shows right up to the frame's edges, fading over a fade's width at the sides and top, hard along the bottom, and nothing is given up.
+    func testMatteOfAKeptFrameIsTheFrame() {
+        let place = plainPlace, x0 = Int(place.minX), y0 = Int(place.minY), x1 = Int(place.maxX), b = Int(place.maxY), real = SIMD3(150, 120, 90)
+        let made = RoomCanvas.matte(lit: flat(1280, 720, real), real: flat(Int(place.width), Int(place.height), real), place: place)
+        XCTAssertEqual(made.given, 0)
+        XCTAssertEqual(CGSize(width: made.image.width, height: made.image.height), plainSize)
+        let fade = Int(RoomCanvas.matteFade * 720 / 2160)
+        XCTAssertEqual(gray(made.image, 640, 340), 255)
+        for (x, y) in [(x0 - 1, 340), (x1, 340), (640, y0 - 1), (640, b), (5, 5)] { XCTAssertEqual(gray(made.image, x, y), 0, "outside at \(x), \(y)") }
+        XCTAssertLessThan(gray(made.image, x0, 340), 30, "the left edge starts clear")
+        XCTAssertEqual(gray(made.image, x0 + fade, 340), 255, "and is solid a fade in")
+        XCTAssertLessThan(gray(made.image, x1 - 1, 340), 30)
+        XCTAssertEqual(gray(made.image, x1 - 1 - fade, 340), 255)
+        XCTAssertLessThan(gray(made.image, 640, y0), 30)
+        XCTAssertEqual(gray(made.image, 640, y0 + fade), 255)
+        XCTAssertEqual(gray(made.image, 640, b - 1), 255, "the bottom edge is hard")
+    }
+
+    /// The model painted over a strip inside the left edge: the join moves in to where the two agree again, and no further than `matteReach` however much was painted over.
+    func testMatteMovesTheJoinInsideAPaintedEdge() {
+        let place = plainPlace, x0 = Int(place.minX), x1 = Int(place.maxX), real = SIMD3(150, 120, 90), fade = Int(RoomCanvas.matteFade * 720 / 2160)
+        let frame = flat(Int(place.width), Int(place.height), real)
+        func made(_ strip: Int) -> (image: CGImage, given: Double) {
+            RoomCanvas.matte(lit: painted(1280, 720) { x, _ in (x0..<x0 + strip).contains(x) ? SIMD3(20, 20, 20) : real }, real: frame, place: place)
         }
+        let narrow = made(20)
+        XCTAssertEqual(gray(narrow.image, x0 + 10, 340), 0, "the painted strip is the room's")
+        XCTAssertEqual(gray(narrow.image, x0 + 20 + 2 * fade + 4, 340), 255, "the camera shows again just past it")
+        XCTAssertLessThan(gray(narrow.image, x1 - 1, 340), 30, "the right edge is where it was")
+        XCTAssertEqual(gray(narrow.image, x1 - 1 - fade, 340), 255)
+        XCTAssertGreaterThan(narrow.given, 0)
+        let wide = made(200), most = Int(RoomCanvas.matteReach * place.width)
+        XCTAssertEqual(gray(wide.image, x0 + most / 2, 340), 0)
+        XCTAssertEqual(gray(wide.image, x0 + most + fade + 6, 340), 255, "never further in than the reach")
+        XCTAssertGreaterThan(wide.given, narrow.given, "more painted over, more given up")
+        XCTAssertLessThanOrEqual(wide.given, 1)
     }
 
-    func testHealIgnoresDifferentContent() {
-        // The frame is a wall at 120 with a busy red and dark blue checker on its left edge, 15% of the height; outside, the room stays a plain wall at 180.
-        let place = healPlace, w = 1280, fw = Int(place.width), fh = Int(place.height)
-        let tall = Int(0.15 * 720), top = fh / 2 - tall / 2
-        var f = [UInt8](repeating: 255, count: fw * fh * 4)
-        for y in 0..<fh { for x in 0..<fw {
-            let i = (y * fw + x) * 4
-            let c: [UInt8] = y >= top && y < top + tall && x < 60 ? ((x / 4 + y / 4) % 2 == 0 ? [230, 40, 40] : [20, 20, 90]) : [120, 120, 120]
-            for j in 0..<3 { f[i + j] = c[j] }
-        } }
-        let out = bytes(RoomCanvas.heal(room: flat(w, 720, SIMD3(180, 180, 180)), frame: image(f, fw, fh), place: place))
-        let x = Int(place.minX) - 8, y0 = Int(place.minY)
-        let beside = pixel(out, w, x, y0 + top + tall / 2)
-        XCTAssertLessThan(abs(beside[0] - beside[2]), 8, "beside the checker \(beside)")
-        // Away from the checker the edge still heals.
-        let away = pixel(out, w, x, y0 + 30)
-        for j in 0..<3 { XCTAssertLessThanOrEqual(abs(away[j] - 120), 5, "away \(away)") }
-    }
-
-    func testHealNeverTints() {
-        // A gray wall with grain, and a frame much pinker than it: the room may darken to the frame, but takes on only a little of its color.
-        let place = healPlace, w = 1280, h = 720
-        var rng = Seeded(state: 43)
-        var b = [UInt8](repeating: 255, count: w * h * 4)
-        for i in 0..<(w * h) { let v = UInt8(170 + Int.random(in: -4...4, using: &rng)); for j in 0..<3 { b[i * 4 + j] = v } }
-        let room = image(b, w, h), frame = flat(Int(place.width), Int(place.height), SIMD3(200, 110, 170))
-        let before = bytes(room), after = bytes(RoomCanvas.heal(room: room, frame: frame, place: place))
-        let k = SIMD3<Double>(0.2126, 0.7152, 0.0722)
-        var worst = 0.0
-        for y in 0..<h { for x in 0..<w where !place.contains(CGPoint(x: x, y: y)) {
-            let i = (y * w + x) * 4
-            let p = SIMD3(Double(before[i]), Double(before[i + 1]), Double(before[i + 2])), q = SIMD3(Double(after[i]), Double(after[i + 1]), Double(after[i + 2]))
-            let yp = (p * k).sum(), yq = (q * k).sum()
-            // The color left over once the change in brightness is taken out, as a share of the brightness.
-            let moved = q - yq - (p - yp) * (yq / yp)
-            worst = max(worst, (simd_reduce_max(simd_abs(moved)) - 1.5) / yq)
-        } }
-        XCTAssertLessThanOrEqual(worst, 0.17)
-        // It did darken: the frame's brightness is about 140.
-        let edge = pixel(after, w, Int(place.midX), Int(place.minY) - 8)
-        XCTAssertLessThan(edge[1], 160, "\(edge)")
-    }
-
-    func testDeskBandIsOnlyBelowTheFrame() throws {
-        let size = CGSize(width: 1280, height: 720)
-        let place = RoomCanvas.place(camera: CGSize(width: 640, height: 480), size: .medium, in: size)
-        // Red above the frame's bottom edge, blue below it (drawn bottom-left origin).
-        let c = context(1280, 720)
-        c.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
-        c.fill(CGRect(origin: .zero, size: size))
-        c.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
-        c.fill(CGRect(x: 0, y: 0, width: 1280, height: 720 - place.maxY))
-        let out = try XCTUnwrap(RoomCanvas.deskBand(room: c.makeImage()!, place: place, width: 640))
-        XCTAssertEqual(out.width, 640)
-        XCTAssertEqual(out.height, Int(((720 - place.maxY.rounded()) / 2).rounded()))
-        let o = bytes(out)
-        for (x, y) in [(5, 0), (320, out.height / 2), (630, out.height - 1)] {
-            let p = pixel(o, 640, x, y)
-            XCTAssertLessThan(p.x, 20, "no red from above the frame at \(x), \(y)")
-            XCTAssertGreaterThan(p.z, 230)
+    /// The model stood a laptop in front of the frame's bottom left corner, a fifth of the frame in: by the bottom corners the join goes that far, and the laptop is whole.
+    /// The same thing halfway up the frame is only given up as far as any edge is.
+    func testMatteGivesUpACornerToWhatStandsInFrontOfIt() {
+        let place = plainPlace, x0 = Int(place.minX), y0 = Int(place.minY), b = Int(place.maxY), real = SIMD3(150, 120, 90), fade = Int(RoomCanvas.matteFade * 720 / 2160)
+        let frame = flat(Int(place.width), Int(place.height), real), wide = Int(0.2 * place.width)
+        func made(rows: Range<Int>) -> CGImage {
+            RoomCanvas.matte(lit: painted(1280, 720) { x, y in (x0..<x0 + wide).contains(x) && rows.contains(y) ? SIMD3(20, 20, 20) : real }, real: frame, place: place).image
         }
-        XCTAssertNil(RoomCanvas.deskBand(room: c.makeImage()!, place: CGRect(x: 0, y: 0, width: 1280, height: 720)), "nothing below a frame that fills the room")
+        let corner = made(rows: b - 100..<b)
+        XCTAssertEqual(gray(corner, x0 + wide / 2, b - 50), 0, "the laptop's middle is the room's")
+        XCTAssertEqual(gray(corner, x0 + wide - 8, b - 50), 0, "and so is its far side")
+        XCTAssertEqual(gray(corner, x0 + wide + 2 * fade + 6, b - 50), 255, "the camera shows again past it")
+        XCTAssertEqual(gray(corner, x0 + wide / 2, b - 100 - 3 * fade - 8), 255, "and above it")
+        XCTAssertEqual(gray(corner, x0 + wide / 2, y0 + 100), 255)
+        let middle = made(rows: y0 + 150..<y0 + 250), most = Int(RoomCanvas.matteReach * place.width)
+        XCTAssertEqual(gray(middle, x0 + most / 2, y0 + 200), 0)
+        XCTAssertEqual(gray(middle, x0 + most + fade + 6, y0 + 200), 255, "halfway up, never further in than the edges' reach")
+    }
+
+    /// What stands in front of a bottom corner is given up from its top down to the desk, also where it looks like what the camera has behind it: a white mug in front of a white bowl.
+    func testMatteKeepsAStandingThingWholeDownToTheDesk() {
+        let place = plainPlace, x0 = Int(place.minX), b = Int(place.maxY), real = SIMD3(150, 120, 90), fade = Int(RoomCanvas.matteFade * 720 / 2160)
+        let frame = flat(Int(place.width), Int(place.height), real), wide = Int(0.15 * place.width)
+        // The model's mug: unlike the frame over its top 30 rows, and just like it under that.
+        let lit = painted(1280, 720) { x, y in (x0..<x0 + wide).contains(x) && (b - 90..<b - 60).contains(y) ? SIMD3(20, 20, 20) : real }
+        let made = RoomCanvas.matte(lit: lit, real: frame, place: place).image
+        for y in [b - 75, b - 40, b - 2] { XCTAssertEqual(gray(made, x0 + wide / 2, y), 0, "the room's at row \(y)") }
+        XCTAssertEqual(gray(made, x0 + wide + 2 * fade + 6, b - 40), 255)
+    }
+
+    /// When the desk is pulled up, what the join gives up moves up with the picture, and the camera still shows down to the frame's bottom edge.
+    func testLiftedMatteMovesWithThePicture() {
+        let w = 200, h = 300, to = 200, from = 240, ease = 80
+        // White over rows 20 to 200 (the frame), with a black patch (given up) at columns 0 to 50 from row 150 down.
+        var px = [UInt8](repeating: 0, count: w * h)
+        for y in 20..<to { for x in 0..<w { px[y * w + x] = x < 50 && y >= 150 ? 0 : 255 } }
+        let matte = px.withUnsafeMutableBytes { raw in
+            CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!.makeImage()!
+        }
+        let out = RoomCanvas.lifted(matte: matte, from: from, to: to, ease: ease)
+        XCTAssertEqual(CGSize(width: out.width, height: out.height), CGSize(width: w, height: h))
+        // The patch's top was at row 150, 30 rows into the ease's 80: squeezed by 120 over 80, it is now at row 140.
+        XCTAssertEqual(gray(out, 25, 136), 255)
+        XCTAssertEqual(gray(out, 25, 144), 0)
+        XCTAssertEqual(gray(out, 25, 199), 0)
+        // Beside the patch the frame shows down to its last row, and nothing under it.
+        XCTAssertEqual(gray(out, 120, 199), 255, "the frame's bottom rows still show")
+        XCTAssertEqual(gray(out, 120, 200), 0)
+        XCTAssertEqual(gray(out, 120, 100), 255)
+        XCTAssertEqual(gray(out, 120, 10), 0)
+        // Nothing to pull: the same matte.
+        XCTAssertTrue(RoomCanvas.lifted(matte: matte, from: to, to: to, ease: ease) === matte)
+    }
+
+    /// With a join, the room's own picture shows in the strip the camera gives up, and the camera's everywhere else in the frame.
+    func testLayersShowTheRoomWhereTheJoinGivesUp() {
+        let place = plainPlace, w = 1280, x0 = Int(place.minX), real = SIMD3(150, 120, 90), strip = SIMD3(20, 20, 20)
+        let frame = flat(Int(place.width), Int(place.height), real)
+        let aligned = painted(w, 720) { x, _ in (x0..<x0 + 20).contains(x) ? strip : real }
+        let made = RoomCanvas.layers(aligned: aligned, frame: frame, place: place, desk: nil, light: RoomCanvas.cube { $0 }) { lit in
+            RoomCanvas.matte(lit: lit, real: frame, place: place).image
+        }
+        let room = bytes(made.room)
+        close(pixel(room, w, x0 + 10, 340), strip, within: 3, "the painted strip stays the room's")
+        close(pixel(room, w, 640, 340), real, within: 1, "the camera in the middle")
+        XCTAssertNotNil(made.matte)
     }
 
     func testWithoutFrame() {

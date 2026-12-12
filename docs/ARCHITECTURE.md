@@ -14,7 +14,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
 | `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms) | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
-| `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, and builds each prompt from the app's instructions, the person's own, and what they decided before. Also the KIE client that makes rooms | `Document`, `Editing` |
+| `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, and builds each prompt from the app's instructions, the person's own, and what they decided before. Also the KIE client that makes rooms, and the words it is told | `Document`, `Editing` |
 | `Agents` | What an AI program on this Mac may read, and the notes it leaves | `Document`, `Editing`, `Render`, `Transcription` |
 | `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
@@ -43,7 +43,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 ## Checks outside the tests
 
 - `swift run Recorder --selftest synthetic /tmp/x` records and edits a made-up take with no camera, and checks what comes out. Run it after `swift test`.
-- `swift run Recorder --room-check <movie> <seconds> <out-folder> [--again <saved room folder>] [words]` makes a real room with KIE from camera 1 at that time (with `--again`, makes that saved room again for this take, from a copy, at its size), saves it in `<out-folder>/Rooms`, writes the pictures sent (`canvas.jpg` and its mask, `mask.png`, and with `--again` the saved room's desk, `room-sent.jpg`), both choices, and a 10 second `room-check.mp4` with the room on. It uses the KIE key from `KIE_KEY` or Settings, so it costs money: it is never run by `swift test`, and it refuses an out folder that already has files from an earlier run. The code is `Sources/App/RoomCheck.swift`.
+- `swift run Recorder --room-check <movie> <seconds> <out-folder> [--again <saved room folder>] [--answer <png>] [words]` makes a real room with KIE from camera 1 at that time (with `--again`, makes that saved room again for this take, from a copy, at its size and with its words), saves it in `<out-folder>/Rooms`, writes what was sent (`canvas.jpg`, its mask `mask.png` and the words, `prompt.txt`), each answer as KIE gave it (`answer-1.png` and so on), both choices with where the camera shows (`choice-1.png`, `choice-1-matte.png`), and a 10 second `room-check.mp4` with the room on. With `--answer`, nothing is sent and nothing is paid: that picture stands in for KIE's answer, so the steps after it (lining up, the light, the join) can be changed and tried again on a saved answer. It must be an answer made from the same take at the same time. It uses the KIE key from `KIE_KEY` or Settings, so it costs money: it is never run by `swift test`, and it refuses an out folder that already has files from an earlier run. The code is `Sources/App/RoomCheck.swift`.
 
 ## Three kinds of time
 

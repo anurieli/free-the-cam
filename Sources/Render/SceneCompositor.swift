@@ -178,7 +178,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             }
             // No camera picture: the room with the whole box filled, so the frame it was made around never shows.
             let alone = inner == nil ? room.look.empty.map { e in cube.map { GradeTools.apply(cube: $0, to: e) } ?? e } : nil
-            return Self.room(alone ?? room.room, desk: room.desk, place: room.look.place, size: size, camera: inner)
+            return Self.room(alone ?? room.room, desk: room.desk, place: room.look.place, size: size, camera: inner, matte: room.look.matte)
         }
         var picture = draw(scene, size: size, camera: camera, screen: screen)
         if !blurs.isEmpty { picture = Blur.draw(blurs, at: recorded, on: picture, size: size) }
@@ -235,7 +235,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     /// The room, the take's picture in the camera box and the desk layer over both. `cube` (the take's grade) goes on the room and the desk; `camera` is the inner picture, already graded and blurred, as `frame` makes it. nil: as they are.
     package static func drawRoom(_ look: RoomLook, size: CGSize, camera: CIImage, cube: Data?) -> CIImage {
         let g = gradedRoom(look, cube: cube)
-        return room(g.room, desk: g.desk, place: look.place, size: size, camera: camera)
+        return room(g.room, desk: g.desk, place: look.place, size: size, camera: camera, matte: look.matte)
     }
 
     /// The room and desk with `cube` drawn in. Playing keeps a rendered copy of this; drawing a single frame uses it as it is.
@@ -267,7 +267,8 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     /// The camera's left, right and top edges fade into the room. Its bottom edge is a hard line: the room's desk was pulled up to start right under it (`RoomCanvas.layers`),
     /// so the camera's bottom row meets the desk's top row and arms the camera cut off go behind the desk. The desk layer is never drawn over the camera's picture,
     /// so a hand or the mic crossing the bottom is never cut. No camera: the desk is drawn over the room, as the room's own picture.
-    static func room(_ room: CIImage, desk: CIImage?, place: CGRect, size: CGSize, camera: CIImage?) -> CIImage {
+    /// With `matte` (the room's own, canvas-sized), the camera shows where it is white instead: the fade then starts a little inside an edge wherever the model painted over the frame there.
+    static func room(_ room: CIImage, desk: CIImage?, place: CGRect, size: CGSize, camera: CIImage?, matte: CIImage? = nil) -> CIImage {
         let whole = CGRect(origin: .zero, size: size)
         func toFrame(_ image: CIImage) -> CIImage {
             image.transformed(by: CGAffineTransform(scaleX: size.width / room.extent.width, y: size.height / room.extent.height))
@@ -278,6 +279,9 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             .transformed(by: CGAffineTransform(translationX: -c.minX, y: -c.minY).concatenating(CGAffineTransform(scaleX: w / c.width, y: h / c.height))
                 .concatenating(CGAffineTransform(translationX: target.minX, y: target.minY)))
             .cropped(to: target)
+        if let matte {
+            return fitted.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: toFrame(room), kCIInputMaskImageKey: toFrame(matte).cropped(to: target)]).cropped(to: whole)
+        }
         let f = feather(size)
         // Clear to white over `f`, from each faded edge inward: left, right and top. None at the bottom.
         let ramps: [(CGPoint, CGPoint)] = [

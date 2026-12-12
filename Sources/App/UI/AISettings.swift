@@ -88,7 +88,7 @@ struct RoomKeySettings: View {
         }
         .howTo("Rooms", "Your KIE key, for making rooms. It stays in your keychain.")
         if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(.yellow) }
-        Text("For Rooms. When you click Expand the Room, or a room that has to be made again for a take, one still frame of your camera, with your blurs on it, and the room's words go to KIE. About 9 cents a room, up to 18 if a picture has to be made again. Make a key at kie.ai.")
+        Text("For Rooms. When you click Expand the Room, or a room that has to be made again for a take, one still frame of your camera, with your blurs on it, and the room's words go to KIE. About 25 cents a room, up to 50 if a picture has to be made again. Make a key at kie.ai.")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             .onAppear { there = KIEKey.there }
     }

@@ -22,6 +22,11 @@ package enum Rooms {
             return FileManager.default.fileExists(atPath: url.path) ? url : nil
         }
         package var reference: URL { folder.appendingPathComponent("reference.jpg") }
+        /// Where the camera's picture shows over the room (`RoomCanvas.matte`). nil for a room made before there was one: the camera fades at its own edges.
+        package var matte: URL? {
+            let url = folder.appendingPathComponent("matte.png")
+            return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        }
     }
 
     /// Newest first. A folder without a readable `room.json` and `room.png` is skipped.
@@ -36,7 +41,7 @@ package enum Rooms {
     }
 
     /// Writes a new room folder named by `room.id`. Never writes into a folder that exists.
-    package static func save(_ room: Room, image: CGImage, desk: CGImage?, reference: CGImage) throws -> Saved {
+    package static func save(_ room: Room, image: CGImage, desk: CGImage?, matte: CGImage? = nil, reference: CGImage) throws -> Saved {
         let fm = FileManager.default
         let dir = folder.appendingPathComponent(room.id.uuidString)
         if fm.fileExists(atPath: dir.path) { throw RecorderError("That room is already saved.") }
@@ -47,6 +52,7 @@ package enum Rooms {
             saved.room.name = uniqueName(room.name, among: all().map(\.room.name))
             try write(image, as: "public.png", to: saved.image)
             if let desk { try write(desk, as: "public.png", to: dir.appendingPathComponent("desk.png")) }
+            if let matte { try write(matte, as: "public.png", to: dir.appendingPathComponent("matte.png")) }
             try write(reference, as: "public.jpeg", to: saved.reference, quality: 0.9)
             try encode(saved.room).write(to: dir.appendingPathComponent("room.json"), options: .atomic)
         } catch {
