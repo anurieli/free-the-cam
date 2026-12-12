@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.41.1 (unreleased)
+
+- Zoom can be changed while you record. Picture opens during a take and only Zoom is live; the rest waits. The change is noted at that moment, so the finished video zooms at the same point.
+- The Zoom slider sticks to Wide, 1.5x, 2x and 3x, and the left, right, up and down sliders stick to the middle, so they are easy to land on.
+
 ## 1.41 (unreleased)
 
 - Zoom, in Picture. Zoom in on the middle of any camera, from 1x to 4x, with sliders to look left, right, up and down. It is kept for each camera, and shows in the preview, the editor and every export. The recording keeps the whole picture at the camera's own size; only the finished video is zoomed. Picture says how much of the camera's picture is shown.
