@@ -63,7 +63,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Move one line | `Up`, `Down` | Built |
 | Jump to a line | Click it | Built |
 | Change the script's text size | Buttons above the script, or `+`, `-` | Sizes tested, buttons built |
-| Follow Voice, processed on this Mac, not listening while a paused take plays back | `V`, or the switch above the script | Matching and the playback rule tested, real speech not |
+| Follow Voice, processed on this Mac, not listening while a paused take plays back | `V`, or the switch above the script | Matching tested. The playback hold is built, not tried by hand |
 | Write a script from what you say or a link, a type, a style and a length, as a new file that opens ready to read | `Cmd+Shift+N`, script menu, File menu | Built, not tried with Claude |
 | Say "Stop the take first" during a take, and "Still writing a script" while one is being written. Starting a take stops it | Automatic | Built |
 | Long scripts in headed parts that each stand alone | Length 2 to 10 minutes | Built, not tried with Claude |

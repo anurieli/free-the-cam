@@ -2117,6 +2117,8 @@ final class AppModel: ObservableObject {
             }
             return true
         }
+        // Paused, Delete with nothing to do is still the take's key: no system beep, even held down.
+        if (event.keyCode == 51 || event.keyCode == 117) && pausedHere { return true }
         switch event.keyCode {
         case 53 where clock.bar.picked != nil: clock.bar.picked = nil; return true
         case 125: prompter.next(); return true
