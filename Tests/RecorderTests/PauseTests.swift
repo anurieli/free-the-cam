@@ -1,3 +1,4 @@
+@testable import Capture
 @testable import Document
 @testable import Editing
 @testable import Render
@@ -128,5 +129,29 @@ final class PauseTests: XCTestCase {
         XCTAssertTrue(AppModel.pausesForPick(10...12, last: 20...25, growing: nil))
         XCTAssertFalse(AppModel.pausesForPick(21...22, last: 20...25, growing: nil))
         XCTAssertFalse(AppModel.pausesForPick(12...13, last: 20...25, growing: 11...25))
+    }
+
+    func testDeleteCutsAPickAndBringsBackOnlyAClickedCut() {
+        XCTAssertEqual(AppModel.deleteCommand(taking: true, picked: true, paused: true, clickedCut: false), .cutPicked)
+        XCTAssertEqual(AppModel.deleteCommand(taking: true, picked: true, paused: false, clickedCut: false), .cutPicked)
+        XCTAssertEqual(AppModel.deleteCommand(taking: true, picked: false, paused: true, clickedCut: true), .dontCut)
+        // The cut Delete just made is selected, but not clicked: a second Delete does nothing.
+        XCTAssertNil(AppModel.deleteCommand(taking: true, picked: false, paused: true, clickedCut: false))
+        XCTAssertNil(AppModel.deleteCommand(taking: true, picked: false, paused: false, clickedCut: true), "rolling, Delete never brings a cut back")
+        XCTAssertNil(AppModel.deleteCommand(taking: false, picked: true, paused: false, clickedCut: false))
+    }
+
+    func testOnlyAClickedMarkStaysWhilePaused() {
+        XCTAssertTrue(AppModel.keepsSelection(dragging: false, expired: true, paused: true, clicked: true))
+        XCTAssertFalse(AppModel.keepsSelection(dragging: false, expired: true, paused: true, clicked: false), "a Scrap selected before the pause goes")
+        XCTAssertFalse(AppModel.keepsSelection(dragging: false, expired: true, paused: false, clicked: true))
+        XCTAssertTrue(AppModel.keepsSelection(dragging: false, expired: false, paused: true, clicked: false))
+        XCTAssertTrue(AppModel.keepsSelection(dragging: true, expired: true, paused: false, clicked: false))
+    }
+
+    func testFollowVoiceDoesNotListenWhilePaused() {
+        XCTAssertFalse(AppModel.followsVoice(.paused))
+        XCTAssertTrue(AppModel.followsVoice(.recording))
+        XCTAssertTrue(AppModel.followsVoice(.idle))
     }
 }

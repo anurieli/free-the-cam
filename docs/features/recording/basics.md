@@ -69,6 +69,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-12 | An Osmo held sideways was set to 1080p tall. It sent a 1080x607 picture between black bands in a tall frame, so with you over the screen the camera floated as a tall box with black ends, and the small picture was blown up and soft. | Before a take, black bands at both ends of the picture for 3 seconds set the same size turned around, at the same speed and type, and say so. It turns once for each setting, so a camera that bands both ways is not turned back and forth. |
 | 2026-12-07 | ProRes made a 17 minute take 35 GB, and nothing said the setting was why. | Someone on ProRes is asked once whether to switch to HEVC. The setting never changes by itself. |
 | 2026-12-12 | A paused take could not be checked or fixed until it was stopped and opened. | While a new take is paused, it plays back, splits, brings cuts back, hides the cuts, and continues at the end. |
+| 2026-12-12 | Space after playing to the end, or with the playhead in the last second or two before the pause, played the whole take from 0:00. That last bit is still being saved. | After the end, Space plays your last sentence again. In the part still being saved, it plays from 2 seconds before what is saved ends. |
 
 ## Code
 

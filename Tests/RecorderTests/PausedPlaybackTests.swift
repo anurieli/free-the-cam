@@ -62,6 +62,31 @@ final class PausedPlaybackTests: XCTestCase {
         XCTAssertEqual(PausedPlayback.step(2.5, [2...3, 3...4], duration: 10), .jump(to: 4))
     }
 
+    func testPlayStartsFromThePlayhead() {
+        XCTAssertEqual(PausedPlayback.start(at: 5, duration: 20, ranToEnd: false, lastSentence: 15), 5)
+        XCTAssertEqual(PausedPlayback.start(at: 0, duration: 20, ranToEnd: false, lastSentence: 15), 0)
+    }
+
+    func testPlayPastWhatTheFileHoldsStartsJustBeforeItsEnd() {
+        // The last second or two before the pause is not in the file yet, so the playhead is capped at its end.
+        XCTAssertEqual(PausedPlayback.start(at: 20, duration: 20, ranToEnd: false, lastSentence: 15), 20 - PausedPlayback.lead)
+        XCTAssertEqual(PausedPlayback.start(at: 21.5, duration: 20, ranToEnd: false, lastSentence: 15), 18)
+        XCTAssertEqual(PausedPlayback.start(at: 19.97, duration: 20, ranToEnd: false, lastSentence: nil), 18)
+        XCTAssertEqual(PausedPlayback.start(at: 3, duration: 1, ranToEnd: false, lastSentence: nil), 0, "never before the start")
+    }
+
+    func testPlayAfterTheEndGoesBackToTheLastSentence() {
+        XCTAssertEqual(PausedPlayback.start(at: 20, duration: 20, ranToEnd: true, lastSentence: 15), 15)
+        XCTAssertEqual(PausedPlayback.start(at: 20, duration: 20, ranToEnd: true, lastSentence: 20.5), 18, "a sentence not in the file yet")
+        XCTAssertEqual(PausedPlayback.start(at: 20, duration: 20, ranToEnd: true, lastSentence: nil), 0)
+    }
+
+    func testANewPlaybackHasNotRunToTheEnd() async {
+        let playback = await PausedPlayback()
+        let ran = await playback.ranToEnd
+        XCTAssertFalse(ran)
+    }
+
     func testTickDoesNothingWhileNotPlaying() async {
         let playback = await PausedPlayback()
         await playback.tick(5)

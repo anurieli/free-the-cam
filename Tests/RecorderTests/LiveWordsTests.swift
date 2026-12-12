@@ -149,6 +149,19 @@ final class LiveWordsTests: XCTestCase {
         XCTAssertEqual(s.marks.count, 2)
     }
 
+    func testAFalseStartIsANewCutBeforeItsWordsAreWritten() {
+        let s = session(30, quiet: [10...11, 20...21])
+        let words = [Word(text: "end.", start: 28, end: 29)]
+        s.scrap(at: 30, words: words)
+        add(s, 30, 32.5, [30...31])           // a quick false start, its words not written yet
+        s.scrap(at: 32.5, words: words)
+        XCTAssertEqual(s.marks.count, 2, "the old cut is not stretched over a good sentence")
+        guard case let .cut(first, _, _, _) = s.marks[0], case let .cut(second, end, .scrap, _) = s.marks[1] else { return XCTFail() }
+        XCTAssertEqual(first, 21, accuracy: 0.06)
+        XCTAssertEqual(second, 31, accuracy: 0.06)
+        XCTAssertEqual(end, 32.5)
+    }
+
     func testScrapGoesBackToTheStart() {
         let quiet = stride(from: 3.0, to: 120, by: 4).map { $0...($0 + 0.8) }
         let s = session(120, quiet: quiet)

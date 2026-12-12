@@ -31,8 +31,10 @@ Note a mistake while recording, and fix it later.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-12 | While paused, Delete on a picked part cut it, and a second Delete, or holding the key, brought it straight back. A Scrap made just before pausing stayed selected the whole pause, so Delete brought it back too. | Delete brings back only a cut you clicked. A held key does it once. A cut the app selected for you lets go after a few seconds, paused or not. |
 | 2026-12-12 | Splitting with nothing clicked did nothing visible, and a cut taken away while recording was lost. | S splits at the end of the take and shows once recording continues. Splits and taken-away cuts are saved. A taken-away cut opens as a cut that is off. |
 | 2026-12-12 | While paused, cut parts took up room, so what stays was hard to judge. | Show cuts, only while paused. Off closes the cuts up. |
+| 2026-12-12 | With words on, a quick false start and then Scrap stretched the old cut back over one more good sentence, since the new words were not written yet. | Speaking again counts as something new right away, so that Scrap is a cut of its own. |
 | 2026-12-11 | Pressing Scrap again after a moment started a new cut over the same sentence, so it seemed to stop. | It keeps going back until you say something new, and the bar zooms out to show where it starts. |
 | 2026-12-07 | Scrap cut something, but you couldn't tell what until you were editing. | Your words are on the bar as you talk, and red dashes show what Scrap would cut. |
 | 2026-12-07 | The blue bar didn't look like the video. | A block for each sentence, with small pictures, words and times. A thin bar shows the whole take. |

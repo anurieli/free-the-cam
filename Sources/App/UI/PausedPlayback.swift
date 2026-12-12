@@ -17,9 +17,13 @@ final class PausedPlayback: ObservableObject {
     /// Cuts to jump over while playing.
     var skipping: [ClosedRange<Double>] = []
 
+    /// How much of the take the file holds. The last second or two before a pause is not in it yet.
+    private(set) var duration: Double = 0
+    /// Playback ran to the end, and the playhead has not moved since.
+    private(set) var ranToEnd = false
+
     private var observer: Any?
     private var ended: NSObjectProtocol?
-    private var duration: Double = 0
 
     init() {
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
@@ -30,6 +34,7 @@ final class PausedPlayback: ObservableObject {
                 guard let self, note.object as? AVPlayerItem === self.player.currentItem else { return }
                 self.isPlaying = false
                 self.time = self.duration
+                self.ranToEnd = true
             }
         }
     }
@@ -65,19 +70,38 @@ final class PausedPlayback: ObservableObject {
         duration = length
         player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
         time = 0
+        ranToEnd = false
         return true
     }
 
     func seek(to t: Double) {
         let to = min(max(0, t), duration)
         time = to
+        ranToEnd = false
         // Rounded up to the next tick, so the time we land on is never just below `to`.
         player.seek(to: CMTime(value: CMTimeValue((to * 600).rounded(.up)), timescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
+    /// Seconds before the end of what the file holds that Play starts, for a playhead past it.
+    nonisolated static let lead = 2.0
+
+    /// Where Play starts. From the playhead. After playing to the end, from the last sentence.
+    /// A playhead in the part not in the file yet starts `lead` seconds before what it holds ends, never from 0:00.
+    nonisolated static func start(at t: Double, duration: Double, ranToEnd: Bool, lastSentence: Double?) -> Double {
+        let nearEnd = max(0, duration - lead)
+        if ranToEnd {
+            guard let s = lastSentence else { return 0 }
+            return s < duration - 0.05 ? max(0, s) : nearEnd
+        }
+        return t < duration - 0.05 ? max(0, t) : nearEnd
+    }
+
+    /// From where the playhead is. Put it in place with `start` first.
     func play() {
         guard player.currentItem != nil else { return }
-        if time >= duration - 0.05 { seek(to: 0) }
+        // Never from the very end, where there is nothing left to play.
+        if time >= duration - 0.05 { seek(to: Self.start(at: time, duration: duration, ranToEnd: false, lastSentence: nil)) }
+        ranToEnd = false
         isPlaying = true
         player.play()
     }
@@ -100,7 +124,7 @@ final class PausedPlayback: ObservableObject {
         switch Self.step(t, skipping, duration: duration) {
         case .carryOn: time = t
         case .jump(let to): seek(to: to)
-        case .finish: stop(); time = duration
+        case .finish: stop(); time = duration; ranToEnd = true
         }
     }
 }

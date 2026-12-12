@@ -174,9 +174,11 @@ package final class TakeSession {
     }
 
     /// What Scrap would cut now. `again` is the cut it makes longer: pressing it again, however long after, goes back another sentence until something new is said.
+    /// With words, speech in the last moment counts too: its words may not be written yet.
     package func scrapSpan(at now: Double, rule: ScrapRule, words: [Word] = []) -> (start: Double, end: Double, again: Int?) {
         if let i = marks.indices.last, case let .cut(start, end, .scrap, _) = marks[i], now >= end,
-           words.isEmpty ? sound(from: end, to: now) < 0.5 : !words.contains(where: { $0.start >= end - 0.05 }) {
+           words.isEmpty ? sound(from: end, to: now) < 0.5
+               : !words.contains(where: { $0.start >= end - 0.05 }) && sound(from: max(end, now - 1.5), to: now) < 0.5 {
             return (sentence(before: start, rule, words) ?? back(start, rule, words), now, i)
         }
         return (sentence(before: now, rule, words) ?? back(now, rule, words), now, nil)

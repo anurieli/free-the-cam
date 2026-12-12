@@ -109,6 +109,8 @@ final class AppModel: ObservableObject {
 
     @Published private(set) var state: EngineState = .idle {
         didSet {
+            // Paused, the mic hears the playback, not a line being read.
+            if (state == .paused) != (oldValue == .paused) { voice.hold(!Self.followsVoice(state)) }
             if state != .idle {
                 tour.cancel()
                 // No script is written during a take. A cancelled one makes no file.
@@ -302,6 +304,8 @@ final class AppModel: ObservableObject {
     private var flashCount = 0
     private var selection: MarkRef?
     private var selectedUntil = Date.distantPast
+    /// The person clicked or dragged the selected mark. Only then does it stay while paused, for Delete.
+    private var selectionClicked = false
     private var drag: (ref: MarkRef, part: MarkPart, grab: Double, start: Double)?
     private var awake: NSObjectProtocol?
     private var editAfter = false
@@ -1347,15 +1351,21 @@ final class AppModel: ObservableObject {
 
     private static let selectSeconds = 6.0
 
-    private func select(_ ref: MarkRef?) {
+    /// `clicked`: the person picked it. A mark the app selected (a Scrap, a cut just made) goes after a few seconds, even while paused.
+    private func select(_ ref: MarkRef?, clicked: Bool = false) {
         selection = ref
+        selectionClicked = clicked && ref != nil
         selectedUntil = Date().addingTimeInterval(Self.selectSeconds)
         showSelection()
     }
 
+    /// A clicked mark stays while paused, for Don't cut. Anything else goes when its time is up.
+    nonisolated static func keepsSelection(dragging: Bool, expired: Bool, paused: Bool, clicked: Bool) -> Bool {
+        dragging || !expired || paused && clicked
+    }
+
     private func showSelection() {
-        // While paused it stays, for Don't cut.
-        if drag == nil, Date() > selectedUntil, !pausedHere { selection = nil }
+        if !Self.keepsSelection(dragging: drag != nil, expired: Date() > selectedUntil, paused: pausedHere, clicked: selectionClicked) { selection = nil }
         let now = engine.currentTime
         let span = selection.flatMap { active?.session.span(of: $0, now: now) }
         if span == nil { selection = nil }
@@ -1368,7 +1378,7 @@ final class AppModel: ObservableObject {
               let span = session.span(of: ref, now: engine.currentTime) else { return false }
         if let step = liveStep("Move Mark") { push(step) }
         session.move(ref, end ? .end : .start, to: (end ? span.upperBound : span.lowerBound) + seconds, now: engine.currentTime)
-        select(ref)
+        select(ref, clicked: selectionClicked)
         marksChanged()
         return true
     }
@@ -1386,7 +1396,7 @@ final class AppModel: ObservableObject {
             if let step = liveStep("Move Mark") { push(step) }
             let edge = hit.part == .end ? span.upperBound : span.lowerBound
             drag = (hit.ref, hit.part, grab, edge)
-            select(hit.ref)
+            select(hit.ref, clicked: true)
         }
         guard let drag, time != drag.grab else { return true }
         session.move(drag.ref, drag.part, to: drag.start + time - drag.grab, now: now)
@@ -1433,7 +1443,7 @@ final class AppModel: ObservableObject {
     func endDrag() {
         guard let ref = drag?.ref else { return }
         drag = nil
-        select(ref)
+        select(ref, clicked: true)
         marksChanged()
     }
 
@@ -1638,6 +1648,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Space while paused. From the playhead, or from the start of the last sentence.
+    /// After playing to the end, from the start of the last sentence again. Past what the file holds yet, from just before its end.
     func togglePlayback() {
         guard pausedHere else { return }
         if playback.isPlaying { return playback.stop() }
@@ -1646,7 +1657,9 @@ final class AppModel: ObservableObject {
             return
         }
         refreshSkipping()
-        setPlayhead(clock.bar.playhead ?? clock.bar.sentences.last?.lowerBound ?? 0)
+        // The last sentence that plays: one inside a hidden cut would be jumped over at once.
+        let last = clock.bar.sentences.last { PausedPlayback.skip($0.lowerBound, playback.skipping) == nil }?.lowerBound
+        setPlayhead(PausedPlayback.start(at: clock.bar.playhead ?? last ?? 0, duration: playback.duration, ranToEnd: playback.ranToEnd, lastSentence: last))
         playback.play()
     }
 
@@ -2093,9 +2106,18 @@ final class AppModel: ObservableObject {
             return true
         }
 
+        if event.keyCode == 51 || event.keyCode == 117,
+           let command = Self.deleteCommand(taking: isTaking, picked: clock.bar.picked != nil, paused: pausedHere, clickedCut: selectionClicked && selectedIsCut) {
+            // Held down, or pressed twice, it must not cut and then bring the cut straight back.
+            if !event.isARepeat {
+                switch command {
+                case .cutPicked: cutPicked()
+                case .dontCut: dontCut()
+                }
+            }
+            return true
+        }
         switch event.keyCode {
-        case 51 where clock.bar.picked != nil && isTaking, 117 where clock.bar.picked != nil && isTaking: cutPicked(); return true
-        case 51 where pausedHere && selectedIsCut, 117 where pausedHere && selectedIsCut: dontCut(); return true
         case 53 where clock.bar.picked != nil: clock.bar.picked = nil; return true
         case 125: prompter.next(); return true
         case 126: prompter.previous(); return true
@@ -2146,6 +2168,19 @@ extension AppModel {
         default: return nil
         }
     }
+
+    enum DeleteCommand: Equatable { case cutPicked, dontCut }
+
+    /// What Delete does on a new take. It brings a cut back only when the person clicked that cut: the cut Delete just made
+    /// is selected too, and a second Delete must not undo it.
+    nonisolated static func deleteCommand(taking: Bool, picked: Bool, paused: Bool, clickedCut: Bool) -> DeleteCommand? {
+        if taking, picked { return .cutPicked }
+        if paused, clickedCut { return .dontCut }
+        return nil
+    }
+
+    /// Follow Voice listens only while the take is not paused. Paused, the mic hears the playback, and the prompter only moves forward.
+    nonisolated static func followsVoice(_ state: EngineState) -> Bool { state != .paused }
 
     /// A pick on the bar pauses, unless it is inside the last sentence or the Scrap still growing: fixing a Scrap keeps rolling.
     nonisolated static func pausesForPick(_ span: ClosedRange<Double>, last: ClosedRange<Double>?, growing: ClosedRange<Double>?) -> Bool {

@@ -63,7 +63,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Move one line | `Up`, `Down` | Built |
 | Jump to a line | Click it | Built |
 | Change the script's text size | Buttons above the script, or `+`, `-` | Sizes tested, buttons built |
-| Follow Voice, processed on this Mac | `V`, or the switch above the script | Matching tested, real speech not |
+| Follow Voice, processed on this Mac, not listening while a take is paused | `V`, or the switch above the script | Matching and the pause rule tested, real speech not |
 | Write a script from what you say or a link, a type, a style and a length, as a new file that opens ready to read | `Cmd+Shift+N`, script menu, File menu | Built, not tried with Claude |
 | Say "Stop the take first" during a take, and "Still writing a script" while one is being written. Starting a take stops it | Automatic | Built |
 | Long scripts in headed parts that each stand alone | Length 2 to 10 minutes | Built, not tried with Claude |
@@ -300,7 +300,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Record** (`R`): Starts a new take. You don't have to wait for the last one to be copied or sent.
 - **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap. While a new take is paused, Space plays it back instead, and Continue recording records again.
 - **Continue recording after a pause** (`Return`): While a new take is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
-- **Play back while paused** (`Space`): While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, with sound. With nothing clicked, it plays from the start of your last sentence. Press Space again to stop. Playing never records.
+- **Play back while paused** (`Space`): While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
 - **Stop** (`Cmd .`): Ends the take and saves it.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
@@ -333,7 +333,7 @@ Mark what went wrong while you record. Nothing is deleted, and you can put it ba
 - **The recording bar**: Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound.
 - **Show cuts** (`H`): Hide the cut parts to see only what stays. They are still there. Playing back while they are hidden skips them.
 - **Split while paused** (`S`): While a new take is paused, click the recording bar, then press S or click Split. The take is split there, and the editor shows it. With nothing clicked, it splits where you paused. On a split, the button says Remove split and takes it away. Cmd Z puts it back.
-- **Bring a cut back** (`Delete`): While a new take is paused, click a red cut on the recording bar, then click Don't cut or press Delete. That part stays in the video after all. Cmd Z cuts it again.
+- **Bring a cut back** (`Delete`): While a new take is paused, click a red cut on the recording bar, then click Don't cut or press Delete. That part stays in the video after all. Cmd Z cuts it again. Delete brings back only a cut you clicked, so pressing it twice never undoes the cut it just made.
 - **See the whole take** (`Cmd 0`, `Cmd +`, `Cmd -`): While recording or paused, scroll on the recording bar to look back, or drag the thin bar below it. Pinch or use the slider to zoom. Whole take shows everything so far. Back to live follows what you're recording again.
 - **Adjust a mark** (`Option Left`, `Option Right`): A new mark has a white outline for 6 seconds. These keys move its start, and adding Shift moves its end. You can also drag marks on the timeline during a take.
 - **Change what a button does**: Right-click Scrap, Cut in, Cut out or Back line to set how far it goes.
@@ -354,7 +354,7 @@ Read from a script while you record. You can fix the words as you go.
 - **Move the script box**: Drag the box anywhere on the picture. Drag a corner or an edge to make it wider, taller or smaller. Double-click its top bar to put it back. The box is never in your video.
 - **Move a line** (`Up`, `Down`): Moves without marking a cut. You can also click a line.
 - **Text size** (`+`, `-`): Makes the script larger or smaller. The two letter buttons above the script do the same.
-- **Follow Voice** (`V`): Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are paused or muted. It only moves forward, and it never changes the recording.
+- **Follow Voice** (`V`): Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are muted. It stops listening while a take is paused, so playing it back never moves the script. It only moves forward, and it never changes the recording.
 
 #### Screen sharing
 

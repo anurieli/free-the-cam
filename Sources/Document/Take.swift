@@ -117,11 +117,11 @@ package struct Take: Codable, Equatable {
     package var mutes: [Span]
     package var marks: [Mark]
     package var lineTimes: [LineTime]
-    /// Points where the take was split while recording, in seconds. New in 1.39.
+    /// Points where the take was split while recording, in seconds. New in 1.45.
     package var splits: [Double] = []
-    /// Marks taken away while recording, kept switched off so nothing is lost. New in 1.39.
+    /// Marks taken away while recording, kept switched off so nothing is lost. New in 1.45.
     package var removed: [Mark] = []
-    /// Splits taken away while recording. New in 1.39.
+    /// Splits taken away while recording. New in 1.45.
     package var removedSplits: [Double] = []
 
     package enum CodingKeys: String, CodingKey {
