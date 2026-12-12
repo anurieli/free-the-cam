@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.40 (2026-12-11)
+## 1.40 (unreleased)
 
 - Generate Script, with `Cmd+Shift+N` and in the script menu. Say what it is about or paste a link, pick a type, a style and a length from 30 seconds to 10 minutes, and a script is written and opens ready to read. It is always a new file, never during a take, and long ones come in parts that each stand alone. It uses your Claude plan.
 - Generate closes the sheet at once and the script is written in the background. The script panel says "Generating script..." with the step it is on and a Cancel button, in place of the open script, which comes back if the write is cancelled or fails. A failure shows as a red line at the top of the panel with Try Again and Dismiss. Generate Again does the same.
@@ -18,6 +18,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Limits: a reel's words to 20,000 characters. Playbook text over 400,000 characters is refused with a message and nothing is sent. YouTube links fetch sound the app can open.
 - A generation log. Every script the app writes is kept, with what you put in, what was pulled in, exactly what was sent, what came out and each Good or Bad you gave it, in one file each in `~/Library/Application Support/Free the Cam/Generations`. Settings, AI, Scripts has Show in Finder for it. It stays on this Mac, is never sent anywhere and is never deleted by the app.
 - A new script goes in Recent Scripts first, and the app says so when it can't open it right away. A Why you typed is kept when you switch scripts or start a take.
+- Camera look, in Picture. It shows only what the camera in use can do: Center Stage on or off (the wide lens, following you), an iPhone's Desk View as a camera with a way back, and a Video Effects button for the Mac's Studio Light, portrait and reactions panel. A camera that can do none shows nothing. The Mac gives apps no zoom or focus, so there are none.
+- An iPhone's Desk View now shows in the camera menus, and can be the second camera.
+
+## 1.39.1 (2026-12-12)
+
+- A camera held sideways but set to send a tall picture puts black bars above and below you, and your picture is small. Free the Cam now sees the bars before you record and sets the same size turned around, so you come through whole and sharp. With you over the screen, the camera box is your picture again, not a tall box with black ends. A message at the top says what changed.
 
 ## 1.39 (2026-12-11)
 

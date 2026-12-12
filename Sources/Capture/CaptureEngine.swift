@@ -33,6 +33,10 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package var secondPicture: ((CGImage) -> Void)?
     /// Tells people, in a few words, that the camera's picture changed size in the middle of a take, and nil when it is back. No sound.
     package var onPictureChange: ((String?) -> Void)?
+    /// The camera sent its picture inside black bands, so it was set to the same size the other way up. Says so in a few words.
+    package var onTurned: ((String) -> Void)?
+    /// Formats turned away from because of black bands, so a camera that bands both ways is not turned back and forth.
+    private var turnedFrom: Set<String> = []  // main
     private var watch: PictureWatch?  // main, only in a take
     private var pictureNotes: [PictureNote] = []  // main
     private var chosen: Choice?  // main: the format the person chose, set again when another app changes it
@@ -67,6 +71,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var liveSecond: SecondWriter?
     private var frameCount = 0
     private var arriving = (w: 0, h: 0)
+    /// Checks in a row, about one a second, that found black bands at both ends of the picture.
+    private var bandsInARow = 0
     private var camera = CameraReport()
     private var micChannels = 0
     private var lastAudioAt = Date.distantPast
@@ -104,6 +110,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     private func begin() {
         guard timer == nil else { return devicesChanged() }
+        CameraLook.shareCenterStage()
         videoOut.alwaysDiscardsLateVideoFrames = false
         videoOut.setSampleBufferDelegate(self, queue: work)
         audioOut.audioSettings = [
@@ -207,6 +214,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         delegate?.engine(didUpdateVideoStats: Double(count) / max(dt, 0.1), dropped: writer?.dropped ?? 0,
                          width: live ? size.w : 0, height: live ? size.h : 0)
         if isTaking { watchPicture(live ? size : (0, 0)) }
+        if state == .idle, live { turnIfBanded(size) }
         if state == .recording, let w = writer, !w.hasStarted, Date().timeIntervalSince(startedAt) > 5 {
             end(problem: "No video arrived from the camera")
         }
@@ -252,6 +260,28 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         }
     }
 
+    /// A camera held one way and asked for a frame the other way up sends a small picture inside black bands. Before a take,
+    /// once the bands are seen for 3 seconds, it is asked for the same size turned around, which holds all of its picture.
+    private func turnIfBanded(_ size: (w: Int, h: Int)) {
+        guard lock.withLock({ bandsInARow }) >= 3, !ownCard, standIn == nil, let now = activeFormat,
+              now.width == size.w, now.height == size.h, !turnedFrom.contains(now.id),
+              let turned = Self.turned(now, in: formats), !turnedFrom.contains(turned.id) else { return }
+        lock.withLock { bandsInARow = 0 }
+        turnedFrom.insert(now.id)
+        CameraReport.note("Black bands at both ends of \(now.label), turning to \(turned.label)")
+        selectFormat(turned.id)
+        onTurned?(Self.turnedText(from: now, to: turned))
+    }
+
+    /// The same size the other way up, at the nearest rate and pixel format. `all` has the best first.
+    static func turned(_ now: FormatInfo, in all: [FormatInfo]) -> FormatInfo? {
+        FormatInfo.closest(all, size: "\(now.height)x\(now.width)", rate: now.rate, kind: now.kind)
+    }
+
+    static func turnedText(from: FormatInfo, to: FormatInfo) -> String {
+        "The camera put black bars around its picture at \(from.width)x\(from.height), so it now sends \(to.width)x\(to.height)."
+    }
+
     /// When a picture that's only for reference doesn't come, the take goes without it.
     static func givesUp(ownCard: Bool, isOn: Bool, waiting: Bool, silent: Double) -> Bool { ownCard && isOn && waiting && silent > 3 }
 
@@ -266,10 +296,22 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     // MARK: devices
 
+    /// A phone's Desk View is a camera of its own.
+    static let cameraTypes: [AVCaptureDevice.DeviceType] = [.external, .builtInWideAngleCamera, .continuityCamera, .deskViewCamera]
+
     private static func cameras() -> [AVCaptureDevice] {
-        AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.external, .builtInWideAngleCamera, .continuityCamera], mediaType: .video, position: .unspecified
-        ).devices
+        AVCaptureDevice.DiscoverySession(deviceTypes: cameraTypes, mediaType: .video, position: .unspecified).devices
+    }
+
+    /// What can be changed about the camera in use.
+    package var look: CameraLook {
+        let all = Self.cameras().map(CameraTraits.init(device:))
+        return CameraLook.make(selected: all.first { $0.id == selectedVideoID }, all: all, centerStageOn: CameraLook.centerStageIsOn)
+    }
+
+    package func setCenterStage(_ on: Bool) {
+        CameraLook.setCenterStage(on)
+        delegate?.engineDevicesChanged()
     }
 
     private static func mics() -> [AVCaptureDevice] {
@@ -679,10 +721,12 @@ extension CaptureEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
             return liveWriter
         }
         if lock.withLock({ camera.frames % 30 == 1 }) {
-            let light = CMSampleBufferGetImageBuffer(sb).flatMap(CameraReport.brightness)
+            let pixels = CMSampleBufferGetImageBuffer(sb)
+            let light = pixels.flatMap(CameraReport.brightness), bands = take == nil ? pixels.flatMap(Bars.inside) : nil
             lock.withLock {
                 camera.got = "\(dim.width)x\(dim.height) \(CameraReport.name(CMFormatDescriptionGetMediaSubType(fmt)))"
                 camera.brightness = light
+                bandsInARow = bands == nil ? 0 : bandsInARow + 1
             }
         }
         take?.appendVideo(sb)
@@ -753,7 +797,7 @@ extension CaptureEngine {
 
     /// The second camera runs when the first does, and only for a camera of the Mac's own recording. Called whenever something changes.
     func syncSecond() {
-        let device = secondID.flatMap { id in AVCaptureDevice.DiscoverySession(deviceTypes: [.external, .builtInWideAngleCamera, .continuityCamera], mediaType: .video, position: .unspecified).devices.first { $0.uniqueID == id } }
+        let device = secondID.flatMap { id in AVCaptureDevice.DiscoverySession(deviceTypes: Self.cameraTypes, mediaType: .video, position: .unspecified).devices.first { $0.uniqueID == id } }
         let want = isOn && !ownCard && secondID != selectedVideoID ? device : nil
         if let want {
             if second == nil {

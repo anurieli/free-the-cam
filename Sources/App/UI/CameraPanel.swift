@@ -38,6 +38,38 @@ struct CameraPanel: View {
         .padding(18)
         .frame(width: 350)
         .disabled(model.state != .idle)
+        .onAppear { model.refreshLook() }
+    }
+
+    /// Only what this camera can do. macOS gives apps no zoom, focus or exposure, so it is Center Stage, Desk View and Video Effects.
+    @ViewBuilder private var looks: some View {
+        let look = model.look
+        if !look.isEmpty {
+            Divider()
+            if look.centerStage {
+                Toggle("Center Stage: wide, and follows you", isOn: Binding(get: { look.centerStageOn }, set: { model.setCenterStage($0) }))
+                    .howTo("Camera look", "Uses the wide lens and keeps you in the picture. It is a setting of your Mac, also in Control Center.")
+            }
+            if let desk = look.deskView {
+                lookRow("Desk View: a wide picture of your desk", button: "Use it") { model.selectCamera(desk.id) }
+            }
+            if let phone = look.phone {
+                lookRow("Back to \(phone.name)", button: "Use it") { model.selectCamera(phone.id) }
+            }
+            if look.effects {
+                lookRow("Studio Light, portrait and reactions", button: "Video Effects") { model.openVideoEffects() }
+            }
+            Text("Your Mac does not let an app zoom a camera or set its focus. The picture is still saved at the camera's own size.")
+                .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func lookRow(_ text: String, button: String, _ action: @escaping () -> Void) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button(button, action: action).howTo("Camera look")
+        }
     }
 
     /// Another camera, filmed at the same time. Each take gets its file, and nothing is switched for you.
