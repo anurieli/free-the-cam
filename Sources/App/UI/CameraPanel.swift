@@ -14,8 +14,8 @@ struct CameraButton: View {
             }
         }
         .focusable(false)
-        .disabled(model.isTaking)
-        .howTo("Camera settings", "Choose the size and speed of the picture, or reconnect the camera.")
+        // Open during a take too: Zoom can be changed while recording. The rest of the panel waits.
+        .howTo("Camera settings", "Choose the size and speed of the picture, zoom in, or reconnect the camera.")
         .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock, scene: model.scene) }
     }
 }
@@ -28,19 +28,22 @@ struct CameraPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.ownCard ? "Camera records to its own card" : model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
-            if model.ownCard { reference } else { arriving }
+            // Zoom is only a change to the finished picture, so it works during a take, and is noted at that moment.
             if !model.ownCard, model.cameraID != nil { zoom }
-            if !model.ownCard, model.cameraID != nil {
-                Toggle("Mirror: flip new takes left to right", isOn: Binding(get: { model.isMirrored(model.cameraID) }, set: { model.setMirrored($0) }))
-                    .howTo("Mirror")
+            Group {
+                if model.ownCard { reference } else { arriving }
+                if !model.ownCard, model.cameraID != nil {
+                    Toggle("Mirror: flip new takes left to right", isOn: Binding(get: { model.isMirrored(model.cameraID) }, set: { model.setMirrored($0) }))
+                        .howTo("Mirror")
+                }
+                if !model.ownCard, model.cameraID != nil { second }
+                if !model.ownCard || model.cameraID != nil { settings }
             }
-            if !model.ownCard, model.cameraID != nil { second }
-            if !model.ownCard || model.cameraID != nil { settings }
+            .disabled(model.state != .idle)
         }
         .focusable(false)
         .padding(18)
         .frame(width: 350)
-        .disabled(model.state != .idle)
         .onAppear { model.refreshLook() }
     }
 
@@ -67,13 +70,22 @@ struct CameraPanel: View {
         }
     }
 
+    /// The slider sticks to Wide and to the steps on the buttons, so it is easy to land on them.
+    static func snapped(_ z: Double) -> Double {
+        for k in [1.0, 1.5, 2.0, 3.0] where abs(z - k) < (k == 1 ? 0.08 : 0.05) { return k }
+        return z
+    }
+
+    /// Looking at the middle is easy to land on too.
+    static func centered(_ v: Double) -> Double { abs(v) < 0.06 ? 0 : v }
+
     /// Zoom in on the picture. The camera still records all of it: only the finished picture is cropped, so it can be changed later.
     @ViewBuilder private var zoom: some View {
         let z = scene.zoom
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Zoom")
-                Slider(value: Binding(get: { z }, set: { model.setZoom($0) }), in: 1...SceneLayout.mostZoom)
+                Slider(value: Binding(get: { z }, set: { model.setZoom(Self.snapped($0)) }), in: 1...SceneLayout.mostZoom)
                 Text(String(format: "%.1fx", z)).monospacedDigit().frame(width: 38, alignment: .trailing)
             }
             .howTo("Zoom the picture", "Zooms in on the middle of the picture. The camera still records all of it.")
@@ -88,12 +100,12 @@ struct CameraPanel: View {
             if z > 1.0001 {
                 HStack {
                     Text("Left and right")
-                    Slider(value: Binding(get: { scene.panX }, set: { model.setZoom(z, panX: $0) }), in: -1...1)
+                    Slider(value: Binding(get: { scene.panX }, set: { model.setZoom(z, panX: Self.centered($0)) }), in: -1...1)
                 }
                 .howTo("Zoom the picture", "Moves the zoomed picture left or right.")
                 HStack {
                     Text("Up and down")
-                    Slider(value: Binding(get: { scene.panY }, set: { model.setZoom(z, panY: $0) }), in: -1...1)
+                    Slider(value: Binding(get: { scene.panY }, set: { model.setZoom(z, panY: Self.centered($0)) }), in: -1...1)
                 }
                 .howTo("Zoom the picture", "Moves the zoomed picture up or down.")
                 if clock.width > 0 {

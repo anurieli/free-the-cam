@@ -134,3 +134,13 @@ final class ZoomTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: movie), before, "Exporting never changes the recording")
     }
 }
+
+final class ZoomSnapTests: XCTestCase {
+    func testSliderSticksToTheSteps() {
+        XCTAssertEqual(CameraPanel.snapped(1.04), 1)
+        XCTAssertEqual(CameraPanel.snapped(1.98), 2)
+        XCTAssertEqual(CameraPanel.snapped(2.5), 2.5)
+        XCTAssertEqual(CameraPanel.centered(0.03), 0)
+        XCTAssertEqual(CameraPanel.centered(-0.5), -0.5)
+    }
+}
