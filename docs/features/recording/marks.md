@@ -23,12 +23,15 @@ Note a mistake while recording, and fix it later.
 4. Press `K` to star a moment you liked.
 5. To cut an older sentence, scroll back on the recording bar, click it, and press `Delete`.
 6. `Cmd+Z` takes back your last mark. `Option+Left` and `Option+Right` move the mark you just made.
-7. While paused, turn off Show cuts, beside the zoom buttons, to see only what stays.
+7. Press `X` again to go back another sentence, as far as the start.
+8. While paused, click the bar and press `Space` to play from there, `S` to split, click a cut and press `Delete` to bring it back, then `Return` to continue.
+9. While paused, turn off Show cuts, beside the zoom buttons, to see only what stays.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-12 | Splitting with nothing clicked did nothing visible, and a cut taken away while recording was lost. | S splits at the end of the take and shows once recording continues. Splits and taken-away cuts are saved. A taken-away cut opens as a cut that is off. |
 | 2026-12-12 | While paused, cut parts took up room, so what stays was hard to judge. | Show cuts, only while paused. Off closes the cuts up. |
 | 2026-12-11 | Pressing Scrap again after a moment started a new cut over the same sentence, so it seemed to stop. | It keeps going back until you say something new, and the bar zooms out to show where it starts. |
 | 2026-12-07 | Scrap cut something, but you couldn't tell what until you were editing. | Your words are on the bar as you talk, and red dashes show what Scrap would cut. |

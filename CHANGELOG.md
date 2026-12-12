@@ -2,10 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## Next
+## 1.39 (2026-12-12)
 
 - Paused: Show cuts on the recording bar. Turn it off to see only what stays. The cuts are still there.
 - Paused, a new take is a small editor. Space plays it back where the camera was, from where you click on the bar. Continue recording (Return) records again at the end. S splits, Don't cut brings a cut back, H shows or hides the cuts. Clicking an older part of the bar while recording pauses.
+- Scrap pressed again keeps going back a sentence at a time, as far as the start of the take, until you say something new. The bar zooms out to show where the cut starts.
+- With nothing clicked, S splits at the end of the take, and the split shows on the bar once recording continues.
+- Splits, and cuts or splits you took away while recording, are saved with the take. A cut you took away opens in the editor as a cut that is off. Nothing you take away is thrown away.
 
 ## 1.38 (2026-12-10)
 

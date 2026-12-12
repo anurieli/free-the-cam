@@ -78,6 +78,12 @@ Marks are notes saved with the take. They never change the video.
 | Look back on the recording bar: scroll, zoom, whole take | Scroll, pinch, `Cmd +`, `Cmd -`, `Cmd 0` | Logic tested, controls built |
 | Cut an older part while recording | Click a sentence, then `Delete` | Logic tested, controls built |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
+| Scrap again goes back a sentence each press, to the start; the bar zooms out | `X` again | Logic tested, built. Not tried by hand |
+| Paused new take: play back from a click, over the camera picture | Click the bar, `Space` | Logic tested, built. Not tried by hand |
+| Paused new take: continue recording at the end | `Return`, or Continue recording | Logic tested, built. Not tried by hand |
+| Paused new take: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
+| Paused new take: hide the cuts, playback skips them | `H`, Show cuts | Logic tested, built. Not tried by hand |
+| Splits and taken-away cuts saved with the take | Automatic | Logic tested. Not tried by hand |
 | Set how far a button reaches | Right-click Scrap, Cut in, Cut out or Back line | Logic tested, controls built |
 
 ## Screen and frame
@@ -296,7 +302,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 Mark what went wrong while you record. Nothing is deleted, and you can put it back later.
 
-- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again right away to go back another sentence. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
+- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
 - **Cut in** (`I`): Marks where a bad part starts. Press Cut out where it ends.
 - **Cut out** (`O`): Marks where the bad part ends. Press Cut in first.
 - **Back line** (`B`): Redo a line of your script. The script goes back one line, and your last try at that line is marked to cut. To go back further, click an earlier line.
@@ -598,6 +604,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.39**: Scrap keeps going back a sentence each time you press it. While a new take is paused, you can play it back, split it, bring a cut back and hide the cuts, then continue recording.
 - **Version 1.38**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
 - **Version 1.37**: Color looks professional. Each palette is a film-like look instead of a tint, skin stays natural, and bright parts roll off softly.
 - **Version 1.36**: Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits.

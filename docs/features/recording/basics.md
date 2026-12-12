@@ -25,6 +25,14 @@ Record, pause, stop, mute, throw away.
 - A note on the take's timeline marks where it changed and where it came back. Notes are never in an export. Recording over part of a take adds none.
 - If the second camera fails (unplugged, no picture, no room), a short message says so, the take goes on, and what it filmed is kept.
 
+## Rules (paused)
+
+- Only a new take is a small editor while paused. Recording into an earlier take keeps pause as it was.
+- Play while paused is separate from recording's pause. It shows over the camera picture, and never records.
+- Return or Continue recording records again at the end, as one video. Stop still stops.
+- Clicking an older part of the bar while recording pauses.
+- Splits, and cuts or splits taken away, are saved in the take. Nothing taken away is thrown away.
+
 ## How to
 
 1. Pick your camera and mic at the top.
@@ -33,7 +41,8 @@ Record, pause, stop, mute, throw away.
 4. Press `Cmd+.` to stop and save. Press `Cmd+R` to throw this try away and go again, or `Cmd+Delete` to stop and keep nothing.
 5. To record a second camera too, click Picture and choose a Second camera. To film to your camera's own card instead, see [Camera records to its own card](own-card.md).
 6. To save a take as vertical, change Frame before you record, or later in the editor.
-7. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
+7. While a new take is paused, click the recording bar and press `Space` to watch it back. `S` splits where you are, click a cut and press `Delete` to bring it back, `H` hides the cuts. Press `Return` to continue recording.
+8. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
 
 ## Decisions
 
@@ -51,6 +60,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-10 | 2.7K and 3K were missing from the Osmo's sizes, and nothing said why. The Osmo doesn't send them over USB. | A line in Camera settings says so, with a button to record to its own card. |
 | 2026-12-10 | 4K HEVC took 450 MB a minute, and the only way to shrink it was a smaller picture, which the Osmo doesn't send. On a real 4K take, 25 Mb/s looked the same as 60 and scored almost the same. | HEVC is 25 Mb/s at 4K, under half the size. The old rate is HEVC, most detail. A saved HEVC setting gets the smaller files. |
 | 2026-12-07 | ProRes made a 17 minute take 35 GB, and nothing said the setting was why. | Someone on ProRes is asked once whether to switch to HEVC. The setting never changes by itself. |
+| 2026-12-12 | A paused take could not be checked or fixed until it was stopped and opened. | While a new take is paused, it plays back, splits, brings cuts back, hides the cuts, and continues at the end. |
 
 ## Code
 

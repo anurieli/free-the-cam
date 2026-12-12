@@ -71,7 +71,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Marking mistakes", group: "Recording", note: "Mark what went wrong while you record. Nothing is deleted, and you can put it back later.", entries: [
             .init(name: "Scrap", keys: ["X"],
-                  text: "Press it right after you flub a sentence to mark that sentence to cut. Press it again right away to go back another sentence. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds."),
+                  text: "Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds."),
             .init(name: "Cut in", keys: ["I"],
                   text: "Marks where a bad part starts. Press Cut out where it ends."),
             .init(name: "Cut out", keys: ["O"], text: "Marks where the bad part ends. Press Cut in first."),
@@ -310,6 +310,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.39", text: "Scrap keeps going back a sentence each time you press it. While a new take is paused, you can play it back, split it, bring a cut back and hide the cuts, then continue recording."),
             .init(name: "Version 1.38", text: "Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take."),
             .init(name: "Version 1.37", text: "Color looks professional. Each palette is a film-like look instead of a tint, skin stays natural, and bright parts roll off softly."),
             .init(name: "Version 1.36", text: "Every retake is one group, and you pick which try to keep. The gear beside Clean up picks what it runs. Added parts are checked for words said twice. In the AI settings, you can tell the AI about you, and it can learn from your edits."),

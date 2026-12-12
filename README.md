@@ -20,7 +20,7 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Record.** Free the Cam records your camera at its own size, with your mic in a separate file. Pause and continue, and it's all one video. Your camera and mic only run when you need them. You can also record a second camera at the same time, or let your own camera film to its own card while you record your voice here.
 
-**Fix it while you record.** Flub a sentence? Press `X`, say it again, and the bad one is marked to cut. Mark a longer bad part with `I` and `O`, star a good moment with `K`, or scroll back and cut an older sentence. Press `E` to go back and fix a part right there, then `E` again to keep recording, all in one video.
+**Fix it while you record.** Flub a sentence? Press `X`, say it again, and the bad one is marked to cut. Mark a longer bad part with `I` and `O`, star a good moment with `K`, or scroll back and cut an older sentence. Pause a new take and you can play it back, split it, bring a cut back, or hide the cuts to see only what stays, then continue recording. Press `E` to go back and fix a part right there, then `E` again to keep recording, all in one video.
 
 **Script and screen.** Read from a teleprompter, beside you or in a box over the picture, and let Follow Voice scroll it as you read. Share a screen, a window or an app, over you or behind you, and switch while you record.
 
@@ -70,7 +70,7 @@ Here's how I use it. I record in here and get it to the most ideal raw footage f
 | `E` | Go back and edit, right now |
 | `1`, `2`, `3` | Just you, your screen over you, or you over your screen. Add or remove a screen at any time, even while recording |
 | `M` | Mute the mic |
-| `X` | Scrap: mark the sentence you just flubbed (again for the one before) |
+| `X` | Scrap: mark the sentence you just flubbed (again and again for the ones before) |
 | `I`, `O` | Mark a longer bad part, start and end |
 | `K` | Star a good moment |
 | `B` | Go back a line in your script and mark the bad try |
