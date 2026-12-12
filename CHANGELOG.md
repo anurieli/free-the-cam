@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.41 (2026-12-12)
+## 1.42 (2026-12-12)
 
 - Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 25 cents, up to 50 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.
 - The room's desk starts right at the bottom edge of your frame, so your arms and hands go behind the desk. It is an ordinary desk with corners, and the floor shows beside it.
@@ -21,6 +21,17 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - No box shows where your frame meets the room. Near the frame, the room takes on the frame's own light at its edge.
 - One button, Expand the Room, makes a room for this take and puts you in it at once: no picking, naming or saving. Other version swaps to the second one. Your rooms are kept as Settings: click one and it is put on, free if it fits, or made again for this take with the same desk, about 25 cents.
 - Nothing goes to KIE without a click on Expand the Room, Try again, or a setting that has to be made again. Where camera 2 plays, the picture is as without a room. A camera of another shape never shows the person from the session the room was made in.
+
+## 1.41.1 (unreleased)
+
+- Zoom can be changed while you record. Picture opens during a take and only Zoom is live; the rest waits. The change is noted at that moment, so the finished video zooms at the same point.
+- The Zoom slider sticks to Wide, 1.5x, 2x and 3x, and the left, right, up and down sliders stick to the middle, so they are easy to land on.
+
+## 1.41 (unreleased)
+
+- Zoom, in Picture. Zoom in on the middle of any camera, from 1x to 4x, with sliders to look left, right, up and down. It is kept for each camera, and shows in the preview, the editor and every export. The recording keeps the whole picture at the camera's own size; only the finished video is zoomed. Picture says how much of the camera's picture is shown.
+- Desk View is taken out of the camera menus. Moving the camera does the same.
+- Camera look is now Wider view (Center Stage) and Video Effects, shown only for a camera that has them.
 
 ## 1.40 (2026-12-12)
 

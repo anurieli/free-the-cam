@@ -296,8 +296,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     // MARK: devices
 
-    /// A phone's Desk View is a camera of its own.
-    static let cameraTypes: [AVCaptureDevice.DeviceType] = [.external, .builtInWideAngleCamera, .continuityCamera, .deskViewCamera]
+    static let cameraTypes: [AVCaptureDevice.DeviceType] = [.external, .builtInWideAngleCamera, .continuityCamera]
 
     private static func cameras() -> [AVCaptureDevice] {
         AVCaptureDevice.DiscoverySession(deviceTypes: cameraTypes, mediaType: .video, position: .unspecified).devices
@@ -306,7 +305,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     /// What can be changed about the camera in use.
     package var look: CameraLook {
         let all = Self.cameras().map(CameraTraits.init(device:))
-        return CameraLook.make(selected: all.first { $0.id == selectedVideoID }, all: all, centerStageOn: CameraLook.centerStageIsOn)
+        return CameraLook.make(selected: all.first { $0.id == selectedVideoID }, centerStageOn: CameraLook.centerStageIsOn)
     }
 
     package func setCenterStage(_ on: Bool) {

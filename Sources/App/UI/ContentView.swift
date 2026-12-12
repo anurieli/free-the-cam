@@ -176,17 +176,19 @@ private struct TopBar: View {
             }
             .frame(width: max(140, 180 * fit))
             .howTo(model.ownCard ? "Camera records to its own card" : "Camera, mic and format", "The camera to record with, or your camera's own card.")
+            .disabled(model.state != .idle)
             Picker("Mic", selection: Binding(get: { model.micID ?? "" }, set: { model.selectMic($0) })) {
                 if model.micID == nil { Text("No mic").tag("") }
                 ForEach(model.mics) { Text($0.name).tag($0.id) }
             }
             .frame(width: max(140, 180 * fit))
             .howTo("Camera, mic and format", "The mic to record with.")
+            .disabled(model.state != .idle)
+            // Open during a take: Zoom is live there. The rest of Picture waits.
             CameraButton(model: model)
         }
         .labelsHidden()
         .focusable(false)
-        .disabled(model.state != .idle)
     }
 }
 
