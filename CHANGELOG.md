@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## Next
+
+- Paused: Show cuts on the recording bar. Turn it off to see only what stays. The cuts are still there.
+
 ## 1.38 (2026-12-10)
 
 - Sound, beside Color. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.

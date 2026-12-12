@@ -6,6 +6,43 @@ import XCTest
 
 /// Looking back on the recording bar.
 final class BarTests: XCTestCase {
+    func testAxisClosesUpCuts() {
+        let a = BarAxis(cuts: [2...4, 6...7], length: 10, closed: true)
+        XCTAssertEqual(a.length, 7)
+        XCTAssertEqual(a.shown(5), 3)
+        XCTAssertEqual(a.shown(3), 2)
+        XCTAssertEqual(a.taken(3), 5)
+        XCTAssertEqual(a.taken(2), 4)
+        let open = BarAxis(cuts: [2...4], length: 10, closed: false)
+        XCTAssertEqual(open.shown(5), 5)
+        XCTAssertEqual(open.length, 10)
+    }
+
+    func testAllCut() {
+        let a = BarAxis(cuts: [0...10], length: 10, closed: true)
+        XCTAssertEqual(a.length, 0)
+        XCTAssertEqual(a.shown(5), 0)
+        XCTAssertEqual(a.taken(0), 10)
+    }
+
+    func testOverlappingCutsMerge() {
+        let a = BarAxis(cuts: [3...5, 1...4, 5...6], length: 10, closed: true)
+        XCTAssertEqual(a.length, 5)
+        XCTAssertEqual(a.shown(8), 3)
+        XCTAssertEqual(a.taken(1), 6)
+    }
+
+    func testShowCutsIsRemembered() {
+        let key = "barShowCuts"
+        let old = UserDefaults.standard.object(forKey: key)
+        defer { if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
+        UserDefaults.standard.removeObject(forKey: key)
+        var bar = RecordingBar()
+        XCTAssertTrue(bar.showCuts)
+        bar.showCuts = false
+        XCTAssertFalse(RecordingBar().showCuts)
+    }
+
     func testFollowsAndScrolls() {
         var p = BarPlace()
         p.width = 404  // 10 seconds

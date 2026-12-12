@@ -75,6 +75,7 @@ Marks are notes saved with the take. They never change the video.
 | Go back a line and cut the bad try | `B`, or click an earlier line | Tested |
 | Star a good moment | `K` | Tested |
 | Undo and redo marks | `Cmd+Z`, `Shift+Cmd+Z` | Tested |
+| Paused: Show cuts on the recording bar. Off closes the cut parts up, to see what stays. Marks cannot be dragged while closed | Checkbox beside the zoom controls, only while paused | Time mapping tested, view built |
 | Look back on the recording bar: scroll, zoom, whole take | Scroll, pinch, `Cmd +`, `Cmd -`, `Cmd 0` | Logic tested, controls built |
 | Cut an older part while recording | Click a sentence, then `Delete` | Logic tested, controls built |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |

@@ -22,6 +22,10 @@ struct RecordingBar {
     var next: ClosedRange<Double>?
     /// What Scrap just cut. Pressing it again cuts `next` too.
     var done: ClosedRange<Double>?
+    /// Paused only: false closes the cut parts up, to see what stays. Remembered.
+    var showCuts: Bool = UserDefaults.standard.object(forKey: "barShowCuts") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showCuts, forKey: "barShowCuts") }
+    }
 
     func text(in span: ClosedRange<Double>) -> String { said.filter { span.contains($0.middle) }.map(\.text).joined(separator: " ") }
 }
@@ -103,6 +107,43 @@ struct BarPlace: Equatable {
     mutating func live() { if whole { whole = false; scale = Self.usual }; left = nil }
 }
 
+/// Take time and bar time. With the cuts closed up, the bar is shorter than the take.
+struct BarAxis {
+    /// Merged cuts, with where each starts on the bar.
+    private let gone: [(cut: ClosedRange<Double>, at: Double)]
+    /// The take, or what stays of it.
+    let length: Double
+
+    init(cuts: [ClosedRange<Double>], length take: Double, closed: Bool) {
+        guard closed else { gone = []; length = take; return }
+        var merged: [ClosedRange<Double>] = []
+        for c in cuts.map({ max(0, $0.lowerBound)...min(take, $0.upperBound) }).filter({ $0.lowerBound < $0.upperBound }).sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let last = merged.last, c.lowerBound <= last.upperBound { merged[merged.count - 1] = last.lowerBound...max(last.upperBound, c.upperBound) } else { merged.append(c) }
+        }
+        var before = 0.0
+        gone = merged.map { c in defer { before += c.upperBound - c.lowerBound }; return (c, c.lowerBound - before) }
+        length = take - before
+    }
+
+    /// Inside a closed cut, where it starts.
+    func shown(_ t: Double) -> Double {
+        var out = t
+        for g in gone {
+            if t >= g.cut.upperBound { out -= g.cut.upperBound - g.cut.lowerBound } else { if t > g.cut.lowerBound { out = g.at }; break }
+        }
+        return out
+    }
+
+    /// At a closed cut, after it.
+    func taken(_ x: Double) -> Double {
+        var out = x
+        for g in gone where g.at <= x { out += g.cut.upperBound - g.cut.lowerBound }
+        return out
+    }
+
+    var closed: Bool { !gone.isEmpty }
+}
+
 /// The take as it is recorded. Large: the last part, a block for each sentence with its words. Thin: all of it.
 struct TimelineStrip: View {
     let model: AppModel
@@ -113,7 +154,17 @@ struct TimelineStrip: View {
 
     private enum Pull { case mark, pick, pan(Double), view }
     @State private var pull: Pull?
-    private var length: Double { clock.take?.duration ?? 0 }
+    private var duration: Double { clock.take?.duration ?? 0 }
+    /// Only while paused, cuts can be closed up. While recording they always show.
+    private var axis: BarAxis {
+        let closed = !clock.bar.showCuts && model.state == .paused
+        let cuts = (clock.take?.marks ?? []).compactMap { mark -> ClosedRange<Double>? in
+            if case let .cut(a, b, _, _) = mark { return a...max(a, b) } else { return nil }
+        }
+        return BarAxis(cuts: cuts, length: duration, closed: closed)
+    }
+    /// How long the bar is, in the time it draws.
+    private var length: Double { axis.length }
     private var perSecond: Double { clock.place.perSecond(length) }
     private let ruler = 15.0, whole = 10.0
     private var pictures: Double { fit < 0.8 ? 0 : 34 }
@@ -156,6 +207,7 @@ struct TimelineStrip: View {
         DragGesture(minimumDistance: 0)
             .onChanged { drag in
                 guard length > 0, width > 0 else { return }
+                let axis = axis
                 let x = Double(drag.startLocation.x), moved = abs(drag.translation.width) < 2 ? 0 : Double(drag.translation.width)
                 if pull == nil {
                     if drag.startLocation.y >= large { pull = .view } else if drag.startLocation.y < ruler { pull = .pan(start) } else { held = start }
@@ -166,8 +218,9 @@ struct TimelineStrip: View {
                 case let .pan(from)?: if moved != 0 { clock.place.scroll(to: from - moved / perSecond, length) }
                 case .mark?, .pick?, nil:
                     let grab = start + x / perSecond, now = grab + moved / perSecond
-                    if pull == nil { pull = model.dragMark(from: grab, to: grab, tolerance: 6 / perSecond) ? .mark : .pick }
-                    if case .mark? = pull { model.dragMark(from: grab, to: now, tolerance: 6 / perSecond) } else { model.pickOnBar(from: grab, to: now) }
+                    // With cuts closed up, marks stay put: only picking works, in take time.
+                    if pull == nil { pull = !axis.closed && model.dragMark(from: grab, to: grab, tolerance: 6 / perSecond) ? .mark : .pick }
+                    if case .mark? = pull { model.dragMark(from: grab, to: now, tolerance: 6 / perSecond) } else { model.pickOnBar(from: axis.taken(grab), to: axis.taken(now)) }
                 }
             }
             .onEnded { _ in
@@ -202,6 +255,11 @@ struct TimelineStrip: View {
         HStack(spacing: 6) {
             if !clock.place.following {
                 Button("Back to live") { clock.place.live() }.foregroundStyle(.red).bold().howTo("See the whole take", "Goes back to what you're recording now.")
+            }
+            if model.state == .paused {
+                Toggle("Show cuts", isOn: Binding(get: { clock.bar.showCuts }, set: { clock.bar.showCuts = $0 }))
+                    .toggleStyle(.checkbox).controlSize(.mini)
+                    .howTo("See the whole take", "Hide the cut parts to see only what stays. They are still there.")
             }
             Button { clock.place.zoom(by: 1 / 1.6, length) } label: { Image(systemName: "minus.magnifyingglass") }.howTo("See the whole take", "Zoom out, to see more. Cmd -")
             if fit >= 0.8 {
@@ -256,17 +314,17 @@ struct TimelineStrip: View {
 
     private func draw(_ context: GraphicsContext, _ size: CGSize) {
         guard let take = clock.take, take.duration > 0 else { return }
-        let from = start, to = from + size.width / perSecond
-        drawLarge(context, size, take, from, to)
-        drawWhole(context, size, take, from, to)
+        let axis = axis, from = start, to = from + size.width / perSecond
+        drawLarge(context, size, take, axis, from, to)
+        drawWhole(context, size, take, axis, from, to)
     }
 
-    private func drawLarge(_ context: GraphicsContext, _ size: CGSize, _ take: Take, _ from: Double, _ to: Double) {
+    private func drawLarge(_ context: GraphicsContext, _ size: CGSize, _ take: Take, _ axis: BarAxis, _ from: Double, _ to: Double) {
         let k = perSecond
-        func x(_ t: Double) -> Double { (t - from) * k }
+        func x(_ t: Double) -> Double { (axis.shown(t) - from) * k }
         let body = CGRect(x: 0, y: ruler, width: size.width, height: pictures + text)
         func box(_ a: Double, _ b: Double, inset: Double = 0) -> CGRect {
-            CGRect(x: x(a), y: body.minY + inset, width: max(1, (b - a) * k - min(2, (b - a) * k * 0.2)), height: body.height - inset * 2)
+            CGRect(x: x(a), y: body.minY + inset, width: max(1, (axis.shown(b) - axis.shown(a)) * k - min(2, (axis.shown(b) - axis.shown(a)) * k * 0.2)), height: body.height - inset * 2)
         }
 
         let step = [5.0, 10, 15, 30, 60, 120, 300, 600, 1800].first { $0 * k >= 50 } ?? 3600
@@ -279,13 +337,14 @@ struct TimelineStrip: View {
         let cuts = take.marks.compactMap { mark -> ClosedRange<Double>? in
             if case let .cut(a, b, _, _) = mark { return a...max(a, b) } else { return nil }
         }
-        let sentences = (clock.bar.sentences.isEmpty ? [0...take.duration] : clock.bar.sentences).filter { $0.upperBound > from && $0.lowerBound < to }
+        let sentences = (clock.bar.sentences.isEmpty ? [0...take.duration] : clock.bar.sentences)
+            .filter { axis.shown($0.upperBound) > from && axis.shown($0.lowerBound) < to && axis.shown($0.upperBound) > axis.shown($0.lowerBound) }
         for s in sentences {
             context.fill(Path(roundedRect: box(s.lowerBound, s.upperBound), cornerRadius: 5), with: .color(.blue.opacity(0.45)))
         }
         if pictures > 0 {
             var all: [RecordingBar.Picture] = []
-            for p in clock.bar.pictures where p.t > from - max(6, 120 / k) && p.t < min(to, take.duration) {
+            for p in clock.bar.pictures where axis.shown(p.t) > from - max(6, 120 / k) && axis.shown(p.t) < min(to, axis.length) && (!axis.closed || axis.taken(axis.shown(p.t)) <= p.t) {
                 if let last = all.last, (p.t - last.t) * k < 50 { continue }
                 all.append(p)
             }
@@ -296,11 +355,11 @@ struct TimelineStrip: View {
                 clipped.draw(Image(decorative: p.image, scale: 1), in: CGRect(x: x(p.t), y: body.minY, width: width, height: pictures))
             }
         }
-        for m in take.mutes where m.end > from {
+        for m in take.mutes where axis.shown(m.end) > from && axis.shown(m.end) > axis.shown(m.start) {
             context.fill(Path(box(m.start, m.end)), with: .color(Color(white: 0.45)))
             context.draw(Text("Muted").font(.system(size: 11)), at: CGPoint(x: box(m.start, m.end).midX, y: body.midY))
         }
-        for c in cuts where c.upperBound > from {
+        for c in cuts where !axis.closed && c.upperBound > from {
             context.fill(Path(roundedRect: box(c.lowerBound, c.upperBound), cornerRadius: 5), with: .color(.red.opacity(0.55)))
         }
         if let next = clock.bar.next {
@@ -333,10 +392,10 @@ struct TimelineStrip: View {
                          in: CGRect(x: frame.minX + 5, y: words.y + 2, width: max(8, frame.width - 8), height: words.height - 2))
         }
 
-        for segment in take.segments.dropFirst() where segment.start > from {
+        for segment in take.segments.dropFirst() where axis.shown(segment.start) > from {
             context.fill(Path(CGRect(x: x(segment.start) - 2, y: body.minY, width: 2, height: body.height)), with: .color(.yellow))
         }
-        for case let .keeper(at) in take.marks where at > from {
+        for case let .keeper(at) in take.marks where axis.shown(at) > from {
             context.draw(Text(Image(systemName: "star.fill")).font(.system(size: 14)).foregroundColor(.yellow), at: CGPoint(x: max(9, x(at)), y: body.minY + 9))
         }
         if let picked = clock.bar.picked {
@@ -344,7 +403,7 @@ struct TimelineStrip: View {
             context.fill(path, with: .color(.white.opacity(0.15)))
             context.stroke(path, with: .color(.white), style: .init(lineWidth: 2, dash: [2, 2]))
         }
-        if let span = clock.selected, span.upperBound >= from {
+        if let span = clock.selected, axis.shown(span.upperBound) >= from {
             let frame = span.lowerBound == span.upperBound
                 ? CGRect(x: x(span.lowerBound) - 11, y: body.minY, width: 22, height: 19) : box(span.lowerBound, span.upperBound, inset: 1)
             context.stroke(Path(roundedRect: frame, cornerRadius: 4), with: .color(.white), lineWidth: 2)
@@ -354,18 +413,20 @@ struct TimelineStrip: View {
 
     private struct Rows { let y: Double, height: Double }
 
-    private func drawWhole(_ context: GraphicsContext, _ size: CGSize, _ take: Take, _ from: Double, _ to: Double) {
-        let scale = size.width / max(take.duration, 30), y = large + 4
+    private func drawWhole(_ context: GraphicsContext, _ size: CGSize, _ take: Take, _ axis: BarAxis, _ from: Double, _ to: Double) {
+        let scale = size.width / max(axis.length, 30), y = large + 4
         func block(_ a: Double, _ b: Double, _ color: Color) {
+            let a = axis.shown(a), b = axis.shown(b)
+            if axis.closed, a == b, color != .yellow { return }
             context.fill(Path(CGRect(x: a * scale, y: y + 2, width: max(1.5, (b - a) * scale), height: whole - 4)), with: .color(color))
         }
         for s in take.segments { block(s.start, s.end, .blue.opacity(0.7)) }
         for m in take.mutes { block(m.start, m.end, Color(white: 0.5)) }
-        for mark in take.marks { if case let .cut(a, b, _, _) = mark { block(a, b, .red) } }
+        if !axis.closed { for mark in take.marks { if case let .cut(a, b, _, _) = mark { block(a, b, .red) } } }
         for case let .keeper(at) in take.marks { block(at, at, .yellow) }
         // The part shown large.
-        if from > 0 || to < take.duration {
-            let frame = CGRect(x: from * scale, y: y, width: (min(to, take.duration) - from) * scale, height: whole)
+        if from > 0 || to < axis.length {
+            let frame = CGRect(x: from * scale, y: y, width: (min(to, axis.length) - from) * scale, height: whole)
             context.stroke(Path(roundedRect: frame, cornerRadius: 2), with: .color(.white), lineWidth: 1.5)
         }
     }

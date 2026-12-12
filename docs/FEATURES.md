@@ -38,6 +38,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Back line](features/recording/marks.md) | Go back a line of your script and mark the bad try | Built |
 | [Star](features/recording/marks.md) | Mark a moment you liked | Built |
 | [Move or undo a mark](features/recording/marks.md) | Undo the last mark, or move the one you just made with the keys or by dragging | Built |
+| [Show cuts while paused](features/recording/marks.md) | While paused, hide the cut parts on the recording bar to see only what stays. They are still there. Remembered | Built |
 | [Scrub back and cut an older part](features/recording/marks.md) | Scroll back on the recording bar, zoom, click a sentence or drag over any part, and cut it | Built |
 | [Pause to edit, then carry on](features/recording/basics.md) | `E` goes back to edit right now, and `E` again keeps recording, as one video | Built |
 | [Record over](features/editing/add-to-a-take.md) | Replaces the take from the playhead, for as long as you record. The original is kept | Built |
