@@ -20,6 +20,7 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - Only what you typed, the text of pages you linked, a reel's words and your content library's text are sent to Claude. No take, transcript or file path. Claude has no tools and no web access: the app fetches the links.
 - It uses your Claude plan through Claude Code, or your key when Settings, AI says key.
 - The content library folder is read each time and never copied. The app writes two things there: `_Playbook/script-feedback.md` (your ratings) and, when you save a style, a file in `_Playbook/script-styles/`. With no folder set, ratings go in the app's own folder and the built-in types (Educational, Story, News take) are used.
+- An audience is a Markdown file in `_Playbook/script-audiences/`, read each time like a type or a style. It is sent in its own tag with one rule: write for them, pull from the source what they care about, speak the way the file says, never say what it says never to say, and never override the type, the length or the no-invention rule. Ratings and the log carry its name, and a rating is read back with the same audience first. Save This Style and Add to Style do not include it.
 - If the feedback file is there but cannot be read, a rating is not saved and the file is left alone.
 - If the content library folder is set but can't be found, ratings, Save This Style and Add to Style say "Your content library folder can't be found. Pick it again in Settings." and write nothing. No folder is made at the old path.
 - Picking Add to Style asks first. Add rewrites that saved style with this reel folded in, and the old version goes to the Trash.
@@ -40,7 +41,7 @@ To have one written for you:
 
 1. Press `Cmd+Shift+N`, or choose Generate Script in the script menu or the File menu.
 2. In About, say what it is about, or paste a link anywhere in it.
-3. Pick a Type, a Style and a Length. For a style from a reel, pick Style, From a link or video, and paste the link, drop the video in, or paste the reel's words. Save This Style keeps it.
+3. Pick a Type, a Style, an Audience and a Length. Audience only shows when your content library has files in `_Playbook/script-audiences/`; None, the first choice, is the default and writes as before. For a style from a reel, pick Style, From a link or video, and paste the link, drop the video in, or paste the reel's words. Save This Style keeps it.
 4. Click Generate. The sheet closes and the script panel says "Generating script..." with the step it is on. Cancel in the panel stops it. When it is done the script opens in the panel, ready to read. If the window can't switch to it, it is in Recent Scripts. If it fails, a red line at the top of the panel says why: Try Again reopens the sheet with what you typed.
 5. Click Good or Bad above it and say why. The next script takes it into account.
 6. To add another reel to a saved style, open a script made from that reel, click the `...` above it, and pick the style under Add to Style. Click Add.
@@ -56,6 +57,7 @@ To have one written for you:
 | 2026-12-12 | The Generate Script sheet stayed open with a small spinner until the script was written, 20 to 70 seconds, and it was not clear what was happening. | The sheet closes on Generate and the script panel shows the write, with the step and a Cancel button, so the window stays yours. A failure shows as a red line at the top of the panel with Try Again and Dismiss. |
 | 2026-12-12 | A link typed inside a sentence was never read, so the writer worked from a bare address and made the content up. | A link anywhere in About is read. |
 | 2026-12-12 | The writer invented first-person events, dates and figures. | It is told to use only what you typed, the pages and your files, and to write in general terms or leave a bracketed note where a specific is missing. |
+| 2026-12-12 | A script could not be aimed at one kind of viewer without retyping who they are every time. | Audiences are library files like types and styles, none by default, and the menu is hidden when there are none. |
 | 2026-12-12 | Feedback given while using the app could only be tested by hand each time. | Every generation is logged with what went in, what was sent, what came out and each rating, so it can be read back later in one place. |
 
 ## Code

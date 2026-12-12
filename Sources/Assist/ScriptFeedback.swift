@@ -8,6 +8,8 @@ package struct ScriptRating: Equatable, Sendable {
     package var type: String
     /// "None" with no style.
     package var style: String
+    /// "None" with no audience, and on lines written before audiences.
+    package var audience: String
     /// For example "60 seconds".
     package var length: String
     /// The script's file name.
@@ -15,11 +17,12 @@ package struct ScriptRating: Equatable, Sendable {
     /// One line.
     package var why: String
 
-    package init(date: String, good: Bool, type: String, style: String, length: String, script: String, why: String) {
+    package init(date: String, good: Bool, type: String, style: String, audience: String = "None", length: String, script: String, why: String) {
         self.date = date
         self.good = good
         self.type = type
         self.style = style
+        self.audience = audience
         self.length = length
         self.script = script
         self.why = why
@@ -30,7 +33,7 @@ package struct ScriptRating: Equatable, Sendable {
 /// Anything in it that is not a readable entry stays exactly where it is.
 package struct ScriptFeedback: Sendable {
     package static let title = "# Script feedback"
-    /// Entries of the same type and style that go to the AI, then others.
+    /// Entries of the same type, style and audience that go to the AI, then others.
     package static let alike = 6, others = 4
     /// Characters.
     package static let longest = 300
@@ -59,8 +62,10 @@ package struct ScriptFeedback: Sendable {
         guard i + 2 < lines.count, lines[i].hasPrefix("## "),
               let script = value(lines[i + 1], "Script:"), let why = value(lines[i + 2], "Why:") else { return nil }
         let parts = lines[i].dropFirst(3).components(separatedBy: " | ")
-        guard parts.count == 5, parts[1] == "Good" || parts[1] == "Bad" else { return nil }
-        return ScriptRating(date: parts[0], good: parts[1] == "Good", type: parts[2], style: parts[3], length: parts[4], script: script, why: why)
+        // Five parts, or six with the audience after the length. A line with no audience reads as None.
+        guard parts.count == 5 || parts.count == 6, parts[1] == "Good" || parts[1] == "Bad" else { return nil }
+        return ScriptRating(date: parts[0], good: parts[1] == "Good", type: parts[2], style: parts[3], audience: parts.count == 6 ? parts[5] : "None",
+                            length: parts[4], script: script, why: why)
     }
 
     /// What follows the label, one space after it taken off.
@@ -89,7 +94,8 @@ package struct ScriptFeedback: Sendable {
     }
 
     private static func block(_ r: ScriptRating) -> [String] {
-        ["## \(name(r.date)) | \(r.good ? "Good" : "Bad") | \(name(r.type)) | \(name(r.style)) | \(name(r.length))",
+        ["## \(name(r.date)) | \(r.good ? "Good" : "Bad") | \(name(r.type)) | \(name(r.style)) | \(name(r.length))"
+            + (name(r.audience) == "None" ? "" : " | \(name(r.audience))"),
          "Script: \(name(r.script))",
          "Why: \(Learning.short(r.why, longest))"]
     }
@@ -121,10 +127,10 @@ package struct ScriptFeedback: Sendable {
 
     // MARK: What goes to the AI
 
-    /// Up to 6 for this type and style, then up to 4 more of the newest others.
-    package func toSend(type: String, style: String) -> [ScriptRating] {
+    /// Up to 6 for this type, style and audience, then up to 4 more of the newest others.
+    package func toSend(type: String, style: String, audience: String = "None") -> [ScriptRating] {
         let all = all()
-        let alike = all.filter { $0.type == type && $0.style == style }
+        let alike = all.filter { $0.type == type && $0.style == style && $0.audience == audience }
         let first = Array(alike.prefix(Self.alike))
         let rest = all.filter { r in !first.contains(r) }
         return first + rest.prefix(Self.others)
@@ -132,6 +138,6 @@ package struct ScriptFeedback: Sendable {
 
     /// One line each, for the prompt.
     package static func lines(_ ratings: [ScriptRating]) -> String {
-        ratings.map { "\($0.good ? "Good" : "Bad") (\($0.type), \($0.style), \($0.length)): \($0.why)" }.joined(separator: "\n")
+        ratings.map { "\($0.good ? "Good" : "Bad") (\($0.type), \($0.style), \($0.length)\($0.audience == "None" ? "" : ", for \($0.audience)")): \($0.why)" }.joined(separator: "\n")
     }
 }

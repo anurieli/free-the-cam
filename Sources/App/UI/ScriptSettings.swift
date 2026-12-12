@@ -2,7 +2,7 @@ import AppKit
 import Assist
 import SwiftUI
 
-/// Where Generate Script reads the person's playbook, types and styles. Only the path is kept.
+/// Where Generate Script reads the person's playbook, types, styles and audiences. Only the path is kept.
 struct ScriptSettings: View {
     @AppStorage(ContentLibrary.key) private var folder = ""
 
@@ -15,7 +15,7 @@ struct ScriptSettings: View {
                     Button("Clear") { folder = "" }.disabled(folder.isEmpty).help("Generate Script uses the built-in types.")
                 }
             }
-            Text("Generate Script reads your playbook, types and styles from here each time. Nothing is copied.")
+            Text("Generate Script reads your playbook, types, styles and audiences from here each time. Nothing is copied.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             LabeledContent("Generation log") {
                 Button("Show in Finder") { showLog() }

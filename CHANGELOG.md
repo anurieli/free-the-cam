@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.43 (unreleased)
+
+- Generate Script has an Audience menu, between Style and Length, when your content library has audiences. Each audience is a file in `_Playbook/script-audiences/`. None is the default and leaves the script as it was. Good and Bad are read back with the same audience first, and Generate Again keeps it.
+
 ## 1.42 (unreleased)
 
 - Generate Script, with `Cmd+Shift+N` and in the script menu. Say what it is about or paste a link, pick a type, a style and a length from 30 seconds to 10 minutes, and a script is written and opens ready to read. It is always a new file, never during a take, and long ones come in parts that each stand alone. It uses your Claude plan.
