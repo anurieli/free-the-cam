@@ -49,8 +49,23 @@ final class EditorModel: ObservableObject {
     /// The page for the notes for the whole video is open.
     @Published var showGeneral = false
 
+    /// Only `replaceMedia` and `useRoom` set it, so the room made ready is never lost when the media is opened again.
     @Published private(set) var media: EditMedia?
-    @Published private(set) var timeline = Timeline() { didSet { findVersion &+= 1 } }
+    /// The room being made ready, from `prepareRoomSoon`. nil: nothing is being made ready. See `roomReady`.
+    var roomTask: Task<Void, Never>?
+    /// Counts `prepareRoomSoon` calls, so only the last one clears `roomTask`.
+    var roomRun = 0
+    /// The rooms this take has looked for, by id: the saved room, or nil when its folder was gone. Only `setRoom` and `prepareRoom` fill it, so reading `room` never reads the disk.
+    @Published var roomsSeen: [UUID: Rooms.Saved?] = [:]
+    /// A room being made in the Room panel. Kept while the take is open, so leaving the panel loses nothing. Tests pass one that talks to a pretend KIE.
+    let rooming: RoomJob
+    @Published private(set) var timeline = Timeline() {
+        didSet {
+            findVersion &+= 1
+            // Undo and redo too: the room is made ready again, matched to its frame.
+            if oldValue.room != timeline.room, media != nil { prepareRoomSoon() }
+        }
+    }
     /// Counts changes to what decides what is left to cut, so the lists are worked out once for each.
     var findVersion = 0
     var findCache: (version: Int, found: [ItemKind: [Timeline.Cut]])?
@@ -198,9 +213,10 @@ final class EditorModel: ObservableObject {
     var learning = Learning.live
     var mayFind: () -> Bool = { !AppModel.shared.recording }
 
-    init(_ take: TakeItem, kits: NoteKitStore = .shared) {
+    init(_ take: TakeItem, kits: NoteKitStore = .shared, rooming: RoomJob? = nil) {
         self.take = take
         self.kits = kits
+        self.rooming = rooming ?? RoomJob()
         do {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks)
@@ -239,6 +255,8 @@ final class EditorModel: ObservableObject {
         if let wordList { NotificationCenter.default.removeObserver(wordList) }
         wordList = nil
         color.task?.cancel()
+        // A room being made stops here: nothing more is asked of KIE for a take that is closed.
+        rooming.cancel()
         voiceWork?.cancel()
         voiceStop?.stop()
         stopStretches()
@@ -352,8 +370,9 @@ final class EditorModel: ObservableObject {
             for (part, open) in zip(more, media.more) where open.media == nil { missing.insert(part.file) }
             if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(missing.sorted().joined(separator: ", "))" }
             guard !closed else { return }
-            self.media = media
+            replaceMedia(media)
             rebuild()
+            if timeline.room != nil { prepareRoomSoon() }
             if let t = firstSeek { seek(t) }
             warmSound()
             let opened = media
@@ -369,13 +388,14 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    /// A take as it would be exported, without opening it on screen.
-    nonisolated static func opened(_ take: TakeItem) async throws -> (EditMedia, Timeline) {
+    /// A take as it would be exported, without opening it on screen. `room: false` leaves the room out, for a check that only needs the timing: making a room ready reads its 4K pictures.
+    nonisolated static func opened(_ take: TakeItem, room withRoom: Bool = true) async throws -> (EditMedia, Timeline) {
         let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks)
         let voice = try take.wav.flatMap { try cleaned($0, voice: t.voiceChoice, main: $0) }
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice)
         media.more = try await openMore(edit.more ?? [], near: take.movie, voice: t.voiceChoice)
+        if withRoom, let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
         return (media, t)
     }
 
@@ -532,7 +552,7 @@ final class EditorModel: ObservableObject {
                 guard !closed else { return }
                 // Asked for before the last change, or the parts changed while it was made: the newest is made instead.
                 guard generation == voiceGeneration, Set(self.media.map { Array($0.fills.keys) } ?? []) == files, self.more == more else { return switchVoice() }
-                self.media = new
+                replaceMedia(new)
                 madeVoice = choice
                 voiceMade()
                 if choice.sound != nil { pruneSounds(keeping: choice) }
@@ -744,7 +764,7 @@ final class EditorModel: ObservableObject {
                 new?.fills.merge(added) { $1 }
             }
             guard !closed else { return }
-            media = new
+            if let new { replaceMedia(new) }
             timeline = edit.timeline ?? timeline
             more = edit.more ?? []
             history = edit.history ?? history
@@ -1624,7 +1644,6 @@ final class EditorModel: ObservableObject {
     func toggleVoice() { change("Voice") { $0.voiceOn.toggle() } }
     func togglePicture() { change("Picture") { $0.pictureOn.toggle() } }
     var frame: FrameShape { media?.frame(timeline) ?? .native }
-    func setFrame(_ new: FrameShape) { change("Frame") { $0.frame = new } }
     func toggleClean() {
         guard timeline.clean, timeline.sound != nil else { return change("Clean") { $0.clean.toggle() } }
         change("Clean") { $0.clean = false; $0.sound = nil }
@@ -1672,6 +1691,48 @@ final class EditorModel: ObservableObject {
     // MARK: Blur
 
     var frameSize: CGSize { media?.hasPicture == true && timeline.pictureOn ? media?.frameSize(timeline) ?? .zero : .zero }
+
+    /// Where blurs live, as fractions of the shown frame from the top left. With a room on, camera 1 at the playhead, and the layout there not Background,
+    /// the take's own picture sits in the room's camera box (`Room.frame`), kept to its shape, so blurs are drawn and dragged where it really is.
+    /// Worked out by the compositor's own `roomArea`, so the editor and the export agree. Otherwise the whole frame.
+    var blurArea: CGRect {
+        guard let media, let look = media.room(timeline), blursInRoom else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        return SceneCompositor.roomArea(camera: cameraShapeAtHead, place: look.place, size: RoomCanvas.size)
+    }
+
+    /// The layout at the playhead, and the size of the screen there. Without a screen, Camera and no screen.
+    var sceneAtHead: (scene: SceneLayout, screen: CGSize?) {
+        let t = head.recorded
+        guard let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }) else { return (SceneLayout(), nil) }
+        return (s.media.layouts(timeline).scene(at: t - s.offset), s.media.screens.compactMap { $0 }.first?.size)
+    }
+
+    /// Blurs at the playhead are drawn on the take's own picture inside a room: a room is on, camera 1 plays there, and the layout isn't Background.
+    var blursInRoom: Bool { media?.room(timeline) != nil && cameraAtHead != 2 && sceneAtHead.scene.mode != .background }
+
+    /// The camera's upright size at the playhead, in its true shape when the stretch there was fixed.
+    var cameraShapeAtHead: CGSize {
+        guard let media else { return .zero }
+        let camera = media.uprightSize(timeline)
+        return shapeFix(atRecorded: head.recorded)?.ratio.map { SceneCompositor.unstretched(camera, to: $0) } ?? camera
+    }
+
+    /// Puts `new` in place of the take's media, keeping the room already made ready for it. Every place that opens the media again goes through this:
+    /// the room lives on the media but is made ready apart from it, so a plain assignment (or a merge that brings one back) would quietly drop it until the take opens again.
+    func replaceMedia(_ new: EditMedia) {
+        var new = new
+        new.room = media?.room
+        media = new
+    }
+
+    /// The room made ready for this take, from `prepareRoom`. Plays and exports from the next build on.
+    func useRoom(_ look: RoomLook?) {
+        guard media != nil, !closed else { return }
+        let was = media?.room(timeline) != nil
+        media?.room = look
+        if was || media?.room(timeline) != nil { rebuild() }
+    }
+
     var selectedBlur: Blur? { if case let .blur(id)? = selection { return timeline.blur(id) } else { return nil } }
 
     func startBlur(_ shape: Blur.Shape) {
@@ -1728,7 +1789,7 @@ final class EditorModel: ObservableObject {
     /// The mouse is over a blur, so it may be dragged soon.
     func prepareLive() {
         guard let media, !playing, !original, frameSize != .zero, !pieces.isEmpty else { return }
-        live.prepare(media, timeline, pieces, at: place)
+        live.prepare(media, timeline, pieces, at: place, area: blurArea)
     }
 
     private func showLive(with more: [Blur] = []) {

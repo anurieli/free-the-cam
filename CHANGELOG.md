@@ -2,7 +2,27 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.40 (unreleased)
+## 1.41 (2026-12-12)
+
+- Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 25 cents, up to 50 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.
+- The room's desk starts right at the bottom edge of your frame, so your arms and hands go behind the desk. It is an ordinary desk with corners, and the floor shows beside it.
+- The room is built square: straight walls and door frames, a flat ceiling, no fisheye.
+- The mic and anything in front of the desk carry on below your frame to the desk.
+- Rooms are made with GPT Image 2.6 on KIE, at 4K, with a mask, so the room looks real and your own picture is always the one that shows.
+- Every room is your standard room: a walnut desk with your open Cut The Edge MacBook Pro on the left, a notebook and a black Cut The Edge mug on the right, a framed poster, a plant, and a bookcase with a small statue. The walls around you are your own, carried on from your picture. Nothing else is on the desk, and the mic never gets an arm. A room made again for another take keeps them all.
+- Of the two rooms made each time, the one that joins your picture best goes on your take first.
+- The mic carries on under your picture in one piece, with no line across it, and a doorway at the top of your picture is no longer cut partway.
+- Your mic is now a known thing, like the mug and the laptop: under your picture it sits on its slim stand, a thin rod with a small round base and one thin cable. No more long tube, thick stand or thick cable. The AI is told the set that never changes and to show it from your take's exact camera position.
+- Fixed the cut across the mic at the bottom of your picture: the laptop and the mic on the desk made the app move everything under your picture up, and the mic lost its knob.
+- Prompt, under Options, shows everything the AI is told, and you can change it.
+- Give feedback..., beside Remove room: write what is off with a room. It is kept on this Mac with the room's pictures, for the next round of fixes. Nothing is sent.
+- The join between your picture and the room moves a little inside your frame where the AI painted over its edge, so no box shows. A mug or laptop on the desk is never cut at the desk line, or by the edge of your frame: if the AI stands one in front of a bottom corner of your picture, it stays whole and stands in front of it.
+- The raw package has a `room` folder with the room's picture, its desk, where your picture shows over it, and how it was made.
+- No box shows where your frame meets the room. Near the frame, the room takes on the frame's own light at its edge.
+- One button, Expand the Room, makes a room for this take and puts you in it at once: no picking, naming or saving. Other version swaps to the second one. Your rooms are kept as Settings: click one and it is put on, free if it fits, or made again for this take with the same desk, about 25 cents.
+- Nothing goes to KIE without a click on Expand the Room, Try again, or a setting that has to be made again. Where camera 2 plays, the picture is as without a room. A camera of another shape never shows the person from the session the room was made in.
+
+## 1.40 (2026-12-12)
 
 - Camera look, in Picture. It shows only what the camera in use can do: Center Stage on or off (the wide lens, following you), an iPhone's Desk View as a camera with a way back, and a Video Effects button for the Mac's Studio Light, portrait and reactions panel. A camera that can do none shows nothing. The Mac gives apps no zoom or focus, so there are none.
 - An iPhone's Desk View now shows in the camera menus, and can be the second camera.

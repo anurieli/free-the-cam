@@ -125,11 +125,13 @@ package struct RawPackage {
                 }
             }
             let target = Self.folder(name, title: fileTitle, in: place)
+            let saved = edit.room.flatMap { Rooms.find($0.id) }
+            let room = saved.map { copyRoom($0, into: work) } ?? (copied: [], failed: [])
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             let list = CutList(take: name, fps: fps, width: Int(size.width), height: Int(size.height), parts: parts, edit: edit)
             try encoder.encode(list).write(to: work.appendingPathComponent("cuts.json"))
-            for (file, text) in [("edit.fcpxml", fcpxml()), ("edit-premiere.xml", premiere(in: target)), ("edit.edl", edl()), ("README.txt", readme())] {
+            for (file, text) in [("edit.fcpxml", fcpxml()), ("edit-premiere.xml", premiere(in: target)), ("edit.edl", edl()), ("README.txt", readme(roomCopied: room.copied, roomFailed: room.failed))] {
                 try Data(text.utf8).write(to: work.appendingPathComponent(file))
             }
             if !notes.isEmpty || !general.isEmpty {
@@ -147,6 +149,24 @@ package struct RawPackage {
             try? fm.removeItem(at: work)
             throw error
         }
+    }
+
+    // MARK: Room
+
+    /// The room's own files, so the room can be used again outside the app. A take with no room, or whose room folder is gone, simply has no `room/` folder.
+    /// What landed in `room/` and what did not. A failed file never stops the export, and an empty `room/` is not left behind.
+    func copyRoom(_ saved: Rooms.Saved, into work: URL) -> (copied: [String], failed: [String]) {
+        let fm = FileManager.default
+        let to = work.appendingPathComponent("room", isDirectory: true)
+        guard (try? fm.createDirectory(at: to, withIntermediateDirectories: true)) != nil else { return ([], ["room/"]) }
+        var copied: [String] = [], failed: [String] = []
+        for file in ["room.png", "desk.png", "matte.png", "room.json"] {
+            let from = saved.folder.appendingPathComponent(file)
+            guard fm.fileExists(atPath: from.path) else { continue }
+            if (try? fm.copyItem(at: from, to: to.appendingPathComponent(file))) == nil { failed.append("room/\(file)") } else { copied.append(file) }
+        }
+        if copied.isEmpty { try? fm.removeItem(at: to) }
+        return (copied, failed)
     }
 
     // MARK: Color
@@ -428,7 +448,7 @@ package struct RawPackage {
         return out
     }
 
-    func readme() -> String {
+    func readme(roomCopied: [String] = [], roomFailed: [String] = []) -> String {
         var lines = ["\(title)", "", "Everything recorded for this video, uncut. The cuts are in separate files.", ""]
         func list(_ name: String, _ files: [Source], _ what: String) {
             if !files.isEmpty { lines.append("\(name)/  \(what)"); lines += files.map { "    \($0.file)" } }
@@ -453,8 +473,13 @@ package struct RawPackage {
             lines.append("The raw files have no color change. color.json says what was set" + (cubes.isEmpty ? "." : ", and \(cubes.joined(separator: " and ")) \(cubes.count == 1 ? "is" : "are") the same color, to put on that camera's clips."))
         }
         if edit.clean, edit.sound != nil { lines.append("The raw voice has no sound change. sound.json says what was set.") }
+        if !roomCopied.isEmpty {
+            let what = [("room.png", "room.png is the picture"), ("desk.png", "desk.png is the room's desk below the desk line, if you want it in front"), ("matte.png", "matte.png is where the camera shows over the room (white) and where the room does (black)"), ("room.json", "room.json says how it was made")].filter { roomCopied.contains($0.0) }.map(\.1)
+            lines.append("room/ has the room the take sits in: " + what.joined(separator: ", ") + ". The raw files are the camera alone, without the room.")
+        }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
-        if !missing.isEmpty { lines += ["", "Could not be found, and is not in here:"] + missing.map { "    \($0)" } }
+        let lost = missing + roomFailed
+        if !lost.isEmpty { lines += ["", "Could not be found, and is not in here:"] + lost.map { "    \($0)" } }
         return lines.joined(separator: "\n") + "\n"
     }
 

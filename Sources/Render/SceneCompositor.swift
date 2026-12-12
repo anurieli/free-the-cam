@@ -37,11 +37,18 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let cubes: [(at: Double, cube: Data?)]
     /// Where the camera's frames were stretched. Empty: nowhere.
     let shapes: [ShapeRun]
+    /// The room the camera sits in. nil: none.
+    let room: RoomLook?
+    /// Where camera 2 is the camera drawn, in the edited video's time. There the picture is as without a room.
+    let second: [(at: Double, end: Double)]
 
     /// `scenes` in time order, in the edited video's time.
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
-         blurs: [Blur] = [], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], passthrough: CMPersistentTrackID? = nil) {
+         blurs: [Blur] = [], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil,
+         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil) {
         self.shapes = shapes
+        self.room = room
+        self.second = second
         passthroughTrackID = passthrough ?? kCMPersistentTrackID_Invalid
         cubes = colors.map { ($0.at, $0.grade.flatMap { GradeTools.cube($0) }) }
         self.blurs = blurs
@@ -56,6 +63,9 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
 
     /// The true shape of the camera's frame at `t` of the edited video, if the file stretched it.
     func shapeRatio(at t: Double) -> Double? { shapes.lazy.compactMap { $0.ratio(at: t) }.first }
+
+    /// Camera 2 is drawn at `t` of the edited video.
+    func secondCamera(at t: Double) -> Bool { second.contains { t >= $0.at - ShapeRun.slack && t < $0.end - ShapeRun.slack } }
 
     func turn(at t: Double) -> CGAffineTransform { turns.last { $0.at <= t + 0.0005 }?.transform ?? turns.first?.transform ?? .identity }
 
@@ -78,6 +88,8 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     package let requiredPixelBufferAttributesForRenderContext: [String: Any] = pixels
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let queue = DispatchQueue(label: "recorder.scene")
+    /// The room and desk with the last grade drawn in, made once and kept while the room and grade stay the same. Only touched on `queue`.
+    private var graded: (source: CIImage, cube: Data, room: CIImage, desk: CIImage?)?
 
     package func renderContextChanged(_ new: AVVideoCompositionRenderContext) {}
 
@@ -91,14 +103,33 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             let now = request.compositionTime.seconds, scene = plan.scene(at: now)
             var camera = image(plan.camera).map { Self.upright($0, plan.turn(at: now)) }
             if let ratio = plan.shapeRatio(at: now), let c = camera { camera = Self.unstretched(c, to: ratio) }
-            if let cube = plan.cube(at: now), let c = camera { camera = GradeTools.apply(cube: cube, to: c) }
-            var picture = Self.draw(scene, size: size, camera: camera, screen: image(plan.screen))
-            if !plan.blurs.isEmpty {
-                picture = Blur.draw(plan.blurs, at: Timeline.recorded(request.compositionTime.seconds, plan.pieces), on: picture, size: size)
-            }
+            let cube = plan.cube(at: now)
+            // Background, and camera 2, are drawn as without a room, at the frame's size.
+            let room = plan.room.flatMap { look in scene.mode == .background || plan.secondCamera(at: now) ? nil : gradedRoom(look, cube) }
+            let picture = Self.frame(scene, size: size, camera: camera, screen: image(plan.screen), cube: cube, blurs: plan.blurs,
+                                     at: plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces), room: room)
             context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: Self.space(of: request.sourceFrame(byTrackID: plan.camera)))
             request.finish(withComposedVideoFrame: out)
         }
+    }
+
+    /// The room and desk with `cube` drawn in by `gradedRoom(_:cube:)`, rendered once per room and grade.
+    private func gradedRoom(_ look: RoomLook, _ cube: Data?) -> GradedRoom {
+        guard let cube else { return Self.gradedRoom(look, cube: nil) }
+        if let g = graded, g.source === look.image, Self.same(g.cube, cube) { return (look, g.room, g.desk) }
+        let made = Self.gradedRoom(look, cube: cube)
+        func kept(_ image: CIImage) -> CIImage {
+            context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: GradeTools.space).map { CIImage(cgImage: $0) } ?? image
+        }
+        let room = kept(made.room), desk = made.desk.map(kept)
+        graded = (look.image, cube, room, desk)
+        return (look, room, desk)
+    }
+
+    /// The same cube: the same bytes in memory, or else equal bytes.
+    private static func same(_ a: Data, _ b: Data) -> Bool {
+        let shared = a.withUnsafeBytes { x in b.withUnsafeBytes { y in x.count == y.count && x.baseAddress == y.baseAddress } }
+        return shared || a == b
     }
 
     /// The color the camera's frames are in, so writing them back moves nothing. Frames without a tag are read as sRGB.
@@ -118,10 +149,40 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     /// A frame that was stretched to the file's size, back to the shape it had. Whatever frames it next fills the frame with it, as with any camera of that shape.
     static func unstretched(_ image: CIImage, to ratio: Double) -> CIImage {
         let w = image.extent.width, h = image.extent.height
-        guard w > 0, h > 0, ratio > 0, abs(w / h - ratio) > 0.001 else { return image }
-        let size = ratio > w / h ? CGSize(width: w, height: max(1, (w / ratio).rounded())) : CGSize(width: max(1, (h * ratio).rounded()), height: h)
+        let size = unstretched(image.extent.size, to: ratio)
+        guard size != image.extent.size else { return image }
         let scaled = image.transformed(by: CGAffineTransform(scaleX: size.width / w, y: size.height / h))
         return scaled.transformed(by: CGAffineTransform(translationX: -scaled.extent.minX, y: -scaled.extent.minY))
+    }
+
+    /// The size `unstretched(_:to:)` gives a frame of `size`.
+    package static func unstretched(_ size: CGSize, to ratio: Double) -> CGSize {
+        let w = size.width, h = size.height
+        guard w > 0, h > 0, ratio > 0, abs(w / h - ratio) > 0.001 else { return size }
+        return ratio > w / h ? CGSize(width: w, height: max(1, (w / ratio).rounded())) : CGSize(width: max(1, (h * ratio).rounded()), height: h)
+    }
+
+    /// A room with the take's grade already drawn into its pictures.
+    typealias GradedRoom = (look: RoomLook, room: CIImage, desk: CIImage?)
+
+    /// One finished frame, from the upright camera. The camera is graded by `cube`, then the layout and the blurs are drawn.
+    /// With `room` (not in Background), that is done at the camera's own size, as the take looks without a room: the inner picture.
+    /// The inner picture, blurs and screen box included, then sits in the room's camera box, so a blur stays over what it hid. Without a camera frame the room shows alone.
+    static func frame(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, cube: Data?, blurs: [Blur], at recorded: Double, room: GradedRoom?) -> CIImage {
+        let camera = camera.map { c in cube.map { GradeTools.apply(cube: $0, to: c) } ?? c }
+        if let room, scene.mode != .background {
+            let inner = camera.map { c in
+                let inner = c.extent.size
+                let picture = draw(scene, size: inner, camera: c, screen: screen)
+                return blurs.isEmpty ? picture : Blur.draw(blurs, at: recorded, on: picture, size: inner)
+            }
+            // No camera picture: the room with the whole box filled, so the frame it was made around never shows.
+            let alone = inner == nil ? room.look.empty.map { e in cube.map { GradeTools.apply(cube: $0, to: e) } ?? e } : nil
+            return Self.room(alone ?? room.room, desk: room.desk, place: room.look.place, size: size, camera: inner, matte: room.look.matte)
+        }
+        var picture = draw(scene, size: size, camera: camera, screen: screen)
+        if !blurs.isEmpty { picture = Blur.draw(blurs, at: recorded, on: picture, size: size) }
+        return picture
     }
 
     static func draw(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?) -> CIImage {
@@ -129,40 +190,111 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         var out = CIImage(color: .black).cropped(to: whole)
         guard let camera else { return out }
         let place = scene.place(in: size, camera: camera.extent.size, screen: screen?.extent.size)
-        func cropped(_ image: CIImage) -> CIImage {
-            guard scene.crop != nil else { return image }
-            // Whole pixels, so no black leaks in at the edges.
-            let part = scene.visible(image.extent.size), x = part.minX.rounded(.up), y = part.minY.rounded(.up)
-            let keep = CGRect(x: x, y: y, width: max(1, part.maxX.rounded(.down) - x), height: max(1, part.maxY.rounded(.down) - y))
-            let r = CGRect(x: keep.minX, y: image.extent.height - keep.maxY, width: keep.width, height: keep.height)
-            return image.cropped(to: r).transformed(by: CGAffineTransform(translationX: -r.minX, y: -r.minY))
-        }
-        func fit(_ image: CIImage, _ r: CGRect, round: CGFloat, sharp: Bool = false) -> CIImage {
-            let target = CGRect(x: r.minX, y: size.height - r.maxY, width: r.width, height: r.height)
-            let kx = r.width / image.extent.width, ky = r.height / image.extent.height
-            var one: CIImage
-            if sharp, ky < 0.999 {
-                // Keeps small text readable.
-                one = image.clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: ky, kCIInputAspectRatioKey: kx / ky])
-                    .cropped(to: CGRect(origin: .zero, size: r.size)).transformed(by: CGAffineTransform(translationX: target.minX, y: target.minY))
-            } else {
-                one = image.transformed(by: CGAffineTransform(scaleX: kx, y: ky).concatenating(CGAffineTransform(translationX: target.minX, y: target.minY)))
-            }
-            if round > 0 {
-                let mask = CIFilter(name: "CIRoundedRectangleGenerator", parameters: [
-                    "inputExtent": CIVector(cgRect: target), "inputRadius": round, "inputColor": CIColor.white,
-                ])!.outputImage!
-                one = one.applyingFilter("CISourceInCompositing", parameters: [kCIInputBackgroundImageKey: mask])
-            }
-            return one
-        }
         if let screen, let r = place.screen {
             let over = scene.mode == .overlay
-            let cam = fit(camera, place.camera, round: over ? 0 : place.radius), scr = fit(cropped(screen), r, round: over ? place.radius : 0, sharp: true)
+            let cam = fit(camera, place.camera, size: size, round: over ? 0 : place.radius)
+            let scr = fit(cropped(screen, scene), r, size: size, round: over ? place.radius : 0, sharp: true)
             out = (over ? scr : cam).composited(over: (over ? cam : scr).composited(over: out))
         } else {
-            out = fit(camera, place.camera, round: 0).composited(over: out)
+            out = fit(camera, place.camera, size: size, round: 0).composited(over: out)
         }
         return out.cropped(to: whole)
+    }
+
+    /// The part of the screen the layout keeps.
+    private static func cropped(_ image: CIImage, _ scene: SceneLayout) -> CIImage {
+        guard scene.crop != nil else { return image }
+        // Whole pixels, so no black leaks in at the edges.
+        let part = scene.visible(image.extent.size), x = part.minX.rounded(.up), y = part.minY.rounded(.up)
+        let keep = CGRect(x: x, y: y, width: max(1, part.maxX.rounded(.down) - x), height: max(1, part.maxY.rounded(.down) - y))
+        let r = CGRect(x: keep.minX, y: image.extent.height - keep.maxY, width: keep.width, height: keep.height)
+        return image.cropped(to: r).transformed(by: CGAffineTransform(translationX: -r.minX, y: -r.minY))
+    }
+
+    /// `image` stretched into `r`, a rect from the top left of a frame of `size`.
+    private static func fit(_ image: CIImage, _ r: CGRect, size: CGSize, round: CGFloat, sharp: Bool = false) -> CIImage {
+        let target = CGRect(x: r.minX, y: size.height - r.maxY, width: r.width, height: r.height)
+        let kx = r.width / image.extent.width, ky = r.height / image.extent.height
+        var one: CIImage
+        if sharp, ky < 0.999 {
+            // Keeps small text readable.
+            one = image.clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: ky, kCIInputAspectRatioKey: kx / ky])
+                .cropped(to: CGRect(origin: .zero, size: r.size)).transformed(by: CGAffineTransform(translationX: target.minX, y: target.minY))
+        } else {
+            one = image.transformed(by: CGAffineTransform(scaleX: kx, y: ky).concatenating(CGAffineTransform(translationX: target.minX, y: target.minY)))
+        }
+        if round > 0 {
+            let mask = CIFilter(name: "CIRoundedRectangleGenerator", parameters: [
+                "inputExtent": CIVector(cgRect: target), "inputRadius": round, "inputColor": CIColor.white,
+            ])!.outputImage!
+            one = one.applyingFilter("CISourceInCompositing", parameters: [kCIInputBackgroundImageKey: mask])
+        }
+        return one
+    }
+
+    /// The room, the take's picture in the camera box and the desk layer over both. `cube` (the take's grade) goes on the room and the desk; `camera` is the inner picture, already graded and blurred, as `frame` makes it. nil: as they are.
+    package static func drawRoom(_ look: RoomLook, size: CGSize, camera: CIImage, cube: Data?) -> CIImage {
+        let g = gradedRoom(look, cube: cube)
+        return room(g.room, desk: g.desk, place: look.place, size: size, camera: camera, matte: look.matte)
+    }
+
+    /// The room and desk with `cube` drawn in. Playing keeps a rendered copy of this; drawing a single frame uses it as it is.
+    static func gradedRoom(_ look: RoomLook, cube: Data?) -> GradedRoom {
+        func graded(_ image: CIImage) -> CIImage { cube.map { GradeTools.apply(cube: $0, to: image) } ?? image }
+        return (look, graded(look.image), look.desk.map(graded))
+    }
+
+    /// The feather on the camera's left, right and top edges: 16 pixels at 1440 tall, scaled with the frame.
+    static func feather(_ size: CGSize) -> CGFloat { 16 * size.height / 1440 }
+
+    /// Where a camera picture of `camera` size sits in a frame of `size`: kept to its shape, fitted into `place` (fractions from the top left), centered, in whole pixels.
+    /// y up, in pixels. The one place this is worked out, for the picture and for where blurs live in the editor.
+    package static func roomTarget(camera: CGSize, place: CGRect, size: CGSize) -> CGRect {
+        let box = CGRect(x: place.minX * size.width, y: (1 - place.maxY) * size.height, width: place.width * size.width, height: place.height * size.height)
+        guard camera.width > 0, camera.height > 0 else { return box }
+        let k = min(box.width / camera.width, box.height / camera.height)
+        let w = (camera.width * k).rounded(), h = (camera.height * k).rounded()
+        return CGRect(x: (box.midX - w / 2).rounded(), y: (box.midY - h / 2).rounded(), width: w, height: h)
+    }
+
+    /// `roomTarget` as fractions of the frame from the top left: the part of the frame the take's own picture fills.
+    package static func roomArea(camera: CGSize, place: CGRect, size: CGSize) -> CGRect {
+        let t = roomTarget(camera: camera, place: place, size: size)
+        return CGRect(x: t.minX / size.width, y: 1 - t.maxY / size.height, width: t.width / size.width, height: t.height / size.height)
+    }
+
+    /// `room` and `desk` (canvas-sized) scaled to the frame, and `camera` kept to its shape and centered in `place` (fractions from the top left) between them.
+    /// The camera's left, right and top edges fade into the room. Its bottom edge is a hard line: the room's desk was pulled up to start right under it (`RoomCanvas.layers`),
+    /// so the camera's bottom row meets the desk's top row and arms the camera cut off go behind the desk. The desk layer is never drawn over the camera's picture,
+    /// so a hand or the mic crossing the bottom is never cut. No camera: the desk is drawn over the room, as the room's own picture.
+    /// With `matte` (the room's own, canvas-sized), the camera shows where it is white instead: the fade then starts a little inside an edge wherever the model painted over the frame there.
+    static func room(_ room: CIImage, desk: CIImage?, place: CGRect, size: CGSize, camera: CIImage?, matte: CIImage? = nil) -> CIImage {
+        let whole = CGRect(origin: .zero, size: size)
+        func toFrame(_ image: CIImage) -> CIImage {
+            image.transformed(by: CGAffineTransform(scaleX: size.width / room.extent.width, y: size.height / room.extent.height))
+        }
+        guard let camera else { return (desk.map { toFrame($0).composited(over: toFrame(room)) } ?? toFrame(room)).cropped(to: whole) }
+        let c = camera.extent, target = roomTarget(camera: c.size, place: place, size: size), w = target.width, h = target.height
+        let fitted = camera.clampedToExtent()
+            .transformed(by: CGAffineTransform(translationX: -c.minX, y: -c.minY).concatenating(CGAffineTransform(scaleX: w / c.width, y: h / c.height))
+                .concatenating(CGAffineTransform(translationX: target.minX, y: target.minY)))
+            .cropped(to: target)
+        if let matte {
+            return fitted.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: toFrame(room), kCIInputMaskImageKey: toFrame(matte).cropped(to: target)]).cropped(to: whole)
+        }
+        let f = feather(size)
+        // Clear to white over `f`, from each faded edge inward: left, right and top. None at the bottom.
+        let ramps: [(CGPoint, CGPoint)] = [
+            (CGPoint(x: target.minX, y: 0), CGPoint(x: target.minX + f, y: 0)),
+            (CGPoint(x: target.maxX, y: 0), CGPoint(x: target.maxX - f, y: 0)),
+            (CGPoint(x: 0, y: target.maxY), CGPoint(x: 0, y: target.maxY - f)),
+        ]
+        let mask = ramps.reduce(CIImage(color: .white).cropped(to: target)) { mask, ramp in
+            CIFilter(name: "CILinearGradient", parameters: [
+                "inputPoint0": CIVector(cgPoint: ramp.0), "inputPoint1": CIVector(cgPoint: ramp.1),
+                "inputColor0": CIColor.black, "inputColor1": CIColor.white,
+            ])!.outputImage!.cropped(to: target).applyingFilter("CIMultiplyCompositing", parameters: [kCIInputBackgroundImageKey: mask])
+        }
+        return fitted.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: toFrame(room), kCIInputMaskImageKey: mask]).cropped(to: whole)
     }
 }

@@ -1102,7 +1102,16 @@ final class AppModel: ObservableObject {
     }
 
     private func export(_ kind: ExportKind) {
-        guard let edit, let media = edit.media, edit.ready, !exporting else { return }
+        guard let edit, edit.media != nil, edit.ready, !exporting else { return }
+        // A room still being made ready would be left out of the video: wait for it.
+        if edit.roomTask != nil {
+            Task { [weak self] in
+                await edit.roomReady()
+                self?.export(kind)
+            }
+            return
+        }
+        guard let media = edit.media else { return }
         edit.pause()
         edit.endGeneral()
         do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {

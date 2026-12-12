@@ -193,7 +193,8 @@ extension AppModel {
             let waiting = takes.filter(Self.isWaiting)
             if !waiting.isEmpty { most.append("The camera file isn't attached yet: " + waiting.map(\.title).joined(separator: ", ") + ".") }
             for take in takes {
-                if let (media, t) = try? await EditorModel.opened(take), let out = Self.leftOut(t, media) { most.append("\(take.title): \(out)") }
+                // Only the timing counts here, so the room is not made ready.
+                if let (media, t) = try? await EditorModel.opened(take, room: false), let out = Self.leftOut(t, media) { most.append("\(take.title): \(out)") }
             }
             let start = { [weak self] in
                 guard let self, !self.exporting, self.saving?.running != true else { return }
@@ -276,7 +277,16 @@ extension AppModel {
     }
 
     private func makeFinished(in place: URL) {
-        guard let edit, let media = edit.media, let package = finished(edit), !exporting else { return }
+        guard let edit, edit.media != nil, !exporting else { return }
+        // A room still being made ready would be left out of the video: wait for it.
+        if edit.roomTask != nil {
+            Task { [weak self] in
+                await edit.roomReady()
+                self?.makeFinished(in: place)
+            }
+            return
+        }
+        guard let media = edit.media, let package = finished(edit) else { return }
         let take = edit.take
         edit.pause()
         do {

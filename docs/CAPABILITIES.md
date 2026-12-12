@@ -1,6 +1,6 @@
 # What Free the Cam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-08.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-12.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -98,6 +98,15 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
+| Put the take in a bigger room made by AI, keep it, and use it on any take | Frame: room, then the Room tab | Built |
+| The same standard room every time: desk, laptop, mug, poster, plant, bookcase, and no mic arm | Automatic | Built |
+| Your mic is finished under your frame from a picture of it on its slim stand: thin rod, thin cable, in one piece across the frame's edge | Automatic | Built |
+| An ordinary desk with corners, and a square room | Automatic | Built |
+| A laptop or mug in front of a corner of your frame stays whole | Automatic | Built |
+| See and change what the AI is told | Room tab, Options, Prompt | Built |
+| Say what is off with a room. It is kept on this Mac with the room's pictures, for later fixes, and nothing is sent | Room tab, Give feedback... | What is kept and the list are tested, the box is built |
+| The room has the take's own color, and the grade covers both | Automatic | Built |
+| Rooms in the raw package | Export, Raw package | Built |
 
 The recorder's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use a second screen.
 
@@ -288,7 +297,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
 - **Camera look**: In Picture, under the sizes, when your camera can do it. Center Stage uses the wide lens and keeps you in the picture, also in Control Center. With an iPhone, Desk View is a wide picture of your desk: choose Use it, and Back to go to the phone's camera. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app zoom a camera or set its focus. The picture is still saved at the camera's own size.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
-- **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
+- **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: room puts you in a bigger room.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **No picture**: Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
@@ -493,6 +502,12 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 - **Reset sound**: Takes the changes you made off, back to the sound as you picked it.
 - **Hear changes at once**: Move a slider, click a sound, Reset or undo while the take plays and you hear the change right away, even on the first pick from None. The next 10 seconds from the playhead are made exactly within a moment, and more as it plays. Updating, with a small spinner, shows while the whole voice is made, which takes over at the next pause or jump. Exports wait for it.
 
+#### Rooms
+
+Put your take in a bigger room made by AI. Only the area around your frame is made new, and your recording is never changed.
+
+- **Rooms**: Pick Frame: room in the Frame menu to open Room at the right. Pick a moment where you sit still with your arms in, and click Expand the Room. One still frame of your camera, with your blurs on it, and the room's words go to KIE, and in about a minute your take is in the new room. It costs about 25 cents, up to 50 if a picture has to be made again. Every room is your standard room: the same desk, laptop, mug, poster, plant and bookcase, with your own walls carried on around you. Your mic carries on under your picture on its slim stand with one thin cable, and never gets an arm. Other version puts you in the second room KIE made, for free. Try again makes it again the same way. Options has the room's words and Small, Medium or Large, and under Prompt everything KIE is told: change it to send your own words, and Reset brings the app's back. Your rooms are kept under Settings: click one to put your take in it. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 25 cents. The tooltip says which. The color is on the room too. Remove room, or another Frame, takes it off. Right-click a room to rename it or move it to the Trash. If a room is not good, click Give feedback, beside Remove room, and write what is off: it is kept on this Mac with the room's pictures for the next round of fixes, and nothing is sent. It needs a KIE key, in Settings, AI.
+
 ### AI
 
 #### Cut with AI
@@ -575,7 +590,7 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 #### Export
 
 - **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
-- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it.
+- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take is in a room, the room is in a room folder.
 - **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 
 ### More
@@ -596,6 +611,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.41**: Put your take in a bigger room made by AI. Pick Frame: room and click Expand the Room. Every room is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every room is the same standard room, with the same desk, laptop and mug. It needs a KIE key, in Settings, AI, and a room costs about 25 cents, up to 50 if a picture has to be made again.
 - **Version 1.40**: Camera look, in Picture. With an iPhone, turn on Center Stage for a wide picture that follows you, or use its Desk View. Video Effects opens the Mac's panel for Studio Light and portrait. Only what your camera can do is shown.
 - **Version 1.39**: Moody blue is a cool, quiet look now. The whole room goes cool, colors are soft and blacks stay deep, while skin stays warm.
 - **Version 1.38**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
@@ -631,6 +647,10 @@ Good to know:
 - Going back to edit ends that recording file, so one video can be made of several files. Each goes to Footage separately.
 - Silence can't be used on a part that was moved or copied. Silence it first, then move it.
 - A silence or blur shows on every copy of the part it is in.
+- Camera 2 plays without the room: it fills the picture, with its own color.
+- A room costs about 25 cents, up to 50 if a picture has to be made again. One still of you, with your blurs on it, and the room's words go to KIE to make it.
+- While a room is on, the picture is 3840 by 2160, and the camera in it is a little smaller than recorded.
+- Blurs on a take framed horizontal or vertical move when a room goes on or comes off, and the app says so.
 - A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
 - A blur over a part added from another recording covers that whole part, if it covers the spot where the part was added.
 - Not built: titles and effects, joining old takes, more than two cameras, streaming, cloud upload.
