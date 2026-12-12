@@ -4,6 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.44 (2026-12-12)
 
+- For engineers: docs/ROOMS.md explains how Rooms (background expansion) works, where the prompt is kept, what goes to KIE, and every file that is part of it.
 - Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 25 cents, up to 50 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.
 - The room's desk starts right at the bottom edge of your frame, so your arms and hands go behind the desk. It is an ordinary desk with corners, and the floor shows beside it.
 - The room is built square: straight walls and door frames, a flat ceiling, no fisheye.

@@ -2,6 +2,8 @@
 
 Put your take in a bigger room made by AI. Only the area around your frame is made new, and your recording is never changed.
 
+For engineers: how it is built, where the prompt is, what goes to KIE and every file involved is in [ROOMS.md](../../ROOMS.md).
+
 ## Rules
 
 - Frame: room, in the Frame menu, opens the Room tab at the right. There is no new button in the window.
