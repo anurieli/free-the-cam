@@ -100,4 +100,31 @@ final class PausedPlaybackTests: XCTestCase {
         XCTAssertFalse(loaded)
         _ = await finish(writer)
     }
+
+    /// A load that is no longer wanted (the take resumed, stopped, or paused again) never puts its item on the player.
+    func testALoadNoLongerWantedLeavesThePlayerAlone() async throws {
+        let files = try CaptureEngine.newFiles(root: dir, date: Date())
+        let writer = TakeWriter(files: files, codec: .hevc, fps: 30, channels: 1)
+        for i in 0..<90 {
+            writer.appendVideo(frame(Double(i) / 30))
+            if i % 3 == 0 { writer.appendAudio([Float](repeating: 0.1, count: 4800), channels: 1, pts: at(Double(i) / 30)) }
+        }
+        _ = await finish(writer)
+        let playback = await PausedPlayback()
+        let stale = await playback.load(files.movie, isCurrent: { false })
+        XCTAssertFalse(stale)
+        let none = await playback.player.currentItem
+        XCTAssertNil(none, "nothing was there, and nothing is put there")
+        let loaded = await playback.load(files.movie)
+        XCTAssertTrue(loaded)
+        let item = await playback.player.currentItem
+        XCTAssertNotNil(item)
+        await playback.seek(to: 1)
+        let late = await playback.load(files.movie, isCurrent: { false })
+        XCTAssertFalse(late)
+        let still = await playback.player.currentItem, t = await playback.time, playing = await playback.isPlaying
+        XCTAssertTrue(still === item, "the item already there stays")
+        XCTAssertEqual(t, 1, accuracy: 0.001)
+        XCTAssertFalse(playing)
+    }
 }

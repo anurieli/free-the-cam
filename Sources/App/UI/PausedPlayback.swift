@@ -55,10 +55,11 @@ final class PausedPlayback: ObservableObject {
         return end
     }
 
-    /// Reads the movie as it is now. False when there is nothing to show yet.
-    func load(_ movie: URL) async -> Bool {
+    /// Reads the movie as it is now. False when there is nothing to show yet, or when `isCurrent` says,
+    /// once the file is read, that this load is no longer wanted. Then the player is left as it was.
+    func load(_ movie: URL, isCurrent: @MainActor () -> Bool = { true }) async -> Bool {
         let asset = AVURLAsset(url: movie)
-        guard let length = try? await asset.load(.duration).seconds, length.isFinite, length >= 0.1 else { return false }
+        guard let length = try? await asset.load(.duration).seconds, length.isFinite, length >= 0.1, isCurrent() else { return false }
         isPlaying = false
         player.pause()
         duration = length

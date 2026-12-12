@@ -1545,7 +1545,8 @@ final class AppModel: ObservableObject {
         playbackLoading = true
         Task { [weak self] in
             guard let self else { return }
-            let ok = await self.playback.load(movie)
+            // Checked before the item goes on the player: a late load must not hold the file while recording, or replace a newer one.
+            let ok = await self.playback.load(movie) { [weak self] in mine == self?.playbackLoads && self?.pausedHere == true }
             guard mine == self.playbackLoads else { return }
             self.playbackLoading = false
             guard ok, self.pausedHere else {
