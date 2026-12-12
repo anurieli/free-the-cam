@@ -74,13 +74,12 @@ package final class SecondWriter {
         guard !FileManager.default.fileExists(atPath: url.path) else { throw RecorderError("\(url.lastPathComponent) already exists") }
         let w = try AVAssetWriter(outputURL: url, fileType: .mov)
         w.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
-        let scale = Double(size.w * size.h) * fps / (3840 * 2160 * 30)
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: size.w, AVVideoHeightKey: size.h,
             // A frame of another size is fitted, never stretched.
             AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: Int(max(8_000_000, 40_000_000 * scale)),
+                AVVideoAverageBitRateKey: VideoCodecChoice.hevcRate(width: size.w, height: size.h, fps: fps),
                 AVVideoExpectedSourceFrameRateKey: Int(fps.rounded()), AVVideoMaxKeyFrameIntervalDurationKey: 1,
             ] as [String: Any],
         ], sourceFormatHint: format)

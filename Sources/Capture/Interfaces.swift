@@ -27,11 +27,19 @@ package struct FormatInfo: Identifiable, Hashable {
 }
 
 package enum VideoCodecChoice: String, CaseIterable, Identifiable {
-    case hevc, proRes422HQ
+    case hevc, hevcMostDetail, proRes422HQ
     package var id: String { rawValue }
-    package var label: String { self == .hevc ? "HEVC" : "ProRes 422 HQ" }
-    /// Value written to take.json.
-    package var jsonName: String { self == .hevc ? "hevc" : "prores422hq" }
+    package var label: String { self == .hevc ? "HEVC" : self == .hevcMostDetail ? "HEVC, most detail" : "ProRes 422 HQ" }
+    /// Value written to take.json. Both HEVC choices are HEVC.
+    package var jsonName: String { self == .proRes422HQ ? "prores422hq" : "hevc" }
+    package var isHEVC: Bool { self != .proRes422HQ }
+
+    /// Bits a second for an HEVC picture, by pixels and frames. 25 Mb/s at 4K 30, which looked the same as
+    /// 60 on a real talking head and is under half the size. Most detail is the old 60.
+    package static func hevcRate(width: Int, height: Int, fps: Double, mostDetail: Bool = false) -> Int {
+        let scale = Double(width * height) * fps / (3840 * 2160 * 30)
+        return mostDetail ? Int(max(16_000_000, 60_000_000 * scale)) : Int(max(8_000_000, 25_000_000 * scale))
+    }
 }
 
 package struct TakeFiles: Equatable {

@@ -314,7 +314,7 @@ private struct Notices: View {
                 notice("Less than 10 GB free. Recording stops at 2 GB.", .yellow) { EmptyView() }
             }
             if model.codec == .proRes422HQ, !model.codecAsked, model.state == .idle {
-                notice("You record in ProRes, which makes huge files: 2 GB a minute or more. HEVC takes about a tenth, and looks the same for talking videos.", .yellow) {
+                notice("You record in ProRes, which makes huge files: 2 GB a minute or more. HEVC takes about a tenth of that, and looks the same for talking videos.", .yellow) {
                     Button("Switch to HEVC") { model.codec = .hevc; model.codecAsked = true }.focusable(false).howTo("Video codec")
                     Button("Keep ProRes") { model.codecAsked = true }.focusable(false).help("Doesn't ask again. You can change it in Settings.")
                 }

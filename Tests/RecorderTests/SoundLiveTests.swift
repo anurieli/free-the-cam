@@ -11,13 +11,6 @@ final class SoundLiveTests: XCTestCase {
     private var dir: URL!
     private let rate = 48000.0
 
-    override class func setUp() {
-        super.setUp()
-        let own = FileManager.default.temporaryDirectory.appendingPathComponent("RecorderTests-Caches-\(ProcessInfo.processInfo.processIdentifier)")
-        EditorModel.caches = own
-        Transcript.folder = own
-    }
-
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

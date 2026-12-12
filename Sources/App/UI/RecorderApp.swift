@@ -156,7 +156,7 @@ struct SettingsView: View {
             }
             .help("How the video is saved. HEVC is right for nearly everyone.")
             .disabled(model.state != .idle)
-            Text("ProRes files are many times larger than HEVC.").font(.callout).foregroundStyle(.secondary)
+            Text("At 4K, a minute is about 190 MB with HEVC, 450 MB with most detail, and 2 GB or more with ProRes.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             LabeledContent("Recordings go in") {
                 HStack {
                     Text(library.root.path).lineLimit(1).truncationMode(.middle).help(library.root.path)

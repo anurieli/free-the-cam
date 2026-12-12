@@ -285,7 +285,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 - **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
 - **Camera on and off**: To save battery, the camera and mic are only on when you need them. Click the black picture to see yourself, or just press R. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
-- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving.
+- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
 - **Camera look**: In Picture, under the sizes, when your camera can do it. Center Stage uses the wide lens and keeps you in the picture, also in Control Center. With an iPhone, Desk View is a wide picture of your desk: choose Use it, and Back to go to the phone's camera. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app zoom a camera or set its focus. The picture is still saved at the camera's own size.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor.
@@ -586,7 +586,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 - **Where takes go**: The folder your recordings are saved in. Takes you already have stay where they are.
 - **After each take**: Copy every take to a second drive, run your own command, or do nothing.
-- **Video codec**: How the video is saved. HEVC is right for nearly everyone. ProRes files are about ten times larger, 2 GB a minute or more.
+- **Video codec**: How the video is saved. HEVC is right for nearly everyone: at 4K a minute is about 190 MB, and it looks the same for talking to camera. HEVC, most detail is about 450 MB a minute. ProRes is 2 GB a minute or more.
 - **Ask before Record over and Insert**: On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same.
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
 - **Restart now**: Shows up when a newer Free the Cam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.

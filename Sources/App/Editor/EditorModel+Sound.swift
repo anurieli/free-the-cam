@@ -26,8 +26,8 @@ extension Timeline {
 extension EditorModel {
     // MARK: The voice files
 
-    /// Where the made voices are kept. Tests point it at a folder of their own.
-    nonisolated(unsafe) static var caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Recorder")
+    /// Where the made voices are kept. In a test run, a temporary folder (see `Caches`).
+    nonisolated(unsafe) static var caches = Caches.folder
 
     private nonisolated static func size(of wav: URL) -> Int64 { Int64((try? wav.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
 

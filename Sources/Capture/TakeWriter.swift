@@ -202,11 +202,10 @@ package final class TakeWriter {
             AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
         ]
         switch codec {
-        case .hevc:
+        case .hevc, .hevcMostDetail:
             settings[AVVideoCodecKey] = AVVideoCodecType.hevc
-            let scale = Double(size.w * size.h) * fps / (3840 * 2160 * 30)
             settings[AVVideoCompressionPropertiesKey] = [
-                AVVideoAverageBitRateKey: small ? 2_500_000 : Int(max(16_000_000, 60_000_000 * scale)),
+                AVVideoAverageBitRateKey: small ? 2_500_000 : VideoCodecChoice.hevcRate(width: size.w, height: size.h, fps: fps, mostDetail: codec == .hevcMostDetail),
                 AVVideoExpectedSourceFrameRateKey: Int(fps.rounded()),
                 AVVideoMaxKeyFrameIntervalDurationKey: 1,
             ] as [String: Any]

@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import Document
 
@@ -42,22 +43,31 @@ package enum Hums {
     }
 
     /// One pitch, most of the way. Talking goes up and down, and breath has none.
+    /// The sums go through Accelerate: done one sample at a time, a test build took ten seconds for forty seconds of sound.
     static func steady(_ s: [Float], rate: Double = 12000) -> Bool {
         let size = Int(rate * 0.04), hop = Int(rate * 0.01), low = Int(rate / 350), high = Int(rate / 70)
         var pitches: [Double] = [], frames = 0
-        for at in stride(from: 0, to: s.count - size - high, by: hop) {
-            frames += 1
-            var best: Float = 0, lag = 0, power: Float = 0
-            for i in 0..<size { power += s[at + i] * s[at + i] }
-            guard power > 0 else { continue }
-            for l in low...high {
-                var both: Float = 0, other: Float = 0
-                for i in 0..<size { both += s[at + i] * s[at + i + l]; other += s[at + i + l] * s[at + i + l] }
-                let like = other > 0 ? both / (power * other).squareRoot() : 0
-                // The shortest that fits nearly as well, or it's an octave off.
-                if like > best + 0.03 { best = like; lag = l }
+        s.withUnsafeBufferPointer { buffer in
+            guard let p = buffer.baseAddress else { return }
+            let n = vDSP_Length(size)
+            func dot(_ a: Int, _ b: Int) -> Float {
+                var out: Float = 0
+                vDSP_dotpr(p + a, 1, p + b, 1, &out, n)
+                return out
             }
-            if best > 0.7 { pitches.append(rate / Double(lag)) }
+            for at in stride(from: 0, to: s.count - size - high, by: hop) {
+                frames += 1
+                var best: Float = 0, lag = 0
+                let power = dot(at, at)
+                guard power > 0 else { continue }
+                for l in low...high {
+                    let both = dot(at, at + l), other = dot(at + l, at + l)
+                    let like = other > 0 ? both / (power * other).squareRoot() : 0
+                    // The shortest that fits nearly as well, or it's an octave off.
+                    if like > best + 0.03 { best = like; lag = l }
+                }
+                if best > 0.7 { pitches.append(rate / Double(lag)) }
+            }
         }
         guard frames >= 6, Double(pitches.count) >= Double(frames) * 0.7 else { return false }
         let sorted = pitches.sorted(), middle = sorted[sorted.count / 2]
