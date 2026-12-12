@@ -305,6 +305,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.40", text: "Generate Script writes a script for you from a link or your notes, in the type, style and length you pick. Rate it Good or Bad and the next one learns. It can copy the style of a reel you like."),
             .init(name: "Version 1.39", text: "Moody blue is a cool, quiet look now. The whole room goes cool, colors are soft and blacks stay deep, while skin stays warm."),
             .init(name: "Version 1.38", text: "Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take."),
             .init(name: "Version 1.37", text: "Color looks professional. Each palette is a film-like look instead of a tint, skin stays natural, and bright parts roll off softly."),

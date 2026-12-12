@@ -61,6 +61,12 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Jump to a line | Click it | Built |
 | Change the script's text size | Buttons above the script, or `+`, `-` | Sizes tested, buttons built |
 | Follow Voice, processed on this Mac | `V`, or the switch above the script | Matching tested, real speech not |
+| Write a script from what you say or a link, a type, a style and a length, as a new file that opens ready to read | `Cmd+Shift+N`, script menu, File menu | Built, not tried with Claude |
+| Say "Stop the take first" during a take, and "Still writing a script" while one is being written. Starting a take stops it | Automatic | Built |
+| Long scripts in headed parts that each stand alone | Length 2 to 10 minutes | Built, not tried with Claude |
+| Good or Bad with a reason, kept in `_Playbook/script-feedback.md` and used for the next script | Above a generated script | Built, not tried with Claude |
+| Copy a style from a reel's link or a dropped video, and save it in `_Playbook/script-styles/` | Style, From a link or video | Built. A link needs `yt-dlp` |
+| Read types and styles from your content library folder each time, never copy it | Settings, AI, Scripts | Built |
 
 ## Mark cuts while recording
 
@@ -597,6 +603,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.40**: Generate Script writes a script for you from a link or your notes, in the type, style and length you pick. Rate it Good or Bad and the next one learns. It can copy the style of a reel you like.
 - **Version 1.39**: Moody blue is a cool, quiet look now. The whole room goes cool, colors are soft and blacks stay deep, while skin stays warm.
 - **Version 1.38**: Sound, beside Color, makes your voice sound the way you pick. Start from Bright and even, Lean or Warm, or make your own from a recording you like. One can be used for every new take.
 - **Version 1.37**: Color looks professional. Each palette is a film-like look instead of a tint, skin stays natural, and bright parts roll off softly.

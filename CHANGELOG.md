@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.40 (2026-12-11)
+
+- Generate Script, with `Cmd+Shift+N` and in the script menu. Say what it is about or paste a link, pick a type, a style and a length from 30 seconds to 10 minutes, and a script is written and opens ready to read. It is always a new file, never during a take, and long ones come in parts that each stand alone. It uses your Claude plan.
+- Good and Bad above a script that was written for you, with a reason. They are kept in `_Playbook/script-feedback.md`, and the next script takes them into account.
+- Copy a style: paste a reel's link or drop its video in, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. A link needs `yt-dlp` on your Mac.
+- Content library folder, in Settings, AI, Scripts. Types and styles are read from it each time and never copied. With no folder, the built-in types are used.
+
 ## 1.39 (2026-12-11)
 
 - Moody blue is new: a cool, quiet look. The whole room goes cool, white walls too, colors are soft, blacks stay deep and contrast is gentle. Skin stays warm.
