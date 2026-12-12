@@ -54,8 +54,20 @@ package struct SceneLayout: Codable, Equatable {
     package var fill: Bool?
     /// Which of the take's screen files, from 0. nil: the first.
     package var source: Int?
+    /// How far the camera's picture is zoomed in. nil, or 1: not at all. The recording is never cropped; only the finished picture is. New in 1.41.
+    package var zoom: Double?
+    /// Where the zoomed picture is looked at, from -1 (left, top) to 1 (right, bottom). nil: the middle. New in 1.41.
+    package var panX: Double?, panY: Double?
 
-    package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil) {
+    /// The camera's picture is zoomed in.
+    package var isZoomed: Bool { (zoom ?? 1) > 1.0001 }
+    package static let mostZoom = 4.0
+
+    package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil,
+                 zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil) {
+        self.zoom = zoom
+        self.panX = panX
+        self.panY = panY
         self.source = source
         self.mode = mode
         self.box = box
@@ -109,8 +121,15 @@ package struct SceneLayout: Codable, Equatable {
             let y = min(max(frame.height * CGFloat(self.box.y) - h / 2, 0), frame.height - h)
             return CGRect(x: x, y: y, width: w, height: h)
         }
+        // Zoom looks at the middle, or where pan says, and cuts off the rest. The camera's file is as it was.
+        func zoomed(_ r: CGRect) -> CGRect {
+            guard isZoomed else { return r }
+            let k = CGFloat(min(zoom ?? 1, Self.mostZoom)), w = r.width * k, h = r.height * k
+            let px = CGFloat(min(max(panX ?? 0, -1), 1)), py = CGFloat(min(max(panY ?? 0, -1), 1))
+            return CGRect(x: (frame.width - w) / 2 - px * max(0, w - frame.width) / 2, y: (frame.height - h) / 2 - py * max(0, h - frame.height) / 2, width: w, height: h)
+        }
         guard camera.width > 0, camera.height > 0 else { return Placement(camera: CGRect(origin: .zero, size: frame)) }
-        let full = scaled(camera, max(frame.width / camera.width, frame.height / camera.height))
+        let full = zoomed(scaled(camera, max(frame.width / camera.width, frame.height / camera.height)))
         guard let whole = screen, mode != .camera, whole.width > 0, whole.height > 0 else { return Placement(camera: full) }
         let screen = visible(whole).size
         if mode == .overlay {
@@ -269,7 +288,7 @@ package struct SceneFile: Codable, Equatable {
     }
 
     /// Nothing worth keeping.
-    package var isPlain: Bool { frame == .native && changes.allSatisfy { $0.scene.mode == .camera } }
+    package var isPlain: Bool { frame == .native && changes.allSatisfy { $0.scene.mode == .camera && !$0.scene.isZoomed } }
 
     package init(schema: String = "recorder.scene/1", frame: FrameShape = FrameShape.native, changes: [Change] = []) {
         self.schema = schema

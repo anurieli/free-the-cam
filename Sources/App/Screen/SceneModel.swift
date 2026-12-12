@@ -17,6 +17,10 @@ final class SceneModel: ObservableObject {
         }
     }
     @Published private(set) var mode = SceneLayout.Mode.camera
+    /// How far the camera's picture is zoomed in, from the middle or from where pan says. 1 is not at all. The recording is never cropped.
+    @Published private(set) var zoom = 1.0
+    @Published private(set) var panX = 0.0
+    @Published private(set) var panY = 0.0
     /// The picked screen. nil: none.
     @Published private(set) var screenSize: CGSize?
     /// The part of it with something in it, as fractions. nil: all of it.
@@ -75,11 +79,22 @@ final class SceneModel: ObservableObject {
         screen.onProblem = { [weak self] why in MainActor.assumeIsolated { self?.onProblem?(why) } }
     }
 
-    var scene: SceneLayout { SceneLayout(mode: mode, box: box, crop: crop, fill: mode == .background && fill ? true : nil, source: source) }
+    var scene: SceneLayout {
+        SceneLayout(mode: mode, box: box, crop: crop, fill: mode == .background && fill ? true : nil, source: source,
+                    zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil)
+    }
     /// How big the screen is in its video.
     var recorded: CGSize? { screenSize.map { scene.visible($0).size } }
     /// Where the button to remove the screen goes, in the preview.
     @Published var corner: CGPoint?
+
+    /// Also during a take, when it is noted at that moment.
+    func setZoom(_ z: Double, panX x: Double? = nil, panY y: Double? = nil) {
+        zoom = min(max(z, 1), SceneLayout.mostZoom)
+        panX = min(max(x ?? panX, -1), 1)
+        panY = min(max(y ?? panY, -1), 1)
+        changed()
+    }
 
     func resetSize() {
         guard mode != .camera else { return }

@@ -153,7 +153,7 @@ final class OwnCardTests: XCTestCase {
             XCTAssertLessThanOrEqual(needs.width, size.width + 0.5)
             XCTAssertLessThanOrEqual(needs.height, size.height + 0.5)
             guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { continue }
-            for (name, view, size) in [("card-\(Int(size.width))", AnyView(view.frame(width: size.width, height: size.height)), size), ("card-panel", AnyView(CameraPanel(model: model, clock: model.clock)), NSSize(width: 350, height: 200))] {
+            for (name, view, size) in [("card-\(Int(size.width))", AnyView(view.frame(width: size.width, height: size.height)), size), ("card-panel", AnyView(CameraPanel(model: model, clock: model.clock, scene: model.scene)), NSSize(width: 350, height: 200))] {
                 let host = NSHostingView(rootView: view.preferredColorScheme(.dark))
                 let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: .darkAqua)

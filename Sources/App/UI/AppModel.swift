@@ -547,13 +547,25 @@ final class AppModel: ObservableObject {
         if noReference != engine.noReference { noReference = engine.noReference }
         cameras = engine.videoDevices
         mics = engine.audioDevices
-        cameraID = engine.selectedVideoID
+        if cameraID != engine.selectedVideoID { cameraID = engine.selectedVideoID; loadZoom() }
         refreshLook()
         secondID = (engine as? CaptureEngine)?.secondID
         micID = engine.selectedAudioID
         formats = engine.formats
         if format != engine.activeFormat { lastFrame = Date() }
         format = engine.activeFormat
+    }
+
+    /// Zoom is kept for each camera, like Mirror.
+    func setZoom(_ z: Double, panX: Double? = nil, panY: Double? = nil) {
+        scene.setZoom(z, panX: panX, panY: panY)
+        guard let id = cameraID else { return }
+        UserDefaults.standard.set([scene.zoom, scene.panX, scene.panY], forKey: "zoom:" + id)
+    }
+
+    private func loadZoom() {
+        let saved = cameraID.flatMap { UserDefaults.standard.array(forKey: "zoom:" + $0) as? [Double] }
+        scene.setZoom(saved?.first ?? 1, panX: saved.flatMap { $0.count > 1 ? $0[1] : nil } ?? 0, panY: saved.flatMap { $0.count > 2 ? $0[2] : nil } ?? 0)
     }
 
     /// Also when Camera settings opens, as Center Stage can be changed in Control Center.

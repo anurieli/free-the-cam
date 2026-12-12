@@ -1,3 +1,4 @@
+import Document
 import Capture
 import SwiftUI
 
@@ -15,18 +16,20 @@ struct CameraButton: View {
         .focusable(false)
         .disabled(model.isTaking)
         .howTo("Camera settings", "Choose the size and speed of the picture, or reconnect the camera.")
-        .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock) }
+        .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock, scene: model.scene) }
     }
 }
 
 struct CameraPanel: View {
     @ObservedObject var model: AppModel
     @ObservedObject var clock: ClockModel
+    @ObservedObject var scene: SceneModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.ownCard ? "Camera records to its own card" : model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
             if model.ownCard { reference } else { arriving }
+            if !model.ownCard, model.cameraID != nil { zoom }
             if !model.ownCard, model.cameraID != nil {
                 Toggle("Mirror: flip new takes left to right", isOn: Binding(get: { model.isMirrored(model.cameraID) }, set: { model.setMirrored($0) }))
                     .howTo("Mirror")
@@ -41,26 +44,18 @@ struct CameraPanel: View {
         .onAppear { model.refreshLook() }
     }
 
-    /// Only what this camera can do. macOS gives apps no zoom, focus or exposure, so it is Center Stage, Desk View and Video Effects.
+    /// Only what this camera can do. macOS gives apps no lens control, so besides Zoom it is Center Stage and Video Effects.
     @ViewBuilder private var looks: some View {
         let look = model.look
         if !look.isEmpty {
             Divider()
             if look.centerStage {
-                Toggle("Center Stage: wide, and follows you", isOn: Binding(get: { look.centerStageOn }, set: { model.setCenterStage($0) }))
+                Toggle("Wider view: Center Stage keeps you in the picture", isOn: Binding(get: { look.centerStageOn }, set: { model.setCenterStage($0) }))
                     .howTo("Camera look", "Uses the wide lens and keeps you in the picture. It is a setting of your Mac, also in Control Center.")
-            }
-            if let desk = look.deskView {
-                lookRow("Desk View: a wide picture of your desk", button: "Use it") { model.selectCamera(desk.id) }
-            }
-            if let phone = look.phone {
-                lookRow("Back to \(phone.name)", button: "Use it") { model.selectCamera(phone.id) }
             }
             if look.effects {
                 lookRow("Studio Light, portrait and reactions", button: "Video Effects") { model.openVideoEffects() }
             }
-            Text("Your Mac does not let an app zoom a camera or set its focus. The picture is still saved at the camera's own size.")
-                .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -69,6 +64,43 @@ struct CameraPanel: View {
             Text(text).fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button(button, action: action).howTo("Camera look")
+        }
+    }
+
+    /// Zoom in on the picture. The camera still records all of it: only the finished picture is cropped, so it can be changed later.
+    @ViewBuilder private var zoom: some View {
+        let z = scene.zoom
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Zoom")
+                Slider(value: Binding(get: { z }, set: { model.setZoom($0) }), in: 1...SceneLayout.mostZoom)
+                Text(String(format: "%.1fx", z)).monospacedDigit().frame(width: 38, alignment: .trailing)
+            }
+            .howTo("Zoom the picture", "Zooms in on the middle of the picture. The camera still records all of it.")
+            HStack(spacing: 6) {
+                ForEach([1.0, 1.5, 2.0, 3.0], id: \.self) { k in
+                    Button(k == 1 ? "Wide" : String(format: "%g", k) + "x") { model.setZoom(k) }
+                        .buttonStyle(.bordered).controlSize(.small)
+                        .disabled(abs(z - k) < 0.01)
+                        .howTo("Zoom the picture")
+                }
+            }
+            if z > 1.0001 {
+                HStack {
+                    Text("Left and right")
+                    Slider(value: Binding(get: { scene.panX }, set: { model.setZoom(z, panX: $0) }), in: -1...1)
+                }
+                .howTo("Zoom the picture", "Moves the zoomed picture left or right.")
+                HStack {
+                    Text("Up and down")
+                    Slider(value: Binding(get: { scene.panY }, set: { model.setZoom(z, panY: $0) }), in: -1...1)
+                }
+                .howTo("Zoom the picture", "Moves the zoomed picture up or down.")
+                if clock.width > 0 {
+                    Text("Shows the middle \(Int(Double(clock.width) / z)) x \(Int(Double(clock.height) / z)) of the camera. The recording keeps all of it.")
+                        .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 
