@@ -24,7 +24,8 @@ enum ReelWords {
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: dir) }
         // The link is its own argument and never goes through a shell. "--" ends the options, so nothing after it is read as one.
-        let ran = try await ClaudeCode.output(of: program, ["-f", "bestaudio/best", "--no-playlist", "-o", dir.appendingPathComponent("reel.%(ext)s").path, "--", link], limit: 180)
+        // m4a or mp4 first: YouTube's best audio is otherwise Opus in WebM, which AVFoundation can't open.
+        let ran = try await ClaudeCode.output(of: program, ["-f", "bestaudio[ext=m4a]/best[ext=mp4]/best", "--no-playlist", "-o", dir.appendingPathComponent("reel.%(ext)s").path, "--", link], limit: 180)
         guard ran.status == 0 else { throw Trouble("That reel couldn't be fetched.") }
         let files = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
         guard let file = files.first(where: { $0.lastPathComponent.hasPrefix("reel.") }) else { throw Trouble("That reel couldn't be fetched.") }

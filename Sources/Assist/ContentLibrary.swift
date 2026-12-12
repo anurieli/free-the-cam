@@ -77,12 +77,15 @@ package struct ContentLibrary: Sendable {
     }
 
     /// A leading `---` block, up to the next `---` line, is not part of the words.
+    private static func withoutFrontMatter(_ text: String) -> String { frontMatter(text).body }
+
+    /// The leading `---` block with its closing line and line break, and the rest. `head` is "" when there is none.
     /// Any line ending counts, so a file saved with Windows line endings reads the same.
-    private static func withoutFrontMatter(_ text: String) -> String {
+    package static func frontMatter(_ text: String) -> (head: String, body: String) {
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         guard lines.first?.trimmingCharacters(in: .whitespacesAndNewlines) == "---",
-              let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == "---" }) else { return text }
-        return lines[(end + 1)...].joined(separator: "\n")
+              let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == "---" }) else { return ("", text) }
+        return (lines[...end].joined(separator: "\n") + "\n", lines[(end + 1)...].joined(separator: "\n"))
     }
 
     // MARK: Built in

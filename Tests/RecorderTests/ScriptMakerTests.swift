@@ -14,11 +14,13 @@ final class ScriptMakerTests: XCTestCase {
     /// What the stubs were asked.
     private final class Calls: @unchecked Sendable {
         private let lock = NSLock()
-        private var _systems: [String] = [], _texts: [String] = [], _fetched: [URL] = [], _links: [String] = [], _answer = ""
+        private var _systems: [String] = [], _texts: [String] = [], _fetched: [URL] = [], _links: [String] = [], _videos: [URL] = [], _answer = ""
         var systems: [String] { lock.withLock { _systems } }
         var texts: [String] { lock.withLock { _texts } }
         var fetched: [URL] { lock.withLock { _fetched } }
         var links: [String] { lock.withLock { _links } }
+        var videos: [URL] { lock.withLock { _videos } }
+        func video(_ url: URL) { lock.withLock { _videos.append(url) } }
         var answer: String {
             get { lock.withLock { _answer } }
             set { lock.withLock { _answer = newValue } }
@@ -33,6 +35,9 @@ final class ScriptMakerTests: XCTestCase {
     private var pull = true
     private var useLibrary = true
     private var slow = false
+    private var trashFails = false
+    /// Stands in for the macOS Trash.
+    private var trash: URL { dir.appendingPathComponent("trash") }
 
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("ftc-maker-\(UUID().uuidString)")
@@ -46,6 +51,7 @@ final class ScriptMakerTests: XCTestCase {
         pull = true
         useLibrary = true
         slow = false
+        trashFails = false
     }
 
     override func tearDownWithError() throws {
@@ -64,7 +70,7 @@ final class ScriptMakerTests: XCTestCase {
     private func read(_ file: URL) -> String? { try? String(contentsOf: file, encoding: .utf8) }
 
     private func maker(fetch: (@Sendable (URL) async throws -> String)? = nil, reel: String = "REEL", reelFails: Bool = false) -> ScriptMaker {
-        let calls = calls, library = library, scripts = scripts, useLibrary = useLibrary, pull = pull, slow = slow
+        let calls = calls, library = library, scripts = scripts, useLibrary = useLibrary, pull = pull, slow = slow, trash = trash, trashFails = trashFails
         let source = ScriptMaker.Source(
             run: { { system, text, _ in
                 calls.ran(system, text)
@@ -77,13 +83,33 @@ final class ScriptMakerTests: XCTestCase {
                 if reelFails { throw Trouble("no") }
                 return reel
             },
-            reelVideo: { _ in reel },
+            reelVideo: { url in
+                calls.video(url)
+                return reel
+            },
             canPullLinks: { pull },
             library: { ContentLibrary(folder: useLibrary ? library : nil) },
             folder: { scripts },
             defaults: defaults,
-            today: { Date(timeIntervalSince1970: 1_800_000_000) })
+            today: { Date(timeIntervalSince1970: 1_800_000_000) },
+            trash: { file in
+                if trashFails { throw CocoaError(.fileWriteNoPermission) }
+                try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+                try FileManager.default.moveItem(at: file, to: trash.appendingPathComponent(file.lastPathComponent))
+            })
         return ScriptMaker(source: source)
+    }
+
+    /// What is in the stand-in Trash.
+    private func trashed(_ name: String) -> String? { read(trash.appendingPathComponent(name)) }
+
+    /// A script made from a reel whose link is "https://x" and whose words are "REEL".
+    private func copied(_ m: ScriptMaker) async throws -> URL {
+        m.about = "notes"
+        m.style = .copy
+        m.copyLink = "https://x"
+        let made = await m.generate()
+        return try XCTUnwrap(made)
     }
 
     func testGenerateMakesANewFile() async throws {
@@ -132,6 +158,60 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertEqual(m.problem, "That link couldn't be read.")
         XCTAssertEqual(m.about, "https://a.com/x")
         XCTAssertTrue(calls.systems.isEmpty)
+    }
+
+    func testPageWithNoTextSaysSo() async throws {
+        let m = maker(fetch: { _ in "<script>x()</script>" })
+        m.about = "https://a.com/x"
+        let url = await m.generate()
+        XCTAssertNil(url)
+        XCTAssertEqual(m.problem, "That link has no text the app can read. Paste the text in instead.")
+        XCTAssertTrue(calls.systems.isEmpty)
+    }
+
+    /// The live fetch refuses a link that isn't a web page; its words reach the person as they are.
+    func testLinkThatIsNotAPageSaysWhy() async throws {
+        let why = Trouble("That link isn't a web page the app can read. Paste the text in instead.")
+        let m = maker(fetch: { _ in throw why })
+        m.about = "https://arxiv.org/pdf/1.pdf"
+        let url = await m.generate()
+        XCTAssertNil(url)
+        XCTAssertEqual(m.problem, why.errorDescription)
+        XCTAssertTrue(calls.systems.isEmpty)
+    }
+
+    func testPastedWordsAreTheStyleSource() async throws {
+        pull = false
+        let m = maker()
+        m.about = "notes"
+        m.style = .copy
+        m.copyWords = "PASTED"
+        m.copyLink = "https://x"
+        m.copyVideo = URL(fileURLWithPath: "/tmp/reel.mov")
+        let url = await m.generate()
+        XCTAssertNil(m.problem)
+        XCTAssertTrue(calls.texts.first?.contains("<copy_this_style>\nPASTED\n</copy_this_style>") ?? false)
+        XCTAssertTrue(calls.links.isEmpty)
+        XCTAssertTrue(calls.videos.isEmpty)
+        XCTAssertEqual(url.flatMap(m.made)?.copy, "PASTED")
+        XCTAssertEqual(url.flatMap(m.made)?.links, [])
+    }
+
+    func testPastedWordsAlone() async throws {
+        let m = maker()
+        m.style = .copy
+        m.copyWords = "PASTED"
+        let url = await m.generate()
+        XCTAssertNotNil(url)
+        XCTAssertTrue(calls.links.isEmpty)
+    }
+
+    func testPastedWordsAreIgnoredWithoutCopy() async throws {
+        let m = maker()
+        m.about = "notes"
+        m.copyWords = "PASTED"
+        _ = await m.generate()
+        XCTAssertFalse(calls.texts.first?.contains("PASTED") ?? true)
     }
 
     func testCopyFromLinkWithoutProgram() async throws {
@@ -281,24 +361,64 @@ final class ScriptMakerTests: XCTestCase {
     }
 
     func testAddToStyle() async throws {
-        try write("_Playbook/script-styles/Punchy.md", "M")
+        let old = "---\nsource: vault\n---\nOLD BODY from (https://old.com/a). Also https://x, and https://x.\n"
+        try write("_Playbook/script-styles/Punchy.md", old)
         let m = maker()
-        m.about = "notes"
-        m.style = .copy
-        m.copyLink = "https://x"
-        let made = await m.generate()
-        let url = try XCTUnwrap(made)
+        let url = try await copied(m)
         calls.answer = #"{"manifest":"M2"}"#
-        try await m.addToStyle("Punchy", from: url)
-        XCTAssertEqual(read(library.appendingPathComponent("_Playbook/script-styles/Punchy.md")), "M2")
+        let done = try await m.addToStyle("  Punchy ", from: url)
+        XCTAssertTrue(done)
+        // The front matter stays on top; the old file is in the Trash, whole.
+        XCTAssertEqual(read(library.appendingPathComponent("_Playbook/script-styles/Punchy.md")), "---\nsource: vault\n---\nM2")
+        XCTAssertEqual(trashed("Punchy.md"), old)
+        // The old style goes as the current style, without its front matter; only the new reel goes as a reel.
         let text = try XCTUnwrap(calls.texts.last)
-        XCTAssertTrue(text.contains("<reel>\nM\n</reel>") && text.contains("REEL"))
+        XCTAssertTrue(text.hasPrefix("<current_style>\nOLD BODY"))
+        XCTAssertFalse(text.contains("source: vault"))
+        XCTAssertTrue(text.contains("<reel>\nREEL\n</reel>"))
+        XCTAssertEqual(text.components(separatedBy: "<reel>").count, 2)
+        // Links without trailing punctuation, each once.
+        XCTAssertTrue(calls.systems.last?.contains("these links:\nhttps://old.com/a\nhttps://x\n## Hook") ?? false)
+    }
+
+    func testAddToAStyleThatIsGone() async throws {
+        let m = maker()
+        let url = try await copied(m)
         do {
             try await m.addToStyle("Gone", from: url)
             XCTFail("should refuse")
         } catch {
             XCTAssertEqual(error as? Trouble, Trouble("That style isn't there any more."))
         }
+    }
+
+    func testAddToAStyleThatCantBeRead() async throws {
+        let file = library.appendingPathComponent("_Playbook/script-styles/Punchy.md")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let bytes = Data([0xFF, 0xFE, 0x80, 0x81])
+        try bytes.write(to: file)
+        let m = maker()
+        let url = try await copied(m)
+        do {
+            try await m.addToStyle("Punchy", from: url)
+            XCTFail("should refuse")
+        } catch {
+            XCTAssertEqual(error as? Trouble, Trouble("That style can't be read."))
+        }
+        XCTAssertEqual(try Data(contentsOf: file), bytes)
+    }
+
+    func testAddToStyleWritesNothingWhenTheTrashRefuses() async throws {
+        try write("_Playbook/script-styles/Punchy.md", "OLD")
+        trashFails = true
+        let m = maker()
+        let url = try await copied(m)
+        calls.answer = #"{"manifest":"M2"}"#
+        do {
+            try await m.addToStyle("Punchy", from: url)
+            XCTFail("should refuse")
+        } catch {}
+        XCTAssertEqual(read(library.appendingPathComponent("_Playbook/script-styles/Punchy.md")), "OLD")
     }
 
     func testSaveStyleNeedsALibrary() async throws {
@@ -360,7 +480,8 @@ final class ScriptMakerTests: XCTestCase {
         let answer = script, defaults = defaults, scripts = scripts
         let source = ScriptMaker.Source(
             run: { { _, _, _ in Data(answer.utf8) } }, fetch: { _ in "" }, reelLink: { _ in "" }, reelVideo: { _ in "" },
-            canPullLinks: { false }, library: { ContentLibrary.picked(defaults) }, folder: { scripts }, defaults: defaults, today: { Date() })
+            canPullLinks: { false }, library: { ContentLibrary.picked(defaults) }, folder: { scripts }, defaults: defaults, today: { Date() },
+            trash: { _ in XCTFail("nothing is trashed") })
         let m = ScriptMaker(source: source)
         m.refresh()
         XCTAssertTrue(m.libraryMissing)
@@ -381,6 +502,57 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertNil(m.problem)
         XCTAssertNil(m.working)
         XCTAssertFalse(FileManager.default.fileExists(atPath: scripts.path))
+    }
+
+    func testASecondGenerateWhileOneRunsDoesNothing() async throws {
+        slow = true
+        let m = maker()
+        m.about = "notes"
+        let task = Task { await m.generate() }
+        while calls.systems.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        let second = await m.generate()
+        XCTAssertNil(second)
+        XCTAssertNil(m.problem)
+        XCTAssertEqual(calls.systems.count, 1)
+        m.cancel()
+        _ = await task.value
+    }
+
+    /// A take starting stops Save This Style: no file, and the work is over.
+    func testCancelSaveStyle() async throws {
+        let first = try await copied(maker())
+        slow = true
+        let s = maker()
+        let task = Task { try await s.saveStyle(from: first, name: "Punchy") }
+        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(s.working, "Reading the style...")
+        // One at a time: neither a second style nor a script starts.
+        let again = try await s.saveStyle(from: first, name: "Other")
+        XCTAssertFalse(again)
+        let script = await s.generate()
+        XCTAssertNil(script)
+        XCTAssertEqual(calls.systems.count, 2)
+        s.cancel()
+        let done = try await task.value
+        XCTAssertFalse(done)
+        XCTAssertNil(s.working)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: library.appendingPathComponent("_Playbook/script-styles").path))
+    }
+
+    /// A cancelled Add to Style trashes nothing and writes nothing.
+    func testCancelAddToStyle() async throws {
+        try write("_Playbook/script-styles/Punchy.md", "OLD")
+        let first = try await copied(maker())
+        slow = true
+        let s = maker()
+        let task = Task { try await s.addToStyle("Punchy", from: first) }
+        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(s.working, "Reading the style...")
+        s.cancel()
+        let done = try await task.value
+        XCTAssertFalse(done)
+        XCTAssertEqual(read(library.appendingPathComponent("_Playbook/script-styles/Punchy.md")), "OLD")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: trash.path))
     }
 
     func testOnlyTheNewestHundredAreKept() async throws {

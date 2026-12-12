@@ -18,6 +18,8 @@ final class ScriptMaker: ObservableObject {
         var folder: @MainActor () -> URL
         var defaults: UserDefaults
         var today: () -> Date
+        /// Moves a file to the macOS Trash. The one thing the app removes from the library is a style it rewrites.
+        var trash: (URL) throws -> Void
 
         /// `folder` is the app's script folder, from `ScriptLibrary`.
         static func live(folder: @escaping @MainActor () -> URL) -> Source {
@@ -30,15 +32,20 @@ final class ScriptMaker: ObservableObject {
                 library: { ContentLibrary.picked(.standard) },
                 folder: folder,
                 defaults: .standard,
-                today: Date.init)
+                today: Date.init,
+                trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         }
 
-        /// Plain, with a time limit and a size limit.
+        /// Plain, with a time limit and a size limit. Only text: a PDF or an image would reach Claude as junk.
         private static func page(_ url: URL) async throws -> String {
             var request = URLRequest(url: url, timeoutInterval: 20)
             request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 5_000_000 else { throw Trouble("That link couldn't be read.") }
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200, data.count <= 5_000_000 else { throw Trouble("That link couldn't be read.") }
+            let kind = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+            guard kind.hasPrefix("text/") || kind.hasPrefix("application/xhtml") else {
+                throw Trouble("That link isn't a web page the app can read. Paste the text in instead.")
+            }
             return String(decoding: data, as: UTF8.self)
         }
     }
@@ -51,8 +58,10 @@ final class ScriptMaker: ObservableObject {
     @Published var style = StylePick.none
     @Published var copyLink = ""
     @Published var copyVideo: URL?
+    /// A reel's words, pasted. Used before the link and the video.
+    @Published var copyWords = ""
     @Published var length = ScriptLength.standard
-    /// "Reading the link...", "Getting the reel...", "Writing...". nil: idle.
+    /// "Reading the link...", "Getting the reel...", "Writing...", "Reading the style...". nil: idle.
     @Published private(set) var working: String?
     @Published var problem: String?
     @Published private(set) var types: [ContentLibrary.Choice] = []
@@ -60,7 +69,8 @@ final class ScriptMaker: ObservableObject {
     @Published private(set) var libraryMissing = false
 
     private let source: Source
-    private var task: Task<URL, Error>?
+    /// Stops the one piece of work running: a script, or a style.
+    private var stop: (() -> Void)?
 
     init(source: Source) {
         self.source = source
@@ -77,7 +87,7 @@ final class ScriptMaker: ObservableObject {
         if case let .saved(name) = style, !styles.contains(where: { $0.name == name }) { style = .none }
     }
 
-    func cancel() { task?.cancel() }
+    func cancel() { stop?() }
 
     // MARK: Writing
 
@@ -97,7 +107,9 @@ final class ScriptMaker: ObservableObject {
 
     /// Returns the new file, or nil if it failed or was cancelled. `problem` says why.
     func generate() async -> URL? {
-        await perform(Request(about: about, type: type, style: style, copyLink: copyLink, copyVideo: copyVideo, seconds: length.seconds))
+        let pasted = copyWords.trimmingCharacters(in: .whitespacesAndNewlines)
+        return await perform(Request(about: about, type: type, style: style, copyLink: copyLink, copyVideo: copyVideo,
+                                     copyWords: style == .copy && !pasted.isEmpty ? pasted : nil, seconds: length.seconds))
     }
 
     /// The same choices, a new file.
@@ -113,20 +125,32 @@ final class ScriptMaker: ObservableObject {
     }
 
     private func perform(_ request: Request) async -> URL? {
-        guard task == nil else { return nil }
+        guard stop == nil else { return nil }
         problem = nil
-        let work = Task { try await make(request) }
-        task = work
+        do {
+            return try await exclusive(nil) { try await self.make(request) }
+        } catch {
+            problem = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// One piece of work at a time, a script or a style, and `cancel()` stops it.
+    /// nil when another is running or this one was cancelled; a cancelled one has written nothing.
+    private func exclusive<T: Sendable>(_ first: String?, _ work: @escaping @MainActor () async throws -> T) async throws -> T? {
+        guard stop == nil else { return nil }
+        if let first { working = first }
+        let task = Task { @MainActor in try await work() }
+        stop = { task.cancel() }
         defer {
-            task = nil
+            stop = nil
             working = nil
         }
         do {
-            return try await work.value
+            return try await task.value
         } catch {
-            if work.isCancelled || error is CancellationError { return nil }
-            problem = error.localizedDescription
-            return nil
+            if task.isCancelled || error is CancellationError { return nil }
+            throw error
         }
     }
 
@@ -142,7 +166,7 @@ final class ScriptMaker: ObservableObject {
         let copying = request.style == .copy
         let hasSource = request.copyWords != nil || !link.isEmpty || request.copyVideo != nil
         if about.isEmpty, !(copying && hasSource) { throw Trouble("Say what the script is about.") }
-        if copying, !hasSource { throw Trouble("Add a link to a reel, or drop its video in.") }
+        if copying, !hasSource { throw Trouble("Add a link to a reel, drop its video in, or paste its words.") }
         if copying, request.copyWords == nil, !link.isEmpty, !source.canPullLinks() {
             throw Trouble("Getting a reel from a link needs yt-dlp. Drop the video in instead, or install it with: brew install yt-dlp")
         }
@@ -157,12 +181,17 @@ final class ScriptMaker: ObservableObject {
         for found in links {
             working = "Reading the link..."
             guard let url = URL(string: found) else { throw Trouble("That link couldn't be read.") }
+            let html: String
             do {
-                pages.append((found, PageText.plain(html: try await source.fetch(url))))
+                html = try await source.fetch(url)
             } catch {
                 if error is CancellationError || Task.isCancelled { throw CancellationError() }
-                throw Trouble("That link couldn't be read.")
+                throw error as? Trouble ?? Trouble("That link couldn't be read.")
             }
+            // A page built by JavaScript has no text until a browser runs it.
+            let text = PageText.plain(html: html)
+            guard !text.isEmpty else { throw Trouble("That link has no text the app can read. Paste the text in instead.") }
+            pages.append((found, text))
         }
 
         var words = request.copyWords.map(Self.kept)
@@ -276,8 +305,10 @@ final class ScriptMaker: ObservableObject {
         return made
     }
 
-    /// Writes a new style from the reel this script copied.
-    func saveStyle(from script: URL, name: String) async throws {
+    /// Writes a new style from the reel this script copied. False: another piece of work is running, or this one was cancelled.
+    @discardableResult
+    func saveStyle(from script: URL, name: String) async throws -> Bool {
+        guard stop == nil else { return false }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw Trouble("Give the style a name.") }
         let folder = try styleFolder()
@@ -287,28 +318,62 @@ final class ScriptMaker: ObservableObject {
             || ["md", "txt"].contains { FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(stem).\($0)").path) }
         guard !taken else { throw Trouble("There is already a style with that name.") }
         let made = try reel(of: script)
-        let manifest = try await ScriptWriter.manifest(name: name, links: made.links, words: [made.copy ?? ""], run: try source.run())
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        do {
-            try Data(manifest.utf8).write(to: file, options: .withoutOverwriting)
-        } catch CocoaError.fileWriteFileExists {
-            throw Trouble("There is already a style with that name.")
-        }
-        refresh()
+        let run = try source.run()
+        let done = try await exclusive("Reading the style...") {
+            let manifest = try await ScriptWriter.manifest(name: name, links: made.links, words: [made.copy ?? ""], run: run)
+            // Cancelled while Claude wrote: nothing is written. From here to the end there is no wait.
+            try Task.checkCancellation()
+            _ = try self.styleFolder()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            do {
+                try Data(manifest.utf8).write(to: file, options: .withoutOverwriting)
+            } catch CocoaError.fileWriteFileExists {
+                throw Trouble("There is already a style with that name.")
+            }
+        } != nil
+        if done { refresh() }
+        return done
     }
 
-    /// Rewrites a saved style so it covers this reel too.
-    func addToStyle(_ name: String, from script: URL) async throws {
+    /// Rewrites a saved style so it covers this reel too. The old file goes to the Trash first, so there is a way back,
+    /// and its front matter is kept on top of the new text. False: another piece of work is running, or this one was cancelled.
+    @discardableResult
+    func addToStyle(_ name: String, from script: URL) async throws -> Bool {
+        guard stop == nil else { return false }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let folder = try styleFolder()
         let stem = ScriptFile.fileName(name)
-        guard let file = ["md", "txt"].map({ folder.appendingPathComponent("\(stem).\($0)") }).first(where: { FileManager.default.fileExists(atPath: $0.path) }),
-              let old = try? String(contentsOf: file, encoding: .utf8) else { throw Trouble("That style isn't there any more.") }
+        guard let file = ["md", "txt"].map({ folder.appendingPathComponent("\(stem).\($0)") }).first(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
+            throw Trouble("That style isn't there any more.")
+        }
+        guard let old = try? String(contentsOf: file, encoding: .utf8) else { throw Trouble("That style can't be read.") }
         let made = try reel(of: script)
-        let before = old.components(separatedBy: .whitespacesAndNewlines).filter { $0.hasPrefix("http://") || $0.hasPrefix("https://") }
-        var links = before
-        for link in made.links where !links.contains(link) { links.append(link) }
-        let manifest = try await ScriptWriter.manifest(name: name, links: links, words: [old, made.copy ?? ""], run: try source.run())
-        try Data(manifest.utf8).write(to: file, options: .atomic)
-        refresh()
+        var links: [String] = []
+        for link in Self.links(in: old) + made.links where !links.contains(link) { links.append(link) }
+        let split = ContentLibrary.frontMatter(old)
+        let current = split.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        let run = try source.run()
+        let done = try await exclusive("Reading the style...") {
+            let manifest = try await ScriptWriter.manifest(name: name, links: links, words: [made.copy ?? ""], current: current, run: run)
+            // Cancelled while Claude wrote: nothing is trashed or written. From here to the end there is no wait.
+            try Task.checkCancellation()
+            _ = try self.styleFolder()
+            try self.source.trash(file)
+            try Data((split.head + manifest).utf8).write(to: file, options: .withoutOverwriting)
+        } != nil
+        if done { refresh() }
+        return done
+    }
+
+    /// The http and https links in a style file, without trailing `).,;`, each once.
+    private static func links(in text: String) -> [String] {
+        var found: [String] = []
+        for word in text.components(separatedBy: .whitespacesAndNewlines) {
+            guard let start = word.range(of: "https://") ?? word.range(of: "http://") else { continue }
+            var link = String(word[start.lowerBound...])
+            while let last = link.last, ").,;".contains(last) { link.removeLast() }
+            if !link.isEmpty, !found.contains(link) { found.append(link) }
+        }
+        return found
     }
 }

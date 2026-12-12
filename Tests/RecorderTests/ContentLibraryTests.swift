@@ -84,6 +84,15 @@ final class ContentLibraryTests: XCTestCase {
         XCTAssertEqual(styles, [ContentLibrary.Choice(name: "Rant", text: "MARKDOWN")])
     }
 
+    func testFrontMatterSplitKeepsTheHead() {
+        let split = ContentLibrary.frontMatter("---\nsource: x\n---\nBody\n")
+        XCTAssertEqual(split.head, "---\nsource: x\n---\n")
+        XCTAssertEqual(split.body, "Body\n")
+        let none = ContentLibrary.frontMatter("Just body\n---\n")
+        XCTAssertEqual(none.head, "")
+        XCTAssertEqual(none.body, "Just body\n---\n")
+    }
+
     func testMissingFolder() {
         let library = ContentLibrary(folder: dir.appendingPathComponent("not-there"))
         XCTAssertTrue(library.missing)
