@@ -75,7 +75,6 @@ Marks are notes saved with the take. They never change the video.
 | Go back a line and cut the bad try | `B`, or click an earlier line | Tested |
 | Star a good moment | `K` | Tested |
 | Undo and redo marks | `Cmd+Z`, `Shift+Cmd+Z` | Tested |
-| Paused: Show cuts on the recording bar. Off closes the cut parts up, to see what stays. Marks cannot be dragged while closed | Checkbox beside the zoom controls, only while paused | Time mapping tested, view built |
 | Look back on the recording bar: scroll, zoom, whole take | Scroll, pinch, `Cmd +`, `Cmd -`, `Cmd 0` | Logic tested, controls built |
 | Cut an older part while recording | Click a sentence, then `Delete` | Logic tested, controls built |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
@@ -303,6 +302,7 @@ Mark what went wrong while you record. Nothing is deleted, and you can put it ba
 - **Undo** (`Cmd Z`): Takes back your last mark or layout change. Shift Cmd Z does it again.
 - **Cut an older part** (`Delete`): Click a sentence on the recording bar, or drag over any part of it. Its words show below. Click Cut this, or press Delete. Cmd Z puts it back. Scrap still cuts the last thing you said.
 - **The recording bar**: Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound.
+- **Show cuts**: Hide the cut parts to see only what stays. They are still there.
 - **See the whole take** (`Cmd 0`, `Cmd +`, `Cmd -`): While recording or paused, scroll on the recording bar to look back, or drag the thin bar below it. Pinch or use the slider to zoom. Whole take shows everything so far. Back to live follows what you're recording again.
 - **Adjust a mark** (`Option Left`, `Option Right`): A new mark has a white outline for 6 seconds. These keys move its start, and adding Shift moves its end. You can also drag marks on the timeline during a take.
 - **Change what a button does**: Right-click Scrap, Cut in, Cut out or Back line to set how far it goes.

@@ -78,6 +78,7 @@ enum HelpCatalog {
             .init(name: "Cut an older part", keys: ["Delete"], text: "Click a sentence on the recording bar, or drag over any part of it. Its words show below. Click Cut this, or press Delete. Cmd Z puts it back. Scrap still cuts the last thing you said."),
             .init(name: "The recording bar",
                   text: "Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound."),
+            .init(name: "Show cuts", text: "Hide the cut parts to see only what stays. They are still there."),
             .init(name: "See the whole take", keys: ["Cmd 0", "Cmd +", "Cmd -"], text: "While recording or paused, scroll on the recording bar to look back, or drag the thin bar below it. Pinch or use the slider to zoom. Whole take shows everything so far. Back to live follows what you're recording again."),
             .init(name: "Adjust a mark", keys: ["Option Left", "Option Right"],
                   text: "A new mark has a white outline for 6 seconds. These keys move its start, and adding Shift moves its end. You can also drag marks on the timeline during a take."),

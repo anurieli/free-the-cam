@@ -157,7 +157,7 @@ struct TimelineStrip: View {
     private var duration: Double { clock.take?.duration ?? 0 }
     /// Only while paused, cuts can be closed up. While recording they always show.
     private var axis: BarAxis {
-        let closed = !clock.bar.showCuts && model.state == .paused
+        let closed = !clock.bar.showCuts && model.state == .paused && model.over == nil
         let cuts = (clock.take?.marks ?? []).compactMap { mark -> ClosedRange<Double>? in
             if case let .cut(a, b, _, _) = mark { return a...max(a, b) } else { return nil }
         }
@@ -256,10 +256,10 @@ struct TimelineStrip: View {
             if !clock.place.following {
                 Button("Back to live") { clock.place.live() }.foregroundStyle(.red).bold().howTo("See the whole take", "Goes back to what you're recording now.")
             }
-            if model.state == .paused {
+            if model.state == .paused, model.over == nil {
                 Toggle("Show cuts", isOn: Binding(get: { clock.bar.showCuts }, set: { clock.bar.showCuts = $0 }))
                     .toggleStyle(.checkbox).controlSize(.mini)
-                    .howTo("See the whole take", "Hide the cut parts to see only what stays. They are still there.")
+                    .howTo("Show cuts")
             }
             Button { clock.place.zoom(by: 1 / 1.6, length) } label: { Image(systemName: "minus.magnifyingglass") }.howTo("See the whole take", "Zoom out, to see more. Cmd -")
             if fit >= 0.8 {
@@ -329,9 +329,11 @@ struct TimelineStrip: View {
 
         let step = [5.0, 10, 15, 30, 60, 120, 300, 600, 1800].first { $0 * k >= 50 } ?? 3600
         for second in stride(from: (from / step).rounded(.up) * step, through: to, by: step) {
-            context.fill(Path(CGRect(x: x(second), y: ruler - 4, width: 1, height: 4)), with: .color(.gray))
+            // Ticks are on the bar. Closed up, the labels count what stays.
+            let at = (second - from) * k
+            context.fill(Path(CGRect(x: at, y: ruler - 4, width: 1, height: 4)), with: .color(.gray))
             context.draw(Text(Self.time(second)).font(.system(size: 10).monospacedDigit()).foregroundColor(.gray),
-                         at: CGPoint(x: x(second) + 4, y: 6), anchor: .leading)
+                         at: CGPoint(x: at + 4, y: 6), anchor: .leading)
         }
 
         let cuts = take.marks.compactMap { mark -> ClosedRange<Double>? in
@@ -369,7 +371,7 @@ struct TimelineStrip: View {
         }
 
         let words = Rows(y: body.maxY - text, height: text)
-        for level in clock.bar.sound where level.t >= from && level.t <= to {
+        for level in clock.bar.sound where axis.shown(level.t) >= from && axis.shown(level.t) <= to && (!axis.closed || axis.taken(axis.shown(level.t)) <= level.t) {
             let height = words.height * Double(min(1, max(0.03, (level.db + 60) / 50)))
             context.fill(Path(CGRect(x: x(level.t), y: words.y + (words.height - height) / 2, width: 1.2, height: height)), with: .color(.white.opacity(0.7)))
         }
