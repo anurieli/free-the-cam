@@ -16,7 +16,7 @@ struct PrompterView: View {
             } else if let lines = model.script?.lines, !lines.isEmpty {
                 VStack(spacing: 0) {
                     if let url = model.script?.url, let made = AppModel.shared.scriptMaker.made(url) {
-                        ScriptRatingBar(model: .shared, script: url, made: made)
+                        ScriptRatingBar(model: .shared, script: url, made: made).id(url)
                     }
                     GeometryReader { geo in
                         scroller(lines, size: geo.size)

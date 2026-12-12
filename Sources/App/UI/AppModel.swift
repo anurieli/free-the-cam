@@ -1665,6 +1665,13 @@ final class AppModel: ObservableObject {
         loadScript(url)
     }
 
+    /// A script Generate Script just wrote. It goes in Recent Scripts first, so it is not lost when the window can't switch now.
+    func openGenerated(_ url: URL) {
+        scripts.used(url)
+        openRecent(url)
+        if prompter.script?.url?.standardizedFileURL.path != url.standardizedFileURL.path { show("The new script is in Recent Scripts.") }
+    }
+
     private func loadScript(_ url: URL) {
         guard endScriptEdit(keep: true) else { return }
         do {

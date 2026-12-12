@@ -11,12 +11,14 @@ struct GenerateScriptSheets: View {
         Color.clear.sheet(isPresented: $model.showGenerate, onDismiss: open) {
             GenerateScriptSheet(model: model) { made = $0 }
         }
+        // One left over from an earlier sheet is never opened by this one.
+        .onChange(of: model.showGenerate) { _, showing in if showing { made = nil } }
     }
 
     private func open() {
         guard let url = made else { return }
         made = nil
-        model.openRecent(url)
+        model.openGenerated(url)
     }
 }
 
@@ -41,6 +43,7 @@ struct GenerateScriptSheet: View {
             HStack {
                 Text("Generate Script").font(.system(size: 17, weight: .bold))
                 Spacer()
+                AISettingsButton.gear.buttonStyle(.borderless)
                 Button {
                     model.showGenerate = false
                     model.explain("Generate Script")
@@ -118,7 +121,7 @@ struct GenerateScriptSheet: View {
         }
     }
 
-    /// A reel's link, or its video dropped in.
+    /// A reel's link, its video dropped in, or its words pasted. Pasted words are used first, then the link, then the video.
     private var copy: some View {
         VStack(alignment: .leading, spacing: 6) {
             TextField("Reel link", text: $maker.copyLink).textFieldStyle(.roundedBorder)
@@ -128,26 +131,42 @@ struct GenerateScriptSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(dropping ? Color.accentColor : .white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [4])))
                 .contentShape(Rectangle())
-                .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in drop(providers) }
+                .dropDestination(for: URL.self) { urls, _ in drop(urls) } isTargeted: { dropping = $0 }
                 .accessibilityLabel(maker.copyVideo.map { "Reel video: \($0.lastPathComponent)" } ?? "Drop a reel's video here")
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $maker.copyWords).font(.system(size: 13)).scrollContentBackground(.hidden).padding(4)
+                    .accessibilityLabel("The reel's words")
+                if maker.copyWords.isEmpty {
+                    Text("or paste the reel's words")
+                        .font(.system(size: 13)).foregroundStyle(.tertiary).padding(9).allowsHitTesting(false)
+                }
+            }
+            .frame(height: 60)
+            .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
         }
     }
 
-    private func drop(_ providers: [NSItemProvider]) -> Bool {
-        guard let p = providers.first, p.canLoadObject(ofClass: URL.self) else { return false }
-        _ = p.loadObject(ofClass: URL.self) { url, _ in
-            guard let url, Importer.isVideo(url) else { return }
-            Task { @MainActor in
-                maker.copyVideo = url
-                // A link would be used first.
-                maker.copyLink = ""
-            }
+    private static let notVideo = "That isn't a video."
+
+    /// Only a video file is taken; anything else is refused and the sheet says why.
+    private func drop(_ urls: [URL]) -> Bool {
+        guard let url = urls.first, url.isFileURL, Importer.isVideo(url) else {
+            maker.problem = Self.notVideo
+            return false
         }
+        if maker.problem == Self.notVideo { maker.problem = nil }
+        maker.copyVideo = url
+        // A link would be used before it.
+        maker.copyLink = ""
         return true
     }
 
     private func generate() {
         guard !busy else { return }
+        guard model.state == .idle else {
+            maker.problem = "Stop the take first"
+            return
+        }
         Task {
             guard let url = await maker.generate() else { return }
             done(url)
