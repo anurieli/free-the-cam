@@ -18,7 +18,8 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - A link anywhere in About is read: in a sentence, in brackets, two in one line. A full stop or comma right after it is not part of it.
 - The writer uses only the facts, events, names, numbers and dates in what you typed, the pages and your own files. It never invents a story, a date, a figure or a name. Where a beat needs one it isn't given, it writes in general terms or leaves a bracketed note like [your example here] for you to fill in.
 - Only what you typed, the text of pages you linked, a reel's words and your content library's text are sent to Claude. No take, transcript or file path. Claude has no tools and no web access: the app fetches the links.
-- It uses your Claude plan through Claude Code, or your key when Settings, AI says key.
+- It uses the AI picked on Settings, AI, Scripts: the Claude plan, ChatGPT through Codex, or a Claude key, with the model picked there. With no pick it follows the default, but never lands on the Claude key unless the key was picked. Ollama and Apple's AI can't write scripts.
+- Learn from my scripts, on Settings, AI, Learning, is on at first. Off, neither the past ratings nor the scripts trained on are sent. The generation log is still kept.
 - The content library folder is read each time and never copied. The app writes two things there: `_Playbook/script-feedback.md` (your ratings) and, when you save a style, a file in `_Playbook/script-styles/`. With no folder set, ratings go in the app's own folder and the built-in types (Educational, Story, News take) are used.
 - An audience is a Markdown file in `_Playbook/script-audiences/`, read each time like a type or a style. It is sent in its own tag with one rule: write for them, pull from the source what they care about, speak the way the file says, never say what it says never to say, and never override the type, the length or the no-invention rule. Ratings and the log carry its name, and a rating is read back with the same audience first. Save This Style and Add to Style do not include it.
 - If the feedback file is there but cannot be read, a rating is not saved and the file is left alone.
@@ -72,6 +73,7 @@ To have one written for you:
 | 2026-12-12 | The log was spread over files that had to be opened one at a time to train anything. | Each run is one complete file, with a README, and Export Training Data... makes one .jsonl file. |
 | 2026-12-12 | With the script in the box over the picture, the three versions never showed, and the box went back to the old script. | When the three are ready the panel moves to the side. Pick one still never shows during a take. |
 | 2026-12-12 | The model could give the chosen opening again at the start of the rest, and part 1 would be in the file twice. | A repeated opening is dropped from the rest. |
+| 2026-12-13 | Scripts always went to Claude, even for a person on ChatGPT, and there was no way to stop sending past ratings. | Scripts has its own page with Uses and Model (Claude and ChatGPT), and Learning has Learn from my scripts. Export Training Data moved to Learning. |
 
 ## Code
 

@@ -14,7 +14,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
 | `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room) | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
-| `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote, and reads the scripts the person trained on back into the next prompt, on this Mac. Also the KIE client that makes rooms, and the words it is told | `Document`, `Editing` |
+| `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote, and reads the scripts the person trained on back into the next prompt, on this Mac. Also the KIE client that makes rooms, and the words it is told. `AIRoute` decides which AI each feature uses | `Document`, `Editing` |
 | `Agents` | What an AI program on this Mac may read, and the notes it leaves | `Document`, `Editing`, `Render`, `Transcription` |
 | `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
@@ -112,3 +112,7 @@ Continue, Insert and Record over use the same keys and code as a new take, with 
 
 ### 11. Throwing away means the Trash
 Restart, Cancel and Trash move files to the macOS Trash. The app never erases a recording.
+
+### 12. One place decides which AI does what
+
+Clean up, Fillers and repeats, and Scripts each ask `AIRoute.resolve` which AI to use, with what `AIConnections` (in the app) last found connected. Nothing else reads the old picks or the engines' global models: the route hands each engine the model its feature uses. The rules are in [docs/features/editing/items.md](features/editing/items.md). Why: there were three places to connect Claude, scripts ignored the pick, and a model change for one feature changed all of them. One place makes the consent rule (a run nobody clicked only sends with an AI the person chose) hold for every feature at once.

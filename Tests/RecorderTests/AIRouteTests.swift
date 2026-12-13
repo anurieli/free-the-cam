@@ -21,9 +21,34 @@ final class AIRouteTests: XCTestCase {
         d.set("ollama", forKey: AIRoute.engineKey(.fillers))
         XCTAssertEqual(AIRoute.resolve(.fillers, d, connected: [.plan, .ollama]), .use(.ollama))
         XCTAssertEqual(AIRoute.resolve(.cleanUp, d, connected: [.plan, .ollama]), .use(.plan))
-        XCTAssertTrue(AIRoute.isChosen(.ollama, d))
-        XCTAssertTrue(AIRoute.isChosen(.plan, d))
-        XCTAssertFalse(AIRoute.isChosen(.chatgpt, d))
+        XCTAssertTrue(AIRoute.isChosen(.ollama, .fillers, d))
+        XCTAssertTrue(AIRoute.isChosen(.plan, .cleanUp, d))
+        XCTAssertFalse(AIRoute.isChosen(.chatgpt, .cleanUp, d))
+    }
+
+    /// A pick on one page is a choice for that page only, and the default for all of them.
+    func testChosenIsPerFeature() {
+        let d = fresh()
+        d.set("plan", forKey: AIRoute.engineKey(.scripts))
+        XCTAssertTrue(AIRoute.isChosen(.plan, .scripts, d))
+        XCTAssertFalse(AIRoute.isChosen(.plan, .cleanUp, d), "picked for Scripts is not a yes for Clean up")
+        d.set("claude", forKey: AIRoute.engineKey(.cleanUp))
+        XCTAssertEqual(AIRoute.resolve(.scripts, d, connected: [.claude]), .needsConnection, "the key picked for Clean up is not picked for Scripts")
+        d.set("chatgpt", forKey: AIRoute.defaultKey)
+        XCTAssertTrue(AIRoute.isChosen(.chatgpt, .fillers, d))
+    }
+
+    /// Scripts carry over what they did before: the key only when the old pick was the key, else the order.
+    func testScriptsCarryOver() {
+        let d = fresh()
+        d.set("chatgpt", forKey: "cleanUpWith")
+        XCTAssertEqual(AIRoute.resolve(.scripts, d, connected: [.plan, .chatgpt]), .use(.plan), "an old ChatGPT pick for Clean up does not move scripts")
+        XCTAssertEqual(AIRoute.resolve(.cleanUp, d, connected: [.plan, .chatgpt]), .use(.chatgpt))
+        let e = fresh()
+        e.set("claude", forKey: "cleanUpWith")
+        XCTAssertEqual(AIRoute.resolve(.scripts, e, connected: [.plan, .claude]), .use(.claude))
+        e.set("plan", forKey: AIRoute.defaultKey)
+        XCTAssertEqual(AIRoute.resolve(.scripts, e, connected: [.plan, .claude]), .use(.plan), "a new default wins")
     }
 
     func testOrderWithNoPick() {

@@ -363,6 +363,9 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertThrowsError(try ScriptMaker.Source.routed(d, connected: [.claude], key: { nil }), "no key saved")
         XCTAssertEqual(try ScriptMaker.Source.routed(d, connected: [.claude], key: { "k" }).engine, .claude)
         XCTAssertEqual(ScriptMaker.Source.name(.claude), "key")
+        XCTAssertThrowsError(try ScriptMaker.Source.routed(UserDefaults(suiteName: "scripts-" + UUID().uuidString)!, connected: nil, key: { nil })) {
+            XCTAssertTrue(($0 as? Trouble)?.errorDescription?.contains("Still checking") ?? false, "\($0)")
+        }
         XCTAssertEqual(ScriptMaker.Source.name(.plan), "plan")
     }
 

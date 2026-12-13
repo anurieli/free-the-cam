@@ -47,10 +47,19 @@ extension Cleaner {
 
     /// A model that sends the text off this Mac only reads by itself with the switch on, and after the person chose it (as the default or for a page) or used it once.
     /// One reached only because nothing was picked, or because a pick isn't connected, doesn't count.
-    static func mayReadByItself(_ with: CleanUpWith, _ source: Source) -> Bool {
+    static func mayReadByItself(_ with: CleanUpWith, _ f: AIFeature, _ source: Source) -> Bool {
         guard with.sendsText else { return true }
         let d = source.defaults
-        return automatic(d) && (AIRoute.isChosen(with, d) || (d.stringArray(forKey: usedKey) ?? []).contains(with.rawValue))
+        return automatic(d) && (AIRoute.isChosen(with, f, d) || (d.stringArray(forKey: usedKey) ?? []).contains(with.rawValue))
+    }
+
+    /// Who reads this page's part when nobody clicked. nil: nobody yet.
+    /// An AI the person didn't choose is swapped for Apple's AI where it can do the part, and before the first check of what is connected only a pick is trusted.
+    @MainActor static func autoEngine(_ f: AIFeature, _ source: Source) -> CleanUpWith? {
+        let d = source.defaults
+        guard source.connected() != nil || AIRoute.pick(f, d) != nil || AIRoute.defaultFor(f, d) != nil else { return nil }
+        guard let e = source.route(f).engine else { return nil }
+        return mayReadByItself(e, f, source) ? e : f.engines.contains(.mac) ? .mac : nil
     }
 
     // MARK: Looking
@@ -73,13 +82,16 @@ extension Cleaner {
         var kinds: Set<ItemKind> = [], ask = false
         // Which of the two may read this time. Not allowed: that pass doesn't run.
         var readGeneral = false, readTwice = false
-        let tag = [generalRoute, fillersRoute].map { $0.engine?.rawValue ?? "-" }.joined(separator: "+")
+        // Who reads each part this time. By itself, that may be Apple's AI in place of one nobody chose.
+        var generalBy = generalRoute.engine ?? .mac
         switch what {
         case .auto:
             let local = before?.local != mark
-            readGeneral = generalRoute.engine.map { Self.mayReadByItself($0, source) } ?? false
-            readTwice = fillersRoute.engine.map { $0 != .mac && Self.mayReadByItself($0, source) } ?? false
-            ask = (readGeneral || readTwice) && before?.ai != mark && failed != mark + tag
+            let g = Self.autoEngine(.cleanUp, source), f = Self.autoEngine(.fillers, source)
+            readGeneral = g != nil
+            generalBy = g ?? generalBy
+            readTwice = f != nil && f != .mac
+            ask = (readGeneral || readTwice) && before?.ai != mark && failed != mark + "\(g?.rawValue ?? "-")+\(readTwice ? f!.rawValue : "-")"
             if local { kinds.insert(.fillers) }
             if ask || (local && before?.ai != mark) { kinds.formUnion([.repeats, .slips]) }
             guard !kinds.isEmpty, !lines.isEmpty else { return }
@@ -92,7 +104,10 @@ extension Cleaner {
             readGeneral = kind == .slips
             readTwice = kind == .repeats && fillersRoute.engine != .mac
         }
-        let uses = Uses(general: generalRoute.engine ?? .mac, fillers: fillersRoute.engine ?? .mac)
+        let uses = Uses(general: generalBy, fillers: fillersRoute.engine ?? .mac)
+        let tag = "\(readGeneral ? generalBy.rawValue : "-")+\(readTwice ? uses.fillers.rawValue : "-")"
+        // Read as Settings says, every part that was wanted. Only then is the transcript marked as read by the AI, so a click doesn't read it again.
+        let asRouted = (generalBy == generalRoute.engine || !readGeneral && generalRoute.engine == nil) && (readTwice || fillersRoute.engine == .mac)
         note = ""
         done = 0
         if explicit { Self.markUsed(kinds == [.slips] ? uses.general : uses.fillers, source) }
@@ -130,17 +145,20 @@ extension Cleaner {
                         worked = twice != nil
                         aside = problem ?? ""
                     }
-                    var general: [Timeline.Suggestion] = []
+                    var general: [Timeline.Suggestion] = [], ranGeneral = false
                     if readGeneral || (explicit && wantSlips), wantSlips || (wantRepeats && !explicit) {
                         general = try await self.general("", wish: .tidy, lines: lines, with: uses.general, source, progress: second).0
+                        ranGeneral = true
                     }
                     try Task.checkCancellation()
                     let parts = Tidy.join(Tidy.join(rules, twiceFound), general)
-                    if worked {
+                    let names = (ranGeneral ? [uses.general.engine] : []) + (readTwice && (!ranGeneral || uses.fillers != uses.general) ? [uses.fillers.engine] : [])
+                    if worked, explicit || asRouted {
                         finds.ai = mark
-                        finds.by = uses.general == uses.fillers || !readTwice ? uses.general.engine : uses.general.engine + " + " + uses.fillers.engine
+                        finds.by = names.joined(separator: " + ")
                     } else if !explicit { failed = mark + tag }
-                    made.merge(edit.put(repeats: wantRepeats ? parts.filter(EditorModel.isRepeat) : nil, slips: wantSlips ? parts.filter { !EditorModel.isRepeat($0) } : nil, fillers: nil, finds: finds)) { $1 }
+                    // Slips only come from the general read: without it the rules' slips stay as they are.
+                    made.merge(edit.put(repeats: wantRepeats ? parts.filter(EditorModel.isRepeat) : nil, slips: wantSlips && ranGeneral ? parts.filter { !EditorModel.isRepeat($0) } : nil, fillers: nil, finds: finds)) { $1 }
                     if explicit, !aside.isEmpty { return finish("The pass for what was said twice didn't work: \(aside) Only the repeats found by the words were used.") }
                 }
                 if explicit, kinds == [.fillers] {
@@ -151,8 +169,8 @@ extension Cleaner {
                         made = edit.put(repeats: nil, slips: nil, fillers: found, finds: nil)
                     }
                 }
-                let with = kinds == [.slips] || !explicit && !readTwice ? uses.general : uses.fillers, info = source.info(with)
-                let other = !explicit && readTwice && uses.fillers != uses.general ? ["fillers and repeats: \(uses.fillers.engine)"] : []
+                let with = kinds == [.slips] || !explicit && readGeneral ? uses.general : uses.fillers, info = source.info(with)
+                let other = !explicit && readGeneral && readTwice && uses.fillers != uses.general ? ["fillers and repeats: \(uses.fillers.engine)"] : []
                 CleanUpLog.append(CleanUpLog.entry(take: edit.take.name, what: explicit ? "Check again" : "Find by itself", engine: with.engine, model: info.model, effort: info.effort, words: words.count,
                                                    seconds: Date().timeIntervalSince(began), cuts: [], error: nil, notes: made.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue): \($0.value) found" } + other + (with == .mac ? [] : [source.guide.logNote(Self.actions(for: kinds, ask: ask, explicit: explicit))].compactMap { $0 })), to: source.log)
                 finish(explicit ? Self.said(made) + readBy(with, source) : "")

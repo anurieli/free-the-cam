@@ -12,6 +12,8 @@ final class ScriptMaker: ObservableObject {
     struct Source {
         /// The AI Settings picked for Scripts: the Claude plan, ChatGPT or the Claude key. No tools.
         var run: @MainActor () throws -> ClaudeCode.Run
+        /// Waits for the first check of what is connected, so the first script after launch isn't refused.
+        var ready: @MainActor () async -> Void = {}
         /// A page's HTML.
         var fetch: (URL) async throws -> String
         var reelLink: (String) async throws -> String
@@ -33,6 +35,7 @@ final class ScriptMaker: ObservableObject {
         static func live(folder: @escaping @MainActor () -> URL) -> Source {
             Source(
                 run: { try routed(.standard, connected: AIConnections.shared.connected, key: ClaudeKey.read).run },
+                ready: { await AIConnections.shared.ready() },
                 fetch: Self.page,
                 reelLink: ReelWords.words(ofLink:),
                 reelVideo: ReelWords.words(ofVideo:),
@@ -48,7 +51,11 @@ final class ScriptMaker: ObservableObject {
 
         /// Who writes scripts now, with the model picked for them, and how to ask it.
         @MainActor static func routed(_ d: UserDefaults, connected: Set<AIEngine>?, key: () -> String?) throws -> (engine: AIEngine, run: ClaudeCode.Run) {
-            guard let e = AIRoute.resolve(.scripts, d, connected: connected).engine else {
+            let result = AIRoute.resolve(.scripts, d, connected: connected)
+            if connected == nil, result == .needsConnection {
+                throw Trouble("Still checking what is connected. Try again in a moment.")
+            }
+            guard let e = result.engine else {
                 throw Trouble("Scripts need Claude or ChatGPT. Connect one in Settings, AI, Connections.")
             }
             let model = AIRoute.model(.scripts, e, d)
@@ -339,6 +346,7 @@ final class ScriptMaker: ObservableObject {
         working = long ? "Writing three openings..." : "Writing three versions..."
         let reader = source.reader()
         let began = source.today()
+        await source.ready()
         let run = try source.run()
         let stage: ScriptWriter.Stage = long ? .opening : .whole
         // The same ask three times, each with its own angle, at the same time.
@@ -408,6 +416,7 @@ final class ScriptMaker: ObservableObject {
         writingScript = true
         defer { writingScript = false }
         do {
+            await source.ready()
             let run = try source.run()
             return try await exclusive("Writing the rest...") {
                 let began = self.source.today()
@@ -581,6 +590,7 @@ final class ScriptMaker: ObservableObject {
             || ["md", "txt"].contains { FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(stem).\($0)").path) }
         guard !taken else { throw Trouble("There is already a style with that name.") }
         let made = try reel(of: script)
+        await source.ready()
         let run = try source.run()
         let done = try await exclusive("Reading the style...") {
             let manifest = try await ScriptWriter.manifest(name: name, links: made.links, words: [made.copy ?? ""], run: run)
@@ -615,6 +625,7 @@ final class ScriptMaker: ObservableObject {
         for link in PageText.links(in: old) + made.links where !links.contains(link) { links.append(link) }
         let split = ContentLibrary.frontMatter(old)
         let current = split.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        await source.ready()
         let run = try source.run()
         let done = try await exclusive("Reading the style...") {
             let manifest = try await ScriptWriter.manifest(name: name, links: links, words: [made.copy ?? ""], current: current, run: run)

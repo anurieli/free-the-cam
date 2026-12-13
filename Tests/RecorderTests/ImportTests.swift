@@ -743,6 +743,59 @@ final class ImportTests: XCTestCase {
         for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertEqual(calls["plan general"] + calls["plan retakes"], sent, "nothing was sent by itself")
         XCTAssertFalse(edit.found(.repeats).isEmpty, "the rules still find the plain repeat")
+        XCTAssertNil(edit.finds?.ai, "Apple's AI read in place of Claude, so a click still asks Claude")
+        edit.close()
+    }
+
+    /// A find by itself where only one page's AI may read: the other part is left for a click, and nothing is marked as read.
+    @MainActor func testPartialFindLeavesTheRestForAClick() async throws {
+        _ = NSApplication.shared
+        let source = try await movie("partial.mov", 320, 180, green: 30, sound: talk(30, seed: 7), seconds: 30)
+        let take = try await Importer.bring(source, into: Package.url("T10", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        Transcript.save(RepeatsTests.words("Most people think you need a big camera. / Most people think you need an expensive camera. / Um, and that is the whole story of my day."), for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let calls = Calls()
+        func answer(_ who: String) -> (String?) -> ClaudeCode.Run {
+            { _ in { system, _, _ in
+                if system.contains("experienced video editor, cutting") { calls.add(who + " retakes"); return Data(#"{"retakes":[]}"#.utf8) }
+                if system.contains("checking cuts") { return Data(#"{"checks":[]}"#.utf8) }
+                if system.contains("You find filler") { calls.add(who + " fillers"); return Data(#"{"fillers":[]}"#.utf8) }
+                calls.add(who + " general")
+                return Data(#"{"cuts":[]}"#.utf8)
+            } }
+        }
+        var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("partial.log")
+        answers.run = answer("plan")
+        answers.ollama = answer("ollama")
+        // Clean up falls to the Claude plan by order, never picked; Fillers and repeats is Ollama, picked.
+        let picks = UserDefaults(suiteName: "partial-" + UUID().uuidString)!
+        picks.set("ollama", forKey: AIRoute.engineKey(.fillers))
+        answers.defaults = picks
+        answers.connected = { [.plan, .ollama] }
+        let edit = EditorModel(await TakeLibrary.item(take)), cleaner = edit.cleaner
+        edit.mayFind = { true }
+        edit.finderSource = answers
+        for _ in 0..<100 where !(edit.said.count > 0 && !edit.peaks.isEmpty) { try await Task.sleep(for: .milliseconds(100)) }
+        edit.autoFind()
+        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(calls["plan general"] + calls["plan retakes"], 0, "Claude was never picked or used")
+        XCTAssertGreaterThan(calls["ollama retakes"], 0)
+        XCTAssertNil(edit.finds?.ai, "Clean up's part was not read, so it is not marked as read")
+        XCTAssertFalse(edit.found(.slips).isEmpty && edit.found(.repeats).isEmpty, "the rules' finds stay")
+        // Clean up with only Fillers on doesn't count as using Clean up's AI.
+        for kind in ["Repeats", "Slips", "Pauses"] { picks.set(false, forKey: "cleanUp\(kind)") }
+        cleaner.start("", for: edit, answers)
+        for _ in 0..<200 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(Cleaner.mayReadByItself(.plan, .cleanUp, answers), "Claude read nothing, so it isn't used yet")
+        // Before the first check, nothing that wasn't picked is guessed, and nothing is marked as read.
+        let unknown = UserDefaults(suiteName: "partial-" + UUID().uuidString)!
+        answers.defaults = unknown
+        answers.connected = { nil }
+        XCTAssertNil(Cleaner.autoEngine(.cleanUp, answers), "not checked and not picked: wait")
+        unknown.set("plan", forKey: AIRoute.defaultKey)
+        XCTAssertEqual(Cleaner.autoEngine(.cleanUp, answers), .plan, "a pick runs before the check")
         edit.close()
     }
 
@@ -882,7 +935,8 @@ final class ImportTests: XCTestCase {
     private func mac(_ picks: UserDefaults, ask: @escaping @Sendable (String, String) async -> Bool = { _, _ in false }) -> Cleaner.Source {
         picks.set("mac", forKey: "cleanUpWith")
         var answers = Cleaner.Source(ask: ask, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
-        answers.connected = { nil }
+        // Checked, and nothing but Apple's AI is there.
+        answers.connected = { [] }
         answers.log = dir.appendingPathComponent("retakes.log")
         answers.defaults = picks
         return answers
@@ -1308,25 +1362,26 @@ final class ImportTests: XCTestCase {
         let d = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
         let source = { () -> Cleaner.Source in var s = Cleaner.Source(); s.defaults = d; s.connected = { nil }; return s }()
         XCTAssertTrue(Cleaner.automatic(d), "the switch starts on")
-        XCTAssertTrue(Cleaner.mayReadByItself(.mac, source))
-        XCTAssertTrue(Cleaner.mayReadByItself(.ollama, source))
-        XCTAssertFalse(Cleaner.mayReadByItself(.plan, source), "nobody picked it yet")
+        XCTAssertTrue(Cleaner.mayReadByItself(.mac, .cleanUp, source))
+        XCTAssertTrue(Cleaner.mayReadByItself(.ollama, .cleanUp, source))
+        XCTAssertFalse(Cleaner.mayReadByItself(.plan, .cleanUp, source), "nobody picked it yet")
         d.set("plan", forKey: "cleanUpWith")
-        XCTAssertTrue(Cleaner.mayReadByItself(.plan, source))
+        XCTAssertTrue(Cleaner.mayReadByItself(.plan, .cleanUp, source))
         let fresh = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
         var other = Cleaner.Source()
         other.connected = { nil }
         other.defaults = fresh
-        XCTAssertFalse(Cleaner.mayReadByItself(.chatgpt, other), "never picked, never used")
+        XCTAssertFalse(Cleaner.mayReadByItself(.chatgpt, .cleanUp, other), "never picked, never used")
         Cleaner.markUsed(.chatgpt, other)
-        XCTAssertTrue(Cleaner.mayReadByItself(.chatgpt, other), "used once")
-        XCTAssertFalse(Cleaner.mayReadByItself(.plan, other), "only the one that was used")
+        XCTAssertTrue(Cleaner.mayReadByItself(.chatgpt, .cleanUp, other), "used once")
+        XCTAssertFalse(Cleaner.mayReadByItself(.plan, .cleanUp, other), "only the one that was used")
         fresh.set("ollama", forKey: AIRoute.defaultKey)
         fresh.set("plan", forKey: AIRoute.engineKey(.scripts))
-        XCTAssertTrue(Cleaner.mayReadByItself(.plan, other), "picked for a page")
+        XCTAssertFalse(Cleaner.mayReadByItself(.plan, .cleanUp, other), "picked for Scripts only")
+        XCTAssertTrue(Cleaner.mayReadByItself(.plan, .scripts, other), "picked for that page")
         d.set(false, forKey: "findRepeatsAuto")
-        XCTAssertFalse(Cleaner.mayReadByItself(.plan, source))
-        XCTAssertTrue(Cleaner.mayReadByItself(.mac, source), "nothing leaves this Mac")
+        XCTAssertFalse(Cleaner.mayReadByItself(.plan, .cleanUp, source))
+        XCTAssertTrue(Cleaner.mayReadByItself(.mac, .cleanUp, source), "nothing leaves this Mac")
         XCTAssertEqual(Edit.Finds.fingerprint(["a", "b"]), Edit.Finds.fingerprint(["a", "b"]))
         XCTAssertNotEqual(Edit.Finds.fingerprint(["a", "b"]), Edit.Finds.fingerprint(["a", "c"]))
     }

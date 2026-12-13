@@ -71,9 +71,15 @@ package enum AIRoute {
         return e
     }
 
-    /// The person chose this one somewhere: as the default or for a feature.
-    package static func isChosen(_ e: AIEngine, _ d: UserDefaults) -> Bool {
-        pickedDefault(d) == e || AIFeature.allCases.contains { pick($0, d) == e }
+    /// The default as this feature reads it. Scripts carry over only an old pick of the key, which is what they followed before: any other old pick was Clean up's alone.
+    package static func defaultFor(_ f: AIFeature, _ d: UserDefaults) -> AIEngine? {
+        guard f == .scripts, d.string(forKey: defaultKey) == nil else { return pickedDefault(d) }
+        return d.string(forKey: oldKey) == AIEngine.claude.rawValue ? .claude : nil
+    }
+
+    /// The person chose this one for this feature: as the default or on its page.
+    package static func isChosen(_ e: AIEngine, _ f: AIFeature, _ d: UserDefaults) -> Bool {
+        defaultFor(f, d) == e || pick(f, d) == e
     }
 
     package enum Result: Equatable, Sendable {
@@ -90,11 +96,11 @@ package enum AIRoute {
     /// Who does this feature. `connected` nil: not checked yet, so only a pick is trusted.
     package static func resolve(_ f: AIFeature, _ d: UserDefaults, connected: Set<AIEngine>?) -> Result {
         func there(_ e: AIEngine) -> Bool { connected?.contains(e) ?? true }
-        for e in [pick(f, d), pickedDefault(d)].compactMap({ $0 }) where f.engines.contains(e) {
+        for e in [pick(f, d), defaultFor(f, d)].compactMap({ $0 }) where f.engines.contains(e) {
             if there(e) { return .use(e) }
             if e == .ollama { return .notOpen(e) }
         }
-        if let connected, let e = AIEngine.order.first(where: { f.engines.contains($0) && connected.contains($0) && ($0 != .claude || f != .scripts || isChosen(.claude, d)) }) {
+        if let connected, let e = AIEngine.order.first(where: { f.engines.contains($0) && connected.contains($0) && ($0 != .claude || f != .scripts || isChosen(.claude, f, d)) }) {
             return .use(e)
         }
         return f.engines.contains(.mac) ? .use(.mac) : .needsConnection

@@ -168,13 +168,13 @@ struct AIConnectionsPage: View {
             .howTo("Connect an AI")
         LabeledContent("Claude plan") { state(connections.plan, out: "Not signed in. In Terminal, type claude", missing: "Needs Claude Code") }
         note("Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. Get Claude Code at claude.com.")
-        KeyRow(title: "Anthropic API key", help: "Paste your key from the Claude Console here.", there: { ClaudeKey.there }, save: { ClaudeKey.save($0) }, connections: connections)
+        KeyRow(title: "Anthropic API key", tip: "Paste your key from the Claude Console here.", there: { ClaudeKey.there }, save: { ClaudeKey.save($0) }, connections: connections)
         note("Anthropic charges your key. Make one at platform.claude.com.")
         LabeledContent("ChatGPT plan") { state(connections.chatgpt, out: "Not signed in. In Terminal, type codex login", missing: "Needs Codex") }
         note("Uses Codex, OpenAI's program on this Mac, and the ChatGPT plan it's signed in with. No key needed, and it counts toward your plan's limits. To get it, in Terminal type brew install codex, then codex login.")
         LabeledContent("Ollama") { state(connections.ollama, out: "No models yet", missing: "Not on this Mac") }
         note("Free, and nothing leaves this Mac. Slower, and it misses more than Claude or ChatGPT.")
-        KeyRow(title: "KIE key", help: "Paste your key from kie.ai here.", there: { KIEKey.there }, save: { KIEKey.save($0) }, connections: connections)
+        KeyRow(title: "KIE key", tip: "Paste your key from kie.ai here.", there: { KIEKey.there }, save: { KIEKey.save($0) }, connections: connections)
         note("For frame expansion only. Make a key at kie.ai.")
         LabeledContent("Apple's AI") { Text(OnThisMac.problem == nil ? "On this Mac" : "Not on this Mac").foregroundStyle(.secondary) }
         note("Not a choice. It is used only when nothing else is connected, for what it can do. Nothing leaves this Mac.")
@@ -217,7 +217,7 @@ struct AIConnectionsPage: View {
 /// A key kept in the keychain: Save, or Remove when it is there.
 struct KeyRow: View {
     let title: String
-    let help: String
+    let tip: String
     let there: () -> Bool
     let save: (String) -> Bool
     @ObservedObject var connections: AIConnections
@@ -233,7 +233,7 @@ struct KeyRow: View {
                     SwiftUI.Label("Saved in your keychain", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     Button("Remove") { _ = save(""); saved = false; connections.keysChanged() }.help("Takes the key out of your keychain.")
                 } else {
-                    SecureField("", text: $key).labelsHidden().frame(width: 200).onSubmit(store).help(help).accessibilityLabel(title)
+                    SecureField("", text: $key).labelsHidden().frame(width: 200).onSubmit(store).help(tip).accessibilityLabel(title)
                     Button("Save", action: store).disabled(clean.isEmpty).help("Keeps the key in your keychain.")
                 }
             }

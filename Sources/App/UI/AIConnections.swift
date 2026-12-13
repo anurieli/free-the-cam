@@ -43,6 +43,12 @@ final class AIConnections: ObservableObject {
         Task { await check(); checking = false }
     }
 
+    /// Once there is an answer. Checks first if there isn't.
+    func ready() async {
+        guard connected == nil, NSClassFromString("XCTestCase") == nil else { return }
+        await check()
+    }
+
     /// Keys again, at once, after one is saved or removed. The programs are asked by `check`.
     func keysChanged() {
         claudeKey = ClaudeKey.there

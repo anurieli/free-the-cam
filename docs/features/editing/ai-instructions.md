@@ -1,10 +1,10 @@
 # AI instructions and learning
 
-What the AI is told besides what the app wrote: a note about the person, the instructions for each action, and a few of the person's own earlier choices. All of it is in Settings, under AI, and stays out of the way until opened.
+What the AI is told besides what the app wrote: a note about the person, the instructions for each action, and a few of the person's own earlier choices. Each is on its own page of the AI settings: About you, the instructions on the page of the feature they belong to, and Learning.
 
 ## Rules
 
-- Three things, all in the AI settings under Make it fit you: About you, Instructions, and Learn from my edits. About you and Instructions are closed disclosure groups, so the tab stays short. Nothing here changes which AI is picked.
+- About you has its own page. Clean up's instructions (Clean up, Cut what I ask) are on Clean up's page, and Repeats and Fillers on the Fillers and repeats page. Learn from my edits is on Learning, beside Learn from my scripts. Nothing here changes which AI is picked: that is Connections and the Uses picker at the top of each feature's page.
 - About you is free text, up to 4,000 characters, kept in the app's settings. It goes with every AI action that goes to Claude, ChatGPT, a key or Ollama: Clean up, Cut what I ask, Repeats, the second look at each repeat, and Fillers. Apple's AI asks short fixed questions and does not use it. It is told as facts about the person that never change how the AI answers. The person's text cannot close its own tag.
 - Instructions has one row for each action that really has a prompt of its own: Clean up, Cut what I ask, Repeats and Fillers. Slips and Pauses have none. Edit shows the text, which is the app's own until changed. The change is saved as the person types. An edited row shows an edited mark, and Reset to default puts the app's text back. Saving the same text as the app's, or nothing, is not an edit.
 - Only the instructions are edited. Each prompt is the app's opening lines, then the instructions, then About you, the spellings and the examples, and last the answer format and the numbering rules. The format part is in code and always comes last, so an edit can't break how the answer is read. The optional note that an earlier try was better, in the answer for Repeats, is part of that format.
@@ -19,9 +19,9 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 
 ## How to
 
-1. Open Settings, then AI. Under Make it fit you, click About you and write a few lines: what you say on purpose, what to never cut, words the transcript gets wrong.
-2. Click Instructions, then Edit beside an action to read what it is told. Change it, and the next run uses it. Click Reset to default to go back.
-3. Leave Learn from my edits on, and use Cut, Don't cut and Keep this one instead as you usually do. After 20 decisions for an action, a few of them go with it.
+1. Open Settings, then AI, then About you, and write a few lines: what you say on purpose, what to never cut, words the transcript gets wrong.
+2. Open Clean up or Fillers and repeats, then click Edit beside an action to read what it is told. Change it, and the next run uses it. Click Reset to default to go back.
+3. On Learning, leave Learn from my edits on, and use Cut, Don't cut and Keep this one instead as you usually do. After 20 decisions for an action, a few of them go with it.
 4. To see what was kept, click Show. To start over, click Clear.
 
 ## Decisions
@@ -33,7 +33,8 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 | 2026-12-09 | A learned example could hold a quote with a fake tag or an instruction. | Quotes are short, on one line, with brackets taken out, inside a block marked as data. |
 | 2026-12-09 | Examples from a handful of decisions would be noise. | None are sent before 20 for an action, and then at most 8, balanced. |
 | 2026-12-09 | The Clean up log could not say why a run behaved differently. | It says whether default or edited instructions, About you and examples were used, never what they say. |
+| 2026-12-13 | Ariel: everything AI was in one long tab, with instructions and learning for every feature in one place. | About you, each feature's instructions and Learning each moved to a page of their own, so a feature's prompt sits next to the AI it goes to. |
 
 ## Code
 
-`AIGuide` and `AIAction` in `Assist` build each prompt from the app's head and tail and the person's instructions and notes. `Learning` and `Decision` in `Assist` keep and pick the decisions. `EditorModel+Learning.swift` records them at Cut, Don't cut, Undo, Keep this one instead and the cuts by hand. `AIYouSettings.swift` is the settings. `WordsSettings.swift` records the words.
+`AIGuide` and `AIAction` in `Assist` build each prompt from the app's head and tail and the person's instructions and notes. `Learning` and `Decision` in `Assist` keep and pick the decisions. `EditorModel+Learning.swift` records them at Cut, Don't cut, Undo, Keep this one instead and the cuts by hand. `AIYouSettings.swift` has `AboutYouView`, `InstructionsView` and `EditLearningView`, placed on their pages by `AIPages.swift`. `WordsSettings.swift` records the words.

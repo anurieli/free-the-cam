@@ -212,7 +212,8 @@ final class Cleaner: ObservableObject {
         note = ""
         done = 0
         edit.finder.stop()
-        Self.markUsed(uses.general, source)
+        // Only an AI that is asked to read counts as used.
+        if !whole || kinds.repeats || kinds.slips { Self.markUsed(uses.general, source) }
         if whole && (kinds.fillers || kinds.repeats) { Self.markUsed(uses.fillers, source) }
         let kept = whole ? edit.keptParts() : nil, slots = Slots(whole ? 3 : 1), began = Date(), defaults = source.defaults
         let progress = progress(slots, 0), fillerProgress = self.progress(slots, 1), retakeProgress = self.progress(slots, 2)
