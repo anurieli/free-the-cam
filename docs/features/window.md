@@ -5,6 +5,8 @@ Everything fits, at any size.
 ## Rules
 
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
+- On the editor's bottom bar, Record and Play are the big ones. Every other button, from Cut in to Export, is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.
+- The bottom bar holds no button for something that has a tab at the top right.
 - When there is less room, in this order: text, buttons and panels shrink, then rows of controls go onto more lines. The picture gives up its room first.
 - Only lists and long texts scroll. So do the AI and Notes tabs of Settings.
 - Anything that changes many times a second (levels, clocks, the playhead) must not make the window measure itself again: put it in `apart()` or `SteadyText`. Hidden views get no updates.
@@ -20,6 +22,7 @@ Everything fits, at any size.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-13 | On the editor's bottom bar the editing buttons were squeezed to "Cu..." and "Rec...", since all seven got the room of one. Color and Sound repeated the tabs above. | Color and Sound are gone from the bar, and the rest are one size, bigger, in a standard row. |
 | 2026-12-10 | The Sound stop opened Items for a take with no voice, since the Sound tab is offered only for one with a voice. | The Sound stop is skipped for a take with no voice of its own. |
 | 2026-12-10 | Sound was new and the editor tour did not mention it. | The editor tour has a Sound stop after Color, which opens the Sound tab. The editor tour is now up to 9 stops. |
 | 2026-12-08 | Nothing showed a new person what the areas of the window were for, and the How to card only listed keys. | A tour of the recording screen and one of the editor, a short one for notes, a What you can do list and a search in the How to card. |
@@ -31,4 +34,4 @@ Everything fits, at any size.
 
 ## Code
 
-`Fit.swift`. Views read `fit` from the environment: 1 in a big window, 0.6 in the smallest. `testShots` checks the sizes. `apart()` and `SteadyText` are in `MetersView.swift`. `Updater.swift` switches versions. `Tour.swift` has the tour and `.tourStop`. `AISettings.swift` has the AI tab and `AISettingsButton`.
+`Fit.swift`, with `ButtonRow`. Views read `fit` from the environment: 1 in a big window, 0.6 in the smallest. `testShots` checks the sizes. `apart()` and `SteadyText` are in `MetersView.swift`. `Updater.swift` switches versions. `Tour.swift` has the tour and `.tourStop`. `AISettings.swift` has the AI tab and `AISettingsButton`.

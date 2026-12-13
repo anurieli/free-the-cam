@@ -117,7 +117,7 @@ package struct TrainingFolder: Sendable {
 
     // MARK: Moving the old places in
 
-    /// Where things were before 1.49.
+    /// Where things were before 1.50.
     package struct Old: Sendable {
         /// `Free the Cam/Generations`.
         package var generations: URL

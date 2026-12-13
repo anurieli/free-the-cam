@@ -642,7 +642,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.49**: Training data. Everything the AI learns from you, the scripts and your ratings, your Clean up decisions and your room feedback, is now in one folder on this Mac, a folder for each feature. Settings, AI, Training data shows it, exports a copy, or clears it. What you had before is moved in by itself.
+- **Version 1.50**: Training data. Everything the AI learns from you, the scripts and your ratings, your Clean up decisions and your room feedback, is now in one folder on this Mac, a folder for each feature. Settings, AI, Training data shows it, exports a copy, or clears it. What you had before is moved in by itself.
 - **Version 1.48**: Save To keeps your go-to folders for finished videos. Exports is one menu: click to play, Copy Caption right under it.
 - **Version 1.47**: Scrap keeps going back a sentence each time you press it. While a new take is paused, you can play it back, split it, bring a cut back and hide the cuts, then continue recording.
 - **Version 1.46**: Exports, in a take's menu: everything exported from it, newest first, also a reel Claude made from it. Play it, copy its caption, or show it in Finder.

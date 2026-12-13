@@ -121,7 +121,7 @@ The expansions he kept are the **settings**, the tiles in the Expansion tab. A c
 
 ### 7. Feedback
 
-**Give feedback...**, beside Remove expansion, saves what he says is off with an expansion to `~/Library/Application Support/Free the Cam/Training/frame-expansion/<date> <room name>/`: `feedback.json` (his note, the take, the time, the expansion, the exact prompt) and copies of its pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. It was in `Room feedback` before 1.49, and is moved in at launch. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
+**Give feedback...**, beside Remove expansion, saves what he says is off with an expansion to `~/Library/Application Support/Free the Cam/Training/frame-expansion/<date> <room name>/`: `feedback.json` (his note, the take, the time, the expansion, the exact prompt) and copies of its pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. It was in `Room feedback` before 1.50, and is moved in at launch. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
 
 ## Every file that is part of it
 
