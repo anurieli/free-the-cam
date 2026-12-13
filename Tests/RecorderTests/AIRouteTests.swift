@@ -1,4 +1,5 @@
 @testable import Assist
+@testable import Recorder
 import XCTest
 
 final class AIRouteTests: XCTestCase {
@@ -112,5 +113,23 @@ final class AIRouteTests: XCTestCase {
             _ = try? await Claude.run(key: "k", send: send, model: model)("system", "text", "{}")
         }
         XCTAssertEqual(box.models, ["claude-sonnet-5-5", Claude.chosen], "an unknown model is the one picked before")
+    }
+
+    /// The line under Clean up says what a click would do: a closed Ollama is named, never Apple's AI in its place.
+    @MainActor func testUsesLine() {
+        XCTAssertEqual(Cleaner.usesLine(.use(.plan), .use(.plan)), "Uses your Claude plan")
+        XCTAssertEqual(Cleaner.usesLine(.use(.plan), .use(.ollama)), "Uses your Claude plan, fillers Ollama")
+        XCTAssertEqual(Cleaner.usesLine(.notOpen(.ollama), .notOpen(.ollama)), "Uses Ollama, which isn't open")
+        XCTAssertEqual(Cleaner.usesLine(.use(.plan), .notOpen(.ollama)), "Uses your Claude plan, fillers Ollama, which isn't open")
+        XCTAssertEqual(Cleaner.usesLine(.needsConnection, .needsConnection), "No AI connected")
+    }
+
+    /// Each page's Ollama model is the one shown for it.
+    func testOllamaModelPerPage() {
+        let d = UserDefaults(suiteName: "models-" + UUID().uuidString)!
+        d.set("qwen", forKey: AIRoute.modelKey(.cleanUp, .ollama))
+        d.set("llama3", forKey: AIRoute.modelKey(.fillers, .ollama))
+        XCTAssertEqual(Cleaner.Source.known(.ollama, .cleanUp, d).model, "qwen")
+        XCTAssertEqual(Cleaner.Source.known(.ollama, .fillers, d).model, "llama3")
     }
 }

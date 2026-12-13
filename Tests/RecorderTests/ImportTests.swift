@@ -637,7 +637,7 @@ final class ImportTests: XCTestCase {
         var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
         answers.connected = { nil }
         answers.log = dir.appendingPathComponent("said-twice.log")
-        answers.info = { _ in ("gpt-x", "high") }
+        answers.info = { _, _ in ("gpt-x", "high") }
         answers.chatgpt = { _ in { system, text, _ in
             if system.contains("checking cuts") { return Data(#"{"checks":["#.utf8) + Data((0..<3).map { #"{"number":\#($0),"verdict":"keep","first":-1,"last":-1}"# }.joined(separator: ",").utf8) + Data("]}".utf8) }
             if system.contains("experienced video editor, cutting") { return Data(("{\"retakes\":[" + proposed.joined(separator: ",") + "]}").utf8) }
@@ -697,7 +697,7 @@ final class ImportTests: XCTestCase {
         answers.log = dir.appendingPathComponent("pages.log")
         answers.run = answer("plan")
         answers.ollama = answer("ollama")
-        answers.info = { $0 == .ollama ? ("llama3", nil) : ("opus", "high") }
+        answers.info = { e, f in e == .ollama ? (f == .fillers ? "llama3" : "qwen", nil) : ("opus", "high") }
         let picks = UserDefaults(suiteName: "pages-" + UUID().uuidString)!
         picks.set("plan", forKey: AIRoute.engineKey(.cleanUp))
         picks.set("ollama", forKey: AIRoute.engineKey(.fillers))
@@ -719,8 +719,23 @@ final class ImportTests: XCTestCase {
         XCTAssertGreaterThan(calls["ollama retakes"], 0)
         XCTAssertEqual(calls["ollama general"], 0)
         XCTAssertTrue(cleaner.note.contains("Read by Claude (opus, high) and Ollama (llama3)."), cleaner.note)
-        XCTAssertTrue(try String(contentsOf: answers.log, encoding: .utf8).contains("fillers and repeats: Ollama"))
+        XCTAssertTrue(try String(contentsOf: answers.log, encoding: .utf8).contains("fillers and repeats: Ollama (llama3)"), "the fillers page's own Ollama model")
         while edit.undo() != nil {}
+        // Fillers and repeats off: only Clean up's AI read, and only it is named.
+        picks.set(false, forKey: CleanUpKinds.fillersKey)
+        picks.set(false, forKey: CleanUpKinds.repeatsKey)
+        let logged = try String(contentsOf: answers.log, encoding: .utf8).count
+        try await run()
+        XCTAssertTrue(cleaner.note.contains("Read by Claude (opus, high)."), cleaner.note)
+        XCTAssertFalse(cleaner.note.contains("Ollama"), "Ollama didn't read: " + cleaner.note)
+        XCTAssertFalse(String(try String(contentsOf: answers.log, encoding: .utf8).dropFirst(logged)).contains("fillers and repeats:"))
+        while edit.undo() != nil {}
+        // Only pauses: no AI read, so none is named.
+        picks.set(false, forKey: CleanUpKinds.slipsKey)
+        try await run()
+        XCTAssertFalse(cleaner.note.contains("Read by"), cleaner.note)
+        while edit.undo() != nil {}
+        for key in [CleanUpKinds.fillersKey, CleanUpKinds.repeatsKey, CleanUpKinds.slipsKey] { picks.removeObject(forKey: key) }
         // Ollama picked and not open: nothing runs, and nothing goes to Claude in its place.
         let closed = UserDefaults(suiteName: "pages-" + UUID().uuidString)!
         closed.set("ollama", forKey: AIRoute.defaultKey)
