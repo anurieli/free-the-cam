@@ -7,8 +7,12 @@ import SwiftUI
 enum Training {
     /// Moves the places older versions wrote in, once. Cheap when there is nothing to move. Never stops the app: what can't be moved stays and is tried next time.
     static func migrate() {
-        let failed = TrainingFolder.standard.migrate(from: .standard(library: ContentLibrary.picked().folder), mergeRatings: ScriptFeedback.merge)
-        for line in failed { FileHandle.standardError.write(Data("Training data not moved: \(line)\n".utf8)) }
+        let library = ContentLibrary.picked().folder
+        // Off the main thread: the library may be on a slow or gone volume. Nothing records at launch, so nothing meets it half way.
+        Task.detached(priority: .utility) {
+            let failed = TrainingFolder.standard.migrate(from: .standard(library: library), mergeRatings: ScriptFeedback.merge)
+            for line in failed { FileHandle.standardError.write(Data("Training data not moved: \(line)\n".utf8)) }
+        }
     }
 }
 
@@ -25,7 +29,7 @@ struct TrainingSettings: View {
                 HStack {
                     Button("Show in Finder") { show() }.howTo("Training data", "Opens the Training folder in Finder.")
                     Button("Export...") { export() }.howTo("Training data", "Copies the whole Training folder to a place you pick, with the script runs as one .jsonl file.")
-                    Button("Clear...") { asking = true }.howTo("Training data", "Moves everything in the Training folder to the Trash. Your videos, cuts and scripts are not touched.")
+                    Button("Clear...") { asking = true }.howTo("Training data", "Moves everything in the Training folder to the Trash. Your videos, cuts and saved scripts are not touched.")
                 }
             }
             Text("Every script the app writes and how you rated it, what you decided about Clean up's finds, and what you said is off with a room, kept on this Mac in one folder, a folder for each AI feature. It is never sent anywhere by the app. Scripts you trained on and your latest ratings and decisions go into later prompts.")
@@ -39,7 +43,7 @@ struct TrainingSettings: View {
             Button("Clear", role: .destructive) { clear() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every script run, your Good and Bad ratings, what you decided about Clean up, and your room feedback go to the Trash. The README stays. Your videos, cuts and scripts are not touched, and the app keeps working with none of it.")
+            Text("Every script run, your Good and Bad ratings, what you decided about Clean up, and your room feedback go to the Trash. The README stays. Your videos and cuts, and your saved scripts in the scripts folder, are not touched, and the app keeps working with none of it.")
         }
     }
 
@@ -61,8 +65,10 @@ struct TrainingSettings: View {
         // The runs are read off the main actor: there can be many large files.
         Task {
             do {
-                let lines = await Task.detached { GenerationLog.standard.exportLines() }.value
-                let copy = try folder.export(to: parent, runsLines: lines)
+                let folder = folder
+                let copy = try await Task.detached {
+                    try folder.export(to: parent, runsLines: GenerationLog(folder: folder.runs).exportLines())
+                }.value
                 AppModel.shared.say("Training data saved as \(copy.lastPathComponent)")
             } catch {
                 AppModel.shared.problem = error.localizedDescription

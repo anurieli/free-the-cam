@@ -177,6 +177,40 @@ final class TrainingFolderTests: XCTestCase {
         XCTAssertFalse(exists(old.learning))
     }
 
+    func testLearningRetryNeverDuplicatesLines() throws {
+        let t = training
+        try write("{\"n\":1}\n{\"n\":2}\n", old.learning)
+        try write("{\"n\":2}\n{\"n\":3}\n", t.learning)
+        migrate()
+        XCTAssertEqual(read(t.learning), "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n")
+        // The old file could not be removed last time: it is there again.
+        try write("{\"n\":1}\n{\"n\":2}\n", old.learning)
+        migrate()
+        XCTAssertEqual(read(t.learning), "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n")
+    }
+
+    func testKeptTextKeepsItsParagraphBreaks() throws {
+        let t = training
+        try write("# Script feedback\n\n" + entry("2026-12-11", "b.md") + "\nFirst paragraph.\n\nSecond paragraph.\n\n\n", old.ratings[0])
+        migrate()
+        let text = try XCTUnwrap(read(t.ratings))
+        XCTAssertTrue(text.contains("First paragraph.\n\nSecond paragraph.\n"))
+        XCTAssertFalse(text.contains("Second paragraph.\n\n\n"))
+    }
+
+    func testExportIntoTheTrainingFolderIsRefused() throws {
+        let t = training
+        try write("{}", t.runs.appendingPathComponent("a.json"))
+        for place in [t.root, t.runs, t.root.appendingPathComponent("../Training")] {
+            XCTAssertThrowsError(try t.export(to: place, runsLines: ""))
+        }
+        XCTAssertEqual(names(t.root), ["scripts"], "nothing was copied into it")
+        // A folder that only starts with the same name is fine.
+        let beside = dir.appendingPathComponent("Training copy")
+        try fm.createDirectory(at: beside, withIntermediateDirectories: true)
+        XCTAssertNoThrow(try t.export(to: beside, runsLines: ""))
+    }
+
     func testRoomFeedbackFoldersMoveAndAClashKeepsBoth() throws {
         let t = training
         try write("{\"x\":1}", old.roomFeedback.appendingPathComponent("2026-12-13 10.00.00 Office/feedback.json"))

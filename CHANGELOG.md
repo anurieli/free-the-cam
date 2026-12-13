@@ -8,6 +8,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Settings, AI, Training data: Show in Finder, Export... (copies the whole folder to a place you pick, with the script runs as one .jsonl file) and Clear... (moves everything but the README to the Trash). It replaces Export Training Data..., which had only the scripts.
 - Ratings are always in `scripts/ratings.md`, never in your content library's `_Playbook`. Styles and audiences stay in the library.
 - Clean up decisions past the size limit move to `clean-up/older.jsonl` instead of being dropped. Prompts still read only the newest. Clear under Learn from my edits moves both to the Trash.
+- Your ratings moved out of your content library's `_Playbook/script-feedback.md` into `Training/scripts/ratings.md`. The old file goes to the Trash after it is merged, so anything else that read it will not find it.
 - What older versions wrote elsewhere (the Generations folder, both ratings files, learning.jsonl in the logs folder, and Room feedback) is moved in when the app starts. A rating file you had is merged, without duplicates, and its old file goes to the Trash. Anything that can't be moved stays and is tried again next time.
 
 ## 1.47 (2026-12-12)

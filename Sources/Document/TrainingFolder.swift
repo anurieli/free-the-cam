@@ -185,7 +185,7 @@ package struct TrainingFolder: Sendable {
                     attempt(name) { try fm.moveItem(at: from, to: Self.free(name, in: runs)) }
                 }
                 // The README there is replaced by the one at the top.
-                if names.contains("README.md") { try? fm.removeItem(at: old.generations.appendingPathComponent("README.md")) }
+                if names.contains("README.md") { try? trash(old.generations.appendingPathComponent("README.md")) }
                 if isEmpty(old.generations) { try fm.removeItem(at: old.generations) }
             }
         }
@@ -204,9 +204,11 @@ package struct TrainingFolder: Sendable {
                 try fm.createDirectory(at: cleanUp, withIntermediateDirectories: true)
                 if exists(learning) {
                     // The old lines are older: they go first.
-                    var text = try String(contentsOf: old.learning, encoding: .utf8)
-                    if !text.isEmpty, !text.hasSuffix("\n") { text += "\n" }
+                    // A line already in the new file is not added again, so a retry after a failed remove adds nothing twice.
                     let now = try String(contentsOf: learning, encoding: .utf8)
+                    let have = Set(now.split(separator: "\n").map(String.init))
+                    let text = try String(contentsOf: old.learning, encoding: .utf8).split(separator: "\n").map(String.init).filter { !have.contains($0) }
+                        .map { $0 + "\n" }.joined()
                     try Data((text + now).utf8).write(to: learning, options: .atomic)
                     try fm.removeItem(at: old.learning)
                 } else {
@@ -247,6 +249,10 @@ package struct TrainingFolder: Sendable {
     @discardableResult
     package func export(to parent: URL, runsLines: String, day: Date = Date()) throws -> URL {
         let fm = FileManager.default
+        let inside = parent.standardizedFileURL.resolvingSymlinksInPath().path + "/"
+        if inside.hasPrefix(root.standardizedFileURL.resolvingSymlinksInPath().path + "/") {
+            throw RecorderError("Pick a place outside the Training folder.")
+        }
         writeReadme()
         let copy = Self.free(Self.exportName(day), in: parent)
         do {

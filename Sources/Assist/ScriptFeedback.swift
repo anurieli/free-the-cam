@@ -158,10 +158,13 @@ package struct ScriptFeedback: Sendable {
             while i < lines.count {
                 if let rating = entry(lines, at: i) { entries.append((rating, Array(lines[i..<i + 3]))); i += 3 }
                 else {
-                    if lines[i] != title, !lines[i].trimmingCharacters(in: .whitespaces).isEmpty { rest.append(lines[i]) }
+                    if lines[i] != title { rest.append(lines[i]) }
                     i += 1
                 }
             }
+            // Blank lines inside the text stay; the ones at its ends do not.
+            while rest.first?.trimmingCharacters(in: .whitespaces).isEmpty == true { rest.removeFirst() }
+            while rest.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { rest.removeLast() }
             return (entries, rest)
         }
         let a = split(mine), b = split(theirs)

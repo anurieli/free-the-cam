@@ -2,7 +2,7 @@
 
 **Frame expansion** widens the take's picture: AI paints a bigger scene around the camera's frame, so a take filmed in a corner looks like it was filmed in a full studio. Only the area around the frame is new; the real video is never redrawn, and the recording file is never changed.
 
-**Names.** The feature is Frame expansion. One picture it makes, saved on this Mac, is an *expansion*. The fixed set every expansion shows (the desk, laptop, mug, poster, plant and bookcase) is the *standard room*. In the app it is **Frame: expanded** in the Frame menu, the **Expansion** tab and the **Expand the Frame** button. The code and the files on disk still say Room, from before the feature was renamed: `Room`, `Rooms`, `RoomCanvas`, `RoomMaker`, `RoomPanel`, the folders `~/Library/Application Support/Free the Cam/Rooms/` and `Room feedback/`, and `timeline.room` in a take. Those names stay, so saved expansions and takes keep working.
+**Names.** The feature is Frame expansion. One picture it makes, saved on this Mac, is an *expansion*. The fixed set every expansion shows (the desk, laptop, mug, poster, plant and bookcase) is the *standard room*. In the app it is **Frame: expanded** in the Frame menu, the **Expansion** tab and the **Expand the Frame** button. The code and the files on disk still say Room, from before the feature was renamed: `Room`, `Rooms`, `RoomCanvas`, `RoomMaker`, `RoomPanel`, the folder `~/Library/Application Support/Free the Cam/Rooms/` (room feedback now lives in `Training/frame-expansion/`), and `timeline.room` in a take. Those names stay, so saved expansions and takes keep working.
 
 This page is how it works and where everything is, for whoever changes it next. Two other pages go with it:
 
