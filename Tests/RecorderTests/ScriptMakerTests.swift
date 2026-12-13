@@ -1358,6 +1358,15 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertEqual(PrompterLayout.side.forPicking, .side)
     }
 
+    func testThePanelMovesOnlyWhenIdleAndUntouched() {
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .overlay, atStart: .overlay, idle: true), .side)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .hidden, atStart: .hidden, idle: true), .side)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .overlay, atStart: .overlay, idle: false), .overlay)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .hidden, atStart: .overlay, idle: true), .hidden)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .overlay, atStart: .side, idle: true), .overlay)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .side, atStart: .side, idle: true), .side)
+    }
+
     func testTrainWithTheRunRecordGoneSaysSo() async throws {
         let m = maker()
         m.about = "notes"

@@ -1596,13 +1596,14 @@ final class AppModel: ObservableObject {
         if prompter.layout == .hidden { prompter.layout = .side }
         // With the editor open and no script, the side panel isn't there to show it.
         if over != nil, prompter.script == nil { say("Generating script...") }
+        let chosen = prompter.layout
         Task {
             // A take may have started since the click.
             guard state == .idle else { return }
             if let script { await scriptMaker.again(script) } else { await scriptMaker.generate() }
             // The three versions are waiting in the script panel; it opens on Use This.
-            // The three show in the side panel only: a hidden panel, or the box over the picture, moves to it.
-            if scriptMaker.choices != nil { prompter.layout = prompter.layout.forPicking }
+            // The panel moves to the side only when nothing else has changed it since Generate.
+            if scriptMaker.choices != nil { prompter.layout = PrompterLayout.whenPicking(now: prompter.layout, atStart: chosen, idle: state == .idle) }
         }
     }
 
