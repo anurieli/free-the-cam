@@ -1587,7 +1587,7 @@ final class AppModel: ObservableObject {
         showGenerate = true
     }
 
-    /// Writes a script in the background and opens it when it is done. The sheet has already closed; the script panel shows the write.
+    /// Writes three versions in the background; the script panel shows them to pick from. The sheet has already closed; the script panel shows the write.
     /// With `again`, another of that script, from the same choices.
     func startGenerating(again script: URL? = nil) {
         guard state == .idle, !scriptMaker.writingScript else { return }
@@ -1596,12 +1596,14 @@ final class AppModel: ObservableObject {
         if prompter.layout == .hidden { prompter.layout = .side }
         // With the editor open and no script, the side panel isn't there to show it.
         if over != nil, prompter.script == nil { say("Generating script...") }
+        let chosen = prompter.layout
         Task {
             // A take may have started since the click.
             guard state == .idle else { return }
-            let url: URL?
-            if let script { url = await scriptMaker.again(script) } else { url = await scriptMaker.generate() }
-            if let url { openGenerated(url) }
+            if let script { await scriptMaker.again(script) } else { await scriptMaker.generate() }
+            // The three versions are waiting in the script panel; it opens on Use This.
+            // The panel moves to the side only when nothing else has changed it since Generate.
+            if scriptMaker.choices != nil { prompter.layout = PrompterLayout.whenPicking(now: prompter.layout, atStart: chosen, idle: state == .idle) }
         }
     }
 

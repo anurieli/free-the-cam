@@ -39,6 +39,12 @@ final class ScriptMakerTests: XCTestCase {
     private var useLibrary = true
     private var slow = false
     private var trashFails = false
+    /// A call whose user text contains this fails.
+    private var failOn: String?
+    /// Each of the three answers with its own angle in the title and the line; a rest call answers with `restAnswer`.
+    private var distinct = false
+    private var slowRest = false
+    private var restAnswer = #"{"title":"Rest","parts":[{"heading":"R","lines":["rest"]}]}"#
     /// Stands in for the macOS Trash.
     private var trash: URL { dir.appendingPathComponent("trash") }
 
@@ -56,6 +62,9 @@ final class ScriptMakerTests: XCTestCase {
         useLibrary = true
         slow = false
         trashFails = false
+        failOn = nil
+        distinct = false
+        slowRest = false
     }
 
     override func tearDownWithError() throws {
@@ -75,10 +84,18 @@ final class ScriptMakerTests: XCTestCase {
 
     private func maker(fetch: (@Sendable (URL) async throws -> String)? = nil, reel: String = "REEL", reelFails: Bool = false) -> ScriptMaker {
         let calls = calls, library = library, scripts = scripts, useLibrary = useLibrary, pull = pull, slow = slow, trash = trash, trashFails = trashFails
+        let failOn = failOn, slowRest = slowRest, distinct = distinct, restAnswer = restAnswer
         let source = ScriptMaker.Source(
             run: { { system, text, _ in
                 calls.ran(system, text)
                 if slow { try await Task.sleep(for: .seconds(30)) }
+                if let failOn, text.contains(failOn) { throw Trouble("No answer for \(failOn)") }
+                if slowRest, text.contains("<chosen_opening>") { try await Task.sleep(for: .seconds(30)) }
+                if text.contains("<chosen_opening>") { return Data(restAnswer.utf8) }
+                if distinct {
+                    let angle = text.contains("specific moment") ? "Story" : text.contains("costs the viewer") ? "Cost" : "Claim"
+                    return Data(#"{"title":"T-\#(angle)","parts":[{"heading":"H","lines":["line-\#(angle)"]}]}"#.utf8)
+                }
                 return Data(calls.answer.utf8)
             } },
             fetch: fetch ?? { url in calls.fetch(url); return "<p>PAGE</p>" },
@@ -108,12 +125,25 @@ final class ScriptMakerTests: XCTestCase {
     /// What is in the stand-in Trash.
     private func trashed(_ name: String) -> String? { read(trash.appendingPathComponent(name)) }
 
+    /// Generate, then use the Story version: the way one script used to be made.
+    private func one(_ m: ScriptMaker) async -> URL? {
+        await m.generate()
+        guard m.choices != nil else { return nil }
+        return await m.use(.story)
+    }
+
+    private func oneAgain(_ m: ScriptMaker, _ script: URL) async -> URL? {
+        await m.again(script)
+        guard m.choices != nil else { return nil }
+        return await m.use(.story)
+    }
+
     /// A script made from a reel whose link is "https://x" and whose words are "REEL".
     private func copied(_ m: ScriptMaker) async throws -> URL {
         m.about = "notes"
         m.style = .copy
         m.copyLink = "https://x"
-        let made = await m.generate()
+        let made = await one(m)
         return try XCTUnwrap(made)
     }
 
@@ -121,7 +151,7 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         XCTAssertEqual(m.type, "Educational")
         m.about = "notes"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertEqual(url?.lastPathComponent, "My Title.md")
         XCTAssertEqual(url.flatMap(read), "a\n")
         XCTAssertEqual(url.flatMap(m.made)?.type, "Educational")
@@ -132,15 +162,15 @@ final class ScriptMakerTests: XCTestCase {
     func testNeverOverwrites() async throws {
         let m = maker()
         m.about = "notes"
-        let first = await m.generate()
-        let second = await m.generate()
+        let first = await one(m)
+        let second = await one(m)
         XCTAssertEqual(second?.lastPathComponent, "My Title 2.md")
         XCTAssertEqual(first.flatMap(read), "a\n")
     }
 
     func testNothingToSay() async throws {
         let m = maker()
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNil(url)
         XCTAssertEqual(m.problem, "Say what the script is about.")
         XCTAssertTrue(calls.systems.isEmpty)
@@ -149,7 +179,7 @@ final class ScriptMakerTests: XCTestCase {
     func testLinkIsFetchedAndSent() async throws {
         let m = maker()
         m.about = "https://a.com/x"
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertEqual(calls.fetched.map(\.absoluteString), ["https://a.com/x"])
         XCTAssertTrue(calls.texts.first?.contains("PAGE") ?? false)
         XCTAssertTrue(calls.texts.first?.contains("https://a.com/x") ?? false)
@@ -158,7 +188,7 @@ final class ScriptMakerTests: XCTestCase {
     func testFailedLinkKeepsWhatWasTyped() async throws {
         let m = maker(fetch: { _ in throw URLError(.timedOut) })
         m.about = "https://a.com/x"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNil(url)
         XCTAssertEqual(m.problem, "That link couldn't be read.")
         XCTAssertEqual(m.about, "https://a.com/x")
@@ -168,7 +198,7 @@ final class ScriptMakerTests: XCTestCase {
     func testPageWithNoTextSaysSo() async throws {
         let m = maker(fetch: { _ in "<script>x()</script>" })
         m.about = "https://a.com/x"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNil(url)
         XCTAssertEqual(m.problem, "That link has no text the app can read. Paste the text in instead.")
         XCTAssertTrue(calls.systems.isEmpty)
@@ -179,7 +209,7 @@ final class ScriptMakerTests: XCTestCase {
         let why = Trouble("That link isn't a web page the app can read. Paste the text in instead.")
         let m = maker(fetch: { _ in throw why })
         m.about = "https://arxiv.org/pdf/1.pdf"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNil(url)
         XCTAssertEqual(m.problem, why.errorDescription)
         XCTAssertTrue(calls.systems.isEmpty)
@@ -193,7 +223,7 @@ final class ScriptMakerTests: XCTestCase {
         m.copyWords = "PASTED"
         m.copyLink = "https://x"
         m.copyVideo = URL(fileURLWithPath: "/tmp/reel.mov")
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNil(m.problem)
         XCTAssertTrue(calls.texts.first?.contains("<copy_this_style>\nPASTED\n</copy_this_style>") ?? false)
         XCTAssertTrue(calls.links.isEmpty)
@@ -206,7 +236,7 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         m.style = .copy
         m.copyWords = "PASTED"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNotNil(url)
         XCTAssertTrue(calls.links.isEmpty)
     }
@@ -215,7 +245,7 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         m.about = "notes"
         m.copyWords = "PASTED"
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertFalse(calls.texts.first?.contains("PASTED") ?? true)
     }
 
@@ -225,7 +255,7 @@ final class ScriptMakerTests: XCTestCase {
         m.about = "notes"
         m.style = .copy
         m.copyLink = "https://x"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNil(url)
         XCTAssertTrue(m.problem?.hasPrefix("Getting a reel from a link needs yt-dlp.") ?? false)
         XCTAssertTrue(calls.links.isEmpty)
@@ -236,7 +266,7 @@ final class ScriptMakerTests: XCTestCase {
         m.about = "notes"
         m.style = .copy
         m.copyLink = "https://x"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertTrue(calls.texts.first?.contains("REEL") ?? false)
         XCTAssertEqual(url.flatMap(m.made)?.copy, "REEL")
         XCTAssertEqual(url.flatMap(m.made)?.style, "Copied")
@@ -249,7 +279,7 @@ final class ScriptMakerTests: XCTestCase {
         m.about = long
         m.style = .copy
         m.copyLink = "https://x"
-        let url = await m.generate()
+        let url = await one(m)
         let made = try XCTUnwrap(url.flatMap(m.made))
         XCTAssertEqual(ScriptMaker.longestKept, 20_000)
         XCTAssertEqual(made.copy?.count, 20_000)
@@ -264,7 +294,7 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker(reelFails: true)
         m.style = .copy
         m.copyLink = "https://x"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNil(url)
         XCTAssertEqual(m.problem, "That reel couldn't be fetched. Save the video and drop it in instead.")
     }
@@ -275,14 +305,14 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertEqual(m.styles.map(\.name), ["Punchy"])
         m.about = "notes"
         m.style = .saved("Punchy")
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertTrue(calls.systems.first?.contains("FAST") ?? false)
     }
 
     func testRateWritesAndReplaces() async throws {
         let m = maker()
         m.about = "notes"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         try m.rate(url, good: false, why: "slow")
         try m.rate(url, good: true, why: "fixed")
@@ -303,10 +333,10 @@ final class ScriptMakerTests: XCTestCase {
     func testFeedbackReachesTheNextScript() async throws {
         let m = maker()
         m.about = "notes"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         try m.rate(url, good: false, why: "slow hook")
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertTrue(calls.systems.last?.contains("slow hook") ?? false)
     }
 
@@ -315,11 +345,11 @@ final class ScriptMakerTests: XCTestCase {
         m.about = "notes"
         m.type = "Story"
         m.length = ScriptLength(seconds: 90)
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         m.length = .standard
         m.type = "Educational"
-        let next = await m.again(url)
+        let next = await oneAgain(m, url)
         XCTAssertEqual(next?.lastPathComponent, "My Title 2.md")
         XCTAssertTrue(calls.systems.last?.contains("225 words") ?? false)
         XCTAssertTrue(calls.systems.last?.contains("Tells one thing that happened") ?? false)
@@ -333,14 +363,14 @@ final class ScriptMakerTests: XCTestCase {
         m.about = "notes about cats"
         m.type = "Story"
         m.length = ScriptLength(seconds: 90)
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         let records = log.all()
         XCTAssertEqual(records.count, 1)
         let one = try XCTUnwrap(records.first)
         XCTAssertEqual(one.kind, "script")
         XCTAssertEqual(one.sent.system, calls.systems.first)
-        XCTAssertEqual(one.sent.text, calls.texts.first)
+        XCTAssertTrue(calls.texts.allSatisfy { $0.hasPrefix(one.sent.text) })
         XCTAssertEqual(one.sent.reader, "plan")
         XCTAssertEqual(one.output.file, url.lastPathComponent)
         XCTAssertEqual(one.output.title, "My Title")
@@ -364,32 +394,32 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         m.about = "one"
         m.style = .saved("Punchy")
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertEqual(record("one")?.input["styleSource"], "saved")
         XCTAssertEqual(record("one")?.pulled.first { $0.role == "style" }?.name, "Punchy")
         m.about = "two"
         m.style = .copy
         m.copyLink = "https://x"
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertEqual(record("two")?.input["styleSource"], "link")
         XCTAssertEqual(record("two")?.input["links"], "https://x")
         XCTAssertTrue(record("two")?.pulled.contains { $0.role == "reel" } ?? false)
         m.about = "three"
         m.copyWords = "PASTED"
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertEqual(record("three")?.input["styleSource"], "pasted")
         m.about = "four"
         m.style = .none
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertEqual(record("four")?.input["styleSource"], "none")
     }
 
     func testAgainWritesASecondRecordPointingAtTheFirst() async throws {
         let m = maker()
         m.about = "notes"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
-        let next = await m.again(url)
+        let next = await oneAgain(m, url)
         let records = log.all()
         XCTAssertEqual(records.count, 2)
         let first = try XCTUnwrap(m.made(url)?.log), second = try XCTUnwrap(next.flatMap { m.made($0)?.log })
@@ -402,7 +432,7 @@ final class ScriptMakerTests: XCTestCase {
     func testRatingAppendsFeedbackToTheRecord() async throws {
         let m = maker()
         m.about = "notes"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         try m.rate(url, good: false, why: "slow")
         try m.rate(url, good: true, why: "fixed")
@@ -416,7 +446,7 @@ final class ScriptMakerTests: XCTestCase {
     func testRatingAfterEditingKeepsTheEditedText() async throws {
         let m = maker()
         m.about = "notes"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         try Data("my own words\n".utf8).write(to: url)
         try m.rate(url, good: true, why: "close")
@@ -431,7 +461,7 @@ final class ScriptMakerTests: XCTestCase {
         logFolder = blocker.appendingPathComponent("generations")
         let m = maker()
         m.about = "notes"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         XCTAssertEqual(read(url), "a\n")
         XCTAssertNil(m.problem)
@@ -452,7 +482,7 @@ final class ScriptMakerTests: XCTestCase {
         m.about = "notes"
         m.style = .copy
         m.copyLink = "https://x"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         calls.answer = #"{"manifest":"M"}"#
         try await m.saveStyle(from: url, name: "Punchy")
@@ -474,7 +504,7 @@ final class ScriptMakerTests: XCTestCase {
         m.about = "notes"
         m.style = .copy
         m.copyLink = "https://x"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         calls.answer = #"{"manifest":"M"}"#
         do {
@@ -566,7 +596,7 @@ final class ScriptMakerTests: XCTestCase {
         m.about = "notes"
         m.style = .copy
         m.copyLink = "https://x"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         try FileManager.default.removeItem(at: library)
         calls.answer = #"{"manifest":"M"}"#
@@ -613,7 +643,7 @@ final class ScriptMakerTests: XCTestCase {
         m.refresh()
         XCTAssertTrue(m.libraryMissing)
         m.about = "notes"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNotNil(url)
     }
 
@@ -621,7 +651,7 @@ final class ScriptMakerTests: XCTestCase {
         slow = true
         let m = maker()
         m.about = "notes"
-        let task = Task { await m.generate() }
+        let task = Task { await one(m) }
         while calls.systems.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         m.cancel()
         let url = await task.value
@@ -635,12 +665,12 @@ final class ScriptMakerTests: XCTestCase {
         slow = true
         let m = maker()
         m.about = "notes"
-        let task = Task { await m.generate() }
+        let task = Task { await one(m) }
         while calls.systems.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
-        let second = await m.generate()
+        let second = await one(m)
         XCTAssertNil(second)
         XCTAssertNil(m.problem)
-        XCTAssertEqual(calls.systems.count, 1)
+        XCTAssertEqual(calls.systems.count, 3)
         m.cancel()
         _ = await task.value
     }
@@ -651,14 +681,14 @@ final class ScriptMakerTests: XCTestCase {
         slow = true
         let s = maker()
         let task = Task { try await s.saveStyle(from: first, name: "Punchy") }
-        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        while calls.systems.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(s.working, "Reading the style...")
         // One at a time: neither a second style nor a script starts.
         let again = try await s.saveStyle(from: first, name: "Other")
         XCTAssertFalse(again)
-        let script = await s.generate()
+        let script = await one(s)
         XCTAssertNil(script)
-        XCTAssertEqual(calls.systems.count, 2)
+        XCTAssertEqual(calls.systems.count, 4)
         s.cancel()
         let done = try await task.value
         XCTAssertFalse(done)
@@ -673,7 +703,7 @@ final class ScriptMakerTests: XCTestCase {
         slow = true
         let s = maker()
         let task = Task { try await s.addToStyle("Punchy", from: first) }
-        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        while calls.systems.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(s.working, "Reading the style...")
         s.cancel()
         let done = try await task.value
@@ -686,7 +716,7 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         m.about = "notes"
         var urls: [URL] = []
-        for _ in 0..<102 { if let u = await m.generate() { urls.append(u) } }
+        for _ in 0..<102 { if let u = await one(m) { urls.append(u) } }
         XCTAssertEqual(urls.count, 102)
         XCTAssertNil(m.made(urls[0]))
         XCTAssertNil(m.made(urls[1]))
@@ -704,12 +734,12 @@ final class ScriptMakerTests: XCTestCase {
     func testCancelAgain() async throws {
         let m = maker()
         m.about = "notes"
-        let made = await m.generate()
+        let made = await one(m)
         let first = try XCTUnwrap(made)
         slow = true
         let s = maker()
-        let task = Task { await s.again(first) }
-        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        let task = Task { await oneAgain(s, first) }
+        while calls.systems.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertNotNil(s.working)
         s.cancel()
         let url = await task.value
@@ -760,7 +790,7 @@ final class ScriptMakerTests: XCTestCase {
         m.style = .copy
         m.about = "notes"
         let says = m.cantStart()
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNil(url)
         XCTAssertEqual(m.problem, says)
     }
@@ -770,7 +800,7 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         m.about = "notes"
         XCTAssertFalse(m.writingScript)
-        let task = Task { await m.generate() }
+        let task = Task { await one(m) }
         while calls.systems.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(m.writingScript)
         XCTAssertNotNil(m.working)
@@ -782,7 +812,7 @@ final class ScriptMakerTests: XCTestCase {
     func testWritingScriptIsFalseAfterFinishing() async {
         let m = maker()
         m.about = "notes"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNotNil(url)
         XCTAssertFalse(m.writingScript)
     }
@@ -790,12 +820,12 @@ final class ScriptMakerTests: XCTestCase {
     func testWritingScriptIsTrueDuringAgain() async throws {
         let m = maker()
         m.about = "notes"
-        let made = await m.generate()
+        let made = await one(m)
         let first = try XCTUnwrap(made)
         slow = true
         let s = maker()
-        let task = Task { await s.again(first) }
-        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        let task = Task { await oneAgain(s, first) }
+        while calls.systems.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(s.writingScript)
         s.cancel()
         _ = await task.value
@@ -808,7 +838,7 @@ final class ScriptMakerTests: XCTestCase {
         slow = true
         let s = maker()
         let task = Task { try await s.saveStyle(from: first, name: "Punchy") }
-        while calls.systems.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        while calls.systems.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(s.working, "Reading the style...")
         XCTAssertFalse(s.writingScript)
         s.cancel()
@@ -818,7 +848,7 @@ final class ScriptMakerTests: XCTestCase {
     func testWritingScriptIsFalseAfterAFailure() async {
         let m = maker(fetch: { _ in throw Trouble("down") })
         m.about = "see https://a.com/x"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNil(url)
         XCTAssertFalse(m.writingScript)
         XCTAssertNotNil(m.problem)
@@ -827,14 +857,14 @@ final class ScriptMakerTests: XCTestCase {
     func testAFailedWriteLeavesTheProblemAndACancelledOneDoesNot() async throws {
         let failing = maker(fetch: { _ in throw Trouble("down") })
         failing.about = "https://a.com/x"
-        _ = await failing.generate()
+        _ = await one(failing)
         XCTAssertEqual(failing.problem, "down")
         XCTAssertNil(failing.working)
 
         slow = true
         let m = maker()
         m.about = "notes"
-        let task = Task { await m.generate() }
+        let task = Task { await one(m) }
         while calls.systems.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         m.cancel()
         _ = await task.value
@@ -844,10 +874,10 @@ final class ScriptMakerTests: XCTestCase {
     /// The next write clears the last one's problem.
     func testTheNextWriteClearsTheProblem() async {
         let m = maker()
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertNotNil(m.problem)
         m.about = "notes"
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNotNil(url)
         XCTAssertNil(m.problem)
     }
@@ -855,7 +885,7 @@ final class ScriptMakerTests: XCTestCase {
     func testALinkInsideAboutIsFetched() async throws {
         let m = maker()
         m.about = "Make a video about https://a.com/x. Keep it short."
-        let url = await m.generate()
+        let url = await one(m)
         XCTAssertNotNil(url)
         XCTAssertEqual(calls.fetched.map(\.absoluteString), ["https://a.com/x"])
         XCTAssertTrue(calls.texts[0].contains("<page link=\"https://a.com/x\">"))
@@ -865,9 +895,9 @@ final class ScriptMakerTests: XCTestCase {
     func testAgainDoesNotDoubleCountALinkInASentence() async throws {
         let m = maker()
         m.about = "Make a video about https://a.com/x."
-        let made = await m.generate()
+        let made = await one(m)
         let first = try XCTUnwrap(made)
-        let again = await m.again(first)
+        let again = await oneAgain(m, first)
         let second = try XCTUnwrap(again)
         XCTAssertEqual(m.made(second)?.links, ["https://a.com/x"])
     }
@@ -898,7 +928,7 @@ final class ScriptMakerTests: XCTestCase {
         slow = true
         let m = maker()
         m.about = "notes"
-        let task = Task { await m.generate() }
+        let task = Task { await one(m) }
         while calls.systems.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         m.sheetClosed()
         XCTAssertTrue(m.writingScript)
@@ -911,13 +941,13 @@ final class ScriptMakerTests: XCTestCase {
         m.about = "https://a.com/x"
         m.startedFromSheet()
         m.sheetClosed()
-        _ = await m.generate()
+        _ = await one(m)
         XCTAssertEqual(m.problem, "down")
     }
 
     // MARK: The window's words
 
-    private static let entries = ["Generate Script", "Rate a script", "Copy a style", "Content library folder"]
+    private static let entries = ["Generate Script", "Rate a script", "Train on this", "Copy a style", "Content library folder"]
 
     private var scriptHelp: [HelpSection.Entry] { HelpCatalog.sections.first { $0.title == "Script" }?.entries ?? [] }
 
@@ -958,7 +988,7 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         XCTAssertTrue(m.audiences.isEmpty)
         m.about = "notes"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         XCTAssertFalse(calls.systems.last?.contains("audience") ?? true)
         XCTAssertEqual(log.all().first?.input["audience"], "None")
@@ -971,7 +1001,7 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         m.about = "notes"
         m.audience = "Founders"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         XCTAssertTrue(calls.systems.last?.contains("<audience name=\"Founders\">\nBusy. Never say synergy.\n</audience>") ?? false)
         let one = try XCTUnwrap(log.all().first)
@@ -997,10 +1027,10 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         m.about = "notes"
         m.audience = "Founders"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         m.audience = ""
-        let next = await m.again(url)
+        let next = await oneAgain(m, url)
         XCTAssertEqual(next.flatMap(m.made)?.audience, "Founders")
         XCTAssertTrue(calls.systems.last?.contains("<audience name=\"Founders\">") ?? false)
         XCTAssertEqual(log.all().last?.input["audience"], "Founders")
@@ -1019,10 +1049,331 @@ final class ScriptMakerTests: XCTestCase {
         let m = maker()
         m.about = "notes"
         m.audience = "Founders"
-        let made = await m.generate()
+        let made = await one(m)
         let url = try XCTUnwrap(made)
         try m.rate(url, good: true, why: "nice")
         XCTAssertEqual(m.rating(url)?.audience, "Founders")
         XCTAssertTrue((read(library.appendingPathComponent("_Playbook/script-feedback.md")) ?? "").contains("| 60 seconds | Founders"))
+    }
+
+    // MARK: Three versions, pick one, train on this
+
+    private func scriptFiles() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: scripts.path)) ?? []).sorted()
+    }
+
+    func testThreeCallsRunWithTheThreeAngleLines() async throws {
+        let m = maker()
+        m.about = "notes"
+        await m.generate()
+        XCTAssertEqual(calls.texts.count, 3)
+        for angle in ScriptAngle.allCases {
+            XCTAssertEqual(calls.texts.filter { $0.hasSuffix("\n\n" + angle.line) }.count, 1, angle.label)
+        }
+        XCTAssertEqual(Set(calls.systems).count, 1)
+        XCTAssertEqual(m.choices?.items.map(\.angle), [.story, .cost, .claim])
+        XCTAssertEqual(m.choices?.missed, 0)
+        XCTAssertEqual(m.choices?.long, false)
+        XCTAssertNil(m.problem)
+        XCTAssertFalse(m.writingScript)
+    }
+
+    func testNothingIsWrittenToTheScriptsFolderBeforeUseThis() async throws {
+        distinct = true
+        let m = maker()
+        m.about = "notes"
+        await m.generate()
+        XCTAssertEqual(scriptFiles(), [])
+        let record = try XCTUnwrap(log.all().first)
+        XCTAssertEqual(record.drafts?.map(\.angle), ["Story", "Cost", "Claim"])
+        XCTAssertEqual(record.drafts?.map(\.title), ["T-Story", "T-Cost", "T-Claim"])
+        XCTAssertTrue(record.drafts?.allSatisfy { $0.user.hasPrefix(record.sent.text) } ?? false)
+        XCTAssertNil(record.picked)
+        XCTAssertEqual(record.output.file, "")
+        XCTAssertEqual(record.output.text, "")
+        XCTAssertEqual(record.app, "test")
+        XCTAssertNil(record.failed)
+    }
+
+    func testUseThisMakesOneFileAndSetsPickedAndOutput() async throws {
+        distinct = true
+        let m = maker()
+        m.about = "notes"
+        await m.generate()
+        let made = await m.use(.cost)
+        let url = try XCTUnwrap(made)
+        XCTAssertEqual(scriptFiles(), ["T-Cost.md"])
+        XCTAssertEqual(read(url), "line-Cost\n")
+        let record = try XCTUnwrap(log.all().first)
+        XCTAssertEqual(log.all().count, 1)
+        XCTAssertEqual(record.picked, "Cost")
+        XCTAssertEqual(record.output.title, "T-Cost")
+        XCTAssertEqual(record.output.file, "T-Cost.md")
+        XCTAssertEqual(record.output.text, "line-Cost\n")
+        XCTAssertEqual(m.made(url)?.log, record.id)
+        XCTAssertNil(m.choices)
+        XCTAssertNil(m.problem)
+        // The other two stay in the log only.
+        XCTAssertEqual(record.drafts?.count, 3)
+    }
+
+    func testDiscardDropsThemAndTheyStayInTheLog() async throws {
+        let m = maker()
+        m.about = "notes"
+        await m.generate()
+        m.discard()
+        XCTAssertNil(m.choices)
+        let used = await m.use(.story)
+        XCTAssertNil(used)
+        XCTAssertEqual(scriptFiles(), [])
+        XCTAssertEqual(log.all().first?.drafts?.count, 3)
+    }
+
+    func testOneFailingStillOffersTwo() async throws {
+        failOn = "costs the viewer"
+        let m = maker()
+        m.about = "notes"
+        await m.generate()
+        XCTAssertEqual(m.choices?.items.map(\.angle), [.story, .claim])
+        XCTAssertEqual(m.choices?.missed, 1)
+        XCTAssertNil(m.problem)
+        let record = try XCTUnwrap(log.all().first)
+        XCTAssertEqual(record.failed?.map(\.angle), ["Cost"])
+        XCTAssertEqual(record.failed?.first?.message, "No answer for costs the viewer")
+        XCTAssertEqual(record.failed?.first?.text, record.sent.text + "\n\n" + ScriptAngle.cost.line)
+        XCTAssertEqual(record.drafts?.map(\.angle), ["Story", "Claim"])
+    }
+
+    func testAllFailingSetsTheProblem() async throws {
+        failOn = "<about>"
+        let m = maker()
+        m.about = "notes"
+        await m.generate()
+        XCTAssertNil(m.choices)
+        XCTAssertEqual(m.problem, "No answer for <about>")
+        XCTAssertEqual(scriptFiles(), [])
+        XCTAssertEqual(log.all(), [])
+        XCTAssertFalse(m.writingScript)
+    }
+
+    func testCancelCancelsAllAndLeavesNothing() async throws {
+        slow = true
+        let m = maker()
+        m.about = "notes"
+        let task = Task { await m.generate() }
+        while calls.systems.count < 3 { try await Task.sleep(for: .milliseconds(10)) }
+        m.cancel()
+        await task.value
+        XCTAssertNil(m.choices)
+        XCTAssertNil(m.problem)
+        XCTAssertNil(m.working)
+        XCTAssertFalse(m.writingScript)
+        XCTAssertEqual(scriptFiles(), [])
+        XCTAssertEqual(log.all(), [])
+    }
+
+    func testAgainAlsoMakesThree() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await one(m)
+        let url = try XCTUnwrap(made)
+        await m.again(url)
+        XCTAssertEqual(calls.texts.count, 6)
+        XCTAssertEqual(m.choices?.items.count, 3)
+        XCTAssertEqual(scriptFiles(), ["My Title.md"])
+        XCTAssertEqual(log.all().compactMap(\.again), [try XCTUnwrap(m.made(url)?.log)])
+    }
+
+    func testPickOneSurvivesATakeStarting() async throws {
+        let m = maker()
+        m.about = "notes"
+        await m.generate()
+        // A take starting calls cancel(): nothing is running, so the three stay.
+        m.cancel()
+        XCTAssertEqual(m.choices?.items.count, 3)
+        let used = await m.use(.claim)
+        XCTAssertNotNil(used)
+    }
+
+    func testLongScriptsAreOpeningsAndUseThisWritesTheRest() async throws {
+        distinct = true
+        let m = maker()
+        m.about = "notes"
+        m.length = ScriptLength(seconds: 180)
+        await m.generate()
+        XCTAssertEqual(calls.texts.count, 3)
+        XCTAssertTrue(calls.texts.allSatisfy { $0.contains("Write only the first part.") })
+        XCTAssertEqual(m.choices?.long, true)
+        XCTAssertEqual(m.choices?.items.first?.text, "## H\n\nline-Story\n")
+        XCTAssertEqual(scriptFiles(), [])
+        let made = await m.use(.story)
+        let url = try XCTUnwrap(made)
+        XCTAssertEqual(calls.texts.count, 4)
+        let last = try XCTUnwrap(calls.texts.last)
+        XCTAssertTrue(last.contains("<chosen_opening>\n## H\n\nline-Story\n\n</chosen_opening>"))
+        XCTAssertTrue(last.contains("Keep this part word for word as the first part and write the remaining parts after it."))
+        XCTAssertFalse(last.contains("Angle:"))
+        let text = try XCTUnwrap(read(url))
+        XCTAssertTrue(text.hasPrefix("## H\n\nline-Story\n"))
+        XCTAssertEqual(text, "## H\n\nline-Story\n\n## R\n\nrest\n")
+        XCTAssertEqual(scriptFiles(), ["T-Story.md"])
+        let record = try XCTUnwrap(log.all().first)
+        XCTAssertEqual(record.picked, "Story")
+        XCTAssertEqual(record.output.text, text)
+        XCTAssertEqual(record.rest?.text, last)
+        XCTAssertNil(m.choices)
+    }
+
+    func testAFailingRestBringsTheOpeningsBack() async throws {
+        failOn = "<chosen_opening>"
+        let m = maker()
+        m.about = "notes"
+        m.length = ScriptLength(seconds: 180)
+        await m.generate()
+        let made = await m.use(.cost)
+        XCTAssertNil(made)
+        XCTAssertEqual(m.problem, "No answer for <chosen_opening>")
+        XCTAssertEqual(m.choices?.items.count, 3)
+        XCTAssertFalse(m.writingScript)
+        XCTAssertNil(m.working)
+        XCTAssertEqual(scriptFiles(), [])
+        XCTAssertEqual(log.all().first?.failed?.map(\.angle), ["Rest"])
+        XCTAssertTrue(log.all().first?.failed?.first?.text?.contains("<chosen_opening>") ?? false)
+        XCTAssertNil(log.all().first?.picked)
+    }
+
+    func testCancellingTheRestLeavesTheOpeningsAndNoFile() async throws {
+        slowRest = true
+        let m = maker()
+        m.about = "notes"
+        m.length = ScriptLength(seconds: 180)
+        await m.generate()
+        let task = Task { await m.use(.story) }
+        while calls.texts.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(m.working, "Writing the rest...")
+        XCTAssertTrue(m.writingScript)
+        m.cancel()
+        let url = await task.value
+        XCTAssertNil(url)
+        XCTAssertNil(m.problem)
+        XCTAssertEqual(m.choices?.items.count, 3)
+        XCTAssertEqual(scriptFiles(), [])
+    }
+
+    func testTrainOnThisKeepsTheFinalTheDiffAndWhy() async throws {
+        distinct = true
+        let m = maker()
+        m.about = "notes"
+        await m.generate()
+        let made = await m.use(.claim)
+        let url = try XCTUnwrap(made)
+        try m.train(url, why: "  keeps it plain ")
+        var trained = try XCTUnwrap(log.all().first?.trained)
+        XCTAssertEqual(trained.count, 1)
+        XCTAssertEqual(trained[0].final, "line-Claim\n")
+        XCTAssertFalse(trained[0].changed)
+        XCTAssertEqual(trained[0].removed, [])
+        XCTAssertEqual(trained[0].added, [])
+        XCTAssertEqual(trained[0].why, "keeps it plain")
+        XCTAssertEqual(trained[0].at, Date(timeIntervalSince1970: 1_800_000_000))
+        try Data("line-Claim\n\nA new line.\n".utf8).write(to: url)
+        try m.train(url, why: "added")
+        trained = try XCTUnwrap(log.all().first?.trained)
+        XCTAssertEqual(trained.count, 2)
+        XCTAssertTrue(trained[1].changed)
+        XCTAssertEqual(trained[1].added, ["A new line."])
+        XCTAssertEqual(trained[1].removed, [])
+        XCTAssertEqual(trained[1].final, "line-Claim\n\nA new line.\n")
+        XCTAssertEqual(trained[1].why, "added")
+    }
+
+    func testTrainOnThisNeedsAScriptWrittenHere() throws {
+        let m = maker()
+        XCTAssertThrowsError(try m.train(scripts.appendingPathComponent("x.md"), why: ""))
+    }
+
+    func testTrainedScriptsReachTheNextWriteAsExamples() async throws {
+        distinct = true
+        let m = maker()
+        m.about = "notes"
+        await m.generate()
+        XCTAssertFalse(calls.systems.last?.contains("approved_examples") ?? true)
+        XCTAssertFalse(log.all().first?.pulled.contains { $0.role == "examples" } ?? true)
+        let made = await m.use(.story)
+        let url = try XCTUnwrap(made)
+        try Data("My approved script.\n".utf8).write(to: url)
+        try m.train(url, why: "")
+        let next = maker()
+        next.about = "again"
+        await next.generate()
+        let system = try XCTUnwrap(calls.systems.last)
+        XCTAssertTrue(system.contains("<approved_examples>\n<example>\nMy approved script."))
+        XCTAssertTrue(system.contains("<openings_passed_over>\nline-Cost\nline-Claim\n</openings_passed_over>"))
+        XCTAssertTrue(log.all().contains { $0.input["about"] == "again" && $0.pulled.contains { $0.role == "examples" && $0.name == "Approved scripts" } })
+    }
+
+    func testARestThatRepeatsTheOpeningNeverDoublesPartOne() async throws {
+        distinct = true
+        // The model gives the opening again as its first part, then one more part with no heading.
+        restAnswer = #"{"title":"Rest","parts":[{"heading":"H","lines":["line-Story"]},{"heading":"","lines":["more"]}]}"#
+        let m = maker()
+        m.about = "notes"
+        m.length = ScriptLength(seconds: 180)
+        await m.generate()
+        let made = await m.use(.story)
+        let text = try XCTUnwrap(read(try XCTUnwrap(made)))
+        XCTAssertEqual(text, "## H\n\nline-Story\n\n## Part 2\n\nmore\n")
+        XCTAssertEqual(text.components(separatedBy: "line-Story").count, 2)
+    }
+
+    func testARestThatRepeatsTheOpeningWithOtherWordsIsAlsoDroppedByHeading() async throws {
+        distinct = true
+        restAnswer = #"{"title":"Rest","parts":[{"heading":" h ","lines":["a slightly different opening"]},{"heading":"R","lines":["rest"]}]}"#
+        let m = maker()
+        m.about = "notes"
+        m.length = ScriptLength(seconds: 180)
+        await m.generate()
+        let made = await m.use(.story)
+        XCTAssertEqual(read(try XCTUnwrap(made)), "## H\n\nline-Story\n\n## R\n\nrest\n")
+    }
+
+    func testARestThatIsOnlyTheOpeningFailsAndBringsTheOpeningsBack() async throws {
+        distinct = true
+        restAnswer = #"{"title":"Rest","parts":[{"heading":"H","lines":["line-Story"]}]}"#
+        let m = maker()
+        m.about = "notes"
+        m.length = ScriptLength(seconds: 180)
+        await m.generate()
+        let made = await m.use(.story)
+        XCTAssertNil(made)
+        XCTAssertEqual(m.problem, "The rest came back empty. Try again.")
+        XCTAssertEqual(m.choices?.items.count, 3)
+        XCTAssertEqual(scriptFiles(), [])
+        XCTAssertEqual(log.all().first?.failed?.map(\.angle), ["Rest"])
+    }
+
+    func testPickOneShowsInTheSidePanelNeverTheOverlay() {
+        XCTAssertEqual(PrompterLayout.overlay.forPicking, .side)
+        XCTAssertEqual(PrompterLayout.hidden.forPicking, .side)
+        XCTAssertEqual(PrompterLayout.side.forPicking, .side)
+    }
+
+    func testThePanelMovesOnlyWhenIdleAndUntouched() {
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .overlay, atStart: .overlay, idle: true), .side)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .hidden, atStart: .hidden, idle: true), .side)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .overlay, atStart: .overlay, idle: false), .overlay)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .hidden, atStart: .overlay, idle: true), .hidden)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .overlay, atStart: .side, idle: true), .overlay)
+        XCTAssertEqual(PrompterLayout.whenPicking(now: .side, atStart: .side, idle: true), .side)
+    }
+
+    func testTrainWithTheRunRecordGoneSaysSo() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await one(m)
+        let url = try XCTUnwrap(made)
+        try FileManager.default.removeItem(at: logFolder)
+        XCTAssertThrowsError(try m.train(url, why: "")) { XCTAssertEqual($0.localizedDescription, "This script's run record can't be found.") }
+        XCTAssertThrowsError(try m.train(scripts.appendingPathComponent("other.md"), why: "")) { XCTAssertEqual($0.localizedDescription, "This script wasn't written here.") }
     }
 }

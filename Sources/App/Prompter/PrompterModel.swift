@@ -4,6 +4,15 @@ import Foundation
 enum PrompterLayout: String, CaseIterable {
     case side, overlay, hidden
 
+    /// Where Pick one shows: the side panel, never the box over the picture.
+    var forPicking: PrompterLayout { self == .side ? self : .side }
+
+    /// The layout after the three versions arrive. Pick one shows in the side panel, so a hidden panel or the box over the picture moves
+    /// to it, but only when no take is running and the person has not changed the layout since Generate was clicked.
+    static func whenPicking(now: PrompterLayout, atStart: PrompterLayout, idle: Bool) -> PrompterLayout {
+        idle && now == atStart ? now.forPicking : now
+    }
+
     var next: PrompterLayout {
         switch self {
         case .side: return .overlay

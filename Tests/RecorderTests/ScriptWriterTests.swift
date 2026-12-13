@@ -320,4 +320,71 @@ final class ScriptWriterTests: XCTestCase {
         a.audience = ContentLibrary.Choice(name: "A\"B", text: "t")
         XCTAssertTrue(ScriptWriter.system(a).contains("<audience name=\"A%22B\">"))
     }
+
+    // MARK: Three angles, openings, examples
+
+    func testWithoutAnAngleTheTextIsExactlyAsBefore() {
+        XCTAssertEqual(ScriptWriter.text(ask()), "<about>\nMy topic\n</about>")
+        XCTAssertEqual(ScriptWriter.text(ask(), angle: nil, stage: .whole), ScriptWriter.text(ask()))
+        let system = ScriptWriter.system(ask())
+        XCTAssertFalse(system.contains("approved"))
+        XCTAssertTrue(system.hasSuffix("</type>"))
+        XCTAssertEqual(ScriptWriter.pulled(ask()).map(\.role), ["type"])
+    }
+
+    func testTheAngleIsOneLineAddedToTheUserTextOnly() {
+        let base = ScriptWriter.text(ask())
+        XCTAssertEqual(ScriptAngle.allCases.map(\.label), ["Story", "Cost", "Claim"])
+        for angle in ScriptAngle.allCases {
+            XCTAssertEqual(ScriptWriter.text(ask(), angle: angle), base + "\n\n" + angle.line)
+            XCTAssertFalse(angle.line.contains("\n"))
+        }
+        XCTAssertEqual(ScriptAngle.cost.line, "Angle: open on what the problem costs the viewer right now, in time, money or risk, using only numbers the source gives.")
+        XCTAssertEqual(ScriptAngle.story.line, "Angle: open on one specific moment, a person, a place, what happened.")
+        XCTAssertEqual(ScriptAngle.claim.line, "Angle: open on the belief the viewer holds that this script flips, said plainly.")
+    }
+
+    func testAnOpeningIsOnlyTheFirstPartWithItsHeading() async throws {
+        let seen = Seen()
+        let two = #"{"title":"T","parts":[{"heading":"Hook","lines":["a"]},{"heading":"More","lines":["b"]}]}"#
+        let written = try await ScriptWriter.write(ask(seconds: 180), angle: .claim, stage: .opening, run: run(two, seen))
+        XCTAssertTrue(seen.text.hasSuffix("Write only the first part."))
+        XCTAssertTrue(seen.text.contains(ScriptAngle.claim.line))
+        XCTAssertEqual(written.parts.map(\.heading), ["Hook"])
+        XCTAssertEqual(written.markdown, "## Hook\n\na\n")
+    }
+
+    func testTheRestKeepsTheOpeningInItsOwnTagAndCountsFromPartTwo() async throws {
+        let seen = Seen()
+        let rest = #"{"title":"T","parts":[{"heading":"","lines":["b"]},{"heading":"","lines":["c"]}]}"#
+        let written = try await ScriptWriter.write(ask(seconds: 180), stage: .rest(opening: "## Hook\n\na\n"), run: run(rest, seen))
+        XCTAssertTrue(seen.text.contains("<chosen_opening>\n## Hook\n\na\n\n</chosen_opening>"))
+        XCTAssertTrue(seen.text.hasSuffix("Keep this part word for word as the first part and write the remaining parts after it. Return only the parts after the opening, and do not repeat the opening; it is added for you."))
+        XCTAssertFalse(seen.text.contains("Angle:"))
+        XCTAssertEqual(written.parts.map(\.heading), ["Part 2", "Part 3"])
+    }
+
+    func testExamplesAreInTheSystemTextWithTheRuleAndInPulled() {
+        var asked = ask()
+        asked.examples = [ScriptExample(final: "FINAL ONE", passedOver: ["open A", "open B"]), ScriptExample(final: "FINAL TWO")]
+        let system = ScriptWriter.system(asked)
+        XCTAssertTrue(system.contains("scripts the person approved after editing; match how they are written and what they keep, never copy their words or facts"))
+        XCTAssertTrue(system.hasSuffix("<approved_examples>\n<example>\nFINAL ONE\n<openings_passed_over>\nopen A\nopen B\n</openings_passed_over>\n</example>\n<example>\nFINAL TWO\n</example>\n</approved_examples>"))
+        let pulled = ScriptWriter.pulled(asked).first { $0.role == "examples" }
+        XCTAssertEqual(pulled?.name, "Approved scripts")
+        XCTAssertEqual(pulled?.characters, "<example>\nFINAL ONE\n<openings_passed_over>\nopen A\nopen B\n</openings_passed_over>\n</example>\n<example>\nFINAL TWO\n</example>".count)
+        // Without them the system text is the same as an ask that never had any.
+        XCTAssertEqual(ScriptWriter.system(ask()), ScriptWriter.system(ScriptAsk(about: "My topic", type: ContentLibrary.Choice(name: "Educational", text: "TEACH"))))
+    }
+
+    func testExamplesCountTowardTheLargestSystem() async {
+        var asked = ask()
+        asked.examples = [ScriptExample(final: String(repeating: "x", count: ScriptWriter.largestSystem))]
+        do {
+            _ = try await ScriptWriter.write(asked, run: run(answer))
+            XCTFail("should be refused")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("too big"))
+        }
+    }
 }

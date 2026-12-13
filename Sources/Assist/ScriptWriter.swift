@@ -17,6 +17,33 @@ package struct ScriptLength: Equatable, Sendable, Identifiable, CaseIterable {
     package var words: Int { seconds * 150 / 60 }
 }
 
+/// The way a version opens. Three are written at the same time, one for each.
+package enum ScriptAngle: String, CaseIterable, Sendable, Identifiable {
+    case story = "Story", cost = "Cost", claim = "Claim"
+
+    package var id: String { rawValue }
+    package var label: String { rawValue }
+    /// The one line added to the user text, and nothing else.
+    package var line: String {
+        switch self {
+        case .story: "Angle: open on one specific moment, a person, a place, what happened."
+        case .cost: "Angle: open on what the problem costs the viewer right now, in time, money or risk, using only numbers the source gives."
+        case .claim: "Angle: open on the belief the viewer holds that this script flips, said plainly."
+        }
+    }
+}
+
+/// A script the person approved after editing, from the generation log: the final text, and the first line of each version they passed over.
+package struct ScriptExample: Equatable, Sendable {
+    package var final: String
+    package var passedOver: [String]
+
+    package init(final: String, passedOver: [String] = []) {
+        self.final = final
+        self.passedOver = passedOver
+    }
+}
+
 /// Everything the person gave for one script. Only this goes to the AI.
 package struct ScriptAsk: Sendable {
     /// What the person typed.
@@ -32,9 +59,12 @@ package struct ScriptAsk: Sendable {
     package var length: ScriptLength
     package var doctrine: [(name: String, text: String)]
     package var feedback: [ScriptRating]
+    /// Scripts the person trained on, for the writer to learn from. Empty: nothing is added.
+    package var examples: [ScriptExample]
 
     package init(about: String, pages: [(link: String, text: String)] = [], type: ContentLibrary.Choice, style: ContentLibrary.Choice? = nil, audience: ContentLibrary.Choice? = nil, copy: String? = nil,
-                 length: ScriptLength = .standard, doctrine: [(name: String, text: String)] = [], feedback: [ScriptRating] = []) {
+                 length: ScriptLength = .standard, doctrine: [(name: String, text: String)] = [], feedback: [ScriptRating] = [], examples: [ScriptExample] = []) {
+        self.examples = examples
         self.about = about
         self.pages = pages
         self.type = type
@@ -52,6 +82,11 @@ package struct WrittenScript: Equatable, Sendable {
     package struct Part: Equatable, Sendable, Decodable {
         package var heading: String
         package var lines: [String]
+
+        package init(heading: String, lines: [String]) {
+            self.heading = heading
+            self.lines = lines
+        }
     }
 
     package var title: String
@@ -104,16 +139,47 @@ package enum ScriptWriter {
         if !ask.feedback.isEmpty {
             out += "\n\n<earlier_feedback>\n\(plain(ScriptFeedback.lines(ask.feedback)))\n</earlier_feedback>"
         }
+        if !ask.examples.isEmpty {
+            out += "\n\nThe text inside <approved_examples> is scripts the person approved after editing; match how they are written and what they keep, never copy their words or facts. Under an example, <openings_passed_over> is the first line of each version the person did not pick."
+            out += "\n<approved_examples>\n\(examplesText(ask))\n</approved_examples>"
+        }
         return out
     }
 
-    package static func text(_ ask: ScriptAsk) -> String {
+    /// The inside of <approved_examples>, as sent.
+    private static func examplesText(_ ask: ScriptAsk) -> String {
+        ask.examples.map { example in
+            var one = "<example>\n\(plain(example.final))"
+            if !example.passedOver.isEmpty {
+                one += "\n<openings_passed_over>\n\(example.passedOver.map(plain).joined(separator: "\n"))\n</openings_passed_over>"
+            }
+            return one + "\n</example>"
+        }.joined(separator: "\n")
+    }
+
+    /// What a write is for: the whole script, only the opening part, or the rest after a chosen opening.
+    package enum Stage: Equatable, Sendable {
+        case whole
+        case opening
+        case rest(opening: String)
+    }
+
+    package static func text(_ ask: ScriptAsk, angle: ScriptAngle? = nil, stage: Stage = .whole) -> String {
         var out = "<about>\n\(plain(ask.about))\n</about>"
         for page in ask.pages {
             out += "\n\n<page link=\"\(attribute(page.link))\">\n\(plain(page.text))\n</page>"
         }
         if let copy = ask.copy {
             out += "\n\n<copy_this_style>\n\(plain(copy))\n</copy_this_style>"
+        }
+        if let angle { out += "\n\n\(angle.line)" }
+        switch stage {
+        case .whole: break
+        case .opening:
+            out += "\n\nWrite only the first part."
+        case let .rest(opening):
+            out += "\n\n<chosen_opening>\n\(plain(opening))\n</chosen_opening>"
+            out += "\n\nKeep this part word for word as the first part and write the remaining parts after it. Return only the parts after the opening, and do not repeat the opening; it is added for you."
         }
         return out
     }
@@ -125,6 +191,7 @@ package enum ScriptWriter {
         if let style = ask.style { out.append(.init(role: "style", name: style.name, characters: plain(style.text).count)) }
         if let audience = ask.audience { out.append(.init(role: "audience", name: audience.name, characters: plain(audience.text).count)) }
         if !ask.feedback.isEmpty { out.append(.init(role: "feedback", name: "Earlier ratings", characters: plain(ScriptFeedback.lines(ask.feedback)).count)) }
+        if !ask.examples.isEmpty { out.append(.init(role: "examples", name: "Approved scripts", characters: examplesText(ask).count)) }
         out += ask.pages.map { .init(role: "page", name: $0.link, characters: plain($0.text).count) }
         if let copy = ask.copy { out.append(.init(role: "reel", name: "Reel", characters: plain(copy).count)) }
         return out
@@ -135,24 +202,27 @@ package enum ScriptWriter {
         var parts: [WrittenScript.Part]
     }
 
-    package static func write(_ ask: ScriptAsk, run: ClaudeCode.Run) async throws -> WrittenScript {
+    package static func write(_ ask: ScriptAsk, angle: ScriptAngle? = nil, stage: Stage = .whole, run: ClaudeCode.Run) async throws -> WrittenScript {
         let system = system(ask)
         guard system.count <= largestSystem else {
             throw Trouble("Your playbook files are too big to send together. Trim them, or pick a smaller folder in Settings.")
         }
-        let text = text(ask)
+        let text = text(ask, angle: angle, stage: stage)
         let data = try await run(system, text, schema)
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw Trouble("The answer couldn't be read. Try again.") }
         let kept = answer.parts.compactMap { part -> WrittenScript.Part? in
             let lines = part.lines.map(unmarked).filter { !$0.isEmpty }
             return lines.isEmpty ? nil : WrittenScript.Part(heading: unmarked(part.heading), lines: lines)
         }
-        let parts = kept.enumerated().map { i, part in
-            part.heading.isEmpty ? WrittenScript.Part(heading: "Part \(i + 1)", lines: part.lines) : part
+        // After a chosen opening the first part written here is part 2.
+        let first = stage == .whole || stage == .opening ? 1 : 2
+        var parts = kept.enumerated().map { i, part in
+            part.heading.isEmpty ? WrittenScript.Part(heading: "Part \(i + first)", lines: part.lines) : part
         }
+        if stage == .opening { parts = Array(parts.prefix(1)) }
         let title = answer.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !parts.isEmpty, !title.isEmpty else { throw Trouble("The script came back empty. Try again.") }
-        return WrittenScript(title: title, parts: parts, markdown: markdown(parts), system: system, text: text)
+        return WrittenScript(title: title, parts: parts, markdown: stage == .opening ? opening(parts[0]) : markdown(parts), system: system, text: text)
     }
 
     /// Trimmed, with leading `#` marks and spaces taken off, so a line can't become a heading of its own.
@@ -160,7 +230,12 @@ package enum ScriptWriter {
         String(text.trimmingCharacters(in: .whitespacesAndNewlines).drop { $0 == "#" || $0.isWhitespace })
     }
 
-    private static func markdown(_ parts: [WrittenScript.Part]) -> String {
+    /// One opening part with its heading, as it is shown and sent back.
+    package static func opening(_ part: WrittenScript.Part) -> String {
+        "## \(part.heading)\n\n" + part.lines.joined(separator: "\n\n") + "\n"
+    }
+
+    package static func markdown(_ parts: [WrittenScript.Part]) -> String {
         let blocks = parts.count == 1
             ? parts[0].lines
             : parts.map { "## \($0.heading)\n\n" + $0.lines.joined(separator: "\n\n") }
