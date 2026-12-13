@@ -8,7 +8,36 @@ package enum KIE {
 
     /// GPT Image 2.6 with a mask. On the same frame of a night take, with the same words, Nano Banana 3 left a box, a second lamp and a new wall at the frame's edge,
     /// and was busy one time in three; this one carried the walls, the lamp's light and the mic on with no edge to see, and gave the same kind of room for two takes.
-    package static let model = "gpt-image-2-6/sunburst-image-to-image"
+    package static let model = ImageModel.gptImage26.rawValue
+
+    /// The models a room can be made with: only ones that paint through a mask, so the frame comes back as it was sent and the live video lines up with the room.
+    /// Picked in Settings, AI, Frame expansion.
+    package enum ImageModel: String, CaseIterable, Sendable {
+        case gptImage26 = "gpt-image-2-6/sunburst-image-to-image"
+        case nanoBanana3 = "nano-banana-3"
+
+        package static let key = "roomModel"
+
+        /// The one picked. Nothing picked, or a model no longer offered: GPT Image 2.6.
+        package static func picked(_ d: UserDefaults) -> ImageModel { d.string(forKey: key).flatMap(ImageModel.init(rawValue:)) ?? .gptImage26 }
+
+        package var name: String { self == .gptImage26 ? "GPT Image 2.6" : "Nano Banana 3" }
+
+        /// GPT Image paints where the mask is clear; Nano Banana 3 where it is white. Both keep what is solid black.
+        package var whiteMask: Bool { self == .nanoBanana3 }
+
+        func input(prompt: String, images: [URL], mask: URL) -> [String: Any] {
+            switch self {
+            case .gptImage26:
+                return ["prompt": prompt, "input_urls": images.map(\.absoluteString), "mask_url": mask.absoluteString,
+                        "aspect_ratio": "16:9", "resolution": "4K", "quality": "high", "output_format": "png"]
+            case .nanoBanana3:
+                // With a mask the shape must be "auto": it comes back the canvas's shape, a little bigger, and is lined up like any answer.
+                return ["prompt": prompt, "image_input": images.map(\.absoluteString), "mask_url": mask.absoluteString,
+                        "aspect_ratio": "auto", "resolution": "4K", "output_format": "png"]
+            }
+        }
+    }
 
     package enum Problem: LocalizedError, Equatable {
         case key, credits, busy, failed(String), timedOut, unreadable
@@ -91,16 +120,13 @@ package enum KIE {
     /// Asks KIE to make the room. Gives back the task to wait for.
     /// `images[0]` is the canvas, the picture that is changed; the rest show KIE the room it is set in (`sheet`) and his microphone on its stand (`mic`). `mask` is the canvas's mask, the same size as it:
     /// clear is painted, solid is kept. The canvas is 16:9, and comes back at 3840 x 2160.
-    package static func start(prompt: String, images: [URL], mask: URL, key: String, send: Send) async throws -> String {
-        let input: [String: Any] = [
-            "prompt": prompt, "input_urls": images.map(\.absoluteString), "mask_url": mask.absoluteString,
-            "aspect_ratio": "16:9", "resolution": "4K", "quality": "high", "output_format": "png",
-        ]
+    package static func start(prompt: String, images: [URL], mask: URL, model: ImageModel = .gptImage26, key: String, send: Send) async throws -> String {
+        let input = model.input(prompt: prompt, images: images, mask: mask)
         var request = URLRequest(url: createURL, timeoutInterval: 60)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         bearer(&request, key)
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["model": model, "input": input] as [String: Any])
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["model": model.rawValue, "input": input] as [String: Any])
         let (answer, status) = try await send(request)
         guard let task = try open(answer, status: status).taskId, !task.isEmpty else { throw Problem.unreadable }
         return task

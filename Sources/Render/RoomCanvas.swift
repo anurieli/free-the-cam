@@ -81,12 +81,17 @@ package enum RoomCanvas {
     }
 
     /// The mask sent with the canvas, the same size: clear where the model may paint, solid black exactly over the frame at `place`, which it keeps.
-    package static func mask(place: CGRect, size: CGSize = RoomCanvas.size) -> CGImage {
+    /// `white`: opaque white where it may paint, for a model that reads the mask's color (Nano Banana 3).
+    package static func mask(place: CGRect, size: CGSize = RoomCanvas.size, white: Bool = false) -> CGImage {
         // Only fails for a size of zero or a lack of memory.
         let c = CGContext(data: nil, width: max(1, Int(size.width)), height: max(1, Int(size.height)), bitsPerComponent: 8, bytesPerRow: 0,
                           space: GradeTools.space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         c.setShouldAntialias(false)
         c.clear(CGRect(origin: .zero, size: size))
+        if white {
+            c.setFillColor(CGColor(colorSpace: GradeTools.space, components: [1, 1, 1, 1])!)
+            c.fill(CGRect(origin: .zero, size: size))
+        }
         c.setFillColor(CGColor(colorSpace: GradeTools.space, components: [0, 0, 0, 1])!)
         c.fill(flipped(place.integral, height: size.height))
         return c.makeImage()!
