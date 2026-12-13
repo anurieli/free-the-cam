@@ -2,12 +2,12 @@
 
 **Frame expansion** widens the take's picture: AI paints a bigger scene around the camera's frame, so a take filmed in a corner looks like it was filmed in a full studio. Only the area around the frame is new; the real video is never redrawn, and the recording file is never changed.
 
-**Names.** The feature is Frame expansion. One picture it makes, saved on this Mac, is an *expansion*. The fixed set every expansion shows (the desk, laptop, mug, poster, plant and bookcase) is the *standard room*. In the app it is **Frame: expanded** in the Frame menu, the **Expansion** tab and the **Expand the Frame** button. The code and the files on disk still say Room, from before the feature was renamed: `Room`, `Rooms`, `RoomCanvas`, `RoomMaker`, `RoomPanel`, the folders `~/Library/Application Support/Free the Cam/Rooms/` and `Room feedback/`, and `timeline.room` in a take. Those names stay, so saved expansions and takes keep working.
+**Names.** The feature is Frame expansion. One picture it makes, saved on this Mac, is an *expansion*. The fixed set every expansion shows (the desk, laptop, mug, poster, plant and bookcase) is the *standard room*. In the app it is **Frame: expanded** in the Frame menu, the **Expansion** tab and the **Expand the Frame** button. The code and the files on disk still say Room, from before the feature was renamed: `Room`, `Rooms`, `RoomCanvas`, `RoomMaker`, `RoomPanel`, the folder `~/Library/Application Support/Free the Cam/Rooms/` (room feedback now lives in `Training/frame-expansion/`), and `timeline.room` in a take. Those names stay, so saved expansions and takes keep working.
 
 This page is how it works and where everything is, for whoever changes it next. Two other pages go with it:
 
 - [features/editing/rooms.md](features/editing/rooms.md): how it must look and feel, and the Decisions (what was tried, and why it is the way it is). Read it before changing anything people can see.
-- [FORMAT.md](FORMAT.md), sections **Rooms** and **Room feedback**: the files on disk, field by field.
+- [FORMAT.md](FORMAT.md), sections **Rooms** and **Training data** (Room feedback): the files on disk, field by field.
 
 ## In one picture
 
@@ -121,7 +121,7 @@ The expansions he kept are the **settings**, the tiles in the Expansion tab. A c
 
 ### 7. Feedback
 
-**Give feedback...**, beside Remove expansion, saves what he says is off with an expansion to `~/Library/Application Support/Free the Cam/Room feedback/<date> <room name>/`: `feedback.json` (his note, the take, the time, the expansion, the exact prompt) and copies of its pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
+**Give feedback...**, beside Remove expansion, saves what he says is off with an expansion to `~/Library/Application Support/Free the Cam/Training/frame-expansion/<date> <room name>/`: `feedback.json` (his note, the take, the time, the expansion, the exact prompt) and copies of its pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. It was in `Room feedback` before 1.50, and is moved in at launch. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
 
 ## Every file that is part of it
 

@@ -14,16 +14,16 @@ enum TourArea: String, CaseIterable {
 }
 
 private struct TourAnchorKey: PreferenceKey {
-    static let defaultValue: [TourArea: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [TourArea: Anchor<CGRect>], nextValue: () -> [TourArea: Anchor<CGRect>]) {
-        value.merge(nextValue()) { $1 }
+    static let defaultValue: [TourArea: [Anchor<CGRect>]] = [:]
+    static func reduce(value: inout [TourArea: [Anchor<CGRect>]], nextValue: () -> [TourArea: [Anchor<CGRect>]]) {
+        value.merge(nextValue()) { $0 + $1 }
     }
 }
 
 extension View {
     /// Marks a real part of the window, so the tour can light it up wherever it is.
     func tourStop(_ area: TourArea) -> some View {
-        anchorPreference(key: TourAnchorKey.self, value: .bounds) { [area: $0] }
+        anchorPreference(key: TourAnchorKey.self, value: .bounds) { [area: [$0]] }
     }
 
     /// Reads the marked parts and draws the tour over them.
@@ -189,7 +189,7 @@ private struct CardSize: PreferenceKey {
 /// Dims the window, lights the real part and shows the card. Drawn over the window, like the How to card, so the hotkeys keep working.
 struct TourLayer: View {
     @ObservedObject var tour: TourModel
-    let anchors: [TourArea: Anchor<CGRect>]
+    let anchors: [TourArea: [Anchor<CGRect>]]
     let hidden: Bool
     let learn: (String) -> Void
     @Environment(\.fit) private var fit
@@ -199,7 +199,8 @@ struct TourLayer: View {
         if tour.isOpen {
             GeometryReader { geo in
                 let bounds = CGRect(origin: .zero, size: geo.size)
-                let rects = anchors.mapValues { geo[$0] }.filter { TourPlace.valid($0.value, in: bounds) }
+                // A part made of several views is the box around them.
+                let rects = anchors.mapValues { $0.map { geo[$0] }.reduce(CGRect.null) { $0.union($1) } }.filter { TourPlace.valid($0.value, in: bounds) }
                 ZStack(alignment: .topLeading) {
                     if !hidden, let stop = tour.current {
                         let parts = stop.areas.compactMap { rects[$0] }

@@ -10,6 +10,21 @@ enum Fit {
 
 private struct FitKey: EnvironmentKey { static let defaultValue = 1.0 }
 private struct StubKey: EnvironmentKey { static let defaultValue: UserDefaults? = nil }
+private struct StackedKey: EnvironmentKey { static let defaultValue = false }
+private struct TallKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Icon over name, the way every button in a `ButtonRow` looks.
+    var stackedControls: Bool {
+        get { self[StackedKey.self] }
+        set { self[StackedKey.self] = newValue }
+    }
+    /// The editor's bar, whose buttons are taller.
+    var tallControls: Bool {
+        get { self[TallKey.self] }
+        set { self[TallKey.self] = newValue }
+    }
+}
 
 extension EnvironmentValues {
     /// Set only for pictures of Settings: everything that would look at this Mac says Ready, and settings come from here, not from the person's.
@@ -61,6 +76,46 @@ struct Flow: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (view, frame) in zip(subviews, place(subviews, bounds.width + 0.5).frames) {
             view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: .init(frame.size))
+        }
+    }
+}
+
+/// Buttons that are all the same size. Put a button in a `ButtonRow` and it gets an equal share: never give one its own width.
+struct ButtonRow<Content: View>: View {
+    var spacing = 6.0
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        EvenRow(spacing: spacing) { content }.environment(\.stackedControls, true)
+    }
+}
+
+/// Every view gets the same width. Below `least` for each, they go onto a second line, still all the same width.
+struct EvenRow: Layout {
+    var spacing = 6.0, least = 60.0
+
+    func grid(_ count: Int, _ width: Double) -> (columns: Int, rows: Int, cell: Double) {
+        guard count > 0, width.isFinite else { return (max(1, count), 1, least) }
+        let room = max(1, Int(min(Double(count), (width + spacing) / (least + spacing))))
+        let rows = min(2, (count + room - 1) / room), columns = (count + rows - 1) / rows
+        return (columns, rows, max(0, (width - spacing * Double(columns - 1)) / Double(columns)))
+    }
+
+    private func height(_ views: Subviews, _ cell: Double) -> Double {
+        views.map { $0.sizeThatFits(.init(width: cell, height: nil)).height }.max() ?? 0
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.map { Double($0) } ?? Double(subviews.count) * (least + spacing) - spacing
+        let (_, rows, cell) = grid(subviews.count, width)
+        return CGSize(width: width, height: Double(rows) * height(subviews, cell) + Double(rows - 1) * spacing)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (columns, _, cell) = grid(subviews.count, bounds.width + 0.5), tall = height(subviews, cell)
+        for (i, view) in subviews.enumerated() {
+            view.place(at: CGPoint(x: bounds.minX + Double(i % columns) * (cell + spacing), y: bounds.minY + Double(i / columns) * (tall + spacing)),
+                       proposal: .init(width: cell, height: tall))
         }
     }
 }

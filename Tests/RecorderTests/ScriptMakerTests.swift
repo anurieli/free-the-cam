@@ -12,6 +12,8 @@ final class ScriptMakerTests: XCTestCase {
     /// Where the generation log goes: in the temp folder, removed with `dir`.
     private var logFolder = URL(fileURLWithPath: "/")
     private var log: GenerationLog { GenerationLog(folder: logFolder) }
+    /// Where Good and Bad go: in the temp folder too, never the library.
+    private var ratingsFile: URL { dir.appendingPathComponent("training/scripts/ratings.md") }
     private var defaults = UserDefaults(suiteName: "ftc-maker-unset")!
 
     /// What the stubs were asked.
@@ -70,8 +72,6 @@ final class ScriptMakerTests: XCTestCase {
     override func tearDownWithError() throws {
         defaults.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: dir)
-        // With no library folder, ratings go to the app's own file, which in tests is one shared file in temp.
-        try? FileManager.default.removeItem(at: ScriptFeedback.url)
     }
 
     private func write(_ path: String, _ text: String) throws {
@@ -113,7 +113,7 @@ final class ScriptMakerTests: XCTestCase {
             folder: { scripts },
             defaults: defaults,
             today: { Date(timeIntervalSince1970: 1_800_000_000) },
-            log: GenerationLog(folder: logFolder), reader: { "plan" },
+            log: GenerationLog(folder: logFolder), ratings: ScriptFeedback(file: ratingsFile), reader: { "plan" },
             trash: { file in
                 if trashFails { throw CocoaError(.fileWriteNoPermission) }
                 try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
@@ -319,7 +319,7 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertEqual(m.rating(url)?.good, true)
         XCTAssertEqual(m.rating(url)?.why, "fixed")
         XCTAssertEqual(m.rating(url)?.date, "2027-01-15")
-        let text = try XCTUnwrap(read(library.appendingPathComponent("_Playbook/script-feedback.md")))
+        let text = try XCTUnwrap(read(ratingsFile))
         XCTAssertEqual(text.components(separatedBy: "Script: My Title.md").count - 1, 1)
     }
 
@@ -632,10 +632,22 @@ final class ScriptMakerTests: XCTestCase {
         return (m, url)
     }
 
-    func testRatingWithTheLibraryGoneWritesNothing() async throws {
+    /// Ratings are in the Training folder, so a library that is gone does not stop one, and nothing is made at the old library path.
+    func testRatingWithTheLibraryGoneStillWorksAndWritesNothingInTheLibrary() async throws {
         let (m, url) = try await madeThenLibraryGone()
-        XCTAssertThrowsError(try m.rate(url, good: true, why: "x")) { XCTAssertEqual($0 as? Trouble, Self.gone) }
+        try m.rate(url, good: true, why: "x")
+        XCTAssertEqual(m.rating(url)?.why, "x")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: ratingsFile.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: library.path))
+    }
+
+    func testRatingsAreNeverWrittenInTheLibrary() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await one(m)
+        try m.rate(try XCTUnwrap(made), good: true, why: "nice")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: library.appendingPathComponent("_Playbook/script-feedback.md").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: library.appendingPathComponent("_Playbook").path))
     }
 
     func testSaveStyleWithTheLibraryGoneWritesNothing() async throws {
@@ -666,7 +678,7 @@ final class ScriptMakerTests: XCTestCase {
         let source = ScriptMaker.Source(
             run: { { _, _, _ in Data(answer.utf8) } }, fetch: { _ in "" }, reelLink: { _ in "" }, reelVideo: { _ in "" },
             canPullLinks: { false }, library: { ContentLibrary.picked(defaults) }, folder: { scripts }, defaults: defaults, today: { Date() },
-            log: GenerationLog(folder: logFolder), reader: { "plan" },
+            log: GenerationLog(folder: logFolder), ratings: ScriptFeedback(file: dir.appendingPathComponent("training/scripts/ratings.md")), reader: { "plan" },
             trash: { _ in XCTFail("nothing is trashed") })
         let m = ScriptMaker(source: source)
         m.refresh()
@@ -1082,7 +1094,7 @@ final class ScriptMakerTests: XCTestCase {
         let url = try XCTUnwrap(made)
         try m.rate(url, good: true, why: "nice")
         XCTAssertEqual(m.rating(url)?.audience, "Founders")
-        XCTAssertTrue((read(library.appendingPathComponent("_Playbook/script-feedback.md")) ?? "").contains("| 60 seconds | Founders"))
+        XCTAssertTrue((read(ratingsFile) ?? "").contains("| 60 seconds | Founders"))
     }
 
     // MARK: Three versions, pick one, train on this

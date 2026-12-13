@@ -31,7 +31,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Generate a script](features/editing/script.md) | Say what it is about or paste a link, pick a type, a style, an audience (when your library has any) and a length, and three versions are written at the same time, a Story, a Cost and a Claim, from your content library. The sheet closes on Generate and the script panel shows the write, with Cancel, then Pick one: Use This on a version makes it your script and opens it, Discard drops all three. A link anywhere in what you type is read. Long ones come in parts that each stand alone: the three are openings, and Use This writes the rest after the one you pick. Never during a take | Built |
 | [Rate a script](features/editing/script.md) | Good or Bad, and why, above a script that was written for you. The next one takes it into account | Built |
 | [Train on this](features/editing/script.md) | Beside Good and Bad: keeps a script as you left it, what you changed from the version you picked and why, so the next scripts are written like it. Stays on this Mac | Built |
-| [Generation log](features/editing/script.md) | Every script the app writes is kept in one file with everything about the run: what went in, what was sent, the three versions and how long each took, which failed, what was picked, each rating and each Train on this. Stays on this Mac, with a README. Settings, AI, Scripts: Show in Finder. Settings, AI, Learning: Export Training Data..., one .jsonl file | Built |
+| [Generation log](features/editing/script.md) | Every script the app writes is kept in one file in the Training folder, `scripts/runs/`, with everything about the run: what went in, what was sent, the three versions and how long each took, which failed, what was picked, each rating and each Train on this. Stays on this Mac | Built |
 | [Copy a style from a reel](features/editing/script.md) | Paste a reel's link, drop its video in, or paste its words, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. Add to Style asks first and puts the old version in the Trash | Built |
 | [Screen sharing](features/recording/screen-sharing.md) | Record a screen, window or app while you talk. Just you, screen over you, or you over the screen, switched while recording. Fill, move and resize | Built |
 | [Words as you talk](features/recording/marks.md) | Your words show on the recording bar as you speak, on macOS 26 | Built |
@@ -152,10 +152,10 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
 | [Finished video for Claude](features/saving/export.md) | Your finished video with your notes, a picture for each note and what is said, for Claude to add graphics, b-roll and captions | Built |
 | [Raw files for Claude](features/saving/export.md) | A message that says where the take, the raw files, your cuts and the transcript are | Built |
-| [Exports on the take](features/saving/export.md) | Everything exported from a take, newest first, in its menu: play it, copy its caption, show it in Finder. Includes reels and other edits Claude made from the take | Built |
+| [Exports on the take](features/saving/export.md) | Everything exported from a take, newest first, in its menu, one level: click to play, Copy Caption under it, Show in Finder. Includes reels and other edits Claude made from the take | Built |
 | [Raw package](features/saving/export.md) | Every recording, the transcript and your cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro, with color as LUT files and the sound as `sound.json` | Built |
 | [Ask before leaving most out](features/saving/export.md) | An export that would leave out more than half asks first | Built |
-| [Save to Media](features/saving/takes.md) | Saves the finished video in a folder you pick | Built |
+| [Save To](features/saving/export.md) | Saves the finished video into one of your go-to folders in one click, or any folder, which joins the list | Built |
 
 ## AI and Claude
 
@@ -167,6 +167,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [About you](features/editing/ai-instructions.md) | A note about your habits, what to never cut and words the transcript gets wrong, sent with every AI action | Built |
 | [Edit the AI's instructions](features/editing/ai-instructions.md) | Change what Clean up, Cut what I ask, Repeats and Fillers are told to look for, with Reset to default. The answer format can't be edited | Built |
 | [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch, on Settings, AI, Learning | Built |
+| [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
 | [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
 | [Agents edit](features/editing/agents.md) | Let agents edit directly. What Claude cut is in Items, with one button to undo it all | Built |
 | [Agents record](features/editing/agents.md) | Let agents start recordings, off until you turn it on. The window comes to the front and counts down from 3 | Built |
@@ -179,7 +180,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). Takes with no project are Unsorted. Move takes between them, with Move back | Built |
 | [Delete](features/saving/takes.md) | Trash a take, several, or a project. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
-| [Send to Footage](features/saving/takes.md) | Send a take or project to Footage, by hand or by itself | Built, checked by hand |
+| [Send to Footage](features/saving/takes.md) | Every take goes to Footage by itself, with the switch in Settings, only when Footage is installed | Built, checked by hand |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

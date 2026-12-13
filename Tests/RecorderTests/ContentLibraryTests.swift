@@ -26,7 +26,6 @@ final class ContentLibraryTests: XCTestCase {
         XCTAssertTrue(library.styles().isEmpty)
         XCTAssertTrue(library.doctrine(short: true).isEmpty)
         XCTAssertFalse(library.missing)
-        XCTAssertNil(library.feedbackFile)
         XCTAssertNil(library.stylesFolder)
     }
 
@@ -45,7 +44,6 @@ final class ContentLibraryTests: XCTestCase {
         let library = ContentLibrary(folder: dir)
         XCTAssertEqual(library.styles(), [ContentLibrary.Choice(name: "Calm", text: "Calm")])
         XCTAssertEqual(library.stylesFolder, dir.appendingPathComponent("_Playbook/script-styles"))
-        XCTAssertEqual(library.feedbackFile, dir.appendingPathComponent("_Playbook/script-feedback.md"))
     }
 
     func testEmptyTypesFolderFallsBack() {

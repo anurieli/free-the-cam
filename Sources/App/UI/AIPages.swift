@@ -392,7 +392,7 @@ struct FramePage: View {
 
 // MARK: Learning
 
-/// Every feature that learns, each with its own switch.
+/// Every feature that learns, each with its own switch, and the one folder all of it is kept in.
 struct AILearningPage: View {
     @AppStorage(ScriptMaker.learningKey) private var scripts = true
 
@@ -402,34 +402,9 @@ struct AILearningPage: View {
         Text("Scripts").font(.headline).padding(.top, 14).accessibilityAddTraits(.isHeader)
         Toggle("Learn from my scripts", isOn: $scripts).font(.system(size: 13, weight: .semibold)).howTo("Learn from my scripts")
         Text(scripts ? "Your Good and Bad ratings, with why, and the scripts you trained on go to the writer with each new script, so it writes more like the ones you liked."
-             : "Off. Neither your ratings nor the scripts you trained on are sent. Every run is still kept in the generation log on this Mac.")
+             : "Off. Neither your ratings nor the scripts you trained on are sent. Every run is still kept in the Training folder on this Mac.")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        HStack(spacing: 8) {
-            Button("Show in Finder") { showLog() }.help("Shows the generation log in Finder.")
-            Button("Export Training Data...") { exportLog() }
-                .help("Saves every run, with the scripts you trained on, as one .jsonl file, one run on each line. The log itself is not changed.")
-        }
-        .controlSize(.small)
-    }
-
-    /// Makes the folder first if it isn't there, so Finder always has something to show.
-    private func showLog() {
-        let folder = GenerationLog.standard.folder
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        NSWorkspace.shared.open(folder)
-    }
-
-    /// One .jsonl file in a place the person picks. Only reads the log.
-    private func exportLog() {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = GenerationLog.exportName(Date())
-        panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try Data(GenerationLog.standard.exportLines().utf8).write(to: url, options: .atomic)
-            AppModel.shared.say("Training data saved")
-        } catch {
-            AppModel.shared.problem = error.localizedDescription
-        }
+        Text("Training data").font(.headline).padding(.top, 14).accessibilityAddTraits(.isHeader)
+        TrainingSettings()
     }
 }

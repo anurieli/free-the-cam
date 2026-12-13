@@ -126,7 +126,7 @@ struct EditLearningView: View {
             Button("Clear", role: .destructive) { learning.clear(); kept = learning.all().count }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The file of your decisions on this Mac is deleted. This can't be undone. Your videos and cuts are not touched.")
+            Text("The file of your decisions on this Mac, with the older ones kept beside it, goes to the Trash. Your videos and cuts are not touched.")
         }
     }
 

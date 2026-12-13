@@ -2,10 +2,10 @@ import Document
 import Foundation
 
 /// What he says is off with a room, kept on this Mac with the room's own files, so whoever fixes how rooms are made later can see what he saw.
-/// One new folder for each, never written over. Nothing is sent anywhere. See Room feedback in docs/FORMAT.md.
+/// One new folder for each, never written over. Nothing is sent anywhere. They live in `frame-expansion/` in the Training folder. See Training data in docs/FORMAT.md.
 package enum RoomFeedback {
-    /// Beside the saved rooms. Tests point this at a temporary folder.
-    package static var folder: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Free the Cam/Room feedback")
+    /// `frame-expansion/` in the Training folder. Tests point this at a temporary folder.
+    package static var folder: URL = TrainingFolder.standard.frameExpansion
 
     package static let empty = "Write what is off first."
     package static let gone = "That expansion isn't saved any more."

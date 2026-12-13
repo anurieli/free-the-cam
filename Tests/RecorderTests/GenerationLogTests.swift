@@ -182,20 +182,11 @@ final class GenerationLogTests: XCTestCase {
         XCTAssertEqual(GenerationLog.slug("!!!"), "")
     }
 
-    func testTheReadmeIsWrittenOnceAndNeverOverwritten() throws {
-        let readme = log.folder.appendingPathComponent("README.md")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: readme.path))
+    func testTheLogReadsPastOtherFilesInItsFolder() throws {
         try log.add(record())
-        XCTAssertEqual(try String(contentsOf: readme, encoding: .utf8), GenerationLog.readme)
-        try Data("MINE".utf8).write(to: readme)
+        try Data("x".utf8).write(to: log.folder.appendingPathComponent("README.md"))
         try log.add(record(at: 1_800_000_100))
-        XCTAssertEqual(try String(contentsOf: readme, encoding: .utf8), "MINE")
-        // It is not a record, and the log reads past it.
         XCTAssertEqual(log.all().count, 2)
-        XCTAssertFalse(GenerationLog.readme.contains("\u{2014}"))
-        for field in ["drafts", "failed", "picked", "rest", "trained", "feedback", "app", "Export Training Data"] {
-            XCTAssertTrue(GenerationLog.readme.contains(field), field)
-        }
     }
 
     func testPickFailAndTrainRewriteOnlyTheirOwnFile() throws {
@@ -246,9 +237,6 @@ final class GenerationLogTests: XCTestCase {
         XCTAssertEqual(try files().map { try Data(contentsOf: log.folder.appendingPathComponent($0)) }, before)
     }
 
-    func testTheExportFileName() {
-        XCTAssertEqual(GenerationLog.exportName(Date(timeIntervalSince1970: 1_800_000_000)), "free-the-cam-training-2027-01-15.jsonl")
-    }
 
     func testExamplesPreferTheSameTypeThenTheSameAudienceThenTheNewest() throws {
         try log.add(full("00000001-0000-0000-0000-000000000000", at: 1_800_000_001, type: "Story", audience: "Founders", trained: ["story founders"]))

@@ -26,6 +26,8 @@ final class ScriptMaker: ObservableObject {
         var today: () -> Date
         /// Every script written is kept here, with what went in and how it was rated.
         var log: GenerationLog
+        /// Good and Bad, in the Training folder.
+        var ratings: ScriptFeedback
         /// "plan", "chatgpt" or "key": the same choice `run` makes.
         var reader: @MainActor () -> String
         /// Moves a file to the macOS Trash. The one thing the app removes from the library is a style it rewrites.
@@ -45,6 +47,7 @@ final class ScriptMaker: ObservableObject {
                 defaults: .standard,
                 today: Date.init,
                 log: .standard,
+                ratings: .standard,
                 reader: { (try? routed(.standard, connected: AIConnections.shared.connected, key: ClaudeKey.read)).map { name($0.engine) } ?? "plan" },
                 trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         }
@@ -333,14 +336,14 @@ final class ScriptMaker: ObservableObject {
         let styleName = style?.name ?? (copying ? Self.copied : Self.noStyle)
         let length = ScriptLength(seconds: request.seconds)
         // Reading the log is not done on the main actor: it can hold many large files.
-        let log = source.log, typeName = type.name, audienceName = audience?.name ?? Self.noStyle
+        let log = source.log, ratings = source.ratings, typeName = type.name, audienceName = audience?.name ?? Self.noStyle
         // Learn from my scripts off: neither the ratings nor the scripts trained on go.
         let learns = Self.learns(source.defaults)
         let examples = learns ? await Task.detached { log.examples(type: typeName, audience: audienceName) }.value : []
         try Task.checkCancellation()
         let ask = ScriptAsk(about: about, pages: pages, type: type, style: style, audience: audience, copy: words, length: length,
                             doctrine: library.doctrine(short: length.short),
-                            feedback: learns ? ScriptFeedback.picked(library).toSend(type: type.name, style: styleName, audience: audience?.name ?? Self.noStyle) : [],
+                            feedback: learns ? ratings.toSend(type: type.name, style: styleName, audience: audience?.name ?? Self.noStyle) : [],
                             examples: examples)
         let long = !length.short
         working = long ? "Writing three openings..." : "Writing three versions..."
@@ -534,7 +537,7 @@ final class ScriptMaker: ObservableObject {
         day.dateFormat = "yyyy-MM-dd"
         let rating = ScriptRating(date: day.string(from: source.today()), good: good, type: made.type, style: made.style, audience: made.audience ?? Self.noStyle, length: made.length,
                                   script: script.lastPathComponent, why: why)
-        try ScriptFeedback.picked(writableLibrary()).save(rating)
+        try source.ratings.save(rating)
         // The rating is saved; the log is a record of it, and a failure here is ignored.
         guard let id = made.log else { return }
         let current = try? String(contentsOf: script, encoding: .utf8)
@@ -553,8 +556,8 @@ final class ScriptMaker: ObservableObject {
                                        why: why.trimmingCharacters(in: .whitespacesAndNewlines)))
     }
 
-    /// The library to write in. A folder that is set and gone is never made again: that would hide that it moved,
-    /// and split the log. Only `_Playbook` and `_Playbook/script-styles` are ever created, under a folder that is there.
+    /// The library to write in. A folder that is set and gone is never made again: that would hide that it moved.
+    /// Only `_Playbook/script-styles` is ever created, under a folder that is there. Ratings are not written here: they are in the Training folder.
     private func writableLibrary() throws -> ContentLibrary {
         let library = source.library()
         if library.missing { throw Trouble("Your content library folder can't be found. Pick it again in Settings.") }
@@ -562,7 +565,7 @@ final class ScriptMaker: ObservableObject {
     }
 
     func rating(_ script: URL) -> ScriptRating? {
-        ScriptFeedback.picked(source.library()).rating(forScript: script.lastPathComponent)
+        source.ratings.rating(forScript: script.lastPathComponent)
     }
 
     // MARK: Styles

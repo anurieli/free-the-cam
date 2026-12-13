@@ -12,7 +12,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Two camera angles](editing/angles.md) · [Fix Stretched Picture](editing/fix-stretched-picture.md) · [Items](editing/items.md) · [AI instructions and learning](editing/ai-instructions.md) · [Transcript](editing/transcript.md) · [Frame expansion](editing/rooms.md) · [Blur](editing/blur.md) · [Notes](editing/notes.md) · [Color](editing/color.md) · [Sound](editing/sound.md) · [Script](editing/script.md) · [Agents](editing/agents.md)
 
-**Saving:** [Takes and projects](saving/takes.md) · [Import](saving/import.md) · [Export](saving/export.md)
+**Saving:** [Takes and projects](saving/takes.md) · [Import](saving/import.md) · [Export](saving/export.md) · [Training data](saving/training-data.md)
 
 **Everywhere:** [The window](window.md)
 
@@ -44,6 +44,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Import | Copying, sound, reading Footage's list, one real 4K camera file | Dragging files in with a mouse |
 | Replace the picture | Matching made-up sound, playing, undo, raw package | A real take filmed by two cameras |
 | Export | Video, voice and raw package files | Opening a raw package in other programs |
+| Training data | Where each AI feature writes, moving the old places in, export, clear, the README | Show, Export... and Clear... by hand |
 | The window | Six sizes, editor and recorder | Long camera names and a live take in the smallest window |
 
 Not built yet: a second mic, more than two cameras, titles and effects, joining old takes, streaming, cloud upload.

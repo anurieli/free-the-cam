@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.48 (2026-12-13)
+## 1.51 (2026-12-13)
 
 - The AI settings have a list on the left: Connections, About you, Clean up, Fillers and repeats, Scripts, Transcripts, Frame expansion, Claude edit and Learning. Every gear next to an AI feature opens its own page.
 - Connections is the one place to connect Claude (plan or API key), ChatGPT, Ollama and KIE, and shows whether each is connected. Default AI there is what every feature uses unless its page picks another. With nothing connected, Apple's AI is used for what it can do.
@@ -10,7 +10,28 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Scripts can be written with ChatGPT. With no pick they never go to the Claude key unless it was picked.
 - An Ollama you picked that isn't open says so and never falls to an AI that sends your words. A find by itself only sends with an AI you picked or used once.
 - Each feature's instructions sit on its own page. The frame expansion prompt moved from Options to Settings, AI, Frame expansion, and Options links to it.
-- Learning has Learn from my edits and a new Learn from my scripts switch: off, your ratings and the scripts you trained on are not sent. Export Training Data moved there.
+- Learning has Learn from my edits and a new Learn from my scripts switch: off, your ratings and the scripts you trained on are not sent. The Training data folder (Show in Finder, Export, Clear) is on that page too.
+
+## 1.50 (2026-12-13)
+
+- Training data: one folder on this Mac, `~/Library/Application Support/Free the Cam/Training/`, for everything the AI features learn from you, with a folder for each: `scripts/` (every script run, and your Good and Bad ratings), `clean-up/` (your decisions about Clean up's finds) and `frame-expansion/` (what you said is off with a room). A README in it says what every file is.
+- Settings, AI, Training data: Show in Finder, Export... (copies the whole folder to a place you pick, with the script runs as one .jsonl file) and Clear... (moves everything but the README to the Trash). It replaces Export Training Data..., which had only the scripts.
+- Ratings are always in `scripts/ratings.md`, never in your content library's `_Playbook`. Styles and audiences stay in the library.
+- Clean up decisions past the size limit move to `clean-up/older.jsonl` instead of being dropped. Prompts still read only the newest. Clear under Learn from my edits moves both to the Trash.
+- Your ratings moved out of your content library's `_Playbook/script-feedback.md` into `Training/scripts/ratings.md`. The old file goes to the Trash after it is merged, so anything else that read it will not find it.
+- What older versions wrote elsewhere (the Generations folder, both ratings files, learning.jsonl in the logs folder, and Room feedback) is moved in when the app starts. A rating file you had is merged, without duplicates, and its old file goes to the Trash. Anything that can't be moved stays and is tried again next time.
+
+## 1.49 (2026-12-13)
+
+- Editor: the Color and Sound buttons are gone from the bottom bar. Both are tabs at the top right.
+- Editor: every button from Cut in to Export is now one size, bigger, with its full name. They are no longer cut to "Cu..." and "Rec...". In a small window they go onto two lines.
+
+## 1.48 (2026-12-13)
+
+- Save to Media is now Save To: your go-to folders, last used first, in one click. Other Folder... adds one. Clear List empties it. The folder you used before is the first on the list.
+- Exports is one menu: click an export to play it, Copy Caption sits right under it, Show in Finder at the bottom.
+- Fix Stretched Picture is only on the picture in the editor, not in the take's menu.
+- Send to Footage is gone from the menus and the editor. The switch in Settings still sends every take.
 
 ## 1.47 (2026-12-12)
 
