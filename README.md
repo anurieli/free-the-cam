@@ -22,7 +22,7 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Fix it while you record.** Flub a sentence? Press `X`, say it again, and the bad one is marked to cut. Mark a longer bad part with `I` and `O`, star a good moment with `K`, or scroll back and cut an older sentence. Pause a new take and you can play it back, split it, bring a cut back, or hide the cuts to see only what stays, then continue recording. Press `E` to go back and fix a part right there, then `E` again to keep recording, all in one video.
 
-**Script and screen.** Read from a teleprompter, beside you or in a box over the picture, and let Follow Voice scroll it as you read. Or have a script written for you from a link or your notes, in your own content library's voice, in the background while the panel shows how it is going, and rate it Good or Bad so the next one is better. Copy how a reel you like is written from its link, its video or its words. Share a screen, a window or an app, over you or behind you, and switch while you record.
+**Script and screen.** Read from a teleprompter, beside you or in a box over the picture, and let Follow Voice scroll it as you read. Or have a script written for you from a link or your notes, in your own content library's voice, in the background while the panel shows how it is going, as three versions to pick from, and rate it Good or Bad, or Train on this, so the next one is better. Copy how a reel you like is written from its link, its video or its words. Share a screen, a window or an app, over you or behind you, and switch while you record.
 
 ![On macOS 26, your words show up as you talk. The red part is cut.](docs/images/recording-bar.png)
 
@@ -30,7 +30,7 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Edit.** Open a take to play it with the cuts skipped. Cut, split, move a part, make it shorter, duplicate it, silence the voice, and clean up the sound. Record over a part, insert one you forgot, or continue from the end. Undo anything, even after you quit. Your recording is never changed.
 
-**Rooms.** Film in a corner and look like you filmed in a big office. Click Expand the Room and the AI makes a room around your frame, and puts you in it. Your own picture is always the real one. It is the same room every time, with the same desk, laptop, mug, poster, plant and bookcase, so two takes look like one room. Every room is kept as a setting: click it on any take, and if that take is framed differently it is made again to fit, with the same desk. If a room is not good, click Give feedback and write what is off: it is kept on your Mac with the room's pictures, for the next round of fixes. It needs a KIE key, and a room costs about 25 cents, up to 50 if a picture has to be made again.
+**Frame expansion.** Film in a corner and look like you filmed in a big office. Pick Frame: expanded, click Expand the Frame, and the AI paints a bigger scene around your frame. Your own picture is always the real one. It is the same room every time, with the same desk, laptop, mug, poster, plant and bookcase, so two takes look like one room. Every room is kept as a setting: click it on any take, and if that take is framed differently it is made again to fit, with the same desk. If a room is not good, click Give feedback and write what is off: it is kept on your Mac with the room's pictures, for the next round of fixes. It needs a KIE key, and a room costs about 25 cents, up to 50 if a picture has to be made again.
 
 **Masking.** Hide a face, a name or anything else with a box, an oval or a shape you draw. It can stay still or follow the thing. It's hidden in the videos you export, and your recording is not changed.
 
@@ -48,7 +48,7 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Two angles.** Add a second camera's video, lined up by sound, or record two cameras at once. Press `1` or `2` to choose which one shows. Your voice stays the mic you recorded here.
 
-**Send it off.** Export a finished video or just the voice. Or a raw package with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro. Or copy the finished video for Claude, with your notes and what is said, to add graphics, b-roll and captions.
+**Send it off.** Export a finished video or just the voice. Or a raw package with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro. Or copy the finished video for Claude, with your notes and what is said, to add graphics, b-roll and captions. When Claude makes a reel from a take, it lands in the take's project and shows under Exports in the take's menu, with its caption ready to copy.
 
 **Let AI help, if you want.** It finds ums, slips and rambles and tells you why. Use the Claude or ChatGPT plan you already pay for, with no API key, or a free model on your Mac with Ollama or Apple's AI. Connect Claude over MCP and ask it to read your takes, edit them and import videos. It can start a recording too, if you turn that on. Transcripts are made on your Mac.
 

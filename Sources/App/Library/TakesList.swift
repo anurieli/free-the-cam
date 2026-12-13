@@ -256,6 +256,7 @@ struct TakesList: View {
         }
         Button("Reveal in Finder") { model.reveal(takes) }
         Button(many ? "Copy Paths" : "Copy Path") { AppModel.copy(takes.map(\.movie.path).joined(separator: "\n")) }
+        if let take = takes.first, !many { ExportsMenu(model: model, take: take) }
         Divider()
         Button(many ? "Save \(takes.count) Videos to Media..." : "Save to Media...") { model.saveToMedia(takes) }.help(HelpCatalog.tip("Save to Media"))
         if model.hasFootage { Button("Send to Footage") { model.sendToFootage(takes) }.disabled(takes.allSatisfy { model.isInFootage($0.name) }) }

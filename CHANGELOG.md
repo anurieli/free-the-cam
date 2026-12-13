@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.45 (2026-12-12)
+## 1.47 (2026-12-12)
 
 - Paused: Show cuts on the recording bar. Turn it off to see only what stays. The cuts are still there.
 - Paused, a new take is a small editor. Space plays it back where the camera was, from where you click on the bar. Continue recording (Return) records again at the end. S splits, Don't cut brings a cut back, H shows or hides the cuts. Clicking an older part of the bar while recording pauses.
@@ -15,8 +15,29 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Scrap pressed again starts a new cut once you have started speaking again, even before your words are written out.
 
 - Paused playback shows in the camera's place, mirrored, zoomed and framed like the live picture, so nothing jumps when it starts. A screen in the picture stays live.
+
+## 1.46 (2026-12-12)
+
+- Exports, in a take's right-click and "..." menu: everything exported from that take, newest first, also finished edits Claude left in the project, like a reel. Play it, copy its caption for posting, or show it in Finder. Only there when the take has exports.
+- `list_takes` gives Claude each take's video, its exports folder and what is in it, and Claude is told to put a finished edit there as a new numbered folder, never replacing one.
+- Any export of a take, also one another program made, moves to another project with the take and goes to the Trash with it.
+
+## 1.45 (2026-12-12)
+
+- Generate Script writes three versions at the same time, a Story, a Cost and a Claim, and shows them under Pick one: side by side, or as A, B and C when the panel is narrow. Use This turns the one you pick into your script and opens it. Discard drops all three. Nothing is written to your scripts folder before you pick, and the other two stay in the generation log. If one or two fail you still get the rest. Generate Again also makes three.
+- Long scripts: the three are openings. Use This writes the rest after the one you pick and keeps it word for word. If that fails, the three openings come back.
+- Train on this, beside Good and Bad: keeps the script as you left it, what you changed from the version you picked, and your reason. The next scripts are written with up to 3 of your trained scripts as examples, the same type first. It stays on this Mac.
+- The generation log holds everything about a run in one file: the three versions and how long each took, the calls that failed, what was picked, each rating and each Train on this, with the app version. Files are named with the time and a short title. A README in the folder says what each field means.
+- The three versions show in the side panel even when the script was in the box over the picture or hidden. A rest that gives the opening again no longer puts part 1 in the file twice. The generation log finds a run by its file name instead of reading every file.
+- Settings, AI, Scripts has Export Training Data..., which saves every run as one .jsonl file.
+
+## 1.44.1 (2026-12-12)
+
+- Rooms is now Frame expansion. In the Frame menu pick Frame: expanded, then click Expand the Frame in the Expansion tab. Remove expansion takes it off. Your saved ones and takes work as before.
+
 ## 1.44 (2026-12-12)
 
+- For engineers: docs/FRAME-EXPANSION.md explains how it works, where the prompt is kept, what goes to KIE, and every file that is part of it.
 - Put your take in a bigger room. Pick Frame: room, say what the room looks like, and the AI makes it around your frame. Your own picture is never redrawn. Keep the room, and use it on any take, in any grade. Needs a KIE key, in Settings, AI. A room costs about 25 cents, up to 50 if a picture has to be made again. One still frame of you, with your blurs on it, and your description go to KIE.
 - The room's desk starts right at the bottom edge of your frame, so your arms and hands go behind the desk. It is an ordinary desk with corners, and the floor shows beside it.
 - The room is built square: straight walls and door frames, a flat ceiling, no fisheye.

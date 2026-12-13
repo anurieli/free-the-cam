@@ -6,6 +6,7 @@ struct PrompterView: View {
     @ObservedObject var model: PrompterModel
     let overlay: Bool
     @ObservedObject private var maker = AppModel.shared.scriptMaker
+    @ObservedObject private var app = AppModel.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,6 +14,9 @@ struct PrompterView: View {
             // While a script is being written the panel shows that instead; the open script is not touched.
             if maker.writingScript, model.draft == nil {
                 GeneratingScript(maker: maker)
+            } else if let choices = maker.choices, model.draft == nil, app.state == .idle, !overlay {
+                // Held by the script maker, so it is still here after a take. Never shown during one.
+                PickOne(maker: maker, choices: choices)
             } else {
                 content
             }
@@ -150,5 +154,71 @@ private struct ScriptProblemLine: View {
             .padding(10)
             .background(Color.black.opacity(0.7))
         }
+    }
+}
+
+/// The three versions of a script, to pick one from. Side by side when the panel is wide enough, otherwise as A, B and C.
+private struct PickOne: View {
+    @ObservedObject var maker: ScriptMaker
+    let choices: ScriptMaker.Choices
+    @State private var tab = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Pick one").font(.title3.weight(.semibold))
+                Spacer()
+                Button("Discard") { maker.discard() }
+                    .buttonStyle(.link)
+                    .help("Drops all three. They stay in the generation log.")
+            }
+            if choices.long {
+                Text("These are openings. Use This writes the rest after the one you pick.").font(.callout).foregroundStyle(.white.opacity(0.5))
+            }
+            if choices.missed > 0 {
+                Text(choices.missed == 1 ? "One version couldn't be written." : "Two versions couldn't be written.")
+                    .font(.callout).foregroundStyle(.white.opacity(0.5))
+            }
+            GeometryReader { geo in
+                if geo.size.width >= 720 {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(choices.items) { column($0) }
+                    }
+                } else {
+                    VStack(spacing: 8) {
+                        Picker("Version", selection: $tab) {
+                            ForEach(Array(choices.items.enumerated()), id: \.offset) { i, item in
+                                Text("\(["A", "B", "C"][i]) \(item.angle.label)").tag(i)
+                            }
+                        }
+                        .pickerStyle(.segmented).labelsHidden()
+                        if choices.items.indices.contains(tab) { column(choices.items[tab]) }
+                    }
+                }
+            }
+        }
+        .foregroundStyle(.white.opacity(0.85))
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: choices.items.count) { _, _ in tab = 0 }
+    }
+
+    private func column(_ item: ScriptMaker.Choice) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(item.angle.label).font(.caption.weight(.semibold)).textCase(.uppercase).foregroundStyle(.white.opacity(0.5))
+            Text(item.title).font(.headline)
+            ScrollView {
+                Text(item.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+            Button("Use This") {
+                Task {
+                    if let url = await maker.use(item.angle) { AppModel.shared.openGenerated(url) }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

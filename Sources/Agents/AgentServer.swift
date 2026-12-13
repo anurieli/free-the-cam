@@ -64,7 +64,8 @@ package final class AgentServer {
     static let instructions = """
     Free the Cam is a recording app on this Mac. Its takes are videos of someone talking. Read a take's transcript with get_transcript, then cut with apply_cuts, or put it forward with suggest_cuts if the person wants to decide, or if cutting is turned off. \
     What you cut is listed in the app with your reasons, and the person can undo it. For fillers, ask for words and point at them with first_word and last_word. Judge each by what's around it. Times are seconds in the recording. Recordings are never changed. \
-    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them.
+    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them. \
+    list_takes gives each take's video, and its exports folder with what is already in it. A finished edit you make from a take goes in that folder as one new folder named `<take>_<kind>_vN`, like `REC_20261212_121318_reel_v1`, optionally followed by ` - ` and the take's title. Count N up from the highest there for that kind, and never replace or change one that is there. Put the videos in it, and the post's caption in a Markdown file with caption in its name. The person sees it under Exports on the take.
     """
 
     private static var tools: [[String: Any]] { tools(.standard) }
@@ -87,7 +88,7 @@ package final class AgentServer {
         let cuts: [String: Any] = ["take": take, "cuts": ["type": "array", "items": cut] as [String: Any], "fillers": about(bool, "All of these are filler words or hums.")]
         return [
             tool("list_projects", "Lists the projects that takes are in."),
-            tool("list_takes", "Lists takes, newest first.", ["project": about(string, "Only takes in this project.")]),
+            tool("list_takes", "Lists takes, newest first, with where each take's video is and its exports folder, where finished edits of it go, and what is in it.", ["project": about(string, "Only takes in this project.")]),
             tool("get_transcript", "What was said in a take, as numbered lines with times in seconds. Also which lines are cut already, what is suggested, what was said more than once, filler words, and hums that aren't in the words.",
                  ["take": take, "words": about(bool, "Also give each word with its number and time."), "from": about(number, "Only from this second."), "to": about(number, "Only up to this second.")], ["take"]),
             tool("suggest_cuts", "Suggests parts of a take to cut. They show up in the app for the person to accept or turn down. Nothing is cut.",
@@ -131,7 +132,11 @@ package final class AgentServer {
         case "list_takes":
             let format = ISO8601DateFormatter(), all = library(), wanted = given["project"] as? String
             return text(["takes": all.takes().filter { wanted == nil || $0.project == wanted }.map { t -> [String: Any] in
-                ["id": t.id, "title": t.title, "project": t.project, "recorded": format.string(from: all.date(t)), "seconds": round(t.length)]
+                ["id": t.id, "title": t.title, "project": t.project, "recorded": format.string(from: all.date(t)), "seconds": round(t.length),
+                 "video": t.movie.path, "exports_folder": Exports.folder(of: t.movie).path,
+                 "exports": Exports.of(t.movie).map { e -> [String: Any] in
+                     ["name": e.url.lastPathComponent, "kind": e.kind, "version": e.version, "made": format.string(from: e.date), "files": e.videos.map(\.lastPathComponent) + (e.caption.map { [$0.lastPathComponent] } ?? [])]
+                 }]
             }], pretty: true)
         case "get_transcript": return try await transcript(given)
         case "suggest_cuts": return try await leave(given, apply: false)

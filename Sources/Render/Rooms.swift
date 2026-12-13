@@ -44,7 +44,7 @@ package enum Rooms {
     package static func save(_ room: Room, image: CGImage, desk: CGImage?, matte: CGImage? = nil, reference: CGImage) throws -> Saved {
         let fm = FileManager.default
         let dir = folder.appendingPathComponent(room.id.uuidString)
-        if fm.fileExists(atPath: dir.path) { throw RecorderError("That room is already saved.") }
+        if fm.fileExists(atPath: dir.path) { throw RecorderError("That expansion is already saved.") }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         try fm.createDirectory(at: dir, withIntermediateDirectories: false)
         var saved = Saved(room: room, folder: dir)
@@ -65,8 +65,8 @@ package enum Rooms {
     /// Changes only `name` in `room.json`. The name is trimmed and made unique among the other rooms.
     package static func rename(_ id: UUID, to name: String) throws -> Room {
         let wish = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if wish.isEmpty { throw RecorderError("A room needs a name.") }
-        guard var saved = find(id) else { throw RecorderError("That room isn't saved any more.") }
+        if wish.isEmpty { throw RecorderError("An expansion needs a name.") }
+        guard var saved = find(id) else { throw RecorderError("That expansion isn't saved any more.") }
         saved.room.name = uniqueName(wish, among: all().filter { $0.id != id }.map(\.room.name))
         try encode(saved.room).write(to: saved.folder.appendingPathComponent("room.json"), options: .atomic)
         return saved.room
@@ -74,7 +74,7 @@ package enum Rooms {
 
     /// To the macOS Trash, so it can be put back.
     package static func trash(_ id: UUID) throws {
-        guard let saved = find(id) else { throw RecorderError("That room isn't saved any more.") }
+        guard let saved = find(id) else { throw RecorderError("That expansion isn't saved any more.") }
         try trashItem(saved.folder)
     }
 
