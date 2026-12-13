@@ -4,7 +4,7 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 
 ## Rules
 
-- The Sound button, after Color, opens the Sound tab at the right, next to Color. It never covers the picture, at any window size down to 800 by 600.
+- The Sound tab is at the right, next to Color. It has no button on the bottom bar. It never covers the picture, at any window size down to 800 by 600.
 - The simple path is one click: Sound, then a sound. Nothing else is needed.
 - Sounds come in a grid, two to a row. First is None, then Bright and even, Lean and Warm, then the person's own presets, and last "From a recording". Each tile shows the curve of its sound, the shape of how it lifts and lowers the voice.
 - Clicking a tile applies it at once. Hovering changes nothing. A sound starts at full strength, and Strength shows when one is on.
@@ -17,7 +17,7 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 - Behind the scenes: the app measures the voice tone of the take's own recording, once, and uses it for every part added to the take too, so an insert sounds like the take around it (a part uses its own tone only when the take has too little speech to measure). It builds an EQ toward the sound's target (never more than 6 dB either way, smoothed), evens the voice out, keeps "s" sounds from getting harsher, sets the loudness (-14 LUFS unless changed) and keeps the loudest moments under -1 dB.
 - A change is heard at once. While a slider moves, the voice that plays gets the difference on top: a tone change and a gain. On every change, a release, a tile, Evenness, Reset, undo or redo, the next 10 seconds from the playhead are made exactly first and play from there, and more is made ahead while it plays. The whole voice is made behind it and takes over without a sound of the change. A newer change stops the one being made at once. "Updating", gray with a small spinner, shows beside Advanced and on the tile while the whole voice is made. Exports wait for it. None of this is in an export or a saved file, and nothing is put on top while peeking, with Voice off, before the playing voice has any sound, or in Show original.
 - The processed voice is a cache file, made the first time and kept. A 10 minute take takes a few seconds. Nothing is made while the sound is off. Voices made for sounds the take no longer has are removed when a new one is ready and when the editor closes, so the cache does not grow with every slider. Going back to an older setting makes it again.
-- With Voice off there is nothing to hear: the Sound button is dimmed, the tab says "Voice is off. Turn it on to change its sound." and no new sound can be picked. The take keeps its sound, and a voice-only export still has it.
+- With Voice off there is nothing to hear: the tab says "Voice is off. Turn it on to change its sound." and no new sound can be picked. The take keeps its sound, and a voice-only export still has it.
 - Everything is saved with the edit and can be undone. Nothing is done when the take has no voice of its own.
 - Nothing is sent anywhere. Sounds are measurements, never audio, and stay on this Mac.
 - The raw package has the untouched voice, with `sound.json` saying what was set.
@@ -53,6 +53,7 @@ Settings: Remove noise, beside the timeline, has to be on. Use for new takes is 
 | 2026-12-10 | A podcast episode of hours, dropped on From a recording, was read whole into memory. | Only the first 20 minutes are read. The evenness is the middle of 60-second windows, so that is plenty. |
 | 2026-12-10 | Ariel, 2026-12-10: clicking a preset still took about 10 seconds. | Every control now answers at once: the next 10 seconds first, presets measured ahead. When a take opens, and when the Sound panel opens or the presets change, the take is read and measured with every preset in the background, so a click only makes its 10 seconds. A change of what plays crossfades over 10 ms, never a cut. |
 | 2026-12-10 | Ariel, trying the first Sound build: moving several sliders felt dead, then everything landed at once. "It should do the next 10 seconds instantly, and then every time you move another one, it should just add that." | A preview on top of the playing voice while a slider moves, the next 10 seconds made exactly from the playhead on every change and more ahead as it plays, the whole voice made behind it, and a newer change stops the one being made. Updating shows meanwhile. |
+| 2026-12-13 | The Sound button at the bottom did what the tab at the top already does. | The button is gone. Sound opens from its tab. |
 
 ## Code
 

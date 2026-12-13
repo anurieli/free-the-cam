@@ -483,7 +483,7 @@ struct ControlButton: View {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.fit) private var fit
 
-    static func height(_ fit: Double) -> Double { max(58, 64 * fit) }
+    static func height(_ fit: Double, tall: Bool = false) -> Double { max(58, (tall ? 76 : 64) * fit) }
 
     init(_ title: String, _ key: String, _ icon: String, help: String, tip: String? = nil, tint: Color = .white, filled: Bool = false,
          action: @escaping () -> Void) {
@@ -511,27 +511,37 @@ struct ControlFace: View {
     var tint = Color.white
     var filled = false
     @Environment(\.fit) private var fit
+    @Environment(\.stackedControls) private var stacked
+    @Environment(\.tallControls) private var tall
 
     private var textColor: Color { filled && tint != .red ? .black : .white }
 
     var body: some View {
         VStack(spacing: 5 * fit) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) {
-                    Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
-                    Text(title).font(.system(size: 16, weight: .semibold)).fixedSize()
+            if stacked {
+                VStack(spacing: 3 * fit) {
+                    Image(systemName: icon).font(.system(size: 20 * max(fit, 0.8))).frame(height: 22 * max(fit, 0.8))
+                        .foregroundStyle(filled ? textColor : tint)
+                    Text(title).font(.system(size: 14 * max(fit, 0.9), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
                 }
-                VStack(spacing: 2) {
-                    Image(systemName: icon).font(.system(size: 13)).frame(height: 14).foregroundStyle(filled ? textColor : tint)
-                    Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
+                        Text(title).font(.system(size: 16, weight: .semibold)).fixedSize()
+                    }
+                    VStack(spacing: 2) {
+                        Image(systemName: icon).font(.system(size: 13)).frame(height: 14).foregroundStyle(filled ? textColor : tint)
+                        Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
+                    }
                 }
             }
             if key.isEmpty { KeyCap("M").hidden() } else { KeyCap(key) }
         }
         .foregroundStyle(textColor)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 3)
         .frame(maxWidth: .infinity)
-        .frame(height: ControlButton.height(fit))
+        .frame(height: ControlButton.height(fit, tall: tall))
         .background(filled ? tint : Color.control, in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle())
     }

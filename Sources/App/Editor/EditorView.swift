@@ -1105,20 +1105,20 @@ struct EditorBar: View {
     var body: some View {
         HStack(spacing: 12 * fit * fit) {
             ControlButton("Record", "R", "record.circle", help: "Back to recording", tint: .red, filled: true) { model.closeEditor() }
-                .frame(maxWidth: 110 * fit * fit + 20)
+                .frame(maxWidth: max(90, 110 * fit * fit + 20))
             ControlButton(edit.playing ? "Pause" : "Play", "Space", edit.playing ? "pause.fill" : "play.fill", help: "Play, Pause",
                           tint: .green) { edit.togglePlay() }
-                .frame(maxWidth: 110 * fit * fit + 20)
-            HStack(spacing: 8 * fit * fit) {
-                HStack(spacing: 8 * fit * fit) {
-                ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
-                ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
-                ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
-                ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
-                    .disabled(edit.selection == nil && edit.picked.isEmpty)
-                ControlButton("Record over", "N", "record.circle", help: "Record over", tint: .red) { model.recordOver() }
-                ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
-                ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
+                .frame(maxWidth: max(90, 110 * fit * fit + 20))
+            ButtonRow(spacing: 6 * fit) {
+                Group {
+                    ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
+                    ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
+                    ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
+                    ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
+                        .disabled(edit.selection == nil && edit.picked.isEmpty)
+                    ControlButton("Record over", "N", "record.circle", help: "Record over", tint: .red) { model.recordOver() }
+                    ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
+                    ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
                 }.tourStop(.editTools)
                 Menu {
                     BlurShapes(edit: edit)
@@ -1131,14 +1131,6 @@ struct EditorBar: View {
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                     .focusable(false).disabled(edit.frameSize == .zero).opacity(edit.frameSize == .zero ? 0.35 : 1).howTo("Masking")
                     .tourStop(.masking)
-                ControlButton("Color", "", "camera.filters", help: "Color") {
-                    UserDefaults.standard.set("color", forKey: "editPanel")
-                }
-                .disabled(edit.frameSize == .zero)
-                ControlButton("Sound", "", "waveform", help: "Sound", tip: "Opens Sound at the right. Pick how your voice sounds.") {
-                    UserDefaults.standard.set("sound", forKey: "editPanel")
-                }
-                .disabled(!edit.canSound)
                 ControlButton("Note", "W", "note.text", help: "Note", tip: HelpCatalog.tip("Note") + " Right-click for notes for the whole video and notes settings.") { edit.addNote() }
                     .disabled(edit.frameSize == .zero)
                     .tourStop(.note)
@@ -1153,38 +1145,29 @@ struct EditorBar: View {
                     .popover(isPresented: $edit.showGeneral, arrowEdge: .top) { GeneralNotesPage(edit: edit, kits: edit.kits, general: edit.general) }
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
                 ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo an edit") { edit.undo() }.disabled(!edit.canUndo)
+                Menu {
+                    Section("Final video, with your cuts") {
+                        ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
+                    }
+                    Section("Raw package, for an editor") {
+                        Button("Raw Package") { model.startRaw(elsewhere: false) }.help(HelpCatalog.tip("Raw package"))
+                        Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
+                    }
+                    Section("For an AI agent") {
+                        Button("Copy Finished Video for Claude") { model.copyFinishedHandoff() }.help(HelpCatalog.tip("Copy finished video for Claude"))
+                        Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
+                        AISettingsButton { Text("AI Settings...") }
+                    }
+                } label: { ControlFace(title: "Export", key: "", icon: "square.and.arrow.up") }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                .disabled(!edit.ready || model.exporting)
+                .opacity(!edit.ready || model.exporting ? 0.35 : 1)
+                .focusable(false)
+                .howTo("Export")
+                .tourStop(.export)
             }
-            Menu {
-                Section("Final video, with your cuts") {
-                    ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
-                }
-                Section("Raw package, for an editor") {
-                    Button("Raw Package") { model.startRaw(elsewhere: false) }.help(HelpCatalog.tip("Raw package"))
-                    Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
-                }
-                Section("For an AI agent") {
-                    Button("Copy Finished Video for Claude") { model.copyFinishedHandoff() }.help(HelpCatalog.tip("Copy finished video for Claude"))
-                    Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
-                    AISettingsButton { Text("AI Settings...") }
-                }
-            } label: {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 6) { Image(systemName: "square.and.arrow.up"); Text("Export").fixedSize() }
-                    VStack(spacing: 4) { Image(systemName: "square.and.arrow.up"); Text("Export").lineLimit(1).minimumScaleFactor(0.6) }
-                }
-                .font(.system(size: 16 * max(fit, 0.75), weight: .semibold))
-                .frame(maxWidth: .infinity)
-                .frame(height: ControlButton.height(fit))
-                .background(Color.control, in: RoundedRectangle(cornerRadius: 10))
-                .contentShape(Rectangle())
-            }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-            .frame(maxWidth: 100 * fit * fit + 20)
-            .disabled(!edit.ready || model.exporting)
-            .focusable(false)
-            .howTo("Export")
-            .tourStop(.export)
         }
+        .environment(\.tallControls, true)
         .padding(10)
         .background(Color.panel)
     }

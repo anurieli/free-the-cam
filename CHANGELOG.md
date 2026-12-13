@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.49 (2026-12-13)
+
+- Editor: the Color and Sound buttons are gone from the bottom bar. Both are tabs at the top right.
+- Editor: every button from Cut in to Export is now one size, bigger, with its full name. They are no longer cut to "Cu..." and "Rec...". In a small window they go onto two lines.
+
 ## 1.48 (2026-12-13)
 
 - Save to Media is now Save To: your go-to folders, last used first, in one click. Other Folder... adds one. Clear List empties it. The folder you used before is the first on the list.

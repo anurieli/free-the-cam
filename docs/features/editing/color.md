@@ -4,7 +4,7 @@ Change how the picture looks. Only the picture changes: while it plays and in ev
 
 ## Rules
 
-- The Color button, beside Masking, opens the Color tab at the right, next to Items and Transcript. It never covers the picture, at any window size down to 800 by 600.
+- The Color tab is at the right, next to Items and Transcript. It has no button on the bottom bar. It never covers the picture, at any window size down to 800 by 600.
 - The simple path is one click: Color, then a palette. Nothing else is needed.
 - Palettes come in a grid, two to a row. Each tile is the person's own frame with that palette on, five swatches under it, and its name. First is None, then the eight built in palettes, then the person's saved, imported and photo palettes, and last "From a photo".
 - Clicking a tile applies it at once. Hovering changes nothing. A palette starts at full strength.
@@ -49,6 +49,7 @@ Change how the picture looks. Only the picture changes: while it plays and in ev
 | 2026-12-08 | Videos that went through the compositor came out a little bright in the middle tones. | It writes frames back in the color space they came in. |
 | 2026-12-09 | Palettes pulled the picture toward five colors, so they looked like a flat tint, and contrast was set on each channel apart, which shifted colors. | The engine works like a colorist's: in light, contrast on brightness, skin kept, each palette a film-like look, a soft roll-off in the highlights. Same palettes, same saved files, tried first on a real take. Grain and other texture were left out on purpose: color is only color. |
 | 2026-12-11 | The owner shared a reference look to aim for, a cool, quiet room, and Moody blue did not match it. | Moody blue was retuned to it: cool everywhere, the brights too, so white walls go blue-grey; quiet colors; deep blacks; gentle contrast; skin kept warm. Chosen over adding a ninth palette, to keep the panel small. Takes already on Moody blue show the new look. |
+| 2026-12-13 | The Color button at the bottom did what the tab at the top already does, and took room from the editing buttons. | The button is gone. Color opens from its tab. |
 
 ## Code
 
