@@ -117,12 +117,17 @@ package enum ClaudeCode {
         return (try Data(contentsOf: to), p.terminationStatus, (try? FileHandle(forReadingFrom: problems).read(upToCount: 65_536)) ?? Data())
     }
 
-    package static let run: Run = { system, text, schema in
+    package static let run: Run = run(model: nil)
+
+    /// With this model: "opus", "sonnet" or "haiku". nil or another name: the one picked before models were picked for each feature.
+    package static func run(model picked: String?) -> Run {
+        { system, text, schema in
         guard let program else { throw Trouble("Claude Code isn't on this Mac. Install it, or pick something else in the AI settings.") }
-        let model = model, effort = await effort(program)
+        let model = picked.flatMap { models.contains($0) ? $0 : nil } ?? model, effort = await effort(program)
         let out = try await output(of: program, arguments(system: system, schema: schema, model: model, effort: effort), input: Data(text.utf8), limit: 1200)
         effortLock.withLock { ran = (model, effort) }
         return try answer(out.data)
+        }
     }
 
     // MARK: What it's asked

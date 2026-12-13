@@ -83,10 +83,11 @@ package enum Claude {
     }
 
     /// The same as Claude Code, with a key.
-    package static func run(key: String, send: @escaping Send, effort: String = "medium") -> ClaudeCode.Run {
+    /// `model` is one of `keyModels`. nil or another: the one picked before models were picked for each feature.
+    package static func run(key: String, send: @escaping Send, effort: String = "medium", model picked: String? = nil) -> ClaudeCode.Run {
         { system, text, schema in
             let shape = try JSONSerialization.jsonObject(with: Data(schema.utf8)) as? [String: Any] ?? [:]
-            let model = chosen
+            let model = keyModels.first { $0.id == picked }?.id ?? chosen
             let (data, status) = try await send(request(system, text, shape, key: key, effort: effort, model: model))
             let out = try answer(data, status: status)
             lock.withLock { ran = (model, effort) }
