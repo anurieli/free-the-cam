@@ -416,9 +416,16 @@ struct ControlBar: View {
                           tint: .red, filled: true) { model.record() }
             .disabled(!model.prepared || model.placing)
         }
-        ControlButton(paused ? "Resume" : "Pause", "Space", paused ? "play.fill" : "pause.fill", help: "Pause, Resume",
-                      tint: .yellow, filled: paused) { model.togglePause() }
-        .disabled(!model.isTaking)
+        if model.pausedHere {
+            // Recording again and playing back are two buttons, never one.
+            ControlButton("Continue recording", "Return", "record.circle", help: "Continue recording after a pause",
+                          tint: .yellow, filled: true) { model.continueRecording() }
+            PlayButton(model: model, playback: model.playback)
+        } else {
+            ControlButton(paused ? "Resume" : "Pause", "Space", paused ? "play.fill" : "pause.fill", help: "Pause, Resume",
+                          tint: .yellow, filled: paused) { model.togglePause() }
+            .disabled(!model.isTaking)
+        }
         ControlButton(model.muted ? "Unmute" : "Mute", "M", model.muted ? "mic.slash.fill" : "mic.fill", help: "Mute",
                       tint: model.muted ? .red : .white, filled: model.muted) { model.toggleMute() }
     }
@@ -452,7 +459,18 @@ struct ControlBar: View {
     }
 }
 
-/// A big button with its hotkey. Never takes focus, so Space is always Pause.
+/// Play and Stop playing, while a new take is paused.
+private struct PlayButton: View {
+    let model: AppModel
+    @ObservedObject var playback: PausedPlayback
+
+    var body: some View {
+        ControlButton(playback.isPlaying ? "Stop playing" : "Play", "Space", playback.isPlaying ? "stop.fill" : "play.fill",
+                      help: "Play back while paused") { model.togglePlayback() }
+    }
+}
+
+/// A big button with its hotkey. Never takes focus, so Space always goes to the recording keys.
 struct ControlButton: View {
     let title: String, key: String, icon: String
     /// The name of its entry in the help catalog.

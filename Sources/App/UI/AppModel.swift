@@ -58,6 +58,14 @@ final class AppModel: ObservableObject {
     private let live: LiveWords
     let meter = MeterModel()
     let clock = ClockModel()
+    /// Plays back a new take while it is paused.
+    let playback = PausedPlayback()
+    /// The paused take is read and can be played.
+    @Published private(set) var playbackLoaded = false
+    private var playbackLoads = 0
+    private var playbackLoading = false
+    private var playWhenLoaded = false
+    private var followingPlayback = false
     /// The camera is on, but has sent nothing for some seconds.
     @Published private(set) var noPicture = false
     private var lastFrame = Date()
@@ -294,6 +302,8 @@ final class AppModel: ObservableObject {
     private var flashCount = 0
     private var selection: MarkRef?
     private var selectedUntil = Date.distantPast
+    /// The person clicked or dragged the selected mark. Only then does it stay while paused, for Delete.
+    private var selectionClicked = false
     private var drag: (ref: MarkRef, part: MarkPart, grab: Double, start: Double)?
     private var awake: NSObjectProtocol?
     private var editAfter = false
@@ -354,6 +364,8 @@ final class AppModel: ObservableObject {
             }
         }
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
+        // While the paused take plays back, the mic hears it, not a line being read.
+        playback.onPlaying = { [voice] playing in voice.hold(!Self.followsVoice(playing: playing)) }
         scene.onProblem = { [weak self] in self?.problem = $0 }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
@@ -451,7 +463,7 @@ final class AppModel: ObservableObject {
             } else {
                 do {
                     var edit = try Edit.load(for: take.movie)
-                    let was = edit.timeline ?? Timeline(marks: take.marks)
+                    let was = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
                     var new = was
                     n = note.put(in: &new, length: take.length, cut: cut)
                     if new != was {
@@ -533,7 +545,7 @@ final class AppModel: ObservableObject {
         if let edit, edit.take.id == take.id { return edit.flip() }
         attempt {
             var edit = try Edit.load(for: take.movie)
-            var new = edit.timeline ?? Timeline(marks: take.marks)
+            var new = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
             let screen = !SceneFile.screenURLs(for: take.movie).isEmpty
             new.flip(blurs: !screen)
             edit.step("Flip Picture")
@@ -709,6 +721,8 @@ final class AppModel: ObservableObject {
 
     func stop() {
         guard isTaking else { return }
+        if pausedHere { clock.place.live() }
+        endPlayback()
         engine.stop()
     }
 
@@ -728,10 +742,11 @@ final class AppModel: ObservableObject {
         stop()
     }
 
+    /// Never plays back. Resuming stops playback first.
     func togglePause() {
         switch engine.state {
         case .recording: engine.pause()
-        case .paused: engine.resume()
+        case .paused: if over == nil { continueRecording() } else { engine.resume() }
         default: break
         }
     }
@@ -748,6 +763,11 @@ final class AppModel: ObservableObject {
         let t = engine.currentTime
         clock.time = t
         clock.take = active.session.take(at: t)
+        // The playhead follows playback, and stays where it stopped.
+        if playback.isPlaying || followingPlayback {
+            followingPlayback = playback.isPlaying
+            if clock.bar.playhead != playback.time { clock.bar.playhead = playback.time }
+        }
         updateBar()
         showSelection()
         if state == .recording, Date().timeIntervalSince(active.lastSave) >= 5 { autosave() }
@@ -792,11 +812,11 @@ final class AppModel: ObservableObject {
         do { json = try done.writer.save(take) } catch {
             problem = "Could not write the take file: \(error.localizedDescription)"
         }
-        let second = keepSecond(result, marks: take.marks)
+        let second = keepSecond(result, marks: take.marks, splits: take.splits, removed: take.removed)
         let waits = ownCard && !throwAway && result.durationSeconds > 0
-        if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks) }
-        if over == nil, !throwAway, result.durationSeconds > 0 { SoundDefaults.apply(to: result.files.movie, marks: take.marks) }
-        if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks) }
+        if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks, splits: take.splits, removed: take.removed) }
+        if over == nil, !throwAway, result.durationSeconds > 0 { SoundDefaults.apply(to: result.files.movie, marks: take.marks, splits: take.splits, removed: take.removed) }
+        if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks, splits: take.splits, removed: take.removed) }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
         if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
         askedTitle = nil
@@ -881,7 +901,7 @@ final class AppModel: ObservableObject {
 
     /// What the second camera recorded is kept with the take, and added as its camera 2. Nothing switches by itself.
     /// Returns it when the take goes into another one, which does the same.
-    private func keepSecond(_ result: TakeResult, marks: [Mark]) -> SecondResult? {
+    private func keepSecond(_ result: TakeResult, marks: [Mark], splits: [Double], removed: [Mark]) -> SecondResult? {
         guard let two = result.second else { return nil }
         guard two.duration > 0 else {
             if !throwAway { problem = "The second camera recorded nothing, so there is no camera 2. " + (two.problem ?? "") }
@@ -893,16 +913,16 @@ final class AppModel: ObservableObject {
         let name = cameras.first { $0.id == secondID }?.name ?? "Second camera"
         attempt {
             try two.keep(partOf: result.files.baseName, startedAt: result.startedAt, camera: name)
-            try two.attach(to: result.files.movie, marks: marks)
+            try two.attach(to: result.files.movie, marks: marks, splits: splits, removed: removed)
         }
         return nil
     }
 
     /// Editor notes where the camera's picture changed size, so whoever edits knows why it is smaller there. Notes are never in an export.
-    private func notePictureChanges(_ result: TakeResult, marks: [Mark]) {
+    private func notePictureChanges(_ result: TakeResult, marks: [Mark], splits: [Double], removed: [Mark]) {
         attempt {
             var edit = try Edit.load(for: result.files.movie)
-            var timeline = edit.timeline ?? Timeline(marks: marks)
+            var timeline = edit.timeline ?? Timeline(marks: marks, splits: splits, removed: removed)
             timeline.notes = (timeline.notes ?? []) + result.pictureNotes.map {
                 Note($0.text, start: min($0.at, result.durationSeconds), end: min($0.at + 4, result.durationSeconds), x: 0.03, y: 0.03, width: 0.4, height: 0.1)
             }
@@ -911,10 +931,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func mirror(_ movie: URL, _ marks: [Mark]) {
+    private func mirror(_ movie: URL, _ marks: [Mark], splits: [Double], removed: [Mark]) {
         attempt {
             var edit = try Edit.load(for: movie)
-            edit.timeline = edit.timeline ?? Timeline(marks: marks)
+            edit.timeline = edit.timeline ?? Timeline(marks: marks, splits: splits, removed: removed)
             edit.timeline?.flipped = true
             try edit.save(for: movie)
         }
@@ -1331,14 +1351,21 @@ final class AppModel: ObservableObject {
 
     private static let selectSeconds = 6.0
 
-    private func select(_ ref: MarkRef?) {
+    /// `clicked`: the person picked it. A mark the app selected (a Scrap, a cut just made) goes after a few seconds, even while paused.
+    private func select(_ ref: MarkRef?, clicked: Bool = false) {
         selection = ref
+        selectionClicked = clicked && ref != nil
         selectedUntil = Date().addingTimeInterval(Self.selectSeconds)
         showSelection()
     }
 
+    /// A clicked mark stays while paused, for Don't cut. Anything else goes when its time is up.
+    nonisolated static func keepsSelection(dragging: Bool, expired: Bool, paused: Bool, clicked: Bool) -> Bool {
+        dragging || !expired || paused && clicked
+    }
+
     private func showSelection() {
-        if drag == nil, Date() > selectedUntil { selection = nil }
+        if !Self.keepsSelection(dragging: drag != nil, expired: Date() > selectedUntil, paused: pausedHere, clicked: selectionClicked) { selection = nil }
         let now = engine.currentTime
         let span = selection.flatMap { active?.session.span(of: $0, now: now) }
         if span == nil { selection = nil }
@@ -1351,7 +1378,7 @@ final class AppModel: ObservableObject {
               let span = session.span(of: ref, now: engine.currentTime) else { return false }
         if let step = liveStep("Move Mark") { push(step) }
         session.move(ref, end ? .end : .start, to: (end ? span.upperBound : span.lowerBound) + seconds, now: engine.currentTime)
-        select(ref)
+        select(ref, clicked: selectionClicked)
         marksChanged()
         return true
     }
@@ -1369,21 +1396,40 @@ final class AppModel: ObservableObject {
             if let step = liveStep("Move Mark") { push(step) }
             let edge = hit.part == .end ? span.upperBound : span.lowerBound
             drag = (hit.ref, hit.part, grab, edge)
-            select(hit.ref)
+            select(hit.ref, clicked: true)
         }
         guard let drag, time != drag.grab else { return true }
         session.move(drag.ref, drag.part, to: drag.start + time - drag.grab, now: now)
+        // Paused, the picture follows the edge.
+        if pausedHere, let span = session.span(of: drag.ref, now: now) { setPlayhead(drag.part == .end ? span.upperBound : span.lowerBound) }
         clock.take = session.take(at: now)
         showSelection()
         return true
     }
 
     /// A click picks the sentence there, a drag what it goes over. What Scrap cuts stays the same.
+    /// Going back to an older part pauses a new take. Paused, a click also moves the playhead.
     func pickOnBar(from a: Double, to b: Double) {
         let length = clock.take?.duration ?? 0
         let low = min(max(0, min(a, b)), length), high = min(max(a, b), length)
         let new = a != b ? (low < high ? low...high : nil) : a > length ? nil : clock.bar.sentences.last { $0.contains(a) }
         if clock.bar.picked != new { clock.bar.picked = new }
+        guard isTaking, over == nil else { return }
+        var paused = state == .paused
+        if state == .recording, let new, Self.pausesForPick(new, last: clock.bar.sentences.last, growing: growingScrap) {
+            engine.pause()
+            paused = true
+        }
+        guard paused, a == b else { return }
+        if selection != nil { select(nil) }
+        setPlayhead(min(max(0, a), length))
+    }
+
+    /// The Scrap that X again makes longer.
+    private var growingScrap: ClosedRange<Double>? {
+        guard let done = clock.bar.done else { return nil }
+        guard let next = clock.bar.next else { return done }
+        return min(done.lowerBound, next.lowerBound)...max(done.upperBound, next.upperBound)
     }
 
     func zoomBar(_ k: Double) { clock.place.zoom(by: k, clock.take?.duration ?? 0) }
@@ -1397,7 +1443,7 @@ final class AppModel: ObservableObject {
     func endDrag() {
         guard let ref = drag?.ref else { return }
         drag = nil
-        select(ref)
+        select(ref, clicked: true)
         marksChanged()
     }
 
@@ -1406,6 +1452,7 @@ final class AppModel: ObservableObject {
         cutting = active.session.cutIn != nil
         clock.take = active.session.take(at: engine.currentTime)
         updateBar()
+        refreshSkipping()
         autosave()
     }
 
@@ -1435,8 +1482,10 @@ final class AppModel: ObservableObject {
 
     func scrap() {
         addMark { s, t in
-            let again = s.scrapSpan(at: t, rule: markSettings.scrap, words: clock.bar.said).again != nil
-            return s.scrap(at: t, rule: markSettings.scrap, words: clock.bar.said) ? (again ? "Cut one more sentence" : "Cut last sentence") : nil
+            let span = s.scrapSpan(at: t, rule: markSettings.scrap, words: clock.bar.said)
+            guard s.scrap(at: t, rule: markSettings.scrap, words: clock.bar.said) else { return nil }
+            clock.place.reach(back: span.start, t)
+            return span.again != nil ? "Cut one more sentence" : "Cut last sentence"
         }
     }
     func markIn() {
@@ -1535,6 +1584,133 @@ final class AppModel: ObservableObject {
                 if let self, self.flashCount == mine { self.flash = nil }
             }
         }
+    }
+
+    // MARK: Paused
+
+    /// A new take is paused: the recording screen is a small editor.
+    var pausedHere: Bool { state == .paused && over == nil }
+
+    /// Reads the take so far. The file is still open and grows, so it is read again at every pause.
+    private func loadPlayback() {
+        guard pausedHere, let movie = liveMovie else { return }
+        playbackLoads += 1
+        let mine = playbackLoads
+        playbackLoading = true
+        Task { [weak self] in
+            guard let self else { return }
+            // Checked before the item goes on the player: a late load must not hold the file while recording, or replace a newer one.
+            let ok = await self.playback.load(movie) { [weak self] in mine == self?.playbackLoads && self?.pausedHere == true }
+            guard mine == self.playbackLoads else { return }
+            self.playbackLoading = false
+            guard ok, self.pausedHere else {
+                // Nothing to show yet. What an earlier pause loaded is not kept.
+                self.playback.stop()
+                self.playback.player.replaceCurrentItem(with: nil)
+                self.playbackLoaded = false
+                self.playWhenLoaded = false
+                return
+            }
+            self.playbackLoaded = true
+            self.refreshSkipping()
+            if let at = self.clock.bar.playhead { self.playback.seek(to: at) }
+            if self.playWhenLoaded {
+                self.playWhenLoaded = false
+                self.togglePlayback()
+            }
+        }
+    }
+
+    /// Stops playback and lets go of the file, before recording again or closing the take.
+    private func endPlayback() {
+        playbackLoads += 1
+        playbackLoading = false
+        playWhenLoaded = false
+        followingPlayback = false
+        playback.stop()
+        playback.skipping = []
+        if playback.player.currentItem != nil { playback.player.replaceCurrentItem(with: nil) }
+        if playbackLoaded { playbackLoaded = false }
+        if clock.bar.playhead != nil { clock.bar.playhead = nil }
+    }
+
+    private func setPlayhead(_ t: Double) {
+        if clock.bar.playhead != t { clock.bar.playhead = t }
+        if playbackLoaded { playback.seek(to: t) }
+    }
+
+    /// With the cuts hidden, playback jumps over them.
+    private func refreshSkipping() {
+        let cuts = pausedHere && !clock.bar.showCuts ? (clock.take?.marks ?? []).compactMap { mark -> ClosedRange<Double>? in
+            if case let .cut(a, b, _, _) = mark { return a...max(a, b) } else { return nil }
+        } : []
+        if playback.skipping != cuts { playback.skipping = cuts }
+    }
+
+    /// Space while paused. From the playhead, or from the start of the last sentence.
+    /// After playing to the end, from the start of the last sentence again. Past what the file holds yet, from just before its end.
+    func togglePlayback() {
+        guard pausedHere else { return }
+        if playback.isPlaying { return playback.stop() }
+        guard playbackLoaded else {
+            if playbackLoading { playWhenLoaded = true } else { show("Nothing to play yet") }
+            return
+        }
+        refreshSkipping()
+        // The last sentence that plays: one inside a hidden cut would be jumped over at once.
+        let last = clock.bar.sentences.last { PausedPlayback.skip($0.lowerBound, playback.skipping) == nil }?.lowerBound
+        setPlayhead(PausedPlayback.start(at: clock.bar.playhead ?? last ?? 0, duration: playback.duration, ranToEnd: playback.ranToEnd, lastSentence: last))
+        playback.play()
+    }
+
+    /// Return while paused. Recording carries on at the end of the take, as one video.
+    func continueRecording() {
+        guard state == .paused else { return }
+        endPlayback()
+        engine.resume()
+        if over == nil { clock.place.live() }
+    }
+
+    /// The playhead is on a split, so S takes it away. With no playhead, the end of the take.
+    var onSplit: Bool {
+        guard let session = active?.session else { return false }
+        let at = clock.bar.playhead ?? engine.currentTime
+        return session.splits.contains { abs($0 - at) <= 0.15 }
+    }
+
+    /// S while paused: splits at the playhead, or takes away the split there.
+    func splitHere() {
+        guard pausedHere else { return }
+        mark { s, t in
+            let at = clock.bar.playhead ?? t
+            if s.removeSplit(near: at) { return "Split removed" }
+            return s.split(at: at) ? "Split" : nil
+        }
+    }
+
+    /// The selected mark is a cut, or a cut still open.
+    var selectedIsCut: Bool {
+        guard let ref = selection, let session = active?.session else { return false }
+        switch ref {
+        case .open: return session.cutIn != nil
+        case let .mark(i):
+            guard session.marks.indices.contains(i), case .cut = session.marks[i] else { return false }
+            return true
+        }
+    }
+
+    /// The selected cut stays in the video after all. It is kept, switched off, and Cmd Z brings it back.
+    func dontCut() {
+        guard pausedHere, selectedIsCut, let ref = selection else { return }
+        mark { s, _ in s.remove(ref) ? "Brought back" : nil }
+        select(nil)
+    }
+
+    /// H while paused, and the Show cuts switch.
+    func setShowCuts(_ on: Bool, say: Bool = false) {
+        clock.bar.showCuts = on
+        refreshSkipping()
+        if say { show(on ? "Cuts shown" : "Cuts hidden") }
     }
 
     // MARK: Script
@@ -1919,8 +2095,33 @@ final class AppModel: ObservableObject {
         }
         guard modifiers.isEmpty else { return false }
 
+        // A paused new take is a small editor: Space plays, Return records again.
+        if isTaking, let command = Self.pausedCommand(key: key, keyCode: event.keyCode, paused: state == .paused, over: over != nil) {
+            if !event.isARepeat {
+                switch command {
+                case .play: togglePlayback()
+                case .continueRecording: continueRecording()
+                case .split: splitHere()
+                case .toggleCuts: setShowCuts(!clock.bar.showCuts, say: true)
+                }
+            }
+            return true
+        }
+
+        if event.keyCode == 51 || event.keyCode == 117,
+           let command = Self.deleteCommand(taking: isTaking, picked: clock.bar.picked != nil, paused: pausedHere, clickedCut: selectionClicked && selectedIsCut) {
+            // Held down, or pressed twice, it must not cut and then bring the cut straight back.
+            if !event.isARepeat {
+                switch command {
+                case .cutPicked: cutPicked()
+                case .dontCut: dontCut()
+                }
+            }
+            return true
+        }
+        // Paused, Delete with nothing to do is still the take's key: no system beep, even held down.
+        if (event.keyCode == 51 || event.keyCode == 117) && pausedHere { return true }
         switch event.keyCode {
-        case 51 where clock.bar.picked != nil && isTaking, 117 where clock.bar.picked != nil && isTaking: cutPicked(); return true
         case 53 where clock.bar.picked != nil: clock.bar.picked = nil; return true
         case 125: prompter.next(); return true
         case 126: prompter.previous(); return true
@@ -1952,6 +2153,45 @@ final class AppModel: ObservableObject {
 }
 
 extension AppModel {
+    /// What a key does while a new take is paused.
+    enum PausedCommand: Equatable { case play, continueRecording, split, toggleCuts }
+
+    /// nil while rolling, and while recording into an earlier take: there the keys mean what they always did.
+    nonisolated static func pausedCommand(key: String, keyCode: UInt16, paused: Bool, over: Bool) -> PausedCommand? {
+        guard paused, !over else { return nil }
+        switch keyCode {
+        case 49: return .play
+        case 36, 76: return .continueRecording
+        default: break
+        }
+        switch key {
+        case " ": return .play
+        case "\r": return .continueRecording
+        case "s": return .split
+        case "h": return .toggleCuts
+        default: return nil
+        }
+    }
+
+    enum DeleteCommand: Equatable { case cutPicked, dontCut }
+
+    /// What Delete does on a new take. It brings a cut back only when the person clicked that cut: the cut Delete just made
+    /// is selected too, and a second Delete must not undo it.
+    nonisolated static func deleteCommand(taking: Bool, picked: Bool, paused: Bool, clickedCut: Bool) -> DeleteCommand? {
+        if taking, picked { return .cutPicked }
+        if paused, clickedCut { return .dontCut }
+        return nil
+    }
+
+    /// Follow Voice listens while paused too, so you can read ahead. Not while the take plays back: the mic hears the line
+    /// you mean to redo, and the prompter only moves forward.
+    nonisolated static func followsVoice(playing: Bool) -> Bool { !playing }
+
+    /// A pick on the bar pauses, unless it is inside the last sentence or the Scrap still growing: fixing a Scrap keeps rolling.
+    nonisolated static func pausesForPick(_ span: ClosedRange<Double>, last: ClosedRange<Double>?, growing: ClosedRange<Double>?) -> Bool {
+        ![last, growing].contains { $0.map { $0.lowerBound <= span.lowerBound && span.upperBound <= $0.upperBound } ?? false }
+    }
+
     private func editKey(_ event: NSEvent, _ key: String, _ edit: EditorModel) -> Bool {
         // Meant for the note, which is about to have the focus.
         if edit.typing != nil { return true }
@@ -2030,12 +2270,14 @@ extension AppModel: CaptureEngineDelegate {
             state = new
             switch new {
             case .recording:
+                endPlayback()
                 active?.session.resume(at: engine.currentTime)
             case .paused:
                 active?.session.pause(at: engine.currentTime)
                 autosave()
+                loadPlayback()
             case .finishing, .idle:
-                break
+                endPlayback()
             }
         }
     }

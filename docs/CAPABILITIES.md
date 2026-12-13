@@ -63,7 +63,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Move one line | `Up`, `Down` | Built |
 | Jump to a line | Click it | Built |
 | Change the script's text size | Buttons above the script, or `+`, `-` | Sizes tested, buttons built |
-| Follow Voice, processed on this Mac | `V`, or the switch above the script | Matching tested, real speech not |
+| Follow Voice, processed on this Mac, not listening while a paused take plays back | `V`, or the switch above the script | Matching tested. The playback hold is built, not tried by hand |
 | Write a script from what you say or a link, a type, a style and a length, as a new file that opens ready to read | `Cmd+Shift+N`, script menu, File menu | Built, not tried with Claude |
 | Say "Stop the take first" during a take, and "Still writing a script" while one is being written. Starting a take stops it | Automatic | Built |
 | Long scripts in headed parts that each stand alone | Length 2 to 10 minutes | Built, not tried with Claude |
@@ -88,6 +88,12 @@ Marks are notes saved with the take. They never change the video.
 | Look back on the recording bar: scroll, zoom, whole take | Scroll, pinch, `Cmd +`, `Cmd -`, `Cmd 0` | Logic tested, controls built |
 | Cut an older part while recording | Click a sentence, then `Delete` | Logic tested, controls built |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
+| Scrap again goes back a sentence each press, to the start; the bar zooms out | `X` again | Logic tested, built. Not tried by hand |
+| Paused new take: play back from a click, in the camera's place, mirrored, zoomed and framed like it | Click the bar, `Space` | Logic tested, built. Not tried by hand |
+| Paused new take: continue recording at the end | `Return`, or Continue recording | Logic tested, built. Not tried by hand |
+| Paused new take: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
+| Paused new take: hide the cuts, playback skips them | `H`, Show cuts | Logic tested, built. Not tried by hand |
+| Splits and taken-away cuts saved with the take | Automatic | Logic tested. Not tried by hand |
 | Set how far a button reaches | Right-click Scrap, Cut in, Cut out or Back line | Logic tested, controls built |
 
 ## Screen and frame
@@ -295,7 +301,9 @@ Recording and editing should be simple. This gets you the best raw footage, with
 #### Record
 
 - **Record** (`R`): Starts a new take. You don't have to wait for the last one to be copied or sent.
-- **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap.
+- **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap. While a new take is paused, Space plays it back instead, and Continue recording records again.
+- **Continue recording after a pause** (`Return`): While a new take is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
+- **Play back while paused** (`Space`): While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
 - **Stop** (`Cmd .`): Ends the take and saves it.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
@@ -318,14 +326,17 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 Mark what went wrong while you record. Nothing is deleted, and you can put it back later.
 
-- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again right away to go back another sentence. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
+- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
 - **Cut in** (`I`): Marks where a bad part starts. Press Cut out where it ends.
 - **Cut out** (`O`): Marks where the bad part ends. Press Cut in first.
 - **Back line** (`B`): Redo a line of your script. The script goes back one line, and your last try at that line is marked to cut. To go back further, click an earlier line.
 - **Star** (`K`): Marks a moment you liked.
 - **Undo** (`Cmd Z`): Takes back your last mark or layout change. Shift Cmd Z does it again.
-- **Cut an older part** (`Delete`): Click a sentence on the recording bar, or drag over any part of it. Its words show below. Click Cut this, or press Delete. Cmd Z puts it back. Scrap still cuts the last thing you said.
+- **Cut an older part** (`Delete`): Click a sentence on the recording bar, or drag over any part of it. Clicking an older part pauses the take. Its words show below. Click Cut this, or press Delete. Cmd Z puts it back. Scrap still cuts the last thing you said.
 - **The recording bar**: Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound.
+- **Show cuts** (`H`): Hide the cut parts to see only what stays. They are still there. Playing back while they are hidden skips them.
+- **Split while paused** (`S`): While a new take is paused, click the recording bar, then press S or click Split. The take is split there, and the editor shows it. With nothing clicked, it splits where you paused. On a split, the button says Remove split and takes it away. Cmd Z puts it back.
+- **Bring a cut back** (`Delete`): While a new take is paused, click a red cut on the recording bar, then click Don't cut or press Delete. That part stays in the video after all. Cmd Z cuts it again. Delete brings back only a cut you clicked, so pressing it twice never undoes the cut it just made.
 - **See the whole take** (`Cmd 0`, `Cmd +`, `Cmd -`): While recording or paused, scroll on the recording bar to look back, or drag the thin bar below it. Pinch or use the slider to zoom. Whole take shows everything so far. Back to live follows what you're recording again.
 - **Adjust a mark** (`Option Left`, `Option Right`): A new mark has a white outline for 6 seconds. These keys move its start, and adding Shift moves its end. You can also drag marks on the timeline during a take.
 - **Change what a button does**: Right-click Scrap, Cut in, Cut out or Back line to set how far it goes.
@@ -347,7 +358,7 @@ Read from a script while you record. You can fix the words as you go.
 - **Move the script box**: Drag the box anywhere on the picture. Drag a corner or an edge to make it wider, taller or smaller. Double-click its top bar to put it back. The box is never in your video.
 - **Move a line** (`Up`, `Down`): Moves without marking a cut. You can also click a line.
 - **Text size** (`+`, `-`): Makes the script larger or smaller. The two letter buttons above the script do the same.
-- **Follow Voice** (`V`): Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are paused or muted. It only moves forward, and it never changes the recording.
+- **Follow Voice** (`V`): Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are paused or muted. It ignores the take playing back, so watching it never moves the script. It only moves forward, and it never changes the recording.
 
 #### Screen sharing
 
@@ -629,6 +640,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.47**: Scrap keeps going back a sentence each time you press it. While a new take is paused, you can play it back, split it, bring a cut back and hide the cuts, then continue recording.
 - **Version 1.46**: Exports, in a take's menu: everything exported from it, newest first, also a reel Claude made from it. Play it, copy its caption, or show it in Finder.
 - **Version 1.45**: Generate Script writes three versions to pick from, a Story, a Cost and a Claim. Use This turns the one you pick into your script. Train on this, beside Good and Bad, keeps a script you edited so the next ones are written like it. Settings, AI, Scripts has Export Training Data... for all of it.
 - **Version 1.44**: Frame expansion: widen your take with a bigger scene made by AI. Pick Frame: expanded and click Expand the Frame. Every expansion is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every expansion shows the same standard room, with the same desk, laptop and mug. It needs a KIE key, in Settings, AI, and an expansion costs about 25 cents, up to 50 if a picture has to be made again.

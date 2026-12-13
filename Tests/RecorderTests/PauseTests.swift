@@ -105,4 +105,58 @@ final class PauseTests: XCTestCase {
         }
         for p in find(t, .init(atLeast: 1, leave: 0.2), own, others) { print("LOOK pause \(p)") }
     }
+
+    // MARK: Paused mode (ARI-495)
+
+    func testPausedKeys() {
+        XCTAssertEqual(AppModel.pausedCommand(key: " ", keyCode: 49, paused: true, over: false), .play)
+        XCTAssertEqual(AppModel.pausedCommand(key: "\r", keyCode: 36, paused: true, over: false), .continueRecording)
+        XCTAssertEqual(AppModel.pausedCommand(key: "s", keyCode: 1, paused: true, over: false), .split)
+        XCTAssertEqual(AppModel.pausedCommand(key: "h", keyCode: 4, paused: true, over: false), .toggleCuts)
+    }
+
+    func testPlayOnlyWhilePaused() {
+        XCTAssertNil(AppModel.pausedCommand(key: " ", keyCode: 49, paused: false, over: false), "Space while rolling still pauses")
+    }
+
+    func testOverKeepsOldKeys() {
+        XCTAssertNil(AppModel.pausedCommand(key: " ", keyCode: 49, paused: true, over: true))
+        XCTAssertNil(AppModel.pausedCommand(key: "\r", keyCode: 36, paused: true, over: true))
+    }
+
+    func testWhatPicksPause() {
+        XCTAssertTrue(AppModel.pausesForPick(10...12, last: 20...25, growing: nil))
+        XCTAssertFalse(AppModel.pausesForPick(21...22, last: 20...25, growing: nil))
+        XCTAssertFalse(AppModel.pausesForPick(12...13, last: 20...25, growing: 11...25))
+    }
+
+    func testDeleteCutsAPickAndBringsBackOnlyAClickedCut() {
+        XCTAssertEqual(AppModel.deleteCommand(taking: true, picked: true, paused: true, clickedCut: false), .cutPicked)
+        XCTAssertEqual(AppModel.deleteCommand(taking: true, picked: true, paused: false, clickedCut: false), .cutPicked)
+        XCTAssertEqual(AppModel.deleteCommand(taking: true, picked: false, paused: true, clickedCut: true), .dontCut)
+        // The cut Delete just made is selected, but not clicked: a second Delete does nothing.
+        XCTAssertNil(AppModel.deleteCommand(taking: true, picked: false, paused: true, clickedCut: false))
+        XCTAssertNil(AppModel.deleteCommand(taking: true, picked: false, paused: false, clickedCut: true), "rolling, Delete never brings a cut back")
+        XCTAssertNil(AppModel.deleteCommand(taking: false, picked: true, paused: false, clickedCut: false))
+    }
+
+    func testOnlyAClickedMarkStaysWhilePaused() {
+        XCTAssertTrue(AppModel.keepsSelection(dragging: false, expired: true, paused: true, clicked: true))
+        XCTAssertFalse(AppModel.keepsSelection(dragging: false, expired: true, paused: true, clicked: false), "a Scrap selected before the pause goes")
+        XCTAssertFalse(AppModel.keepsSelection(dragging: false, expired: true, paused: false, clicked: true))
+        XCTAssertTrue(AppModel.keepsSelection(dragging: false, expired: false, paused: true, clicked: false))
+        XCTAssertTrue(AppModel.keepsSelection(dragging: true, expired: true, paused: false, clicked: false))
+    }
+
+    func testFollowVoiceDoesNotListenToPlayback() {
+        XCTAssertFalse(AppModel.followsVoice(playing: true))
+        XCTAssertTrue(AppModel.followsVoice(playing: false), "paused and not playing, reading ahead still moves the script")
+    }
+
+    func testPlaybackTakesTheCamerasPlaceOnlyWhilePausedWithAPlacePicked() {
+        XCTAssertTrue(PreviewNSView.showsPlayback(paused: true, loaded: true, playhead: true))
+        XCTAssertFalse(PreviewNSView.showsPlayback(paused: false, loaded: true, playhead: true), "recording again shows the live camera")
+        XCTAssertFalse(PreviewNSView.showsPlayback(paused: true, loaded: false, playhead: true), "nothing to show until the take is read")
+        XCTAssertFalse(PreviewNSView.showsPlayback(paused: true, loaded: true, playhead: false), "paused with nothing picked shows the live camera")
+    }
 }

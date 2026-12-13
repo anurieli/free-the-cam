@@ -33,12 +33,12 @@ enum SoundDefaults {
 
     /// Gives the take at `movie` the default sound as a copy, unless it has a sound already or no voice of its own
     /// (a video with no sound, a recording with no mic file), which a sound could not be heard on. Nothing else about the take changes.
-    static func apply(to movie: URL, marks: [Mark]) {
+    static func apply(to movie: URL, marks: [Mark], splits: [Double] = [], removed: [Mark] = []) {
         guard EditMedia.wav(of: movie) != nil, let name, var sound = sound(named: name) else { return }
         sound.name = name
         do {
             var edit = try Edit.load(for: movie)
-            var timeline = edit.timeline ?? Timeline(marks: marks)
+            var timeline = edit.timeline ?? Timeline(marks: marks, splits: splits, removed: removed)
             guard timeline.sound == nil else { return }
             timeline.sound = sound
             timeline.clean = true  // a sound needs Remove noise

@@ -57,8 +57,18 @@ final class VoiceFollower: NSObject, ObservableObject {
         ticker = timer
     }
 
-    /// Any thread. Does nothing while voice follow is off.
+    /// Any thread. Does nothing while voice follow is off, or held.
     nonisolated func append(_ buffer: CMSampleBuffer) { feed.append(buffer) }
+
+    /// Held while a paused take plays back: the mic hears the playback then, and the matcher only moves forward,
+    /// so hearing the line you mean to redo would move past it. Let go, it starts a fresh request.
+    func hold(_ on: Bool) {
+        feed.hold(on)
+        if !on, isOn {
+            failures = 0
+            startRequest()
+        }
+    }
 
     // MARK: Requests
 
@@ -200,11 +210,18 @@ extension VoiceFollower: SFSpeechRecognizerDelegate {
 private final class SpeechFeed: @unchecked Sendable {
     private let lock = NSLock()
     private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var held = false
 
     func append(_ buffer: CMSampleBuffer) {
         lock.lock()
         defer { lock.unlock() }
-        request?.appendAudioSampleBuffer(buffer)
+        if !held { request?.appendAudioSampleBuffer(buffer) }
+    }
+
+    func hold(_ on: Bool) {
+        lock.lock()
+        held = on
+        lock.unlock()
     }
 
     func swap(_ new: SFSpeechAudioBufferRecognitionRequest?) {

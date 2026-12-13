@@ -227,6 +227,60 @@ final class TakeSessionTests: XCTestCase {
         XCTAssertNotNil(stamp.range(of: #"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d([+-]\d\d:\d\d|Z)$"#, options: .regularExpression))
         XCTAssertEqual(try JSONDecoder().decode(Take.self, from: data), take)
     }
+
+    func testSplitIsSavedAndReadByTheEditor() throws {
+        let s = session()
+        XCTAssertTrue(s.split(at: 5))
+        XCTAssertFalse(s.split(at: 5.05))
+        let take = s.take(at: 10)
+        XCTAssertEqual(take.splits, [5])
+        let back = try JSONDecoder().decode(Take.self, from: take.jsonData())
+        XCTAssertEqual(back.splits, [5])
+        XCTAssertEqual(Timeline(marks: back.marks, splits: back.splits).splits, [5])
+    }
+
+    func testOldTakeWithoutSplitsReads() throws {
+        let s = session()
+        var json = try JSONSerialization.jsonObject(with: s.take(at: 10).jsonData()) as! [String: Any]
+        json["splits"] = nil
+        let back = try JSONDecoder().decode(Take.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(back.splits, [])
+    }
+
+    func testUndoSplitAndRemove() {
+        let s = session()
+        feed(s, to: 10, quiet: [3...4])
+        s.scrap(at: 8)
+        let a = s.saved
+        XCTAssertTrue(s.split(at: 4))
+        let b = s.saved
+        XCTAssertTrue(s.remove(.mark(0)))
+        XCTAssertTrue(s.marks.isEmpty)
+        XCTAssertEqual(s.removed.count, 1, "a cut taken away is kept, switched off")
+        s.saved = b
+        XCTAssertEqual(s.marks.count, 1)
+        XCTAssertTrue(s.removed.isEmpty)
+        s.saved = a
+        XCTAssertEqual(s.splits, [])
+    }
+
+    func testRemovedIsKeptAndTheEditorShowsItOff() throws {
+        let s = session()
+        feed(s, to: 10, quiet: [3...4])
+        s.scrap(at: 8)
+        XCTAssertTrue(s.split(at: 6))
+        XCTAssertTrue(s.remove(.mark(0)))
+        XCTAssertTrue(s.removeSplit(near: 6.1))
+        XCTAssertFalse(s.removeSplit(near: 6.1), "nothing left there")
+        XCTAssertEqual(s.splits, [])
+        let back = try JSONDecoder().decode(Take.self, from: s.take(at: 10).jsonData())
+        XCTAssertEqual(back.removed.count, 1)
+        XCTAssertEqual(back.removedSplits, [6])
+        let timeline = Timeline(marks: back.marks, splits: back.splits, removed: back.removed)
+        XCTAssertEqual(timeline.cuts.count, 1)
+        XCTAssertEqual(timeline.cuts.first?.on, false)
+        XCTAssertEqual(timeline.splits, [])
+    }
 }
 
 final class TakeFilesTests: XCTestCase {

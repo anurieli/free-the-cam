@@ -2,6 +2,20 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.47 (2026-12-12)
+
+- Paused: Show cuts on the recording bar. Turn it off to see only what stays. The cuts are still there.
+- Paused, a new take is a small editor. Space plays it back where the camera was, from where you click on the bar. Continue recording (Return) records again at the end. S splits, Don't cut brings a cut back, H shows or hides the cuts. Clicking an older part of the bar while recording pauses.
+- Scrap pressed again keeps going back a sentence at a time, as far as the start of the take, until you say something new. The bar zooms out to show where the cut starts.
+- With nothing clicked, S splits at the end of the take, and the split shows on the bar once recording continues.
+- Splits, and cuts or splits you took away while recording, are saved with the take. A cut you took away opens in the editor as a cut that is off. Nothing you take away is thrown away.
+- Paused, Delete brings back only a cut you clicked. Pressing it twice, or holding it, no longer cuts a part and then brings it straight back.
+- Paused, Space after playing to the end plays your last sentence again, and a click in the last second or two plays from just before it, never from 0:00.
+- Follow Voice ignores a paused take playing back, so watching it never moves the script past the line you mean to redo. Paused and not playing, it still listens.
+- Scrap pressed again starts a new cut once you have started speaking again, even before your words are written out.
+
+- Paused playback shows in the camera's place, mirrored, zoomed and framed like the live picture, so nothing jumps when it starts. A screen in the picture stays live.
+
 ## 1.46 (2026-12-12)
 
 - Exports, in a take's right-click and "..." menu: everything exported from that take, newest first, also finished edits Claude left in the project, like a reel. Play it, copy its caption for posting, or show it in Finder. Only there when the take has exports.

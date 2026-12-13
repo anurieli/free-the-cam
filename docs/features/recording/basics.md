@@ -28,6 +28,14 @@ Record, pause, stop, mute, throw away.
 - A note on the take's timeline marks where it changed and where it came back. Notes are never in an export. Recording over part of a take adds none.
 - If the second camera fails (unplugged, no picture, no room), a short message says so, the take goes on, and what it filmed is kept.
 
+## Rules (paused)
+
+- Only a new take is a small editor while paused. Recording into an earlier take keeps pause as it was.
+- Play while paused is separate from recording's pause. It shows in the camera's place, mirrored, zoomed and framed as the live picture is, so nothing jumps, and never records. A screen in the picture stays live.
+- Return or Continue recording records again at the end, as one video. Stop still stops.
+- Clicking an older part of the bar while recording pauses.
+- Splits, and cuts or splits taken away, are saved in the take. Nothing taken away is thrown away.
+
 ## How to
 
 1. Pick your camera and mic at the top.
@@ -36,9 +44,10 @@ Record, pause, stop, mute, throw away.
 4. Press `Cmd+.` to stop and save. Press `Cmd+R` to throw this try away and go again, or `Cmd+Delete` to stop and keep nothing.
 5. To record a second camera too, click Picture and choose a Second camera. To film to your camera's own card instead, see [Camera records to its own card](own-card.md).
 6. To save a take as vertical, change Frame before you record, or later in the editor.
-7. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
-8. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, Free the Cam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
-9. To zoom, click Picture and move Zoom, or click Wide, 1.5x, 2x or 3x. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
+7. While a new take is paused, click the recording bar and press `Space` to watch it back. `S` splits where you are, click a cut and press `Delete` to bring it back, `H` hides the cuts. Press `Return` to continue recording.
+8. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
+9. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, Free the Cam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
+10. To zoom, click Picture and move Zoom, or click Wide, 1.5x, 2x or 3x. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
 
 ## Decisions
 
@@ -59,6 +68,9 @@ Record, pause, stop, mute, throw away.
 | 2026-12-12 | Wanting to zoom in or go wide with a plugged-in iPhone. macOS gives apps no zoom, focus or exposure for cameras, so the first try (Camera look) offered Center Stage and an iPhone's Desk View instead, and no zoom. | Zoom, done on the picture: the recording keeps the whole picture and only the finished video is cropped, so it can still be changed. Desk View was taken out, since moving the camera does the same. Center Stage stays as Wider view. |
 | 2026-12-12 | An Osmo held sideways was set to 1080p tall. It sent a 1080x607 picture between black bands in a tall frame, so with you over the screen the camera floated as a tall box with black ends, and the small picture was blown up and soft. | Before a take, black bands at both ends of the picture for 3 seconds set the same size turned around, at the same speed and type, and say so. It turns once for each setting, so a camera that bands both ways is not turned back and forth. |
 | 2026-12-07 | ProRes made a 17 minute take 35 GB, and nothing said the setting was why. | Someone on ProRes is asked once whether to switch to HEVC. The setting never changes by itself. |
+| 2026-12-12 | A paused take could not be checked or fixed until it was stopped and opened. | While a new take is paused, it plays back, splits, brings cuts back, hides the cuts, and continues at the end. |
+| 2026-12-12 | Paused playback showed the raw file over the preview: not mirrored, zoomed or framed, so the picture jumped when it started. | It plays in the camera's own place, with the same mirror, zoom, frame and corners as the live picture. The screen part stays live. |
+| 2026-12-12 | Space after playing to the end, or with the playhead in the last second or two before the pause, played the whole take from 0:00. That last bit is still being saved. | After the end, Space plays your last sentence again. In the part still being saved, it plays from 2 seconds before what is saved ends. |
 
 ## Code
 

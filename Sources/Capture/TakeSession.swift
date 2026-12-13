@@ -63,6 +63,11 @@ package final class TakeSession {
     private var shown: [String] = []
     private var numbers: [[Int]] = []
     package private(set) var marks: [Mark] = []
+    /// Points the take was split at, sorted.
+    package private(set) var splits: [Double] = []
+    /// Cuts and keepers taken away: kept, switched off, never thrown away.
+    package private(set) var removed: [Mark] = []
+    package private(set) var removedSplits: [Double] = []
     private(set) var lineTimes: [Take.LineTime] = []
     package private(set) var cutIn: Double?
 
@@ -168,10 +173,12 @@ package final class TakeSession {
         levels.append((t, rmsDB))
     }
 
-    /// What Scrap would cut now. `again` is the cut it makes longer: pressing it again right away goes back another sentence.
+    /// What Scrap would cut now. `again` is the cut it makes longer: pressing it again, however long after, goes back another sentence until something new is said.
+    /// With words, speech in the last moment counts too: its words may not be written yet.
     package func scrapSpan(at now: Double, rule: ScrapRule, words: [Word] = []) -> (start: Double, end: Double, again: Int?) {
         if let i = marks.indices.last, case let .cut(start, end, .scrap, _) = marks[i], now >= end,
-           now - end < 1.5 || now - end < 6 && sound(from: end, to: now) < 0.5 {
+           words.isEmpty ? sound(from: end, to: now) < 0.5
+               : !words.contains(where: { $0.start >= end - 0.05 }) && sound(from: max(end, now - 1.5), to: now) < 0.5 {
             return (sentence(before: start, rule, words) ?? back(start, rule, words), now, i)
         }
         return (sentence(before: now, rule, words) ?? back(now, rule, words), now, nil)
@@ -232,11 +239,50 @@ package final class TakeSession {
     package func keeper(at t: Double) { marks.append(.keeper(at: t)) }
 
     /// Everything undo can change.
-    package struct Marks: Equatable { var marks: [Mark], cutIn: Double?, count: Int }
+    package struct Marks: Equatable {
+        var marks: [Mark], cutIn: Double?, count: Int
+        var splits: [Double] = [], removed: [Mark] = [], removedSplits: [Double] = []
+    }
 
     package var saved: Marks {
-        get { .init(marks: marks, cutIn: cutIn, count: marksWhenCutOpened) }
-        set { marks = newValue.marks; cutIn = newValue.cutIn; marksWhenCutOpened = newValue.count }
+        get { .init(marks: marks, cutIn: cutIn, count: marksWhenCutOpened, splits: splits, removed: removed, removedSplits: removedSplits) }
+        set {
+            marks = newValue.marks; cutIn = newValue.cutIn; marksWhenCutOpened = newValue.count
+            splits = newValue.splits; removed = newValue.removed; removedSplits = newValue.removedSplits
+        }
+    }
+
+    /// Splits the take at `t`. False at 0 or before, or within 0.1 s of another split. A split at the end of the take is dropped when it is saved.
+    @discardableResult
+    package func split(at t: Double) -> Bool {
+        guard t.isFinite, t > 0, !splits.contains(where: { abs($0 - t) < 0.1 }) else { return false }
+        splits.append(t)
+        splits.sort()
+        return true
+    }
+
+    /// Takes away the split within 0.15 s of `t`. It moves to `removedSplits`.
+    @discardableResult
+    package func removeSplit(near t: Double) -> Bool {
+        guard let i = splits.indices.min(by: { abs(splits[$0] - t) < abs(splits[$1] - t) }), abs(splits[i] - t) <= 0.15 else { return false }
+        removedSplits.append(splits.remove(at: i))
+        return true
+    }
+
+    /// Takes a cut or keeper away. It moves to `removed`, switched off, not thrown away. An open In is only cancelled.
+    @discardableResult
+    package func remove(_ ref: MarkRef) -> Bool {
+        switch ref {
+        case .open:
+            guard cutIn != nil else { return false }
+            cutIn = nil
+            return true
+        case let .mark(i):
+            guard marks.indices.contains(i) else { return false }
+            removed.append(marks.remove(at: i))
+            if marksWhenCutOpened > i { marksWhenCutOpened -= 1 }
+            return true
+        }
     }
 
     /// Removes the latest mark, or cancels an open In if that came last.
@@ -388,7 +434,16 @@ package final class TakeSession {
                 case let .keeper(at): return .keeper(at: r(at))
                 }
             },
-            lineTimes: lineTimes.map { .init(line: $0.line, at: r($0.at)) })
+            lineTimes: lineTimes.map { .init(line: $0.line, at: r($0.at)) },
+            splits: splits.map(r).filter { $0 > 0 && $0 < r(now) },
+            removed: removed.compactMap { mark in
+                switch mark {
+                case let .cut(start, end, reason, lines):
+                    return r(end) > r(start) ? .cut(start: r(start), end: r(end), reason: reason, lines: lines) : nil
+                case let .keeper(at): return .keeper(at: r(at))
+                }
+            },
+            removedSplits: removedSplits.map(r))
     }
 }
 

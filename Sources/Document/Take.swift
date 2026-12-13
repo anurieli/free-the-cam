@@ -117,15 +117,23 @@ package struct Take: Codable, Equatable {
     package var mutes: [Span]
     package var marks: [Mark]
     package var lineTimes: [LineTime]
+    /// Points where the take was split while recording, in seconds. New in 1.47.
+    package var splits: [Double] = []
+    /// Marks taken away while recording, kept switched off so nothing is lost. New in 1.47.
+    package var removed: [Mark] = []
+    /// Splits taken away while recording. New in 1.47.
+    package var removedSplits: [Double] = []
 
     package enum CodingKeys: String, CodingKey {
-        case schema, id, video, audio, camera, script, segments, mutes, marks
+        case schema, id, video, audio, camera, script, segments, mutes, marks, splits
+        case removed = "removed_marks"
+        case removedSplits = "removed_splits"
         case startedAt = "started_at"
         case duration = "duration_s"
         case lineTimes = "line_times"
     }
 
-    package init(id: String? = nil, startedAt: Date, duration: Double, video: Video, audio: Audio, camera: String, script: Script? = nil, segments: [Segment], mutes: [Span], marks: [Mark], lineTimes: [LineTime]) {
+    package init(id: String? = nil, startedAt: Date, duration: Double, video: Video, audio: Audio, camera: String, script: Script? = nil, segments: [Segment], mutes: [Span], marks: [Mark], lineTimes: [LineTime], splits: [Double] = [], removed: [Mark] = [], removedSplits: [Double] = []) {
         self.id = id
         self.startedAt = startedAt
         self.duration = duration
@@ -137,6 +145,9 @@ package struct Take: Codable, Equatable {
         self.mutes = mutes
         self.marks = marks
         self.lineTimes = lineTimes
+        self.splits = splits
+        self.removed = removed
+        self.removedSplits = removedSplits
     }
 }
 
@@ -155,6 +166,9 @@ extension Take {
         try c.encode(mutes, forKey: .mutes)
         try c.encode(marks, forKey: .marks)
         try c.encode(lineTimes, forKey: .lineTimes)
+        if !splits.isEmpty { try c.encode(splits, forKey: .splits) }
+        if !removed.isEmpty { try c.encode(removed, forKey: .removed) }
+        if !removedSplits.isEmpty { try c.encode(removedSplits, forKey: .removedSplits) }
     }
 
     package init(from decoder: Decoder) throws {
@@ -177,7 +191,10 @@ extension Take {
             segments: try c.decode([Segment].self, forKey: .segments),
             mutes: try c.decode([Span].self, forKey: .mutes),
             marks: try c.decode([Mark].self, forKey: .marks),
-            lineTimes: try c.decode([LineTime].self, forKey: .lineTimes))
+            lineTimes: try c.decode([LineTime].self, forKey: .lineTimes),
+            splits: try c.decodeIfPresent([Double].self, forKey: .splits) ?? [],
+            removed: try c.decodeIfPresent([Mark].self, forKey: .removed) ?? [],
+            removedSplits: try c.decodeIfPresent([Double].self, forKey: .removedSplits) ?? [])
     }
 
     package func jsonData() throws -> Data {

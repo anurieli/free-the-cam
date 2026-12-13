@@ -162,6 +162,19 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(try Edit.load(for: movie).timeline?.sound?.target, Sound.builtIn[0].target)
     }
 
+    func testANewTakeKeepsItsSplitsAndRemovedCutsWhenTheEditorsDocumentIsMade() throws {
+        let back = ownDefaults(); defer { back() }
+        let movie = try SoundFixture.takeOnDisk(in: dir)
+        _ = try Sounds.save(Sound.builtIn[0], named: "Mine")
+        SoundDefaults.name = "Mine"
+        SoundDefaults.apply(to: movie, marks: [], splits: [4], removed: [.cut(start: 1, end: 2, reason: .manual, lines: nil)])
+        let t = try XCTUnwrap(Edit.load(for: movie).timeline)
+        XCTAssertEqual(t.splits, [4])
+        XCTAssertEqual(t.cuts.count, 1)
+        XCTAssertEqual(t.cuts.first?.on, false)
+        _ = try Sounds.delete("Mine"); SoundDefaults.deleted("Mine")
+    }
+
     func testRenameFollowsAndNoDefaultChangesNothing() throws {
         let back = ownDefaults(); defer { back() }
         SoundDefaults.name = "Lean"; SoundDefaults.renamed("Lean", to: "x")
