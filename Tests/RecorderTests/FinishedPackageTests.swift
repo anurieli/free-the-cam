@@ -122,7 +122,10 @@ final class FinishedPackageTests: XCTestCase {
         XCTAssertNotNil(Handoff.video(in: two))
 
         let full = try make(3, age: 5)
-        let text = Handoff.finishedPrompt(title: "My video", folder: full)
+        let all = Handoff.finishedPrompt(title: "My video", folder: full)
+        // What follows is about overlays, tested in OverlaysTests.
+        let text = all.components(separatedBy: "\n\nBefore you start").first ?? all
+        XCTAssertTrue(all.contains("REC_1_overlays_vN"))
         XCTAssertEqual(text.replacingOccurrences(of: "/private/var", with: "/var"), """
             This is my finished video: My video
 
@@ -134,7 +137,7 @@ final class FinishedPackageTests: XCTestCase {
             """)
         for banned in ["cuts.json", "edit.fcpxml", "[", "raw"] { XCTAssertFalse(text.contains(banned), banned) }
         let bare = try make(4, age: 5, notes: false, words: false)
-        let plain = Handoff.finishedPrompt(title: "My video", folder: bare)
+        let plain = Handoff.finishedPrompt(title: "My video", folder: bare).components(separatedBy: "\n\nBefore you start").first ?? ""
         XCTAssertFalse(plain.contains("notes") || plain.contains("said"))
         XCTAssertTrue(plain.contains("Ask me what to add. Save your version"))
         XCTAssertFalse(plain.contains("Add what my notes ask for."))

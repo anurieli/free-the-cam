@@ -10,6 +10,8 @@ import Foundation
 ///       clean-up/learning.jsonl     what was decided about Clean up's finds
 ///       clean-up/older.jsonl        decisions past the size limit, never dropped
 ///       frame-expansion/            what was said is off with a room, one folder each
+///       overlays/instructions.md    how the person wants overlays made, theirs to edit
+///       overlays/lessons.md         every note on an overlays result, added by Claude
 ///
 /// Every writer gets its place from here. It lives in `Document` because both `Assist` and `Render` write in it.
 package struct TrainingFolder: Sendable {
@@ -45,6 +47,44 @@ package struct TrainingFolder: Sendable {
     package var learning: URL { cleanUp.appendingPathComponent("learning.jsonl") }
     package var older: URL { cleanUp.appendingPathComponent("older.jsonl") }
     package var frameExpansion: URL { root.appendingPathComponent("frame-expansion", isDirectory: true) }
+    package var overlays: URL { root.appendingPathComponent("overlays", isDirectory: true) }
+    package var overlayInstructions: URL { overlays.appendingPathComponent("instructions.md") }
+    package var overlayLessons: URL { overlays.appendingPathComponent("lessons.md") }
+
+    // MARK: Overlays
+
+    /// Makes the two overlays files when they are not there. Never changes one that is: they are the person's, and Claude's.
+    @discardableResult
+    package func ensureOverlays() -> Bool {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: overlays, withIntermediateDirectories: true)
+        for (url, text) in [(overlayInstructions, Self.instructionsText), (overlayLessons, Self.lessonsText)] where !fm.fileExists(atPath: url.path) {
+            try? Data(text.utf8).write(to: url, options: .withoutOverwriting)
+        }
+        return fm.fileExists(atPath: overlayInstructions.path) && fm.fileExists(atPath: overlayLessons.path)
+    }
+
+    package static let instructionsText = """
+    # How I want overlays made
+
+    Claude reads this before it adds overlays to a finished video. Change it any way you like. The app never writes over it.
+
+    - Keep my cuts, color and timing exactly as they are. Only add on top.
+    - Captions: short, a few words at a time, easy to read on a phone.
+    - Every product, app or company I name gets its logo when I say it.
+    - One graphic per idea, and only when it makes the point clearer.
+    - Sound effects quiet, under my voice.
+    - Nothing over my face.
+    - End with a caption for posting, in my words, saved beside the video.
+    """
+
+    package static let lessonsText = """
+    # Lessons
+
+    Every note you give Claude on an overlays result is added here, newest first, so the next video never needs the same note twice. Claude reads this before it starts. You can edit or delete any line.
+
+    """
+
 
     // MARK: The README
 
@@ -113,6 +153,13 @@ package struct TrainingFolder: Sendable {
     - `room.png`, `frame.jpg`, `desk.png`, `matte.png`, `room.json`: copies of the room's files as they were.
 
     Nothing reads this folder back. It is there for whoever fixes how rooms are made next.
+
+    ## overlays/
+
+    What Claude reads before it adds overlays (captions, logos, graphics, b-roll, sound effects) to a finished video.
+
+    - `instructions.md`: how you want overlays made. Yours to edit. The app makes it once and never writes over it.
+    - `lessons.md`: every note you gave Claude on a result, one dated line each, newest first. Claude adds them. Edit or delete any line.
     """
 
     // MARK: Moving the old places in

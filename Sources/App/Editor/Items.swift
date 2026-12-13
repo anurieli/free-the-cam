@@ -104,13 +104,15 @@ struct ItemsPanel: View {
                 Text("Color").tag("color")
                 if edit.take.wav != nil { Text("Sound").tag("sound") }
                 if showsRoom { Text("Expansion").tag("room") }
+                if showsOverlays { Text("Overlays").tag("overlays") }
             }
             .pickerStyle(.segmented).labelsHidden().focusable(false)
             // Four or more names fit a narrow panel only in the small size.
             .controlSize(EditorView.side(fit) < (tabCount > 4 ? 330 : 260) && tabCount > 3 ? .small : .regular)
             .howTo("Pick a type", "Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, above. Transcript lets you cut by deleting words. Color changes how the picture looks."
                 + (edit.take.wav != nil ? " Sound changes how your voice sounds." : "")
-                + (showsRoom ? " Expansion widens your frame with a bigger scene made by AI." : ""))
+                + (showsRoom ? " Expansion widens your frame with a bigger scene made by AI." : "")
+                + (showsOverlays ? " Overlays lists your notes and has Claude add what they ask for." : ""))
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
             if shown == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
@@ -120,6 +122,8 @@ struct ItemsPanel: View {
                 SoundPanel(edit: edit)
             } else if shown == "room" {
                 RoomPanel(edit: edit)
+            } else if shown == "overlays" {
+                OverlaysPanel(model: model, edit: edit)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
@@ -144,7 +148,9 @@ struct ItemsPanel: View {
 
     /// Room is there only while the take has a room, or once Frame: room opened it.
     private var showsRoom: Bool { edit.timeline.room != nil || panel == "room" }
-    private var tabCount: Int { 3 + (edit.take.wav != nil ? 1 : 0) + (showsRoom ? 1 : 0) }
+    /// Only once there is a note, or it was opened from the Note button or the Export menu.
+    private var showsOverlays: Bool { edit.timeline.notes?.isEmpty == false || panel == "overlays" }
+    private var tabCount: Int { 3 + (edit.take.wav != nil ? 1 : 0) + (showsRoom ? 1 : 0) + (showsOverlays ? 1 : 0) }
 
     @ViewBuilder private var section: some View {
         switch edit.kind {
