@@ -422,7 +422,7 @@ final class RoomFlowTests: XCTestCase {
         edit.change("Blur") { $0.blurs = [Blur(.box, box: .init(x: 0.1, y: 0.1, width: 0.2, height: 0.2), from: 0, to: 2)] }
 
         edit.setRoom(saved)
-        XCTAssertEqual(edit.undoName, "Room")
+        XCTAssertEqual(edit.undoName, "Frame expansion")
         XCTAssertEqual(edit.timeline.room, .init(id: saved.id, name: "Office", at: edit.head.recorded))
         XCTAssertEqual(edit.told, "New frame. Check that your blurs still cover things.")
         XCTAssertEqual(edit.room?.id, saved.id)
@@ -456,7 +456,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(edit.frameSize, CGSize(width: 3840, height: 2160))
 
         edit.setRoom(nil)
-        XCTAssertEqual(edit.undoName, "Room")
+        XCTAssertEqual(edit.undoName, "Frame expansion")
         XCTAssertNil(edit.timeline.room)
         try await until { edit.media?.room == nil }
         XCTAssertNil(edit.media?.room)
@@ -625,7 +625,7 @@ final class RoomFlowTests: XCTestCase {
         edit.undo()
         XCTAssertEqual(edit.timeline.room?.id, saved.id, "one undo puts the room back")
         XCTAssertEqual(edit.frame, before)
-        XCTAssertEqual(edit.undoName, "Room")
+        XCTAssertEqual(edit.undoName, "Frame expansion")
     }
 
     func testRenameAndTrashUpdateTheOpenTake() async throws {
@@ -638,7 +638,7 @@ final class RoomFlowTests: XCTestCase {
 
         edit.roomRenamed(try Rooms.rename(saved.id, to: "Studio"))
         XCTAssertEqual(edit.room?.room.name, "Studio")
-        XCTAssertEqual(edit.undoName, "Room", "a rename is not a step to undo")
+        XCTAssertEqual(edit.undoName, "Frame expansion", "a rename is not a step to undo")
         XCTAssertEqual(edit.media?.room?.id, saved.id, "the picture stays")
         edit.roomRenamed(Room(name: "Other", frame: saved.room.frame, camera: saved.room.camera, size: .medium, words: "", model: KIE.model))
         XCTAssertEqual(edit.room?.room.name, "Studio", "another room changes nothing")
@@ -650,7 +650,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertNil(edit.media?.room)
         XCTAssertEqual(edit.frameSize, CGSize(width: 640, height: 360))
         XCTAssertEqual(edit.timeline.room?.id, saved.id, "kept, so it comes back if the room is put back")
-        XCTAssertEqual(edit.undoName, "Room")
+        XCTAssertEqual(edit.undoName, "Frame expansion")
     }
 
     /// Give feedback, in the Room panel: his words are kept with the take's file name, the playhead, what KIE would be told for this room, and the room's files. Nothing is sent.
@@ -713,7 +713,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("The room is the reference room") && $0.contains("the same walnut bookcase") }, "empty words: the default room")
         XCTAssertEqual(Rooms.all().count, 1, "only the first version is saved")
         let first = try XCTUnwrap(Rooms.all().first)
-        XCTAssertEqual(first.room.name, "Room")
+        XCTAssertEqual(first.room.name, "Expansion")
         XCTAssertNil(first.room.from)
         XCTAssertEqual(edit.timeline.room?.id, first.id, "put on the take")
         XCTAssertEqual(job.shown?.id, first.id)
@@ -724,7 +724,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(Rooms.all().count, 2, "the other version is saved when it is picked")
         let second = try XCTUnwrap(edit.room)
         XCTAssertNotEqual(second.id, first.id)
-        XCTAssertEqual(second.room.name, "Room 2")
+        XCTAssertEqual(second.room.name, "Expansion 2")
         XCTAssertEqual(job.shown?.id, second.id)
         await job.swap(edit)
         XCTAssertEqual(edit.timeline.room?.id, first.id, "and back")
@@ -900,7 +900,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertEqual(fake.uploads, 4, "only the first make sent anything")
         XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("a first room") && !$0.contains("a second room") })
         let made = try XCTUnwrap(edit.room)
-        XCTAssertEqual(made.room.name, "Room", "a new room, as the first make was")
+        XCTAssertEqual(made.room.name, "Expansion", "a new room, as the first make was")
         XCTAssertNil(made.room.from)
         XCTAssertNotEqual(made.id, other.id)
         XCTAssertEqual(made.room.camera, .init(width: 960, height: 540), "the first make's frame")

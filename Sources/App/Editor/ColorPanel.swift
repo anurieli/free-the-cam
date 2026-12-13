@@ -15,8 +15,8 @@ struct ColorPanel: View {
             VStack(alignment: .leading, spacing: 10) {
                 ColorWatcher(edit: edit, head: edit.head, color: color)
                 if let room = edit.room {
-                    Label("Room: \(room.room.name)", systemImage: "square.dashed.inset.filled").font(.system(size: 12)).foregroundStyle(.secondary)
-                        .howTo("Rooms", "The color is on the room too, so you and the room match.")
+                    Label("Expansion: \(room.room.name)", systemImage: "square.dashed.inset.filled").font(.system(size: 12)).foregroundStyle(.secondary)
+                        .howTo("Frame expansion", "The color is on the expansion too, so you and it match.")
                 }
                 if !edit.canColor {
                     Text("There is no picture to change the color of.").font(.callout).foregroundStyle(.secondary)

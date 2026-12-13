@@ -103,14 +103,14 @@ struct ItemsPanel: View {
                 Text("Transcript").tag("transcript")
                 Text("Color").tag("color")
                 if edit.take.wav != nil { Text("Sound").tag("sound") }
-                if showsRoom { Text("Room").tag("room") }
+                if showsRoom { Text("Expansion").tag("room") }
             }
             .pickerStyle(.segmented).labelsHidden().focusable(false)
             // Four or more names fit a narrow panel only in the small size.
             .controlSize(EditorView.side(fit) < (tabCount > 4 ? 330 : 260) && tabCount > 3 ? .small : .regular)
             .howTo("Pick a type", "Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, above. Transcript lets you cut by deleting words. Color changes how the picture looks."
                 + (edit.take.wav != nil ? " Sound changes how your voice sounds." : "")
-                + (showsRoom ? " Room puts your take in a bigger room." : ""))
+                + (showsRoom ? " Expansion widens your frame with a bigger scene made by AI." : ""))
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
             if shown == "transcript" {
                 TranscriptPanel(model: model, edit: edit)

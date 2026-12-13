@@ -23,7 +23,7 @@ extension EditorModel {
         let new = saved.map { Timeline.RoomRef(id: $0.id, name: $0.room.name, at: at ?? head.recorded) }
         if let saved { roomsSeen[saved.id] = .some(saved) }
         let before = timeline.room, shown = room != nil
-        change("Room") { $0.room = new }
+        change("Frame expansion") { $0.room = new }
         let putOn = before == nil && timeline.room != nil, takenOff = shown && timeline.room == nil
         if putOn || takenOff { warnBlurs() }
     }
