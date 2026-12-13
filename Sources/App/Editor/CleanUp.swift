@@ -43,9 +43,6 @@ extension AIEngine {
         }
     }
 
-    /// What it uses until someone picks.
-    static let first: Self = ClaudeCode.program == nil ? .mac : .plan
-
     var fine: String {
         switch self {
         case .mac: return "Read by Apple's AI on this Mac. Nothing leaves it."

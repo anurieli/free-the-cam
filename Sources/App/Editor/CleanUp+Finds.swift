@@ -31,9 +31,6 @@ extension Cleaner {
 
     // MARK: Who may read by itself
 
-    /// Which model is picked, or the one used until someone picks.
-    static func picked(_ defaults: UserDefaults) -> CleanUpWith { defaults.string(forKey: "cleanUpWith").flatMap(CleanUpWith.init(rawValue:)) ?? .first }
-
     /// Is the switch in Settings on. It starts on.
     static func automatic(_ defaults: UserDefaults) -> Bool { defaults.object(forKey: "findRepeatsAuto") as? Bool ?? true }
 
