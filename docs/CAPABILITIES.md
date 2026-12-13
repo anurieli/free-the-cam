@@ -177,7 +177,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Export a raw package for an editor | Export | Files tested, not yet opened in other editing programs |
 | Copy the finished video, with notes and words in its time, for Claude | Export, Copy Finished Video for Claude | Folder, times, reuse, cancel and prompt tested with made-up data. The export itself not run from the menu |
 | Copy the raw files handoff for Claude | Export, Copy Raw Files for Claude | Prompt tested |
-| See everything exported from a take, also a reel Claude made: play it, copy its caption, show it in Finder | Take menu, Exports | Reading names, kinds, versions, order, videos and caption tested with made-up folders. Menu built, looked at in the installed app |
+| See everything exported from a take, also a reel Claude made: play it, copy its caption, show it in Finder | Take menu, Exports | Reading names, kinds, versions, order, videos and caption tested with made-up folders. The same list read from the real takes through the installed app. The menu itself built, not opened by hand yet |
 | Tell Claude where each take's video and exports folder are | `list_takes` | Tested |
 | An export of any kind moves and goes to the Trash with its take | Take menu, Move to Project or Move to Trash | Which files go with the take tested |
 | Export names end with the take's title | Export | Tested |
