@@ -246,7 +246,7 @@ struct TakesList: View {
         if let take = takes.first, !many {
             Button("Edit") { model.openEditor(take) }
             Button("Rename...") { ask(.rename(take), take.title) }
-            if let edit = model.edit, edit.take.id == take.id { PictureMenu(model: model, edit: edit) } else {
+            if let edit = model.edit, edit.take.id == take.id { PictureMenu(model: model, edit: edit, shape: false) } else {
                 Button("Flip Picture") { model.flip(take) }.help(HelpCatalog.tip("Flip the picture"))
                 Button("Replace Picture with Camera File...") { model.startLineUp(take) }.help(HelpCatalog.tip("Replace the picture"))
                 Button("Add Second Camera...") { model.startLineUp(take, second: true) }.help(HelpCatalog.tip("Second camera"))
@@ -258,8 +258,7 @@ struct TakesList: View {
         Button(many ? "Copy Paths" : "Copy Path") { AppModel.copy(takes.map(\.movie.path).joined(separator: "\n")) }
         if let take = takes.first, !many { ExportsMenu(model: model, take: take) }
         Divider()
-        Button(many ? "Save \(takes.count) Videos to Media..." : "Save to Media...") { model.saveToMedia(takes) }.help(HelpCatalog.tip("Save to Media"))
-        if model.hasFootage { Button("Send to Footage") { model.sendToFootage(takes) }.disabled(takes.allSatisfy { model.isInFootage($0.name) }) }
+        SaveToMenu(model: model, takes: takes, title: many ? "Save \(takes.count) Videos To" : "Save To")
         Menu("Move to Project") {
             Button(TakeLibrary.unsorted) { model.move(takes, to: nil) }.disabled(takes.allSatisfy { $0.project == nil })
             ForEach(library.projects, id: \.self) { name in
@@ -282,8 +281,7 @@ struct TakesList: View {
         ImportMenu(model: model)
         Divider()
         Button("Reveal in Finder") { model.revealProject(name) }
-        Button("Save All Videos to Media...") { model.saveToMedia(library.shown) }.disabled(library.shown.isEmpty)
-        if model.hasFootage { Button("Send Project to Footage") { model.sendToFootage(library.shown) }.disabled(library.shown.isEmpty) }
+        SaveToMenu(model: model, takes: library.shown, title: "Save All Videos To").disabled(library.shown.isEmpty)
         Menu("Move All Takes to") {
             Button(TakeLibrary.unsorted) { model.move(library.shown, to: nil) }.disabled(name == nil)
             ForEach(library.projects, id: \.self) { other in Button(other) { model.move(library.shown, to: other) }.disabled(other == name) }
@@ -340,7 +338,7 @@ struct TakesList: View {
     }
 }
 
-/// Sends the open take to Footage, or says it's there.
+/// Says the open take is being sent to Footage, or is there.
 struct FootageButton: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
@@ -353,10 +351,8 @@ struct FootageButton: View {
                 HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Sending").fixedSize() }.foregroundStyle(.secondary)
             } else if model.isInFootage(take.name) {
                 Label("In Footage", systemImage: "film.stack").fixedSize().foregroundStyle(.secondary).howTo("Send to Footage", "Footage has a copy of this take.")
-            } else {
-                Button { model.sendToFootage([take]) } label: { Label("Send to Footage", systemImage: "film.stack").fixedSize() }
-                    .focusable(false).howTo("Send to Footage")
             }
+            // Sending by hand is gone: Settings sends every take by itself, for whoever has Footage.
         }
     }
 }

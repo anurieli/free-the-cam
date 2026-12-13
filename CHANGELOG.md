@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.48 (2026-12-13)
+
+- Save to Media is now Save To: your go-to folders, last used first, in one click. Other Folder... adds one. Clear List empties it. The folder you used before is the first on the list.
+- Exports is one menu: click an export to play it, Copy Caption sits right under it, Show in Finder at the bottom.
+- Fix Stretched Picture is only on the picture in the editor, not in the take's menu.
+- Send to Footage is gone from the menus and the editor. The switch in Settings still sends every take.
+
 ## 1.47 (2026-12-12)
 
 - Paused: Show cuts on the recording bar. Turn it off to see only what stays. The cuts are still there.
