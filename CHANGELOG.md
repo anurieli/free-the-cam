@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.52 (2026-12-13)
+
+- Overlays: the last stage of editing has its own name. Claude adds captions, logos, graphics, b-roll and sound effects on top of the finished cut, as the notes ask.
+- An Overlays tab at the right of the editor, once a take has a note: the notes in time order, Make Overlays with Claude, and what Claude made, to play with its caption to copy. Right-click Note, Overlays... opens it.
+- Copy Finished Video for Claude is now Make Overlays with Claude. The message points Claude at your instructions and lessons, and asks it to save its result as `<take>_overlays_vN` with `caption.md`, which shows under Exports.
+- Settings, AI, Claude edit is now Overlays, with Your instructions and Lessons, two files in the Training folder. Claude adds every note you give on a result to the lessons.
+
 ## 1.51 (2026-12-13)
 
 - The AI settings have a list on the left: Connections, About you, Clean up, Fillers and repeats, Scripts, Transcripts, Frame expansion, Claude edit and Learning. Every gear next to an AI feature opens its own page.

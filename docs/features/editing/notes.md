@@ -54,6 +54,7 @@ Write on the picture for whoever edits the video later.
 | 2026-12-08 | The tags had no explanation, and Screenshot, Graphic, Sound and Zoom were missing. | Four new tags, a tooltip on each, and chips on the selected note. Tags the app doesn't know decode as no tag. The four new ones are saved under `newTag`, since version 1.28 fails on an unknown `tag`. |
 | 2026-12-08 | No quick way to end a note where you are, or to repeat one. | End Here and Duplicate in one menu on the picture and on the bar. |
 | 2026-12-08 | Instructions about the whole video, such as style, captions and music, had nowhere to go, and the tags could not be changed. | Notes for the whole video, one per take, with a template for new videos in settings, and tags whose names and meanings the person edits. Exports carry both for whoever edits next. || 2026-12-08 | A note could not say where the picture goes, or which article or photo to show, and a note that flashed by was gone before it could be read. Whoever edits had only the words and the times. | Placement (Full screen, Beside me, On me, You decide) and an optional link on each note, a shortest note length for exports, numbered rows in every list, and a picture of the finished video at each note's start in the finished folder. Agents read and write link and placement. |
+| 2026-12-13 | Notes were the instructions for Claude, but starting Claude was in the Export menu, away from them. | The Overlays tab lists the notes beside Make Overlays with Claude. Right-click Note, Overlays... opens it. |
 
 ## Code
 

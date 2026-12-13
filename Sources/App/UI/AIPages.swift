@@ -5,7 +5,7 @@ import Transcription
 
 /// The pages of the AI tab, in the list on its left.
 enum AIPage: String, CaseIterable, Identifiable {
-    case connections, aboutYou, cleanUp, fillers, scripts, transcripts, frame, claudeEdit, learning
+    case connections, aboutYou, cleanUp, fillers, scripts, transcripts, frame, overlays, learning
 
     static let key = "aiPage"
     var id: Self { self }
@@ -19,7 +19,7 @@ enum AIPage: String, CaseIterable, Identifiable {
         case .scripts: return AIFeature.scripts.title
         case .transcripts: return "Transcripts"
         case .frame: return "Frame expansion"
-        case .claudeEdit: return "Claude edit"
+        case .overlays: return "Overlays"
         case .learning: return "Learning"
         }
     }
@@ -33,7 +33,7 @@ enum AIPage: String, CaseIterable, Identifiable {
         case .scripts: return "text.quote"
         case .transcripts: return "captions.bubble"
         case .frame: return "rectangle.expand.vertical"
-        case .claudeEdit: return "puzzlepiece.extension"
+        case .overlays: return "sparkles.rectangle.stack"
         case .learning: return "graduationcap"
         }
     }
@@ -133,7 +133,13 @@ struct AIPageView: View {
             section("Words to get right")
             WordsSettings(defaults: stubbed ?? WordsToGetRight.home)
         case .frame: FramePage(connections: connections)
-        case .claudeEdit: AgentSettings()
+        case .overlays:
+            Text("Claude adds overlays on top of your finished cut: captions, logos, graphics, b-roll and sound effects. Your notes say what goes where. Start it from the Overlays tab in the editor.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            section("Claude")
+            AgentSettings()
+            section("How Claude makes them")
+            OverlaySettings()
         case .learning: AILearningPage()
         }
     }

@@ -371,7 +371,7 @@ enum Handoff {
     }
 
     /// For a finished video: no cut lists, and no raw files.
-    static func finishedPrompt(title: String, folder: URL) -> String {
+    static func finishedPrompt(title: String, folder: URL, training: TrainingFolder = .standard) -> String {
         let fm = FileManager.default
         func file(_ name: String) -> URL? { fm.fileExists(atPath: folder.appendingPathComponent(name).path) ? folder.appendingPathComponent(name) : nil }
         var lines = ["This is my finished video: \(title)", ""]
@@ -385,7 +385,22 @@ enum Handoff {
         if let notes, let text = try? String(contentsOf: notes, encoding: .utf8), text.contains("| http") { lines.append("  Where a note has a link, that is the article or photo to show.") }
         if let said = file("transcript.txt") { lines.append("- What's said, with times: \(said.path)" + (file("transcript.json").map { " (each word: \($0.path))" } ?? "")) }
         let add = notes == nil ? "Ask me what to add." : "Add what my notes ask for."
-        return (lines + ["", "The cuts and color are done. Keep them as they are, and don't change the timing. \(add) Save your version as a new file, and don't change these."]).joined(separator: "\n")
+        lines += ["", "The cuts and color are done. Keep them as they are, and don't change the timing. \(add) Save your version as a new file, and don't change these."]
+        return (lines + overlaysLines(folder: folder, training: training)).joined(separator: "\n")
+    }
+
+    /// Where the person's overlay instructions and lessons are, and where the result goes, so it shows under Exports.
+    static func overlaysLines(folder: URL, training: TrainingFolder) -> [String] {
+        let name = folder.lastPathComponent.components(separatedBy: "_for-claude_v").first ?? folder.lastPathComponent
+        var lines = [""]
+        if training.ensureOverlays() {
+            lines.append("Before you start, read how I want overlays made: \(training.overlayInstructions.path)")
+            lines.append("And the lessons from earlier rounds, which win over anything else: \(training.overlayLessons.path)")
+        }
+        let place = folder.deletingLastPathComponent().path
+        lines.append("Save the result in a new folder in \(place) named \(name)_overlays_vN, the next number up, never replacing one: the finished video as an .mp4, and the caption for posting as caption.md. It then shows in the take's Exports in Free the Cam.")
+        lines.append("When I give you notes on it, add each one to the top of the lessons file as a dated line, so I never have to say it twice.")
+        return lines
     }
 
     static func prompt(title: String, movie: URL, raw: URL) -> String {
