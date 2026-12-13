@@ -48,7 +48,7 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Two angles.** Add a second camera's video, lined up by sound, or record two cameras at once. Press `1` or `2` to choose which one shows. Your voice stays the mic you recorded here.
 
-**Send it off.** Export a finished video or just the voice. Or a raw package with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro. Or copy the finished video for Claude, with your notes and what is said, to add graphics, b-roll and captions.
+**Send it off.** Export a finished video or just the voice. Or a raw package with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro. Or copy the finished video for Claude, with your notes and what is said, to add graphics, b-roll and captions. When Claude makes a reel from a take, it lands in the take's project and shows under Exports in the take's menu, with its caption ready to copy.
 
 **Let AI help, if you want.** It finds ums, slips and rambles and tells you why. Use the Claude or ChatGPT plan you already pay for, with no API key, or a free model on your Mac with Ollama or Apple's AI. Connect Claude over MCP and ask it to read your takes, edit them and import videos. It can start a recording too, if you turn that on. Transcripts are made on your Mac.
 

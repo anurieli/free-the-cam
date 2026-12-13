@@ -149,6 +149,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
 | [Finished video for Claude](features/saving/export.md) | Your finished video with your notes, a picture for each note and what is said, for Claude to add graphics, b-roll and captions | Built |
 | [Raw files for Claude](features/saving/export.md) | A message that says where the take, the raw files, your cuts and the transcript are | Built |
+| [Exports on the take](features/saving/export.md) | Everything exported from a take, newest first, in its menu: play it, copy its caption, show it in Finder. Includes reels and other edits Claude made from the take | Built |
 | [Raw package](features/saving/export.md) | Every recording, the transcript and your cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro, with color as LUT files and the sound as `sound.json` | Built |
 | [Ask before leaving most out](features/saving/export.md) | An export that would leave out more than half asks first | Built |
 | [Save to Media](features/saving/takes.md) | Saves the finished video in a folder you pick | Built |

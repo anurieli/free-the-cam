@@ -12,6 +12,9 @@ Get the video out.
 - Copy Finished Video for Claude is for when the person is done editing. It exports the finished video the ordinary way into a folder `<take>_for-claude_vN`, with `notes.md` and `notes.json` (if there are notes) and `transcript.txt` and `transcript.json` (if there is a transcript), all in the finished video's time, and copies a short message that says where they are. For each note it also makes `stills/note-01.png` and so on: the finished video at the note's start with the note's box outlined, read from the finished file once it is written, one at a time and off the main thread. A still that fails is skipped, and none are sent anywhere. It has no cut lists, no raw files and no brackets.
 - It reuses the newest such folder if the take hasn't changed since, and the notes still say the same (not counting which stills were made), and otherwise makes a new version. Notes shorter than the shortest note in Notes Settings last that long in the notes of every export, never past the end of the video. It shows progress and can be cancelled like any export. A cancelled or failed one copies nothing and leaves no folder.
 - Copy Raw Files for Claude is the older handoff, for an agent that edits from the original files. It uses the newest raw package, or makes one if the take was changed since. The two are labeled so they can't be confused: finished video, or raw files.
+- Exports, in a take's right-click and "..." menu, lists everything exported from that take, newest first, with its kind, version, title and date: videos, voice, raw packages, folders for Claude, and finished edits other programs left in the project's exports folder, like a reel Claude made (`<take>_reel_v1`). Each has Play (one per video when there are several), Copy Caption when it has a caption file, and Show in Finder. It is there only when the take has exports, and only for one take. It reads the folder each time the menu opens, so an edit Claude just made shows without restarting.
+- Claude learns each take's exports folder from `list_takes`, and is told to put a finished edit there as a new numbered folder and never replace one.
+- An export of any kind moves to another project with its take and goes to the Trash with it.
 - Every export's name ends with the title the person gave the take, and versions keep counting across titles. Older names are still found, and never renamed.
 
 ## How to
@@ -20,6 +23,7 @@ Get the video out.
 2. For a video to post, choose Video for posting. For just the voice, choose Voice only.
 3. For an editor, choose Raw Package.
 4. For Claude to add graphics, b-roll and captions, choose Copy Finished Video for Claude, and paste what it copies.
+5. To see what was exported, including a reel Claude made, right-click the take, or click its three dots, and open Exports. Play it, copy its caption for posting, or show it in Finder.
 
 ## Decisions
 
@@ -31,6 +35,8 @@ Get the video out.
 | 2026-12-08 | The handoff gave Claude the raw recording, cut lists and a transcript with cut words in brackets, but the person was done editing and wanted graphics, b-roll and captions on the finished video. | Copy Finished Video for Claude hands over the finished video, its notes and its words in the finished video's time. The raw handoff is now Copy Raw Files for Claude. |
 | 2026-12-08 | Exports were hard to tell apart by file name. | Their names end with the take's title, and versions keep counting across titles. || 2026-12-08 | An agent adding a graphic or a photo had the words of a note but not where it sits on the picture. | The finished folder has a still of each note's box on the video, and its notes say placement and link. See [Notes](../editing/notes.md). |
 
+| 2026-12-12 | A reel Claude made from a take sat in the project's exports folder, but the only way to it was Finder, and Claude had to work out where that folder was. Moving or trashing the take left it behind. | Exports in the take's menu, `list_takes` gives the take's video and exports folder, and any export moves and goes to the Trash with its take. In the menu, not on screen, so the window stays simple. |
+
 ## Code
 
-`ExportJob`, `TakeActions`, `FinishedPackage`, `ExportName`, `Timeline.leftOut`, `EditMedia.build`, and the `Interop` target.
+`Exports` (reads the folder), `ExportsMenu`, `ExportJob`, `TakeActions`, `FinishedPackage`, `ExportName`, `Timeline.leftOut`, `EditMedia.build`, and the `Interop` target.
