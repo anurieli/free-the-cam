@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.48 (2026-12-13)
+
+- Editor: the Color and Sound buttons are gone from the bottom bar. Both are tabs at the top right.
+- Editor: every button from Cut in to Export is now one size, bigger, with its full name. They are no longer cut to "Cu..." and "Rec...". In a small window they go onto two lines.
+
 ## 1.47 (2026-12-12)
 
 - Paused: Show cuts on the recording bar. Turn it off to see only what stays. The cuts are still there.
