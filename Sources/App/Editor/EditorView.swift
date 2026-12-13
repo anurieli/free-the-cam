@@ -1135,6 +1135,7 @@ struct EditorBar: View {
                     .disabled(edit.frameSize == .zero)
                     .tourStop(.note)
                     .contextMenu {
+                        Button("Overlays...") { UserDefaults.standard.set("overlays", forKey: "editPanel") }.howTo("Overlays")
                         Button("Notes for the Whole Video...") { edit.openGeneral() }.howTo("Notes for the whole video")
                         Button("Notes Settings...") {
                             SettingsTab.notes.pick()
@@ -1154,9 +1155,9 @@ struct EditorBar: View {
                         Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
                     }
                     Section("For an AI agent") {
-                        Button("Copy Finished Video for Claude") { model.copyFinishedHandoff() }.help(HelpCatalog.tip("Copy finished video for Claude"))
+                        Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editPanel"); model.copyFinishedHandoff() }.help(HelpCatalog.tip("Overlays"))
                         Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
-                        AISettingsButton(page: .claudeEdit) { Text("AI Settings...") }
+                        AISettingsButton(page: .overlays) { Text("AI Settings...") }
                     }
                 } label: { ControlFace(title: "Export", key: "", icon: "square.and.arrow.up") }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)

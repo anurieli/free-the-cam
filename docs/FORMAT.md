@@ -98,6 +98,11 @@ The raw files are never graded. `color.json` has `schema` (`freethecam.color/1`)
 
 `sound.json` has `schema` (`freethecam.sound/1`), `take` and `sound`, the take's `timeline.sound` as above. The raw voice has no sound change, so this says what was set. New in 1.38.
 
+
+### What Claude makes, `<take>_overlays_vN`
+
+The message asks Claude to save its result as a new folder `<take>_overlays_v1`, `_v2` and so on, beside the finished folder, never replacing one: the video as an `.mp4` and the caption for posting as `caption.md`. The app only reads it, as Overlays vN under Exports. New in 1.53.
+
 ## Sounds
 
 `~/Library/Application Support/Free the Cam/Sounds/` has the person's own sounds, one JSON file for each. The file name, without `.json`, is the sound's name. A file has the same fields as `timeline.sound` (`target`, `evenness`, `loudness`, `strength`, `adjust`), measurements only and never audio. A file over 64 KB or one that cannot be read is skipped, and the names of the built-in sounds and "None" cannot be used. A sound is added by saving it in the app or copying a file in, and an existing file is never written over: the same sound keeps its name, and a different one gets a number added. Delete moves the file to the Trash. New in 1.38.
@@ -160,6 +165,8 @@ Training/
   clean-up/learning.jsonl   what was decided about Clean up's finds
   clean-up/older.jsonl      decisions past the size limit
   frame-expansion/          what he said is off with a room, one folder each
+  overlays/instructions.md  how he wants overlays made, his to edit
+  overlays/lessons.md       every note on an overlays result, added by Claude
 ```
 
 `README.md` says in plain words what each folder and file is and every field. It is app-owned: it is written when it is not there or when it says something other than what the app would write, so a new version can change it.
@@ -175,6 +182,10 @@ One JSON file for each run, holding everything about it. Named `yyyy-MM-dd-HHmms
 ### What was decided about Clean up, `clean-up/learning.jsonl`
 
 One JSON object on each line with `at` (time), `action` (`cleanUp`, `repeats`, `fillers` or `words`), `choice` (`kept`, `declined`, `byHand`, `swapped` or `word`), `take` (its name), `start` and `end` (seconds, when there are any), `words` (up to 200 characters), `other` (the other try of a swap, or what the transcript writes instead of a word), `by` (which AI found it, when one did) and `key` (what a new decision about the same thing replaces). It never has video or sound. It keeps at most 400,000 bytes: past that, the oldest lines are appended to `clean-up/older.jsonl` (the same format, oldest first), down to 70 percent of the limit, and never dropped. Prompts read only `learning.jsonl`. Clear in Settings moves both files to the Trash. `clean-up.log`, the run log, is not training data and stays in `~/Library/Logs/Recorder/`. New in 1.36; in this folder, and `older.jsonl`, in 1.50.
+
+### Overlays, `overlays/`
+
+Two Markdown files the message from Make Overlays with Claude points Claude at. `instructions.md` is how the person wants overlays made; `lessons.md` is every note given on a result, one dated line each, newest first, added by Claude. The app writes each only when it is missing, with a starting text, and never writes over one. New in 1.53.
 
 ### Room feedback, `frame-expansion/`
 
