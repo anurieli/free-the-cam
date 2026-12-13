@@ -152,10 +152,10 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
 | [Finished video for Claude](features/saving/export.md) | Your finished video with your notes, a picture for each note and what is said, for Claude to add graphics, b-roll and captions | Built |
 | [Raw files for Claude](features/saving/export.md) | A message that says where the take, the raw files, your cuts and the transcript are | Built |
-| [Exports on the take](features/saving/export.md) | Everything exported from a take, newest first, in its menu: play it, copy its caption, show it in Finder. Includes reels and other edits Claude made from the take | Built |
+| [Exports on the take](features/saving/export.md) | Everything exported from a take, newest first, in its menu, one level: click to play, Copy Caption under it, Show in Finder. Includes reels and other edits Claude made from the take | Built |
 | [Raw package](features/saving/export.md) | Every recording, the transcript and your cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro, with color as LUT files and the sound as `sound.json` | Built |
 | [Ask before leaving most out](features/saving/export.md) | An export that would leave out more than half asks first | Built |
-| [Save to Media](features/saving/takes.md) | Saves the finished video in a folder you pick | Built |
+| [Save To](features/saving/export.md) | Saves the finished video into one of your go-to folders in one click, or any folder, which joins the list | Built |
 
 ## AI and Claude
 
@@ -178,7 +178,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). Takes with no project are Unsorted. Move takes between them, with Move back | Built |
 | [Delete](features/saving/takes.md) | Trash a take, several, or a project. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
-| [Send to Footage](features/saving/takes.md) | Send a take or project to Footage, by hand or by itself | Built, checked by hand |
+| [Send to Footage](features/saving/takes.md) | Every take goes to Footage by itself, with the switch in Settings, only when Footage is installed | Built, checked by hand |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |
