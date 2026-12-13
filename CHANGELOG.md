@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.52 (2026-12-13)
+
+- The line under Clean up says when the Ollama you picked isn't open (Uses Ollama, which isn't open), instead of Apple's AI.
+- The note after a clean up names only the AIs that read: with fillers and repeats off, only Clean up's AI; with only pauses, none.
+- The note and the run log show each page's own Ollama model when Clean up and Fillers and repeats pick different ones.
+
 ## 1.51 (2026-12-13)
 
 - The AI settings have a list on the left: Connections, About you, Clean up, Fillers and repeats, Scripts, Transcripts, Frame expansion, Claude edit and Learning. Every gear next to an AI feature opens its own page.

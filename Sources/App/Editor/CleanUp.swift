@@ -81,7 +81,8 @@ final class Cleaner: ObservableObject {
         /// The lines of the take's prompter script, if it had one.
         var script: (URL) -> [String]? = { Take.load(for: $0)?.script?.lines }
         /// Which model read, if it's known.
-        var info: (CleanUpWith) -> (model: String?, effort: String?) = Source.known
+        /// The model and effort shown for an AI on a page.
+        var info: (CleanUpWith, AIFeature) -> (model: String?, effort: String?) = { Source.known($0, $1, .standard) }
         /// Where the person's choices are kept.
         var defaults = UserDefaults.standard
         /// The person's own instructions, About you and earlier choices that go to the AI with the app's.
@@ -108,12 +109,12 @@ final class Cleaner: ObservableObject {
             return guide
         }
 
-        static func known(_ with: CleanUpWith) -> (model: String?, effort: String?) {
+        static func known(_ with: CleanUpWith, _ f: AIFeature, _ d: UserDefaults) -> (model: String?, effort: String?) {
             switch with {
             case .chatgpt: return (Codex.Memory.shared.last?.model, Codex.Memory.shared.last?.effort)
             case .plan: return (ClaudeCode.last?.model, ClaudeCode.last?.effort)
             case .claude: return (Claude.last?.model, Claude.last?.effort)
-            case .ollama: return (AIRoute.model(.cleanUp, .ollama, .standard), nil)
+            case .ollama: return (AIRoute.model(f, .ollama, d), nil)
             case .mac: return (nil, nil)
             }
         }
@@ -136,17 +137,32 @@ final class Cleaner: ObservableObject {
 
     func progress(_ slots: Slots, _ i: Int) -> @Sendable (Double) async -> Void { { [weak self] p in await self?.reached(slots.set(i, p)) } }
 
-    /// "Read by ChatGPT (gpt-x, high)."
-    func readBy(_ uses: Uses, _ source: Source) -> String {
-        func one(_ with: CleanUpWith) -> String {
-            let i = source.info(with), extra = [i.model, i.effort].compactMap { $0 }.joined(separator: ", ")
+    /// "Read by ChatGPT (gpt-x, high)." Only the AIs that read, each with its page's model. None read: nothing is said.
+    func readBy(general: CleanUpWith?, fillers: CleanUpWith?, _ source: Source) -> String {
+        func one(_ with: CleanUpWith, _ f: AIFeature) -> String {
+            let i = source.info(with, f), extra = [i.model, i.effort].compactMap { $0 }.joined(separator: ", ")
             return with.name + (with == .mac || extra.isEmpty ? "" : " (\(extra))")
         }
-        let who = uses.general == uses.fillers ? one(uses.general) : one(uses.general) + " and " + one(uses.fillers)
-        return " Read by \(who)." + (source.notice().map { " " + $0 } ?? "")
+        var who = [general.map { one($0, .cleanUp) }, fillers.map { one($0, .fillers) }].compactMap { $0 }
+        if who.count == 2, general == fillers { who.removeLast() }
+        guard !who.isEmpty else { return "" }
+        return " Read by \(who.joined(separator: " and "))." + (source.notice().map { " " + $0 } ?? "")
     }
 
-    func readBy(_ with: CleanUpWith, _ source: Source) -> String { readBy(.both(with), source) }
+    func readBy(_ with: CleanUpWith, _ source: Source) -> String { readBy(general: with, fillers: nil, source) }
+
+    /// The line under Clean up: who a click would use, for each page. A pick that isn't open is named as such.
+    static func usesLine(_ g: AIRoute.Result, _ f: AIRoute.Result) -> String {
+        func label(_ r: AIRoute.Result) -> String {
+            switch r {
+            case let .use(e): return e.short
+            case let .notOpen(e): return "\(e.short), which isn't open"
+            case .needsConnection: return "no AI"
+            }
+        }
+        if case .needsConnection = g, case .needsConnection = f { return "No AI connected" }
+        return "Uses \(label(g))" + (label(f) == label(g) ? "" : ", fillers \(label(f))")
+    }
 
     /// Which AI reads for each page: slips and the general read on Clean up's, fillers and what was said twice on Fillers and repeats'.
     struct Uses: Equatable {
@@ -169,7 +185,7 @@ final class Cleaner: ObservableObject {
     }
 
     func record(_ what: String, _ uses: Uses, _ edit: EditorModel, _ source: Source, words: [Word], began: Date, parts: [Timeline.Suggestion] = [], fillers: [Timeline.Suggestion] = [], error: String? = nil, notes: [String] = [], actions: [AIAction] = []) {
-        let with = uses.general, i = source.info(with), f = source.info(uses.fillers)
+        let with = uses.general, i = source.info(with, .cleanUp), f = source.info(uses.fillers, .fillers)
         let other = uses.fillers == with ? [] : ["fillers and repeats: \(uses.fillers.engine)" + ([f.model, f.effort].compactMap { $0 }.isEmpty ? "" : " (" + [f.model, f.effort].compactMap { $0 }.joined(separator: ", ") + ")")]
         let notes = notes + other + (with == .mac && uses.fillers == .mac ? [] : [source.guide.logNote(actions)].compactMap { $0 })
         func cut(_ s: Timeline.Suggestion, _ kind: String) -> CleanUpLog.Cut {
@@ -215,7 +231,11 @@ final class Cleaner: ObservableObject {
         // Only an AI that is asked to read counts as used.
         if !whole || kinds.repeats || kinds.slips { Self.markUsed(uses.general, source) }
         if whole && (kinds.fillers || kinds.repeats) { Self.markUsed(uses.fillers, source) }
-        let kept = whole ? edit.keptParts() : nil, slots = Slots(whole ? 3 : 1), began = Date(), defaults = source.defaults
+        let kept = whole ? edit.keptParts() : nil
+        // Who actually reads: kept parts, or switches that are off, leave an AI out.
+        let ranGeneral = kept == nil && (!whole || kinds.repeats || kinds.slips), ranFillers = whole && (kinds.fillers || (kinds.repeats && kept == nil))
+        let read = Uses(general: ranGeneral || !ranFillers ? uses.general : uses.fillers, fillers: ranFillers || !ranGeneral ? uses.fillers : uses.general)
+        let slots = Slots(whole ? 3 : 1), began = Date(), defaults = source.defaults
         let progress = progress(slots, 0), fillerProgress = self.progress(slots, 1), retakeProgress = self.progress(slots, 2)
         if whole {
             if !kinds.fillers { _ = slots.set(1, 1) }
@@ -252,12 +272,12 @@ final class Cleaner: ObservableObject {
                     (n[kind] ?? 0) == 0 ? nil : "\(n[kind] ?? 0) \(n[kind] == 1 ? one : many)"
                 }
                 if (n[edit.kind] ?? 0) == 0, let first = ItemKind.cutting.first(where: { (n[$0] ?? 0) > 0 }) { edit.show(first) }
-                self.record("Clean Up", uses, edit, source, words: words, began: began, parts: out.parts, fillers: out.fillers, notes: notes, actions: actions)
-                self.finish((said.isEmpty ? "Nothing to cut was found." : "Cut \(said.formatted(.list(type: .and).locale(.init(identifier: "en_US")))). Cmd Z brings it all back.") + self.readBy(whole ? uses : .both(uses.general), source) + aside)
+                self.record("Clean Up", read, edit, source, words: words, began: began, parts: out.parts, fillers: out.fillers, notes: notes, actions: actions)
+                self.finish((said.isEmpty ? "Nothing to cut was found." : "Cut \(said.formatted(.list(type: .and).locale(.init(identifier: "en_US")))). Cmd Z brings it all back.") + self.readBy(general: ranGeneral ? uses.general : nil, fillers: ranFillers ? uses.fillers : nil, source) + aside)
             } catch {
                 guard !Task.isCancelled else { return }
                 let why = (error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)"
-                if let self, let edit { self.record("Clean Up", uses, edit, source, words: words, began: began, error: why, actions: actions) }
+                if let self, let edit { self.record("Clean Up", read, edit, source, words: words, began: began, error: why, actions: actions) }
                 self?.finish(why)
             }
         }
@@ -394,15 +414,18 @@ struct CleanUpTools: View {
     }
 
     /// Who reads now, for each page.
-    private var uses: Cleaner.Uses {
+    private var routes: (AIRoute.Result, AIRoute.Result) {
         let d = UserDefaults.standard, c = connections.connected
-        return .init(general: AIRoute.resolve(.cleanUp, d, connected: c).engine ?? .mac, fillers: AIRoute.resolve(.fillers, d, connected: c).engine ?? .mac)
+        return (AIRoute.resolve(.cleanUp, d, connected: c), AIRoute.resolve(.fillers, d, connected: c))
     }
 
-    private var usesLine: String {
-        let u = uses
-        return "Uses \(u.general.short)" + (u.fillers == u.general ? "" : ", fillers \(u.fillers.short)")
+    /// Who reads now, for each page.
+    private var uses: Cleaner.Uses {
+        let (g, f) = routes
+        return .init(general: g.engine ?? .mac, fillers: f.engine ?? .mac)
     }
+
+    private var usesLine: String { Cleaner.usesLine(routes.0, routes.1) }
 
     private func go() { cleaner.start(request, for: edit) }
 }

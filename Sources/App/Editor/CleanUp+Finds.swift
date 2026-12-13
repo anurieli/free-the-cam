@@ -169,11 +169,12 @@ extension Cleaner {
                         made = edit.put(repeats: nil, slips: nil, fillers: found, finds: nil)
                     }
                 }
-                let with = kinds == [.slips] || !explicit && readGeneral ? uses.general : uses.fillers, info = source.info(with)
+                let onGeneral = kinds == [.slips] || !explicit && readGeneral, with = onGeneral ? uses.general : uses.fillers
+                let info = source.info(with, onGeneral ? .cleanUp : .fillers)
                 let other = !explicit && readGeneral && readTwice && uses.fillers != uses.general ? ["fillers and repeats: \(uses.fillers.engine)"] : []
                 CleanUpLog.append(CleanUpLog.entry(take: edit.take.name, what: explicit ? "Check again" : "Find by itself", engine: with.engine, model: info.model, effort: info.effort, words: words.count,
                                                    seconds: Date().timeIntervalSince(began), cuts: [], error: nil, notes: made.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue): \($0.value) found" } + other + (with == .mac ? [] : [source.guide.logNote(Self.actions(for: kinds, ask: ask, explicit: explicit))].compactMap { $0 })), to: source.log)
-                finish(explicit ? Self.said(made) + readBy(with, source) : "")
+                finish(explicit ? Self.said(made) + (onGeneral ? readBy(general: with, fillers: nil, source) : readBy(general: nil, fillers: with, source)) : "")
             } catch {
                 guard !Task.isCancelled else { return }
                 if !explicit { failed = mark + tag }
