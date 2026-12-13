@@ -101,7 +101,7 @@ The raw files are never graded. `color.json` has `schema` (`freethecam.color/1`)
 
 ### What Claude makes, `<take>_overlays_vN`
 
-The message asks Claude to save its result as a new folder `<take>_overlays_v1`, `_v2` and so on, beside the finished folder, never replacing one: the video as an `.mp4` and the caption for posting as `caption.md`. The app only reads it, as Overlays vN under Exports. New in 1.52.
+The message asks Claude to save its result as a new folder `<take>_overlays_v1`, `_v2` and so on, beside the finished folder, never replacing one: the video as an `.mp4` and the caption for posting as `caption.md`. The app only reads it, as Overlays vN under Exports. New in 1.53.
 
 ## Sounds
 
@@ -185,7 +185,7 @@ One JSON object on each line with `at` (time), `action` (`cleanUp`, `repeats`, `
 
 ### Overlays, `overlays/`
 
-Two Markdown files the message from Make Overlays with Claude points Claude at. `instructions.md` is how the person wants overlays made; `lessons.md` is every note given on a result, one dated line each, newest first, added by Claude. The app writes each only when it is missing, with a starting text, and never writes over one. New in 1.52.
+Two Markdown files the message from Make Overlays with Claude points Claude at. `instructions.md` is how the person wants overlays made; `lessons.md` is every note given on a result, one dated line each, newest first, added by Claude. The app writes each only when it is missing, with a starting text, and never writes over one. New in 1.53.
 
 ### Room feedback, `frame-expansion/`
 
