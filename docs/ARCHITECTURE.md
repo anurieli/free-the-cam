@@ -8,16 +8,18 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 
 | Part | Job | Uses |
 |---|---|---|
-| `Document` | What is saved: projects, takes, the edit and its undo history | Nothing |
+| `Document` | What is saved: projects, takes, the edit and its undo history, and the Training folder: the one home of what the AI features learn from the person (where it is, its README, moving the old places in, export and clear) | Nothing |
 | `Editing` | Every way to change an edit: cuts, words, blurs | `Document` |
 | `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
 | `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
-| `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room) | `Document` |
+| `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room, kept in the Training folder) | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
-| `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote, and reads the scripts the person trained on back into the next prompt, on this Mac. Also the KIE client that makes rooms, and the words it is told | `Document`, `Editing` |
+| `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, writes the person's Clean up decisions in the Training folder, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote and their ratings, in the Training folder, and reads the scripts the person trained on back into the next prompt, on this Mac. Also the KIE client that makes rooms, and the words it is told | `Document`, `Editing` |
 | `Agents` | What an AI program on this Mac may read, and the notes it leaves | `Document`, `Editing`, `Render`, `Transcription` |
 | `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
+
+The Training folder is in `Document` because both `Assist` (scripts, ratings, Clean up decisions) and `Render` (room feedback) write in it and cannot see each other. One home, grouped by feature, so the whole of what the AI learned can be taken, understood and cleared in one place.
 
 Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 
