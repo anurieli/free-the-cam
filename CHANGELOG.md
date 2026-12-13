@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.53 (2026-12-13)
+
+- Settings, AI, Frame expansion: Uses (KIE) and Model, GPT Image 2.6 (the default) or Nano Banana 3. Both paint only around your frame. Each expansion keeps the model it was made with.
+- Higgsfield is not offered: its image models for apps take no mask, so they redraw the frame and the video would not line up with the room.
+
 ## 1.52 (2026-12-13)
 
 - The line under Clean up says when the Ollama you picked isn't open (Uses Ollama, which isn't open), instead of Apple's AI.

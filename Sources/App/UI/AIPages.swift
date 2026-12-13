@@ -358,16 +358,34 @@ struct RunLogRow: View {
 struct FramePage: View {
     @ObservedObject var connections: AIConnections
     @AppStorage(RoomJob.promptKey) private var prompt = ""
+    @AppStorage(KIE.ImageModel.key) private var model = KIE.ImageModel.gptImage26.rawValue
     @Environment(\.stubbed) private var stubbed
+
+    /// Who makes the picture, and with which model. Only KIE for now: Higgsfield's API has no model that keeps the frame untouched.
+    @ViewBuilder private var madeWith: some View {
+        Picker("Uses", selection: .constant("KIE")) { Text("KIE").tag("KIE") }
+            .howTo("Frame expansion", "Who makes the picture. KIE is the only one that can keep your frame untouched for now.")
+        Picker("Model", selection: Binding(get: { KIE.ImageModel(rawValue: model) ?? .gptImage26 }, set: { model = $0.rawValue })) {
+            ForEach(KIE.ImageModel.allCases, id: \.self) { Text($0.name).tag($0) }
+        }
+        .howTo("Frame expansion", "The image model KIE uses. Both paint only around your frame, so your video lines up with the room.")
+        Text((KIE.ImageModel(rawValue: model) ?? .gptImage26) == .gptImage26
+             ? "GPT Image 2.6 keeps your standard room best. About 25 cents an expansion, up to 50 if a picture has to be made again."
+             : "Nano Banana 3 may change your standard room more, and adds things at the frame's edge more often. KIE charges it to your account like the other.")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text("Higgsfield isn't offered yet: its models for apps redraw your frame.")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
 
     var body: some View {
         if !connections.kieKey && stubbed == nil {
             Text("Frame expansion needs a KIE key.").font(.callout).foregroundStyle(.secondary)
             ToConnections(title: "Add it in Connections")
         } else {
-            Text("When you click Expand the Frame, or an expansion has to be made again for a take, one still frame of your camera, with your blurs on it, and the words for it go to KIE. About 25 cents an expansion, up to 50 if a picture has to be made again.")
+            Text("When you click Expand the Frame, or an expansion has to be made again for a take, one still frame of your camera, with your blurs on it, and the words for it go to KIE.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .howTo("Frame expansion")
+            madeWith
             Text("Prompt").font(.headline).padding(.top, 14).accessibilityAddTraits(.isHeader)
             TextEditor(text: Binding(get: { RoomJob.sent(words: "", prompt: prompt) },
                                      set: { prompt = $0.trimmingCharacters(in: .whitespacesAndNewlines) == KIE.words("") ? "" : $0 }))

@@ -52,7 +52,7 @@ For engineers: how it is built, where the prompt is, what goes to KIE and every 
 
 1. Open a take. In the Frame menu, choose Frame: expanded. The Expansion tab opens at the right.
 2. If you have not added a KIE key, click Add your KIE key in Settings, AI, Connections, paste it and save it. You only do this once.
-3. Move to a moment where you sit still with your arms in, and click Expand the Frame. It takes about a minute, and your take is in the expansion. To say what the expansion looks like, or pick Small, Medium or Large, open Options first. To see or change everything the AI is told, open Prompt there.
+3. Move to a moment where you sit still with your arms in, and click Expand the Frame. It takes about a minute, and your take is in the expansion. To say what the expansion looks like, or pick Small, Medium or Large, open Options first. To see or change everything the AI is told, open Settings, AI, Frame expansion. Model there picks GPT Image 2.6 (the default, which keeps your standard room best) or Nano Banana 3.
 4. Click Other version for the second one KIE made, or Try again for a new one.
 5. On another take, open Frame: expanded and click the expansion under Settings. If that take is framed differently, it is made again for it, with the same desk; the tooltip says when that costs about 25 cents. Right-click an expansion to rename it or move it to the Trash.
 6. To take it off, click Remove expansion, or pick another Frame.
@@ -124,6 +124,7 @@ For engineers: how it is built, where the prompt is, what goes to KIE and every 
 | 2026-12-12 | Ariel: "Don't call it room. Call it frame expansion." | The feature is Frame expansion. In the app: Frame: expanded in the Frame menu, the Expansion tab, Expand the Frame, Remove expansion, and one picture it makes is an expansion (a new one is named Expansion). The standard room keeps its name: it is the room the picture shows. The code, `room.json`, the Rooms and Room feedback folders and `timeline.room` keep theirs, so saved expansions and takes still work. |
 | 2026-12-13 | Ariel: one folder for all AI feedback, grouped by feature. Room feedback sat in its own folder beside the saved rooms. | It is `frame-expansion/` in the Training folder, the same format, and Settings, AI, Training data shows, exports and clears it with the rest. Older ones are moved in at launch. |
 | 2026-12-13 | The prompt editor sat in the Expansion tab's Options, while every other AI prompt was in Settings. | The prompt moved to Settings, AI, Frame expansion, and Options links to it. The KIE key moved to Connections. |
+| 2026-12-13 | Ariel: pick the image model, and which AI makes it (KIE or Higgsfield). | Settings, AI, Frame expansion has Uses (KIE) and Model: GPT Image 2.6 or Nano Banana 3, the two on KIE that paint through a mask. Nano Banana 3 gets a white and black mask. Higgsfield is not offered: its API's image models take no mask, so they redraw the frame and the video would not line up. |
 
 ## Known limits
 

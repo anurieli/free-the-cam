@@ -226,6 +226,31 @@ final class RoomFlowTests: XCTestCase {
         }
     }
 
+    /// Nano Banana 3 picked: its mask is white where it paints and black over the frame, it is asked for by name, and the room it made says so.
+    func testNanoBananaGetsAWhiteMaskAndItsName() async throws {
+        let fake = FakeKIE()
+        let maker = RoomMaker(send: fake.send, key: { "k" }, sleep: { _ in }, things: { Self.sheet }, mic: { Self.mic }, model: { .nanoBanana3 })
+        await maker.make(frame: Self.frame, size: .medium, words: "")
+        XCTAssertEqual(maker.state, .picking)
+        let body = fake.uploaded[1], png = Data([0x89, 0x50, 0x4E, 0x47])
+        let start = try XCTUnwrap(body.firstRange(of: png)?.lowerBound)
+        let end = try XCTUnwrap(body.firstRange(of: Data("\r\n--kie-".utf8), in: start..<body.endIndex)?.lowerBound)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(body.subdata(in: start..<end) as CFData, nil))
+        let mask = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let m = RoomCanvas.rgba(mask), p = Self.place
+        func at(_ x: CGFloat, _ y: CGFloat) -> [UInt8] { let i = (Int(y) * 3840 + Int(x)) * 4; return Array(m[i..<i + 4]) }
+        XCTAssertEqual(at(0, 0), [255, 255, 255, 255], "white where it paints")
+        XCTAssertEqual(at(p.minX - 1, p.midY), [255, 255, 255, 255])
+        XCTAssertEqual(at(p.midX, p.midY), [0, 0, 0, 255], "black over the frame, which it keeps")
+        for text in fake.prompts {
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            XCTAssertEqual(json["model"] as? String, "nano-banana-3")
+            XCTAssertEqual(((json["input"] as? [String: Any])?["image_input"] as? [String])?.count, 3)
+        }
+        let saved = try await maker.keep(try XCTUnwrap(maker.choices.first), frame: Self.frame, size: .medium, words: "", name: "Banana")
+        XCTAssertEqual(saved.room.model, "nano-banana-3")
+    }
+
     /// His own prompt goes as it is, in place of the built words.
     func testOwnPromptIsSentAsItIs() async throws {
         let fake = FakeKIE(), maker = maker(fake)

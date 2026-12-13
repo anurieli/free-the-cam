@@ -41,9 +41,15 @@ final class RoomMaker: ObservableObject {
     private let things: @Sendable () -> Data?
     /// The picture of his microphone on its stand (`KIE.mic`), as a JPEG. nil: it isn't in the app.
     private let mic: @Sendable () -> Data?
+    /// The image model picked in Settings, AI, Frame expansion, read at each make.
+    private let model: () -> KIE.ImageModel
+    /// The model the choices on offer were made with, saved with the one kept.
+    private var madeWith = KIE.ImageModel.gptImage26
 
     init(send: @escaping KIE.Send = KIE.live, key: @escaping () -> String? = KIEKey.read, sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
-         things: @escaping @Sendable () -> Data? = RoomThings.sheet, mic: @escaping @Sendable () -> Data? = RoomThings.mic) {
+         things: @escaping @Sendable () -> Data? = RoomThings.sheet, mic: @escaping @Sendable () -> Data? = RoomThings.mic,
+         model: @escaping () -> KIE.ImageModel = { .picked(.standard) }) {
+        self.model = model
         self.things = things
         self.mic = mic
         self.send = send
@@ -69,10 +75,11 @@ final class RoomMaker: ObservableObject {
         }
         state = .working("Sending the frame")
         let own = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        let send = send, sleep = sleep, prompt = own.isEmpty ? KIE.words(words) : own, sent = sent ?? frame
+        let send = send, sleep = sleep, prompt = own.isEmpty ? KIE.words(words) : own, sent = sent ?? frame, model = model()
+        madeWith = model
         do {
             // The pictures are made before anything is sent, so a room that can't be read sends nothing.
-            let canvas = try await Task.detached { try Self.canvas(frame: sent, size: size) }.value
+            let canvas = try await Task.detached { try Self.canvas(frame: sent, size: size, white: model.whiteMask) }.value
             guard let sheet = things(), let stand = mic() else { throw RecorderError(Self.noThings) }
             // One upload for both calls: the same pictures, sent once. The canvas, then its mask, then the picture of the standard room, then the one of his microphone on its stand.
             // Each under a name of this make's own: KIE keeps a file by its name, so two makes with one name (two takes at once, two Macs with one key) got each other's picture.
@@ -89,7 +96,7 @@ final class RoomMaker: ObservableObject {
                 for i in 0..<2 {
                     group.addTask {
                         do {
-                            return (i, .success(try await Self.call(canvas: canvas.image, place: canvas.place, frame: frame, sent: sent, prompt: prompt, images: images, mask: mask, key: key, send: send, sleep: sleep, lining: lining)))
+                            return (i, .success(try await Self.call(canvas: canvas.image, place: canvas.place, frame: frame, sent: sent, prompt: prompt, images: images, mask: mask, model: model, key: key, send: send, sleep: sleep, lining: lining)))
                         } catch {
                             return (i, .failure(error))
                         }
@@ -119,7 +126,7 @@ final class RoomMaker: ObservableObject {
     func keep(_ choice: Choice, frame: CGImage, size: RoomSize, words: String, name: String, from: UUID? = nil) async throws -> Rooms.Saved {
         let place = RoomCanvas.place(camera: CGSize(width: frame.width, height: frame.height), size: size), c = RoomCanvas.size
         let room = Room(name: name, frame: .init(x: place.minX / c.width, y: place.minY / c.height, width: place.width / c.width, height: place.height / c.height),
-                        desk: choice.deskLine, camera: .init(width: frame.width, height: frame.height), size: size, words: words, model: KIE.model, from: from)
+                        desk: choice.deskLine, camera: .init(width: frame.width, height: frame.height), size: size, words: words, model: madeWith.rawValue, from: from)
         let image = choice.room, desk = choice.desk, matte = choice.matte
         let saved = try await Task.detached { try Rooms.save(room, image: image, desk: desk, matte: matte, reference: frame) }.value
         choices = []
@@ -140,18 +147,18 @@ final class RoomMaker: ObservableObject {
 
     /// The canvas to send, as a picture and as a JPEG, where the frame is in it, and its mask as a PNG (clear where KIE paints, solid over the frame).
     /// `frame` is the copy that leaves the Mac. Not private so `--room-check` can write the exact pictures that were sent.
-    nonisolated static func canvas(frame: CGImage, size: RoomSize) throws -> (image: CGImage, place: CGRect, jpeg: Data, mask: Data) {
+    nonisolated static func canvas(frame: CGImage, size: RoomSize, white: Bool = false) throws -> (image: CGImage, place: CGRect, jpeg: Data, mask: Data) {
         let place = RoomCanvas.place(camera: CGSize(width: frame.width, height: frame.height), size: size)
         let image = RoomCanvas.canvas(frame: frame, place: place)
-        guard let sent = jpeg(image), let mask = png(RoomCanvas.mask(place: place)) else { throw RecorderError("The frame couldn't be made ready to send.") }
+        guard let sent = jpeg(image), let mask = png(RoomCanvas.mask(place: place, white: white)) else { throw RecorderError("The frame couldn't be made ready to send.") }
         return (image, place, sent, mask)
     }
 
     /// One call: start, wait, fetch, line up. Made once more when the answer doesn't line up. The answer is lined up with the canvas that was sent, made from `sent`.
-    private nonisolated static func call(canvas: CGImage, place: CGRect, frame: CGImage, sent: CGImage, prompt: String, images: [URL], mask: URL, key: String,
+    private nonisolated static func call(canvas: CGImage, place: CGRect, frame: CGImage, sent: CGImage, prompt: String, images: [URL], mask: URL, model: KIE.ImageModel, key: String,
                                          send: KIE.Send, sleep: Sleep, lining: @Sendable () async -> Void) async throws -> Choice {
         for _ in 0..<2 {
-            let task = try await KIE.start(prompt: prompt, images: images, mask: mask, key: key, send: send)
+            let task = try await KIE.start(prompt: prompt, images: images, mask: mask, model: model, key: key, send: send)
             let url = try await KIE.wait(task: task, key: key, send: send, sleep: sleep)
             let data = try await KIE.download(url, send: send)
             await lining()

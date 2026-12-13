@@ -17,7 +17,7 @@ Expand the Frame (Expansion tab)
   -> canvas 3840 x 2160: frame in the middle, flat gray around it, flat brown desk shape under it
   -> mask: solid over the frame (keep), clear everywhere else (paint)
   -> upload 4 pictures to KIE: canvas, mask, room.jpg (standard room), mic.jpg (his mic on its stand)
-  -> 2 KIE jobs at once, same prompt (GPT Image 2.6, 4K, with the mask)
+  -> 2 KIE jobs at once, same prompt (the model picked in Settings, AI, Frame expansion: GPT Image 2.6 by default, or Nano Banana 3; 4K, with the mask)
   -> each answer: lined up with the canvas, lit back to the real frame, desk and mic fixed at the frame's bottom edge, matte made
   -> sorted by how well it joins the frame; the best is saved and put on the take, the other waits behind Other version
   -> playback and export: the expansion is drawn behind the camera at 3840 x 2160, the take's grade over both
@@ -36,7 +36,7 @@ Everything KIE is told is in **`Sources/Assist/KIE.swift`**. It is plain Swift s
 | `KIE.ownRoom` | Added after a description he wrote: keep only the desk and what is on it from the reference. |
 | `KIE.words(_ wish:)` | Builds the full prompt: `guide` + "The reference room" + `reference` + "The microphone" + `microphone` + "The room" + (`defaultRoom`, or his words + `ownRoom`). |
 
-Also in that file: `KIE.model` (`gpt-image-2-6/sunburst-image-to-image`), the request settings in `KIE.start` (16:9, 4K, high quality, PNG), and the names of the two reference pictures, `KIE.sheet = "room"` and `KIE.mic = "mic"`.
+Also in that file: `KIE.ImageModel`, the models a room can be made with, picked under the `roomModel` setting (`gpt-image-2-6/sunburst-image-to-image`, the default and `KIE.model`, with `input_urls`, 16:9, 4K, high quality, PNG, and a mask that is clear where it paints; or `nano-banana-3`, with `image_input`, aspect ratio auto as a mask needs, 4K, PNG, and a mask that is white where it paints, `RoomCanvas.mask(white:)`); each room saves the model it was made with, and the names of the two reference pictures, `KIE.sheet = "room"` and `KIE.mic = "mic"`.
 
 **He can override it in the app.** Expansion tab, Options, Prompt shows the full text and can be edited. An edited prompt is sent as it is, in place of `KIE.words(...)`, and the description field is ignored. It is kept in `UserDefaults` under `roomPrompt` (`RoomJob.promptKey` in `Sources/App/Editor/RoomPanel.swift`). Reset clears it. If he has an override, changes you make in `KIE.swift` do not reach him until he presses Reset.
 

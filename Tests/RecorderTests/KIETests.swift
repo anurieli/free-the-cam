@@ -54,6 +54,37 @@ final class KIETests: XCTestCase {
         XCTAssertTrue(body.contains(#"name="fileName""#))
     }
 
+    /// Nano Banana 3 takes its pictures and its mask under its own names, and keeps the canvas's shape only with "auto".
+    func testNanoBananaSendsItsOwnFields() async throws {
+        let fake = Fake(["api.kie.ai/api/v1/jobs/createTask": [(#"{"code":200,"data":{"taskId":"t1"}}"#, 200)]])
+        let images = [URL(string: "https://f.example/a.png")!, URL(string: "https://f.example/room.jpg")!]
+        _ = try await KIE.start(prompt: "p", images: images, mask: URL(string: "https://f.example/mask.png")!, model: .nanoBanana3, key: "k", send: fake.send)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(fake.requests.first?.httpBody)) as? [String: Any])
+        XCTAssertEqual(json["model"] as? String, "nano-banana-3")
+        let input = try XCTUnwrap(json["input"] as? [String: Any])
+        XCTAssertEqual(input["prompt"] as? String, "p")
+        XCTAssertEqual(input["image_input"] as? [String], ["https://f.example/a.png", "https://f.example/room.jpg"], "the canvas first: it is the one changed")
+        XCTAssertEqual(input["mask_url"] as? String, "https://f.example/mask.png")
+        XCTAssertEqual(input["aspect_ratio"] as? String, "auto", "a mask needs auto")
+        XCTAssertEqual(input["resolution"] as? String, "4K")
+        XCTAssertEqual(input["output_format"] as? String, "png")
+        XCTAssertNil(input["input_urls"])
+        XCTAssertNil(input["quality"])
+    }
+
+    /// The model picked in Settings, AI, Frame expansion. Nothing picked, or something unknown: GPT Image 2.6.
+    func testPickedImageModel() {
+        let d = UserDefaults(suiteName: "room-model-" + UUID().uuidString)!
+        XCTAssertEqual(KIE.ImageModel.picked(d), .gptImage26)
+        d.set("nano-banana-3", forKey: KIE.ImageModel.key)
+        XCTAssertEqual(KIE.ImageModel.picked(d), .nanoBanana3)
+        d.set("something-else", forKey: KIE.ImageModel.key)
+        XCTAssertEqual(KIE.ImageModel.picked(d), .gptImage26)
+        XCTAssertEqual(KIE.ImageModel.gptImage26.rawValue, KIE.model)
+        XCTAssertFalse(KIE.ImageModel.gptImage26.whiteMask)
+        XCTAssertTrue(KIE.ImageModel.nanoBanana3.whiteMask)
+    }
+
     func testStartSendsModelAndInput() async throws {
         let fake = Fake(["api.kie.ai/api/v1/jobs/createTask": [(#"{"code":200,"data":{"taskId":"t1"}}"#, 200)]])
         let images = [URL(string: "https://f.example/a.png")!, URL(string: "https://f.example/room.jpg")!]
