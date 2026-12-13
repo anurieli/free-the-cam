@@ -385,13 +385,15 @@ final class AIGuideTests: XCTestCase {
         g.save("Cut only the ums and the stammers. Keep every joke.", for: .fillers)
         let pad = CGSize(width: 592, height: 0)
         func box(_ view: some View) -> some View { view.padding(24) }
-        try await shot(box(AIYouSettings(guide: g, learning: log)), CGSize(width: pad.width, height: 260), "ai-closed")
-        try await shot(box(AIYouSettings(guide: g, learning: log, aboutOpen: true, instructionsOpen: true)), CGSize(width: pad.width, height: 640), "ai-open")
-        try await shot(box(AIYouSettings(guide: g, learning: log, instructionsOpen: true, editing: .fillers)), CGSize(width: pad.width, height: 720), "ai-editing")
-        try await shot(AISettings(), CGSize(width: 640, height: 560), "ai-tab")
+        try await shot(box(AboutYouView()), CGSize(width: pad.width, height: 260), "ai-about")
+        try await shot(box(InstructionsView([.repeats, .fillers], guide: g, editing: .fillers)), CGSize(width: pad.width, height: 520), "ai-editing")
+        try await shot(box(EditLearningView(learning: log)), CGSize(width: pad.width, height: 200), "ai-learning")
         // The whole tab at its real width, closed, with nothing of the person's own.
         let stub = UserDefaults(suiteName: "ai-tab-" + UUID().uuidString)!
         stub.set("plan", forKey: "cleanUpWith")
-        try await shot(AISettings(height: 1100).environment(\.stubbed, stub).defaultAppStorage(stub), CGSize(width: 640, height: 1100), "ai-tab-whole")
+        for page in AIPage.allCases {
+            stub.set(page.rawValue, forKey: AIPage.key)
+            try await shot(AISettings(height: 900).environment(\.stubbed, stub).defaultAppStorage(stub), CGSize(width: 780, height: 900), "ai-tab-\(page.rawValue)")
+        }
     }
 }

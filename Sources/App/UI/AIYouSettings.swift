@@ -2,54 +2,11 @@ import AppKit
 import Assist
 import SwiftUI
 
-/// In the AI settings: what the AI is told about the person, the instructions it follows for each action, and what it learns from their edits.
-/// Closed, it is three lines.
-struct AIYouSettings: View {
-    let guide: AIGuide
-    let learning: Learning
+/// About you: what every AI action is told about the person. Its own page in Settings, AI.
+struct AboutYouView: View {
     @AppStorage(AIGuide.aboutKey) private var about = ""
-    @AppStorage(Learning.key) private var learn = true
-    @State private var aboutOpen: Bool
-    @State private var instructionsOpen: Bool
-    @State private var editing: AIAction?
-    @State private var draft = ""
-    @State private var edited: Set<AIAction> = []
-    @State private var kept = 0
-    @State private var asking = false
-
-    init(guide: AIGuide = .live, learning: Learning = .live, aboutOpen: Bool = false, instructionsOpen: Bool = false, editing: AIAction? = nil) {
-        self.guide = guide
-        self.learning = learning
-        _aboutOpen = State(initialValue: aboutOpen)
-        _instructionsOpen = State(initialValue: instructionsOpen || editing != nil)
-        _editing = State(initialValue: editing)
-        _draft = State(initialValue: editing.map { guide.instructions($0).text } ?? "")
-        _edited = State(initialValue: Set(AIAction.allCases.filter { guide.isEdited($0) }))
-        _kept = State(initialValue: learning.all().count)
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            DisclosureGroup(isExpanded: $aboutOpen) { aboutYou.padding(.top, 6) } label: { Text("About you").font(.system(size: 13, weight: .semibold)) }
-            DisclosureGroup(isExpanded: $instructionsOpen) { instructions.padding(.top, 6) } label: {
-                HStack(spacing: 6) {
-                    Text("Instructions").font(.system(size: 13, weight: .semibold))
-                    if !edited.isEmpty { Text("\(edited.count) edited").font(.system(size: 11)).foregroundStyle(.secondary) }
-                }
-            }
-            learning_
-        }
-        .onAppear { refresh() }
-    }
-
-    private func refresh() {
-        edited = Set(AIAction.allCases.filter { guide.isEdited($0) })
-        kept = learning.all().count
-    }
-
-    // MARK: About you
-
-    private var aboutYou: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $about).font(.system(size: 12)).scrollContentBackground(.hidden).padding(4)
@@ -60,22 +17,38 @@ struct AIYouSettings: View {
                         .font(.system(size: 12)).foregroundStyle(.tertiary).padding(9).allowsHitTesting(false)
                 }
             }
-            .frame(height: 84).background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
+            .frame(height: 140).background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
             .howTo("Tell the AI about you")
             Text("Sent with every AI action. Write your habits, what to never cut and words the transcript gets wrong. It goes to the AI you picked, along with your transcript. Apple's AI doesn't use it.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
+}
 
-    // MARK: Instructions
+/// The instructions for some actions, each one editable and resettable. On the page of the feature they belong to.
+struct InstructionsView: View {
+    let actions: [AIAction]
+    let guide: AIGuide
+    @State private var editing: AIAction?
+    @State private var draft = ""
+    @State private var edited: Set<AIAction> = []
 
-    private var instructions: some View {
+    init(_ actions: [AIAction], guide: AIGuide = .live, editing: AIAction? = nil) {
+        self.actions = actions
+        self.guide = guide
+        _editing = State(initialValue: editing)
+        _draft = State(initialValue: editing.map { guide.instructions($0).text } ?? "")
+        _edited = State(initialValue: Set(actions.filter { guide.isEdited($0) }))
+    }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("What the AI is told to look for. Only the instructions can be changed. How it answers stays the same, so an edit can't break it.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .howTo("Edit the AI's instructions")
-            ForEach(AIAction.allCases, id: \.self) { action in row(action) }
+            ForEach(actions, id: \.self) { action in row(action) }
         }
+        .onAppear { edited = Set(actions.filter { guide.isEdited($0) }) }
     }
 
     private func row(_ action: AIAction) -> some View {
@@ -99,7 +72,7 @@ struct AIYouSettings: View {
                     .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
                     .onChange(of: draft) { _, new in
                         guide.save(new, for: action)
-                        edited = Set(AIAction.allCases.filter { guide.isEdited($0) })
+                        edited = Set(actions.filter { guide.isEdited($0) })
                     }
                     .accessibilityLabel("\(action.title) instructions")
             }
@@ -119,12 +92,23 @@ struct AIYouSettings: View {
     private func reset(_ action: AIAction) {
         guide.reset(action)
         if editing == action { draft = action.standard }
-        refresh()
+        edited = Set(actions.filter { guide.isEdited($0) })
+    }
+}
+
+/// Learn from my edits: the decisions kept for Clean up, Fillers and Repeats. On the Learning page.
+struct EditLearningView: View {
+    let learning: Learning
+    @AppStorage(Learning.key) private var learn = true
+    @State private var kept = 0
+    @State private var asking = false
+
+    init(learning: Learning = .live) {
+        self.learning = learning
+        _kept = State(initialValue: learning.all().count)
     }
 
-    // MARK: Learning
-
-    private var learning_: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle("Learn from my edits", isOn: $learn).font(.system(size: 13, weight: .semibold)).howTo("Learn from my edits")
             Text(learn ? "Your decisions are kept on this Mac: what the AI cut that you kept or put back, what you cut yourself, which try you chose, and words you add to Words to get right. A few of them, with the words they are about, go to the AI you picked along with your transcript. Only words, never video or sound."
@@ -137,8 +121,9 @@ struct AIYouSettings: View {
             }
             .controlSize(.small)
         }
+        .onAppear { kept = learning.all().count }
         .confirmationDialog("Clear what was learned from your edits?", isPresented: $asking) {
-            Button("Clear", role: .destructive) { learning.clear(); refresh() }
+            Button("Clear", role: .destructive) { learning.clear(); kept = learning.all().count }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The file of your decisions on this Mac is deleted. This can't be undone. Your videos and cuts are not touched.")

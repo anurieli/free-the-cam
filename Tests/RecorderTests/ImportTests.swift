@@ -545,9 +545,10 @@ final class ImportTests: XCTestCase {
         let edit = EditorModel(await TakeLibrary.item(take)), cleaner = edit.cleaner
         for _ in 0..<100 { if case .ready = edit.words { break }; try await Task.sleep(for: .milliseconds(100)) }
         var answers = Cleaner.Source(ask: { _, q in q.contains("camera on") || q.contains("about the speaker's dog") && q.contains("My dog") }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.connected = { nil }
         answers.log = dir.appendingPathComponent("clean-up.log")
         func run(_ wish: String, _ with: CleanUpWith = .mac) async throws {
-            cleaner.start(wish, with: with, for: edit, answers)
+            cleaner.start(wish, uses: .both(with), for: edit, answers)
             for _ in 0..<600 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
             XCTAssertNil(cleaner.done)
         }
@@ -583,7 +584,7 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(edit.timeline.cuts.count, 1)
         XCTAssertEqual(edit.undo(), "Clean Up")
         // Fillers, with another strength from what was read already.
-        answers.run = { _, text, _ in text.contains("0:The") ? Data(#"{"fillers":[{"first":0,"last":0,"reason":"a","level":1},{"first":2,"last":2,"reason":"b","level":3}]}"#.utf8) : Data() }
+        answers.run = { _ in { _, text, _ in text.contains("0:The") ? Data(#"{"fillers":[{"first":0,"last":0,"reason":"a","level":1},{"first":2,"last":2,"reason":"b","level":3}]}"#.utf8) : Data() } }
         let picks = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
         picks.set("plan", forKey: "cleanUpWith")
         answers.defaults = picks
@@ -602,7 +603,7 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(edit.timeline.withoutNo, clean)
         // Claude, without a key and without the internet: it says so, and what was there stays.
         try await run("", .claude)
-        XCTAssertTrue(cleaner.note.contains("AI settings"), cleaner.note)
+        XCTAssertTrue(cleaner.note.contains("Settings, AI, Connections"), cleaner.note)
         answers.key = { "k" }
         try await run("", .claude)
         XCTAssertEqual(cleaner.note, "offline")
@@ -634,14 +635,15 @@ final class ImportTests: XCTestCase {
         func one(_ f: Int, _ l: Int, _ kf: Int, _ kl: Int, _ why: String) -> String { #"{"first":\#(f),"last":\#(l),"keepFirst":\#(kf),"keepLast":\#(kl),"kind":"retake","confidence":"sure","reason":"\#(why)"}"# }
         let proposed = [one(a, a2 - 1, a2, aEnd, "Rephrased restart"), one(b, b2 - 1, b2, bEnd, "Restart in a long run"), one(c, c, c + 1, cEnd, "Said twice")]
         var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.connected = { nil }
         answers.log = dir.appendingPathComponent("said-twice.log")
         answers.info = { _ in ("gpt-x", "high") }
-        answers.chatgpt = { system, text, _ in
+        answers.chatgpt = { _ in { system, text, _ in
             if system.contains("checking cuts") { return Data(#"{"checks":["#.utf8) + Data((0..<3).map { #"{"number":\#($0),"verdict":"keep","first":-1,"last":-1}"# }.joined(separator: ",").utf8) + Data("]}".utf8) }
             if system.contains("experienced video editor, cutting") { return Data(("{\"retakes\":[" + proposed.joined(separator: ",") + "]}").utf8) }
             return Data(system.contains("You find filler") ? #"{"fillers":[]}"#.utf8 : #"{"cuts":[]}"#.utf8)
-        }
-        cleaner.start("", with: .chatgpt, for: edit, answers)
+        } }
+        cleaner.start("", uses: .both(.chatgpt), for: edit, answers)
         for _ in 0..<200 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertNil(cleaner.done)
         XCTAssertTrue(cleaner.note.contains("Read by ChatGPT (gpt-x, high)."), cleaner.note)
@@ -674,6 +676,76 @@ final class ImportTests: XCTestCase {
         edit.close()
     }
 
+    /// Each page's AI reads its own part, an Ollama that isn't open stops the run, and an old pick of Apple's AI sends nothing by itself.
+    @MainActor func testPagesAndConsent() async throws {
+        _ = NSApplication.shared
+        let source = try await movie("pages.mov", 320, 180, green: 30, sound: talk(30, seed: 6), seconds: 30)
+        let take = try await Importer.bring(source, into: Package.url("T9", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        Transcript.save(RepeatsTests.words("Most people think you need a big camera. / Most people think you need an expensive camera. / Um, and that is the whole story of my day."), for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let calls = Calls()
+        func answer(_ who: String) -> (String?) -> ClaudeCode.Run {
+            { _ in { system, _, _ in
+                if system.contains("experienced video editor, cutting") { calls.add(who + " retakes"); return Data(#"{"retakes":[]}"#.utf8) }
+                if system.contains("checking cuts") { calls.add(who + " checks"); return Data(#"{"checks":[]}"#.utf8) }
+                if system.contains("You find filler") { calls.add(who + " fillers"); return Data(#"{"fillers":[]}"#.utf8) }
+                calls.add(who + " general")
+                return Data(#"{"cuts":[]}"#.utf8)
+            } }
+        }
+        var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.log = dir.appendingPathComponent("pages.log")
+        answers.run = answer("plan")
+        answers.ollama = answer("ollama")
+        answers.info = { $0 == .ollama ? ("llama3", nil) : ("opus", "high") }
+        let picks = UserDefaults(suiteName: "pages-" + UUID().uuidString)!
+        picks.set("plan", forKey: AIRoute.engineKey(.cleanUp))
+        picks.set("ollama", forKey: AIRoute.engineKey(.fillers))
+        answers.defaults = picks
+        answers.connected = { [.plan, .ollama] }
+        let edit = EditorModel(await TakeLibrary.item(take)), cleaner = edit.cleaner
+        edit.mayFind = { false }
+        for _ in 0..<100 { if case .ready = edit.words { break }; try await Task.sleep(for: .milliseconds(100)) }
+        func run() async throws {
+            cleaner.start("", for: edit, answers)
+            for _ in 0..<200 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertNil(cleaner.done)
+        }
+        // Clean up's AI reads the slips, Fillers and repeats' reads the fillers and what was said twice.
+        try await run()
+        XCTAssertEqual(calls["plan general"], 1, cleaner.note)
+        XCTAssertEqual(calls["plan fillers"] + calls["plan retakes"], 0, "fillers and retakes never reach Claude")
+        XCTAssertGreaterThan(calls["ollama fillers"], 0)
+        XCTAssertGreaterThan(calls["ollama retakes"], 0)
+        XCTAssertEqual(calls["ollama general"], 0)
+        XCTAssertTrue(cleaner.note.contains("Read by Claude (opus, high) and Ollama (llama3)."), cleaner.note)
+        XCTAssertTrue(try String(contentsOf: answers.log, encoding: .utf8).contains("fillers and repeats: Ollama"))
+        while edit.undo() != nil {}
+        // Ollama picked and not open: nothing runs, and nothing goes to Claude in its place.
+        let closed = UserDefaults(suiteName: "pages-" + UUID().uuidString)!
+        closed.set("ollama", forKey: AIRoute.defaultKey)
+        answers.defaults = closed
+        answers.connected = { [.plan] }
+        let before = calls["plan general"]
+        try await run()
+        XCTAssertTrue(cleaner.note.hasPrefix("Ollama isn't open"), cleaner.note)
+        XCTAssertEqual(calls["plan general"], before)
+        // Apple's AI picked before there were pages, Claude signed in: a find by itself sends nothing.
+        let apple = UserDefaults(suiteName: "pages-" + UUID().uuidString)!
+        apple.set("mac", forKey: "cleanUpWith")
+        answers.defaults = apple
+        answers.connected = { [.plan] }
+        let sent = calls["plan general"] + calls["plan retakes"]
+        edit.mayFind = { true }
+        edit.finderSource = answers
+        edit.autoFind()
+        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<200 where edit.finder.done != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(calls["plan general"] + calls["plan retakes"], sent, "nothing was sent by itself")
+        XCTAssertFalse(edit.found(.repeats).isEmpty, "the rules still find the plain repeat")
+        edit.close()
+    }
+
     final class Calls: @unchecked Sendable {
         private let lock = NSLock()
         private var n: [String: Int] = [:]
@@ -693,13 +765,14 @@ final class ImportTests: XCTestCase {
         picks.set("chatgpt", forKey: "cleanUpWith")
         let calls = Calls()
         var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.connected = { nil }
         answers.log = dir.appendingPathComponent("finds.log")
         answers.defaults = picks
-        answers.chatgpt = { system, _, _ in
+        answers.chatgpt = { _ in { system, _, _ in
             if system.contains("experienced video editor, cutting") { calls.add("retakes"); return Data(#"{"retakes":[]}"#.utf8) }
             calls.add("other")
             return Data(system.contains("You find filler") ? #"{"fillers":[]}"#.utf8 : #"{"cuts":[]}"#.utf8)
-        }
+        } }
         func open() async throws -> EditorModel {
             let edit = EditorModel(await TakeLibrary.item(take))
             edit.mayFind = { true }
@@ -749,7 +822,7 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(calls["retakes"], 1, "not asked again when the take is opened")
         // Clean up uses what was found, and cuts all of it.
         let cleaner = edit.cleaner
-        cleaner.start("", with: .chatgpt, for: edit, answers)
+        cleaner.start("", uses: .both(.chatgpt), for: edit, answers)
         for _ in 0..<200 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertEqual(calls["retakes"], 1, "Clean up reused it")
         XCTAssertTrue(edit.found(.repeats).isEmpty)
@@ -809,6 +882,7 @@ final class ImportTests: XCTestCase {
     private func mac(_ picks: UserDefaults, ask: @escaping @Sendable (String, String) async -> Bool = { _, _ in false }) -> Cleaner.Source {
         picks.set("mac", forKey: "cleanUpWith")
         var answers = Cleaner.Source(ask: ask, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.connected = { nil }
         answers.log = dir.appendingPathComponent("retakes.log")
         answers.defaults = picks
         return answers
@@ -897,7 +971,7 @@ final class ImportTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
         let cleaner = edit.cleaner, clean = edit.timeline
         func run(_ wish: String = "") async throws {
-            cleaner.start(wish, with: .mac, for: edit, answers)
+            cleaner.start(wish, uses: .both(.mac), for: edit, answers)
             for _ in 0..<600 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
             XCTAssertNil(cleaner.done)
         }
@@ -986,7 +1060,7 @@ final class ImportTests: XCTestCase {
         // Clean up with Repeats and Slips off leaves it. With Repeats on it is cut, as one undo.
         let cleaner = edit.cleaner
         func run() async throws {
-            cleaner.start("", with: .mac, for: edit, answers)
+            cleaner.start("", uses: .both(.mac), for: edit, answers)
             for _ in 0..<600 where cleaner.done != nil { try await Task.sleep(for: .milliseconds(50)) }
         }
         for key in [CleanUpKinds.repeatsKey, CleanUpKinds.slipsKey] { picks.set(false, forKey: key) }
@@ -1072,6 +1146,7 @@ final class ImportTests: XCTestCase {
         let picks = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
         picks.set("mac", forKey: "cleanUpWith")
         var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.connected = { nil }
         answers.log = dir.appendingPathComponent("shots.log")
         answers.defaults = picks
         let edit = EditorModel(await TakeLibrary.item(take))
@@ -1132,6 +1207,7 @@ final class ImportTests: XCTestCase {
         let picks = UserDefaults(suiteName: "readme-" + UUID().uuidString)!
         picks.set("mac", forKey: "cleanUpWith")
         var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.connected = { nil }
         answers.log = dir.appendingPathComponent("readme.log")
         answers.defaults = picks
         let edit = EditorModel(await TakeLibrary.item(take))
@@ -1183,6 +1259,7 @@ final class ImportTests: XCTestCase {
         let picks = UserDefaults(suiteName: "sticks-" + UUID().uuidString)!
         picks.set("mac", forKey: "cleanUpWith")
         var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.connected = { nil }
         answers.log = dir.appendingPathComponent("sticks.log")
         answers.defaults = picks
         let edit = EditorModel(await TakeLibrary.item(take))
@@ -1229,7 +1306,7 @@ final class ImportTests: XCTestCase {
 
     @MainActor func testWhoReadsByItself() {
         let d = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
-        let source = { () -> Cleaner.Source in var s = Cleaner.Source(); s.defaults = d; return s }()
+        let source = { () -> Cleaner.Source in var s = Cleaner.Source(); s.defaults = d; s.connected = { nil }; return s }()
         XCTAssertTrue(Cleaner.automatic(d), "the switch starts on")
         XCTAssertTrue(Cleaner.mayReadByItself(.mac, source))
         XCTAssertTrue(Cleaner.mayReadByItself(.ollama, source))
@@ -1238,11 +1315,15 @@ final class ImportTests: XCTestCase {
         XCTAssertTrue(Cleaner.mayReadByItself(.plan, source))
         let fresh = UserDefaults(suiteName: "finds-" + UUID().uuidString)!
         var other = Cleaner.Source()
+        other.connected = { nil }
         other.defaults = fresh
         XCTAssertFalse(Cleaner.mayReadByItself(.chatgpt, other), "never picked, never used")
         Cleaner.markUsed(.chatgpt, other)
         XCTAssertTrue(Cleaner.mayReadByItself(.chatgpt, other), "used once")
         XCTAssertFalse(Cleaner.mayReadByItself(.plan, other), "only the one that was used")
+        fresh.set("ollama", forKey: AIRoute.defaultKey)
+        fresh.set("plan", forKey: AIRoute.engineKey(.scripts))
+        XCTAssertTrue(Cleaner.mayReadByItself(.plan, other), "picked for a page")
         d.set(false, forKey: "findRepeatsAuto")
         XCTAssertFalse(Cleaner.mayReadByItself(.plan, source))
         XCTAssertTrue(Cleaner.mayReadByItself(.mac, source), "nothing leaves this Mac")
@@ -1292,6 +1373,7 @@ final class ImportTests: XCTestCase {
         let picks = UserDefaults(suiteName: "decide-" + UUID().uuidString)!
         picks.set("mac", forKey: "cleanUpWith")
         var answers = Cleaner.Source(ask: { _, _ in false }, problem: { nil }, send: { _ in throw Trouble("offline") }, key: { nil })
+        answers.connected = { nil }
         answers.log = dir.appendingPathComponent("decide.log")
         answers.defaults = picks
         let edit = EditorModel(await TakeLibrary.item(take))
@@ -1348,10 +1430,10 @@ final class ImportTests: XCTestCase {
         picks.set("Private note about me.", forKey: AIGuide.aboutKey)
         let heard = Calls()
         answers.guide = guide
-        answers.chatgpt = { system, _, _ in
+        answers.chatgpt = { _ in { system, _, _ in
             if system.contains("Private words for repeats.") && system.contains("Private note about me.") && system.contains("Free the Cam") { heard.add("edited") }
             return Data((system.contains("You find filler") ? #"{"fillers":[]}"# : system.contains("experienced video editor, cutting") ? #"{"retakes":[]}"# : #"{"cuts":[]}"#).utf8)
-        }
+        } }
         picks.set("chatgpt", forKey: "cleanUpWith")
         edit.finderSource = answers
         edit.lookAgain(.repeats, answers)

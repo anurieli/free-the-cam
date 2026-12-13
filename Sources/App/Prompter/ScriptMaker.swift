@@ -5,8 +5,12 @@ import Foundation
 /// Everything outside (the model, the network, yt-dlp, folders, the clock) is in `Source`, so tests pass their own.
 @MainActor
 final class ScriptMaker: ObservableObject {
+    /// Learn from my scripts, in Settings, AI, Learning. On at first.
+    static let learningKey = "scriptLearning"
+    static func learns(_ d: UserDefaults) -> Bool { d.object(forKey: learningKey) as? Bool ?? true }
+
     struct Source {
-        /// The plan, or the key when Settings says key. Claude only, no tools.
+        /// The AI Settings picked for Scripts: the Claude plan, ChatGPT or the Claude key. No tools.
         var run: @MainActor () throws -> ClaudeCode.Run
         /// A page's HTML.
         var fetch: (URL) async throws -> String
@@ -20,7 +24,7 @@ final class ScriptMaker: ObservableObject {
         var today: () -> Date
         /// Every script written is kept here, with what went in and how it was rated.
         var log: GenerationLog
-        /// "key" when Settings says key, else "plan": the same choice `run` makes.
+        /// "plan", "chatgpt" or "key": the same choice `run` makes.
         var reader: @MainActor () -> String
         /// Moves a file to the macOS Trash. The one thing the app removes from the library is a style it rewrites.
         var trash: (URL) throws -> Void
@@ -28,7 +32,7 @@ final class ScriptMaker: ObservableObject {
         /// `folder` is the app's script folder, from `ScriptLibrary`.
         static func live(folder: @escaping @MainActor () -> URL) -> Source {
             Source(
-                run: { Cleaner.picked(.standard) == .claude ? try Cleaner.Source().reader(.claude) : ClaudeCode.run },
+                run: { try routed(.standard, connected: AIConnections.shared.connected, key: ClaudeKey.read).run },
                 fetch: Self.page,
                 reelLink: ReelWords.words(ofLink:),
                 reelVideo: ReelWords.words(ofVideo:),
@@ -38,9 +42,27 @@ final class ScriptMaker: ObservableObject {
                 defaults: .standard,
                 today: Date.init,
                 log: .standard,
-                reader: { Cleaner.picked(.standard) == .claude ? "key" : "plan" },
+                reader: { (try? routed(.standard, connected: AIConnections.shared.connected, key: ClaudeKey.read)).map { name($0.engine) } ?? "plan" },
                 trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         }
+
+        /// Who writes scripts now, with the model picked for them, and how to ask it.
+        @MainActor static func routed(_ d: UserDefaults, connected: Set<AIEngine>?, key: () -> String?) throws -> (engine: AIEngine, run: ClaudeCode.Run) {
+            guard let e = AIRoute.resolve(.scripts, d, connected: connected).engine else {
+                throw Trouble("Scripts need Claude or ChatGPT. Connect one in Settings, AI, Connections.")
+            }
+            let model = AIRoute.model(.scripts, e, d)
+            switch e {
+            case .chatgpt: return (e, Codex.run(model: model))
+            case .claude:
+                guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, AI, Connections.") }
+                return (e, Claude.run(key: key, send: Claude.send, model: model))
+            default: return (e, ClaudeCode.run(model: model))
+            }
+        }
+
+        /// What the log calls each one. The Claude key stays "key", as before there was a choice.
+        static func name(_ e: AIEngine) -> String { e == .claude ? "key" : e.rawValue }
 
         /// Plain, with a time limit and a size limit. Only text: a PDF or an image would reach Claude as junk.
         private static func page(_ url: URL) async throws -> String {
@@ -305,11 +327,13 @@ final class ScriptMaker: ObservableObject {
         let length = ScriptLength(seconds: request.seconds)
         // Reading the log is not done on the main actor: it can hold many large files.
         let log = source.log, typeName = type.name, audienceName = audience?.name ?? Self.noStyle
-        let examples = await Task.detached { log.examples(type: typeName, audience: audienceName) }.value
+        // Learn from my scripts off: neither the ratings nor the scripts trained on go.
+        let learns = Self.learns(source.defaults)
+        let examples = learns ? await Task.detached { log.examples(type: typeName, audience: audienceName) }.value : []
         try Task.checkCancellation()
         let ask = ScriptAsk(about: about, pages: pages, type: type, style: style, audience: audience, copy: words, length: length,
                             doctrine: library.doctrine(short: length.short),
-                            feedback: ScriptFeedback.picked(library).toSend(type: type.name, style: styleName, audience: audience?.name ?? Self.noStyle),
+                            feedback: learns ? ScriptFeedback.picked(library).toSend(type: type.name, style: styleName, audience: audience?.name ?? Self.noStyle) : [],
                             examples: examples)
         let long = !length.short
         working = long ? "Writing three openings..." : "Writing three versions..."

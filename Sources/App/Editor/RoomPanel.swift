@@ -13,9 +13,15 @@ final class RoomJob: ObservableObject {
     let maker: RoomMaker
     /// His description of a new room, under Options. Empty: the default one.
     @Published var words = ""
-    /// His own words for KIE, in place of the ones built from the rules and `words`, under Options, Prompt. Empty: the built ones. Kept between launches.
-    @Published var prompt = UserDefaults.standard.string(forKey: RoomJob.promptKey) ?? "" {
-        didSet { if prompt != oldValue { UserDefaults.standard.set(prompt, forKey: Self.promptKey) } }
+    /// His own words for KIE, in place of the ones built from the rules and `words`, edited in Settings, AI, Frame expansion. Empty: the built ones.
+    /// Read from Settings each time, so a change there is used by a panel that is already open.
+    var prompt: String {
+        get { UserDefaults.standard.string(forKey: Self.promptKey) ?? "" }
+        set {
+            guard newValue != prompt else { return }
+            objectWillChange.send()
+            UserDefaults.standard.set(newValue, forKey: Self.promptKey)
+        }
     }
     nonisolated static let promptKey = "roomPrompt"
     /// The setting being made again for this take, while it is made. nil: a new room.
@@ -210,7 +216,6 @@ struct RoomPanel: View {
     /// Whether a click on each setting goes to KIE (true) or is free (false), for its tooltip. Missing: not known yet.
     @State private var sends: [UUID: Bool] = [:]
     @State private var options = false
-    @State private var showPrompt = false
     @State private var renaming: Rooms.Saved?
     @State private var newName = ""
     @State private var deleting: Rooms.Saved?
@@ -289,7 +294,7 @@ struct RoomPanel: View {
 
     @ViewBuilder private var expand: some View {
         if !keyThere {
-            AISettingsButton { Text("Add your KIE key in Settings, AI") }
+            AISettingsButton(page: .connections) { Text("Add your KIE key in Settings, AI, Connections") }
                 .howTo("Frame expansion", "Opens the AI settings, where the KIE key goes.")
         } else {
             Button { job.start(edit, size: size) } label: { Text("Expand the Frame").frame(maxWidth: .infinity) }
@@ -305,26 +310,13 @@ struct RoomPanel: View {
                 Picker("", selection: $size) { ForEach(RoomSize.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().disabled(job.busy).accessibilityLabel("Size")
                     .howTo("Frame expansion", "How big you are in a new expansion. Small leaves the most space around you.")
-                DisclosureGroup("Prompt", isExpanded: $showPrompt) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        TextEditor(text: Binding(get: { job.told }, set: { job.told = $0 }))
-                            .font(.system(size: 11)).frame(height: 220).scrollContentBackground(.hidden).padding(4)
-                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
-                            .disabled(job.busy).accessibilityLabel("What KIE is told")
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(job.ownPrompt ? "Your own words are sent. The description above is not used." : "This is what KIE is told. Change it to send your own.")
-                                .foregroundStyle(job.ownPrompt ? .yellow : .secondary).fixedSize(horizontal: false, vertical: true)
-                            Spacer()
-                            if job.ownPrompt {
-                                Button("Reset") { job.prompt = "" }.controlSize(.small).disabled(job.busy)
-                                    .howTo("Frame expansion", "Goes back to the words the app builds.")
-                            }
-                        }
-                        .font(.system(size: 11))
-                    }
-                    .padding(.top, 4)
+                HStack(spacing: 4) {
+                    Text(job.ownPrompt ? "Your own prompt is sent, so the description above is not used." : "What KIE is told is in")
+                        .foregroundStyle(job.ownPrompt ? .yellow : .secondary).fixedSize(horizontal: false, vertical: true)
+                    AISettingsButton(page: .frame) { Text(job.ownPrompt ? "Settings" : "Settings, AI, Frame expansion") }.buttonStyle(.link)
                 }
-                .howTo("Frame expansion", "Everything KIE is told to make a new expansion. The second picture it gets is your standard room: the desk with your laptop and mug, the poster, the plant and the bookcase.")
+                .font(.system(size: 11))
+                .howTo("Frame expansion", "Everything KIE is told is in Settings, AI, Frame expansion, where you can change it or put it back.")
             }
             .padding(.top, 4)
         }

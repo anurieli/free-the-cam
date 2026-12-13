@@ -11,9 +11,9 @@ extension Cleaner {
     func general(_ request: String, wish: Tidy.Wish, lines: [Tidy.Line], with: CleanUpWith, _ source: Source, progress: @escaping @Sendable (Double) async -> Void) async throws -> ([Timeline.Suggestion], String) {
         var found: [Timeline.Suggestion] = [], aside = ""
         switch with {
-        case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with), guide: source.guide, progress: progress), of: lines)
+        case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with, .cleanUp), guide: source.guide, progress: progress), of: lines)
         case .claude:
-            guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in the AI settings, or pick something else there.") }
+            guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, AI, Connections, or pick something else there.") }
             found = Tidy.suggestions(try await Claude.find(request, in: lines, key: key, send: source.send, guide: source.guide, progress: progress), of: lines)
         case .mac:
             if let problem = source.problem() {
@@ -48,11 +48,12 @@ extension Cleaner {
         }
     }
 
-    /// A model that sends the text off this Mac only reads by itself with the switch on, and after the person picked it or used it once.
+    /// A model that sends the text off this Mac only reads by itself with the switch on, and after the person chose it (as the default or for a page) or used it once.
+    /// One reached only because nothing was picked, or because a pick isn't connected, doesn't count.
     static func mayReadByItself(_ with: CleanUpWith, _ source: Source) -> Bool {
         guard with.sendsText else { return true }
         let d = source.defaults
-        return automatic(d) && (d.object(forKey: "cleanUpWith") != nil || (d.stringArray(forKey: usedKey) ?? []).contains(with.rawValue))
+        return automatic(d) && (AIRoute.isChosen(with, d) || (d.stringArray(forKey: usedKey) ?? []).contains(with.rawValue))
     }
 
     // MARK: Looking
@@ -67,14 +68,21 @@ extension Cleaner {
     /// Finds, one at a time. Nothing is cut. When it was not asked for, it is quiet: a failure shows nothing.
     func look(_ what: Look, for edit: EditorModel, _ source: Source = .init()) {
         guard done == nil else { return }
-        let with = Self.picked(source.defaults), all = edit.said
+        let all = edit.said
         let words = all.filter { $0.cut == nil && !edit.timeline.isCut($0) }, lines = Tidy.lines(words)
         let mark = Edit.Finds.fingerprint(all.map(\.text)), before = edit.finds, explicit = what != .auto
+        // Slips come from Clean up's AI; fillers and what was said twice from Fillers and repeats'.
+        let generalRoute = source.route(.cleanUp), fillersRoute = source.route(.fillers)
         var kinds: Set<ItemKind> = [], ask = false
+        // Which of the two may read this time. Not allowed: that pass doesn't run.
+        var readGeneral = false, readTwice = false
+        let tag = [generalRoute, fillersRoute].map { $0.engine?.rawValue ?? "-" }.joined(separator: "+")
         switch what {
         case .auto:
             let local = before?.local != mark
-            ask = Self.mayReadByItself(with, source) && before?.ai != mark && failed != mark + with.rawValue
+            readGeneral = generalRoute.engine.map { Self.mayReadByItself($0, source) } ?? false
+            readTwice = fillersRoute.engine.map { $0 != .mac && Self.mayReadByItself($0, source) } ?? false
+            ask = (readGeneral || readTwice) && before?.ai != mark && failed != mark + tag
             if local { kinds.insert(.fillers) }
             if ask || (local && before?.ai != mark) { kinds.formUnion([.repeats, .slips]) }
             guard !kinds.isEmpty, !lines.isEmpty else { return }
@@ -82,10 +90,15 @@ extension Cleaner {
             kinds = [kind]
             ask = kind != .fillers
             guard !lines.isEmpty else { return note = "There are no words left to read." }
+            let found = Self.uses(source, general: kind == .slips, fillers: kind == .fillers || kind == .repeats)
+            guard found.0 != nil else { return note = found.1 ?? "" }
+            readGeneral = kind == .slips
+            readTwice = kind == .repeats && fillersRoute.engine != .mac
         }
+        let uses = Uses(general: generalRoute.engine ?? .mac, fillers: fillersRoute.engine ?? .mac)
         note = ""
         done = 0
-        if explicit { Self.markUsed(with, source) }
+        if explicit { Self.markUsed(kinds == [.slips] ? uses.general : uses.fillers, source) }
         let slots = Slots(2), first = progress(slots, 0), second = progress(slots, 1), began = Date()
         task = Task { [weak self, weak edit] in
             guard let self, let edit else { return }
@@ -112,42 +125,43 @@ extension Cleaner {
                 if ask {
                     let wantRepeats = kinds.contains(.repeats), wantSlips = kinds.contains(.slips)
                     let rules = wantRepeats ? edit.timeline.repeats(in: all, Self.rule(source.defaults)) : []
-                    var twiceFound: [Timeline.Suggestion] = [], worked = with == .mac, aside = ""
-                    if wantRepeats, with != .mac {
-                        let (twice, problem) = try await self.retakes(words, with: with, for: edit, source, progress: first)
+                    // Only a pass for what was said twice that ran and failed counts as not working.
+                    var twiceFound: [Timeline.Suggestion] = [], worked = true, aside = ""
+                    if wantRepeats, readTwice {
+                        let (twice, problem) = try await self.retakes(words, with: uses.fillers, for: edit, source, progress: first)
                         twiceFound = twice.map { RetakeReader.suggestions($0.found, in: words, peaks: peaks, rate: rate) } ?? []
                         worked = twice != nil
                         aside = problem ?? ""
                     }
                     var general: [Timeline.Suggestion] = []
-                    if wantSlips || (wantRepeats && !explicit) {
-                        general = try await self.general("", wish: .tidy, lines: lines, with: with, source, progress: second).0
-                        if !wantRepeats { worked = true }
+                    if readGeneral || (explicit && wantSlips), wantSlips || (wantRepeats && !explicit) {
+                        general = try await self.general("", wish: .tidy, lines: lines, with: uses.general, source, progress: second).0
                     }
                     try Task.checkCancellation()
                     let parts = Tidy.join(Tidy.join(rules, twiceFound), general)
                     if worked {
                         finds.ai = mark
-                        finds.by = with.engine
-                    } else if !explicit { failed = mark + with.rawValue }
+                        finds.by = uses.general == uses.fillers || !readTwice ? uses.general.engine : uses.general.engine + " + " + uses.fillers.engine
+                    } else if !explicit { failed = mark + tag }
                     made.merge(edit.put(repeats: wantRepeats ? parts.filter(EditorModel.isRepeat) : nil, slips: wantSlips ? parts.filter { !EditorModel.isRepeat($0) } : nil, fillers: nil, finds: finds)) { $1 }
                     if explicit, !aside.isEmpty { return finish("The pass for what was said twice didn't work: \(aside) Only the repeats found by the words were used.") }
                 }
                 if explicit, kinds == [.fillers] {
-                    if let heard = try await self.read(words, with: with, for: edit, source, progress: first) {
+                    if let heard = try await self.read(words, with: uses.fillers, for: edit, source, progress: first) {
                         try Task.checkCancellation()
                         last = heard
                         let found = Fillers.suggestions(heard.found, sounds: heard.sounds, in: words, Self.strength(source.defaults), breaths: Self.breaths(source.defaults), peaks: peaks, rate: rate)
                         made = edit.put(repeats: nil, slips: nil, fillers: found, finds: nil)
                     }
                 }
-                let info = source.info(with)
+                let with = kinds == [.slips] || !explicit && !readTwice ? uses.general : uses.fillers, info = source.info(with)
+                let other = !explicit && readTwice && uses.fillers != uses.general ? ["fillers and repeats: \(uses.fillers.engine)"] : []
                 CleanUpLog.append(CleanUpLog.entry(take: edit.take.name, what: explicit ? "Check again" : "Find by itself", engine: with.engine, model: info.model, effort: info.effort, words: words.count,
-                                                   seconds: Date().timeIntervalSince(began), cuts: [], error: nil, notes: made.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue): \($0.value) found" } + (with == .mac ? [] : [source.guide.logNote(Self.actions(for: kinds, ask: ask, explicit: explicit))].compactMap { $0 })), to: source.log)
+                                                   seconds: Date().timeIntervalSince(began), cuts: [], error: nil, notes: made.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue): \($0.value) found" } + other + (with == .mac ? [] : [source.guide.logNote(Self.actions(for: kinds, ask: ask, explicit: explicit))].compactMap { $0 })), to: source.log)
                 finish(explicit ? Self.said(made) + readBy(with, source) : "")
             } catch {
                 guard !Task.isCancelled else { return }
-                if !explicit { failed = mark + with.rawValue }
+                if !explicit { failed = mark + tag }
                 finish(explicit ? ((error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)") : "")
             }
         }
@@ -166,9 +180,4 @@ extension Cleaner {
     static func rule(_ d: UserDefaults) -> Repeats.Rule { .init(within: d.object(forKey: "repeatWithin") as? Double ?? 60, alike: d.object(forKey: "repeatAlike") as? Double ?? 0.7) }
     static func strength(_ d: UserDefaults) -> Fillers.Strength { Fillers.Strength(rawValue: d.object(forKey: "fillerStrength") as? Int ?? Fillers.Strength.normal.rawValue) ?? .normal }
     static func breaths(_ d: UserDefaults) -> Bool { d.object(forKey: "keepBreaths") as? Bool ?? true }
-}
-
-extension CleanUpWith {
-    /// The text of the transcript, and of the script, goes to a company's servers.
-    var sendsText: Bool { self == .plan || self == .chatgpt || self == .claude }
 }

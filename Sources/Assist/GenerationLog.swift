@@ -179,7 +179,7 @@ package struct GenerationLog: Sendable {
         package struct Sent: Codable, Equatable, Sendable {
             package var system: String
             package var text: String
-            /// "plan" or "key".
+            /// "plan", "chatgpt" or "key".
             package var reader: String
 
             package init(system: String, text: String, reader: String) {
@@ -392,7 +392,7 @@ package struct GenerationLog: Sendable {
     - `id`, `kind` (`script`), `at` (when), `app` (the app version and build that wrote it), `version` (always 1), `again` (the id of the run Generate Again started from).
     - `input`: what you chose. `about`, `type`, `style`, `audience`, `length`, `seconds`, `styleSource` (`none`, `saved`, `pasted`, `link` or `video`), `links`.
     - `pulled`: each piece that went into the prompt, with its length in characters. Roles: `playbook`, `type`, `style`, `audience`, `feedback`, `examples`, `page`, `reel`.
-    - `sent`: the system text, once, and the user text before the angle line was added, and `reader` (`plan` or `key`).
+    - `sent`: the system text, once, and the user text before the angle line was added, and `reader` (`plan`, `chatgpt` or `key`).
     - `drafts`: the three versions written at the same time. Each has its `angle` (`Story`, `Cost` or `Claim`), `title`, `text`, the `user` text sent for that call, and the `seconds` the call took. For a long script a draft is only the opening.
     - `failed`: calls that did not come back, with the `message` and `seconds`. An angle of `Rest` is the second call of a long script.
     - `picked`: the angle of the version you used. `output`: the script as it was first written (`title`, `file`, `text`, `seconds`); empty until you pick one.

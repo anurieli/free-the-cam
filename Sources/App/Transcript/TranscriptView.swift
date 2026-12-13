@@ -28,14 +28,14 @@ struct TranscriptPanel: View {
                     : "The first time, the Mac downloads Apple's English speech model."))
                 Flow {
                     Button("Make transcript") { edit.transcribe() }.howTo("Make transcript")
-                    AISettingsButton.gear
+                    AISettingsButton.gear(.transcripts)
                 }
                 .focusable(false)
             case let .failed(why):
                 hint(why)
                 Flow {
                     Button("Try again") { edit.transcribe() }.howTo("Make transcript")
-                    AISettingsButton.gear
+                    AISettingsButton.gear(.transcripts)
                 }
                 .focusable(false)
             case .ready(let words) where words.isEmpty: hint("No speech found in this take. Was the right mic picked?")
@@ -64,7 +64,7 @@ struct TranscriptPanel: View {
             Button("Clean up...") { panel = "cuts" }
             .howTo("Clean up")
             Button("Make it again") { edit.transcribe(again: true) }.howTo("Make it again")
-            AISettingsButton.gear
+            AISettingsButton.gear(.transcripts)
         }
         .focusable(false)
         TranscriptText(edit: edit, words: words, size: size)

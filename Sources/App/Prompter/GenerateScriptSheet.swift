@@ -30,7 +30,7 @@ struct GenerateScriptSheet: View {
             HStack {
                 Text("Generate Script").font(.system(size: 17, weight: .bold))
                 Spacer()
-                AISettingsButton.gear.buttonStyle(.borderless)
+                AISettingsButton.gear(.scripts).buttonStyle(.borderless)
                 Button {
                     model.showGenerate = false
                     model.explain("Generate Script")
@@ -72,7 +72,7 @@ struct GenerateScriptSheet: View {
                     Text("Your content library folder can't be found. Using the built-in types.")
                         .foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    AISettingsButton { Text("Settings") }.howTo("Content library folder")
+                    AISettingsButton(page: .scripts) { Text("Settings") }.howTo("Content library folder")
                 }
             }
             if let problem = maker.problem {
