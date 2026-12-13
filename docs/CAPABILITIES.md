@@ -177,6 +177,9 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Export a raw package for an editor | Export | Files tested, not yet opened in other editing programs |
 | Copy the finished video, with notes and words in its time, for Claude | Export, Copy Finished Video for Claude | Folder, times, reuse, cancel and prompt tested with made-up data. The export itself not run from the menu |
 | Copy the raw files handoff for Claude | Export, Copy Raw Files for Claude | Prompt tested |
+| See everything exported from a take, also a reel Claude made: play it, copy its caption, show it in Finder | Take menu, Exports | Reading names, kinds, versions, order, videos and caption tested with made-up folders. Menu built, looked at in the installed app |
+| Tell Claude where each take's video and exports folder are | `list_takes` | Tested |
+| An export of any kind moves and goes to the Trash with its take | Take menu, Move to Project or Move to Trash | Which files go with the take tested |
 | Export names end with the take's title | Export | Tested |
 | Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Masking | Export tested with generated video, drawing on the picture built |
 | Drag a blur and see it change in the picture | Drag it, or a dot | Tested with generated video |
@@ -564,10 +567,11 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **What a take is**: One recording, with its edits. The video file is never changed, so you can always go back.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
 - **Rename a take**: Click its name above the picture, or double-click it in the list. Return saves it.
-- **Take menu**: Right-click a take, or click its three dots. Show it in Finder, save the video, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
+- **Take menu**: Right-click a take, or click its three dots. Show it in Finder, see its exports, save the video, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
 - **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
 - **Trash a take** (`Delete`): Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere.
 - **Delete everywhere**: If Footage has copies of what you delete, you can pick Only from Free the Cam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, on its drive or this Mac. You see what goes, and Put it back brings back both. Nothing on a camera's card is touched.
+- **Exports**: In a take's menu, when it has some. Everything exported from the take, newest first: videos, raw packages, folders for Claude, and finished edits Claude made, like a reel. Play one, copy its caption for posting, or show it in Finder. They live in the project's exports folder and move and go to the Trash with the take.
 - **Save to Media**: Saves the finished video, with your cuts, in a folder you pick. It starts in Movies, then remembers the last one you used.
 - **Send to Footage**: If you have Footage, sends it a copy of the take. Takes it has are marked In Footage. Settings can send every take by itself.
 
@@ -625,6 +629,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.46**: Exports, in a take's menu: everything exported from it, newest first, also a reel Claude made from it. Play it, copy its caption, or show it in Finder.
 - **Version 1.45**: Generate Script writes three versions to pick from, a Story, a Cost and a Claim. Use This turns the one you pick into your script. Train on this, beside Good and Bad, keeps a script you edited so the next ones are written like it. Settings, AI, Scripts has Export Training Data... for all of it.
 - **Version 1.44**: Frame expansion: widen your take with a bigger scene made by AI. Pick Frame: expanded and click Expand the Frame. Every expansion is kept as a setting for any take, and made again to fit a take framed differently. Your own picture is always the real one. Every expansion shows the same standard room, with the same desk, laptop and mug. It needs a KIE key, in Settings, AI, and an expansion costs about 25 cents, up to 50 if a picture has to be made again.
 - **Version 1.43**: Generate Script can write for an audience. Add a file for each one to your content library, and pick it in the new Audience menu.

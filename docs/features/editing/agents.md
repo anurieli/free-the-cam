@@ -6,6 +6,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 
 - `free-the-cam-mcp` is inside the app. It speaks MCP over standard input and output, opens no port, and ends with the program that started it.
 - Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars`, `rename_take`, `get_notes`, `add_note`, `get_color`, `set_color`, `start_recording`, `pause_recording`, `resume_recording`, `stop_recording`, `recording_status`, `import_video` and `attach_camera_file`. It never gives out or changes video or sound.
+- `list_takes` also gives where each take's video is, its exports folder, and what is in it. It says where files are, never what is in them. Its instructions tell Claude to put a finished edit in that folder as `<take>_<kind>_vN`, counting up, and never to replace one. The person finds it under Exports in the take's menu.
 - It never changes a take. It leaves a note in `~/Library/Application Support/Free the Cam/Agents`, and the app takes it in within a few seconds, whether the take is open or not. While recording, or when the app is closed, notes wait. After a week, a note for a take that can't be found is thrown away.
 - Suggestions are dashed and not cut yet, and say who they are from. One Undo takes back one note.
 - `apply_cuts`, `restore`, `add_stars`, `rename_take` and `add_note` work only with Let agents edit directly on in Settings. It is on at first, but nothing can use it until the person clicks Connect. What was cut that way is in Items, with its name and reasons and one button to put all of it back. The app checks again when it takes the note in, and turns the cuts into suggestions if it was turned off meanwhile.
@@ -42,6 +43,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 | 2026-12-07 | A program that can turn on a camera has to be impossible to miss. | Off at first, and a countdown that must be seen. |
 | 2026-12-07 | Notes wait for the app to open. A recording must not. | Requests, which run out after seconds. |
 | 2026-12-07 | A wrong match puts the wrong picture in a take. | Any part that isn't sure leaves it to the person. |
+| 2026-12-12 | Claude made a reel from a take and had to search for where the take and its project were. | `list_takes` gives the video and exports folder. |
 | 2026-12-08 | An agent that knew what a video needed on screen had no way to say so. | `get_notes` and `add_note`, under the same switch as the other edits. |
 
 ## Code

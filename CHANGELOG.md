@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.46 (2026-12-12)
+
+- Exports, in a take's right-click and "..." menu: everything exported from that take, newest first, also finished edits Claude left in the project, like a reel. Play it, copy its caption for posting, or show it in Finder. Only there when the take has exports.
+- `list_takes` gives Claude each take's video, its exports folder and what is in it, and Claude is told to put a finished edit there as a new numbered folder, never replacing one.
+- Any export of a take, also one another program made, moves to another project with the take and goes to the Trash with it.
+
 ## 1.45 (2026-12-12)
 
 - Generate Script writes three versions at the same time, a Story, a Cost and a Claim, and shows them under Pick one: side by side, or as A, B and C when the panel is narrow. Use This turns the one you pick into your script and opens it. Discard drops all three. Nothing is written to your scripts folder before you pick, and the other two stay in the generation log. If one or two fail you still get the rest. Generate Again also makes three.

@@ -168,6 +168,7 @@ final class AgentTests: XCTestCase {
         XCTAssertTrue(projects.text.contains("Trip"))
         let takes = try await call(s, "list_takes", ["project": "Trip"])
         XCTAssertTrue(takes.text.contains(id))
+        XCTAssertTrue(takes.text.contains(#""exports_folder""#) && takes.text.contains(movie.lastPathComponent), "Where the take and its exports are")
         let none = try await call(s, "list_takes", ["project": "Other"])
         XCTAssertFalse(none.text.contains(id))
         let t = try await call(s, "get_transcript", ["take": id, "words": true])

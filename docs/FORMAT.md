@@ -84,6 +84,8 @@ A folder named `<take>_raw_v1`, then `_v2` and so on (see Names of exports, belo
 
 ## Names of exports
 
+Other programs may leave finished edits of a take in the same exports folder, named the same way with their own word for what it is: `<take>_<kind>_vN`, then optionally ` - ` and the title, like `REC_1_reel_v1`. A kind is letters, numbers, `-` and `_`. Such a folder holds the videos (`.mp4`, `.mov`, `.m4v`, `.m4a`) and may hold the caption for posting as a Markdown file with `caption` in its name. A `---` block at the start of the caption is left out when it is copied. The app lists these with its own exports, moves them with the take and trashes them with it, and never changes them. New in 1.46.
+
 Every export's name is the take's file name, what it is, a version, and then ` - ` and the title the person gave the take: `REC_1_raw_v2 - My Title`, `REC_1_edit_v1 - My Title.mp4`. With no title, or a title that is only the take's file name, there is no ` - ` part. The title has no `/`, `:` or control characters, no dot at the start, and is at most 60 letters. The version counts on from the highest one there is, whatever title it has, and `REC_1` never counts `REC_12`. A finished video whose name already begins with the title doesn't get it twice. Existing exports are never renamed, and names without a title are still found.
 
 ## A finished video for Claude

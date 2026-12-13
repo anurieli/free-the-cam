@@ -277,6 +277,8 @@ final class TakeLibrary: ObservableObject {
             // The cache can be deleted at any time.
             try FileManager.default.fileExists(atPath: folder.path) ? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter {
                 $0.lastPathComponent.hasPrefix(name + ".") || $0.lastPathComponent.hasPrefix(name + "_edit_v") || $0.lastPathComponent.hasPrefix(name + "_raw_v") || $0.lastPathComponent.hasPrefix(name + "_for-claude_v")
+                    // In exports, also what other programs made from it, like a reel Claude made.
+                    || (folder.lastPathComponent == "exports" && Exports.parse($0.lastPathComponent, take: name) != nil)
             } : []
         }
     }
