@@ -1156,7 +1156,7 @@ struct EditorBar: View {
                     Section("For an AI agent") {
                         Button("Copy Finished Video for Claude") { model.copyFinishedHandoff() }.help(HelpCatalog.tip("Copy finished video for Claude"))
                         Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
-                        AISettingsButton { Text("AI Settings...") }
+                        AISettingsButton(page: .claudeEdit) { Text("AI Settings...") }
                     }
                 } label: { ControlFace(title: "Export", key: "", icon: "square.and.arrow.up") }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)

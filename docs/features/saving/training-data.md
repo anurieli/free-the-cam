@@ -11,14 +11,14 @@ One folder on this Mac that holds everything the AI features learn from the pers
 - Decisions past the size limit move to `clean-up/older.jsonl`. Nothing is dropped. Prompts read only `learning.jsonl`.
 - Every writer gets its place from one helper, `TrainingFolder` in `Document`, so there is one place to look and one place to change.
 - At every launch the app moves what older versions wrote elsewhere into the folder: the generation records, both old ratings files (merged, no duplicates, newest first, the old files go to the Trash), the Clean up decisions and the room feedback. Nothing is copied and forgotten. If a move fails, the old thing stays and is tried again next launch. It does nothing, and costs nothing, when there is nothing to move, and never starts during a take.
-- In Settings, AI, Training data: Show in Finder opens the folder. Export... copies the whole folder to a place the person picks, as `free-the-cam-training-yyyy-MM-dd`, with `scripts/runs.jsonl` inside it, one run on each line. A second export the same day gets ` 2`. Clear... asks first, then moves everything except the README to the Trash. The app keeps working with none of it.
+- In Settings, AI, Learning, under Training data: Show in Finder opens the folder. Export... copies the whole folder to a place the person picks, as `free-the-cam-training-yyyy-MM-dd`, with `scripts/runs.jsonl` inside it, one run on each line. A second export the same day gets ` 2`. Clear... asks first, then moves everything except the README to the Trash. The app keeps working with none of it.
 - Learn from my edits, in the same tab, has Show and Clear for the decisions alone. Clear there moves both Clean up files to the Trash.
 - `clean-up.log`, the run log, is not training data and stays with the logs.
 - Under tests the folder is always a temporary one, and nothing goes to the person's Trash.
 
 ## How to
 
-1. Open Settings, then AI, and find Training data.
+1. Open Settings, then AI, then Learning, and find Training data.
 2. Click Show in Finder to look at the folder. Open the README first.
 3. Click Export..., pick where the copy goes, and take the folder it makes.
 4. Click Clear... to start over. It asks first, and what it clears goes to the Trash.
@@ -29,6 +29,7 @@ One folder on this Mac that holds everything the AI features learn from the pers
 |---|---|---|
 | 2026-12-13 | Ariel: one folder for all AI feedback, grouped by AI feature, kept on this Mac, with a way to export it and clear it. The feedback was in four places (generation records, a ratings file in the library or in the old Recorder folder, the Clean up decisions in the logs folder, and room feedback), and Export Training Data... only had the scripts. | One Training folder, a folder for each feature, a README, and Show in Finder, Export... and Clear... in Settings, AI. Older places are moved in at launch. Ratings are always in the Training folder. Decisions past the limit go to `older.jsonl` instead of being dropped. |
 | 2026-12-13 | Export picks a place, not a file name. | The panel chooses a folder, and the copy is a new folder named for the day, so nothing is written over. |
+| 2026-12-13 | The AI settings got a page per feature, with Learning for everything that trains. | Training data sits on the Learning page, under the two learning switches. |
 
 ## Code
 

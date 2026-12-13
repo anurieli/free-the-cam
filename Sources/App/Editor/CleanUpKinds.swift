@@ -65,7 +65,7 @@ struct CleanUpGear: View {
             }
             .opacity(request.isEmpty ? 1 : 0.5).disabled(!request.isEmpty)
             if !request.isEmpty { Button("Cut this", action: go).disabled(busy).howTo("Tell it what to cut") }
-            AISettingsButton { Text("AI settings").font(.system(size: 11)) }
+            AISettingsButton(page: .cleanUp) { Text("AI settings").font(.system(size: 11)) }
                 .buttonStyle(.link).focusable(false).howTo("AI settings", "Opens the AI settings, where you pick who reads your transcript.")
         }
         .padding(16).frame(width: 280)

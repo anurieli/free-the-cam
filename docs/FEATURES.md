@@ -161,11 +161,13 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Pick who helps](features/editing/items.md) | Claude or ChatGPT with the plan you already pay for, no API key. Or Ollama or Apple's AI, free and on your Mac. Or Claude with an API key | Built |
+| [Connections](features/window.md) | One page to connect Claude (plan or API key), ChatGPT, Ollama and KIE, with whether each is connected, and the default AI. Apple's AI is used only when nothing else is connected | Built |
+| [Pick who helps](features/editing/items.md) | Clean up, Fillers and repeats, and Scripts each have a page that picks its own AI and model from what is connected, with its instructions beside it | Built |
+| [Learn from my scripts](features/editing/script.md) | A switch on Learning: off, past ratings and scripts trained on are not sent to the writer | Built |
 | [About you](features/editing/ai-instructions.md) | A note about your habits, what to never cut and words the transcript gets wrong, sent with every AI action | Built |
 | [Edit the AI's instructions](features/editing/ai-instructions.md) | Change what Clean up, Cut what I ask, Repeats and Fillers are told to look for, with Reset to default. The answer format can't be edited | Built |
-| [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch | Built |
-| [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
+| [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch, on Settings, AI, Learning | Built |
+| [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
 | [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
 | [Agents edit](features/editing/agents.md) | Let agents edit directly. What Claude cut is in Items, with one button to undo it all | Built |
 | [Agents record](features/editing/agents.md) | Let agents start recordings, off until you turn it on. The window comes to the front and counts down from 3 | Built |

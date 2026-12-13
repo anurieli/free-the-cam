@@ -350,6 +350,8 @@ final class AppModel: ObservableObject {
         voice = VoiceFollower(prompter: prompter)
         live = LiveWords { [engine = engine] in engine.fileTime?.seconds }
         scriptMaker = ScriptMaker(source: .live(folder: { [scripts] in scripts.folder }))
+        // Starts the first check of what AI is connected, so the first run after launch knows.
+        _ = AIConnections.shared
         engine.delegate = self
         engine.audioBufferTap = { [voice, live] in voice.append($0); live.append($0) }
         engine.pictureTap = { [weak self] image, t in

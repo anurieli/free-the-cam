@@ -2,6 +2,16 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.51 (2026-12-13)
+
+- The AI settings have a list on the left: Connections, About you, Clean up, Fillers and repeats, Scripts, Transcripts, Frame expansion, Claude edit and Learning. Every gear next to an AI feature opens its own page.
+- Connections is the one place to connect Claude (plan or API key), ChatGPT, Ollama and KIE, and shows whether each is connected. Default AI there is what every feature uses unless its page picks another. With nothing connected, Apple's AI is used for what it can do.
+- Clean up, Fillers and repeats, and Scripts each pick their own AI and model, listing only what is connected. Slips and the general read go to Clean up's AI, fillers and what was said twice to Fillers and repeats'. The note and the run log name each.
+- Scripts can be written with ChatGPT. With no pick they never go to the Claude key unless it was picked.
+- An Ollama you picked that isn't open says so and never falls to an AI that sends your words. A find by itself only sends with an AI you picked or used once.
+- Each feature's instructions sit on its own page. The frame expansion prompt moved from Options to Settings, AI, Frame expansion, and Options links to it.
+- Learning has Learn from my edits and a new Learn from my scripts switch: off, your ratings and the scripts you trained on are not sent. The Training data folder (Show in Finder, Export, Clear) is on that page too.
+
 ## 1.50 (2026-12-13)
 
 - Training data: one folder on this Mac, `~/Library/Application Support/Free the Cam/Training/`, for everything the AI features learn from you, with a folder for each: `scripts/` (every script run, and your Good and Bad ratings), `clean-up/` (your decisions about Clean up's finds) and `frame-expansion/` (what you said is off with a room). A README in it says what every file is.

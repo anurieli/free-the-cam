@@ -12,7 +12,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 - `apply_cuts`, `restore`, `add_stars`, `rename_take` and `add_note` work only with Let agents edit directly on in Settings. It is on at first, but nothing can use it until the person clicks Connect. What was cut that way is in Items, with its name and reasons and one button to put all of it back. The app checks again when it takes the note in, and turns the cuts into suggestions if it was turned off meanwhile.
 - `get_notes` lists the [notes](notes.md) on a take, and only looks. `add_note` writes one, with its text, a start, and optionally an end, a tag and a place in the frame. A note can't be a suggestion, so with Let agents edit directly off it is refused and nothing is left for the app.
 - Recording and importing is done by the app, and only now. The program leaves a request in `Agents/Requests`, and the app takes it out and leaves an answer. If the app doesn't take it within 5 seconds, the program takes it back. The app throws away a request that is too old, so a recording never starts later.
-- `start_recording`, `pause_recording`, `resume_recording` and `stop_recording` need Let agents start recordings, in the AI settings. It is off at first. The program and the app both check it. `recording_status` only looks.
+- `start_recording`, `pause_recording`, `resume_recording` and `stop_recording` need Let agents start recordings, in Settings, AI, Claude edit. It is off at first. The program and the app both check it. `recording_status` only looks.
 - A recording never starts unseen. The window comes to the front, above others, and a red cover counts 3, 2, 1 and says who asked. Esc or Cancel stops it. If the window can't be seen at any moment of it, or the screen is locked, nothing is recorded. After that it looks like any recording.
 - `camera_mode` is `app` or `own_card`. With `own_card`, the person still presses record on the camera.
 - It doesn't record while something else is being exported, imported or asked about. It doesn't ask macOS for permission on its own.
@@ -45,6 +45,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 | 2026-12-07 | A wrong match puts the wrong picture in a take. | Any part that isn't sure leaves it to the person. |
 | 2026-12-12 | Claude made a reel from a take and had to search for where the take and its project were. | `list_takes` gives the video and exports folder. |
 | 2026-12-08 | An agent that knew what a video needed on screen had no way to say so. | `get_notes` and `add_note`, under the same switch as the other edits. |
+| 2026-12-13 | Connecting Claude for editing sat next to connecting Claude for Clean up. | Claude edit has its own page. Connections is only for the AIs the app asks. |
 
 ## Code
 

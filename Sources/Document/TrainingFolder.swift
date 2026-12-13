@@ -59,7 +59,7 @@ package struct TrainingFolder: Sendable {
     package static let readmeText = """
     # Free the Cam training data
 
-    Everything the app's AI features learn from you is kept in this one folder, grouped by feature. It stays on this Mac and is never sent anywhere by the app. It is yours: read it, copy it, move it. Settings, AI, Training data can show it in Finder, export a copy of it, or clear it. The app rewrites this README when a new version changes it, so keep your own notes elsewhere.
+    Everything the app's AI features learn from you is kept in this one folder, grouped by feature. It stays on this Mac and is never sent anywhere by the app. It is yours: read it, copy it, move it. Settings, AI, Learning, under Training data can show it in Finder, export a copy of it, or clear it. The app rewrites this README when a new version changes it, so keep your own notes elsewhere.
 
     ## scripts/
 

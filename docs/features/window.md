@@ -16,7 +16,7 @@ Everything fits, at any size.
 - The recording tour shows once by itself, and the editor tour shows once, the first time a take is opened. People who update get each once too. Skip and finishing count the same, and each tour remembers on its own. It comes before the How to card, never on top of it. It never turns the camera on, starts a recording or changes a take, and it closes if a recording starts. Show Tour and Show Notes Tour are in the Help menu, and Show Tour is on the How to card.
 - The words of every stop are in `HelpCatalog.tourStops`, with the entry Learn more opens. They are written for the new Items panel: what is left to check at the top of each kind, Already cut below it, and My cuts next to Show cuts.
 - The How to card starts with What you can do: every feature by area, each row a link to its section. It has a search field over names, text and keys. Typing in it never fires a hotkey, and Esc clears it before it closes the card. Settings, General has a How to button.
-- Everything about AI is in one tab of Settings. Every place that uses AI has a button to it. It shows whether Claude Code, Codex and Ollama are ready, by asking each program and keeping only yes or no.
+- Everything about AI is in one tab of Settings, with a list on the left: Connections, About you, Clean up, Fillers and repeats, Scripts, Transcripts, Frame expansion, Claude edit, Learning. Every place that uses AI has a button to its own page. Connections is the only place to connect an AI, and shows whether Claude Code, Codex, Ollama and the keys are ready, asked once for the whole app (`AIConnections`), keeping only yes or no. Pickers elsewhere list only what is connected. Each page scrolls on its own.
 
 ## Decisions
 
@@ -31,6 +31,7 @@ Everything fits, at any size.
 | 2026-12-07 | In a window of 1180 points, the side panels were cut off, and the take's name disappeared. | `Fit` and `Flow`, and a test of the whole window at six sizes. |
 | 2026-12-07 | An old version was open, and nothing showed that. | The title bar shows the version. |
 | 2026-12-07 | The window lagged while a take played: the sound level of the hidden recorder made the whole window measure itself 20 times a second. | The level only updates where it shows, and changing parts are set apart. Drawing the window went from 34% of a processor core to 11% while playing, and from 32% to 0% standing still. `SpeedTests` measures it. |
+| 2026-12-13 | Ariel: connect Claude, ChatGPT or Ollama in one place at the top, see what is connected, and a list on the left for each AI feature. | The AI tab has a list on the left and a page each. Connections first, and every gear opens its own page. |
 
 ## Code
 

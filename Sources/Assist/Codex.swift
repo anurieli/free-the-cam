@@ -174,8 +174,10 @@ package enum Codex {
         },
         list: { await listed() })
 
-    package static let run: ClaudeCode.Run = make(
-        exec: real,
-        choice: { UserDefaults.standard.string(forKey: "codexModel") ?? best },
-        config: { configured() })
+    package static let run: ClaudeCode.Run = run(model: nil)
+
+    /// With this model, or `best`. nil: the one picked before models were picked for each feature.
+    package static func run(model: String?) -> ClaudeCode.Run {
+        make(exec: real, choice: { model ?? UserDefaults.standard.string(forKey: "codexModel") ?? best }, config: { configured() })
+    }
 }

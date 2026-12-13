@@ -340,6 +340,35 @@ final class ScriptMakerTests: XCTestCase {
         XCTAssertTrue(calls.systems.last?.contains("slow hook") ?? false)
     }
 
+    func testLearningOffSendsNoRatings() async throws {
+        let m = maker()
+        m.about = "notes"
+        let made = await one(m)
+        let url = try XCTUnwrap(made)
+        try m.rate(url, good: false, why: "slow hook")
+        defaults.set(false, forKey: ScriptMaker.learningKey)
+        _ = await one(m)
+        XCTAssertFalse(calls.systems.last?.contains("slow hook") ?? true, "Learn from my scripts is off")
+        XCTAssertFalse(calls.systems.last?.contains("<approved_examples>") ?? true)
+    }
+
+    @MainActor func testScriptsAskTheRoute() throws {
+        let d = UserDefaults(suiteName: "scripts-" + UUID().uuidString)!
+        d.set("ollama", forKey: AIRoute.defaultKey)
+        XCTAssertThrowsError(try ScriptMaker.Source.routed(d, connected: [.ollama, .claude], key: { "k" })) {
+            XCTAssertTrue(($0 as? Trouble)?.errorDescription?.contains("Connect one in Settings") ?? false, "\($0)")
+        }
+        XCTAssertEqual(try ScriptMaker.Source.routed(d, connected: [.ollama, .chatgpt], key: { nil }).engine, .chatgpt)
+        d.set("claude", forKey: AIRoute.engineKey(.scripts))
+        XCTAssertThrowsError(try ScriptMaker.Source.routed(d, connected: [.claude], key: { nil }), "no key saved")
+        XCTAssertEqual(try ScriptMaker.Source.routed(d, connected: [.claude], key: { "k" }).engine, .claude)
+        XCTAssertEqual(ScriptMaker.Source.name(.claude), "key")
+        XCTAssertThrowsError(try ScriptMaker.Source.routed(UserDefaults(suiteName: "scripts-" + UUID().uuidString)!, connected: nil, key: { nil })) {
+            XCTAssertTrue(($0 as? Trouble)?.errorDescription?.contains("Still checking") ?? false, "\($0)")
+        }
+        XCTAssertEqual(ScriptMaker.Source.name(.plan), "plan")
+    }
+
     func testAgainUsesTheSameChoices() async throws {
         let m = maker()
         m.about = "notes"

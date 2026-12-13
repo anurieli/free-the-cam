@@ -199,5 +199,5 @@ At every launch, early, and cheap when there is nothing to move, what older vers
 
 ### Export and clear
 
-Settings, AI, Training data has three buttons. Show in Finder opens the folder. Export... copies the whole folder to a place the person picks, as `free-the-cam-training-yyyy-MM-dd/` (` 2`, ` 3` when that is there), and adds `scripts/runs.jsonl` inside the copy: one run on each line, the same fields as a run file, compact with sorted keys, oldest first so the newest is last. The folder itself is only read. Clear... asks first, then moves everything in the folder except `README.md` to the macOS Trash; the app goes on, and every writer makes its folder again when it next writes.
+Settings, AI, Learning, under Training data has three buttons. Show in Finder opens the folder. Export... copies the whole folder to a place the person picks, as `free-the-cam-training-yyyy-MM-dd/` (` 2`, ` 3` when that is there), and adds `scripts/runs.jsonl` inside the copy: one run on each line, the same fields as a run file, compact with sorted keys, oldest first so the newest is last. The folder itself is only read. Clear... asks first, then moves everything in the folder except `README.md` to the macOS Trash; the app goes on, and every writer makes its folder again when it next writes.
 
