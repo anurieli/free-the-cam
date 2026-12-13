@@ -31,7 +31,6 @@ package struct ContentLibrary: Sendable {
         package var id: String { name }
     }
 
-    package var feedbackFile: URL? { folder?.appendingPathComponent("_Playbook/script-feedback.md") }
     package var stylesFolder: URL? { folder?.appendingPathComponent("_Playbook/script-styles") }
     private var audiencesFolder: URL? { folder?.appendingPathComponent("_Playbook/script-audiences") }
     private var typesFolder: URL? { folder?.appendingPathComponent("_Playbook/script-types") }

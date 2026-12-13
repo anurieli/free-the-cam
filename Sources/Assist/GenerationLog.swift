@@ -1,19 +1,17 @@
+import Document
 import Foundation
 
 /// Everything the app asked an AI to write, kept on this Mac so it can be read back later in one place:
 /// what the person put in, what was pulled in to write it, what was sent, what came out, and what they said about it.
-/// One JSON file for each generation. The app only adds files and appends feedback; nothing is ever deleted.
+/// One JSON file for each generation, in `scripts/runs/` in the Training folder. The app only adds files and appends feedback; nothing is ever deleted.
 /// Nothing here is sent anywhere. The writer reads the scripts the person trained on back into a prompt, on this Mac.
 package struct GenerationLog: Sendable {
     package var folder: URL
 
     package init(folder: URL) { self.folder = folder }
 
-    /// Tests never write in the person's own log.
-    package static let standard = GenerationLog(
-        folder: NSClassFromString("XCTestCase") == nil
-            ? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Free the Cam/Generations", isDirectory: true)
-            : FileManager.default.temporaryDirectory.appendingPathComponent("ftc-test-generations", isDirectory: true))
+    /// In the Training folder, which tests point at a temporary one: tests never write in the person's own log.
+    package static let standard = GenerationLog(folder: TrainingFolder.standard.runs)
 
     /// One piece that went into what was sent.
     package struct Pulled: Codable, Equatable, Sendable {
@@ -269,7 +267,6 @@ package struct GenerationLog: Sendable {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let data = try Self.encoder().encode(record)
         try data.write(to: folder.appendingPathComponent(name(record)), options: .withoutOverwriting)
-        writeReadme()
     }
 
     /// Rewrites one record's own file, whole and atomically. Throws when the id isn't there.
@@ -311,14 +308,6 @@ package struct GenerationLog: Sendable {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
         return all().compactMap { try? encoder.encode($0) }.map { String(decoding: $0, as: UTF8.self) + "\n" }.joined()
-    }
-
-    /// `free-the-cam-training-yyyy-MM-dd.jsonl`
-    package static func exportName(_ day: Date) -> String {
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.dateFormat = "yyyy-MM-dd"
-        return "free-the-cam-training-\(format.string(from: day)).jsonl"
     }
 
     /// Just what choosing examples needs, so `sent` (up to 400,000 characters) is never decoded.
@@ -370,40 +359,6 @@ package struct GenerationLog: Sendable {
         }
         return chosen
     }
-
-    // MARK: The README
-
-    /// A plain description of the folder, written once. A README that is already there is never changed.
-    private func writeReadme() {
-        try? Data(Self.readme.utf8).write(to: folder.appendingPathComponent("README.md"), options: .withoutOverwriting)
-    }
-
-    package static let readme = """
-    # Generations
-
-    Free the Cam keeps one file here for every script it has written. Nothing here is sent anywhere. It is yours: read it, copy it, move it.
-
-    ## The files
-
-    Each `.json` file is one run of Generate Script. The name is the time, the first 8 characters of its id, and a short form of the title: `2026-12-12-101500-1a2b3c4d-my-title.json`. The app adds to a file when you rate or train a script; it never deletes one.
-
-    ## What is in a file
-
-    - `id`, `kind` (`script`), `at` (when), `app` (the app version and build that wrote it), `version` (always 1), `again` (the id of the run Generate Again started from).
-    - `input`: what you chose. `about`, `type`, `style`, `audience`, `length`, `seconds`, `styleSource` (`none`, `saved`, `pasted`, `link` or `video`), `links`.
-    - `pulled`: each piece that went into the prompt, with its length in characters. Roles: `playbook`, `type`, `style`, `audience`, `feedback`, `examples`, `page`, `reel`.
-    - `sent`: the system text, once, and the user text before the angle line was added, and `reader` (`plan` or `key`).
-    - `drafts`: the three versions written at the same time. Each has its `angle` (`Story`, `Cost` or `Claim`), `title`, `text`, the `user` text sent for that call, and the `seconds` the call took. For a long script a draft is only the opening.
-    - `failed`: calls that did not come back, with the `message` and `seconds`. An angle of `Rest` is the second call of a long script.
-    - `picked`: the angle of the version you used. `output`: the script as it was first written (`title`, `file`, `text`, `seconds`); empty until you pick one.
-    - `rest`: for a long script, the second call: the user `text` sent (with your chosen opening) and its `seconds`.
-    - `feedback`: every Good or Bad: `at`, `good`, `why`, and `edited` (the script's text then, only if you had changed it).
-    - `trained`: every Train on this: `at`, `final` (the script as you left it), `changed` (whether it differs from `output.text`), `removed` and `added` (the lines that went and the lines that came), and `why`.
-
-    ## Training data
-
-    Settings, AI, Scripts, Export Training Data... writes all of these as one `.jsonl` file: one run on each line, the same fields, the newest last. The files here are not touched.
-    """
 
     // MARK: Reading
 

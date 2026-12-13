@@ -7,7 +7,7 @@
 This page is how it works and where everything is, for whoever changes it next. Two other pages go with it:
 
 - [features/editing/rooms.md](features/editing/rooms.md): how it must look and feel, and the Decisions (what was tried, and why it is the way it is). Read it before changing anything people can see.
-- [FORMAT.md](FORMAT.md), sections **Rooms** and **Room feedback**: the files on disk, field by field.
+- [FORMAT.md](FORMAT.md), sections **Rooms** and **Training data** (Room feedback): the files on disk, field by field.
 
 ## In one picture
 
@@ -121,7 +121,7 @@ The expansions he kept are the **settings**, the tiles in the Expansion tab. A c
 
 ### 7. Feedback
 
-**Give feedback...**, beside Remove expansion, saves what he says is off with an expansion to `~/Library/Application Support/Free the Cam/Room feedback/<date> <room name>/`: `feedback.json` (his note, the take, the time, the expansion, the exact prompt) and copies of its pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
+**Give feedback...**, beside Remove expansion, saves what he says is off with an expansion to `~/Library/Application Support/Free the Cam/Training/frame-expansion/<date> <room name>/`: `feedback.json` (his note, the take, the time, the expansion, the exact prompt) and copies of its pictures. `Sources/Render/RoomFeedback.swift`. Nothing is sent anywhere. It was in `Room feedback` before 1.48, and is moved in at launch. **Read these before changing the prompt or the picture math**: they are what he thought was wrong.
 
 ## Every file that is part of it
 

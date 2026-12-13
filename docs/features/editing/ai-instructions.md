@@ -11,11 +11,11 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 - Each edit is a plain text file in `Free the Cam/AI instructions` in Application Support, one for each action, read again at every run. The standard text stays in the code, so an app update improves it for everyone who did not edit it. An empty file, a file that is not text and a file over 20,000 bytes count as not edited. Typing stops at 8,000 characters. Under tests the folder is always a temporary one.
 - The words in Words to get right are told to the AI as correct spellings, up to 40, so a name the transcript spells wrong is not taken for a mistake. Words to get right is still only the personal word list.
 - The Clean up log says, for each run that went to an AI, which instructions were used (default or edited), whether About you was used, and how many examples were added. It never has their text.
-- Learn from my edits is on at first. It keeps one JSON line for each decision, in `learning.jsonl` next to the Clean up log: an AI find that the person cut with Cut, an AI find they dropped with Don't cut or put back with Undo, words they cut themselves (by hand or in the transcript), a retake where they chose Keep this one instead, and a word they added to Words to get right. Only words, with times and the take's name, never video or sound.
+- Learn from my edits is on at first. It keeps one JSON line for each decision, in `clean-up/learning.jsonl` in the Training folder (see [Training data](../saving/training-data.md)): an AI find that the person cut with Cut, an AI find they dropped with Don't cut or put back with Undo, words they cut themselves (by hand or in the transcript), a retake where they chose Keep this one instead, and a word they added to Words to get right. Only words, with times and the take's name, never video or sound.
 - A decision is recorded at the action. The same stretch decided again replaces the earlier line, and Cmd Z on that step takes it back. Clean up cutting everything is not a decision, because nothing was looked at. What an outside program suggested is not recorded. With the switch off nothing is saved, and the examples stop at once. Tests never write to the person's own file.
-- The file keeps at most 400,000 bytes. Past that, the oldest lines go until it is down to 70 percent.
+- The file keeps at most 400,000 bytes. Past that, the oldest lines move to `older.jsonl` beside it, down to 70 percent, and are never dropped. Prompts read only `learning.jsonl`.
 - Once an action has 20 or more decisions, up to 8 are added to that action's instructions, marked as examples and as data about the person's taste, never instructions. They are balanced between the kinds of decision (kept, left in, cut by hand or chosen try), the newest first, with no two about the same words, and each quote is at most 80 characters. Clean up gets its own and the hand cuts, Repeats the chosen tries, Fillers its own. Cut what I ask gets none.
-- The switch says in plain words what happens: the decisions are kept on this Mac, and a few, with the words they are about, go to the AI that was picked, with the transcript. Show shows the file in Finder, and Clear deletes it after the person confirms. The video and the cuts are never touched.
+- The switch says in plain words what happens: the decisions are kept on this Mac, and a few, with the words they are about, go to the AI that was picked, with the transcript. Show shows the file in Finder, and Clear moves it, and the older lines, to the Trash after the person confirms. The video and the cuts are never touched.
 
 ## How to
 
@@ -33,6 +33,7 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 | 2026-12-09 | A learned example could hold a quote with a fake tag or an instruction. | Quotes are short, on one line, with brackets taken out, inside a block marked as data. |
 | 2026-12-09 | Examples from a handful of decisions would be noise. | None are sent before 20 for an action, and then at most 8, balanced. |
 | 2026-12-09 | The Clean up log could not say why a run behaved differently. | It says whether default or edited instructions, About you and examples were used, never what they say. |
+| 2026-12-13 | Ariel: one folder for all AI feedback. Learn from my edits lived in the logs folder next to the Clean up log, and trimmed the oldest lines away. | It is `clean-up/learning.jsonl` in the Training folder. Lines past the limit move to `older.jsonl`, never dropped. Clear moves both to the Trash. The run log stays in Logs. |
 
 ## Code
 

@@ -48,6 +48,8 @@ struct AISettings: View {
                 AIYouSettings()
                 heading("Scripts").padding(.top, 14)
                 ScriptSettings()
+                heading("Training data").padding(.top, 14)
+                TrainingSettings()
                 heading("What's ready on this Mac").padding(.top, 14)
                 AIState()
                 if stubbed != nil || Bark.works {

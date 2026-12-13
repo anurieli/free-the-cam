@@ -1,3 +1,4 @@
+import Document
 import Foundation
 
 /// One thing the person decided about what the AI found, or about their own words. Only words, never video or sound.
@@ -35,7 +36,7 @@ package struct Decision: Codable, Equatable, Sendable {
     package static func key(_ action: String, _ take: String, _ start: Double) -> String { "\(action)|\(take)|\(Int((start * 10).rounded()))" }
 }
 
-/// What the person decided about the AI's finds, kept on this Mac, one JSON line each. The latest few of them go to the AI as examples.
+/// What the person decided about the AI's finds, kept on this Mac in the Training folder (`clean-up/learning.jsonl`), one JSON line each. The latest few of them go to the AI as examples.
 package final class Learning: @unchecked Sendable {
     package static let key = "learnFromEdits"
     /// Decisions an action needs before any of them are sent.
@@ -43,21 +44,25 @@ package final class Learning: @unchecked Sendable {
     package static let most = 8
     package static let limit = 400_000
 
-    /// Tests never write in the person's own file.
-    package static let url = NSClassFromString("XCTestCase") == nil ? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Recorder/learning.jsonl")
-        : FileManager.default.temporaryDirectory.appendingPathComponent("ftc-test-learning.jsonl")
+    /// In the Training folder, which tests point at a temporary one: tests never write in the person's own file.
+    package static let url = TrainingFolder.standard.learning
     package static let live = Learning()
 
     package let file: URL
     package let defaults: UserDefaults
     private let size: Int
+    private let trash: @Sendable (URL) throws -> Void
     private let lock = NSLock()
     private var steps: [(step: String, keys: [String])] = []
 
-    package init(file: URL = Learning.url, defaults: UserDefaults = .standard, limit: Int = Learning.limit) {
+    /// Lines past the limit go here, beside the file.
+    package var older: URL { file.deletingLastPathComponent().appendingPathComponent("older.jsonl") }
+
+    package init(file: URL = Learning.url, defaults: UserDefaults = .standard, limit: Int = Learning.limit, trash: @escaping @Sendable (URL) throws -> Void = TrainingFolder.toTrash) {
         self.file = file
         self.defaults = defaults
         size = limit
+        self.trash = trash
     }
 
     /// On until the person turns it off.
@@ -79,7 +84,7 @@ package final class Learning: @unchecked Sendable {
         return text.split(separator: "\n").compactMap { try? decoder.decode(Decision.self, from: Data($0.utf8)) }
     }
 
-    /// Past the limit, the oldest go, down to 70 percent of it.
+    /// Past the limit, the oldest lines move to `older.jsonl`, down to 70 percent of the limit. They are never dropped.
     private func store(_ all: [Decision]) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -88,10 +93,28 @@ package final class Learning: @unchecked Sendable {
         if bytes > size {
             var drop = 0
             while bytes > size * 7 / 10, drop < lines.count { bytes -= lines[drop].utf8.count + 1; drop += 1 }
-            lines.removeFirst(drop)
+            // Only once they are safe in the older file do they leave this one; if that fails, nothing is cut.
+            if drop > 0, append(lines.prefix(drop).joined(separator: "\n") + "\n") { lines.removeFirst(drop) }
         }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Data((lines.joined(separator: "\n") + (lines.isEmpty ? "" : "\n")).utf8).write(to: file, options: .atomic)
+    }
+
+    /// Adds lines to the end of the older file. False when it could not.
+    private func append(_ text: String) -> Bool {
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: older.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if fm.fileExists(atPath: older.path) {
+                let handle = try FileHandle(forWritingTo: older)
+                defer { try? handle.close() }
+                try handle.seekToEnd()
+                try handle.write(contentsOf: Data(text.utf8))
+            } else {
+                try Data(text.utf8).write(to: older, options: .atomic)
+            }
+            return true
+        } catch { return false }
     }
 
     /// Adds decisions, in place of earlier ones about the same thing. `step` is what undo calls it, so undoing it takes them back.
@@ -129,12 +152,15 @@ package final class Learning: @unchecked Sendable {
 
     package func all() -> [Decision] { lock.withLock { load() } }
 
-    /// Deletes what was learned.
+    /// Moves what was learned, and the older lines, to the Trash.
     @discardableResult package func clear() -> Bool {
         lock.withLock {
             steps.removeAll()
-            guard FileManager.default.fileExists(atPath: file.path) else { return true }
-            return (try? FileManager.default.removeItem(at: file)) != nil
+            var ok = true
+            for url in [file, older] where FileManager.default.fileExists(atPath: url.path) {
+                if (try? trash(url)) == nil { ok = false }
+            }
+            return ok
         }
     }
 

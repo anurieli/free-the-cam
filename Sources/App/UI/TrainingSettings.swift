@@ -1,0 +1,78 @@
+import AppKit
+import Assist
+import Document
+import SwiftUI
+
+/// The Training folder at app start.
+enum Training {
+    /// Moves the places older versions wrote in, once. Cheap when there is nothing to move. Never stops the app: what can't be moved stays and is tried next time.
+    static func migrate() {
+        let failed = TrainingFolder.standard.migrate(from: .standard(library: ContentLibrary.picked().folder), mergeRatings: ScriptFeedback.merge)
+        for line in failed { FileHandle.standardError.write(Data("Training data not moved: \(line)\n".utf8)) }
+    }
+}
+
+/// In the AI settings: the one folder of everything the AI features learn from the person. Show it, export a copy, or clear it.
+struct TrainingSettings: View {
+    let folder: TrainingFolder
+    @State private var asking = false
+
+    init(folder: TrainingFolder = .standard) { self.folder = folder }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent("Training folder") {
+                HStack {
+                    Button("Show in Finder") { show() }.howTo("Training data", "Opens the Training folder in Finder.")
+                    Button("Export...") { export() }.howTo("Training data", "Copies the whole Training folder to a place you pick, with the script runs as one .jsonl file.")
+                    Button("Clear...") { asking = true }.howTo("Training data", "Moves everything in the Training folder to the Trash. Your videos, cuts and scripts are not touched.")
+                }
+            }
+            Text("Every script the app writes and how you rated it, what you decided about Clean up's finds, and what you said is off with a room, kept on this Mac in one folder, a folder for each AI feature. It is never sent anywhere by the app. Scripts you trained on and your latest ratings and decisions go into later prompts.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            LabeledContent("How to") {
+                Button("Training data") { AppModel.shared.openHowTo("Training data") }
+                    .buttonStyle(.link).help("Opens the How to card in the main window.")
+            }
+        }
+        .confirmationDialog("Clear the training data?", isPresented: $asking) {
+            Button("Clear", role: .destructive) { clear() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Every script run, your Good and Bad ratings, what you decided about Clean up, and your room feedback go to the Trash. The README stays. Your videos, cuts and scripts are not touched, and the app keeps working with none of it.")
+        }
+    }
+
+    /// Makes the folder first if it isn't there, so Finder always has something to show.
+    private func show() {
+        folder.writeReadme()
+        NSWorkspace.shared.open(folder.root)
+    }
+
+    /// The whole folder, copied into a place the person picks. Only reads it.
+    private func export() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Export"
+        panel.message = "Pick where to put the copy of the training folder."
+        guard panel.runModal() == .OK, let parent = panel.url else { return }
+        // The runs are read off the main actor: there can be many large files.
+        Task {
+            do {
+                let lines = await Task.detached { GenerationLog.standard.exportLines() }.value
+                let copy = try folder.export(to: parent, runsLines: lines)
+                AppModel.shared.say("Training data saved as \(copy.lastPathComponent)")
+            } catch {
+                AppModel.shared.problem = error.localizedDescription
+            }
+        }
+    }
+
+    private func clear() {
+        let left = folder.clear()
+        if left.isEmpty { AppModel.shared.say("Training data cleared") }
+        else { AppModel.shared.problem = "Some training data could not be moved to the Trash: \(left.map(\.lastPathComponent).joined(separator: ", "))." }
+    }
+}

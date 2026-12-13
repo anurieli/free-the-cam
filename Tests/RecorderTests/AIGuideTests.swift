@@ -316,6 +316,12 @@ final class AIGuideTests: XCTestCase {
         }
         XCTAssertTrue(log.all().last!.words.hasSuffix("number 99"))
         XCTAssertFalse(log.all().contains { $0.words.hasSuffix("number 0") })
+        // Nothing is dropped: the oldest are in older.jsonl, beside it, oldest first, and prompts never read them.
+        XCTAssertEqual(log.older, log.file.deletingLastPathComponent().appendingPathComponent("older.jsonl"))
+        let older = try String(contentsOf: log.older, encoding: .utf8).split(separator: "\n")
+        XCTAssertTrue(older.first!.contains("number 0\""))
+        XCTAssertEqual(older.count + lines.count, 100)
+        XCTAssertFalse(log.all().contains { $0.words.hasSuffix("number 0") })
         // A long quote is cut, and a line that can't be read is skipped.
         log.record([Decision(action: "repeats", choice: .kept, words: String(repeating: "word ", count: 200), key: "long")], step: "Cut")
         XCTAssertLessThanOrEqual(log.all().last!.words.count, 204)
@@ -333,8 +339,10 @@ final class AIGuideTests: XCTestCase {
         XCTAssertEqual(log.count(for: .repeats), 5, "a word is not a decision about an action")
         log.forget(["word|1"])
         XCTAssertEqual(log.all().count, 5)
+        try? Data("old\n".utf8).write(to: log.older)
         XCTAssertTrue(log.clear())
         XCTAssertFalse(FileManager.default.fileExists(atPath: log.file.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: log.older.path), "the older lines go too")
         XCTAssertEqual(log.all(), [])
         XCTAssertTrue(log.clear(), "nothing to clear")
     }

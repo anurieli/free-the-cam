@@ -1,3 +1,4 @@
+import Document
 import Foundation
 
 /// What the person said about one script they were given: good or bad, and why.
@@ -29,7 +30,7 @@ package struct ScriptRating: Equatable, Sendable {
     }
 }
 
-/// The good or bad log, a Markdown file the person can read and edit. Newest first, under `# Script feedback`.
+/// The good or bad log, a Markdown file the person can read and edit: `scripts/ratings.md` in the Training folder. Newest first, under `# Script feedback`.
 /// Anything in it that is not a readable entry stays exactly where it is.
 package struct ScriptFeedback: Sendable {
     package static let title = "# Script feedback"
@@ -38,16 +39,14 @@ package struct ScriptFeedback: Sendable {
     /// Characters.
     package static let longest = 300
 
-    /// Tests never write in the person's own file.
-    package static let url = NSClassFromString("XCTestCase") == nil ? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Recorder/script-feedback.md")
-        : FileManager.default.temporaryDirectory.appendingPathComponent("ftc-test-script-feedback.md")
+    /// Always the Training folder's, never the content library's. Under tests that is a temporary one, so tests never write in the person's own file.
+    package static let url = TrainingFolder.standard.ratings
 
     package let file: URL
 
     package init(file: URL) { self.file = file }
 
-    /// The library's file, or the app's own with no library folder.
-    package static func picked(_ library: ContentLibrary) -> ScriptFeedback { ScriptFeedback(file: library.feedbackFile ?? url) }
+    package static let standard = ScriptFeedback(file: url)
 
     // MARK: Reading
 
@@ -139,5 +138,51 @@ package struct ScriptFeedback: Sendable {
     /// One line each, for the prompt.
     package static func lines(_ ratings: [ScriptRating]) -> String {
         ratings.map { "\($0.good ? "Good" : "Bad") (\($0.type), \($0.style), \($0.length)\($0.audience == "None" ? "" : ", for \($0.audience)")): \($0.why)" }.joined(separator: "\n")
+    }
+
+    // MARK: Moving an old file in
+
+    /// Adds the entries of an older ratings file (the content library's `_Playbook/script-feedback.md`, or the old `Recorder/script-feedback.md`)
+    /// to this one. An entry that is the same in every field is kept once. Newest first by date, the order of the files kept among the same day.
+    /// Text that is not an entry is kept, under `## Kept from <path>`. Nothing is removed from `old`; this throws if `into` could not be written,
+    /// or if either file can't be read.
+    package static func merge(old: URL, into file: URL) throws {
+        let fm = FileManager.default
+        let mine = fm.fileExists(atPath: file.path) ? try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n") : []
+        let theirs = try String(contentsOf: old, encoding: .utf8).components(separatedBy: "\n")
+
+        /// Entries with their own lines, and the lines that are neither an entry, the title nor blank.
+        func split(_ lines: [String]) -> (entries: [(rating: ScriptRating, lines: [String])], rest: [String]) {
+            var entries: [(ScriptRating, [String])] = [], rest: [String] = []
+            var i = 0
+            while i < lines.count {
+                if let rating = entry(lines, at: i) { entries.append((rating, Array(lines[i..<i + 3]))); i += 3 }
+                else {
+                    if lines[i] != title, !lines[i].trimmingCharacters(in: .whitespaces).isEmpty { rest.append(lines[i]) }
+                    i += 1
+                }
+            }
+            return (entries, rest)
+        }
+        let a = split(mine), b = split(theirs)
+        var seen: [ScriptRating] = [], kept: [(rating: ScriptRating, lines: [String])] = []
+        for e in a.entries + b.entries where !seen.contains(e.rating) {
+            seen.append(e.rating)
+            kept.append(e)
+        }
+        // Stable: the same day keeps the order it had.
+        let sorted = kept.enumerated().sorted { ($0.element.rating.date, $1.offset) > ($1.element.rating.date, $0.offset) }.map(\.element)
+
+        var out = [title, ""]
+        for e in sorted { out += e.lines + [""] }
+        out += a.rest
+        let note = b.rest.joined(separator: "\n")
+        if !b.rest.isEmpty, !mine.joined(separator: "\n").contains(note) {
+            if out.last != "" { out.append("") }
+            out += ["## Kept from \(old.path)"] + b.rest + [""]
+        }
+        if out.last != "" { out.append("") }
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(out.joined(separator: "\n").utf8).write(to: file, options: .atomic)
     }
 }
