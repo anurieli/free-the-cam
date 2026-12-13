@@ -247,7 +247,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 |---|---|---|
 | Choose the recordings folder | Settings | Built |
 | Copy each take to a second folder or drive, checked against the original | Settings, After each take | Tested, switch built |
-| Send takes or a project to Footage, when asked | Send to Footage above the picture, or right-click | Sending each take used for real, the new button built |
+| Send every take to Footage by itself, when Footage is installed and its switch in Settings is on. No longer by hand from a menu | Settings | Sending each take used for real before; the switch unchanged |
 | Send every take to Footage by itself | Settings. Off by default | Built |
 | Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built |
 | Flip the picture left to right | Right-click a take, Flip Picture | Tested with generated video |
@@ -257,7 +257,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Add a second camera's file, lined up by sound, and switch between the two cameras for a part or from the playhead | Right-click a take or Picture, Add Second Camera. `1` and `2` in the editor | Tested with generated video |
 | Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video, and the sound of one real take with nine pauses |
 | Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
-| Save the finished video in any folder | Right-click, Save to Media | Opening it tested, the rest built |
+| Save the finished video into a go-to folder, or any folder, which joins the list | Right-click, Save To | The list of folders tested, the menu built |
 | Ask before an export leaves out most of a take | Any export | Finding it tested, dialog built |
 | Copy a message for an agent that will edit the take, for the finished video or for the raw files | Export menu, under For an AI agent | Text tested, buttons built |
 | Run your own command on each take | Settings, After each take | Tested, switch built |
@@ -578,13 +578,13 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **What a take is**: One recording, with its edits. The video file is never changed, so you can always go back.
 - **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
 - **Rename a take**: Click its name above the picture, or double-click it in the list. Return saves it.
-- **Take menu**: Right-click a take, or click its three dots. Show it in Finder, see its exports, save the video, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
+- **Take menu**: Right-click a take, or click its three dots. Show it in Finder, see its exports, save the finished video to a folder, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
 - **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
 - **Trash a take** (`Delete`): Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere.
 - **Delete everywhere**: If Footage has copies of what you delete, you can pick Only from Free the Cam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, on its drive or this Mac. You see what goes, and Put it back brings back both. Nothing on a camera's card is touched.
-- **Exports**: In a take's menu, when it has some. Everything exported from the take, newest first: videos, raw packages, folders for Claude, and finished edits Claude made, like a reel. Play one, copy its caption for posting, or show it in Finder. They live in the project's exports folder and move and go to the Trash with the take.
-- **Save to Media**: Saves the finished video, with your cuts, in a folder you pick. It starts in Movies, then remembers the last one you used.
-- **Send to Footage**: If you have Footage, sends it a copy of the take. Takes it has are marked In Footage. Settings can send every take by itself.
+- **Exports**: In a take's menu, when it has some. Everything exported from the take, newest first: videos, raw packages, folders for Claude, and finished edits Claude made, like a reel. Click one to play it. Copy Caption, right under it, copies its caption for posting. Show in Finder opens the folder. They move and go to the Trash with the take.
+- **Save To**: In a take's menu. Saves the finished video, with your cuts, into one of your go-to folders in one click. Other Folder... picks any folder, and it joins the list, last used first. The recording itself is always saved on its own. This makes the finished video.
+- **Send to Footage**: If you have Footage, its switch in Settings sends every take to it by itself. Takes it has are marked In Footage.
 
 #### Projects
 
@@ -640,6 +640,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.48**: Save To keeps your go-to folders for finished videos. Exports is one menu: click to play, Copy Caption right under it.
 - **Version 1.47**: Scrap keeps going back a sentence each time you press it. While a new take is paused, you can play it back, split it, bring a cut back and hide the cuts, then continue recording.
 - **Version 1.46**: Exports, in a take's menu: everything exported from it, newest first, also a reel Claude made from it. Play it, copy its caption, or show it in Finder.
 - **Version 1.45**: Generate Script writes three versions to pick from, a Story, a Cost and a Claim. Use This turns the one you pick into your script. Train on this, beside Good and Bad, keeps a script you edited so the next ones are written like it. Settings, AI, Scripts has Export Training Data... for all of it.

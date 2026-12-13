@@ -84,16 +84,6 @@ extension AppModel {
         [takeStatus[name], footageStatus[name]].contains { $0 == .waiting || $0 == .running }
     }
 
-    /// Only those that are not there yet.
-    func sendToFootage(_ takes: [TakeItem]) {
-        guard hasFootage else { return }
-        let new = allOf(takes).filter { !isInFootage($0.name) && footageStatus[$0.name] != .waiting && footageStatus[$0.name] != .running && $0.name != library.live }
-        guard !new.isEmpty else { return say(takes.isEmpty ? "No takes to send" : "Already in Footage, or on its way") }
-        showTakes = true
-        for take in new { sendFiles(of: take.movie) }
-        say(takes.count == 1 ? "Sending to Footage" : "Sending \(takes.count) takes to Footage")
-    }
-
     func sendFiles(of movie: URL) {
         let name = movie.deletingPathExtension().lastPathComponent, fm = FileManager.default
         // What was noted while recording. In a project that is a copy, which can be made again.
@@ -174,20 +164,20 @@ extension AppModel {
         var running: Bool { done.count + problems.count < count }
     }
 
-    static var mediaFolder: URL {
-        get {
-            UserDefaults.standard.string(forKey: "mediaFolder").map { URL(fileURLWithPath: $0) }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
-                ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies")
-        }
-        set { UserDefaults.standard.set(newValue.path, forKey: "mediaFolder") }
-    }
+    /// The go-to folders in Save To, last used first.
+    static var saveLocations: [URL] { SaveLocations.load(.standard) }
 
-    func saveToMedia(_ takes: [TakeItem]) {
+    /// Saves the finished videos into `folder`, or into one the person picks, which then joins the go-to folders.
+    func saveTo(_ takes: [TakeItem], folder given: URL? = nil) {
         guard !takes.isEmpty else { return say("No takes to save") }
         guard state == .idle else { return say("Stop the take first") }
         guard !exporting, saving?.running != true else { return say("Wait for the export that's running") }
-        guard let folder = pickFolder(Self.mediaFolder, prompt: "Save Here") else { return }
-        Self.mediaFolder = folder
+        guard let folder = given ?? pickFolder(Self.saveLocations.first, prompt: "Save Here") else { return }
+        guard FileManager.default.fileExists(atPath: folder.path) else {
+            SaveLocations.forget(folder, .standard)
+            return say("That folder is gone")
+        }
+        SaveLocations.use(folder, .standard)
         Task {
             var most: [String] = []
             let waiting = takes.filter(Self.isWaiting)
