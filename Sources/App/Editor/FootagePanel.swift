@@ -184,7 +184,7 @@ struct TakeJobs: View {
                 HStack(spacing: 8) {
                     if f.job.state == .working { ProgressView().controlSize(.mini) }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(JobRow.short(f.job.sentence.components(separatedBy: .newlines)[0])).font(.kit(.small)).lineLimit(1)
+                        Text(JobRow.short(f.job.sentence)).font(.kit(.small)).lineLimit(1)
                         Text(f.job.state == .working ? f.job.doing ?? "Working" : StatePill.name(f.job.state)).font(.system(size: 11)).foregroundStyle(f.job.state == .needsYou ? Kit.amber : Kit.quiet).lineLimit(1)
                     }
                     Spacer(minLength: 4)

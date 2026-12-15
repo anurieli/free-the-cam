@@ -171,7 +171,11 @@ struct TakeJobsMenu: View {
 }
 
 extension JobRow {
-    static func short(_ text: String, _ most: Int = 48) -> String { text.count > most ? text.prefix(most - 1) + "\u{2026}" : text }
+    /// Its first line, or the start of it.
+    static func short(_ text: String, _ most: Int = 48) -> String {
+        let line = text.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? text
+        return line.count > most ? line.prefix(most - 1) + "\u{2026}" : line
+    }
 }
 
 extension AppModel {

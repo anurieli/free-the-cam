@@ -84,13 +84,15 @@ Any of them can be missing.
 | `asset` | all but zoom | `job` and `file`: a file in that job's `jobs/<job>/assets/` folder, in the project, or beside a take in an ordinary folder. Never a full path, `..` or a link |
 | `amount`, `x`, `y` | zoom | How far, 1 to 4, around a point in shares of the picture |
 | `text`, `style` | caption | Its words and the name of its style. `asset` then also has `text` and `style`: what its clip was made with. If they differ, the clip isn't used and the app writes the words |
-| `clip` | broll | The clip's id in the footage library (`id` in `footage clips --json`), in place of `asset` |
+| `clip` | broll | The clip's id in the footage library (`id` in `footage clips --json`), in place of `asset`. Never a path. A clip that isn't in the library any more shows as missing |
 | `from` | broll, graphic, sound | Seconds into its own clip where it starts. How long it runs is `end` less `start`. Past the clip's end, its last frame holds |
 | `volume` | broll, sound | 0 to 1. Missing: 1 for a sound, 0 for the rest |
 
 A clip with a see-through background is ProRes 4444 or HEVC with alpha. A kind or a key this version doesn't know is kept as it was and not drawn, also after a save.
 
 **The copy beside it.** Versions before this one drop `timeline.layers` when they save a take, because they drop every key they don't know. So the layers are also in `<take>.layers.json`, beside the take's document: `schema` is `freethecam.layers/1`, with `layers` as above. When a take's document has no `layers` key at all, they are read from there. An empty list means there are none. An older version can't show layers, and the undo steps it saved come back with the layers there are now, not the ones each step had.
+
+**Used in.** Where a library clip is used is kept by Footage, in the clip's own note, not by the app. The app runs `footage used <clip id>... --video <take> --title <title> --on` (or `--off`) `--json`. An older Footage doesn't know the command, and nothing else depends on it.
 
 ## Journals
 
@@ -139,13 +141,13 @@ jobs/<id>/
   work/             its own working files
   result/           what is finished, until the app moves it to the exports
   results/          where finished work goes when there is no take
-  .app/             what the app made for Claude Code: its settings and tools
+  .app/             what the app made for Claude Code: its settings and tools. clips/ has what was paid for and isn't here yet
   .session/ .home/ .tmp/   Claude Code's own, so a job can go on later
 ```
 
 Only the app writes `job.json`, `log.jsonl`, `raw.jsonl`, `summary.md`, `results/` and `.app/`. The sandbox keeps the job from changing them.
 
-- `job.json`: `schema` (`freethecam.job/1`), `id`, `sentence`, `skill` (`name`, `folder`), `inputs` (each a `kind` of `take`, `clip`, `idea` or `file`, with `id`, `path` and `title`; pointed to, never copied, and looked up again by name when a take was moved), `group`, `state` (`waiting`, `working`, `needs you`, `to review`, `done`, `stopped`, `failed`), `by`, `outside` (a session of the person's own does it), `created_at`, `queued_at`, `started_at`, `ended_at`, `worked` (seconds, all rounds), `doing`, `progress` (0 to 1), `money` (`claude`, `paid`, `promised`, `limit`, in dollars), `question`, `results` (`version`, `path` in the project, `made`, `note`), `changes` (`text`, `at`), `session` (Claude Code's own id, to go on), `owner` (the program that works on it) and `next` (what to say to Claude next). Every change is written to a file beside it first.
+- `job.json`: `schema` (`freethecam.job/1`), `id`, `sentence`, `skill` (`name`, `folder`), `inputs` (each a `kind` of `take`, `clip`, `idea` or `file`, with `id`, `path` and `title`; pointed to, never copied, and looked up again by name when a take was moved), `group`, `state` (`waiting`, `working`, `needs you`, `to review`, `done`, `stopped`, `failed`), `by`, `outside` (a session of the person's own does it), `created_at`, `queued_at`, `started_at`, `ended_at`, `worked` (seconds, all rounds), `doing`, `progress` (0 to 1), `money` (`claude`, `paid`, `promised`, `limit`, in dollars, and `unpriced`: how many clips the person allowed without a known price), `question`, `results` (`version`, `path` in the project, `made`, `note`), `changes` (`text`, `at`), `clips` (made with AI: `file` in `assets/`, `prompt`, `seconds`, `shape`, `tool`, `dollars` if known, `made`), `session` (Claude Code's own id, to go on), `owner` (the program that works on it) and `next` (what to say to Claude next). Every change is written to a file beside it first.
 - `log.jsonl`: `step`, `at`, `kind` (`skill`, `file`, `search`, `command`, `tool`, `render`, `question`, `answer`, `note`, `said`, `state`), `title`, `in`, `out`, `seconds`, `dollars`, `source` (`measured` or `reported`), `failed`, `open`, `files`, `from`. A step that takes a while has two lines with the same `step`. A line that was cut off by a crash is skipped.
 - Passwords and keys that can be recognized are taken out of both logs before they are written.
 

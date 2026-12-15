@@ -17,7 +17,7 @@ extension EditorModel {
     var coverPlace: CoverPlace {
         let words = said
         if let pick = wordPick, pick.upperBound <= words.count {
-            return timeline.span(of: pick, in: words).map { .over($0, spoken(pick)) } ?? .nowhere("Those words are cut, so there is nothing to cover.")
+            return timeline.span(of: pick, in: words).map { CoverPlace.over($0, spoken(pick)) } ?? .nowhere("Those words are cut, so there is nothing to cover.")
         }
         if let l = selectedLayer, l.kind == .broll { return .swap(l) }
         if let i = currentWord { return place(around: i) }
