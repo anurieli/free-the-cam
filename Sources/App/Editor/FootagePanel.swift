@@ -94,13 +94,13 @@ struct FootagePanel: View {
 
     // MARK: In this video
 
-    @ViewBuilder private func inThisVideo(_ used: [(id: String, name: String, layers: [Layer])]) -> some View {
+    @ViewBuilder private func inThisVideo(_ used: [EditorModel.UsedClip]) -> some View {
         if used.isEmpty {
             Text("No B-roll in this video yet.").font(.kit(.body)).foregroundStyle(.quiet).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             ScrollView {
                 LazyVGrid(columns: Self.columns, spacing: 12) {
-                    ForEach(used, id: \.id) { u in
+                    ForEach(used) { u in
                         // One that left the library still has its place here.
                         let clip = library.clip(u.id) ?? LibraryClip(id: u.id)
                         CoverTile(clip: clip, name: u.name, under: u.layers.map { Layer.clock($0.start) }.joined(separator: ", "), button: "Show", edit: edit) { edit.selectLayer(u.layers[0].id) }
@@ -216,15 +216,19 @@ struct MakeClip: View {
                 if let block = jobs.block { BlockNote(block: block) } else if let missing { noKey(missing) } else { form }
             }
         }
-        .onAppear(perform: look)
+        .onAppear {
+            look()
+            fit()
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in look() }
-        .onChange(of: open) { look() }
+        .onChange(of: open) {
+            look()
+            fit()
+        }
     }
 
-    private func look() {
-        missing = jobs.clips.missing()
-        seconds = Self.seconds(edit.coverPlace, jobs.clips.lengths)
-    }
+    private func look() { missing = jobs.clips.missing() }
+    private func fit() { seconds = Self.seconds(edit.coverPlace, jobs.clips.lengths) }
 
     private func noKey(_ why: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {

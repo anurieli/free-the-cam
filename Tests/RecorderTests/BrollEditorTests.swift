@@ -22,12 +22,8 @@ final class BrollEditorTests: XCTestCase {
 
     private func open(wide: Bool = false) async throws -> EditorModel {
         let movie = try await DrawnTakes.make(dir, wide ? 2 : 1, title: "The wrong first camera", wide: wide)
-        // The app looks for its sound as .WAV.
-        let wav = movie.deletingPathExtension().appendingPathExtension("WAV"), small = movie.deletingPathExtension().appendingPathExtension("wav")
-        let words = Transcript.saved(for: small) ?? Transcript.saved(for: wav) ?? []
-        if FileManager.default.fileExists(atPath: small.path) { try? FileManager.default.moveItem(at: small, to: wav) }
-        Transcript.save(words, for: wav)
-        for url in [small, wav] { let cache = Transcript.cache(for: url); addTeardownBlock { try? FileManager.default.removeItem(at: cache) } }
+        let cache = Transcript.cache(for: movie.deletingPathExtension().appendingPathExtension("WAV"))
+        addTeardownBlock { try? FileManager.default.removeItem(at: cache) }
         let item = await TakeLibrary.item(movie), e = EditorModel(item)
         for _ in 0..<200 where !e.ready { try await Task.sleep(for: .milliseconds(50)) }
         for _ in 0..<60 { if case .ready = e.words { break }; try await Task.sleep(for: .milliseconds(50)) }
@@ -53,8 +49,9 @@ final class BrollEditorTests: XCTestCase {
         XCTAssertEqual(try Edit.load(for: e.take.movie).timeline?.libraryClips, ["clip-1"], "saved")
 
         e.selectLayer(l.id)
-        e.inspector = .footage
-        XCTAssertEqual(e.coverPlace, .swap(l))
+        e.wordPick = 0..<2
+        e.swapClip()
+        XCTAssertEqual(e.coverPlace, .swap(l), "not the words that were selected before")
         e.cover(Cover(.library("clip-2"), name: "Barn", length: 1.5))
         XCTAssertEqual(e.timeline.layers?.map(\.clip), ["clip-2"])
         XCTAssertTrue(told.last?.contains("only the first part") == true)
@@ -62,6 +59,20 @@ final class BrollEditorTests: XCTestCase {
         XCTAssertEqual(e.timeline.layers?.map(\.clip), ["clip-1"])
         XCTAssertEqual(e.undo(), "Add B-roll")
         XCTAssertTrue((e.timeline.layers ?? []).isEmpty)
+    }
+
+    /// Clicking another word while the library is open chooses that sentence, not the clip that was selected.
+    func testAClickedWordIsTheNextPlace() async throws {
+        let e = try await open()
+        defer { e.close() }
+        e.cover(road, word: 5)
+        e.selectLayer(try XCTUnwrap(e.timeline.layers?.first).id)
+        e.aim()
+        XCTAssertNotNil(e.selectedLayer, "the library isn't open")
+        e.swapClip()
+        e.aim()
+        XCTAssertNil(e.selectedLayer)
+        XCTAssertEqual(e.inspector, .footage)
     }
 
     func testThePickedWordsComeFirst() async throws {

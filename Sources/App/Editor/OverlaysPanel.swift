@@ -1,5 +1,6 @@
 import AppKit
 import Document
+import Jobs
 import SwiftUI
 
 /// The last stage: Claude adds overlays on top of the finished cut, as the notes ask. The notes, the button that starts it, and what Claude made.

@@ -20,12 +20,12 @@ extension EditorModel {
             return timeline.span(of: pick, in: words).map { CoverPlace.over($0, spoken(pick)) } ?? .nowhere("Those words are cut, so there is nothing to cover.")
         }
         if let l = selectedLayer, l.kind == .broll { return .swap(l) }
-        if let i = currentWord { return place(around: i) }
+        if let i = currentWord { return spot(around: i) }
         let start = head.recorded, end = min(length, start + 4)
         return end - start >= Layer.shortest ? .over(.init(start: start, end: end), "") : .nowhere("The take ends here. Click a word to pick another place.")
     }
 
-    private func place(around i: Int) -> CoverPlace {
+    private func spot(around i: Int) -> CoverPlace {
         let words = said
         guard let r = timeline.sentence(around: i, in: words), let span = timeline.span(of: r, in: words) else { return .nowhere("A clip can't lie over a part that was cut or added. Click another word.") }
         return .over(span, spoken(r))
@@ -35,7 +35,7 @@ extension EditorModel {
 
     func cover(_ c: Cover) { cover(c, at: coverPlace) }
     /// From a drop on a word.
-    func cover(_ c: Cover, word i: Int) { cover(c, at: place(around: i)) }
+    func cover(_ c: Cover, word i: Int) { cover(c, at: spot(around: i)) }
 
     private func cover(_ c: Cover, at place: CoverPlace) {
         var id: String?
@@ -58,12 +58,27 @@ extension EditorModel {
     /// Beside the words: the library, or what was there before.
     func toggleFootage() { inspector = inspector == .footage ? .layers : .footage }
 
-    /// One entry for each clip that lies over this take, by where it's first used.
-    var usedClips: [(id: String, name: String, layers: [Layer])] {
-        var out: [(id: String, name: String, layers: [Layer])] = []
+    /// The next clip takes the selected one's place, also when words were selected before.
+    func swapClip() {
+        wordPick = nil
+        inspector = .footage
+    }
+
+    /// A word was clicked while the library is open: that's where the next clip goes.
+    func aim() { if inspector == .footage, case .layer? = selection { selection = nil } }
+
+    /// A clip that lies over this take, and where.
+    struct UsedClip: Identifiable, Equatable {
+        let id: String, name: String
+        var layers: [Layer]
+    }
+
+    /// By where each is first used.
+    var usedClips: [UsedClip] {
+        var out: [UsedClip] = []
         for l in timeline.layers(.broll) {
-            guard let id = l.clip ?? l.asset.map(MadeClips.id) else { continue }
-            if let i = out.firstIndex(where: { $0.id == id }) { out[i].layers.append(l) } else { out.append((id, l.label, [l])) }
+            guard let id = l.clip ?? l.asset.map({ MadeClips.id($0) }) else { continue }
+            if let i = out.firstIndex(where: { $0.id == id }) { out[i].layers.append(l) } else { out.append(.init(id: id, name: l.label, layers: [l])) }
         }
         return out
     }

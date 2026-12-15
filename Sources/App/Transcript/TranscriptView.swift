@@ -327,6 +327,7 @@ struct TranscriptText: NSViewRepresentable {
             guard let edit, let i = places.firstIndex(where: { NSLocationInRange(character, $0) }) else { return }
             let word = words[i]
             if edit.timeline.isCut(word) { edit.restoreWord(i) }
+            edit.aim()
             edit.go(to: word)
         }
 

@@ -238,7 +238,7 @@ private struct LayerSettings: View {
                 Text(layer.label).font(.kit(.row)).lineLimit(2)
                 if let made { note("Made by AI, with \(made.tool)\(made.dollars.map { " for " + JobDesk.money($0) } ?? ""): \(made.prompt)") }
                 Flow {
-                    Button("Swap Clip...") { edit.inspector = .footage }.howTo("Cover with B-roll", "Opens your library. The clip you pick takes this one's place.")
+                    Button("Swap Clip...") { edit.swapClip() }.howTo("Cover with B-roll", "Opens your library. The clip you pick takes this one's place.")
                     if let made {
                         Button("Make Another\(jobs.clips.price(.init(prompt: made.prompt, seconds: made.seconds, shape: made.shape)).map { ", about " + JobDesk.money($0) } ?? "")") { model.makeAnother(layer, for: edit) }
                             .disabled(jobs.block != nil).howTo("Make a clip with AI", jobs.block?.text ?? "Makes a new clip from the same words, in the same place. It costs about as much as this one did.")
