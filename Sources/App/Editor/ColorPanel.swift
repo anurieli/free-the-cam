@@ -44,7 +44,7 @@ struct ColorPanel: View {
                         }
                     }
                     if color.busy { ProgressView().controlSize(.small) }
-                    if !color.note.isEmpty { Text(color.note).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
+                    if !color.note.isEmpty { Text(color.note).font(.system(size: 12)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true) }
                     Text("Hold \\ to see the picture without color.").font(.system(size: 11)).foregroundStyle(.quiet).howTo("See it without color")
                     DisclosureGroup("Advanced", isExpanded: $advanced) { AdvancedColor(edit: edit, color: color, target: target, shown: shown).padding(.top, 6) }
                         .howTo("Advanced color")
@@ -285,7 +285,7 @@ private struct AdvancedColor: View {
             .controlSize(.small)
             if naming {
                 HStack {
-                    TextField("Name", text: $name).textFieldStyle(.roundedBorder).onSubmit(save).accessibilityLabel("Palette name")
+                    TextField("Name", text: $name).textFieldStyle(.kitBox).onSubmit(save).accessibilityLabel("Palette name")
                     Button("Save", action: save).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 .controlSize(.small)

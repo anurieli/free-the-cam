@@ -12,6 +12,15 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - `timeline.layers` is in the take's document, with a copy in `<take>.layers.json` because older versions drop it.
 - B-roll from the footage library shows as missing until the library panel is in (ARI-635).
 
+## 1.65 (2026-12-15)
+
+- A new look for the whole app (ARI-641): a wallpaper behind the window, and glass panels on it. The camera's picture is never tinted or covered by it.
+- A sidebar on the left with two rooms, Record and Cutting room, your last take, How to and Settings. The gear and the takes list at the side are gone from the old places.
+- The Cutting room is where your takes are: a tall card each, with its length, and which version of the finished video it is at. The arrow keys move between them, Return opens one, and R starts a new recording.
+- In the editor the words are beside the picture, and Transcript is the first tab. Play, the frame, Original, Show cuts and My cuts are under the picture. Export is at the top.
+- Settings, Look has the wallpaper: Dusk, Dune, Night, or a picture of yours. Free the Cam keeps its own copy of your picture.
+- Words on glass can be read over any wallpaper, also a white photo. Reduce Transparency, Increase Contrast and Reduce Motion in System Settings are followed.
+
 ## 1.64 (2026-12-15)
 
 - If you have Footage, it lists your takes where they are, so you can search them with your other clips (ARI-639). Nothing is copied, and Footage can't move or delete a take. It keeps up when a take is recorded, renamed, moved or trashed. To describe a take, Footage sends its words and four pictures to Claude. The switch is List takes in Footage, in Settings. Needs a Footage with `footage takes`.

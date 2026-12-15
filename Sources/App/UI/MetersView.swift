@@ -21,13 +21,12 @@ struct VideoPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: fit < 0.8 ? 0 : 5) {
             KitLabel("Video")
-            HStack(spacing: 24 * fit * fit) {
-                stat("Picture", clock.width > 0 ? "\(clock.width)x\(clock.height)" : "None")
-                stat("FPS", String(format: "%.1f", clock.fps))
-                stat("Drops", "\(clock.dropped)", clock.dropped > 0 ? Kit.amber : .white)
-                stat("Time", clockText(clock.time))
-                stat("Size", sizeText(clock.fileSize))
-                stat("Free", clock.freeSpace.map(sizeText) ?? "?", lowDisk ? Kit.amber : .white)
+            // All one size, the biggest that fits.
+            ViewThatFits(in: .horizontal) {
+                stats(15, 24)
+                stats(13.5, 16)
+                stats(12.5, 10)
+                stats(11, 7)
             }
         }
         .padding(.horizontal, 14 * fit).padding(.vertical, fit < 0.8 ? 4 : 11)
@@ -35,13 +34,23 @@ struct VideoPanel: View {
         .howTo("Levels", "The picture that's arriving, and how much space is left. Drops are frames the Mac couldn't keep up with: there should be none.")
     }
 
-    private func stat(_ name: String, _ value: String, _ color: Color = .white) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.system(size: 11)).foregroundStyle(.quiet)
-            Text(value).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(color)
+    private func stats(_ size: Double, _ gap: Double) -> some View {
+        HStack(spacing: gap) {
+            stat("Picture", clock.width > 0 ? "\(clock.width)x\(clock.height)" : "None", size)
+            stat("FPS", String(format: "%.1f", clock.fps), size)
+            stat("Drops", "\(clock.dropped)", size, clock.dropped > 0 ? Kit.amber : .white)
+            stat("Time", clockText(clock.time), size)
+            stat("Size", sizeText(clock.fileSize), size)
+            stat("Free", clock.freeSpace.map(sizeText) ?? "?", size, lowDisk ? Kit.amber : .white)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
+    }
+
+    private func stat(_ name: String, _ value: String, _ size: Double, _ color: Color = .white) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).font(.system(size: min(11, size - 1.5))).foregroundStyle(.quiet)
+            Text(value).font(.system(size: size, weight: .semibold)).monospacedDigit().foregroundStyle(color)
+        }
+        .lineLimit(1).fixedSize()
     }
 }
 

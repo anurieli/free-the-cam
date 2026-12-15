@@ -24,7 +24,7 @@ struct RetakeGroupRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(group.title).font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
             if let better = group.better {
-                Text("An earlier try may be better: \(better)").font(.system(size: 11)).foregroundStyle(.orange).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                Text("An earlier try may be better: \(better)").font(.system(size: 11)).foregroundStyle(Kit.amber).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 5) { ForEach(group.tries) { line($0) } }
             Flow(spacing: 6) {

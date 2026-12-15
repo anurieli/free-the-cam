@@ -16,6 +16,7 @@ Find, name, sort and trash what you recorded.
 - If Footage has copies of takes that are being deleted, the person picks: only from Free the Cam, which is the default, or everywhere. The question lists what goes and how much space it takes, with a warning in red.
 - Everywhere runs Footage's own `footage trash`, which checks that each copy is byte for byte the same, and moves it to the Trash. Footage's copies go first. If one can't, nothing is deleted. Put it back brings back both.
 - Nothing on a camera's card is touched. Only the person's click does this, never an agent. A Footage that can't do it isn't asked, and then this isn't offered.
+- Takes are cards in the Cutting room: the picture fills the card, the length is in a corner, and the version of the finished video (v2) in another once there is one. Nothing else lies on the picture until the mouse is on it.
 - Parts recorded into a take are not takes of their own.
 - Right-clicking a take and its "..." button show the same menu. With several selected, it applies to all of them. A project has one too.
 - Moving takes to another project moves their parts, edits and exports, also what another program exported from them, like a reel from Claude. Files are renamed, never copied, all or nothing. If the Mac stops halfway, the next start puts them back. Move back undoes it.
@@ -27,15 +28,16 @@ Find, name, sort and trash what you recorded.
 
 ## How to
 
-1. Right-click a take, or click its three dots, to show it in Finder, see its exports, save the finished video to a folder, move it or trash it.
+1. Open the Cutting room, on the left. Click a take to edit it, or use the arrow keys and Return. Right-click a take, or click its three dots, to show it in Finder, see its exports, save the finished video to a folder, move it or trash it.
 2. Cmd-click or Shift-click to pick several takes.
-3. Pick a project above the list. New takes are saved in it.
+3. Pick a project at the top. New takes are saved in it.
 4. To trash a take, click the trash can. You are asked first, and Put it back brings it back.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-15 | The takes were a narrow list beside the recorder, in the way while recording and small to look through. | They are cards in a room of their own, the Cutting room. The last take is always one click away in the sidebar (ARI-641). |
 | 2026-12-06 | Parts showed up as separate takes. | They belong to the take they were recorded into. |
 | 2026-12-07 | The name in the editor could not be changed, and disappeared in a small window. | Click to rename. It has a line of its own when there is little room. |
 | 2026-12-07 | Deleted takes still filled the disk: parts stayed behind, and Footage had copies nobody could see. | Parts go too, and the message says what is left and where. |

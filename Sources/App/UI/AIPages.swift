@@ -87,8 +87,8 @@ struct AISettings: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(page.title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    Form { AIPageView(page: page, connections: connections) }.frame(width: width - 191 - 48, alignment: .leading)
+                    Text(page.title).font(.system(size: 22, weight: .light)).accessibilityAddTraits(.isHeader)
+                    Form { AIPageView(page: page, connections: connections) }.frame(width: width - 191 - 64, alignment: .leading)
                 }
                 .padding(24)
                 .frame(width: width - 191, alignment: .leading)
@@ -208,8 +208,8 @@ struct AIConnectionsPage: View {
     @ViewBuilder private func state(_ s: AIConnections.State, out: String, missing: String) -> some View {
         switch s {
         case .looking: ProgressView().controlSize(.small)
-        case .ready: SwiftUI.Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-        case .out: Text(out).foregroundStyle(.yellow)
+        case .ready: SwiftUI.Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(Kit.green)
+        case .out: Text(out).foregroundStyle(Kit.amber)
         case .closed: Text("Not open").foregroundStyle(.quiet)
         case .missing: Text(missing).foregroundStyle(.quiet)
         }
@@ -236,7 +236,7 @@ struct KeyRow: View {
         LabeledContent(title) {
             HStack {
                 if saved {
-                    SwiftUI.Label("Saved in your keychain", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    SwiftUI.Label("Saved in your keychain", systemImage: "checkmark.circle.fill").foregroundStyle(Kit.green)
                     Button("Remove") { _ = save(""); saved = false; connections.keysChanged() }.help("Takes the key out of your keychain.")
                 } else {
                     SecureField("", text: $key).labelsHidden().frame(width: 200).onSubmit(store).help(tip).accessibilityLabel(title)
@@ -245,7 +245,7 @@ struct KeyRow: View {
             }
         }
         .onAppear { saved = stubbed != nil || there() }
-        if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(.yellow) }
+        if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(Kit.amber) }
     }
 
     /// The key as pasted, without spaces around it. Only spaces is no key.
@@ -403,7 +403,7 @@ struct FramePage: View {
                 Text(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                      ? "This is what KIE is told for your standard room. A description you type under Options in the Expansion tab takes the place of the room part. Change this to send your own words."
                      : "Your own words are sent, and a description typed under Options is not used.")
-                    .foregroundStyle(prompt.isEmpty ? .secondary : Color.yellow).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(prompt.isEmpty ? Kit.quiet : Kit.amber).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Button("Reset to default") { prompt = "" }.controlSize(.small).howTo("Frame expansion", "Goes back to the words the app builds.")

@@ -15,7 +15,7 @@ struct OverlaysPanel: View {
                 Text("Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut. Your notes say what goes where. Your cuts and timing stay as they are.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 Button { model.copyFinishedHandoff() } label: { Label("Make Overlays with Claude", systemImage: "sparkles").frame(maxWidth: .infinity) }
-                    .controlSize(.large).buttonStyle(.borderedProminent)
+                    .controlSize(.large).buttonStyle(.pillMain)
                     .disabled(!edit.ready || model.exporting)
                     .howTo("Overlays")
                 Text("Copies a message for Claude with the finished video and your notes. Paste it into Claude. What it makes shows below.")

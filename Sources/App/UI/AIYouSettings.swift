@@ -14,7 +14,7 @@ struct AboutYouView: View {
                     .accessibilityLabel("About you")
                 if about.isEmpty {
                     Text("For example: I say \u{201C}basically\u{201D} on purpose, never cut my jokes, and Free the Cam is spelled like that.")
-                        .font(.system(size: 12)).foregroundStyle(.tertiary).padding(9).allowsHitTesting(false)
+                        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).padding(9).allowsHitTesting(false)
                 }
             }
             .frame(height: 140).background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))

@@ -9,6 +9,8 @@ enum Kit {
 
     static let line = Color.white.opacity(0.22), fill = Color.white.opacity(0.12), on = Color.white.opacity(0.28)
     static let green = Color(hex: 0x7be0a0), amber = Color(hex: 0xffc46b), red = Color(hex: 0xff5d6c), stop = Color(hex: 0xe9556b)
+    /// Red that can be read as words on glass.
+    static let warn = Color(hex: 0xffb0b8)
     /// Words that matter less. Still easy to read on glass.
     static let quiet = Color.white.opacity(0.88)
 
@@ -128,6 +130,19 @@ private struct GlassBack: View {
     }
 }
 
+struct SheetBack: View {
+    @ObservedObject private var look = Look.shared
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
+    var body: some View {
+        ZStack {
+            look.wallpaper.solid
+            if !solid, let pictures = look.pictures { GeometryReader { geo in Filling(image: pictures.strong, size: geo.size) } }
+        }
+        .ignoresSafeArea()
+    }
+}
+
 extension View {
     /// Puts this on glass.
     func glass(_ corner: Double = Kit.Corner.panel) -> some View { background { GlassBack(corner: corner, kind: .panel) } }
@@ -135,6 +150,11 @@ extension View {
     /// On glass that hides what is under it, for cards drawn over the window.
     func floatingGlass(_ corner: Double = Kit.Corner.panel) -> some View {
         background { GlassBack(corner: corner, kind: .floating).shadow(color: .black.opacity(0.35), radius: 24, y: 10) }
+    }
+
+    /// For a sheet or a popover, which macOS draws in a window of its own: the same dark glass, and the kit's buttons and boxes.
+    func kitSheet() -> some View {
+        foregroundStyle(.white).buttonStyle(.pill).textFieldStyle(.kitBox).presentationBackground { SheetBack() }
     }
 
     /// A lighter piece on a panel: a card, a field, a tile.
@@ -178,20 +198,22 @@ struct KitLabel: View {
 struct PillStyle: ButtonStyle {
     var on = false
     var tint: Color?
+    /// White, for the one thing a sheet is for.
+    var main = false
 
-    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, on: on, tint: tint) }
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, on: on, tint: main ? .white : tint, main: main) }
 
     private struct Face: View {
-        let configuration: Configuration, on: Bool, tint: Color?
+        let configuration: Configuration, on: Bool, tint: Color?, main: Bool
         @State private var over = false
         @Environment(\.isEnabled) private var enabled
         @Environment(\.controlSize) private var controls
         @Environment(\.accessibilityReduceMotion) private var still
 
         var body: some View {
-            let small = controls == .small || controls == .mini
-            configuration.label.font(.system(size: small ? 11.5 : 12, weight: .medium)).lineLimit(1)
-                .padding(.horizontal, small ? 10 : 12).frame(height: small ? 24 : 28)
+            let small = controls == .small || controls == .mini, large = controls == .large
+            configuration.label.font(.system(size: small ? 11.5 : large ? 14 : 12, weight: .medium)).lineLimit(1).foregroundStyle(main ? Color(hex: 0x1a1c22) : .white)
+                .padding(.horizontal, small ? 10 : large ? 16 : 12).frame(height: small ? 24 : large ? 34 : 28)
                 .background(tint ?? (on ? Kit.on : over ? .white.opacity(0.19) : Kit.fill), in: Capsule())
                 .overlay(Capsule().strokeBorder(on ? .white.opacity(0.55) : Kit.line))
                 .contentShape(Capsule())
@@ -205,9 +227,19 @@ struct PillStyle: ButtonStyle {
 
 extension ButtonStyle where Self == PillStyle {
     static var pill: PillStyle { PillStyle() }
+    static var pillMain: PillStyle { PillStyle(main: true) }
     static func pill(on: Bool) -> PillStyle { PillStyle(on: on) }
     static func pill(tint: Color) -> PillStyle { PillStyle(tint: tint) }
 }
+
+/// Words to click, underlined. The blue of a standard link can't be read on glass.
+struct LinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.underline(color: .white.opacity(0.5)).foregroundStyle(.white.opacity(configuration.isPressed ? 0.7 : 1)).contentShape(Rectangle())
+    }
+}
+
+extension ButtonStyle where Self == LinkStyle { static var kitLink: LinkStyle { LinkStyle() } }
 
 /// The look of a pill, for a menu or a picker, which draw themselves.
 struct PillFace<Content: View>: View {
@@ -317,6 +349,19 @@ struct KitField: ViewModifier {
 
 extension View {
     func kitField(_ icon: String? = nil) -> some View { modifier(KitField(icon: icon)) }
+}
+
+/// A box to type in, in a form or a list.
+struct KitBoxStyle: TextFieldStyle {
+    func _body(configuration: TextField<Self._Label>) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return configuration.textFieldStyle(.plain).padding(.horizontal, 9).padding(.vertical, 5)
+            .background(.black.opacity(0.2), in: shape).overlay(shape.strokeBorder(Kit.line))
+    }
+}
+
+extension TextFieldStyle where Self == KitBoxStyle {
+    static var kitBox: KitBoxStyle { KitBoxStyle() }
 }
 
 /// A thin line between groups on a panel.

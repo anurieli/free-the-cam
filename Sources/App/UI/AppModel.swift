@@ -217,8 +217,6 @@ final class AppModel: ObservableObject {
     }
     /// The room on screen. A take open in the editor is always in the Cutting room.
     @Published var room = AppRoom.record
-    /// Whether the camera was on when Record was left.
-    private var wakeCamera = false
     /// The Cutting room's takes are on screen.
     var showTakes: Bool {
         get { room == .cutting && edit == nil && over == nil }
@@ -1176,7 +1174,6 @@ final class AppModel: ObservableObject {
         guard edit?.take.id != take.id else { return }
         over = nil
         closeEditor()
-        wakeCamera = false
         room = .cutting
         if voice.isOn { voice.toggle() }  // it would follow the playback
         use(EditorModel(take))
@@ -1206,14 +1203,11 @@ final class AppModel: ObservableObject {
         guard new == .record || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
         if new == .cutting, room == .record {
-            // Nobody sees the picture there, so the camera rests. It comes back on with Record if it was on.
-            wakeCamera = engine.isOn
+            // Nobody sees the picture there, so the camera rests. It never comes on by itself: that takes a click or R.
             if voice.isOn { voice.toggle() }
             restCamera()
         }
-        let was = room
         room = new
-        if new == .record, was != .record, wakeCamera { turnOn() }
         if new == .record { pickNone() }
     }
 
@@ -1388,6 +1382,7 @@ final class AppModel: ObservableObject {
         edit?.clearSelection()  // so Delete can only mean the takes
         (picked, pickedFrom) = TakeLibrary.pick(
             take.id, in: library.shown.map(\.id), picked: Set(pickedTakes.map(\.id)), from: pickedFrom ?? edit?.take.id, range: range)
+        lastPicked = take.id  // the arrow keys go on from here
     }
 
     func pickAll() {
@@ -1943,6 +1938,9 @@ final class AppModel: ObservableObject {
         guard state == .idle, !scriptMaker.writingScript else { return }
         // If the open edit can't be saved, nothing starts. The save says why.
         guard endScriptEdit(keep: true) else { return }
+        // The script panel is in Record. An open take stays open.
+        if showTakes { go(.record) }
+        if edit != nil, over == nil { say("Generating script. It will be in Record.") }
         if prompter.layout == .hidden { prompter.layout = .side }
         // With the editor open and no script, the side panel isn't there to show it.
         if over != nil, prompter.script == nil { say("Generating script...") }
@@ -2220,10 +2218,10 @@ final class AppModel: ObservableObject {
     private func tourPanel(_ panel: String?) {
         let defaults = UserDefaults.standard
         if let panel {
-            if panelBeforeTour == nil { panelBeforeTour = defaults.string(forKey: "editPanel") ?? "cuts" }
-            defaults.set(panel, forKey: "editPanel")
+            if panelBeforeTour == nil { panelBeforeTour = defaults.string(forKey: "editTab") ?? "transcript" }
+            defaults.set(panel, forKey: "editTab")
         } else if let before = panelBeforeTour {
-            defaults.set(before, forKey: "editPanel")
+            defaults.set(before, forKey: "editTab")
             panelBeforeTour = nil
         }
     }
@@ -2403,7 +2401,7 @@ extension AppModel {
         // Held: the picture shows without color until it is let go. With Sound open, the voice plays without its sound instead.
         if key == "\\" {
             if !event.isARepeat {
-                if UserDefaults.standard.string(forKey: "editPanel") == "sound", edit.take.wav != nil { edit.peekSound(true, key: event.keyCode) } else { edit.peek(true, key: event.keyCode) }
+                if UserDefaults.standard.string(forKey: "editTab") == "sound", edit.take.wav != nil { edit.peekSound(true, key: event.keyCode) } else { edit.peek(true, key: event.keyCode) }
             }
             return true
         }

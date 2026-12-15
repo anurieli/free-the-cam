@@ -397,7 +397,7 @@ final class ColorPanelTests: XCTestCase {
         for (size, name) in [(NSSize(width: 1512, height: 982), "color-panel-1512"), (Fit.smallest, "color-panel-800")] {
             for advanced in [false, true] {
                 UserDefaults.standard.set(advanced, forKey: "colorAdvanced")
-                UserDefaults.standard.set("color", forKey: "editPanel")
+                UserDefaults.standard.set("color", forKey: "editTab")
                 let view = VStack(spacing: 1) {
                     HStack(spacing: 1) {
                         TakesList(model: model, library: library).frame(width: 240)
@@ -423,7 +423,7 @@ final class ColorPanelTests: XCTestCase {
             }
         }
         UserDefaults.standard.removeObject(forKey: "colorAdvanced")
-        UserDefaults.standard.removeObject(forKey: "editPanel")
+        UserDefaults.standard.removeObject(forKey: "editTab")
         Self.store.cubes = [:]
     }
 }

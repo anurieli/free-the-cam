@@ -20,7 +20,7 @@ struct SoundPanel: View {
                         Button("Undo") {
                             do { try edit.undoDelete(); note = SoundNote() } catch { note = SoundNote(error) }
                         }
-                        .buttonStyle(.link).font(.system(size: 12)).focusable(false)
+                        .buttonStyle(.kitLink).font(.system(size: 12)).focusable(false)
                     }
                 }
                 if !edit.canSound {
@@ -33,7 +33,7 @@ struct SoundPanel: View {
                             .help("How much of the sound to use. Double-click to put it back to full.")
                     }
                     if !note.text.isEmpty {
-                        Text(note.text).font(.system(size: 12)).foregroundStyle(note.wrong ? Color.yellow : .secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(note.text).font(.system(size: 12)).foregroundStyle(note.wrong ? Kit.amber : Kit.quiet).fixedSize(horizontal: false, vertical: true)
                     }
                     if edit.timeline.sound != nil {
                         Text("Hold \\ to hear the voice without the sound.").font(.system(size: 11)).foregroundStyle(.quiet)
@@ -345,7 +345,7 @@ private struct AdvancedSound: View {
                 .help("Every new or imported take starts with this sound. Takes you already have are not changed.")
             if naming {
                 HStack {
-                    TextField("Name", text: $name).textFieldStyle(.roundedBorder).onSubmit(save).accessibilityLabel("Preset name")
+                    TextField("Name", text: $name).textFieldStyle(.kitBox).onSubmit(save).accessibilityLabel("Preset name")
                     Button("Save", action: save).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 .controlSize(.small)

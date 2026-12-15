@@ -11,10 +11,11 @@ struct TranscriptPanel: View {
     @State private var search = ""
     @State private var matches: [Range<Int>] = []
     @State private var match = 0
-    @AppStorage("editPanel") private var panel = "cuts"
+    @AppStorage("editTab") private var panel = "transcript"
     @AppStorage("transcript.size") private var size = 16.5
-    private static let sizes = 9.0...40.0
+    private static let allSizes = 9.0...40.0
     @FocusState private var searching: Bool
+    @Environment(\.fit) private var fit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -58,23 +59,41 @@ struct TranscriptPanel: View {
                 .onSubmit { show(match + 1); searching = matches.count > 1 }
                 .onExitCommand { search = ""; searching = false }
                 .kitField("magnifyingglass")
-            TextSizeButtons(help: "Transcript text size", size: $size, range: Self.sizes, smaller: { resize(-1) }, larger: { resize(1) })
+            if tight { more } else { sizes }
         }
         if !search.isEmpty { hint(matches.isEmpty ? "Not found" : "\(match + 1) of \(matches.count). Return for the next one.") }
         Flow {
             Button("Clean up...") { panel = "cuts" }
             .howTo("Clean up")
-            Button("Make it again") { edit.transcribe(again: true) }.howTo("Make it again")
-            AISettingsButton.gear(.transcripts)
+            if tight {
+                sizes
+            } else {
+                Button("Make it again") { edit.transcribe(again: true) }.howTo("Make it again")
+                AISettingsButton.gear(.transcripts)
+            }
         }
         .focusable(false)
-        TranscriptText(edit: edit, words: words, size: size)
-        Text("Click a word to go there. Select words and press Delete to cut them. Click a cut word to put it back.")
-            .font(.system(size: 11)).foregroundStyle(.quiet)
+        TranscriptText(edit: edit, words: words, size: size).help(tight ? Self.how : "")
+        if !tight { Text(Self.how).font(.system(size: 11)).foregroundStyle(.quiet) }
+    }
+
+    private static let how = "Click a word to go there. Select words and press Delete to cut them. Click a cut word to put it back."
+    /// A small window: the words get the room.
+    private var tight: Bool { fit < 0.75 }
+    private var more: some View {
+        Menu {
+            Button("Make it again") { edit.transcribe(again: true) }
+            AISettingsButton(page: .transcripts) { Text("Transcript settings...") }
+        } label: { Image(systemName: "ellipsis") }
+            .menuStyle(.button).buttonStyle(.round).menuIndicator(.hidden).fixedSize().focusable(false)
+            .howTo("Make it again").accessibilityLabel("More for the transcript")
+    }
+    private var sizes: some View {
+        TextSizeButtons(help: "Transcript text size", size: $size, range: Self.allSizes, smaller: { resize(-1) }, larger: { resize(1) })
     }
 
     private func resize(_ way: Double) {
-        size = min(max(size + way * (size < 16 || size == 16 && way < 0 ? 1 : 2), Self.sizes.lowerBound), Self.sizes.upperBound)
+        size = min(max(size + way * (size < 16 || size == 16 && way < 0 ? 1 : 2), Self.allSizes.lowerBound), Self.allSizes.upperBound)
     }
 
     private func show(_ n: Int) {
