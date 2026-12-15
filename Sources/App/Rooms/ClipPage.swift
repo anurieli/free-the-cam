@@ -33,6 +33,7 @@ struct ClipPage: View {
             if library.busy != nil { ProgressView().controlSize(.small) }
             Spacer(minLength: 8)
             if let take = library.take(clip) { Button("Open in Cutting Room") { model.openEditor(take) }.buttonStyle(.pill(on: true)).howTo("Open a take") }
+            if clip.isMade, let job = MadeClips.asset(clip.id)?.job { Button("Open Its Job") { model.openJob(job) }.buttonStyle(.pill) }
             PillMenu { ClipMenu(library: library, clips: [clip]) } face: { Text("Change") }.fixedSize().howTo("Edit a clip").disabled(library.busy != nil)
         }
     }
@@ -66,14 +67,15 @@ private struct ClipDetails: View {
     @FocusState private var at: Field?
     private enum Field { case title, summary }
 
-    private var canEdit: Bool { library.hasFootage && !library.isOld && library.trouble == nil }
+    private var canEdit: Bool { library.hasFootage && !library.isOld && library.trouble == nil && !clip.isMade }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if canEdit { editing } else { Text(clip.label).font(.system(size: 18, weight: .semibold)).textSelection(.enabled) }
             if !clip.topics.isEmpty { group("About") { Text(clip.topics.joined(separator: ", ")).font(.kit(.body)) } }
             if !clip.people.isEmpty || !clip.places.isEmpty { group("Who and where") { Text((clip.people + clip.places).joined(separator: ", ")).font(.kit(.body)) } }
-            if library.hasFootage { group("Used in") { Text(clip.usedIn.isEmpty ? "Not used yet" : clip.usedIn.joined(separator: ", ")).font(.kit(.body)) } }
+            if clip.isMade, let asked = clip.summary { group("Made by AI from") { Text(asked).font(.kit(.body)).textSelection(.enabled) } }
+            if library.hasFootage || clip.isMade { group("Used in") { Text(clip.usedIn.isEmpty ? "Not used yet" : clip.usedIn.joined(separator: ", ")).font(.kit(.body)) } }
             group("File") { Text(facts).font(.kit(.small)).foregroundStyle(.quiet).textSelection(.enabled) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -162,6 +164,7 @@ private struct ClipDetails: View {
         case "inbox": place = "On this Mac, waiting to be filed"
         case "recorder": place = "A take, on this Mac"
         case "mac": place = "On this Mac"
+        case LibraryClip.made: place = "In its job's folder, on this Mac"
         default: place = (clip.drive ?? "Its drive") + (clip.file == nil ? ", not plugged in" : "")
         }
         return [clip.name, clip.filmed.map { $0.formatted(date: .abbreviated, time: .shortened) }, clip.camera, clip.size > 0 ? sizeText(clip.size) : nil, place]

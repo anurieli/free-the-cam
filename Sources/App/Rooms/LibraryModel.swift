@@ -2,6 +2,7 @@ import AppKit
 import Document
 import Foundation
 import Interop
+import Render
 import Transcription
 
 /// The rooms the Library has. A sidebar shows one row for each.
@@ -177,6 +178,11 @@ final class LibraryModel: ObservableObject {
     private let old: () async -> [FootageClip]
     private let patience: Double
     private var takes: [TakeItem] = []
+    /// Clips that AI made for jobs. They stay with their job, and are B-roll here like any other.
+    @Published private(set) var made: [LibraryClip] = []
+    /// This Footage can't keep which videos a clip is in.
+    private var noUses = false
+    private var usesWork: Task<Void, Never>?
     private var loading: Task<Void, Never>?, looking: Task<Void, Never>?, finding: Task<Void, Never>?
     private var loads = 0, toldCount = 0
 
@@ -213,10 +219,10 @@ final class LibraryModel: ObservableObject {
     }
 
     /// Without Footage there is no B-roll and there are no photos, so those rooms have no row.
-    func has(_ place: LibraryPlace) -> Bool { state != .alone || place == .all || place == .finished }
+    func has(_ place: LibraryPlace) -> Bool { state != .alone || place == .all || place == .finished || place == .broll && !made.isEmpty }
 
     /// Every clip, also the ones that stay on a card.
-    var clips: [LibraryClip] { list.clips + list.elsewhere }
+    var clips: [LibraryClip] { list.clips + list.elsewhere + made }
     var hasFootage: Bool { state != .alone }
     func clip(_ id: String?) -> LibraryClip? { id.flatMap { id in clips.first { $0.id == id } } }
 
@@ -238,6 +244,73 @@ final class LibraryModel: ObservableObject {
         findFinished()
     }
 
+    func use(made new: [LibraryClip]) {
+        guard new != made else { return }
+        made = new
+        tidy()
+        look()
+    }
+
+    // MARK: Over a take
+
+    /// The file behind a clip, for the preview or for an export. An export gets only the original, and reads the list once more, since its drive may have been plugged in a moment ago.
+    func source(_ id: String, original: Bool) async -> LayerSource {
+        if state == .empty { reload() }
+        // A take that opens doesn't wait long. An export can.
+        for _ in 0..<(original ? 600 : 80) where state == .loading { try? await Task.sleep(for: .milliseconds(50)) }
+        func here(_ url: URL?) -> URL? { url.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil } }
+        if original, here(clip(id)?.file) == nil, let new = try? await footage?.list() {
+            list = new
+            look()
+        }
+        guard let clip = clip(id) else {
+            if state == .alone { return .missing("It is in your footage library, and Footage isn't on this Mac.") }
+            if state == .loading { return .missing("Your footage is still being read. Look again in a moment.") }
+            return .missing(trouble == nil ? "It isn't in your footage library any more. Swap it for another clip, or delete it." : "Footage's list could not be read. Try again.")
+        }
+        let file = here(clip.file)
+        if original { return file.map { .file($0, small: false) } ?? .missing("Plug in \(clip.drive ?? "the drive its original is on"), then export again.") }
+        // The small one plays more smoothly.
+        if let small = here(clip.preview) { return .file(small, small: small != clip.file) }
+        return file.map { .file($0, small: false) } ?? .missing("Plug in \(clip.drive ?? "its drive") to see it here.")
+    }
+
+    /// Keeps Used in right: these are the library's clips that lie over this video now. An older Footage can't keep it, and nothing else changes then.
+    func uses(_ video: String, title: String, _ wanted: Set<String>) {
+        guard state == .ready, trouble == nil, !isOld, !noUses else { return }
+        let before = usesWork
+        usesWork = Task {
+            await before?.value
+            guard !noUses, let footage else { return }
+            let all = list.clips + list.elsewhere
+            let on = all.filter { wanted.contains($0.id) && !$0.usedBy.contains(video) }.map(\.id), off = all.filter { !wanted.contains($0.id) && $0.usedBy.contains(video) }.map(\.id)
+            do {
+                if !on.isEmpty { try await footage.used(on, in: video, title: title, true); mark(on, video, title, true) }
+                if !off.isEmpty { try await footage.used(off, in: video, title: title, false); mark(off, video, title, false) }
+            } catch FootageTrouble.old { noUses = true } catch {
+                // Looked at again the next time the take is opened or changed.
+            }
+        }
+    }
+
+    private func mark(_ ids: [String], _ video: String, _ title: String, _ on: Bool) {
+        var stale = false
+        func set(_ c: inout LibraryClip) {
+            guard ids.contains(c.id), c.usedBy.contains(video) != on else { return }
+            if on {
+                c.usedBy.insert(video)
+                c.usedIn.append(title)
+            } else {
+                c.usedBy.remove(video)
+                if let i = c.usedIn.firstIndex(where: { $0 == title }) { c.usedIn.remove(at: i) } else { stale = true }
+            }
+        }
+        for i in list.clips.indices { set(&list.clips[i]) }
+        for i in list.elsewhere.indices { set(&list.elsewhere[i]) }
+        // It was called something else when it was put there.
+        if stale { reload() } else { look() }
+    }
+
     /// The video a clip is, when it is one of your own takes.
     func take(_ clip: LibraryClip) -> TakeItem? { clip.take.flatMap { name in takes.first { $0.name == name } } }
 
@@ -255,6 +328,7 @@ final class LibraryModel: ObservableObject {
         while let task = loading { await task.value; if loading == task { break } }
         await finding?.value
         await looking?.value
+        await usesWork?.value
     }
 
     private func load(_ mine: Int) async {
@@ -275,7 +349,7 @@ final class LibraryModel: ObservableObject {
             guard mine == loads, !Task.isCancelled else { return }
             trouble = "Could not read Footage's list. " + error.localizedDescription
             // What was here stays. With nothing here, your own takes are better than an empty room.
-            if clips.isEmpty { showTakes() }
+            if list == LibraryList() { showTakes() }
             state = .ready
             return
         }
@@ -568,6 +642,7 @@ final class LibraryModel: ObservableObject {
 
     @discardableResult
     func edit(_ ids: [String], _ change: ClipEdit) async -> Bool {
+        let ids = ids.filter { clip($0)?.isMade != true }
         guard !ids.isEmpty, !change.isEmpty else { return true }
         let before = list
         // Shown at once. The list that is read after says what is true.
@@ -623,6 +698,7 @@ final class LibraryModel: ObservableObject {
     func askDelete(_ clips: [LibraryClip]) {
         guard !clips.isEmpty else { return }
         problem = nil
+        if clips.contains(where: \.isMade) { return problem = "A clip made by AI belongs to its job, and goes to the Trash with it, in Jobs. Nothing was deleted." }
         if clips.contains(where: \.isTake) { return problem = "A take is deleted in the Cutting room, not here. Nothing was deleted." }
         if clips.contains(where: { $0.place == "inbox" }) { return problem = "A clip that is still waiting to be filed can't be deleted yet. Nothing was deleted." }
         let out = Set(clips.filter { $0.file == nil }.map { $0.drive ?? "its drive" }).sorted()
@@ -640,7 +716,7 @@ final class LibraryModel: ObservableObject {
 
     func askMove(_ clips: [LibraryClip], to: String) {
         problem = nil
-        let moving = clips.filter { $0.place != "mac" && Self.spot($0) != to }
+        let moving = clips.filter { $0.place != "mac" && !$0.isMade && Self.spot($0) != to }
         guard !moving.isEmpty, let dest = spots.first(where: { $0.to == to }) else { return problem = "There is nothing to move there." }
         let takes = moving.count(where: \.isTake)
         if takes > 0, to.hasPrefix("card:") { return problem = "A take is filed on the library or archive drive, not on a card." }
