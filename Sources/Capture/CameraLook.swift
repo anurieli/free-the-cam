@@ -63,6 +63,15 @@ package struct CameraLook: Equatable {
     /// What a zoom button asks for: which lens, and how far to zoom into its picture.
     package static func pick(_ button: Double) -> (ultraWide: Bool, zoom: Double) { button < 1 ? (true, 1) : (false, button) }
 
+    /// What a zoom button does to the lens. The lit one says it again, for a phone that came up on the other one.
+    package enum LensStep: Equatable { case keep, change, sayAgain }
+
+    package static func lensStep(_ button: Double, crop: Double, ultraWideOn: Bool) -> LensStep {
+        let p = pick(button)
+        if p.ultraWide != ultraWideOn { return .change }
+        return abs(crop - p.zoom) < 0.01 ? .sayAgain : .keep
+    }
+
     /// Center Stage is the Mac's own setting. Sharing control means a change in Control Center still works.
     package static func shareCenterStage() { AVCaptureDevice.centerStageControlMode = .cooperative }
 
@@ -101,5 +110,36 @@ enum Lens {
         typealias Set = @convention(c) (AnyClass, Selector, Int, NSString) -> Void
         unsafeBitCast(method_getImplementation(method), to: Set.self)(AVCaptureDevice.self, pick, on ? ultraWide : wide, d.uniqueID as NSString)
         CameraReport.note("Lens: \(on ? "0.5x" : "1x")")
+    }
+}
+
+/// Says when an iPhone should be told its lens again: once the picture has settled after the camera starts,
+/// and after it was gone. The Mac sends the lens as the camera starts, but the phone doesn't always take it,
+/// and it can stop and start again on its own (paused on the phone, then resumed).
+struct LensWatch {
+    private static let steady = 2.0, gone = 2.0, quiet = 10.0
+    private var due = true
+    private var liveSince: TimeInterval?
+    private var goneSince: TimeInterval?
+    private var askedAt: TimeInterval?
+
+    mutating func started() { due = true; liveSince = nil; goneSince = nil; askedAt = nil }
+
+    mutating func tick(live: Bool, now: TimeInterval) -> Bool {
+        // Changing lenses can stop the picture itself, so nothing seen just after asking counts.
+        if let askedAt, now - askedAt < Self.quiet { return false }
+        guard live else {
+            liveSince = nil
+            if goneSince == nil { goneSince = now }
+            return false
+        }
+        if let goneSince, now - goneSince >= Self.gone { due = true }
+        goneSince = nil
+        let since = liveSince ?? now
+        liveSince = since
+        guard due, now - since >= Self.steady else { return false }
+        due = false
+        askedAt = now
+        return true
     }
 }
