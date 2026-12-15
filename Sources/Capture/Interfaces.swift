@@ -151,6 +151,7 @@ package protocol CaptureControlling: AnyObject {
     func setCenterStage(_ on: Bool)
     /// The iPhone's 0.5x lens, or its 1x.
     func setUltraWide(_ on: Bool)
+    func sayLensAgain()
     func selectAudio(_ id: String)
     /// Throws with a readable message when there is no camera or mic. Creates the files and folder.
     /// `small`: the picture is only for reference.

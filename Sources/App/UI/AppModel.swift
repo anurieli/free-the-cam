@@ -611,11 +611,16 @@ final class AppModel: ObservableObject {
     /// One zoom button: the lens it needs, then the zoom into that lens's picture.
     func pickZoom(_ button: Double) {
         let pick = CameraLook.pick(button)
-        if look.ultraWide, state == .idle, pick.ultraWide != look.ultraWideOn {
-            engine.setUltraWide(pick.ultraWide)
-            // The camera says so a moment later. Show it now, and check again then.
-            look.ultraWideOn = pick.ultraWide
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.refreshLook() }
+        if look.ultraWide, state == .idle {
+            switch CameraLook.lensStep(button, crop: scene.zoom, ultraWideOn: look.ultraWideOn) {
+            case .keep: break
+            case .sayAgain: engine.sayLensAgain()
+            case .change:
+                engine.setUltraWide(pick.ultraWide)
+                // The camera says so a moment later. Show it now, and check again then.
+                look.ultraWideOn = pick.ultraWide
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.refreshLook() }
+            }
         }
         setZoom(pick.zoom)
     }
