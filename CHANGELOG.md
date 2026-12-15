@@ -2,9 +2,19 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.60 (2026-12-15)
+## 1.61 (2026-12-15)
 
 - An iPhone's 0.5x and 1x now hold. The app tells the phone its lens again after the camera starts or comes back from a pause, and clicking the filled-in button does too. Before, 0.5x could stay filled in over a closer picture (ARI-610).
+
+## 1.60 (2026-12-15)
+
+- Whatever happens while you record, the take is saved up to that moment (ARI-623). If the app or the Mac stops, the next start finishes the take, puts it in the list and says how long it is. At most about half a second is missing, where it used to be up to 2 seconds. A power cut can cost up to the last 5 seconds or so.
+- If the camera freezes while you talk, your sound goes on in the video, with the last picture held. Before, the video ended where the picture did. A message says so, with Stop and save.
+- If the mic goes quiet while the camera goes on, the video keeps being saved, and a message says your voice isn't recorded. Before, a crash after that lost everything since the mic stopped, and nothing said so.
+- If neither picture nor sound arrives for 10 seconds, the take is stopped and saved.
+- If the Mac goes to sleep during a take, it is stopped and saved first.
+- Quitting right after recording into an older take waits until the new part is in it, up to 10 seconds.
+- A take that ends because its disk is full or gone says how long it really is.
 
 ## 1.59 (2026-12-15)
 
