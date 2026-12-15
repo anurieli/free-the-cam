@@ -13,8 +13,12 @@ package struct LiveFacts: Codable, Equatable {
     package var ownCard = false
     /// A name an AI program gave it.
     package var title: String?
-    /// The take it was being recorded into.
-    package var into: String?
+    /// The take it was being recorded into: its name in the list, and its movie.
+    package var into: String?, host: String?
+    /// Stop was pressed and everything was done, but the take's file could not be written.
+    package var stopped = false
+    /// The app that has it, for a disk that can't lock files.
+    package var pid: Int32?, app: String?, mac: String?
     /// The second camera's file, and its time against the take's.
     package var second: String?, secondOffset: Double?, secondName: String?
 
@@ -39,21 +43,18 @@ package final class LiveNote {
 
     package init(_ facts: LiveFacts, movie: URL, in root: URL) throws {
         let url = root.appendingPathComponent(Self.prefix + movie.deletingPathExtension().lastPathComponent + ".json")
-        // Locked from the moment it is there. A disk that has no locks gets one without.
-        let how = O_RDWR | O_CREAT | O_CLOEXEC
-        var file = open(url.path, how | O_EXLOCK | O_NONBLOCK, 0o644)
-        if file < 0, errno == ENOTSUP { file = open(url.path, how, 0o644) }
-        guard file >= 0 else { throw CocoaError(.fileWriteUnknown) }
-        (self.url, held) = (url, file)
+        guard let file = Self.open(url, O_CREAT) else { throw CocoaError(.fileWriteUnknown) }
+        (self.url, held) = (url, file.file)
         self.facts = facts
         self.facts.movie = Self.path(movie, in: root)
+        (self.facts.pid, self.facts.app, self.facts.mac) = (getpid(), Self.app(getpid()), Self.mac)
         save()
     }
 
     private init?(found url: URL) {
-        let file = open(url.path, O_RDWR | O_EXLOCK | O_NONBLOCK | O_CLOEXEC)
-        guard file >= 0 else { return nil }  // a take that is being recorded now
-        guard let data = try? Data(contentsOf: url), let facts = try? JSONDecoder().decode(LiveFacts.self, from: data) else {
+        guard let (file, locked) = Self.open(url) else { return nil }  // a take that is being recorded now
+        guard let data = try? Data(contentsOf: url), let facts = try? JSONDecoder().decode(LiveFacts.self, from: data),
+              locked || !Self.isLive(facts) else {
             close(file)
             return nil
         }
@@ -61,6 +62,38 @@ package final class LiveNote {
     }
 
     deinit { close(held) }
+
+    /// Off in tests, to be a disk that can't lock files.
+    nonisolated(unsafe) static var locks = true
+
+    /// Locked from the moment it is there. A disk that can't lock files (some network ones) opens it without.
+    /// nil: another one has it, or it can't be opened.
+    private static func open(_ url: URL, _ more: Int32 = 0) -> (file: Int32, locked: Bool)? {
+        let how = O_RDWR | O_CLOEXEC | more
+        if locks {
+            let file = Darwin.open(url.path, how | O_EXLOCK | O_NONBLOCK, 0o644)
+            if file >= 0 { return (file, true) }
+            if errno == EWOULDBLOCK { return nil }
+        }
+        let file = Darwin.open(url.path, how, 0o644)
+        return file >= 0 ? (file, false) : nil
+    }
+
+    /// Without a lock: whether the app that wrote it still runs. From another Mac that can't be seen, so a day has to go by.
+    static func isLive(_ facts: LiveFacts) -> Bool {
+        guard let pid = facts.pid, let app = facts.app, facts.mac == mac else { return Date().timeIntervalSince(facts.startedAt) < 86400 }
+        return self.app(pid) == app
+    }
+
+    private static func app(_ pid: Int32) -> String? {
+        var path = [CChar](repeating: 0, count: 4096)
+        return proc_pidpath(pid, &path, UInt32(path.count)) > 0 ? String(cString: path) : nil
+    }
+
+    private static let mac: String = {
+        var id = uuid_t(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), wait = timespec()
+        return gethostuuid(&id, &wait) == 0 ? UUID(uuid: id).uuidString : ""
+    }()
 
     /// In place, so the lock stays on the same file.
     private func save() {
@@ -93,12 +126,25 @@ package final class LiveNote {
 }
 
 package enum Disk {
+    private static let queue = DispatchQueue(label: "recorder.flush", qos: .utility)
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var busy = false
+
+    /// Away from everything else, so a slow disk holds nothing up. Does nothing while the last one is still going.
+    package static func flushSoon(_ files: [URL]) {
+        guard lock.withLock({ () -> Bool in defer { busy = true }; return !busy }) else { return }
+        queue.async {
+            flush(files)
+            lock.withLock { busy = false }
+        }
+    }
+
     /// Puts what was written to these files so far onto the disk, so it is there if the power goes. Not the main thread.
     package static func flush(_ files: [URL]) {
         for url in files {
             let file = open(url.path, O_RDONLY | O_CLOEXEC)
             guard file >= 0 else { continue }
-            fsync(file)
+            if fcntl(file, F_FULLFSYNC) != 0 { fsync(file) }
             close(file)
         }
     }
@@ -122,6 +168,13 @@ package struct CutShort {
             // Nothing playable came, it was thrown away, or it did get into the take it was for.
             guard let found = await measure(movie), (try? Edit.load(for: movie))?.partOf == nil else { note.done(); continue }
             let name = movie.deletingPathExtension().lastPathComponent, folder = movie.deletingLastPathComponent()
+            if let host = facts.host.map({ LiveNote.url($0, in: root) }), isIn(host, movie) {
+                // It did get into the older take. Only what comes after that is missing.
+                var edit = (try? Edit.load(for: movie)) ?? Edit()
+                edit.partOf = host.deletingPathExtension().lastPathComponent
+                if (try? edit.save(for: movie)) != nil { note.done() }
+                continue
+            }
             let files = TakeFiles(movie: movie, wav: folder.appendingPathComponent(name + ".WAV"), folder: folder, baseName: name)
             let saved = Take.load(for: movie) ?? Take(
                 startedAt: facts.startedAt, duration: 0,
@@ -129,8 +182,10 @@ package struct CutShort {
                 audio: .init(file: files.wav.lastPathComponent, device: facts.mic, sampleRate: 48000),
                 camera: facts.camera, segments: [], mutes: [], marks: [], lineTimes: [])
             let take = saved.ending(at: found.seconds)
+            WavFile.mend(files.wav)
             // Not saved: the note stays, and the next start tries again.
             guard let json = try? TakeFileWriter(files, goingOn: true).save(take) else { continue }
+            if facts.stopped { note.done(); continue }
             var second: SecondResult?
             if let path = facts.second, let offset = facts.secondOffset {
                 let file = LiveNote.url(path, in: root)
@@ -139,6 +194,13 @@ package struct CutShort {
             out.append(CutShort(note: note, movie: movie, take: take, json: json, second: second))
         }
         return out
+    }
+
+    /// Whether the older take already has this recording in it.
+    private static func isIn(_ host: URL, _ movie: URL) -> Bool {
+        guard let edit = try? Edit.load(for: host) else { return false }
+        let file = movie.lastPathComponent
+        return edit.timeline?.parts.contains(file) == true || edit.more?.contains { $0.file == file } == true
     }
 
     /// How much of a movie plays. nil: none of it.

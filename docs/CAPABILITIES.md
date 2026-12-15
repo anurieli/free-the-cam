@@ -16,6 +16,7 @@ The one list of what the app does today. Updated with every change. Last updated
 | Keep a take if the app or the Mac stops while recording, and finish it at the next start | Automatic | Tested with a made-up camera: forced quits at 1.5, 8 and 18 seconds, each missing about half a second or less of video. Not tried with a real camera or a real power cut |
 | Keep a take when its disk is pulled out, and finish it when the disk is back | Automatic | Tested with a made-up camera and a disk image |
 | Keep your sound in the video when the camera freezes, with the last picture held | Automatic | Tested with made-up picture and sound |
+| Keep saving the video when the mic goes quiet, and say so | Automatic | Saving tested with made-up picture and sound, the message built |
 | Stop and save when the Mac goes to sleep, or nothing arrives for 10 seconds | Automatic | Built |
 | Pick the camera, mic and picture size | Menus at the top | Built |
 | A camera that sends its picture the other way up, between black bands, is set to the same size turned around before a take, with a message | Automatic | Band finding tested with generated frames and a real frame from an Osmo held sideways at 1080x1920. The turn itself not yet tried with a live camera |
@@ -311,7 +312,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Continue recording after a pause** (`Return`): While a new take is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
 - **Play back while paused** (`Space`): While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
 - **Stop** (`Cmd .`): Ends the take and saves it.
-- **If something goes wrong**: Your take is saved while you record. If the app or your Mac stops, open Free the Cam again: the take is in the list, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
+- **If something goes wrong**: Your take is saved while you record. If the app or your Mac stops, open Free the Cam again: the take is in the list, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.

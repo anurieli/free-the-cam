@@ -8,6 +8,8 @@ package final class WavFile {
     let channels: Int
     private(set) var frames = 0
     private var headerFrames = 0
+    /// How often the header is refreshed. Well under a piece of the movie, so what plays in one plays in the other.
+    static let refresh = 12_000
 
     init(url: URL, channels: Int) throws {
         guard !FileManager.default.fileExists(atPath: url.path),
@@ -16,6 +18,23 @@ package final class WavFile {
         handle = try FileHandle(forUpdating: url)
         self.channels = channels
         try handle.write(contentsOf: header())
+    }
+
+    /// After a crash the header can say a little less than was written. Puts in the real length. The sound itself isn't touched.
+    static func mend(_ url: URL) {
+        guard let file = try? FileHandle(forUpdating: url) else { return }
+        defer { try? file.close() }
+        guard let head = try? file.read(upToCount: 44), head.count == 44, head[0..<4] == Data("RIFF".utf8), head[36..<40] == Data("data".utf8),
+              let end = try? file.seekToEnd() else { return }
+        func u32(_ i: Int) -> UInt64 { (0..<4).reduce(0) { $0 | UInt64(head[i + $1]) << UInt64(8 * $1) } }
+        let frame = UInt64(head[32]) | UInt64(head[33]) << 8
+        guard frame > 0 else { return }
+        let bytes = (end - 44) / frame * frame
+        guard bytes > u32(40), bytes + 36 <= UInt64(UInt32.max) else { return }
+        for (at, value) in [(UInt64(4), UInt32(bytes + 36)), (40, UInt32(bytes))] {
+            try? file.seek(toOffset: at)
+            try? file.write(contentsOf: withUnsafeBytes(of: value.littleEndian) { Data($0) })
+        }
     }
 
     private func header() -> Data {
@@ -40,7 +59,7 @@ package final class WavFile {
         }
         try handle.write(contentsOf: out)
         frames += samples.count / channels
-        if frames - headerFrames >= 48000 { try refreshHeader() }
+        if frames - headerFrames >= Self.refresh { try refreshHeader() }
     }
 
     private func refreshHeader() throws {
@@ -69,6 +88,9 @@ package final class TakeWriter {
     static let piece = CMTime(value: 300, timescale: 600)
     /// With no new picture for this long while sound arrives, the last one is held, so the sound stays in the video.
     static let frozen = 1.0
+    /// With no sound for this long while pictures arrive, silence is written up to a second ago. The movie waits for its sound:
+    /// without it nothing more gets onto the disk. A second of room is left for sound that is only late.
+    static let quiet = 2.0
 
     let files: TakeFiles
     private let codec: VideoCodecChoice
@@ -199,6 +221,8 @@ package final class TakeWriter {
         }
         lastVideo = t
         lastFrame = sb
+        let sound = Double(framesOut) / Self.rate
+        if t.seconds - sound > Self.quiet { silence(Int((t.seconds - 1 - sound) * Self.rate)) }
     }
 
     private func open(first sb: CMSampleBuffer) throws {

@@ -61,7 +61,8 @@ package enum SelfTest {
             let writer = TakeFileWriter(files)
             while true {
                 sleep(5)
-                writer.saveSoon(session.take(at: take.seconds(at: clock.time)), flushing: [files.movie, files.wav, note.url])
+                writer.saveSoon(session.take(at: take.seconds(at: clock.time)))
+                Disk.flush([files.movie, files.wav, note.url])
             }
         }
         func wait(_ s: Double) { Thread.sleep(forTimeInterval: s) }

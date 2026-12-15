@@ -82,6 +82,37 @@ final class CutShortTests: XCTestCase {
         XCTAssertEqual(video, 7, accuracy: 0.1)
     }
 
+    /// The mic stopped at 2 seconds and the camera went on. The movie on the disk has to keep growing, or a crash takes the rest.
+    func testAMicThatStopsDoesNotHoldTheMovieBack() async throws {
+        let files = try CaptureEngine.newFiles(root: dir, date: Date())
+        let take = TakeWriter(files: files, codec: .hevc, fps: 30, channels: 1)
+        for i in 0..<300 {
+            let t = Double(i) / 30
+            take.appendVideo(frame(t))
+            if t < 2 || t >= 9 { take.appendAudio([Float](repeating: 0.25, count: 1600), channels: 1, pts: at(t)) }
+            usleep(12000)
+            if i == 260 {  // what a crash would leave here
+                try await Task.sleep(for: .seconds(1))
+                let copy = dir.appendingPathComponent("copy.mov")
+                try FileManager.default.copyItem(at: files.movie, to: copy)
+                let left = await CutShort.measure(copy)
+                XCTAssertGreaterThan(left?.seconds ?? 0, 5)
+            }
+        }
+        take.pause(at: at(10))
+        let s = await finish(take)
+        XCTAssertNil(s.problem)
+        XCTAssertEqual(s.duration, 10, accuracy: 0.1)
+        let sound = try await length(files.movie, .audio), wav = try await length(files.wav, .audio)
+        XCTAssertEqual(sound, 10, accuracy: 0.1)
+        XCTAssertEqual(wav, 10, accuracy: 0.1)
+        // What was said after it came back is where it was said.
+        let file = try AVAudioFile(forReading: files.wav), buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
+        try file.read(into: buffer)
+        let heard = try XCTUnwrap(buffer.floatChannelData)[0]
+        XCTAssertEqual([1, 5, 8.9, 9.1].map { heard[Int($0 * 48000)] > 0.1 }, [true, false, false, true])
+    }
+
     // MARK: Finishing it at the next start
 
     /// What is on the disk when the app goes away: a movie that plays for `seconds`, and the take as it was last saved.
@@ -191,6 +222,67 @@ final class CutShortTests: XCTestCase {
         XCTAssertEqual(short.segments.map(\.end), [9])
         XCTAssertEqual(short.marks, [.cut(start: 2, end: 3, reason: .scrap, lines: nil), .cut(start: 8, end: 9, reason: .scrap, lines: nil), .keeper(at: 9)])
         XCTAssertEqual(short.mutes, [])
+    }
+
+    /// A network disk, say. The app that wrote the note tells whether the take is still going.
+    func testADiskThatCantLockFiles() async throws {
+        LiveNote.locks = false
+        defer { LiveNote.locks = true }
+        let files = try await leave(1, saved: 1)
+        let note = dir.appendingPathComponent(try XCTUnwrap(notes.first))
+        let live = await CutShort.find(in: dir)
+        XCTAssertTrue(live.isEmpty, "this app still runs")
+        XCTAssertEqual(notes.count, 1)
+
+        var facts = try JSONDecoder().decode(LiveFacts.self, from: Data(contentsOf: note))
+        facts.app = "/gone"
+        try JSONEncoder().encode(facts).write(to: note)
+        let found = await CutShort.find(in: dir)
+        XCTAssertEqual(found.map(\.name), [files.baseName])
+
+        facts.mac = "another"
+        XCTAssertFalse(LiveNote.isLive(facts), "started long ago")
+        facts.startedAt = Date()
+        XCTAssertTrue(LiveNote.isLive(facts))
+    }
+
+    /// The sound file says it is shorter than it is.
+    func testTheEndOfTheSoundIsNotLost() async throws {
+        let files = try await leave(3, saved: 2)
+        let whole = try Data(contentsOf: files.wav)
+        let file = try FileHandle(forUpdating: files.wav)
+        try file.seek(toOffset: 40)
+        try file.write(contentsOf: withUnsafeBytes(of: UInt32(2 * 48000 * 3).littleEndian) { Data($0) })
+        try file.close()
+        let short = try await length(files.wav, .audio)
+        XCTAssertEqual(short, 2, accuracy: 0.01)
+        _ = await CutShort.find(in: dir)
+        XCTAssertEqual(try Data(contentsOf: files.wav), whole)
+        WavFile.mend(files.wav)
+        XCTAssertEqual(try Data(contentsOf: files.wav), whole, "a good one stays as it is")
+    }
+
+    /// Stop was pressed on a full disk. Only the take's file was missing, so nothing is announced or done over.
+    func testATakeThatWasStoppedOnlyGetsItsFile() async throws {
+        let files = try await leave(2) { $0.stopped = true }
+        let found = await CutShort.find(in: dir)
+        XCTAssertTrue(found.isEmpty)
+        XCTAssertEqual(notes, [])
+        XCTAssertEqual(Take.load(for: files.movie)?.duration ?? 0, 2, accuracy: 0.1)
+    }
+
+    /// The app went away right after the older take was saved with the new part in it.
+    func testAPartThatGotInIsNotATakeOfItsOwn() async throws {
+        let host = try await leave(1, saved: 1)
+        try FileManager.default.removeItem(at: dir.appendingPathComponent(try XCTUnwrap(notes.first)))
+        let part = try await leave(1, saved: 1) { $0.into = "Intro"; $0.host = LiveNote.path(host.movie, in: self.dir) }
+        var edit = Edit()
+        edit.more = [.init(file: part.movie.lastPathComponent, length: 1)]
+        try edit.save(for: host.movie)
+        let found = await CutShort.find(in: dir)
+        XCTAssertTrue(found.isEmpty)
+        XCTAssertEqual(try Edit.load(for: part.movie).partOf, host.baseName)
+        XCTAssertEqual(notes, [])
     }
 
     func testOnlyATakeThatGetsNothingIsOver() {

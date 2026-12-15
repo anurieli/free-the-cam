@@ -20,7 +20,7 @@ Course.ftc/
 
 Takes with no project are in `Inbox.ftc`, which the app shows as Unsorted. A project is an ordinary folder that you can copy or back up.
 
-While a take is being recorded, a hidden `.recording_<take>.json` is in the recordings folder, beside the projects. It has the movie's path, the camera and mic, the second camera's file and its time against the take, and the take it goes into. It is gone once the take is saved. One that is left over is a take that was cut short: the app finishes it at the next start, so leave it there.
+While a take is being recorded, a hidden `.recording_<take>.json` is in the recordings folder, beside the projects. It has the movie's path, the camera and mic, the second camera's file and its time against the take, the take it goes into, and which app on which Mac is recording it (for disks that can't lock files). It is gone once the take is saved. One that is left over is a take that was cut short: the app finishes it at the next start, so leave it there.
 
 ## project.json
 

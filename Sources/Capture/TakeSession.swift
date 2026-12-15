@@ -494,10 +494,9 @@ package final class TakeFileWriter {
         if goingOn { owned = wanted }
     }
 
-    /// Autosave; a failure here is retried by the next one. The recordings in `flushing` go onto the disk first.
-    package func saveSoon(_ take: Take, flushing: [URL] = []) {
+    /// Autosave; a failure here is retried by the next one.
+    package func saveSoon(_ take: Take) {
         queue.async {
-            Disk.flush(flushing)
             if let movie = self.movie {
                 try? TakeStore.update(movie) { $0.recording = take }
             } else {

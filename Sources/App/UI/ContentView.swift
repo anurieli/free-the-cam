@@ -325,6 +325,11 @@ private struct Notices: View {
                     Button("Keep ProRes") { model.codecAsked = true }.focusable(false).help("Doesn't ask again. You can change it in Settings.")
                 }
             }
+            if model.noSound, !model.noPicture {
+                notice("The mic stopped sending sound. What you say now is not recorded. Stop, then check the mic.", .red, text: .white) {
+                    Button("Stop and save") { model.stop() }.focusable(false).howTo("If something goes wrong")
+                }
+            }
             if model.noPicture, model.state == .recording {
                 notice("The camera stopped sending a picture. Your sound is still being saved, with the last picture held. Stop, then reconnect the camera.", .red, text: .white) {
                     Button("Stop and save") { model.stop() }.focusable(false).howTo("If something goes wrong")

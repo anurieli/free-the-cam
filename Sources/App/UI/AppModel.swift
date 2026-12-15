@@ -69,6 +69,9 @@ final class AppModel: ObservableObject {
     /// The camera is on, but has sent nothing for some seconds.
     @Published private(set) var noPicture = false
     private var lastFrame = Date()
+    /// The mic has sent nothing for some seconds of a take.
+    @Published private(set) var noSound = false
+    private var lastSound = Date()
     @Published var showCamera = false
     /// The camera and mic are on: during a take, or because someone turned them on.
     @Published private(set) var cameraOn = false
@@ -722,6 +725,7 @@ final class AppModel: ObservableObject {
             facts.ownCard = ownCard
             facts.title = over == nil ? askedTitle : nil
             facts.into = over?.take.title
+            facts.host = (over?.take.movie).map { LiveNote.path($0, in: library.root) }
             active = Active(files: files, session: session, writer: TakeFileWriter(files), note: try? LiveNote(facts, movie: files.movie, in: library.root))
         } catch {
             over = nil
@@ -806,7 +810,8 @@ final class AppModel: ObservableObject {
         active?.lastSave = Date()
         saveScene(current.files.movie)
         let files = [current.files.movie, current.files.wav] + SceneFile.screenURLs(for: current.files.movie) + [(engine as? CaptureEngine)?.secondFile?.file, current.note?.url].compactMap { $0 }
-        current.writer.saveSoon(current.session.take(at: engine.currentTime), flushing: files)
+        current.writer.saveSoon(current.session.take(at: engine.currentTime))
+        Disk.flushSoon(files)
     }
 
     /// The lid was closed, say. Nothing records while the Mac sleeps, and a camera can come back as another one.
@@ -828,14 +833,16 @@ final class AppModel: ObservableObject {
     func finishCutShort(in root: URL) async {
         let found = await Task.detached { await CutShort.find(in: root) }.value
         guard !found.isEmpty else { return }
-        for one in found { finish(one) }
+        let missing = found.compactMap(finish)
         library.reload()
         showTakes = true
-        problem = Self.cutShortText(found.map { ($0.take.duration, TakeLibrary.project(of: $0.movie), $0.note.facts.into) })
+        problem = ([Self.cutShortText(found.map { ($0.take.duration, TakeLibrary.project(of: $0.movie), $0.note.facts.into) })] + missing).joined(separator: " ")
     }
 
-    private func finish(_ one: CutShort) {
+    /// Returns what could not be done. The recording itself is saved either way.
+    private func finish(_ one: CutShort) -> String? {
         let facts = one.note.facts, take = one.take
+        problem = nil
         if facts.into == nil {
             if facts.mirrored { mirror(one.movie, take.marks, splits: take.splits, removed: take.removed) }
             SoundDefaults.apply(to: one.movie, marks: take.marks, splits: take.splits, removed: take.removed)
@@ -848,9 +855,11 @@ final class AppModel: ObservableObject {
                 try second.attach(to: one.movie, marks: take.marks, splits: take.splits, removed: take.removed)
             }
         }
+        let missing = problem
         takeProblems[one.name] = "Cut short. Saved up to here."
         sendAfter(one.movie, json: one.json)
         one.note.done()
+        return missing
     }
 
     nonisolated static func cutShortText(_ all: [(length: Double, project: String?, into: String?)]) -> String {
@@ -930,7 +939,7 @@ final class AppModel: ObservableObject {
         }
         // Put into the older take first. Without a take file, the next start tries again.
         let goesIn = !dropped && over != nil && result.durationSeconds > 0 && fm.fileExists(atPath: result.files.movie.path)
-        if !goesIn, json != nil { done.note?.done() }
+        if json == nil { done.note?.change { $0.stopped = true } } else if !goesIn { done.note?.done() }
         if dropped {
             over = nil
         } else if let over, result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
@@ -2339,6 +2348,7 @@ extension AppModel {
 extension AppModel: CaptureEngineDelegate {
     nonisolated func engine(didUpdateAudioLevel peakDB: Float, rmsDB: Float) {
         MainActor.assumeIsolated {
+            lastSound = Date()
             // Nothing shows the level while the editor is up.
             if recording { meter.update(peak: peakDB, rms: rmsDB) }
             if state == .recording { active?.session.addLevel(rmsDB, at: engine.currentTime) }
@@ -2353,6 +2363,8 @@ extension AppModel: CaptureEngineDelegate {
             if width > 0 || format == nil || !engine.isOn || engine.ownCard { lastFrame = Date() }
             let none = Date().timeIntervalSince(lastFrame) > 4
             if none != noPicture { noPicture = none }
+            let quiet = state == .recording && Date().timeIntervalSince(lastSound) > 4
+            if quiet != noSound { noSound = quiet }
             guard let session = active?.session else { return }
             if clock.dropped != dropped { clock.dropped = dropped }
             session.info.droppedFrames = dropped
