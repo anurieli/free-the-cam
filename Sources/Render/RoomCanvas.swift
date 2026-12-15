@@ -9,8 +9,17 @@ import simd
 /// Rects are in pixels from the top left.
 package enum RoomCanvas {
     package static let size = CGSize(width: 3840, height: 2160)
+    /// The canvas of a vertical expansion: 9:16, the shape of a vertical take.
+    package static let tallSize = CGSize(width: 2160, height: 3840)
+    /// The canvas of an expansion that is `tall` or not.
+    package static func size(tall: Bool) -> CGSize { tall ? tallSize : size }
+    /// The canvas a picture of this size is: a picture taller than wide is a vertical expansion's.
+    package static func size(of picture: CGSize) -> CGSize { picture.height > picture.width ? tallSize : size }
     /// The frame's top, as a fraction of the canvas height.
     static let top = 0.17
+    /// In a vertical expansion, the frame's top, as a fraction of the canvas height that is left over: a little less than half, so there is a little more room under the frame than over it,
+    /// where the desk with the laptop, the notebook, the mug and the microphone stand. The most the frame fills of the canvas's height, for a camera that is already tall.
+    static let tallTop = 0.45, tallMost = 0.7
     /// The border around the frame on the canvas: flat mid gray, 128 on red, green and blue.
     package static let border: UInt8 = 128
 
@@ -36,11 +45,36 @@ package enum RoomCanvas {
     // MARK: The canvas
 
     /// Where the camera goes: `size` of the canvas height, the camera's shape, centered left to right, its top 17% down.
+    /// On a vertical canvas, it spans the canvas's width, a little above the middle (`tallTop`); a camera too tall for that is held to `tallMost` of the height, centered left to right.
     package static func place(camera: CGSize, size: RoomSize, in canvas: CGSize = RoomCanvas.size) -> CGRect {
         let shape = camera.width / max(camera.height, 1)
+        if canvas.height > canvas.width {
+            var w = canvas.width, h = (w / shape).rounded()
+            if h > canvas.height * tallMost { h = (canvas.height * tallMost).rounded(); w = (h * shape).rounded() }
+            return CGRect(x: ((canvas.width - w) / 2).rounded(), y: ((canvas.height - h) * tallTop).rounded(), width: w, height: h)
+        }
         var h = (canvas.height * size.height).rounded(), w = (h * shape).rounded()
         if w > canvas.width { w = canvas.width; h = (w / shape).rounded() }
         return CGRect(x: ((canvas.width - w) / 2).rounded(), y: (canvas.height * top).rounded(), width: w, height: h)
+    }
+
+    /// The part of the camera that goes into a vertical expansion, in the camera's pixels from the top left: the middle, cut in from the sides to `size.tallShape`. The whole camera when that is nil, or the camera is narrower.
+    package static func tallCrop(camera: CGSize, size: RoomSize) -> CGRect {
+        let whole = CGRect(origin: .zero, size: camera)
+        guard let shape = size.tallShape, camera.width > 0, camera.height > 0 else { return whole }
+        let w = min(camera.width, (camera.height * shape).rounded())
+        return CGRect(x: ((camera.width - w) / 2).rounded(), y: 0, width: w, height: camera.height)
+    }
+
+    /// `frame` as a vertical expansion takes it (`tallCrop`).
+    package static func tallFrame(_ frame: CGImage, size: RoomSize) -> CGImage {
+        let r = tallCrop(camera: CGSize(width: frame.width, height: frame.height), size: size)
+        return r.width == CGFloat(frame.width) ? frame : (frame.cropping(to: r) ?? frame)
+    }
+
+    /// The shape of the camera's picture inside an expansion: as it is for a horizontal one, cut in (`tallCrop`) for a vertical one.
+    package static func shape(of camera: CGSize, tall: Bool, size: RoomSize) -> CGSize {
+        tall ? tallCrop(camera: camera, size: size).size : camera
     }
 
     /// The color of the desk's top on the canvas: flat dark brown.
@@ -786,7 +820,9 @@ package enum RoomCanvas {
     package static func step(answer: CGImage, place: CGRect) -> Double {
         let W = answer.width, H = answer.height, x0 = Int(place.minX), y0 = Int(place.minY), w = Int(place.width), h = Int(place.height) * 9 / 10
         let b = max(2, Int((stepStrip * Double(H)).rounded())), run = max(1, Int((stepRun * Double(H)).rounded()))
-        guard w > 4 * run, h > 4 * run, x0 > b, y0 > b, x0 + w + b < W, y0 + h < H else { return 0 }
+        // A side that is the canvas's own edge (a vertical expansion's frame spans the width) has no room beside it to read.
+        let left = x0 > b, right = x0 + w + b < W
+        guard w > 4 * run, h > 4 * run, y0 > b, y0 + h < H, x0 >= 0, x0 + w <= W else { return 0 }
         let p = rgba(answer)
         /// The mean color of the `b - 1` pixels from `from` on, going `by` each step, for each place along an edge.
         func strip(_ count: Int, _ at: (Int, Int) -> Int) -> [SIMD3<Float>] {
@@ -810,11 +846,9 @@ package enum RoomCanvas {
             }
             return (sum, count)
         }
-        let edges = [
-            change(strip(w) { i, d in (y0 - d) * W + x0 + i }, strip(w) { i, d in (y0 + d) * W + x0 + i }),
-            change(strip(h) { i, d in (y0 + i) * W + x0 - d }, strip(h) { i, d in (y0 + i) * W + x0 + d }),
-            change(strip(h) { i, d in (y0 + i) * W + x0 + w - 1 + d }, strip(h) { i, d in (y0 + i) * W + x0 + w - 1 - d }),
-        ]
+        var edges = [change(strip(w) { i, d in (y0 - d) * W + x0 + i }, strip(w) { i, d in (y0 + d) * W + x0 + i })]
+        if left { edges.append(change(strip(h) { i, d in (y0 + i) * W + x0 - d }, strip(h) { i, d in (y0 + i) * W + x0 + d })) }
+        if right { edges.append(change(strip(h) { i, d in (y0 + i) * W + x0 + w - 1 + d }, strip(h) { i, d in (y0 + i) * W + x0 + w - 1 - d })) }
         let count = edges.reduce(0) { $0 + $1.count }
         return count > 0 ? edges.reduce(0) { $0 + $1.sum } / Double(count) : 0
     }
@@ -872,8 +906,9 @@ package enum RoomCanvas {
                 for y in max(low, 0) + 1..<h where v[y] < v[y - 1] { v[y] = v[y - 1] }
                 return v
             }
-            let l = even(standing((0..<h).map { y in inset(most: y >= low ? deep : dx) { $0 < w && unlike[y * w + $0] } }))
-            let r = even(standing((0..<h).map { y in inset(most: y >= low ? deep : dx) { $0 < w && unlike[y * w + (w - 1 - $0)] } }))
+            // A side that is the canvas's own edge has no room beyond it to give the picture up to: nothing is given up or faded there.
+            let l = box.minX <= 0 ? [Double](repeating: 0, count: h) : even(standing((0..<h).map { y in inset(most: y >= low ? deep : dx) { $0 < w && unlike[y * w + $0] } }))
+            let r = box.maxX >= CGFloat(W) ? [Double](repeating: 0, count: h) : even(standing((0..<h).map { y in inset(most: y >= low ? deep : dx) { $0 < w && unlike[y * w + (w - 1 - $0)] } }))
             let t = even((0..<w).map { x in inset(most: dy) { $0 < h && unlike[$0 * w + x] } })
             /// Read between the cells' middles, so the join is a line and not steps.
             func between(_ v: [Double], _ at: Int) -> Double {
@@ -891,7 +926,8 @@ package enum RoomCanvas {
             for y in 0..<bh {
                 let fromTop = Double(y) + 0.5
                 for x in 0..<bw {
-                    let v = ramp(Double(x) + 0.5 - left[y]) * ramp(Double(bw - x) - 0.5 - right[y]) * ramp(fromTop - top[x])
+                    let edgeL = box.minX <= 0 ? 1 : ramp(Double(x) + 0.5 - left[y]), edgeR = box.maxX >= CGFloat(W) ? 1 : ramp(Double(bw - x) - 0.5 - right[y])
+                    let v = edgeL * edgeR * ramp(fromTop - top[x])
                     bytes[(y0 + y) * W + x0 + x] = UInt8((v * 255).rounded())
                 }
             }

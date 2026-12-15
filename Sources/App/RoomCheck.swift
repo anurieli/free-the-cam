@@ -6,16 +6,17 @@ import Foundation
 import ImageIO
 import Render
 
-/// `Recorder --room-check <movie> <seconds> <out-folder> [words]`: a room made through KIE for a real take, end to end, for a developer to look at.
+/// `Recorder --room-check <movie> <seconds> <out-folder> [--tall] [words]`: a room made through KIE for a real take, end to end, for a developer to look at.
 /// Grabs camera 1 at `seconds`, makes a room (medium) with the live KIE send, or with `--again <saved room folder>` makes that room again for this take at its size, keeps choice 1 as "Check" in `<out>/Rooms`, and exports 10 seconds from `seconds` with it on.
 /// Each answer KIE gives is kept as `answer-N.png`. With `--answer <png>` nothing is sent and nothing is spent: that picture stands in for KIE's answer, so the picture steps after it can be tuned for free.
+/// With `--tall` the room is a vertical expansion (9:16, the camera cut in from its sides across the width) and the export is framed vertical: 2160x3840.
 /// The key is `KIE_KEY` when it is set (empty counts as no key), otherwise the one saved in Settings. It costs KIE credits, so `swift test` never runs it. Plays nothing.
 enum RoomCheck {
     static func run(_ args: [String]) -> Never {
         let i = args.firstIndex(of: "--room-check")!
         let rest = Array(args[(i + 1)...])
         guard rest.count >= 3, let seconds = Double(rest[1]), seconds >= 0 else {
-            say("Usage: Recorder --room-check <movie> <seconds> <out-folder> [--again <saved room folder>] [--answer <png>] [words]")
+            say("Usage: Recorder --room-check <movie> <seconds> <out-folder> [--tall] [--again <saved room folder>] [--answer <png>] [words]")
             exit(1)
         }
         let movie = URL(fileURLWithPath: rest[0]), out = URL(fileURLWithPath: rest[2])
@@ -24,6 +25,11 @@ enum RoomCheck {
             guard a + 1 < tail.count else { say("--again needs a saved room folder."); exit(1) }
             again = URL(fileURLWithPath: tail[a + 1])
             tail.removeSubrange(a...(a + 1))
+        }
+        var tall = false
+        if let a = tail.firstIndex(of: "--tall") {
+            tall = true
+            tail.remove(at: a)
         }
         var answer: URL?
         if let a = tail.firstIndex(of: "--answer") {
@@ -34,7 +40,7 @@ enum RoomCheck {
         let words = tail.joined(separator: " ")
         Task { @MainActor in
             do {
-                try await check(movie: movie, at: seconds, out: out, words: words, againFrom: again, answer: answer)
+                try await check(movie: movie, at: seconds, out: out, words: words, againFrom: again, answer: answer, tall: tall)
                 exit(0)
             } catch {
                 say("FAILED \(RoomMaker.words(error))")
@@ -82,7 +88,7 @@ enum RoomCheck {
         func next() -> Int { n += 1; return n }
     }
 
-    @MainActor private static func check(movie: URL, at seconds: Double, out: URL, words: String, againFrom: URL?, answer: URL?) async throws {
+    @MainActor private static func check(movie: URL, at seconds: Double, out: URL, words: String, againFrom: URL?, answer: URL?, tall wanted: Bool) async throws {
         let env = ProcessInfo.processInfo.environment["KIE_KEY"]
         let key: String
         if answer != nil {
@@ -112,21 +118,24 @@ enum RoomCheck {
             log("again from \"\(saved.room.name)\" at \(saved.room.size)")
         }
         let roomSize = again?.room.size ?? .medium
+        // A room made again keeps its shape; a new one is vertical with `--tall`.
+        let tall = again?.room.isTall ?? wanted
 
         // 1. Camera 1 at `seconds`, as the Room panel takes it.
         var media = try await EditMedia.open(movie: movie, wav: EditMedia.wav(of: movie))
         guard media.hasPicture else { throw RecorderError("\(movie.lastPathComponent) has no picture.") }
         guard seconds < media.length else { throw RecorderError("The take is \(String(format: "%.1f", media.length)) s long.") }
-        guard let frame = await media.cameraFrame(Timeline(), at: seconds, camera: 1, maxWidth: 3840) else { throw RecorderError("Couldn't read camera 1 at \(seconds) s.") }
-        log("frame \(frame.width)x\(frame.height) at \(seconds) s")
+        guard var frame = await media.cameraFrame(Timeline(), at: seconds, camera: 1, maxWidth: 3840) else { throw RecorderError("Couldn't read camera 1 at \(seconds) s.") }
+        if tall { frame = RoomCanvas.tallFrame(frame, size: roomSize) }
+        log("frame \(frame.width)x\(frame.height) at \(seconds) s\(tall ? " (vertical: cut in from the sides)" : "")")
 
         // The pictures that go to KIE, from the same calls RoomMaker makes.
         let canvasURL = out.appendingPathComponent("canvas.jpg"), maskURL = out.appendingPathComponent("mask.png")
-        let sent = try RoomMaker.canvas(frame: frame, size: roomSize)
+        let sent = try RoomMaker.canvas(frame: frame, size: roomSize, tall: tall)
         try sent.jpeg.write(to: canvasURL)
         try sent.mask.write(to: maskURL)
         let words = again?.room.words ?? words
-        try Data(KIE.words(words).utf8).write(to: out.appendingPathComponent("prompt.txt"))
+        try Data(KIE.words(words, tall: tall).utf8).write(to: out.appendingPathComponent("prompt.txt"))
 
         // 2. The room, with every step said.
         let send: KIE.Send, sleep: RoomMaker.Sleep
@@ -139,7 +148,7 @@ enum RoomCheck {
         }
         let maker = RoomMaker(send: send, key: { key }, sleep: sleep)
         let watching = maker.$state.removeDuplicates().sink { log("state \(describe($0))") }
-        await maker.make(frame: frame, size: roomSize, words: words)
+        await maker.make(frame: frame, size: roomSize, words: words, tall: tall)
         watching.cancel()
         if case let .failed(why) = maker.state { throw RecorderError(why) }
         guard case .picking = maker.state, let first = maker.choices.first else { throw RecorderError("No room came back.") }
@@ -165,11 +174,12 @@ enum RoomCheck {
         let choices = maker.choices
 
         // 3. Keep choice 1.
-        let saved = try await maker.keep(first, frame: frame, size: roomSize, words: words, name: "Check")
+        let saved = try await maker.keep(first, frame: frame, size: roomSize, words: words, name: "Check", tall: tall)
         log("kept \"\(saved.room.name)\" in \(saved.folder.path)")
 
         // 4. 10 seconds from `seconds` with the room on, through the app's own export.
         var t = Timeline()
+        if tall { t.frame = .tall }
         t.room = Timeline.RoomRef(id: saved.id, name: saved.room.name, at: seconds)
         let end = min(seconds + 10, media.length)
         if seconds >= Timeline.shortest { t.cuts.append(.init(start: 0, end: seconds, why: "Cut")) }
@@ -207,7 +217,8 @@ enum RoomCheck {
             let desk = c.deskLine.map { String(format: "%.3f of the height", $0) } ?? "none"
             say("choice \(n + 1): fit \(fit); desk line \(desk); edges given up \(String(format: "%.3f", c.given)); step at the edges \(String(format: "%.1f", c.step))")
         }
-        guard size == RoomCanvas.size else { throw RecorderError("The export is \(Int(size.width))x\(Int(size.height)), not 3840x2160.") }
+        let wanted = RoomCanvas.size(tall: tall)
+        guard size == wanted else { throw RecorderError("The export is \(Int(size.width))x\(Int(size.height)), not \(Int(wanted.width))x\(Int(wanted.height)).") }
         say("OK")
     }
 

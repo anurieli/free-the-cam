@@ -53,9 +53,15 @@ final class RoomFlowTests: XCTestCase {
     /// How many rows at the frame's bottom the model draws its desk over, at the canvas's size.
     nonisolated private static let deskRows = 30.0
 
+    /// A 4:3 camera frame for a vertical expansion at Medium, and where it sits on the vertical canvas.
+    nonisolated private static let tallFrame = noise(960, 720, seed: 11)
+    nonisolated private static let tallPlace = RoomCanvas.place(camera: CGSize(width: 960, height: 720), size: .medium, in: RoomCanvas.tallSize)
+
     /// What KIE sends back: the canvas scaled by `scale` (about 5504 wide for 3840) and shifted, new noise around the frame, a desk over the frame's bottom.
+    /// A canvas taller than wide is a vertical expansion's: its answer is 9:16 the same way.
     nonisolated private static func answer(scale: Double, seed: UInt64, canvas: CGImage = canvas) -> Data {
-        let size = CGSize(width: (3840 * 1.433).rounded(), height: (2160 * 1.433).rounded())
+        let full = RoomCanvas.size(of: CGSize(width: canvas.width, height: canvas.height)), place = full == RoomCanvas.tallSize ? tallPlace : place
+        let size = CGSize(width: (full.width * 1.433).rounded(), height: (full.height * 1.433).rounded())
         let c = context(Int(size.width), Int(size.height))
         c.draw(noise(Int(size.width) / 4, Int(size.height) / 4, seed: seed), in: CGRect(origin: .zero, size: size))
         // From the top left: result = canvas * scale + (3, -2); drawn y up.
@@ -63,8 +69,8 @@ final class RoomFlowTests: XCTestCase {
         c.concatenate(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: size.height))
         c.concatenate(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: 3, ty: -2))
         c.clip(to: place)
-        c.concatenate(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 2160))
-        c.draw(canvas, in: CGRect(x: 0, y: 0, width: 3840, height: 2160))
+        c.concatenate(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: full.height))
+        c.draw(canvas, in: CGRect(origin: .zero, size: full))
         c.restoreGState()
         // The desk, from `deskRows` above the frame's bottom down, full width. Its top in the answer, from the top, through the same move.
         let top = (place.maxY - deskRows) * scale - 2
@@ -1078,10 +1084,18 @@ final class RoomFlowTests: XCTestCase {
         let sent = try XCTUnwrap(Self.picture(in: try XCTUnwrap(fake.uploaded.first)), "a picture went up")
         let still = await edit.cameraStill()
         let real = try XCTUnwrap(still)
-        let place = RoomCanvas.place(camera: CGSize(width: real.width, height: real.height), size: .medium)
-        let plain = RoomCanvas.canvas(frame: real, place: place)
+        // A vertical take's expansion is vertical: only the middle of the camera goes up (Medium: its middle 4:3), spanning the canvas's width.
+        let cut = RoomCanvas.tallCrop(camera: CGSize(width: real.width, height: real.height), size: .medium)
+        let tall = RoomCanvas.tallSize
+        XCTAssertEqual(sent.width, Int(tall.width))
+        XCTAssertEqual(sent.height, Int(tall.height))
+        let place = RoomCanvas.place(camera: cut.size, size: .medium, in: tall)
+        let plain = RoomCanvas.canvas(frame: RoomCanvas.tallFrame(real, size: .medium), place: place, size: tall)
         func onCanvas(_ r: CGRect) -> CGRect { CGRect(x: place.minX + r.minX * place.width, y: place.minY + r.minY * place.height, width: r.width * place.width, height: r.height * place.height) }
-        let inBlur = onCanvas(spot.insetBy(dx: spot.width * 0.2, dy: spot.height * 0.2))
+        // The spot, from the whole camera's fractions to the cut part's.
+        let inCut = CGRect(x: (spot.minX * Double(real.width) - cut.minX) / cut.width, y: (spot.minY * Double(real.height) - cut.minY) / cut.height,
+                           width: spot.width * Double(real.width) / cut.width, height: spot.height * Double(real.height) / cut.height)
+        let inBlur = onCanvas(inCut.insetBy(dx: inCut.width * 0.2, dy: inCut.height * 0.2))
         let leftEdge = onCanvas(CGRect(x: 0.07, y: 0.38, width: 0.12, height: 0.24))
         XCTAssertLessThan(Self.spread(sent, inBlur), 0.35 * Self.spread(plain, inBlur), "the blur's fill, where it covers the camera")
         XCTAssertGreaterThan(Self.spread(sent, leftEdge), 0.7 * Self.spread(plain, leftEdge), "not at the camera's own left edge, which the frame crops off")
@@ -1153,4 +1167,168 @@ final class RoomFlowTests: XCTestCase {
         try Data().write(to: dir.appendingPathComponent("room-check.mp4"))
         XCTAssertEqual(RoomCheck.taken(in: dir).count, 3)
     }
+
+    // MARK: A vertical expansion
+
+    func testVerticalPlacementSpansTheWidth() {
+        let tall = RoomCanvas.tallSize
+        // Medium: a 4:3 part of the camera, the canvas's whole width, a little above the middle.
+        let medium = RoomCanvas.place(camera: CGSize(width: 1440, height: 1080), size: .medium, in: tall)
+        XCTAssertEqual(medium, CGRect(x: 0, y: 999, width: 2160, height: 1620))
+        // Small: the whole 16:9 camera.
+        let small = RoomCanvas.place(camera: CGSize(width: 1920, height: 1080), size: .small, in: tall)
+        XCTAssertEqual(small, CGRect(x: 0, y: 1181, width: 2160, height: 1215))
+        // Large: a square.
+        let large = RoomCanvas.place(camera: CGSize(width: 1080, height: 1080), size: .large, in: tall)
+        XCTAssertEqual(large, CGRect(x: 0, y: 756, width: 2160, height: 2160))
+        // A camera that is tall already is held to 70% of the height, centered, so there is still room above and below.
+        let portrait = RoomCanvas.place(camera: CGSize(width: 1080, height: 1920), size: .medium, in: tall)
+        XCTAssertEqual(portrait.height, 2688)
+        XCTAssertEqual(portrait.midX, 1080, accuracy: 1)
+        // The horizontal canvas is as it was.
+        XCTAssertEqual(RoomCanvas.place(camera: CGSize(width: 1920, height: 1080), size: .medium), CGRect(x: 0, y: 367, width: 2304, height: 1296).offsetBy(dx: 768, dy: 0))
+    }
+
+    func testVerticalCropIsTheMiddleOfTheCamera() {
+        let camera = CGSize(width: 1920, height: 1080)
+        XCTAssertEqual(RoomCanvas.tallCrop(camera: camera, size: .small), CGRect(x: 0, y: 0, width: 1920, height: 1080), "the whole camera")
+        XCTAssertEqual(RoomCanvas.tallCrop(camera: camera, size: .medium), CGRect(x: 240, y: 0, width: 1440, height: 1080))
+        XCTAssertEqual(RoomCanvas.tallCrop(camera: camera, size: .large), CGRect(x: 420, y: 0, width: 1080, height: 1080))
+        XCTAssertEqual(RoomCanvas.tallCrop(camera: CGSize(width: 800, height: 1080), size: .medium), CGRect(x: 0, y: 0, width: 800, height: 1080), "never wider than the camera")
+        let cut = RoomCanvas.tallFrame(Self.noise(1920, 1080, seed: 2), size: .medium)
+        XCTAssertEqual(cut.width, 1440)
+        XCTAssertEqual(cut.height, 1080)
+        XCTAssertEqual(RoomCanvas.shape(of: camera, tall: false, size: .large), camera, "a horizontal expansion keeps the camera as it is")
+        XCTAssertEqual(RoomCanvas.shape(of: camera, tall: true, size: .large), CGSize(width: 1080, height: 1080))
+    }
+
+    func testVerticalDeskIsAFullWidthBandUnderTheFrame() {
+        let shape = RoomCanvas.deskShape(place: Self.tallPlace, size: RoomCanvas.tallSize)
+        let b = Self.tallPlace.maxY
+        XCTAssertEqual(shape.map(\.x).min(), 0)
+        XCTAssertEqual(shape.map(\.x).max(), 2160)
+        XCTAssertEqual(shape.map(\.y).min(), b)
+        XCTAssertEqual(shape.map(\.y).max(), 3840)
+        XCTAssertEqual(Set(shape.filter { $0.y == b }.map(\.x)), [0, 2160], "the far edge runs the whole width, its sides straight down")
+    }
+
+    func testVerticalMaskKeepsTheFrameAndPaintsAboveAndBelow() throws {
+        let made = try RoomMaker.canvas(frame: Self.tallFrame, size: .medium, tall: true)
+        XCTAssertEqual(made.image.width, 2160)
+        XCTAssertEqual(made.image.height, 3840)
+        XCTAssertEqual(made.place, Self.tallPlace)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(made.mask as CFData, nil))
+        let mask = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        XCTAssertEqual(mask.width, 2160)
+        XCTAssertEqual(mask.height, 3840)
+        let m = RoomCanvas.rgba(mask), p = Self.tallPlace
+        func at(_ x: CGFloat, _ y: CGFloat) -> UInt8 { m[(Int(y) * 2160 + Int(x)) * 4 + 3] }
+        XCTAssertEqual(at(0, p.minY), 255, "the frame reaches the left side")
+        XCTAssertEqual(at(2159, p.maxY - 1), 255, "and the right")
+        XCTAssertEqual(at(1000, p.minY - 1), 0, "above it is painted")
+        XCTAssertEqual(at(1000, p.maxY), 0, "and below it")
+    }
+
+    /// A vertical expansion is asked for 9:16 and told the vertical words; what comes back is lined up and saved as vertical.
+    func testVerticalMakeAsksForNineBySixteen() async throws {
+        let fake = FakeKIE(), maker = maker(fake)
+        await maker.make(frame: Self.tallFrame, size: .medium, words: "", tall: true)
+        XCTAssertEqual(maker.state, .picking)
+        XCTAssertEqual(maker.choices.count, 2)
+        for body in fake.prompts {
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
+            let input = try XCTUnwrap(json["input"] as? [String: Any])
+            XCTAssertEqual(input["aspect_ratio"] as? String, "9:16")
+            XCTAssertEqual(input["resolution"] as? String, "4K")
+            XCTAssertEqual(input["prompt"] as? String, KIE.words("", tall: true))
+        }
+        for choice in maker.choices {
+            XCTAssertEqual(choice.room.width, 2160)
+            XCTAssertEqual(choice.room.height, 3840)
+            XCTAssertEqual(try XCTUnwrap(choice.deskLine) * 3840, Double(Self.tallPlace.maxY) - Self.deskRows, accuracy: 3)
+            let matte = try XCTUnwrap(choice.matte)
+            XCTAssertEqual(matte.width, 2160)
+            // The frame reaches both sides of the canvas: nothing is faded there.
+            let m = RoomCanvas.rgba(matte), row = Int(Self.tallPlace.midY)
+            XCTAssertGreaterThan(m[(row * 2160) * 4], 250, "the left edge shows the camera")
+            XCTAssertGreaterThan(m[(row * 2160 + 2159) * 4], 250, "and the right")
+            XCTAssertEqual(choice.step, 0, accuracy: 40, "the top edge is measured, the canvas's sides are not")
+        }
+        let saved = try await maker.keep(try XCTUnwrap(maker.choices.first), frame: Self.tallFrame, size: .medium, words: "", name: "Tall", tall: true)
+        XCTAssertTrue(saved.room.isTall)
+        XCTAssertEqual(saved.room.frame, .init(x: 0, y: Self.tallPlace.minY / 3840, width: 1, height: Self.tallPlace.height / 3840))
+        XCTAssertEqual(saved.room.camera, .init(width: 960, height: 720))
+        let text = try String(contentsOf: saved.folder.appendingPathComponent("room.json"), encoding: .utf8)
+        XCTAssertTrue(text.contains("\"tall\" : true") || text.contains("\"tall\":true"), "a vertical room says so in its file")
+        let look = try XCTUnwrap(RoomLook.make(saved, take: nil))
+        XCTAssertEqual(look.size, RoomCanvas.tallSize)
+        XCTAssertTrue(look.tall)
+        XCTAssertEqual(look.keep, .medium)
+        XCTAssertEqual(look.image.extent.size, RoomCanvas.tallSize)
+    }
+
+    func testAHorizontalRoomsFileHasNoTall() throws {
+        let plain = try Rooms.save(Room(name: "Wide", frame: .init(x: 0.2, y: 0.2, width: 0.6, height: 0.6), camera: .init(width: 640, height: 360), size: .medium, words: "", model: KIE.model),
+                                   image: Self.noise(384, 216, seed: 3), desk: nil, reference: Self.noise(64, 36, seed: 4))
+        let text = try String(contentsOf: plain.folder.appendingPathComponent("room.json"), encoding: .utf8)
+        XCTAssertFalse(text.contains("\"tall\""))
+        XCTAssertFalse(try XCTUnwrap(Rooms.find(plain.id)).room.isTall)
+        XCTAssertEqual(RoomLook.make(plain, take: nil)?.size, RoomCanvas.size)
+    }
+
+    func testVerticalWordsDifferFromHorizontalOnes() {
+        let wide = KIE.words(""), tall = KIE.words("", tall: true)
+        XCTAssertNotEqual(wide, tall)
+        XCTAssertTrue(tall.contains("spans its full width"))
+        XCTAssertFalse(wide.contains("spans its full width"))
+        XCTAssertTrue(tall.contains(KIE.defaultRoomTall))
+        XCTAssertTrue(tall.contains(KIE.reference) && tall.contains(KIE.microphone), "the set and the microphone are the same")
+        XCTAssertEqual(KIE.words(KIE.defaultRoomTall, tall: true), tall)
+        XCTAssertEqual(KIE.words(KIE.defaultRoom, tall: true), tall, "a saved room's own default words give the default for the shape")
+        XCTAssertTrue(KIE.words("a loft", tall: true).contains("a loft"))
+        XCTAssertEqual(KIE.words("", tall: false), wide, "a horizontal room is told what it always was")
+    }
+
+    /// On a take framed vertical a new expansion is vertical, the frame is the camera cut in, and a room of the other shape doesn't fit.
+    func testVerticalTakeGetsAVerticalExpansion() async throws {
+        let fake = FakeKIE(), job = RoomJob(maker: maker(fake))
+        let (edit, dir) = try await open(rooming: job) { url in
+            var file = try Edit.load(for: url), t = Timeline()
+            t.frame = .tall
+            file.timeline = t
+            try file.save(for: url)
+        }
+        defer { done(edit, dir) }
+        XCTAssertTrue(edit.roomTall)
+        XCTAssertEqual(edit.frameSize, CGSize(width: 1080, height: 1920), "framed vertical, as it plays without an expansion")
+        let still = await edit.cameraStill()
+        let wide = try savedRoom(reference: try XCTUnwrap(still))
+        let wideFits = await edit.roomFits(wide)
+        XCTAssertFalse(wideFits, "a horizontal expansion is not for a vertical take")
+
+        job.start(edit, size: .medium)
+        try await made(job)
+        let made = try XCTUnwrap(edit.room)
+        XCTAssertTrue(made.room.isTall)
+        XCTAssertEqual(made.room.size, .medium)
+        XCTAssertEqual(made.room.camera, .init(width: 480, height: 360), "the camera cut in to its middle 4:3")
+        XCTAssertEqual(made.room.frame.width, 1, accuracy: 1e-9)
+        try await until { edit.media?.room?.id == made.id }
+        XCTAssertEqual(edit.frameSize, RoomCanvas.tallSize, "the video stays vertical")
+        XCTAssertEqual(edit.frame, .tall)
+        let f = made.room.frame
+        let area = edit.blurArea
+        XCTAssertEqual(area, CGRect(x: f.x, y: f.y, width: f.width, height: f.height), "the cut-in camera fills the box exactly")
+        let tallFits = await edit.roomFits(made)
+        XCTAssertTrue(tallFits, "the expansion just made fits this take")
+        let (exported, t) = try await EditorModel.opened(edit.take)
+        XCTAssertEqual(exported.frameSize(t), RoomCanvas.tallSize, "and exports vertical")
+        XCTAssertEqual(exported.frameSize(t, room: false), CGSize(width: 1080, height: 1920), "the camera's own frame without the expansion is as it was")
+
+        // Another shape takes it off.
+        edit.pickFrame(.wide)
+        XCTAssertNil(edit.timeline.room)
+        XCTAssertEqual(edit.frame, .wide)
+    }
+
 }

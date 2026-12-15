@@ -1700,7 +1700,7 @@ final class EditorModel: ObservableObject {
     /// Worked out by the compositor's own `roomArea`, so the editor and the export agree. Otherwise the whole frame.
     var blurArea: CGRect {
         guard let media, let look = media.room(timeline), blursInRoom else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
-        return SceneCompositor.roomArea(camera: cameraShapeAtHead, place: look.place, size: RoomCanvas.size)
+        return SceneCompositor.roomArea(camera: look.shape(of: cameraShapeAtHead), place: look.place, size: look.size)
     }
 
     /// The layout at the playhead, and the size of the screen there. Without a screen, Camera and no screen.

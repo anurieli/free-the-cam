@@ -143,7 +143,7 @@ package struct EditMedia {
     /// The finished picture, in pixels.
     /// The edited picture's size. `room: false`: the camera's frame as without a room, which is what the raw package describes, since it carries the recordings, not the room's picture.
     package func frameSize(_ t: Timeline, room withRoom: Bool = true) -> CGSize {
-        if withRoom, room(t) != nil { return RoomCanvas.size }
+        if withRoom, let look = room(t) { return look.size }
         return frame(t).size(camera: uprightSize(t))
     }
 

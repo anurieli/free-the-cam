@@ -21,6 +21,16 @@ package enum RoomSize: String, Codable, CaseIterable, Identifiable {
         case .large: "Large"
         }
     }
+
+    /// For a vertical expansion, the shape of the camera's picture that is kept (width over height): the camera is cut in from its sides to it, and the part kept spans the picture's whole width.
+    /// nil: the whole camera. Small keeps all of it, so you are the smallest; Large keeps a square, so you are the biggest.
+    package var tallShape: Double? {
+        switch self {
+        case .small: nil
+        case .medium: 4.0 / 3.0
+        case .large: 1
+        }
+    }
 }
 
 /// A room made for the take's camera to sit in: `Rooms/<id>/room.json`. Dates are ISO 8601 in the file.
@@ -64,8 +74,13 @@ package struct Room: Codable, Equatable, Identifiable {
     package var model: String
     /// The setting (a saved room shown as a tile) this one was made again from, for a take framed differently. nil: a setting of its own. Always the original, never another remake.
     package var from: UUID?
+    /// true: a vertical expansion, 2160 x 3840, made around a camera picture cut in from its sides (`size.tallShape`) that spans the picture's width. nil: a horizontal one, 3840 x 2160. New in 1.62.
+    package var tall: Bool?
 
-    package init(schema: String = Room.schema, id: UUID = UUID(), name: String, made: Date = Date(), frame: Box, desk: Double? = nil, camera: Pixels, size: RoomSize, words: String, model: String, from: UUID? = nil) {
+    /// A vertical expansion.
+    package var isTall: Bool { tall == true }
+
+    package init(schema: String = Room.schema, id: UUID = UUID(), name: String, made: Date = Date(), frame: Box, desk: Double? = nil, camera: Pixels, size: RoomSize, words: String, model: String, from: UUID? = nil, tall: Bool = false) {
         self.schema = schema
         self.id = id
         self.name = name
@@ -77,6 +92,7 @@ package struct Room: Codable, Equatable, Identifiable {
         self.words = words
         self.model = model
         self.from = from
+        self.tall = tall ? true : nil
     }
 }
 

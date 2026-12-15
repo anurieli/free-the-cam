@@ -26,11 +26,12 @@ package enum KIE {
         /// GPT Image paints where the mask is clear; Nano Banana 3 where it is white. Both keep what is solid black.
         package var whiteMask: Bool { self == .nanoBanana3 }
 
-        func input(prompt: String, images: [URL], mask: URL) -> [String: Any] {
+        /// `tall`: a vertical canvas, 9:16, which comes back at 2160 x 3840.
+        func input(prompt: String, images: [URL], mask: URL, tall: Bool = false) -> [String: Any] {
             switch self {
             case .gptImage26:
                 return ["prompt": prompt, "input_urls": images.map(\.absoluteString), "mask_url": mask.absoluteString,
-                        "aspect_ratio": "16:9", "resolution": "4K", "quality": "high", "output_format": "png"]
+                        "aspect_ratio": tall ? "9:16" : "16:9", "resolution": "4K", "quality": "high", "output_format": "png"]
             case .nanoBanana3:
                 // With a mask the shape must be "auto": it comes back the canvas's shape, a little bigger, and is lined up like any answer.
                 return ["prompt": prompt, "image_input": images.map(\.absoluteString), "mask_url": mask.absoluteString,
@@ -119,9 +120,9 @@ package enum KIE {
 
     /// Asks KIE to make the room. Gives back the task to wait for.
     /// `images[0]` is the canvas, the picture that is changed; the rest show KIE the room it is set in (`sheet`) and his microphone on its stand (`mic`). `mask` is the canvas's mask, the same size as it:
-    /// clear is painted, solid is kept. The canvas is 16:9, and comes back at 3840 x 2160.
-    package static func start(prompt: String, images: [URL], mask: URL, model: ImageModel = .gptImage26, key: String, send: Send) async throws -> String {
-        let input = model.input(prompt: prompt, images: images, mask: mask)
+    /// clear is painted, solid is kept. The canvas is 16:9, and comes back at 3840 x 2160; with `tall` it is 9:16, and comes back at 2160 x 3840.
+    package static func start(prompt: String, images: [URL], mask: URL, model: ImageModel = .gptImage26, tall: Bool = false, key: String, send: Send) async throws -> String {
+        let input = model.input(prompt: prompt, images: images, mask: mask, tall: tall)
         var request = URLRequest(url: createURL, timeoutInterval: 60)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -195,14 +196,23 @@ package enum KIE {
         }
     }
 
-    /// The rules every room is made by. Each line is there because a room came back wrong without it: a second lamp beside the real one, a new wall starting at the frame's edge,
-    /// a mount at the frame's edge painted out, a mic sharper below the frame than in it, a boom arm across the desk, a laptop drawn half over the frame.
-    /// It opens by naming the three images and the things that never change, so KIE knows the set before it reads the rules.
-    package static let guide = """
+    /// The opening of the rules: the three images and the set that never changes.
+    package static let guideIntro = """
     Widen this photograph into the person's studio. You are given three images. The first is the canvas to paint on. The second is the reference room: the fixed set this picture is always placed in. The third is the microphone sheet: the person's own microphone, whole, on its stand. The set never changes: a walnut desk; on it an open black MacBook Pro with a Cut The Edge sticker, a notebook with a pen, a matte black Cut The Edge mug, and the microphone on its slim stand; around it a framed poster, a fiddle-leaf plant, and a walnut bookcase with a small bronze statue. Your job is to show that same set from this photo's exact camera position, in this photo's light.
+    """
 
+    /// What the canvas is, for a horizontal expansion: the photo in the middle, gray at its sides and above it, brown below it.
+    package static let guideCanvas = """
     The first image is a canvas: a real photo sits in the middle, flat gray surrounds it at its sides and above it, and a flat brown shape lies below it. Paint only the gray and the brown, so the finished picture is one single photograph, taken by the same camera at the same moment with a wider lens. Nobody may be able to tell where the original photo ended.
+    """
 
+    /// What the canvas is, for a vertical expansion: the photo spans the width, gray above it, brown below it.
+    package static let guideCanvasTall = """
+    The first image is a canvas: a real photo spans its full width, flat gray lies above it, and a flat brown shape lies below it. Paint only the gray and the brown, so the finished picture is one single tall photograph, taken by the same camera at the same moment, as if it had seen more above and below. Nobody may be able to tell where the original photo ended.
+    """
+
+    /// The rules for the photo, its edges and the camera, for both shapes.
+    package static let guideRules = """
     The photo
     - Leave every pixel of the photo as it is. Do not move, resize, recolor, relight, sharpen or redraw it, and do not remove or tidy anything in it.
     - Dark, blurred or half-seen things at the very edge of the photo (equipment, a mount, a monitor, a door, a curtain) are real objects. Keep them, and finish them just outside the photo: each one ends close to the edge it is cut by, small and out of focus. It never grows, and never reaches across the room or over the desk.
@@ -219,6 +229,10 @@ package enum KIE {
     - Above the photo is more of the wall its top edge shows, going straight up, in exactly the color and brightness it has at the photo's top edge.
     - The same focus. What is close to the camera (a microphone, the near desk) is as blurred outside the photo as it is inside, and the background is as soft as the photo's background. Nothing outside is sharper or cleaner than the photo.
     - The same exposure, white balance, contrast, color and grain. Light comes only from the sources the photo shows or implies, and falls off with distance from them. Just outside each edge, the brightness and color are the same as just inside it.
+    """
+
+    /// The desk, for a horizontal expansion: an ordinary desk with the room beside it.
+    package static let guideDesk = """
 
     The desk
     - The person sits at an ordinary home desk, about 160 cm wide, seen from the camera's side of it. It is a normal desk, not a long table or a counter, and it does not reach the sides of the room.
@@ -227,10 +241,32 @@ package enum KIE {
     - A microphone the photo's bottom edge cuts through is finished below it exactly as the section on the microphone says.
     - Anything else the bottom edge cuts through continues below it without a break, and only once.
     - No hands, arms, sleeves or any other part of a person outside the photo. No other people.
+    """
 
+    /// The desk, for a vertical expansion: the photo spans the picture, so the desk spans it too and runs off both sides.
+    package static let guideDeskTall = """
+    The desk
+    - The person sits at an ordinary home desk, seen from the camera's side of it. The photo spans the whole width of the picture, so the desk spans it too: its far edge is one straight level line exactly along the bottom edge of the photo, from the left side of the picture to the right side, so the desk hides the person's body below the photo.
+    - The brown shape is the desk's top, and only that. It runs from the photo's bottom edge down to the bottom of the picture and off both sides of the picture. The desk top fills the whole brown shape, and nothing but the desk top is painted there. There is no desk end, wall or floor beside it.
+    - A microphone the photo's bottom edge cuts through is finished below it exactly as the section on the microphone says.
+    - Anything else the bottom edge cuts through continues below it without a break, and only once.
+    - No hands, arms, sleeves or any other part of a person outside the photo. No other people.
+    """
+
+    /// How the finished picture looks, for both shapes.
+    package static let guideFinish = """
     Finish
     - A real, lived-in room photographed as it is: natural and slightly imperfect, nothing staged or glossy. No text or logos other than the ones the reference images show. No borders, frames, vignettes, split screens or leftover gray or flat brown.
+    
     """
+
+    /// The rules every room is made by, for a horizontal expansion. Each line is there because a room came back wrong without it: a second lamp beside the real one, a new wall starting at the frame's edge,
+    /// a mount at the frame's edge painted out, a mic sharper below the frame than in it, a boom arm across the desk, a laptop drawn half over the frame.
+    /// It opens by naming the three images and the things that never change, so KIE knows the set before it reads the rules.
+    package static let guide = [guideIntro, guideCanvas, guideRules, guideDesk, guideFinish].map { $0.trimmingCharacters(in: .newlines) }.joined(separator: "\n\n")
+
+    /// The same rules for a vertical expansion: the photo spans the picture's width, so there is no room beside it, only above it and a desk below it.
+    package static let guideTall = [guideIntro, guideCanvasTall, guideRules, guideDeskTall, guideFinish].map { $0.trimmingCharacters(in: .newlines) }.joined(separator: "\n\n")
 
     /// The picture of the room every take is set in, the same one every time, so two takes look like one room: a walnut desk with the Cut The Edge laptop, a notebook and the black Cut The Edge mug,
     /// a framed poster on the left wall, a plant and a bookcase with a small statue at the right, a flat ceiling with crown moulding. Its middle, where the frame and the frame's own walls go, is flat gray:
@@ -279,10 +315,21 @@ package enum KIE {
     /// Added to a room the person describes: the desk and what is on it stay the reference's, the rest of the reference room is the default room's.
     package static let ownRoom = "- From the reference, this room keeps only the desk and what is on it. The reference's poster, plant, bookcase, floor and ceiling are left out, unless this room is said to have them."
 
+    /// The room every vertical take gets unless the person describes another. The view is narrow, so the photo's own room fills the width: only the wall above it and the desk below it are made.
+    package static let defaultRoomTall = """
+    - The view is tall and narrow: the photo spans the whole width of the picture, so the poster, the plant and the bookcase of the reference room are beside this view and are not added. Only what the photo itself already shows of them stays, finished where its edges cut it.
+    - Above the photo, the wall its top edge shows goes straight up, in the photo's own wall color and light, to the same flat ceiling with its crown moulding and small recessed lights from the reference room. Nothing else hangs on it or stands against it, except what the photo's top edge cuts through, which carries on where it is, as far as it really goes.
+    - Below the photo is the reference room's desk, with each thing where the reference has it: the open MacBook on the left, the notebook with its pen and the mug on the right, the microphone's stand in the middle. Nothing else is added: no other furniture.
+    - Where the reference is gray, the room is the photo's own room, carried on from the photo's top edge by the rules above. No door, wall corner or beam is invented there.
+    """
+
     /// What KIE is told for a room: the rules, what every room has, his microphone and its stand, then the room the person wished for, or the default one (for no wish, or the default one's own words, as a saved room keeps them).
-    package static func words(_ wish: String) -> String {
+    /// `tall`: for a vertical expansion, with the rules and the default room made for it.
+    package static func words(_ wish: String, tall: Bool = false) -> String {
         let clean = wish.trimmingCharacters(in: .whitespacesAndNewlines)
-        return guide + "\n\nThe reference room\n" + reference + "\n\nThe microphone\n" + microphone + "\n\nThe room\n" + (clean.isEmpty || clean == defaultRoom ? defaultRoom : clean + "\n" + ownRoom)
+        let standard = tall ? defaultRoomTall : defaultRoom
+        return (tall ? guideTall : guide) + "\n\nThe reference room\n" + reference + "\n\nThe microphone\n" + microphone + "\n\nThe room\n"
+            + (clean.isEmpty || clean == defaultRoom || clean == defaultRoomTall ? standard : clean + "\n" + ownRoom)
     }
 }
 
