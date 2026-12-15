@@ -1,7 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// Command-line checks: `Recorder --selftest synthetic <dir>` (no camera needed), add `hold` to record until killed,
+/// Command-line checks: `Recorder --selftest synthetic <dir>` (no camera needed), add `hold` to record until killed
+/// and `--selftest recover <dir>` to finish what that left, as the app does when it opens,
 /// or `Recorder --selftest live <dir>` (real camera and mic: record 20, pause 5, record 20 with a 5 s mute).
 package enum SelfTest {
     package static func run(_ args: [String]) -> Never {
@@ -10,10 +11,24 @@ package enum SelfTest {
         let mode = rest.first ?? "synthetic"
         let root = URL(fileURLWithPath: rest.count > 1 ? rest[1] : NSTemporaryDirectory())
         if mode == "live" { live(root) }
+        if mode == "recover" { recover(root) }
         synthetic(root, hold: rest.contains("hold"))
     }
 
     private static func say(_ s: String) { FileHandle.standardOutput.write((s + "\n").data(using: .utf8)!) }
+
+    private static func recover(_ root: URL) -> Never {
+        Task {
+            let found = await CutShort.find(in: root)
+            for one in found {
+                say("RECOVERED \(one.name) \(one.take.duration) s, \(one.take.segments.count) part(s), \(one.json?.lastPathComponent ?? "no take file")")
+                one.note.done()
+            }
+            if found.isEmpty { say("NOTHING") }
+            exit(0)
+        }
+        dispatchMain()
+    }
 
     private static func synthetic(_ root: URL, hold: Bool) -> Never {
         let files = try! CaptureEngine.newFiles(root: root, date: Date())
@@ -37,7 +52,19 @@ package enum SelfTest {
         }
         v.resume(); a.resume()
         say("FILE \(files.movie.path)")
-        if hold { while true { sleep(60) } }
+        if hold {
+            let note = try! LiveNote(LiveFacts(movie: "", startedAt: Date(), camera: "Made up", mic: "Made up", codec: "hevc", fps: 30), movie: files.movie, in: root)
+            let session = TakeSession(
+                info: .init(startedAt: Date(), movieFile: files.movie.lastPathComponent, wavFile: files.wav.lastPathComponent, width: 1280, height: 720, fps: 30,
+                            codec: "hevc", droppedFrames: 0, camera: "Made up", mic: "Made up", sampleRate: 48000),
+                script: nil, line: 0, muted: false)
+            let writer = TakeFileWriter(files)
+            while true {
+                sleep(5)
+                writer.saveSoon(session.take(at: take.seconds(at: clock.time)))
+                Disk.flush([files.movie, files.wav, note.url])
+            }
+        }
         func wait(_ s: Double) { Thread.sleep(forTimeInterval: s) }
         wait(4); take.pause(at: clock.time); say("paused at \(take.seconds(at: clock.time))")
         wait(2); take.resume(at: clock.time)

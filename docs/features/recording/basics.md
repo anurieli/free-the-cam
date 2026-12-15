@@ -18,6 +18,11 @@ Record, pause, stop, mute, throw away.
 - Pressing Record with the camera off turns it on, and starts when picture and sound arrive.
 - Mirror flips a camera's picture for new takes. It only says so in the take's edit.
 - A pause leaves no gap: one take is one video.
+- Nothing said is lost. Whatever stops a take, it is saved up to that moment and shows in the list, and a message says why it stopped.
+- If the app or the Mac stops, the next start finishes the take: its length, mirror, sound, second camera and name are as if Stop had been pressed, and it is copied or sent like any other. The message says how long it is and where. A part that was going into an older take becomes a take of its own.
+- A frozen camera doesn't stop a take while sound arrives. The last picture is held, so the voice stays in the video. When neither arrives for 10 seconds, the take is stopped and saved.
+- A mic that goes quiet doesn't stop a take, but a message says your voice isn't being recorded. The video gets silence there, because a movie waits for its sound: without it, nothing more reaches the disk.
+- A Mac that goes to sleep stops and saves the take first. It never carries on by itself after waking.
 - Mute writes silence, so sound and picture stay together.
 - Restart and Cancel sit right above the record button, and only show while recording. What they throw away goes to the Trash and can be put back.
 - Nobody waits for a take to be copied before recording the next one.
@@ -50,6 +55,7 @@ Record, pause, stop, mute, throw away.
 8. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
 9. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, Free the Cam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
 10. To zoom, click Picture and move Zoom, or click 1x, 1.5x, 2x or 3x. With an iPhone, 0.5x is its wider lens. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
+11. If something goes wrong while you record, open Free the Cam again. The take is in the list, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
 
 ## Decisions
 
@@ -74,6 +80,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-12 | Paused playback showed the raw file over the preview: not mirrored, zoomed or framed, so the picture jumped when it started. | It plays in the camera's own place, with the same mirror, zoom, frame and corners as the live picture. The screen part stays live. |
 | 2026-12-12 | Space after playing to the end, or with the playhead in the last second or two before the pause, played the whole take from 0:00. That last bit is still being saved. | After the end, Space plays your last sentence again. In the part still being saved, it plays from 2 seconds before what is saved ends. |
 | 2026-12-14 | An iPhone couldn't be set to 0.5x: the phone's screen has no lens choice, the app had no button for it, and no click on 0.5 had reached the phone. The first zoom button was called Wide, so there was no 1x to go back to, and it was greyed out when in use. | A 0.5x button for iPhones with two lenses, Wide is now 1x, and the one in use is filled in. |
+| 2026-12-15 | Whatever happens mid-take, nothing may be lost. After a crash the video played, but up to 2 seconds were gone, its length was wrong, the second camera wasn't attached and nothing said so. When the camera froze, what was said after it was not in the video. Sleep during a take did nothing. | Half-second pieces, silence for a mic that stopped, a note that lets the next start finish the take, the last picture held, and a stop before sleep. Carrying on after waking was left out: the camera can come back as another one. |
 
 ## Code
 

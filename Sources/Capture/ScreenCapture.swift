@@ -332,7 +332,7 @@ package final class ScreenWriter {
     private func open(_ dims: CGSize) throws {
         guard !FileManager.default.fileExists(atPath: url.path) else { throw RecorderError("\(url.lastPathComponent) already exists") }
         let w = try AVAssetWriter(outputURL: url, fileType: .mov)
-        w.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
+        w.movieFragmentInterval = TakeWriter.piece
         let i = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: Int(dims.width), AVVideoHeightKey: Int(dims.height),
             AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Self.bits(dims), AVVideoMaxKeyFrameIntervalDurationKey: 1],

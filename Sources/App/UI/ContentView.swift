@@ -325,7 +325,16 @@ private struct Notices: View {
                     Button("Keep ProRes") { model.codecAsked = true }.focusable(false).help("Doesn't ask again. You can change it in Settings.")
                 }
             }
-            if model.noPicture, let format = model.format {
+            if model.noSound, !model.noPicture {
+                notice("The mic stopped sending sound. What you say now is not recorded. Stop, then check the mic.", .red, text: .white) {
+                    Button("Stop and save") { model.stop() }.focusable(false).howTo("If something goes wrong")
+                }
+            }
+            if model.noPicture, model.state == .recording {
+                notice("The camera stopped sending a picture. Your sound is still being saved, with the last picture held. Stop, then reconnect the camera.", .red, text: .white) {
+                    Button("Stop and save") { model.stop() }.focusable(false).howTo("If something goes wrong")
+                }
+            } else if model.noPicture, let format = model.format {
                 notice("No picture is coming from the camera at \(format.label). Reconnect it here. If that doesn't help, turn the camera off, unplug it, plug it back in and turn it on. On an Osmo, then tap Webcam.", .red, text: .white) {
                     Button("Reconnect") { model.reconnectCamera() }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Turns the camera's picture off and on again.")
                     if let lower = model.smallerFormat {
