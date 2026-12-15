@@ -74,7 +74,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Marking mistakes", group: "Recording", note: "Mark what went wrong while you record. Nothing is deleted, and you can put it back later.", entries: [
             .init(name: "Scrap", keys: ["X"],
-                  text: "Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds."),
+                  text: "Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. It goes past parts that are already cut, so every press cuts something new. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds."),
             .init(name: "Cut in", keys: ["I"],
                   text: "Marks where a bad part starts. Press Cut out where it ends."),
             .init(name: "Cut out", keys: ["O"], text: "Marks where the bad part ends. Press Cut in first."),
@@ -327,7 +327,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
-            .init(name: "Version 1.56", text: "Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video."),
+            .init(name: "Version 1.58", text: "Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video."),
             .init(name: "Version 1.53", text: "Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports."),
             .init(name: "Version 1.51", text: "The AI settings have a list on the left. Connections is the one place to connect Claude, ChatGPT, Ollama and KIE, and shows what is connected. Clean up, Fillers and repeats, and Scripts each pick their own AI and model, with their instructions on the same page. Learning has a switch for edits and one for scripts. Every gear opens its own page."),
             .init(name: "Version 1.50", text: "Training data. Everything the AI learns from you, the scripts and your ratings, your Clean up decisions and your room feedback, is now in one folder on this Mac, a folder for each feature. Settings, AI, Training data shows it, exports a copy, or clears it. What you had before is moved in by itself."),

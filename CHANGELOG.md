@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.56 (2026-12-15)
+## 1.58 (2026-12-15)
 
 - Whatever happens while you record, the take is saved up to that moment (ARI-623). If the app or the Mac stops, the next start finishes the take, puts it in the list and says how long it is. At most about half a second is missing, where it used to be up to 2 seconds. A power cut can cost up to the last 5 seconds or so.
 - If the camera freezes while you talk, your sound goes on in the video, with the last picture held. Before, the video ended where the picture did. A message says so, with Stop and save.
@@ -10,6 +10,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - If the Mac goes to sleep during a take, it is stopped and saved first.
 - Quitting right after recording into an older take waits until the new part is in it, up to 10 seconds.
 - A take that ends because its disk is full or gone says how long it really is.
+
+## 1.56 (2026-12-15)
+
+- Scrap pressed again always cuts a sentence that was not cut yet. It goes past parts that are already red, so it no longer gets stuck on them after you said something again and scrapped that too.
+- Pressing Scrap quickly keeps going back, also when you are still finishing a word or the room is noisy. Before, any sound started a new cut over the same sentence.
+- Cuts that overlap are one red on the recording bar, not a darker red. With everything before it cut, Scrap says Nothing left to cut.
 
 ## 1.55 (2026-12-14)
 
