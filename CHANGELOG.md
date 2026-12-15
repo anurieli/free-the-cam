@@ -2,9 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.56 (2026-12-15)
+## 1.57 (2026-12-15)
 
 - An iPhone's 0.5x and 1x now hold. The app tells the phone its lens again after the camera starts or comes back from a pause, and clicking the filled-in button does too. Before, 0.5x could stay filled in over a closer picture (ARI-610).
+
+## 1.56 (2026-12-15)
+
+- Scrap pressed again always cuts a sentence that was not cut yet. It goes past parts that are already red, so it no longer gets stuck on them after you said something again and scrapped that too.
+- Pressing Scrap quickly keeps going back, also when you are still finishing a word or the room is noisy. Before, any sound started a new cut over the same sentence.
+- Cuts that overlap are one red on the recording bar, not a darker red. With everything before it cut, Scrap says Nothing left to cut.
 
 ## 1.55 (2026-12-14)
 

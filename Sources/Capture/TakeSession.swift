@@ -174,24 +174,50 @@ package final class TakeSession {
     }
 
     /// What Scrap would cut now. `again` is the cut it makes longer: pressing it again, however long after, goes back another sentence until something new is said.
-    /// With words, speech in the last moment counts too: its words may not be written yet.
+    /// It always reaches something not cut yet. With nothing left to cut, `start` stays where it is: at `now`, or at the start of `again`.
     package func scrapSpan(at now: Double, rule: ScrapRule, words: [Word] = []) -> (start: Double, end: Double, again: Int?) {
-        if let i = marks.indices.last, case let .cut(start, end, .scrap, _) = marks[i], now >= end,
-           words.isEmpty ? sound(from: end, to: now) < 0.5
-               : !words.contains(where: { $0.start >= end - 0.05 }) && sound(from: max(end, now - 1.5), to: now) < 0.5 {
-            return (sentence(before: start, rule, words) ?? back(start, rule, words), now, i)
+        if let i = marks.indices.last, case let .cut(start, end, .scrap, _) = marks[i], now >= end, !saidMore(since: end, now, words) {
+            return (uncut(before: start, rule, words) ?? start, now, i)
         }
-        return (sentence(before: now, rule, words) ?? back(now, rule, words), now, nil)
+        return (uncut(before: now, rule, words) ?? now, now, nil)
     }
 
+    /// False when there is nothing left to cut.
     @discardableResult
     package func scrap(at now: Double, rule: ScrapRule = .init(), words: [Word] = []) -> Bool {
         let span = scrapSpan(at: now, rule: rule, words: words)
         if let i = span.again {
+            guard case let .cut(start, _, _, _) = marks[i], span.start < start else { return false }
             marks[i] = .cut(start: span.start, end: span.end, reason: .scrap, lines: nil)
             return true
         }
         return addCut(from: span.start, to: span.end, .scrap)
+    }
+
+    /// Something new was said after the last Scrap. Never within a second of it: that is the end of a word, a click or a sigh, not another try.
+    /// With words, speech in the last moment counts too: its words may not be written yet. In a room that is never quiet, only words tell.
+    private func saidMore(since end: Double, _ now: Double, _ words: [Word]) -> Bool {
+        if now - end < 1 { return false }
+        if words.isEmpty { return sound(from: end, to: now) >= 0.5 }
+        if words.contains(where: { $0.start >= end - 0.05 }) { return true }
+        return sound(from: max(end, now - 1.5), to: now) >= 0.5 && levels.reversed().prefix { $0.t > now - 30 }.contains { $0.db < Self.silenceDB }
+    }
+
+    /// The start of the last sentence before `t` that is not cut yet, going past every cut on the way. nil when all of it is cut.
+    private func uncut(before t: Double, _ rule: ScrapRule, _ words: [Word]) -> Double? {
+        let cuts = marks.compactMap { mark -> (start: Double, end: Double)? in
+            if case let .cut(start, end, _, _) = mark { return (start, end) } else { return nil }
+        }
+        var edge = t
+        while edge > 0.05 {
+            if let on = cuts.first(where: { $0.start < edge && $0.end >= edge }) { edge = on.start; continue }
+            let from = sentence(before: edge, rule, words) ?? back(edge, rule, words)
+            guard let last = cuts.filter({ $0.end < edge }).max(by: { $0.end < $1.end }), from < last.end else { return from }
+            // The sentence runs into a cut: what was said after that cut, if anything was, or on to before it.
+            if sound(from: last.end, to: edge) >= 0.5 || words.contains(where: { $0.start >= last.end - 0.05 && $0.end <= edge + 0.05 }) { return last.end }
+            edge = last.start
+        }
+        return nil
     }
 
     /// Any part of it.

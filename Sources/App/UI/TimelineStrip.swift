@@ -299,7 +299,7 @@ struct TimelineStrip: View {
                 Text(amount(picked)).foregroundStyle(.white)
             }
         } else if let done = bar.done {
-            Text("Cut \(amount(done))").foregroundStyle(.red).bold() + Text("  X again cuts more. Cmd Z puts it back.")
+            Text("Cut \(amount(done))").foregroundStyle(.red).bold() + Text(bar.next == nil ? "  Cmd Z puts it back." : "  X again cuts more. Cmd Z puts it back.")
         } else if let next = bar.next {
             Text("X cuts \(amount(next))").foregroundStyle(Color(red: 1, green: 0.6, blue: 0.55))
         } else if bar.words == .no {
@@ -367,7 +367,7 @@ struct TimelineStrip: View {
             context.fill(Path(box(m.start, m.end)), with: .color(Color(white: 0.45)))
             context.draw(Text("Muted").font(.system(size: 11)), at: CGPoint(x: box(m.start, m.end).midX, y: body.midY))
         }
-        for c in cuts where !axis.closed && c.upperBound > from {
+        for c in Self.joined(cuts) where !axis.closed && c.upperBound > from {
             context.fill(Path(roundedRect: box(c.lowerBound, c.upperBound), cornerRadius: 5), with: .color(.red.opacity(0.55)))
         }
         if let next = clock.bar.next {
@@ -429,6 +429,13 @@ struct TimelineStrip: View {
             head.addLine(to: CGPoint(x: px, y: ruler - 2))
             head.closeSubpath()
             context.fill(head, with: .color(.white))
+        }
+    }
+
+    /// Cuts that overlap are one, so a part cut twice is not a darker red.
+    static func joined(_ cuts: [ClosedRange<Double>]) -> [ClosedRange<Double>] {
+        cuts.sorted { $0.lowerBound < $1.lowerBound }.reduce(into: []) { out, c in
+            if let last = out.last, c.lowerBound <= last.upperBound { out[out.count - 1] = last.lowerBound...max(last.upperBound, c.upperBound) } else { out.append(c) }
         }
     }
 

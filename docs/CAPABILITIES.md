@@ -91,7 +91,7 @@ Marks are notes saved with the take. They never change the video.
 | Look back on the recording bar: scroll, zoom, whole take | Scroll, pinch, `Cmd +`, `Cmd -`, `Cmd 0` | Logic tested, controls built |
 | Cut an older part while recording | Click a sentence, then `Delete` | Logic tested, controls built |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
-| Scrap again goes back a sentence each press, to the start; the bar zooms out | `X` again | Logic tested, built. Not tried by hand |
+| Scrap again goes back a sentence each press, past what is already cut, to the start; the bar zooms out | `X` again | Logic tested, built. Not tried by hand |
 | Paused new take: play back from a click, in the camera's place, mirrored, zoomed and framed like it | Click the bar, `Space` | Logic tested, built. Not tried by hand |
 | Paused new take: continue recording at the end | `Return`, or Continue recording | Logic tested, built. Not tried by hand |
 | Paused new take: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
@@ -330,7 +330,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 Mark what went wrong while you record. Nothing is deleted, and you can put it back later.
 
-- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
+- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. It goes past parts that are already cut, so every press cuts something new. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
 - **Cut in** (`I`): Marks where a bad part starts. Press Cut out where it ends.
 - **Cut out** (`O`): Marks where the bad part ends. Press Cut in first.
 - **Back line** (`B`): Redo a line of your script. The script goes back one line, and your last try at that line is marked to cut. To go back further, click an earlier line.

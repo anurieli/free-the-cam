@@ -45,7 +45,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Back line](features/recording/marks.md) | Go back a line of your script and mark the bad try | Built |
 | [Star](features/recording/marks.md) | Mark a moment you liked | Built |
 | [Move or undo a mark](features/recording/marks.md) | Undo the last mark, or move the one you just made with the keys or by dragging | Built |
-| [Scrap goes back as far as you press](features/recording/marks.md) | Pressing Scrap again keeps extending the cut back a sentence at a time, to the start, until you say something new. The bar zooms out to show it | Built |
+| [Scrap goes back as far as you press](features/recording/marks.md) | Pressing Scrap again keeps extending the cut back a sentence at a time, past parts already cut, to the start, until you say something new. The bar zooms out to show it | Built |
 | [Edit while paused](features/recording/basics.md) | While a new take is paused: play it back from where you click, split, bring a cut back, then continue recording at the end | Built |
 | [Show cuts while paused](features/recording/marks.md) | While paused, hide the cut parts on the recording bar to see only what stays. They are still there. Remembered | Built |
 | [Scrub back and cut an older part](features/recording/marks.md) | Scroll back on the recording bar, zoom, click a sentence or drag over any part, and cut it | Built |
