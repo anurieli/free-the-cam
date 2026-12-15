@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## Next: ARI-642
+
+- Jobs. Claude can make something from your takes in the background, and a new room shows all of it: what is working, what needs you, every step, every file and what it cost. Say what to change and it makes a new version. Off until you turn on Let Claude work in the background, in Settings, AI, Overlays. It needs Claude Code.
+- A job runs inside macOS's sandbox. It writes only in its own folder, can't change a recording, reaches only Claude's service and a few places for icons and fonts, and can't read passwords. If the sandbox can't be made, the job doesn't start.
+- Two jobs at once, one render at a time, and no render while you record.
+- AI programs get `start_job`, `log_step`, `may_spend`, `ask_person`, `finish_job`, `list_jobs` and `get_job`, so what a session of your own makes shows up in Jobs too.
+- What you ask to change in a job is kept as a lesson for its skill, in the Training folder, `jobs/`.
+
 ## 1.64 (2026-12-15)
 
 - If you have Footage, it lists your takes where they are, so you can search them with your other clips (ARI-639). Nothing is copied, and Footage can't move or delete a take. It keeps up when a take is recorded, renamed, moved or trashed. To describe a take, Footage sends its words and four pictures to Claude. The switch is List takes in Footage, in Settings. Needs a Footage with `footage takes`.

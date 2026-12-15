@@ -106,6 +106,31 @@ package struct JobStore {
         return to as URL?
     }
 
+    // MARK: When things were moved
+
+    private func projects() -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []).filter { $0.pathExtension == Package.ext }
+    }
+
+    /// Where a round is now. A take moves to another project with its exports, and a project can be renamed.
+    package func place(of r: Job.Result, in found: Found) -> URL {
+        let url = found.place(of: r), fm = FileManager.default
+        guard !fm.fileExists(atPath: url.path), !r.path.hasPrefix("jobs/") else { return url }
+        return projects().map { $0.appendingPathComponent("exports").appendingPathComponent(url.lastPathComponent) }.first { fm.fileExists(atPath: $0.path) } ?? url
+    }
+
+    /// The same take where it is now. Its file keeps its name.
+    package func now(_ i: Job.Input) -> Job.Input {
+        let fm = FileManager.default, name = i.url.lastPathComponent
+        guard i.kind == .take, !fm.fileExists(atPath: i.path),
+              let project = projects().first(where: { fm.fileExists(atPath: $0.appendingPathComponent("media/" + name).path) }) else { return i }
+        var out = i, called = project.deletingPathExtension().lastPathComponent
+        if called == "Inbox" { called = "Unsorted" }
+        out.path = project.appendingPathComponent("media/" + name).path
+        out.id = called + "/" + i.url.deletingPathExtension().lastPathComponent
+        return out
+    }
+
     // MARK: Files
 
     package struct File: Equatable, Identifiable {

@@ -107,11 +107,13 @@ final class AppModel: ObservableObject {
     /// Watches for a click away from the script being edited.
     private var clicks: Any?
     let library = TakeLibrary()
+    let jobs = JobCenter()
     let markSettings = MarkSettings()
     let scene = SceneModel()
 
     @Published private(set) var state: EngineState = .idle {
         didSet {
+            jobs.recording(state != .idle)
             if state != .idle {
                 tour.cancel()
                 // No script is written during a take. A cancelled one makes no file.
@@ -219,6 +221,7 @@ final class AppModel: ObservableObject {
     @Published var room = AppRoom.record
     /// Whether the camera was on when Record was left.
     private var wakeCamera = false
+    var jobTicks = 0
     /// The Cutting room's takes are on screen.
     var showTakes: Bool {
         get { room == .cutting && edit == nil && over == nil }
@@ -226,6 +229,8 @@ final class AppModel: ObservableObject {
             if !newValue { room = .record } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
         }
     }
+    /// A room without the camera is on screen.
+    private var away: Bool { room != .record && edit == nil && over == nil }
     @Published var codec = VideoCodecChoice(rawValue: UserDefaults.standard.string(forKey: "codec") ?? "") ?? .hevc {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
@@ -426,6 +431,7 @@ final class AppModel: ObservableObject {
         }
         if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
         library.reload()
+        jobs.use(library.root)
         finishCutShort()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -444,7 +450,7 @@ final class AppModel: ObservableObject {
         }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
         requestTimer = repeating(0.5) { [weak self] in self?.takeRequests(); self?.edit?.checkPeek(); self?.edit?.checkSoundPeek() }
-        noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera() }
+        noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera(); self?.lookAtJobs() }
         useMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
             MainActor.assumeIsolated { self?.lastUse = Date() }
             return event
@@ -1160,6 +1166,7 @@ final class AppModel: ObservableObject {
         over = nil
         closeEditor()
         library.use(TakeLibrary.root(in: chosen))
+        jobs.use(library.root)
         checkDisk()
     }
 
@@ -1205,7 +1212,7 @@ final class AppModel: ObservableObject {
         guard state == .idle, over == nil, !warming, !placing, asked == nil else { return show("Stop the take first") }
         guard new == .record || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
-        if new == .cutting, room == .record {
+        if new != .record, room == .record {
             // Nobody sees the picture there, so the camera rests. It comes back on with Record if it was on.
             wakeCamera = engine.isOn
             if voice.isOn { voice.toggle() }
@@ -1214,7 +1221,8 @@ final class AppModel: ObservableObject {
         let was = room
         room = new
         if new == .record, was != .record, wakeCamera { turnOn() }
-        if new == .record { pickNone() }
+        if new != .cutting { pickNone() }
+        if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
     }
 
     func recordOver() {
@@ -1375,6 +1383,7 @@ final class AppModel: ObservableObject {
     }
 
     func renameProject(_ old: String, to name: String) throws {
+        if let why = jobs.busy(project: Package.url(old, in: library.root)) { throw TakeLibrary.Problem(why) }
         try release(library.takes.filter { $0.project == old })
         try library.renameProject(old, to: name)
     }
@@ -1429,6 +1438,7 @@ final class AppModel: ObservableObject {
             if take.name == active?.files.baseName { return "Stop the take first" }
             if placing || over?.take.id == take.id { return "Finish recording into this take first" }
             if isExporting(take) { return "\(take.title) is being exported. Try again when it's done." }
+            if let why = jobs.busy(take.movie) { return why }
         }
         return nil
     }
@@ -1497,7 +1507,10 @@ final class AppModel: ObservableObject {
         done?()
     }
 
-    func willQuit() { handoff.detachPending() }
+    func willQuit() {
+        jobs.quit()
+        handoff.detachPending()
+    }
 
     // MARK: Marks
 
@@ -1974,7 +1987,7 @@ final class AppModel: ObservableObject {
     }
 
     private func edit(_ draft: ScriptDraft) {
-        if showTakes { go(.record) }
+        if away { go(.record) }
         showHelp = false
         if prompter.layout == .hidden { prompter.layout = .side }
         if UserDefaults.standard.bool(forKey: "pauseToEdit"), state == .recording {
@@ -2078,7 +2091,7 @@ final class AppModel: ObservableObject {
 
     private func loadScript(_ url: URL) {
         guard endScriptEdit(keep: true) else { return }
-        if showTakes { go(.record) }  // where the script is read
+        if away { go(.record) }  // where the script is read
         do {
             let script = try PrompterScript.load(url)
             guard !script.lines.isEmpty else {
@@ -2268,6 +2281,11 @@ final class AppModel: ObservableObject {
         if let edit, over == nil { return modifiers.isEmpty && editKey(event, key, edit) }
         // The recording keys do nothing here: there is no picture to see what they did.
         if showTakes { return modifiers.isEmpty && takesKey(event, key) }
+        if room == .jobs, over == nil {
+            guard modifiers.isEmpty, event.keyCode == 53, jobs.page != nil else { return false }
+            jobs.close()
+            return true
+        }
         if modifiers == .option, event.keyCode == 123 || event.keyCode == 124 {
             return nudge(event.keyCode == 123 ? -0.25 : 0.25, end: event.modifierFlags.contains(.shift))
         }

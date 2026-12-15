@@ -262,7 +262,7 @@ struct TakesList: View {
         }
         Button("Reveal in Finder") { model.reveal(takes) }
         Button(many ? "Copy Paths" : "Copy Path") { AppModel.copy(takes.map(\.movie.path).joined(separator: "\n")) }
-        if let take = takes.first, !many { ExportsMenu(model: model, take: take) }
+        if let take = takes.first, !many { ExportsMenu(model: model, take: take); TakeJobsMenu(model: model, jobs: model.jobs, take: take) }
         Divider()
         SaveToMenu(model: model, takes: takes, title: many ? "Save \(takes.count) Videos To" : "Save To")
         Menu("Move to Project") {

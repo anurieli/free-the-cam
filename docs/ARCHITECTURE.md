@@ -15,8 +15,9 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room, kept in the Training folder) | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, writes the person's Clean up decisions in the Training folder, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote and their ratings, in the Training folder, and reads the scripts the person trained on back into the next prompt, on this Mac. Also the KIE client that makes rooms, and the words it is told. `AIRoute` decides which AI each feature uses | `Document`, `Editing` |
-| `Agents` | What an AI program on this Mac may read, and the notes it leaves | `Document`, `Editing`, `Render`, `Transcription` |
-| `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents` |
+| `Agents` | What an AI program on this Mac may read, the notes it leaves, and the tools for jobs | `Document`, `Editing`, `Render`, `Transcription`, `Jobs` |
+| `Jobs` | Work Claude does in the background: the job's folder and log, the sandbox around it, its two ways out, the queue, the runs, and whose turn it is to render | `Document`, and `JobsC`, three calls to macOS that Swift can't make |
+| `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents`, `Jobs` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
 
 The Training folder is in `Document` because both `Assist` (scripts, ratings, Clean up decisions) and `Render` (room feedback) write in it and cannot see each other. One home, grouped by feature, so the whole of what the AI learned can be taken, understood and cleared in one place.
@@ -127,3 +128,9 @@ Clean up, Fillers and repeats, and Scripts each ask `AIRoute.resolve` which AI t
 Glass is not a live blur. `WallpaperMaker` makes each wallpaper's blurred copy once, held under a brightness that white words can always be read on, and each panel shows its own part of it. So it costs nothing while the camera records, and a white photo behind the window is as readable as a night sky. For a panel to find its part, the window sets `\.windowSize` and the `WindowSpace.name` coordinate space. Without them, as in a sheet, or with Reduce Transparency on, glass is a solid color.
 
 *Instead of:* macOS's own materials, which blur what is behind them on every frame, change with the system's version, and can't promise the words on them are readable.
+
+### 14. A job is held by macOS, not by its prompt
+
+Claude reads transcripts and web pages, so anything in them could tell it what to do. `JobSandbox` writes a `sandbox-exec` profile that starts with nothing allowed, and every program a job starts is inside it. The profile is tried before each round: a write outside that works means no job. The app does the two things Claude can't: it carries the traffic to a short list of places (`JobDoor`), and it moves what is finished into the take's exports. The folders are the truth, and the list is made again from them. What stays possible is in [Jobs](features/jobs.md#the-limits).
+
+`sandbox-exec` is old and Apple calls it deprecated, but it is the only one that covers a tree of programs the app didn't build. If a macOS takes it away, jobs stop starting. They don't start without it.

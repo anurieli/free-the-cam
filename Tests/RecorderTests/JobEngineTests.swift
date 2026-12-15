@@ -66,6 +66,11 @@ final class JobEngineTests: XCTestCase {
         XCTAssertTrue(yes(), what)
     }
 
+    /// It's past the try of the walls, which has the same mark, and its own child runs.
+    private func sleeps(_ id: String) -> Bool {
+        fm.fileExists(atPath: store.find(id)!.folder.appendingPathComponent("assets/icon.txt").path) && JobSandbox.processes(id).count >= 2
+    }
+
     func testAJobFromStartToReview() throws {
         let id = try ask("FINISH")
         let done = wait(id, .toReview)
@@ -157,7 +162,7 @@ final class JobEngineTests: XCTestCase {
     func testStopInEveryState() throws {
         most.change { $0 = 1 }
         let one = try ask("SLEEP"), two = try ask("SLEEP"), waiting = try ask("SLEEP")
-        until("its child runs") { JobSandbox.processes(one).count >= 2 }
+        until("its child runs") { sleeps(one) }
         engine.stop(waiting)
         XCTAssertEqual(job(waiting).state, .stopped)
         let bystander = Process()
@@ -172,7 +177,7 @@ final class JobEngineTests: XCTestCase {
         XCTAssertTrue(stopped.doing!.hasPrefix("Stopped by you") && stopped.doing!.contains("kept"), stopped.doing!)
         XCTAssertTrue(fm.fileExists(atPath: store.find(one)!.folder.appendingPathComponent("assets/icon.txt").path))
         // The next one starts, and goes on by itself.
-        until("next") { JobSandbox.processes(two).count >= 2 }
+        until("next") { sleeps(two) }
         engine.stop(two)
         wait(two, .stopped)
         let asks = try ask("ASK")
@@ -188,7 +193,7 @@ final class JobEngineTests: XCTestCase {
     func testQuittingAndComingBack() throws {
         most.change { $0 = 1 }
         let one = try ask("SLEEP"), two = try ask("FINISH")
-        until("runs") { JobSandbox.processes(one).count >= 2 }
+        until("runs") { sleeps(one) }
         engine.quit()
         XCTAssertEqual(JobSandbox.processes(one), [])
         XCTAssertEqual(job(one).state, .stopped)
@@ -203,7 +208,7 @@ final class JobEngineTests: XCTestCase {
     /// The app is gone without a word, and Claude still runs.
     func testAfterACrash() throws {
         let one = try ask("SLEEP")
-        until("runs") { JobSandbox.processes(one).count >= 2 }
+        until("runs") { sleeps(one) }
         // As another start of the app sees it: working, by a program that isn't there.
         try JobStore.change(store.find(one)!.folder) { $0.owner = .init(pid: 99_999_9, since: 1) }
         let after = make()
@@ -225,9 +230,10 @@ final class JobEngineTests: XCTestCase {
         XCTAssertThrowsError(try ask("FINISH"))
         try was.write(to: fake)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
-        // A take that lies in the home folder itself would open all of it. The walls can't be made, so nothing runs.
-        let wide = fm.homeDirectoryForCurrentUser.appendingPathComponent("none.mov")
-        let id = try engine.start(.init(sentence: "FINISH", project: project, inputs: [.init(kind: .take, path: wide.path)])).id
+        // The whole home folder would open all of it. The walls can't be made, so nothing runs.
+        let gone = try engine.start(.init(sentence: "FINISH", project: project, inputs: [.init(kind: .take, path: root.path + "/none.mov")])).id
+        XCTAssertTrue(wait(gone, .failed).doing!.contains("isn't there anymore"))
+        let id = try engine.start(.init(sentence: "FINISH", project: project, inputs: [.init(kind: .file, path: fm.homeDirectoryForCurrentUser.path)])).id
         let failed = wait(id, .failed)
         XCTAssertTrue(failed.doing!.contains("nothing was started"), failed.doing!)
         XCTAssertFalse(fm.fileExists(atPath: store.find(id)!.folder.appendingPathComponent("work/told.txt").path))

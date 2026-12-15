@@ -3,15 +3,28 @@ import SwiftUI
 /// A place in the app, with a row in the sidebar. Only rooms that work have one: nothing says "coming soon".
 /// A new room is a case here, its words and icon below, and a view in `MainView`.
 enum AppRoom: String, CaseIterable, Identifiable {
-    case record, cutting
+    case record, cutting, jobs
 
     var id: String { rawValue }
-    var label: String { self == .record ? "Record" : "Cutting room" }
-    var icon: String { self == .record ? "record.circle" : "scissors" }
+    var label: String {
+        switch self {
+        case .record: return "Record"
+        case .cutting: return "Cutting room"
+        case .jobs: return "Jobs"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .record: return "record.circle"
+        case .cutting: return "scissors"
+        case .jobs: return "list.bullet.indent"
+        }
+    }
     var help: (entry: String, text: String) {
         switch self {
         case .record: return ("1. Record", "Your camera, your script and the record button.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
+        case .jobs: return ("Jobs", "What Claude is making for you, and what it made.")
         }
     }
 }
@@ -20,6 +33,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
 struct Sidebar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
+    @ObservedObject var jobs: JobCenter
     /// Only icons.
     let small: Bool
     @Environment(\.openSettings) private var openSettings
@@ -32,7 +46,7 @@ struct Sidebar: View {
         VStack(alignment: small ? .center : .leading, spacing: 2) {
             brand.frame(maxWidth: .infinity, alignment: small ? .center : .leading).padding(.top, Self.lights).padding(.bottom, 14).background(WindowHandle())
             ForEach(AppRoom.allCases) { room in
-                row(room.label, room.icon, on: model.room == room, count: room == .cutting ? library.takes.filter { $0.partOf == nil }.count : nil) { model.go(room) }
+                row(room.label, room.icon, on: model.room == room, count: count(room)) { model.go(room) }
                     .howTo(room.help.entry, room.help.text)
                     .modifier(TakesStop(on: room == .cutting))
             }
@@ -50,6 +64,14 @@ struct Sidebar: View {
         .frame(width: Self.width(small: small))
         .frame(maxHeight: .infinity, alignment: .top)
         .glass(Kit.Corner.sidebar)
+    }
+
+    private func count(_ room: AppRoom) -> Int? {
+        switch room {
+        case .record: return nil
+        case .cutting: return library.takes.filter { $0.partOf == nil }.count
+        case .jobs: return jobs.active
+        }
     }
 
     private var brand: some View {

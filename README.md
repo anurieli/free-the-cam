@@ -52,6 +52,8 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Overlays.** The last stage of editing. Write notes on the picture where something should go, open the Overlays tab and click Make Overlays with Claude. Claude adds the captions, logos, graphics, b-roll and sound effects your notes ask for on top of your finished cut, and never changes your cuts. It reads how you like overlays made, and every note you gave it before, so you never say the same thing twice. When Claude makes a reel from a take, it lands in the take's project and shows under Exports in the take's menu, with its caption ready to copy.
 
+**Let Claude work in the background.** If you turn it on, Claude makes things from your takes while you do something else. Jobs shows every step, every file and what it cost. It can't change a recording, post, or send for you, and macOS's sandbox holds it to that. You need Claude Code.
+
 **Let AI help, if you want.** It finds ums, slips and rambles and tells you why. Use the Claude or ChatGPT plan you already pay for, with no API key, or a free model on your Mac with Ollama or Apple's AI. Connect Claude over MCP and ask it to read your takes, edit them and import videos. It can start a recording too, if you turn that on. Transcripts are made on your Mac.
 
 ![Who helps you, all in one place](docs/images/ai.png)

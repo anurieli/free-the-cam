@@ -393,7 +393,11 @@ package final class JobEngine: @unchecked Sendable {
     }
 
     private func round(_ found: JobStore.Found, _ run: Run) throws -> End {
-        let fm = FileManager.default, folder = found.folder, job = found.job
+        let fm = FileManager.default, folder = found.folder
+        var job = found.job
+        job.inputs = job.inputs.map(store.now)
+        if job.inputs != found.job.inputs { let now = job.inputs; try JobStore.change(folder) { $0.inputs = now } }
+        if let gone = job.inputs.first(where: { $0.kind == .take && !fm.fileExists(atPath: $0.path) }) { throw JobTrouble("The take \(gone.title ?? gone.url.deletingPathExtension().lastPathComponent) isn't there anymore.") }
         guard let program = setup.claude(), let claude = JobSandbox.real(program).map({ URL(fileURLWithPath: $0) }) else { throw JobTrouble(Block.noClaude.text) }
         let app = folder.appendingPathComponent(".app")
         for name in ["work", "assets", "result", ".app", ".session", ".home", ".tmp"] {

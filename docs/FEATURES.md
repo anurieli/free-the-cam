@@ -176,6 +176,15 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Agents import](features/editing/agents.md) | Claude imports a video you name, or attaches a camera file to a take | Built |
 | [Agents read notes and color](features/editing/agents.md) | Claude reads and adds notes, and reads and sets color | Built |
 
+## Jobs
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Jobs](features/jobs.md) | Claude makes something from your takes in the background. One room for all of them, with search and filters. Off until you turn it on | Built, tested. Nothing in the app starts one yet except the room's Continue and changes; Home's box will |
+| [Limits on a job](features/jobs.md#the-limits) | macOS's sandbox: it writes only in its own folder, can't change a recording, can't send or post, can't read passwords | Built, tested, also once with the real Claude Code |
+| [Answer and change](features/jobs.md) | A question is answered in its row. Say what to change for a new version, kept as a lesson for that skill | Built, tested |
+| [Jobs from your own sessions](features/editing/agents.md) | An AI program writes down what it makes, and it shows up in Jobs | Built, tested |
+
 ## Takes, projects and settings
 
 | Feature | What it does | Status |

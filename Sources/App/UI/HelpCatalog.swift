@@ -279,6 +279,15 @@ enum HelpCatalog {
             .init(name: "Overlay lessons", text: "In Settings, AI, Overlays. Every note you give Claude on an overlays result, one dated line each, newest first. Claude adds them and reads them first, so you never say the same thing twice. It is in your Training data."),
             .init(name: "Copy raw files for Claude", text: "For when you want Claude to edit from the original files. It copies a message that says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first."),
         ]),
+        .init(title: "Jobs", group: "Editing", note: "Claude makes something from your takes in the background, and you can see everything it does.", entries: [
+            .init(name: "Let Claude work in the background", text: "In Settings, AI, Overlays. It's off until you turn it on, and needs Claude Code on this Mac. A job can read the takes you give it and save only in its own folder. It can't change a recording, post, or send for you. What it reads goes to Anthropic."),
+            .init(name: "Jobs", text: "On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu."),
+            .init(name: "Answer a question", text: "A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile."),
+            .init(name: "A job's page", text: "Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost."),
+            .init(name: "Change what a job made", text: "Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Your words are kept as a lesson for that skill, so you don't say them twice."),
+            .init(name: "Stop a job", text: "Click the red button. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting Free the Cam stops jobs too."),
+            .init(name: "What a job costs", text: "Claude's part is measured. With a plan you don't pay it. Paid tools are listed as the skill reported them, and a job asks you before they go over $5."),
+        ]),
         .init(title: "Takes", group: "Saving", entries: [
             .init(name: "What a take is", text: "One recording, with its edits. The video file is never changed, so you can always go back."),
             .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),
@@ -327,6 +336,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Next version", text: "Jobs: Claude can make things from your takes in the background. Follow every step, answer its questions, see what it cost and ask for changes. Turn on Let Claude work in the background in Settings, AI, Overlays."),
             .init(name: "Version 1.62", text: "Frame expansion works on vertical takes. Pick Frame: vertical, then Expand the Frame: the video stays vertical, with the scene made above and below your camera. It costs about 25 cents, like any expansion."),
             .init(name: "Version 1.60", text: "Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video."),
             .init(name: "Version 1.53", text: "Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports."),

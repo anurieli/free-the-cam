@@ -33,7 +33,7 @@ struct MainView: View {
 
     var body: some View {
         HStack(spacing: Kit.gap) {
-            Sidebar(model: model, library: model.library, small: small)
+            Sidebar(model: model, library: model.library, jobs: model.jobs, small: small)
             VStack(spacing: 0) {
                 Notices(model: model)
                 ZStack {
@@ -42,13 +42,15 @@ struct MainView: View {
                         EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)).opacity(model.recording ? 0 : 1).allowsHitTesting(!model.recording)
                     } else if model.showTakes {
                         TakesList(model: model, library: model.library)
+                    } else if model.room == .jobs, !model.recording {
+                        JobsRoom(model: model, jobs: model.jobs, library: model.library)
                     }
                 }
             }
         }
         .padding(Kit.edge)
         .foregroundStyle(.white)
-        .background { WallpaperView(quiet: model.showTakes) }
+        .background { WallpaperView(quiet: model.showTakes || model.room == .jobs) }
         .environment(\.windowSize, size)
         .coordinateSpace(name: WindowSpace.name)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
