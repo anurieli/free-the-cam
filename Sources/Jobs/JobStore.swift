@@ -188,3 +188,7 @@ package struct JobStore {
         }
     }
 }
+
+extension JobStore {
+    package static func exports(of movie: URL) -> URL { Exports.folder(of: movie) }
+}

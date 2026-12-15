@@ -110,6 +110,8 @@ package struct JobSandbox {
             out += "(allow file-read* (literal \(q(path))))\n"
         }
         for s in Self.secrets { out += "(deny file-read-data file-read-xattr (regex #\"\(s)\"))\n" }
+        // Public: how programs know a web address is who it says.
+        out += "(allow file-read* (literal \"/private/etc/ssl/cert.pem\") (regex #\"^/(opt|usr|Library|Applications|System)/.*/(cert|cacert)\\.pem$\"))\n"
         out += """
 
         ; Writing: only in the job's folder, and not the files the app keeps there.

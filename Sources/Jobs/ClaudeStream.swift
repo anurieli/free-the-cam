@@ -12,11 +12,11 @@ package struct ClaudeStream {
     private struct Open { var step: JobStep, since: Date }
     private var open: [String: Open] = [:]
     /// To show paths from there.
-    private let folder: String
+    private let folders: [String]
     private let skill: Job.Skill?
 
     package init(folder: URL, skill: Job.Skill? = nil) {
-        self.folder = (JobSandbox.real(folder) ?? folder.path) + "/"
+        folders = [JobSandbox.real(folder) ?? folder.path, folder.path, folder.standardizedFileURL.path].map { $0 + "/" }
         self.skill = skill
     }
 
@@ -89,16 +89,20 @@ package struct ClaudeStream {
         return line.count > most ? String(line.prefix(most - 3)) + "..." : line
     }
 
-    private func short(_ path: String) -> String {
-        path.hasPrefix(folder) ? String(path.dropFirst(folder.count)) : (path as NSString).lastPathComponent
+    /// In the job's folder. Claude says it either way.
+    private func inside(_ path: String) -> String? {
+        if !path.hasPrefix("/") { return path.isEmpty || path.hasPrefix("..") || path.hasPrefix("~") ? nil : path }
+        return folders.first(where: path.hasPrefix).map { String(path.dropFirst($0.count)) }
     }
+
+    private func short(_ path: String) -> String { inside(path) ?? (path as NSString).lastPathComponent }
 
     private func describe(_ tool: String, _ input: [String: Any], _ id: String, _ now: Date) -> JobStep {
         func s(_ key: String) -> String { input[key] as? String ?? "" }
         func n(_ key: String) -> Int { (input[key] as? [Any])?.count ?? 0 }
         func step(_ kind: JobStep.Kind, _ title: String, _ asked: String? = nil, files: [String]? = nil) -> JobStep { .init(kind, title, step: id, asked: asked, open: true, files: files, at: now) }
         func parts(_ k: Int) -> String { k == 1 ? "1 part" : "\(k) parts" }
-        let path = s("file_path"), mine = path.hasPrefix(folder) ? [short(path)] : nil
+        let path = s("file_path"), mine = inside(path).map { [$0] }
         switch tool {
         case "Read":
             if path.hasSuffix("/SKILL.md") { return step(.skill, "Read the skill \(((path as NSString).deletingLastPathComponent as NSString).lastPathComponent)", path) }
