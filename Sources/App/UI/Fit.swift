@@ -107,7 +107,7 @@ struct EvenRow: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width.map { Double($0) } ?? Double(subviews.count) * (least + spacing) - spacing
-        let (_, rows, cell) = grid(subviews.count, width)
+        let (_, rows, cell) = grid(subviews.count, width + 0.5)  // as in placing, or it can be as high as two rows with one in it
         return CGSize(width: width, height: Double(rows) * height(subviews, cell) + Double(rows - 1) * spacing)
     }
 
