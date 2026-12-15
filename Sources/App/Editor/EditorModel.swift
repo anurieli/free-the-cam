@@ -44,6 +44,8 @@ final class EditorModel: ObservableObject {
     let grip = EditTimeline.Grip()
     /// Layers being opened, and the real files for the next export. See EditorModel+Layers.
     let laying = Laying()
+    /// What the panel beside the words shows.
+    @Published var inspector: Inspector? = .layers
     /// The person's tags and template for notes. Shared, and it changes by itself.
     let kits: NoteKitStore
     /// The text of the notes for the whole video, while it is typed. Its own object, so typing does not redraw the editor.
@@ -1206,6 +1208,7 @@ final class EditorModel: ObservableObject {
         if let id = linkNote, selection != .note(id) { linkNote = nil }
         guard !picking else { return }
         pickedTries = []
+        if case .layer? = selection { inspector = .layers }
         switch selection {
         case let .cut(id)?:
             guard let cut = timeline.cuts.first(where: { $0.id == id }) ?? finds?.cuts?.first(where: { $0.id == id }) else { return picked = [] }

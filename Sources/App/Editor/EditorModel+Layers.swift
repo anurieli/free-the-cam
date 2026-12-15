@@ -131,9 +131,3 @@ extension EditorModel {
         item.videoComposition = built.video
     }
 }
-
-extension Layer.Kind {
-    /// One of them, and its row.
-    var title: String { switch self { case .zoom: "Zoom"; case .caption: "Caption"; case .broll: "B-roll"; case .picture: "Picture"; case .graphic: "Graphic"; case .sound: "Sound" } }
-    var row: String { switch self { case .broll: "B-roll"; default: title + "s" } }
-}

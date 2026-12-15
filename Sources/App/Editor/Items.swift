@@ -117,6 +117,7 @@ struct ItemsPanel: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
+                        LayersInItems(edit: edit)
                         if case .ready = edit.words { CleanUpTools(edit: edit, cleaner: edit.cleaner) } else { transcriptFirst }
                         KitLine()
                         Flow(spacing: 5, line: 5) { ForEach(ItemKind.finding.filter { $0 != .slips || edit.kind == .slips || edit.left(.slips) > 0 || !edit.cutOnes(.slips).isEmpty }, id: \.self) { chip($0) } }

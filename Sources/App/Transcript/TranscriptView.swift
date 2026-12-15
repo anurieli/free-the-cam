@@ -161,6 +161,10 @@ struct TranscriptText: NSViewRepresentable {
         private var words: [Word] = []
         private var places: [NSRange] = []
         private var timeline: Timeline?
+        /// The layers' chips, where each is in the text, and which is selected.
+        private var chips: [Int: [LayerChips.Chip]] = [:]
+        private var spots: [(at: Int, chip: LayerChips.Chip)] = []
+        private var chosen: String?
         private var current: Int?
         private var size = 0.0
         private var follow: AnyCancellable?
@@ -176,24 +180,32 @@ struct TranscriptText: NSViewRepresentable {
                 follow = edit.head.$time.sink { [weak self] _ in MainActor.assumeIsolated { self?.moved() } }
                 view.onClick = { [weak self] in self?.clicked($0) }
             }
-            if self.words != words {
+            let layers = edit.timeline.layers ?? [], plan = layers.isEmpty ? [:] : LayerChips.plan(layers, words, selected: edit.selectedLayer?.id)
+            if self.words != words || chips != plan {
                 self.words = words
+                chips = plan
+                spots = []
                 let all = NSMutableString()
                 places = words.enumerated().map { i, word in
                     if i > 0 { all.append(word.start - words[i - 1].end > 0.8 || word.cut != words[i - 1].cut ? "\n\n" : " ") }
+                    chip(i, all)
                     let at = all.length
                     all.append(word.text)
                     return NSRange(location: at, length: all.length - at)
                 }
+                if plan[words.count] != nil { all.append(" "); chip(words.count, all) }
                 view.textStorage?.setAttributedString(NSAttributedString(string: all as String))
                 timeline = nil
                 current = nil
             }
-            if timeline?.cuts != edit.timeline.cuts || self.size != size {
+            if timeline?.cuts != edit.timeline.cuts || timeline?.layers != edit.timeline.layers || self.size != size || chosen != edit.selectedLayer?.id {
+                let found = chosen != edit.selectedLayer?.id
+                chosen = edit.selectedLayer?.id
                 let resized = self.size != 0 && self.size != size
                 timeline = edit.timeline
                 self.size = size
                 paint()
+                if found, let spot = spots.first(where: { $0.chip.id == chosen }) { view.scrollRangeToVisible(NSRange(location: spot.at, length: 1)) }
                 // Keep the place, or the text jumps.
                 if resized, let current, current < places.count { view.scrollRangeToVisible(places[current]) }
             }
@@ -201,6 +213,14 @@ struct TranscriptText: NSViewRepresentable {
             if view.selectedRange() != want {
                 view.setSelectedRange(want)
                 if edit.wordPick != nil { view.scrollRangeToVisible(want) }
+            }
+        }
+
+        /// Leaves room for the chips before a word. `paint` puts them there.
+        private func chip(_ i: Int, _ all: NSMutableString) {
+            for c in chips[i] ?? [] {
+                spots.append((all.length, c))
+                all.append("\u{FFFC} ")
             }
         }
 
@@ -217,6 +237,15 @@ struct TranscriptText: NSViewRepresentable {
             storage.setAttributes([.font: NSFont.systemFont(ofSize: size), .foregroundColor: NSColor.white, .paragraphStyle: lines], range: NSRange(location: 0, length: storage.length))
             for (word, place) in zip(words, places) where timeline.isCut(word) {
                 storage.addAttributes([.foregroundColor: NSColor.white.withAlphaComponent(0.5), .strikethroughStyle: NSUnderlineStyle.single.rawValue], range: place)
+            }
+            for s in spots {
+                let chip = NSMutableAttributedString(attributedString: LayerChips.attachment(s.chip, on: s.chip.id == chosen, size: size))
+                chip.enumerateAttributes(in: NSRange(location: 0, length: chip.length)) { a, _, _ in storage.addAttributes(a, range: NSRange(location: s.at, length: 1)) }
+            }
+            if let l = timeline.layers?.first(where: { $0.id == chosen }), let color = l.kind?.nsColor {
+                for (word, place) in zip(words, places) where !timeline.isCut(word) && word.end > l.start + 0.05 && word.start < l.end - 0.05 {
+                    storage.addAttributes([.underlineStyle: NSUnderlineStyle.thick.rawValue, .underlineColor: color], range: place)
+                }
             }
             storage.endEditing()
             mark(current)
@@ -239,6 +268,7 @@ struct TranscriptText: NSViewRepresentable {
         }
 
         private func clicked(_ character: Int) {
+            if let spot = spots.first(where: { $0.at == character }) { edit?.selectLayer(spot.chip.id); return }
             guard let edit, let i = places.firstIndex(where: { NSLocationInRange(character, $0) }) else { return }
             let word = words[i]
             if edit.timeline.isCut(word) { edit.restoreWord(i) }

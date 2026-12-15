@@ -14,16 +14,29 @@ struct EditorView: View {
         let kind = Self.kind(edit)
         StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: Self.column(kind, fit)) {
             EditorHeader(model: model, edit: edit).stage(.top)
-            ItemsPanel(model: model, edit: edit).tourStop(.panel).stage(.side)
-            VStack(spacing: 0) {
-                picture.tourStop(.editorPicture)
-                PlayBar(edit: edit)
+            side(kind).stage(.side)
+            HStack(spacing: gap) {
+                VStack(spacing: 0) {
+                    picture.tourStop(.editorPicture)
+                    PlayBar(edit: edit)
+                }
+                if kind == .wide, edit.showsInspector { InspectorPanel(edit: edit).frame(width: max(220, 320 * fit)) }
             }
             .stage(.picture)
             EditTimeline(edit: edit) { model.recordMore() }.glass().tourStop(.timeline).stage(.lane)
             EditorBar(model: model, edit: edit).stage(.tools)
         }
         .foregroundStyle(.white)
+    }
+
+    private var gap: Double { Kit.gap * max(fit, 0.7) }
+
+    @ViewBuilder private func side(_ kind: StageLayout.Kind) -> some View {
+        if kind == .tall {
+            WithInspector(edit: edit, gap: gap) { ItemsPanel(model: model, edit: edit).tourStop(.panel) }
+        } else {
+            ItemsPanel(model: model, edit: edit).tourStop(.panel)
+        }
     }
 
     private var picture: some View {
@@ -39,6 +52,7 @@ struct EditorView: View {
         .contentShape(Rectangle())
         .overlay { NoteClicks(edit: edit) }
         .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
+        .overlay { LayerOnPicture(edit: edit, watched: edit.playing ? .still : edit.head) }
         .overlay { NoteLayer(edit: edit) }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contextMenu { PictureMenu(model: model, edit: edit) }
@@ -341,6 +355,7 @@ struct EditTimeline: View {
         VStack(spacing: 6) {
             Overview(edit: edit)
             rows
+            LayerStrip(edit: edit)
         }
         .padding(12)
         .overlay(alignment: .top) {
@@ -1040,7 +1055,7 @@ private struct GrowingPart: View {
     }
 }
 
-private struct HeadLine: View {
+struct HeadLine: View {
     @ObservedObject var head: Playhead
     let axis: Timeline.Axis
     let left: Double, perPoint: Double
