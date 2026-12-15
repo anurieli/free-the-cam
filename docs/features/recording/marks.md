@@ -8,6 +8,8 @@ Note a mistake while recording, and fix it later.
 - Marks made while recording show up in the [Items panel](../editing/items.md) when the take is opened.
 - What Scrap is about to cut is always on the recording bar, before it is pressed. What it shows is what it cuts.
 - Scrap pressed again, any time before you say something new, makes the same cut longer by a sentence, as far back as the start. Each press is one Undo.
+- Every press of Scrap cuts a sentence that was not cut yet. It goes past any part that is already red, however it was cut. With nothing left, it says so.
+- Cuts that overlap show as one red.
 - A sentence starts after a pause in the sound, or after the end of a sentence in the words, whichever is later.
 - Words are heard on this Mac. Recording never starts a download: without the speech model, the bar shows sound.
 - All of the take can be seen while recording and while paused: scroll back, zoom, or Whole take, which keeps fitting as it grows. The bar follows the recording until you scroll. Back to live follows it again.
@@ -31,6 +33,7 @@ Note a mistake while recording, and fix it later.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-15 | Scrap still got stuck: after saying it again and scrapping that too, the next presses went back through the older cut and only made it a darker red. Quick presses with any sound between them cut the same sentence again. | Scrap looks at every cut, not only the newest, and goes on to what is not cut yet. A press within a second of the last one always goes further back. |
 | 2026-12-12 | While paused, Delete on a picked part cut it, and a second Delete, or holding the key, brought it straight back. A Scrap made just before pausing stayed selected the whole pause, so Delete brought it back too. | Delete brings back only a cut you clicked. A held key does it once. A cut the app selected for you lets go after a few seconds, paused or not. |
 | 2026-12-12 | Splitting with nothing clicked did nothing visible, and a cut taken away while recording was lost. | S splits at the end of the take and shows once recording continues. Splits and taken-away cuts are saved. A taken-away cut opens as a cut that is off. |
 | 2026-12-12 | While paused, cut parts took up room, so what stays was hard to judge. | Show cuts, only while paused. Off closes the cuts up. |
