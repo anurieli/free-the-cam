@@ -256,13 +256,17 @@ final class Folder {
 
     deinit { close(fd) }
 
-    /// The folder the person picked may be a link itself. Nothing in it may.
     convenience init(stage: Idea.Stage, in store: IdeaStore) throws {
         guard let url = store.folders[stage] else { throw Idea.Trouble.noFolder(stage) }
-        guard let real = realpath(url.path, nil) else { throw Idea.Trouble.folderGone(stage) }
+        do { try self.init(opening: url) } catch { throw Idea.Trouble.folderGone(stage) }
+    }
+
+    /// The folder the person picked may be a link itself. Nothing in it may.
+    convenience init(opening url: URL) throws {
+        guard let real = realpath(url.path, nil) else { throw Self.failure() }
         defer { free(real) }
         let fd = Darwin.open(real, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
-        guard fd >= 0 else { throw Idea.Trouble.folderGone(stage) }
+        guard fd >= 0 else { throw Self.failure() }
         self.init(fd: fd, url: URL(fileURLWithPath: String(cString: real), isDirectory: true))
     }
 

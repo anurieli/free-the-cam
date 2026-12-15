@@ -1,6 +1,7 @@
 import Document
 import Editing
 import Foundation
+import Ideas
 import Render
 import Transcription
 
@@ -12,11 +13,13 @@ package final class AgentServer {
     private let mayRecord: () -> Bool
     private let patience: Double
     private let kit: () -> NoteKit
+    private let ideas: () -> IdeaStore?
     private var client = "An AI"
 
     /// `patience`: seconds to wait for the app to pick a note up.
-    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }) {
+    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, ideas: @escaping () -> IdeaStore? = { nil }) {
         self.kit = kit
+        self.ideas = ideas
         self.library = library
         self.folder = folder
         self.mayCut = mayCut
@@ -41,9 +44,9 @@ package final class AgentServer {
             client = name.lowercased().contains("claude") ? "Claude" : name.isEmpty ? "An AI" : String(name.prefix(40))
             let known = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"], asked = params["protocolVersion"] as? String ?? ""
             return reply(["protocolVersion": known.contains(asked) ? asked : "2025-06-18", "capabilities": ["tools": [String: Any]()],
-                          "serverInfo": ["name": "free-the-cam", "version": "1"], "instructions": Self.instructions])
+                          "serverInfo": ["name": "free-the-cam", "version": "1"], "instructions": Self.instructions + " " + IdeaTools.instructions])
         case "ping": return reply([:])
-        case "tools/list": return reply(["tools": Self.tools(kit())])
+        case "tools/list": return reply(["tools": Self.tools(kit()) + IdeaTools.list()])
         case "tools/call":
             let name = params["name"] as? String ?? "", given = params["arguments"] as? [String: Any] ?? [:]
             do {
@@ -139,6 +142,8 @@ package final class AgentServer {
                  }]
             }], pretty: true)
         case "get_transcript": return try await transcript(given)
+        case _ where IdeaTools.names.contains(name):
+            return text(try IdeaTools.call(name, given, ideas(), from: client, mayChange: mayCut()) { Set(library().takes().map(\.id)) }, pretty: true)
         case "suggest_cuts": return try await leave(given, apply: false)
         case "get_notes": return try notes(given)
         case "get_color": return try color(given)
