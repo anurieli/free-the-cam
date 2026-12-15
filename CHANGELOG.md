@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## Next: ARI-636
+
+- Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. They are in the code and show up with the new sidebar. Jobs and library clips on Home come with those parts.
+- An idea is your own Markdown file. The app changes only the lines it has to, gives it a permanent id the first time it saves something to it, and never deletes one. What is in it: FORMAT.md, An idea.
+- Claude can list, read and add ideas. Changing or moving one needs Let agents edit directly.
+- A script that has no file yet can be edited in the script panel without losing its words.
+
 ## 1.64 (2026-12-15)
 
 - If you have Footage, it lists your takes where they are, so you can search them with your other clips (ARI-639). Nothing is copied, and Footage can't move or delete a take. It keeps up when a take is recorded, renamed, moved or trashed. To describe a take, Footage sends its words and four pictures to Claude. The switch is List takes in Footage, in Settings. Needs a Footage with `footage takes`.

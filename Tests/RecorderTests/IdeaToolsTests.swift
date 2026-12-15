@@ -93,6 +93,18 @@ final class IdeaToolsTests: XCTestCase {
         XCTAssertFalse(IdeaTools.list().contains { ($0["name"] as? String)?.contains("delete") == true || ($0["name"] as? String)?.contains("remove") == true })
     }
 
+    /// A take that goes to another project stays linked.
+    func testLinkedTakes() throws {
+        let id = try store.add(title: "A").id
+        func call(_ name: String, _ given: [String: Any], _ takes: [String]) throws -> [String] {
+            try IdeaTools.call(name, given.merging(["id": id]) { $1 }, store, from: "x", mayChange: true) { takes }["takes"] as? [String] ?? []
+        }
+        XCTAssertEqual(try call("update_idea", ["add_takes": ["Trip/REC_1", "Trip/REC_2"]], ["Trip/REC_1", "Trip/REC_2"]), ["Trip/REC_1", "Trip/REC_2"])
+        XCTAssertEqual(try store.get(id).linked[.takes], ["REC_1", "REC_2"])
+        XCTAssertEqual(try call("get_idea", [:], ["Home/REC_1"]), ["Home/REC_1", "REC_2"])
+        XCTAssertEqual(try call("update_idea", ["remove_takes": ["Home/REC_1"]], []), ["REC_2"])
+    }
+
     /// Two copies of the real MCP program, and this one, all changing and adding at once. Everything each of them did is there after.
     func testTwoProgramsAtOnce() throws {
         let program = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("free-the-cam-mcp")

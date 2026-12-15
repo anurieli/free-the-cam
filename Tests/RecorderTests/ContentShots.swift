@@ -1,0 +1,98 @@
+import Combine
+@testable import Ideas
+@testable import Recorder
+import SwiftUI
+import XCTest
+
+/// Pictures of Home, Ideas, Skills and Styles with made-up content, when RECORDER_SHOTS names a folder.
+@MainActor final class ContentShots: XCTestCase {
+    private final class Feeds: JobsFeed, JobStarter, LibraryFeed {
+        let changed = PassthroughSubject<Void, Never>().eraseToAnyPublisher()
+        let now: Date
+        init(_ now: Date) { self.now = now }
+        static func picture(_ hue: Double) -> NSImage {
+            NSImage(size: .init(width: 320, height: 180), flipped: false) { r in
+                NSGradient(starting: .init(hue: hue, saturation: 0.5, brightness: 0.75, alpha: 1), ending: .init(hue: hue + 0.08, saturation: 0.6, brightness: 0.3, alpha: 1))?.draw(in: r, angle: 50)
+                return true
+            }
+        }
+        var working: [HomeJob] { [.init(id: "1", title: "A short about coffee", doing: "Cutting the pauses", progress: 0.4, started: now - 95), .init(id: "2", title: "Captions for the tea video", doing: "Which font should it use?", started: now - 300, needsYou: true)] }
+        var toReview: [HomeResult] { [.init(id: "3", title: "Coffee short", note: "Pauses are out, and the first line comes sooner.", version: 2, seconds: 48, picture: Self.picture(0.05)), .init(id: "4", title: "Tea", version: 1, seconds: 31, picture: Self.picture(0.3))] }
+        func last(skill: String) -> [PastJob] { skill == "add-captions" ? [.init(id: "5", title: "Coffee short", date: now - 86_400)] : [] }
+        func stop(_ id: String) {}
+        func open(_ id: String) {}
+        func start(_ ask: JobAsk) -> Bool { true }
+        var newest: [LibraryClip] { (0..<6).map { .init(id: "\($0)", title: ["Pouring water", "Beans close up", "The street", "Kitchen", "Hands", "Steam"][$0], seconds: Double(8 + $0 * 7), picture: Self.picture(Double($0) / 7)) } }
+        var since: Date? { now - 4 * 86_400 }
+        func clip(_ id: String) -> LibraryClip? { newest.first { $0.id == id } }
+    }
+
+    func testShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent("shots-" + UUID().uuidString), suite = "shots-" + UUID().uuidString, defaults = UserDefaults(suiteName: suite)!
+        defer { try? fm.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        func put(_ path: String, _ text: String) throws {
+            let url = root.appendingPathComponent(path)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        for (key, f) in [(ContentFolders.key(.idea), "new"), (ContentFolders.key(.inProgress), "doing"), (ContentFolders.key(.published), "out"), (ContentFolders.skills, "skills"), (ContentFolders.styles, "styles")] {
+            try fm.createDirectory(at: root.appendingPathComponent(f), withIntermediateDirectories: true)
+            defaults.set(root.appendingPathComponent(f).path, forKey: key)
+        }
+        let store = try XCTUnwrap(ContentFolders.ideas(defaults)), now = Date()
+        for (i, t) in ["Why I weigh my water", "A morning without a phone", "Three mugs and what they say", "The cheapest grinder that works", "Tea people are right"].enumerated() {
+            _ = try store.add(title: t, thought: i == 1 ? "" : "Most people think the beans matter most. It is the water, and nobody measures it.", by: i == 3 ? "Claude" : nil, now: now - Double(i + 1) * 90_000)
+        }
+        let first = try store.add(title: "Nobody needs a perfect cup", thought: "Good is enough on a Tuesday. Say what I stopped doing, and what I kept.", script: "I used to own four grinders.\n\nNow I own one, and the coffee is better. Here is what I stopped caring about.", source: "https://www.example.com/coffee", linked: [.clips: ["0", "1", "4"], .links: ["https://example.org/water"]], now: now)
+        _ = try store.add(title: "Older idea", now: now - 900_000)
+        for (g, n, d) in [("Video", "cut-a-short", "Cuts a talking take into a short. Keeps the best line first."), ("Video", "add-captions", "Puts captions on a finished video."), ("Video", "find-broll", "Finds clips that fit what is said."), ("Words", "write-a-hook", "Writes ten first lines and picks the best."), ("Words", "shorten", "Makes a script shorter without losing the point.")] {
+            try put("skills/\(g)/\(n)/SKILL.md", "---\nname: \(n)\ndescription: \(d)\n---\n\n# \(n)\n" + (n == "add-captions" ? "\n## Lessons\n\n- 2026-11-03: Start on the first real line, not on the hello.\n- 2026-11-20: Leave a breath before the last sentence.\n- Never cut in the middle of a laugh.\n" : ""))
+        }
+        try put("styles/board/STYLE.md", "---\nsource: https://example.com/v\ncreated: 2026-11-06\n---\n# Drawn board\n\nA still picture. The space beside you fills up with drawings as you talk.\n")
+        try put("styles/stack/STYLE.md", "# Stacked words\n\nBig words build up, one for each beat, and go all at once.\n\nSource: a short film\n")
+
+        let content = ContentModel(defaults: defaults), library = TakeLibrary(root: root.appendingPathComponent("takes")), feeds = Feeds(now)
+        await content.read()
+        XCTAssertEqual(content.ideas.count, 7)
+        let a = ContentActions()
+        func shot(_ view: some View, _ size: CGSize, _ name: String, side: Double = 226) async throws {
+            let all = ZStack(alignment: .topLeading) {
+                WallpaperView()
+                HStack(spacing: Kit.gap) { Color.clear.frame(width: side).glass(Kit.Corner.sidebar); view }.padding(Kit.edge)
+            }
+            .coordinateSpace(name: WindowSpace.name).environment(\.windowSize, size).environment(\.fit, Fit.of(size)).foregroundStyle(.white).environment(\.colorScheme, .dark)
+            try await picture(all, size, name, out)
+        }
+        let big = CGSize(width: 1440, height: 900), small = CGSize(width: 800, height: 600)
+        Look.shared.pick(.dusk)
+        try await Task.sleep(for: .seconds(0.5))
+        try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), big, "home-today")
+        content.jobs = feeds; content.starter = feeds; content.library = feeds
+        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] {
+            try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), size, "home" + n, side: side)
+            content.open = first.id
+            try await shot(IdeasView(content: content, library: library, actions: a), size, "ideas" + n, side: side)
+            try await shot(SkillsView(content: content, actions: a), size, "skills" + n, side: side)
+            try await shot(StylesView(content: content, actions: a), size, "styles" + n, side: side)
+        }
+        let s = CGSize(width: 688, height: 420)
+        try await picture(ContentSettings(defaults: defaults).background(Color(white: 0.16)).environment(\.colorScheme, .dark), s, "settings-content", out)
+        for f in try store.list().ideas { XCTAssertEqual(f.changed.timeIntervalSince(now) < 5, true) }
+    }
+
+    private func picture(_ view: some View, _ size: CGSize, _ name: String, _ out: String) async throws {
+        let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
+        host.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = host
+        try await Task.sleep(for: .seconds(1))
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(name).png"))
+        window.contentView = nil
+    }
+}

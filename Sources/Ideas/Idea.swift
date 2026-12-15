@@ -230,7 +230,7 @@ extension Idea {
     }
 
     /// Text as it reads back: plain line endings, nothing unseen, no empty lines around it.
-    static func clean(_ s: String) -> String {
+    package static func clean(_ s: String) -> String {
         let even = s.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         var lines = String(String.UnicodeScalarView(even.unicodeScalars.filter { $0 == "\n" || $0 == "\t" || $0.value >= 32 && $0.value != 127 })).components(separatedBy: "\n")
         while let l = lines.first, l.allSatisfy(\.isWhitespace) { lines.removeFirst() }

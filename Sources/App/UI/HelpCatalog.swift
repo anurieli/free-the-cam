@@ -279,6 +279,17 @@ enum HelpCatalog {
             .init(name: "Overlay lessons", text: "In Settings, AI, Overlays. Every note you give Claude on an overlays result, one dated line each, newest first. Claude adds them and reads them first, so you never say the same thing twice. It is in your Training data."),
             .init(name: "Copy raw files for Claude", text: "For when you want Claude to edit from the original files. It copies a message that says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first."),
         ]),
+        .init(title: "Ideas, skills and styles", group: "Content", note: "Your ideas, what Claude knows how to do, and looks you liked, read from folders you pick in Settings, Content. Each one shows up once its folder is picked.", entries: [
+            .init(name: "Home", text: "What needs you, what is being worked on and what came in. A part with nothing in it isn't shown."),
+            .init(name: "Ideas", text: "Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay."),
+            .init(name: "Write down an idea", text: "Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas."),
+            .init(name: "Script from an idea", text: "Write a script opens Generate Script with the idea in it. The one you use goes into the idea."),
+            .init(name: "Record an idea", text: "Record it puts the idea's script beside the camera. The take you record is linked to the idea."),
+            .init(name: "Ideas folders", text: "One folder for each stage: new ideas, in progress and published. Moving an idea to another stage moves its file."),
+            .init(name: "Skills folder", text: "The folder with your Claude skills, each a folder with a SKILL.md in it. Skills shows what each one does and the lessons in it. Edit opens its file."),
+            .init(name: "Styles folder", text: "The folder with styles taken from videos you liked. Each one is a folder with a STYLE.md in it."),
+            .init(name: "Ideas through Claude", text: "Claude can read your ideas and add one when it's connected. Changing or moving one needs Let agents edit directly. It can never delete one.", go: "Let agents edit directly"),
+        ]),
         .init(title: "Takes", group: "Saving", entries: [
             .init(name: "What a take is", text: "One recording, with its edits. The video file is never changed, so you can always go back."),
             .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),

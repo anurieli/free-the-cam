@@ -143,7 +143,7 @@ package final class AgentServer {
             }], pretty: true)
         case "get_transcript": return try await transcript(given)
         case _ where IdeaTools.names.contains(name):
-            return text(try IdeaTools.call(name, given, ideas(), from: client, mayChange: mayCut()) { Set(library().takes().map(\.id)) }, pretty: true)
+            return text(try IdeaTools.call(name, given, ideas(), from: client, mayChange: mayCut()) { library().takes().map(\.id) }, pretty: true)
         case "suggest_cuts": return try await leave(given, apply: false)
         case "get_notes": return try notes(given)
         case "get_color": return try color(given)

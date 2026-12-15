@@ -5,12 +5,15 @@ struct PrompterScript {
     let url: URL?
     let title: String
     let lines: [String]
+    /// As it was written, with its formatting.
+    let text: String
 
     static let maxWords = 12
 
     init(text: String, title: String, url: URL?) {
         self.url = url
         self.title = title
+        self.text = text
         self.lines = Self.blocks(in: text).flatMap(Self.sentences(in:)).flatMap(Self.wrap)
     }
 

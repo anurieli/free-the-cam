@@ -1,0 +1,219 @@
+import AppKit
+import Combine
+import CoreServices
+import Ideas
+import SwiftUI
+
+/// The rooms that come from the person's own folders, and Home.
+enum ContentRoom: String, CaseIterable, Identifiable {
+    case home, ideas, skills, styles
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .home: return "Home"
+        case .ideas: return "Ideas"
+        case .skills: return "Skills"
+        case .styles: return "Styles"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .home: return "house"
+        case .ideas: return "lightbulb"
+        case .skills: return "star"
+        case .styles: return "paintpalette"
+        }
+    }
+}
+
+/// What Home, Ideas, Skills and Styles show. It reads the folders again when something in them changes, so what Claude adds is there at once.
+@MainActor final class ContentModel: ObservableObject {
+    @Published private(set) var ideas: [Idea] = []
+    /// Stages whose folder is set and can't be opened.
+    @Published private(set) var gone: [Idea.Stage] = []
+    @Published private(set) var unreadable: [URL] = []
+    @Published private(set) var skills: [Skill] = []
+    @Published private(set) var styles: [Style] = []
+    /// Why the last thing could not be done.
+    @Published var problem: String?
+    /// The idea that is open in Ideas.
+    @Published var open: String?
+    /// The folders were read at least once.
+    @Published private(set) var isRead = false
+
+    weak var jobs: JobsFeed? { didSet { listen() } }
+    weak var starter: JobStarter? { didSet { objectWillChange.send() } }
+    weak var library: LibraryFeed? { didSet { listen() } }
+
+    let defaults: UserDefaults
+    private var feeds: Set<AnyCancellable> = [], settings: AnyCancellable?
+    private var watch: FolderWatch?, watched: [URL] = [], reading = 0
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        settings = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.follow() } }
+    }
+
+    var store: IdeaStore? { ContentFolders.ideas(defaults) }
+
+    /// A room with nothing behind it isn't there. Home always is.
+    func shows(_ room: ContentRoom) -> Bool {
+        switch room {
+        case .home: return true
+        case .ideas: return store != nil
+        case .skills: return !skills.isEmpty
+        case .styles: return !styles.isEmpty
+        }
+    }
+
+    func count(_ room: ContentRoom) -> Int? {
+        switch room {
+        case .home, .styles: return nil
+        case .ideas: return waiting.count
+        case .skills: return skills.count
+        }
+    }
+
+    /// Ideas nothing has been started from.
+    var waiting: [Idea] { ideas.filter { $0.stage == .idea } }
+
+    func stages() -> [Idea.Stage] { Idea.Stage.allCases.filter { store?.folders[$0] != nil } }
+
+    // MARK: Reading
+
+    private var folders: [URL] { (Idea.Stage.allCases.map(ContentFolders.key) + [ContentFolders.skills, ContentFolders.styles]).compactMap { ContentFolders.folder($0, defaults) } }
+
+    /// Starts reading, and goes on when the folders or what is in them changes.
+    func follow() {
+        let now = folders
+        guard now != watched || !isRead else { return }
+        watched = now
+        watch = now.isEmpty ? nil : FolderWatch(now) { [weak self] in Task { @MainActor in await self?.read() } }
+        Task { await read() }
+    }
+
+    func read() async {
+        reading += 1
+        let mine = reading, store = store, s = ContentFolders.folder(ContentFolders.skills, defaults), t = ContentFolders.folder(ContentFolders.styles, defaults)
+        let found = await Task.detached(priority: .userInitiated) {
+            (Result { try store?.list() ?? .init() }, s.map(KnowHow.skills) ?? [], t.map(KnowHow.styles) ?? [])
+        }.value
+        guard mine == reading else { return }
+        if case .success(let all) = found.0 {
+            if ideas != all.ideas { ideas = all.ideas }
+            if gone != all.gone { gone = all.gone }
+            if unreadable != all.unreadable { unreadable = all.unreadable }
+        }
+        if skills != found.1 { skills = found.1 }
+        if styles != found.2 { styles = found.2 }
+        if !isRead { isRead = true }
+    }
+
+    private func listen() {
+        feeds = []
+        for feed in [jobs?.changed, library?.changed].compactMap({ $0 }) { feed.sink { [weak self] in self?.objectWillChange.send() }.store(in: &feeds) }
+        objectWillChange.send()
+    }
+
+    // MARK: Changing ideas
+
+    func add(title: String, thought: String = "") async -> Idea? {
+        guard let store else { return nil }
+        return await run { try store.add(title: title, thought: thought) }
+    }
+
+    /// nil: it wasn't saved, and `problem` says why.
+    @discardableResult func change(_ id: String, _ change: Idea.Change) async -> Idea? {
+        guard let store else { return nil }
+        return await run { try store.update(id, change) }
+    }
+
+    private func run(_ body: @escaping @Sendable () throws -> Idea) async -> Idea? {
+        let result = await Task.detached(priority: .userInitiated) { Result { try body() } }.value
+        switch result {
+        case .success(let idea):
+            await read()
+            return idea
+        case .failure(let error):
+            problem = error.localizedDescription
+            return nil
+        }
+    }
+
+    // MARK: Recording and writing from an idea
+
+    private var recording: (id: String, name: String)?
+    private var writing: (id: String, title: String)?
+
+    /// An idea's script, to be read in Record. Without one, the thought, or only the title. The next take is linked to the idea.
+    func script(for idea: Idea) -> PrompterScript {
+        let text = [idea.script, idea.thought, idea.title].first { !PrompterScript(text: $0, title: "", url: nil).lines.isEmpty } ?? idea.title
+        recording = (idea.id, ScriptFile.fileName(idea.title))
+        return PrompterScript(text: text, title: idea.title, url: nil)
+    }
+
+    /// A new take was saved. It belongs to the idea only if the idea's script was still the one to read.
+    func recorded(_ take: String, reading script: PrompterScript?) {
+        guard let (id, name) = recording else { return }
+        guard let script, Self.isSame(script.title, name) else { return recording = nil }
+        Task {
+            // The first save gives an older idea its permanent id.
+            if let idea = await change(id, .init(add: [.takes: [take]])), recording?.id == id { recording = (idea.id, name) }
+        }
+    }
+
+    /// A script that was edited while it was read is saved as a file with the idea's title, and a number if there was one.
+    nonisolated static func isSame(_ title: String, _ name: String) -> Bool {
+        let title = ScriptFile.fileName(title)
+        guard title.hasPrefix(name) else { return false }
+        let rest = title.dropFirst(name.count)
+        return rest.isEmpty || rest.first == " " && rest.count > 1 && rest.dropFirst().allSatisfy(\.isNumber)
+    }
+
+    /// What Generate Script starts with.
+    func about(_ idea: Idea) -> String {
+        writing = (idea.id, idea.title)
+        return [idea.title, idea.thought, idea.source ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// Generate Script wrote one. It goes into the idea if it was made from it and the idea has none. The script's own file stays.
+    func wrote(_ script: URL, about: String) {
+        guard let (id, title) = writing, about.contains(title), let store, let text = try? ScriptFile(script).text else { return }
+        writing = nil
+        recording = (id, ScriptFile.fileName(script.deletingPathExtension().lastPathComponent))
+        let name = recording!.name
+        Task {
+            let new = await run {
+                let idea = try store.get(id)
+                return idea.hasScript ? idea : try store.update(id, .init(script: text, seen: idea.version))
+            }
+            if let new, recording?.id == id { recording = (new.id, name) }
+        }
+    }
+}
+
+/// Says when anything in some folders changes. Only looks.
+final class FolderWatch {
+    private var stream: FSEventStreamRef?
+    private let changed: () -> Void
+
+    init(_ folders: [URL], _ changed: @escaping () -> Void) {
+        self.changed = changed
+        var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        stream = FSEventStreamCreate(nil, { _, info, _, _, _, _ in Unmanaged<FolderWatch>.fromOpaque(info!).takeUnretainedValue().changed() }, &context,
+                                     folders.map(\.path) as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.3, FSEventStreamCreateFlags(kFSEventStreamCreateFlagNone))
+        guard let stream else { return }
+        FSEventStreamSetDispatchQueue(stream, .main)
+        FSEventStreamStart(stream)
+    }
+
+    deinit {
+        guard let stream else { return }
+        FSEventStreamStop(stream)
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
+    }
+}

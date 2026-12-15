@@ -172,7 +172,7 @@ An idea is one Markdown file with fields at its top, in a folder the person pick
 | `ftc_added` | When it was added, to the second |
 | `ftc_added_by` | The program that added it, such as Claude. Missing: the person |
 | `ftc_links` | Web addresses |
-| `ftc_clips`, `ftc_takes`, `ftc_jobs`, `ftc_videos` | Ids of what belongs to it: clips in the library, takes, jobs, finished videos |
+| `ftc_clips`, `ftc_takes`, `ftc_jobs`, `ftc_videos` | Ids of what belongs to it: clips in the library, takes, jobs, finished videos. A take's is its name, `REC_...`, without its project, so it stays when the take goes to another one |
 
 The lists are YAML lists, one thing on a line. `ftc_storyboard` and a heading `## Storyboard` are kept free for later.
 

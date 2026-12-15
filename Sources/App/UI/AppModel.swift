@@ -107,6 +107,8 @@ final class AppModel: ObservableObject {
     /// Watches for a click away from the script being edited.
     private var clicks: Any?
     let library = TakeLibrary()
+    /// Home, Ideas, Skills and Styles.
+    let content = ContentModel()
     let markSettings = MarkSettings()
     let scene = SceneModel()
 
@@ -932,6 +934,7 @@ final class AppModel: ObservableObject {
         if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
         askedTitle = nil
         let id = result.files.baseName
+        if over == nil, !throwAway, result.durationSeconds > 0 { content.recorded(id, reading: prompter.script) }
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
         throwAway = false
@@ -1703,7 +1706,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func show(_ message: String) {
+    func show(_ message: String) {
         flashCount += 1
         let mine = flashCount
         flash = message
@@ -1922,7 +1925,7 @@ final class AppModel: ObservableObject {
     func editScript(at line: Int? = nil) {
         guard window?.attachedSheet == nil, prompter.draft == nil else { return }
         guard let script = prompter.script else { return newScript() }
-        guard let url = script.url else { return edit(ScriptDraft(file: nil)) }
+        guard let url = script.url else { return edit(ScriptDraft(file: nil, text: script.text, lines: script.lines, line: line ?? prompter.currentLine)) }
         do { edit(ScriptDraft(file: try ScriptFile(url), lines: script.lines, line: line ?? prompter.currentLine)) } catch {
             problem = "Could not open \(url.lastPathComponent): \(error.localizedDescription)"
         }
@@ -2027,6 +2030,7 @@ final class AppModel: ObservableObject {
     func openGenerated(_ url: URL) {
         scripts.used(url)
         openRecent(url)
+        if let about = scriptMaker.made(url)?.about { content.wrote(url, about: about) }
         if prompter.script?.url?.standardizedFileURL.path != url.standardizedFileURL.path { show("The new script is in Recent Scripts.") }
     }
 

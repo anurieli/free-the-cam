@@ -48,6 +48,7 @@ package struct IdeaStore: Sendable {
         package var gone: [Idea.Stage] = []
         /// Files that look like ideas and can't be read.
         package var unreadable: [URL] = []
+        package init() {}
     }
 
     package func list() throws -> Listing {

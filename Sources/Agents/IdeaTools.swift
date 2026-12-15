@@ -36,8 +36,8 @@ enum IdeaTools {
         ]
     }
 
-    /// `takes`: the ids there are.
-    static func call(_ name: String, _ given: [String: Any], _ store: IdeaStore?, from client: String, mayChange: Bool, takes: () -> Set<String>) throws -> [String: Any] {
+    /// `takes`: the ids there are. An idea keeps only a take's own name, which stays when the take goes to another project.
+    static func call(_ name: String, _ given: [String: Any], _ store: IdeaStore?, from client: String, mayChange: Bool, takes: () -> [String]) throws -> [String: Any] {
         guard let store else { throw Wrong(text: "The person hasn't picked a folder for ideas yet. They can, in Free the Cam's Settings, under Content.") }
         func words(_ key: String, most: Int = 200_000) throws -> String? {
             guard let x = given[key], !(x is NSNull) else { return nil }
@@ -63,44 +63,49 @@ enum IdeaTools {
         }
         switch name {
         case "list_ideas":
-            let all = try store.list(), only = try stage(), search = try words("search")?.split(separator: " ").map(String.init) ?? []
+            let all = try store.list(), ids = takes(), only = try stage(), search = try words("search")?.split(separator: " ").map(String.init) ?? []
             var out: [String: Any] = ["ideas": all.ideas.filter { i in
                 (only == nil || i.stage == only) && search.allSatisfy { w in [i.title, i.thought, i.script].contains { $0.localizedCaseInsensitiveContains(w) } }
             }.map { i -> [String: Any] in
-                var s = short(i)
+                var s = short(i) { ids }
                 if !i.thought.isEmpty { s["thought"] = i.thought.count > 200 ? i.thought.prefix(200) + "..." : i.thought }
                 return s
             }]
             if !all.gone.isEmpty { out["not_reachable"] = all.gone.map(\.rawValue) }
             if !all.unreadable.isEmpty { out["unreadable_files"] = all.unreadable.map(\.path) }
             return out
-        case "get_idea": return whole(try store.get(try words("id") ?? ""))
+        case "get_idea": return whole(try store.get(try words("id") ?? ""), takes)
         case "add_idea":
             guard let title = try words("title", most: 200) else { throw Wrong(text: "Give a title.") }
-            return whole(try store.add(title: title, thought: try words("thought") ?? "", script: try words("script") ?? "", source: try words("source", most: 2000), by: client, linked: [.links: try web("links")]))
+            return whole(try store.add(title: title, thought: try words("thought") ?? "", script: try words("script") ?? "", source: try words("source", most: 2000), by: client, linked: [.links: try web("links")]), takes)
         case "update_idea":
             guard mayChange else { throw Wrong(text: "Changing ideas is off. The person can turn on Let agents edit directly in Free the Cam's Settings. You can still add one with add_idea.") }
+            func take(_ id: String) -> String { (id as NSString).lastPathComponent }
             let c = Idea.Change(title: try words("title", most: 200), thought: try words("thought"), script: try words("script"), source: try words("source", most: 2000), stage: try stage(),
-                                add: [.takes: try many("add_takes"), .clips: try many("add_clips"), .links: try web("add_links")],
-                                remove: [.takes: try many("remove_takes"), .clips: try many("remove_clips"), .links: try many("remove_links")], seen: try words("version"))
+                                add: [.takes: try many("add_takes").map(take), .clips: try many("add_clips"), .links: try web("add_links")],
+                                remove: [.takes: try many("remove_takes").map(take), .clips: try many("remove_clips"), .links: try many("remove_links")], seen: try words("version"))
             if let new = c.add[.takes], !new.isEmpty {
-                let there = takes()
+                let there = Set(takes().map(take))
                 if let none = new.first(where: { !there.contains($0) }) { throw Wrong(text: "There is no take \(none). Use list_takes to find its id.") }
             }
-            return whole(try store.update(try words("id") ?? "", c))
+            return whole(try store.update(try words("id") ?? "", c), takes)
         default: throw Wrong(text: "There is no tool called \(name).")
         }
     }
 
-    private static func short(_ i: Idea) -> [String: Any] {
+    private static func short(_ i: Idea, _ takes: () -> [String] = { [] }) -> [String: Any] {
         var out: [String: Any] = ["id": i.id, "title": i.title, "stage": i.stage.rawValue, "has_script": i.hasScript, "added": ISO8601DateFormatter().string(from: i.added)]
         if let by = i.addedBy { out["added_by"] = by }
         for (kind, ids) in i.linked { out[kind.rawValue] = ids }
+        if let names = i.linked[.takes] {
+            let there = Dictionary(takes().map { (($0 as NSString).lastPathComponent, $0) }) { a, _ in a }
+            out[Idea.Link.takes.rawValue] = names.map { there[$0] ?? $0 }
+        }
         return out
     }
 
-    private static func whole(_ i: Idea) -> [String: Any] {
-        var out = short(i)
+    private static func whole(_ i: Idea, _ takes: () -> [String]) -> [String: Any] {
+        var out = short(i, takes)
         out["thought"] = i.thought
         out["version"] = i.version
         out["file"] = i.file.path

@@ -4,6 +4,23 @@ The one list of what the app does today. Updated with every change. Last updated
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
+## Home, ideas, skills and styles
+
+The rooms are built but not in the window yet: they come with the new sidebar.
+
+| What | How | Status |
+|---|---|---|
+| Read ideas from your own folders, one for each stage, and see changes by themselves | Settings, Content | Tested with made-up files |
+| Write an idea's title, thought and script, saved by itself, changing nothing else in the file | Ideas | Saving tested, typing built |
+| Keep your words and the file's when both changed, and ask | Keep mine, Use the file's | Tested, buttons built |
+| Move an idea to another stage, which moves its file | The stages on its page | Tested, buttons built |
+| Two programs changing ideas at the same time lose nothing | Automatic | Tested with two real programs |
+| Write a script from an idea, and put it in the idea | Write a script | Tested without calling an AI, button built |
+| Read an idea's script beside the camera, and link the take to it | Record it | Linking tested, not with a live recording |
+| See what each skill does and its lessons, and the styles you saved | Skills, Styles | Reading tested, screens built |
+| Say what needs you, with real numbers, and hide what is empty | Home | Words and which rooms show tested, screens built |
+| Let Claude read and add ideas, and change them if you allow it | `list_ideas`, `get_idea`, `add_idea`, `update_idea` | Tested without an AI program |
+
 ## Record
 
 | What | How | Status |
@@ -585,6 +602,22 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Overlay instructions**: In Settings, AI, Overlays. A file of how you want overlays made, for example short captions and nothing over your face. Claude reads it before every round. The app makes it once and never writes over it.
 - **Overlay lessons**: In Settings, AI, Overlays. Every note you give Claude on an overlays result, one dated line each, newest first. Claude adds them and reads them first, so you never say the same thing twice. It is in your Training data.
 - **Copy raw files for Claude**: For when you want Claude to edit from the original files. It copies a message that says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first.
+
+### Content
+
+#### Ideas, skills and styles
+
+Your ideas, what Claude knows how to do, and looks you liked, read from folders you pick in Settings, Content. Each one shows up once its folder is picked.
+
+- **Home**: What needs you, what is being worked on and what came in. A part with nothing in it isn't shown.
+- **Ideas**: Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay.
+- **Write down an idea**: Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas.
+- **Script from an idea**: Write a script opens Generate Script with the idea in it. The one you use goes into the idea.
+- **Record an idea**: Record it puts the idea's script beside the camera. The take you record is linked to the idea.
+- **Ideas folders**: One folder for each stage: new ideas, in progress and published. Moving an idea to another stage moves its file.
+- **Skills folder**: The folder with your Claude skills, each a folder with a SKILL.md in it. Skills shows what each one does and the lessons in it. Edit opens its file.
+- **Styles folder**: The folder with styles taken from videos you liked. Each one is a folder with a STYLE.md in it.
+- **Ideas through Claude**: Claude can read your ideas and add one when it's connected. Changing or moving one needs Let agents edit directly. It can never delete one.
 
 ### Saving
 

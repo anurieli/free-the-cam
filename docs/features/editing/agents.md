@@ -5,7 +5,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 ## Rules
 
 - `free-the-cam-mcp` is inside the app. It speaks MCP over standard input and output, opens no port, and ends with the program that started it.
-- Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars`, `rename_take`, `get_notes`, `add_note`, `get_color`, `set_color`, `start_recording`, `pause_recording`, `resume_recording`, `stop_recording`, `recording_status`, `import_video` and `attach_camera_file`. It never gives out or changes video or sound.
+- Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars`, `rename_take`, `get_notes`, `add_note`, `get_color`, `set_color`, `start_recording`, `pause_recording`, `resume_recording`, `stop_recording`, `recording_status`, `import_video`, `attach_camera_file`, `list_ideas`, `get_idea`, `add_idea` and `update_idea`. It never gives out or changes video or sound.
 - `list_takes` also gives where each take's video is, its exports folder, and what is in it. It says where files are, never what is in them. Its instructions tell Claude to put a finished edit in that folder as `<take>_<kind>_vN`, counting up, and never to replace one. The person finds it under Exports in the take's menu.
 - It never changes a take. It leaves a note in `~/Library/Application Support/Free the Cam/Agents`, and the app takes it in within a few seconds, whether the take is open or not. While recording, or when the app is closed, notes wait. After a week, a note for a take that can't be found is thrown away.
 - Suggestions are dashed and not cut yet, and say who they are from. One Undo takes back one note.
@@ -22,6 +22,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 - A program can point at transcript lines or words instead of times. Lines keep their numbers when something is cut.
 - What was recorded into a take in place of something else isn't in the transcript it gets.
 - `get_color` shows the color of both cameras, the looks and the LUTs there are, and only looks. `set_color` changes one camera's color, and only what it is given. It needs Let agents edit directly, like every other edit, and the person can undo it. Color is never in the recording.
+- `list_ideas` and `get_idea` read the person's [ideas](../ideas.md), and `add_idea` writes a new one, with who added it. They need only the folders picked in Settings, Content. `update_idea` changes, links or moves one, and needs Let agents edit directly. To replace words it has to say which version it read. There is no tool to delete one.
 
 ## How to
 
@@ -47,6 +48,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 | 2026-12-08 | An agent that knew what a video needed on screen had no way to say so. | `get_notes` and `add_note`, under the same switch as the other edits. |
 | 2026-12-13 | Connecting Claude for editing sat next to connecting Claude for Clean up. | Claude edit has its own page. Connections is only for the AIs the app asks. |
 | 2026-12-13 | The Claude edit page was named for something the app does everywhere. | The page is Overlays: the connection, the switches, and the instructions and lessons Claude reads. |
+| 2026-12-15 | Claude could work on takes, but not on the ideas they come from. | Four tools for ideas. Adding one is always allowed, because nothing of the person's changes. |
 
 ## Code
 

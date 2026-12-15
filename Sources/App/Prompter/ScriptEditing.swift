@@ -7,18 +7,22 @@ final class ScriptDraft {
     /// nil for a new script.
     let file: ScriptFile?
     var text: String
+    /// What it had when it was opened.
+    private let first: String
     /// Where the cursor starts.
     let cursor: Int
     /// Recording was paused for this.
     var paused = false
 
-    init(file: ScriptFile?, lines: [String] = [], line: Int = 0) {
+    /// `text`: for a script with no file of its own, like an idea's.
+    init(file: ScriptFile?, text words: String = "", lines: [String] = [], line: Int = 0) {
         self.file = file
-        text = file?.text ?? ""
+        first = file?.text ?? words
+        text = first
         cursor = Self.find(line, of: lines, in: text)
     }
 
-    var changed: Bool { text != (file?.text ?? "") }
+    var changed: Bool { text != first }
 
     /// Where a line on screen starts in the file, which can have formatting in it.
     nonisolated static func find(_ line: Int, of lines: [String], in text: String) -> Int {

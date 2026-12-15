@@ -1,0 +1,39 @@
+# Home, Ideas, Skills and Styles
+
+Where a video starts: what needs you, what you want to make, and what Claude knows how to do.
+
+## Rules
+
+- All of it comes from the person's own files, in folders they pick in Settings, Content. There is no default folder. Without its folder a room isn't there, and Skills and Styles also need something in them. Home always is.
+- Nothing is made up. Every number on Home is counted from something that is there. A part with nothing in it isn't shown, and a button that needs jobs or the library isn't either until they are connected.
+- Home greets with the Mac user's first name. The line under it says the one thing that needs the person first: a job with a question, then videos to review, then today's takes with no cuts, then ideas.
+- An idea is a Markdown file, or a folder with an `index.md`. [What is in it](../FORMAT.md#an-idea). Its stage is the folder it is in, so moving it to another stage moves its file. Looking at an idea never writes to it.
+- The title, the thought and the script are edited right on the page and saved a second after the last letter, when another idea is opened, and when the app quits.
+- Nobody's words are lost. If the file changed while the person was writing, nothing is saved until they pick Keep mine or Use the file's. A new link, or a take added by the app, is not a conflict.
+- What Claude or another program adds shows up by itself, under Ideas waiting on Home, with who added it. If nobody is written down, no one is named.
+- Write a script opens Generate Script with the idea in it. The script that is used goes into the idea if it has none. Its own file stays too.
+- Record it puts the idea's script beside the camera, or the thought if there is no script. A new take is linked to the idea while that script is the one being read. Editing it there makes a script file of its own, and the idea keeps what it had.
+- An idea keeps a take's own name, not its project, so the link stays when the take moves.
+- Links open only if they are web pages.
+- Skills and Styles only read. Edit and Open open the file in the person's own editor. A skill shows lessons only if its file has a lessons part, else when it was last changed. Last jobs lists only jobs that really ran.
+- The app never deletes an idea.
+
+## How to
+
+1. Open Settings, Content, and pick a folder for new ideas. In progress, Published, Skills and Styles are optional.
+2. Click New idea and give it a title. Write the thought.
+3. Click Write a script, or write it yourself.
+4. Click Record it.
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-15 | Ideas, scripts and skills were in other places, and the app only knew takes (ARI-636). | The four rooms, read from the person's own folders. |
+| 2026-12-15 | A list of ideas inside the app would be a second truth beside the files people and Claude already write. | No database. The files are read again when they change. |
+| 2026-12-15 | Claude and the person can write in the same idea at the same moment. | The programs take turns, and words are only replaced by someone who has seen them. |
+| 2026-12-15 | Small words over the bright part of the wallpaper were hard to read. | The panels with small words are a step darker. |
+
+## Code
+
+`IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `IdeaDraft` the words being written, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter` and `content.library`. They are nil until those parts set them.
