@@ -164,6 +164,9 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(autoFootage, forKey: "autoFootage") }
     }
     let hasFootage = FootageHandoff.findTool() != nil
+    /// The Library's rooms.
+    /// A test never asks the Footage on this Mac.
+    var footageRoom = NSClassFromString("XCTestCase") == nil ? LibraryModel() : LibraryModel(find: { nil }, old: { [] })
     /// Footage keeps a list of the takes, where they are. Nothing is copied.
     @Published var listInFootage = UserDefaults.standard.object(forKey: "listInFootage") as? Bool ?? true {
         didSet {
@@ -218,8 +221,11 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(helpOnOpen, forKey: "helpOnOpen") }
     }
     /// The room on screen. A take open in the editor is always in the Cutting room.
-    @Published var room = AppRoom.record
     var jobTicks = 0
+    @Published var room = AppRoom.record {
+        // However a room is left, by a take, the editor or the sidebar, the Library stops playing.
+        didSet { if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() } }
+    }
     /// The Cutting room's takes are on screen.
     var showTakes: Bool {
         get { room == .cutting && edit == nil && over == nil }
@@ -227,8 +233,8 @@ final class AppModel: ObservableObject {
             if !newValue { room = .record } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
         }
     }
-    /// A room without the camera is on screen.
-    private var away: Bool { room != .record && edit == nil && over == nil }
+    /// A room without the camera is on screen, and no take is open.
+    private var elsewhere: Bool { room != .record && edit == nil && over == nil }
     @Published var codec = VideoCodecChoice(rawValue: UserDefaults.standard.string(forKey: "codec") ?? "") ?? .hevc {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
@@ -430,6 +436,7 @@ final class AppModel: ObservableObject {
         if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
         library.reload()
         jobs.use(library.root)
+        footageRoom.follow { [weak self] in self?.isRecordingNow ?? true }
         finishCutShort()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -438,7 +445,7 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
         }
-        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles(); self?.listTakes() } }
+        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles(); self?.listTakes(); if let self { self.footageRoom.use(self.library.takes) } } }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
@@ -448,7 +455,7 @@ final class AppModel: ObservableObject {
         }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
         requestTimer = repeating(0.5) { [weak self] in self?.takeRequests(); self?.edit?.checkPeek(); self?.edit?.checkSoundPeek() }
-        noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera(); self?.lookAtJobs() }
+        noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera(); self?.showWaitingArrivals(); self?.lookAtJobs() }
         useMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
             MainActor.assumeIsolated { self?.lastUse = Date() }
             return event
@@ -552,10 +559,13 @@ final class AppModel: ObservableObject {
         refreshDevices()
     }
 
+    /// Nobody sees its picture: a take is open, or another room is.
+    var cameraUnseen: Bool { edit != nil || room != .record || footageRoom.shown != nil }
+
     private func checkCamera() {
         guard engine.isOn else { return }
         let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? false
-        if Self.shouldRest(editing: edit != nil || room != .record, hidden: hidden, following: voice.isOn, idle: Date().timeIntervalSince(lastUse)) { restCamera() }
+        if Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn, idle: Date().timeIntervalSince(lastUse)) { restCamera() }
     }
 
     /// Returns when both send, or after some seconds. Starting then says what's wrong.
@@ -1205,7 +1215,7 @@ final class AppModel: ObservableObject {
 
     /// Goes to a room, at its start: the Cutting room shows its takes.
     func go(_ new: AppRoom) {
-        if new == room, edit == nil { return }
+        if new == room, edit == nil { return footageRoom.closeClip() }
         guard state == .idle, over == nil, !warming, !placing, asked == nil else { return show("Stop the take first") }
         guard new == .record || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
@@ -1952,7 +1962,7 @@ final class AppModel: ObservableObject {
         // If the open edit can't be saved, nothing starts. The save says why.
         guard endScriptEdit(keep: true) else { return }
         // The script panel is in Record. An open take stays open.
-        if showTakes { go(.record) }
+        if elsewhere { go(.record) }
         if edit != nil, over == nil { say("Generating script. It will be in Record.") }
         if prompter.layout == .hidden { prompter.layout = .side }
         // With the editor open and no script, the side panel isn't there to show it.
@@ -1986,7 +1996,7 @@ final class AppModel: ObservableObject {
     }
 
     private func edit(_ draft: ScriptDraft) {
-        if away { go(.record) }
+        if elsewhere { go(.record) }
         showHelp = false
         if prompter.layout == .hidden { prompter.layout = .side }
         if UserDefaults.standard.bool(forKey: "pauseToEdit"), state == .recording {
@@ -2090,7 +2100,7 @@ final class AppModel: ObservableObject {
 
     private func loadScript(_ url: URL) {
         guard endScriptEdit(keep: true) else { return }
-        if away { go(.record) }  // where the script is read
+        if elsewhere { go(.record) }  // where the script is read
         do {
             let script = try PrompterScript.load(url)
             guard !script.lines.isEmpty else {
@@ -2247,6 +2257,10 @@ final class AppModel: ObservableObject {
         if event.characters == "?" {
             if showHelp { showHelp = false } else { explain(Hovered.help) }
             return true
+        }
+        // Nothing is recorded from the Library by a key that plays a clip there.
+        if footageRoom.shown != nil {
+            return event.modifierFlags.isDisjoint(with: [.command, .control, .option]) && footageRoom.key(event.keyCode, event.charactersIgnoringModifiers?.lowercased() ?? "")
         }
         if event.keyCode == 53, over != nil {
             cancelOver()

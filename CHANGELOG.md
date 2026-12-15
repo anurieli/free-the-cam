@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## Next: ARI-634
+
+- The Library: everything you filmed, in the app. All footage, B-roll, Finished videos and Photos, on the left, or with `Cmd+L`. Play a clip, read what was said, search for a word and land where it was said, change titles, sections, tags, status and idea, and move, archive or delete with a question first. Needs a Footage with `footage edit`, `move`, `delete`, `photos` and `drives`. Without Footage it has your takes and finished videos.
+- With the drives unplugged, clips play from Footage's previews on this Mac.
+- Plugging in a camera's card opens the Library and says what is being copied, where it used to open a page in the browser. Never during a take: it waits. The app now answers to `freethecam://library`.
+
 ## Next: ARI-642
 
 - Jobs. Claude can make something from your takes in the background, and a new room shows all of it: what is working, what needs you, every step, every file and what it cost. Say what to change and it makes a new version. Off until you turn on Let Claude work in the background, in Settings, AI, Overlays. It needs Claude Code.
@@ -28,6 +34,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - In the editor the words are beside the picture, and Transcript is the first tab. Play, the frame, Original, Show cuts and My cuts are under the picture. Export is at the top.
 - Settings, Look has the wallpaper: Dusk, Dune, Night, or a picture of yours. Free the Cam keeps its own copy of your picture.
 - Words on glass can be read over any wallpaper, also a white photo. Reduce Transparency, Increase Contrast and Reduce Motion in System Settings are followed.
+- The README starts with the problem the app solves, says what each feature gets you in one line, and has pictures of the new look and from the launch film (ARI-648).
 
 ## 1.64 (2026-12-15)
 

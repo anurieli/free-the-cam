@@ -46,9 +46,10 @@ struct MainView: View {
 
     var body: some View {
         HStack(spacing: Kit.gap) {
-            Sidebar(model: model, library: model.library, jobs: model.jobs, small: small)
+            Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, small: small)
             VStack(spacing: 0) {
                 Notices(model: model)
+                ArrivalLine(model: model, library: model.footageRoom)
                 ZStack {
                     recorder.opacity(model.recording ? 1 : 0)
                     if let edit = model.edit {
@@ -59,13 +60,16 @@ struct MainView: View {
                     } else if model.room == .jobs, !model.recording {
                         JobsRoom(model: model, jobs: model.jobs, library: model.library)
                             .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
+                    } else if !model.recording, let place = model.room.place {
+                        LibraryRoom(model: model, library: model.footageRoom, place: place)
+                            .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
                     }
                 }
             }
         }
         .padding(Kit.edge)
         .foregroundStyle(.white)
-        .background { WallpaperView(quiet: model.showTakes || model.room == .jobs) }
+        .background { WallpaperView(quiet: model.showTakes || model.room == .jobs || model.room.place != nil) }
         .environment(\.windowSize, size)
         .coordinateSpace(name: WindowSpace.name)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
