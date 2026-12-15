@@ -74,7 +74,7 @@ package struct Room: Codable, Equatable, Identifiable {
     package var model: String
     /// The setting (a saved room shown as a tile) this one was made again from, for a take framed differently. nil: a setting of its own. Always the original, never another remake.
     package var from: UUID?
-    /// true: a vertical expansion, 2160 x 3840, made around a camera picture cut in from its sides (`size.tallShape`) that spans the picture's width. nil: a horizontal one, 3840 x 2160. New in 1.57.
+    /// true: a vertical expansion, 2160 x 3840, made around a camera picture cut in from its sides (`size.tallShape`) that spans the picture's width. nil: a horizontal one, 3840 x 2160. New in 1.62.
     package var tall: Bool?
 
     /// A vertical expansion.
