@@ -108,7 +108,7 @@ struct AnswerButtons: View {
         VStack(alignment: .leading, spacing: 8) {
             Flow(spacing: 7, line: 7) {
                 if let limit = question.limit {
-                    Button("Allow \(JobDesk.money((limit * 100).rounded(.up) / 100)) in all") { jobs.allow(id, true) }.buttonStyle(.mainPill)
+                    Button(question.unpriced == true ? "Allow this one" : "Allow \(JobDesk.money((limit * 100).rounded(.up) / 100)) in all") { jobs.allow(id, true) }.buttonStyle(.mainPill)
                     Button("No, go on without it") { jobs.allow(id, false) }.buttonStyle(.pill)
                 } else {
                     if question.file { Button("Choose a file") { choose() }.buttonStyle(.mainPill) }

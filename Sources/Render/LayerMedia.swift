@@ -4,7 +4,7 @@ import Document
 import ImageIO
 
 /// What a clip in the library is right now, on this Mac.
-package enum LibraryClip: Sendable {
+package enum LayerSource: Sendable {
     /// `small`: a light copy, good enough to look at and never to export.
     case file(URL, small: Bool)
     /// Why it can't be shown, and what to do. A whole sentence for the person, such as which drive to plug in.
@@ -14,13 +14,13 @@ package enum LibraryClip: Sendable {
 /// Turns the id a B-roll layer keeps into a file. The Footage library supplies one, in `LayerLibrary.assets`.
 package protocol LayerAssets: Sendable {
     /// `original`: for an export. Anything but the original, or `.missing`, stops the export.
-    func clip(_ id: String, original: Bool) async -> LibraryClip
+    func clip(_ id: String, original: Bool) async -> LayerSource
 }
 
 /// No library connected.
 package struct NoLayerAssets: LayerAssets {
     package init() {}
-    package func clip(_ id: String, original: Bool) async -> LibraryClip { .missing("Connect your footage library to find it.") }
+    package func clip(_ id: String, original: Bool) async -> LayerSource { .missing("Connect your footage library to find it.") }
 }
 
 package enum LayerLibrary {

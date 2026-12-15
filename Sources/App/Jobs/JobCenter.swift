@@ -40,11 +40,14 @@ final class JobCenter: ObservableObject, JobStarter {
     private(set) var engine: JobEngine?
     private let defaults: UserDefaults
     private let claude: @Sendable () -> URL?
+    /// Makes a clip when nothing in the footage fits.
+    let clips: ClipMaker
     private var reading = false, readAgain = false
     private var wasRecording = false
 
-    init(defaults: UserDefaults = .standard, claude: @escaping @Sendable () -> URL? = { ClaudeCode.program }) {
+    init(defaults: UserDefaults = .standard, claude: @escaping @Sendable () -> URL? = { ClaudeCode.program }, clips: ClipMaker = .kie()) {
         self.defaults = defaults
+        self.clips = clips
         self.claude = claude
         isOn = defaults.bool(forKey: Self.isOnKey)
     }
@@ -52,11 +55,11 @@ final class JobCenter: ObservableObject, JobStarter {
     /// Looks in this recordings folder from now on. What was working in the one before is stopped, and can be continued there.
     func use(_ root: URL, training: TrainingFolder = .standard, notes: URL = AgentNote.folder) {
         guard engine?.store.root != root else { return }
-        let old = engine, defaults = Defaults(defaults)
+        let old = engine, defaults = Defaults(defaults), clips = clips
         close()
         all = []
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes)
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, clips: clips)
             return { await server.answer($0) }
         })
         setup.atOnce = { Self.atOnce(defaults.now) }

@@ -67,6 +67,7 @@ package struct JobStore {
         job.doing = job.doing.map(Secrets.strip)
         if let q = job.question { job.question?.text = Secrets.strip(q.text) }
         job.changes = job.changes.map { var c = $0; c.text = Secrets.strip(c.text); return c }
+        job.clips = job.clips?.map { var c = $0; c.prompt = Secrets.strip(c.prompt); return c }
         job.next = job.next.map { .init($0.kind, $0.text.map(Secrets.strip)) }
         try SafeFile.write(e.encode(job), to: folder.appendingPathComponent(file))
     }

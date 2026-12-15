@@ -62,7 +62,7 @@ package enum KIE {
     /// What every KIE answer looks like. The code can be 401, 402 or 429 even when the HTTP status is 200.
     private struct Answer: Decodable {
         struct Inner: Decodable {
-            let downloadUrl: String?, taskId: String?, state: String?, resultJson: String?, failMsg: String?
+            let downloadUrl: String?, taskId: String?, state: String?, resultJson: String?, failMsg: String?, creditsConsumed: Double?
         }
         let code: Int?
         let msg: String?
@@ -122,12 +122,16 @@ package enum KIE {
     /// `images[0]` is the canvas, the picture that is changed; the rest show KIE the room it is set in (`sheet`) and his microphone on its stand (`mic`). `mask` is the canvas's mask, the same size as it:
     /// clear is painted, solid is kept. The canvas is 16:9, and comes back at 3840 x 2160; with `tall` it is 9:16, and comes back at 2160 x 3840.
     package static func start(prompt: String, images: [URL], mask: URL, model: ImageModel = .gptImage26, tall: Bool = false, key: String, send: Send) async throws -> String {
-        let input = model.input(prompt: prompt, images: images, mask: mask, tall: tall)
+        try await create(model: model.rawValue, input: model.input(prompt: prompt, images: images, mask: mask, tall: tall), key: key, send: send)
+    }
+
+    /// Asks KIE to make something. Gives back the task to wait for. From here on it costs credits.
+    static func create(model: String, input: [String: Any], key: String, send: Send) async throws -> String {
         var request = URLRequest(url: createURL, timeoutInterval: 60)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         bearer(&request, key)
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["model": model.rawValue, "input": input] as [String: Any])
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["model": model, "input": input] as [String: Any])
         let (answer, status) = try await send(request)
         guard let task = try open(answer, status: status).taskId, !task.isEmpty else { throw Problem.unreadable }
         return task
@@ -140,6 +144,11 @@ package enum KIE {
     /// The picture's address must be https: anything else is an answer that can't be read, and is never fetched.
     package static func wait(task: String, key: String, send: Send, every: Duration = .seconds(5), limit: Duration = .seconds(300),
                              sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async throws -> URL {
+        try await result(task: task, key: key, send: send, every: every, limit: limit, sleep: sleep).url
+    }
+
+    /// The same, with the credits it did cost, if KIE says.
+    static func result(task: String, key: String, send: Send, every: Duration, limit: Duration, sleep: @Sendable (Duration) async throws -> Void) async throws -> (url: URL, credits: Double?) {
         var elapsed = Duration.zero
         var bad = 0
         while elapsed < limit {
@@ -167,7 +176,7 @@ package enum KIE {
             case "success":
                 guard let json = inner.resultJson, let results = try? JSONDecoder().decode(Results.self, from: Data(json.utf8)),
                       let first = results.resultUrls?.first, let url = URL(string: first), url.scheme?.lowercased() == "https", url.host != nil else { throw Problem.unreadable }
-                return url
+                return (url, inner.creditsConsumed)
             case "fail":
                 throw Problem.failed(inner.failMsg.flatMap { $0.isEmpty ? nil : $0 } ?? "no reason given")
             default: break
