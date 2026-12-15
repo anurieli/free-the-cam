@@ -129,7 +129,7 @@ struct NameField: View {
 
     var body: some View {
         TextField("Name", text: Binding(get: { text ?? "" }, set: { if text != nil { text = $0 } }))
-            .textFieldStyle(.roundedBorder).focused($focused).frame(minWidth: 80, idealWidth: 220, maxWidth: 260)
+            .textFieldStyle(.kitBox).focused($focused).frame(minWidth: 80, idealWidth: 220, maxWidth: 260)
             .onSubmit { done() }
             .onExitCommand { text = nil }
             .onChange(of: focused) { _, now in if !now { done() } }

@@ -243,7 +243,7 @@ private struct TrashQuestion: View {
         } message: { Text($0.details) }
             .background {
                 Color.clear.sheet(isPresented: Binding(get: { model.trashing?.copies.isEmpty == false }, set: { if !$0 { model.trashing = nil } })) {
-                    if let what = model.trashing { EverywhereSheet(model: model, what: what) }
+                    if let what = model.trashing { EverywhereSheet(model: model, what: what).kitSheet() }
                 }
             }
     }
@@ -599,7 +599,7 @@ private struct SettingsOnRightClick: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(RightClick { shown = true })
-            .popover(isPresented: $shown, arrowEdge: .top) { MarkSettingsView(settings: settings, panel: panel) }
+            .popover(isPresented: $shown, arrowEdge: .top) { MarkSettingsView(settings: settings, panel: panel).kitSheet() }
     }
 }
 

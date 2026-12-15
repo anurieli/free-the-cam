@@ -19,7 +19,7 @@ struct ScriptSettings: View {
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             LabeledContent("How to") {
                 Button("Generate Script") { AppModel.shared.openHowTo("Generate Script") }
-                    .buttonStyle(.link).help("Opens the How to card in the main window.")
+                    .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
             }
         }
     }

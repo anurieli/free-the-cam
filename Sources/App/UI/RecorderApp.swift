@@ -145,11 +145,19 @@ struct SettingsView: View {
     @AppStorage(SettingsTab.key) private var tab = SettingsTab.general
 
     var body: some View {
-        TabView(selection: $tab) {
-            general.tabItem { Label("General", systemImage: "gearshape") }.tag(SettingsTab.general)
-            AISettings().tabItem { Label("AI", systemImage: "sparkles") }.tag(SettingsTab.ai)
-            NotesSettings(kits: .shared).tabItem { Label("Notes", systemImage: "note.text") }.tag(SettingsTab.notes)
+        VStack(spacing: 14) {
+            KitTabs(tabs: [(.general, "General"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes")], picked: $tab)
+            Group {
+                switch tab {
+                case .general: general.settingsPanel()
+                case .look: LookSettings().settingsPanel()
+                case .ai: AISettings().glass()
+                case .notes: NotesSettings(kits: .shared).glass()
+                }
+            }
         }
+        .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 40)
+        .settingsWindow()
     }
 
     var general: some View {

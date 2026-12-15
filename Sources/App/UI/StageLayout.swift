@@ -41,7 +41,8 @@ struct StageLayout: Layout {
                 out[.side] = CGRect(x: rest + gap, y: y, width: side, height: max(0, bottom - y))
             }
         case .tall:
-            let picture = min(column, w / 2), left = w - picture - gap
+            // As tall as there is room for, with the play bar under it, so a big window has a big picture.
+            let picture = min(max(column, (h - y - 56) * 9 / 16), w * (column < 300 ? 0.5 : 0.4)), left = w - picture - gap
             let tools = has(.tools) ? height(.tools, left) : 0, lane = has(.lane) ? height(.lane, left) : 0
             let bottom = h - (tools > 0 ? tools + gap : 0)
             out[.picture] = CGRect(x: left + gap, y: y, width: picture, height: max(0, h - y))

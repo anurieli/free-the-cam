@@ -53,7 +53,7 @@ struct CleanUpGear: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             TextField("Or say what to cut", text: $request, axis: .vertical)
-                .textFieldStyle(.roundedBorder).lineLimit(1...4).font(.system(size: 13))
+                .textFieldStyle(.kitBox).lineLimit(1...4).font(.system(size: 13))
                 .onSubmit(go)
             Text(request.isEmpty ? "A normal clean up runs these, in this order." : "It cuts only what you wrote. The switches below are not used.")
                 .font(.system(size: 11)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
@@ -66,7 +66,7 @@ struct CleanUpGear: View {
             .opacity(request.isEmpty ? 1 : 0.5).disabled(!request.isEmpty)
             if !request.isEmpty { Button("Cut this", action: go).disabled(busy).howTo("Tell it what to cut") }
             AISettingsButton(page: .cleanUp) { Text("AI settings").font(.system(size: 11)) }
-                .buttonStyle(.link).focusable(false).howTo("AI settings", "Opens the AI settings, where you pick who reads your transcript.")
+                .buttonStyle(.kitLink).focusable(false).howTo("AI settings", "Opens the AI settings, where you pick who reads your transcript.")
         }
         .padding(16).frame(width: 280)
         .onAppear { open = opened }

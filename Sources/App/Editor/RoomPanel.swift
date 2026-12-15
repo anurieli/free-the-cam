@@ -247,10 +247,10 @@ struct RoomPanel: View {
                     .font(.system(size: 12)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                     .howTo("Frame expansion")
                 if edit.roomMissing {
-                    Text("The expansion this take used is gone. It plays without it.").font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
+                    Text("The expansion this take used is gone. It plays without it.").font(.system(size: 12)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true)
                 }
                 expand
-                if let problem = job.problem { Text(problem).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
+                if let problem = job.problem { Text(problem).font(.system(size: 12)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true) }
                 if edit.timeline.room != nil {
                     HStack(alignment: .firstTextBaseline) {
                         Button("Remove expansion") { edit.setRoom(nil) }.disabled(job.busy)
@@ -302,13 +302,13 @@ struct RoomPanel: View {
                 .howTo("Frame expansion", "Opens the AI settings, where the KIE key goes.")
         } else {
             Button { job.start(edit, size: size) } label: { Text("Expand the Frame").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(job.busy || edit.frameSize == .zero)
+                .buttonStyle(.pillMain).controlSize(.large).disabled(job.busy || edit.frameSize == .zero)
                 .howTo("Frame expansion", "Makes a new expansion around your frame at the playhead and puts your take in it. \(Self.cost)")
             Text(Self.cost).font(.system(size: 12)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
         DisclosureGroup("Options", isExpanded: $options) {
             VStack(alignment: .leading, spacing: 8) {
-                TextField("Your standard room", text: $job.words, axis: .vertical).lineLimit(2...4).textFieldStyle(.roundedBorder).disabled(job.busy || job.ownPrompt)
+                TextField("Your standard room", text: $job.words, axis: .vertical).lineLimit(2...4).textFieldStyle(.kitBox).disabled(job.busy || job.ownPrompt)
                     .accessibilityLabel("What the expansion looks like")
                     .howTo("Frame expansion", "Say what a new expansion looks like. Empty, it's your standard room: the walnut desk, the poster, the plant and the bookcase. The desk with your laptop, notebook and mug is there either way.")
                 Picker("", selection: $size) { ForEach(RoomSize.allCases) { Text($0.label).tag($0) } }
@@ -317,8 +317,8 @@ struct RoomPanel: View {
                                                 : "How big you are in a new expansion. Small leaves the most space around you.")
                 HStack(spacing: 4) {
                     Text(job.ownPrompt ? "Your own prompt is sent, so the description above is not used." : "What KIE is told is in")
-                        .foregroundStyle(job.ownPrompt ? .yellow : .secondary).fixedSize(horizontal: false, vertical: true)
-                    AISettingsButton(page: .frame) { Text(job.ownPrompt ? "Settings" : "Settings, AI, Frame expansion") }.buttonStyle(.link)
+                        .foregroundStyle(job.ownPrompt ? Kit.amber : Kit.quiet).fixedSize(horizontal: false, vertical: true)
+                    AISettingsButton(page: .frame) { Text(job.ownPrompt ? "Settings" : "Settings, AI, Frame expansion") }.buttonStyle(.kitLink)
                 }
                 .font(.system(size: 11))
                 .howTo("Frame expansion", "Everything KIE is told is in Settings, AI, Frame expansion, where you can change it or put it back.")
@@ -339,7 +339,7 @@ struct RoomPanel: View {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text(text).font(.system(size: 12)) }
             }
         case let .failed(text):
-            Text(text).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(.system(size: 12)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true)
         case .idle, .picking:
             if job.saving {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Saving the expansion").font(.system(size: 12)) }
@@ -370,19 +370,19 @@ struct RoomPanel: View {
             feedbackProblem = nil
             feedback = true
         }
-        .buttonStyle(.link).font(.system(size: 12)).focusable(false)
+        .buttonStyle(.kitLink).font(.system(size: 12)).focusable(false)
         .howTo("Frame expansion", "Write what is off with this expansion. It is kept on this Mac with its pictures, for fixing how expansions are made. Nothing is sent.")
-        .popover(isPresented: $feedback, arrowEdge: .leading) { feedbackBox }
+        .popover(isPresented: $feedback, arrowEdge: .leading) { feedbackBox.kitSheet() }
     }
 
     private var feedbackBox: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("What is off with this expansion?").font(.system(size: 13, weight: .semibold))
             TextField("The mic, the desk, the light, something cut off...", text: $feedbackNote, axis: .vertical)
-                .lineLimit(4...8).textFieldStyle(.roundedBorder).disabled(feedbackSaving)
+                .lineLimit(4...8).textFieldStyle(.kitBox).disabled(feedbackSaving)
                 .accessibilityLabel("What is off with this expansion")
             if let feedbackProblem {
-                Text(feedbackProblem).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
+                Text(feedbackProblem).font(.system(size: 12)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
@@ -392,7 +392,7 @@ struct RoomPanel: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 Button("Save") { keepFeedback() }
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.pillMain).keyboardShortcut(.defaultAction)
                     .disabled(feedbackSaving || feedbackNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }

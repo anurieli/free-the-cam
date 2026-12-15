@@ -144,7 +144,7 @@ private struct ScriptProblemLine: View {
     var body: some View {
         if let problem = maker.problem, !maker.writingScript, !app.showGenerate {
             VStack(alignment: .leading, spacing: 6) {
-                Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Text(problem).foregroundStyle(Kit.warn).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Try Again") { app.generateScript() }
                     Button("Dismiss") { maker.problem = nil }
@@ -170,7 +170,7 @@ private struct PickOne: View {
                 Text("Pick one").font(.title3.weight(.semibold))
                 Spacer()
                 Button("Discard") { maker.discard() }
-                    .buttonStyle(.link)
+                    .buttonStyle(.kitLink)
                     .help("Drops all three. They stay in the generation log.")
             }
             if choices.long {
@@ -218,7 +218,7 @@ private struct PickOne: View {
                     if let url = await maker.use(item.angle) { AppModel.shared.openGenerated(url) }
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.pillMain)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

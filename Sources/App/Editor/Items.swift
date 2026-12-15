@@ -90,7 +90,7 @@ struct ItemsPanel: View {
     @ObservedObject var edit: EditorModel
     /// Starts with Already cut open. For pictures of the panel.
     var cutsOpen = false
-    @AppStorage("editPanel") private var panel = "cuts"
+    @AppStorage("editTab") private var panel = "transcript"
     @Environment(\.fit) private var fit
 
     /// Sound is offered only for a take with its own voice. Asked for on one without, Items shows.
@@ -103,7 +103,7 @@ struct ItemsPanel: View {
                 + (edit.take.wav != nil ? " Sound changes how your voice sounds." : "")
                 + (showsRoom ? " Expansion widens your frame with a bigger scene made by AI." : "")
                 + (showsOverlays ? " Overlays lists your notes and has Claude add what they ask for." : ""))
-            if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
+            if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(Kit.amber) }
             if shown == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
             } else if shown == "color" {
@@ -234,7 +234,7 @@ struct MyCutsButton: View {
         .buttonStyle(.pill).focusable(false).disabled(n == 0)
         .howTo("My cuts")
         .accessibilityLabel(n > 0 ? "My cuts, \(n)" : "My cuts")
-        .popover(isPresented: Binding(get: { open && n > 0 }, set: { open = $0 }), arrowEdge: .bottom) { MyCuts(edit: edit).padding(12).frame(width: 300).frame(maxHeight: 360) }
+        .popover(isPresented: Binding(get: { open && n > 0 }, set: { open = $0 }), arrowEdge: .bottom) { MyCuts(edit: edit).padding(12).frame(width: 300).frame(maxHeight: 360).kitSheet() }
         .onAppear { open = shown }
     }
 }
@@ -299,7 +299,7 @@ struct ItemRow: View {
                 }
             }
             if let cut, let keep = cut.hint?.keep {
-                Text("Stays: \u{201C}\(edit.spoken(keep.start, keep.end))\u{201D}").font(.system(size: 12)).foregroundStyle(.green).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                Text("Stays: \u{201C}\(edit.spoken(keep.start, keep.end))\u{201D}").font(.system(size: 12)).foregroundStyle(Kit.green).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 Flow(spacing: 6) {
                     play(keep, "Plays the one that stays.")
                     Button("Keep this one instead") { edit.keepInstead(cut.id) }.howTo("Cut it or not", "This one stays, and the other one is cut.")

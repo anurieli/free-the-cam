@@ -55,8 +55,8 @@ struct GeneralNotesPage: View {
             .scrollContentBackground(.hidden)
             .padding(6)
             .frame(height: height)
-            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(0.4)))
+            .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Kit.line))
     }
 
     /// Drag to make the box taller or shorter.
@@ -108,18 +108,19 @@ struct NotesSettings: View {
                 TextEditor(text: Binding(get: { kits.kit.templateText }, set: { kits.setTemplate($0) }))
                     .font(.system(size: 13)).scrollContentBackground(.hidden).padding(6)
                     .frame(height: 150)
-                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(0.4)))
+                    .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Kit.line))
                     .accessibilityLabel("Template for notes about the whole video")
                 HStack {
                     Button("Use the Starter Again") { kits.setTemplate(nil) }.disabled(kits.kit.templateIsStarter)
                     if kits.kit.templateIsStarter { Text("This is the starter, so it is not exported until you change it.").font(.callout).foregroundStyle(.quiet) }
                 }
             }
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.kitBox)
             .padding(24)
         }
         .frame(width: 640, height: 540)
+        .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
     }
 
     @ViewBuilder private func row(_ id: String) -> some View {

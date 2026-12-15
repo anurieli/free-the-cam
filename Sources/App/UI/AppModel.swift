@@ -2219,10 +2219,10 @@ final class AppModel: ObservableObject {
     private func tourPanel(_ panel: String?) {
         let defaults = UserDefaults.standard
         if let panel {
-            if panelBeforeTour == nil { panelBeforeTour = defaults.string(forKey: "editPanel") ?? "cuts" }
-            defaults.set(panel, forKey: "editPanel")
+            if panelBeforeTour == nil { panelBeforeTour = defaults.string(forKey: "editTab") ?? "transcript" }
+            defaults.set(panel, forKey: "editTab")
         } else if let before = panelBeforeTour {
-            defaults.set(before, forKey: "editPanel")
+            defaults.set(before, forKey: "editTab")
             panelBeforeTour = nil
         }
     }
@@ -2402,7 +2402,7 @@ extension AppModel {
         // Held: the picture shows without color until it is let go. With Sound open, the voice plays without its sound instead.
         if key == "\\" {
             if !event.isARepeat {
-                if UserDefaults.standard.string(forKey: "editPanel") == "sound", edit.take.wav != nil { edit.peekSound(true, key: event.keyCode) } else { edit.peek(true, key: event.keyCode) }
+                if UserDefaults.standard.string(forKey: "editTab") == "sound", edit.take.wav != nil { edit.peekSound(true, key: event.keyCode) } else { edit.peek(true, key: event.keyCode) }
             }
             return true
         }

@@ -8,8 +8,8 @@ struct ImportSheets: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        Color.clear.sheet(isPresented: $model.showFootage) { FootageSheet(model: model) }
-            .background { Color.clear.sheet(item: $model.lineUp, onDismiss: nil) { LineUpSheet(model: model, line: $0) } }
+        Color.clear.sheet(isPresented: $model.showFootage) { FootageSheet(model: model).kitSheet() }
+            .background { Color.clear.sheet(item: $model.lineUp, onDismiss: nil) { LineUpSheet(model: model, line: $0).kitSheet() } }
     }
 }
 
@@ -78,7 +78,7 @@ private struct ClipRow: View {
                 Text([clip.filmed.map { $0.formatted(date: .abbreviated, time: .shortened) }, clip.length > 0 ? clockText(clip.length) : nil, clip.camera]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "   "))
                     .font(.system(size: 12)).foregroundStyle(.quiet).lineLimit(1)
-                if clip.file == nil, let drive = clip.drive { Text("Plug in \(drive) to import this").font(.system(size: 12)).foregroundStyle(.yellow) }
+                if clip.file == nil, let drive = clip.drive { Text("Plug in \(drive) to import this").font(.system(size: 12)).foregroundStyle(Kit.amber) }
             }
             Spacer(minLength: 0)
         }
@@ -99,7 +99,7 @@ struct FootageSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Import from Footage").font(.system(size: 17, weight: .bold))
             Text("Pick clips to copy into \(model.library.shownName). Footage keeps its own.").foregroundStyle(.quiet)
-            if !away.isEmpty { Text("\(away.joined(separator: " and ")) \(away.count == 1 ? "isn't" : "aren't") plugged in, so some clips can't be imported now.").foregroundStyle(.yellow) }
+            if !away.isEmpty { Text("\(away.joined(separator: " and ")) \(away.count == 1 ? "isn't" : "aren't") plugged in, so some clips can't be imported now.").foregroundStyle(Kit.amber) }
             if let clips {
                 if clips.isEmpty { Text("Footage has no clips yet.").frame(maxWidth: .infinity, maxHeight: .infinity) } else {
                     ScrollView {
@@ -107,7 +107,7 @@ struct FootageSheet: View {
                             ForEach(clips) { clip in
                                 let on = picked.contains(clip.id)
                                 Button { if on { picked.remove(clip.id) } else { picked.insert(clip.id) } } label: {
-                                    HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.accentColor : .secondary); ClipRow(clip: clip) }
+                                    HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.white : Kit.quiet); ClipRow(clip: clip) }
                                         .padding(6).background(on ? Kit.on : .clear, in: RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain).disabled(clip.file == nil)
@@ -124,7 +124,7 @@ struct FootageSheet: View {
                     model.showFootage = false
                     model.importVideos(ready)
                 }
-                .keyboardShortcut(.defaultAction).disabled(ready.isEmpty)
+                .buttonStyle(.pillMain).keyboardShortcut(.defaultAction).disabled(ready.isEmpty)
             }
         }
         .padding(18).frame(width: 540, height: 500)
@@ -166,7 +166,7 @@ struct LineUpSheet: View {
             case .copying: wait("Copying your camera's video into the project. The original stays where it is.")
             case .found: found
             case let .failed(why):
-                Text(why).foregroundStyle(.yellow)
+                Text(why).foregroundStyle(Kit.amber)
                 Spacer()
             }
             HStack {
@@ -175,7 +175,7 @@ struct LineUpSheet: View {
                 Button("Cancel") { line.stop(); model.lineUp = nil }.keyboardShortcut(.cancelAction)
                 if line.step == .found {
                     Button(line.second ? "Use as Camera 2" : "Use This Picture") { model.use(line) }
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.pillMain).keyboardShortcut(.defaultAction)
                 }
             }
         }
@@ -237,9 +237,9 @@ struct LineUpSheet: View {
                             Text("\(clockText(p.range.lowerBound)) to \(clockText(p.range.upperBound))").monospacedDigit().foregroundStyle(.quiet)
                             Spacer()
                             if p.nudge != 0 { Text("\(p.nudge > 0 ? "+" : "\u{2212}")\(abs(p.nudge))").monospacedDigit() }
-                            if p.offset == nil { Text("No match").foregroundStyle(.red) }
-                            else if p.sure { Text("Matched").foregroundStyle(.green) }
-                            else { Text("Check this one").foregroundStyle(.yellow) }
+                            if p.offset == nil { Text("No match").foregroundStyle(Kit.warn) }
+                            else if p.sure { Text("Matched").foregroundStyle(Kit.green) }
+                            else { Text("Check this one").foregroundStyle(Kit.amber) }
                         }
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(p.id == line.picked ? Kit.on : .clear, in: RoundedRectangle(cornerRadius: 5))

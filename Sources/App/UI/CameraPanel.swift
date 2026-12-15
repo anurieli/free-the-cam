@@ -16,7 +16,7 @@ struct CameraButton: View {
         .buttonStyle(.pill).focusable(false)
         // Open during a take too: Zoom can be changed while recording. The rest of the panel waits.
         .howTo("Camera settings", "Choose the size and speed of the picture, zoom in, or reconnect the camera.")
-        .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock, scene: model.scene) }
+        .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock, scene: model.scene).kitSheet() }
     }
 }
 
@@ -87,7 +87,7 @@ struct CameraPanel: View {
             .controlSize(.small)
             .disabled(model.state != .idle && pick.ultraWide != model.look.ultraWideOn)
             .howTo("Zoom the picture", k < 1 ? "The iPhone\'s wider lens." : nil)
-        if on { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+        if on { button.buttonStyle(.pillMain) } else { button.buttonStyle(.pill) }
     }
 
     /// Zoom in on the picture. The camera still records all of it: only the finished picture is cropped, so it can be changed later.
