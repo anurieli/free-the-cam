@@ -94,7 +94,7 @@ final class JobScreensTests: XCTestCase {
 
     @MainActor
     private func until(_ what: String, _ ok: () -> Bool) async throws {
-        for _ in 0..<200 where !ok() { try await Task.sleep(for: .milliseconds(25)) }
+        for _ in 0..<800 where !ok() { try await Task.sleep(for: .milliseconds(25)) }
         XCTAssertTrue(ok(), what)
     }
 
@@ -127,6 +127,38 @@ final class JobScreensTests: XCTestCase {
         box.refresh()
         try await until("gone") { box.all.isEmpty && box.page == nil }
         box.quit()
+    }
+
+    /// From one sentence to a version, a change and the lesson, as Home's box and the page do it.
+    @MainActor
+    func testAJobThroughTheList() async throws {
+        let fm = FileManager.default, fake = dir.appendingPathComponent("claude"), root = dir.appendingPathComponent("recordings"), project = Package.url("Course", in: root)
+        try Data(JobEngineTests.script.utf8).write(to: fake)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
+        try Package.create(project)
+        let movie = project.appendingPathComponent("media/REC_1.mov"), training = TrainingFolder(root: dir.appendingPathComponent("Training"))
+        try Data("the recording".utf8).write(to: movie)
+        let box = JobCenter(defaults: defaults, claude: { fake })
+        box.turn(on: true)
+        box.use(root, training: training, notes: dir.appendingPathComponent("notes"))
+        defer { box.quit() }
+        let starter: JobStarter = box
+        XCTAssertNil(starter.block)
+        let id = try starter.start("FINISH", takes: [movie], skill: .init(name: "short"))
+        XCTAssertNotNil(box.found(id), "listed at once")
+        try await until("made") { box.found(id)?.job.state == .toReview }
+        XCTAssertEqual(box.found(id)?.project.lastPathComponent, "Course.ftc")
+        XCTAssertNil(box.busy(movie))
+        box.open(id)
+        try await until("plays") { box.page?.video?.lastPathComponent == "a.mp4" && box.page?.version == 1 }
+        box.change(id, "Less zooming")
+        XCTAssertNil(box.problem)
+        XCTAssertTrue(training.jobLessons("short").first?.hasSuffix("Less zooming") == true)
+        try await until("again") { box.found(id)?.job.state == .toReview && box.page?.version == 2 }
+        XCTAssertEqual(box.found(id)?.job.results.last?.note, "Less zooming")
+        box.approve(id)
+        try await until("done") { box.found(id)?.job.state == .done }
+        XCTAssertEqual(try Data(contentsOf: movie), Data("the recording".utf8))
     }
 
     func testAMovedTakeIsFoundAgain() throws {

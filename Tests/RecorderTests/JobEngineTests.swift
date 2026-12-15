@@ -361,7 +361,7 @@ final class JobEngineTests: XCTestCase {
 
     // MARK: The made-up Claude Code
 
-    private static let script = #"""
+    static let script = #"""
     #!/usr/bin/perl
     use strict; use JSON::PP; use Socket; use IO::Handle;
     $| = 1;
