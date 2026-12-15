@@ -34,7 +34,7 @@ macOS holds these, not the words Claude is given. Claude reads transcripts and w
 
 What stays possible:
 
-- What Claude reads goes to Anthropic, and so do the words of a web search.
+- What Claude reads goes to Anthropic, also what it finds in your footage: titles, tags and the words that were said, never a path. So do the words of a web search.
 - A web address can carry words. A job that was tricked could put some in the address of an icon, for the picture places only.
 - Names and sizes of files anywhere on the Mac can be seen, not what is in them. Programs in `/Applications`, `/usr` and `/opt` can be read and run.
 - Free the Cam's tools let a job list all takes and read their transcripts and notes, not only its own. It can change only its own.

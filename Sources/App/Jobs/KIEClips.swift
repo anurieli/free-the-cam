@@ -20,7 +20,8 @@ extension ClipMaker {
                              } catch { throw JobTrouble(clean(error, k)) }
                          },
                          finish: { task in
-                             let k = try mine()
+                             // Without the key now, it may still be there later: it's paid for, so it isn't given up.
+                             guard let k = try? mine() else { throw JobTrouble(noKey) }
                              do {
                                  let made = try await KIE.Video.finish(task: task, key: k, send: send, sleep: sleep)
                                  return .init(data: made.data, dollars: made.dollars)
