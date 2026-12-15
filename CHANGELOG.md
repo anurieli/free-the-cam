@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.58 (2026-12-15)
+
+- Color, Highlights below 0 brings a blown-out lamp or window down as one soft glow. Before, pure white hardly moved while the rest went grey, which left a patch with a bright rim (ARI-627).
+- Moody blue no longer draws a yellow-green ring around a bright lamp. Takes already on Moody blue, or with Highlights below 0, look a little different in their brightest parts.
+
 ## 1.57 (2026-12-15)
 
 - Clean up and Pauses no longer leave little empty pieces. With a transcript, a faint, short noise where nobody speaks counts as silence, so a long silence with ticks in it is one pause (ARI-622).
