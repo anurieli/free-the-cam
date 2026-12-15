@@ -1,18 +1,21 @@
 import Document
 import Editing
+import Jobs
 import Render
 import SwiftUI
 
 /// What the panel beside the words shows. One thing at a time.
-enum Inspector: Equatable { case layers }
+enum Inspector: Equatable { case layers, footage }
 
 struct InspectorPanel: View {
+    let model: AppModel
     @ObservedObject var edit: EditorModel
 
     var body: some View {
         Group {
             switch edit.inspector {
-            case .layers?: LayerPanel(edit: edit)
+            case .layers?: LayerPanel(model: model, edit: edit)
+            case .footage?: FootagePanel(model: model, edit: edit, library: model.footageRoom, jobs: model.jobs)
             case nil: EmptyView()
             }
         }
@@ -24,11 +27,18 @@ struct InspectorPanel: View {
 }
 
 extension EditorModel {
-    var showsInspector: Bool { inspector == .layers && timeline.layers?.contains { $0.isUsable } == true && !original }
+    var showsInspector: Bool {
+        switch inspector {
+        case .layers?: return timeline.layers?.contains { $0.isUsable } == true && !original
+        case .footage?: return !original
+        case nil: return false
+        }
+    }
 }
 
-/// The words, and the panel beside them. In a narrow window the panel takes their place while something is selected.
+/// The words, and the panel beside them. In a narrow window the panel takes their place while something is selected, or while the library is open.
 struct WithInspector<Content: View>: View {
+    let model: AppModel
     @ObservedObject var edit: EditorModel
     let gap: Double
     @ViewBuilder let content: Content
@@ -37,8 +47,9 @@ struct WithInspector<Content: View>: View {
         GeometryReader { geo in
             let wide = geo.size.width >= 560, side = min(340, geo.size.width * 0.44)
             HStack(spacing: gap) {
-                if wide || !edit.showsInspector || edit.selectedLayer == nil { content }
-                if edit.showsInspector, wide { InspectorPanel(edit: edit).frame(width: side) } else if edit.showsInspector, edit.selectedLayer != nil { InspectorPanel(edit: edit) }
+                let instead = !wide && edit.showsInspector && (edit.selectedLayer != nil || edit.inspector == .footage)
+                if !instead { content }
+                if edit.showsInspector, wide { InspectorPanel(model: model, edit: edit).frame(width: side) } else if instead { InspectorPanel(model: model, edit: edit) }
             }
         }
     }
@@ -46,23 +57,25 @@ struct WithInspector<Content: View>: View {
 
 /// The selected layer's settings, and what each job added.
 struct LayerPanel: View {
+    let model: AppModel
     @ObservedObject var edit: EditorModel
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
                 if let l = edit.selectedLayer, l.kind != nil {
-                    LayerSettings(edit: edit, layer: l).id(l.id)
+                    LayerSettings(model: model, edit: edit, jobs: model.jobs, layer: l).id(l.id)
                 } else {
                     HStack {
                         Text("Layers").font(.kit(.title))
                         Spacer()
+                        Button("B-roll") { edit.toggleFootage() }.controlSize(.small).focusable(false).howTo("Cover with B-roll")
                         Button { edit.inspector = nil } label: { Image(systemName: "xmark") }.buttonStyle(.round(22)).focusable(false).help("Closes this panel. Click a layer to open it again.").accessibilityLabel("Close")
                     }
                     Text("Click one in the words, under the timeline or on the picture to change it.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 KitLine()
-                ForEach(LayerOwner.all(edit.timeline)) { owner in LayerCounts(edit: edit, owner: owner) }
+                ForEach(LayerOwner.all(edit.timeline)) { owner in LayerCounts(model: model, edit: edit, owner: owner) }
             }
         }
         .howTo("Layers")
@@ -86,9 +99,21 @@ struct LayerOwner: Identifiable {
 }
 
 private struct OwnerHeader: View {
+    let model: AppModel
+    @ObservedObject var jobs: JobCenter
     let owner: LayerOwner
+
     var body: some View {
-        HStack(spacing: 8) { Text(owner.name).font(.kit(.row)); CountPill(owner.layers.count) }.help(owner.isYou ? "Copies you made." : "Job \(owner.id)")
+        HStack(spacing: 8) {
+            Text(owner.name).font(.kit(.row))
+            CountPill(owner.layers.count)
+            // A session of your own can add layers without a job.
+            if let job = jobs.found(owner.id) {
+                Spacer(minLength: 4)
+                Button("See the Job") { model.openJob(job.id) }.controlSize(.small).focusable(false).help(JobRow.short(job.job.sentence, 120))
+            }
+        }
+        .help(owner.isYou ? "What you laid over the take yourself." : "Job \(owner.id)")
     }
 }
 
@@ -96,16 +121,17 @@ private struct TakeBack: View {
     let edit: EditorModel, owner: LayerOwner
     var body: some View {
         Button(owner.layers.count == 1 ? "Take back this one" : "Take back all \(owner.layers.count)") { edit.takeBack(job: owner.id) }.focusable(false)
-            .howTo("Layers", owner.isYou ? "Removes the copies you made. Undo brings them back." : "Removes everything this job added that is still there. Your cuts, and what you added, stay. Undo brings them back.")
+            .howTo("Layers", owner.isYou ? "Removes what you added yourself. Undo brings it back." : "Removes everything this job added that is still there. Your cuts, and what you added, stay. Undo brings them back.")
     }
 }
 
 struct LayerCounts: View {
+    let model: AppModel
     let edit: EditorModel, owner: LayerOwner
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            OwnerHeader(owner: owner)
+            OwnerHeader(model: model, jobs: model.jobs, owner: owner)
             ForEach(Layer.Kind.allCases.filter { k in owner.layers.contains { $0.kind == k } }, id: \.self) { kind in
                 HStack(spacing: 8) {
                     RoundedRectangle(cornerRadius: 3).fill(kind.color).frame(width: 9, height: 9)
@@ -121,6 +147,7 @@ struct LayerCounts: View {
 
 /// In Items: every layer by who added it, with one button that takes back all of a job's.
 struct LayersInItems: View {
+    let model: AppModel
     @ObservedObject var edit: EditorModel
 
     var body: some View {
@@ -128,7 +155,7 @@ struct LayersInItems: View {
         if !owners.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(owners) { owner in
-                    OwnerHeader(owner: owner)
+                    OwnerHeader(model: model, jobs: model.jobs, owner: owner)
                     ForEach(owner.layers, id: \.id) { l in row(l) }
                     TakeBack(edit: edit, owner: owner)
                 }
@@ -158,7 +185,9 @@ struct LayersInItems: View {
 }
 
 private struct LayerSettings: View {
+    let model: AppModel
     @ObservedObject var edit: EditorModel
+    @ObservedObject var jobs: JobCenter
     let layer: Layer
     @State private var words = ""
     @FocusState private var typing: Bool
@@ -206,6 +235,16 @@ private struct LayerSettings: View {
                 enter
                 if layer.asset != nil, !layer.clipIsCurrent { note("The app writes these words itself now, since they changed. Ask Claude to make its animation again if you want it back.") }
             case .broll:
+                Text(layer.label).font(.kit(.row)).lineLimit(2)
+                if let made { note("Made by AI, with \(made.tool)\(made.dollars.map { " for " + JobDesk.money($0) } ?? ""): \(made.prompt)") }
+                Flow {
+                    Button("Swap Clip...") { edit.inspector = .footage }.howTo("Cover with B-roll", "Opens your library. The clip you pick takes this one's place.")
+                    if let made {
+                        Button("Make Another\(jobs.clips.price(.init(prompt: made.prompt, seconds: made.seconds, shape: made.shape)).map { ", about " + JobDesk.money($0) } ?? "")") { model.makeAnother(layer, for: edit) }
+                            .disabled(jobs.block != nil).howTo("Make a clip with AI", jobs.block?.text ?? "Makes a new clip from the same words, in the same place. It costs about as much as this one did.")
+                    }
+                }
+                .focusable(false)
                 if let clip = clipLength, clip > layer.length + 0.05 {
                     slide("Shown part", layer.from, 0...(clip - layer.length), "from \(Layer.clock(layer.from))", "Slide B-roll", "Which part of the clip shows. It stays as long as it is.") { $0.from = $1 }
                 }
@@ -235,6 +274,9 @@ private struct LayerSettings: View {
         // Claude's own, so it can be picked again.
         return known + Set([layer.style, layer.madeWith.style].compactMap { $0 }).subtracting(known).sorted()
     }
+
+    /// Set when AI made this clip, in a job that is still there.
+    private var made: Job.Clip? { layer.asset.flatMap { a in jobs.found(a.job)?.job.clips?.first { $0.file == a.file } } }
 
     private var clipLength: Double? { edit.media?.layerMedia(layer)?.length }
 

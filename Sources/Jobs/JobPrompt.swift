@@ -47,7 +47,7 @@ package enum JobPrompt {
             s.folder.map { "\nRead \($0)/SKILL.md first and follow it. Where it says to put files somewhere else, to ask in chat, to open something, to move or archive footage, or to post, do what is said here instead.\n" } ?? "\nThey picked the skill \(s.name).\n"
         } ?? "")\(lessons.isEmpty ? "" : "\nWhat they said about earlier work like this. Follow it:\n" + lessons.map { "- " + $0 }.joined(separator: "\n") + "\n")
         Where things go:
-        - Your folder is \(folder.path). It's the only place you can write. Work in work/, and put what you fetch or make on the way in assets/.
+        - Your job's id is \(job.id), and your folder is \(folder.path). It's the only place you can write. Work in work/, and put what you fetch or make on the way in assets/.
         - Put only what is finished in result/: the videos, and a caption in a file with caption in its name. The app moves it to the take's exports when you are done, and gives it a name and a number.
         - Recordings can be read, never changed. Don't copy a whole recording if you can point at it.
 

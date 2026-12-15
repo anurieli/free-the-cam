@@ -20,7 +20,7 @@ struct EditorView: View {
                     picture.tourStop(.editorPicture)
                     PlayBar(edit: edit)
                 }
-                if kind == .wide, edit.showsInspector { InspectorPanel(edit: edit).frame(width: max(220, 320 * fit)) }
+                if kind == .wide, edit.showsInspector { InspectorPanel(model: model, edit: edit).frame(width: max(220, 320 * fit)) }
             }
             .stage(.picture)
             EditTimeline(edit: edit) { model.recordMore() }.glass().tourStop(.timeline).stage(.lane)
@@ -33,7 +33,7 @@ struct EditorView: View {
 
     @ViewBuilder private func side(_ kind: StageLayout.Kind) -> some View {
         if kind == .tall {
-            WithInspector(edit: edit, gap: gap) { ItemsPanel(model: model, edit: edit).tourStop(.panel) }
+            WithInspector(model: model, edit: edit, gap: gap) { ItemsPanel(model: model, edit: edit).tourStop(.panel) }
         } else {
             ItemsPanel(model: model, edit: edit).tourStop(.panel)
         }
@@ -163,7 +163,7 @@ struct EditorHeader: View {
 
     @ViewBuilder private var overlays: some View {
         if edit.timeline.notes?.isEmpty == false {
-            Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editTab"); model.copyFinishedHandoff() }
+            Button(model.jobs.block == nil ? "Make Overlays" : "Make Overlays with Claude") { model.makeOverlays() }
                 .buttonStyle(.pill).fixedSize().focusable(false).disabled(!edit.ready || model.exporting).help(HelpCatalog.tip("Overlays"))
         }
     }
@@ -229,7 +229,7 @@ private struct ExportMenu: View {
                 Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
             }
             Section("For an AI agent") {
-                Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editTab"); model.copyFinishedHandoff() }.help(HelpCatalog.tip("Overlays"))
+                Button(model.jobs.block == nil ? "Make Overlays" : "Make Overlays with Claude") { model.makeOverlays() }.help(HelpCatalog.tip("Overlays"))
                 Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
                 AISettingsButton(page: .overlays) { Text("AI Settings...") }
             }

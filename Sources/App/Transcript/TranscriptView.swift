@@ -65,6 +65,7 @@ struct TranscriptPanel: View {
         Flow {
             Button("Clean up...") { panel = "cuts" }
             .howTo("Clean up")
+            Button("B-roll") { edit.toggleFootage() }.buttonStyle(.pill(on: edit.inspector == .footage)).howTo("Cover with B-roll")
             if tight {
                 sizes
             } else {
@@ -162,6 +163,7 @@ struct TranscriptText: NSViewRepresentable {
         text.textContainer?.widthTracksTextView = true
         text.delegate = context.coordinator
         text.setAccessibilityLabel("Transcript")
+        text.updateDragTypeRegistration()
         scroll.documentView = text
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
@@ -198,6 +200,8 @@ struct TranscriptText: NSViewRepresentable {
                 timeline = nil
                 follow = edit.head.$time.sink { [weak self] _ in MainActor.assumeIsolated { self?.moved() } }
                 view.onClick = { [weak self] in self?.clicked($0) }
+                view.onCarry = { [weak self] in self?.carried($0, over: $1) ?? false }
+                view.onDrop = { [weak self] in self?.dropped($0, on: $1) ?? false }
             }
             let layers = edit.timeline.layers ?? [], plan = layers.isEmpty ? [:] : LayerChips.plan(layers, words, selected: edit.selectedLayer?.id)
             if self.words != words || chips != plan {
@@ -273,6 +277,9 @@ struct TranscriptText: NSViewRepresentable {
         private func mark(_ index: Int?) {
             guard let view, let layout = view.layoutManager else { return }
             layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: view.string.utf16.count))
+            if let target, target.upperBound <= places.count, let color = Layer.Kind.broll.nsColor.usingColorSpace(.sRGB) {
+                layout.addTemporaryAttribute(.backgroundColor, value: color.withAlphaComponent(0.55), forCharacterRange: range(target))
+            }
             if let index, index < places.count {
                 layout.addTemporaryAttribute(.backgroundColor, value: NSColor.white.withAlphaComponent(0.28), forCharacterRange: places[index])
             }
@@ -284,6 +291,35 @@ struct TranscriptText: NSViewRepresentable {
             current = new
             mark(new)
             if let new, edit?.playing == true { view?.scrollRangeToVisible(places[new]) }
+        }
+
+        // MARK: A clip from the library
+
+        /// The sentence a dragged clip is over.
+        private var target: Range<Int>?
+
+        /// The clip that left the panel, and nothing else that happens to be text.
+        private func cover(_ name: String?) -> Cover? { edit?.laying.carried.flatMap { $0.name == name ? $0 : nil } }
+
+        private func word(at character: Int) -> Int? { places.lastIndex { $0.location <= character } ?? (places.isEmpty ? nil : 0) }
+
+        /// `character`: nil when it left. Returns whether it can be dropped there.
+        func carried(_ name: String?, over character: Int?) -> Bool {
+            let new = cover(name) == nil ? nil : character.flatMap(word).flatMap { edit?.timeline.sentence(around: $0, in: words) }
+            if new != target {
+                target = new
+                mark(current)
+            }
+            return new != nil
+        }
+
+        func dropped(_ name: String?, on character: Int) -> Bool {
+            let found = cover(name), i = word(at: character)
+            _ = carried(nil, over: nil)
+            guard let edit, let found, let i else { return false }
+            edit.laying.carried = nil
+            edit.cover(found, word: i)
+            return true
         }
 
         private func clicked(_ character: Int) {
@@ -318,4 +354,27 @@ final class WordsView: NSTextView {
         guard layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: box).contains(p) else { return }
         onClick?(layout.characterIndexForGlyph(at: glyph))
     }
+
+    // MARK: A clip dropped on a sentence
+
+    var onCarry: ((String?, Int?) -> Bool)?
+    var onDrop: ((String?, Int) -> Bool)?
+
+    /// Text that can't be typed in takes no drops by itself.
+    override func updateDragTypeRegistration() { registerForDraggedTypes([.string]) }
+
+    private func character(_ drag: NSDraggingInfo) -> Int? {
+        guard let layout = layoutManager, let box = textContainer else { return nil }
+        let p = convert(drag.draggingLocation, from: nil)
+        return layout.characterIndex(for: NSPoint(x: p.x - textContainerOrigin.x, y: p.y - textContainerOrigin.y), in: box, fractionOfDistanceBetweenInsertionPoints: nil)
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { onCarry?(sender.draggingPasteboard.string(forType: .string), character(sender)) == true ? .copy : [] }
+    override func draggingExited(_ sender: NSDraggingInfo?) { _ = onCarry?(nil, nil) }
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { character(sender).map { onDrop?(sender.draggingPasteboard.string(forType: .string), $0) == true } ?? false }
+    /// The words stay as they are.
+    override func concludeDragOperation(_ sender: NSDraggingInfo?) {}
+    override func draggingEnded(_ sender: NSDraggingInfo) { _ = onCarry?(nil, nil) }
 }
