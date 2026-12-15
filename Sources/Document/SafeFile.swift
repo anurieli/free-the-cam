@@ -2,10 +2,10 @@ import Foundation
 
 /// Saves so that a crash or a power cut leaves the old file or the new one.
 /// The new one is first put in `<file>.journal`, and forced onto the disk.
-enum SafeFile {
-    static func journal(_ url: URL) -> URL { url.appendingPathExtension("journal") }
+package enum SafeFile {
+    package static func journal(_ url: URL) -> URL { url.appendingPathExtension("journal") }
 
-    static func write(_ data: Data, to url: URL) throws {
+    package static func write(_ data: Data, to url: URL) throws {
         let journal = journal(url)
         try? FileManager.default.removeItem(at: journal)
         guard FileManager.default.createFile(atPath: journal.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
@@ -25,7 +25,7 @@ enum SafeFile {
     }
 
     /// nil: there is no file. `works` says if something left in the journal is whole.
-    static func read(_ url: URL, works: (Data) -> Bool) throws -> Data? {
+    package static func read(_ url: URL, works: (Data) -> Bool) throws -> Data? {
         let journal = journal(url)
         func date(_ u: URL) -> Date? { try? FileManager.default.attributesOfItem(atPath: u.path)[.modificationDate] as? Date }
         if let left = date(journal), let data = try? Data(contentsOf: journal), works(data) {
