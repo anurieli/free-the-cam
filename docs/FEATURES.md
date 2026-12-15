@@ -182,7 +182,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). Takes with no project are Unsorted. Move takes between them, with Move back | Built |
 | [Delete](features/saving/takes.md) | Trash a take, several, or a project. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
-| [Send to Footage](features/saving/takes.md) | With the switch in Settings on, every take goes to Footage by itself. The switch is off at first, and only shows when Footage is installed | Built, checked by hand |
+| [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

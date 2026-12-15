@@ -162,6 +162,13 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(autoFootage, forKey: "autoFootage") }
     }
     let hasFootage = FootageHandoff.findTool() != nil
+    /// Footage keeps a list of the takes, where they are. Nothing is copied.
+    @Published var listInFootage = UserDefaults.standard.object(forKey: "listInFootage") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(listInFootage, forKey: "listInFootage")
+            if listInFootage { listTakes() } else { stopListing() }
+        }
+    }
     /// By take name, for what was sent since the app opened.
     @Published var footageStatus: [String: FootageHandoff.Status] = [:]
     /// Names of takes that were sent.
@@ -298,6 +305,13 @@ final class AppModel: ObservableObject {
     private nonisolated static let stopBytes: Int64 = 2_000_000_000
 
     let handoff = FootageHandoff()
+    /// Queues of their own: a long transcript never holds up a copy, or the next take being listed.
+    let lister = FootageHandoff()
+    let describer = FootageHandoff()
+    var listed: [String]?
+    var listing = false
+    var describing = false
+    var describeAgain = false
     private var active: Active?
     private var clockTimer: Timer?
     private var diskTimer: Timer?
@@ -380,6 +394,8 @@ final class AppModel: ObservableObject {
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
         scene.onPauseKey = { [weak self] in self?.togglePause() }
         handoff.onStatus = { [weak self] id, status in self?.handoffChanged(id, status) }
+        lister.onStatus = { [weak self] _, status in self?.listingChanged(status) }
+        describer.onStatus = { [weak self] _, status in self?.describingChanged(status) }
     }
 
     /// Called once the window (and its preview layer) exists.
@@ -406,7 +422,7 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
         }
-        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles() } }
+        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles(); self?.listTakes() } }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }

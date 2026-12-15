@@ -306,7 +306,7 @@ struct TakesList: View {
             Text("Not sent to Footage: \(why)").font(.system(size: 12)).foregroundStyle(.red).lineLimit(6).help(why)
         default:
             if model.isInFootage(take.name) {
-                Label("In Footage", systemImage: "film.stack").font(.system(size: 12)).foregroundStyle(.secondary).howTo("Send to Footage", "Footage has a copy of this take.")
+                Label("In Footage", systemImage: "film.stack").font(.system(size: 12)).foregroundStyle(.secondary).howTo("Takes in Footage", "Footage has a copy of this take.")
             }
         }
     }
@@ -350,7 +350,7 @@ struct FootageButton: View {
             if status == .waiting || status == .running {
                 HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Sending").fixedSize() }.foregroundStyle(.secondary)
             } else if model.isInFootage(take.name) {
-                Label("In Footage", systemImage: "film.stack").fixedSize().foregroundStyle(.secondary).howTo("Send to Footage", "Footage has a copy of this take.")
+                Label("In Footage", systemImage: "film.stack").fixedSize().foregroundStyle(.secondary).howTo("Takes in Footage", "Footage has a copy of this take.")
             }
             // Sending by hand is gone: Settings sends every take by itself, for whoever has Footage.
         }

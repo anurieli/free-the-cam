@@ -256,8 +256,8 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 |---|---|---|
 | Choose the recordings folder | Settings | Built |
 | Copy each take to a second folder or drive, checked against the original | Settings, After each take | Tested, switch built |
-| Send every take to Footage by itself, when Footage is installed and its switch in Settings is on. No longer by hand from a menu | Settings | Sending each take used for real before; the switch unchanged |
-| Send every take to Footage by itself | Settings. Off by default | Built |
+| List every take in Footage where it is, with no copy, when Footage is installed. Takes from before projects, in plain dated folders, are not listed. New, gone, moved and renamed takes are kept up to date | Settings, List takes in Footage. On by default | When it is told is tested, and so is Footage's side: takes are only read |
+| Copy every take to Footage by itself, when Footage is installed. Not from a menu | Settings, Copy every take to Footage. Off by default | Copying each take used for real before; only the switch's name changed |
 | Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built. Reading Footage's own list of clips tested |
 | Flip the picture left to right | Right-click a take, Flip Picture | Tested with generated video |
 | Fix a picture a camera stretched when it switched shape in the middle of a recording, from one moment on, snapped to the switch | Right-click the picture, the Picture row or a part, Fix Stretched Picture | Drawing, times with cuts and several recordings, snapping and undo tested with generated video. Real camera files not tried |
@@ -599,7 +599,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Delete everywhere**: If Footage has copies of what you delete, you can pick Only from Free the Cam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, on its drive or this Mac. You see what goes, and Put it back brings back both. Nothing on a camera's card is touched.
 - **Exports**: In a take's menu, when it has some. Everything exported from the take, newest first: videos, raw packages, folders for Claude, and finished edits Claude made, like a reel. Click one to play it. Copy Caption, right under it, copies its caption for posting. Show in Finder opens the folder. They move and go to the Trash with the take.
 - **Save To**: In a take's menu. Saves the finished video, with your cuts, into one of your go-to folders in one click. Other Folder... picks any folder, and it joins the list, last used first. The recording itself is always saved on its own. This makes the finished video.
-- **Send to Footage**: If you have Footage, its switch in Settings sends every take to it by itself. Takes it has are marked In Footage.
+- **Takes in Footage**: If you have Footage, it lists your takes where they are, so you can search them with your other clips. Nothing is copied. Footage writes down the words on this Mac, then sends them and four pictures to Claude for a summary. Turn List takes in Footage off in Settings to stop that. Copy every take to Footage, also there, keeps a second copy.
 
 #### Projects
 
@@ -680,9 +680,9 @@ The last few versions. The full list is in the changelog on GitHub.
 ## Where a take goes
 
 1. **The Mac, while recording:** `~/Recordings/Recorder/<project>.ftc/`, or `Inbox.ftc` with no project. You can pick another folder in Settings. The videos and sound are in `media`, edits in `takes`, and finished videos in `exports`. See [FORMAT.md](FORMAT.md). Takes made before this stay in the folders they were in.
-2. **After Stop:** by default the take stays in step 1 and the list says "Saved on this Mac". Settings can copy it to another folder, run a command, or send it to Footage. Steps 3 to 5 are only for Footage. With it, Free the Cam runs `footage ingest`. Footage copies the movie and WAV to `~/.footage/inbox/` and checks that the movie copy matches the original.
+2. **After Stop:** by default the take stays in step 1 and the list says "Saved on this Mac". Settings can copy it to another folder, run a command, or copy it to Footage. Steps 3 to 5 are only for Footage. With Footage installed, Free the Cam runs `footage takes <recordings folder>`, and Footage lists the take where it is, with no copy. With Copy every take to Footage on, it also runs `footage ingest`: Footage copies the movie and WAV to `~/.footage/inbox/` and checks that the movie copy matches the original.
 3. **Transcript and description:** Footage transcribes the take on the Mac. It then sends the transcript and a few frames to Claude for a title, summary and tags.
-4. **The library drive:** Footage files the take on the library drive, by date and camera, and checks the copy before removing its own inbox copy. If the drive is unplugged, the take waits in the inbox until it is plugged in.
+4. **The library drive:** only for a take that was copied to Footage, or that you file from its page (the take itself stays). Footage files it on the library drive, by date and camera, and checks the copy before removing its own inbox copy. If the drive is unplugged, the take waits in the inbox until it is plugged in.
 5. **Footage library page:** the take can be searched there like any other clip.
 
 Good to know:

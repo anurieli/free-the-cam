@@ -271,6 +271,28 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(FootageLibrary.clips(in: dir.appendingPathComponent("none"), volumes: volumes), [])
     }
 
+    /// Footage hears about a take that is new, gone, moved or renamed, and about nothing else.
+    @MainActor func testWhenFootageIsToldOfTakes() {
+        let root = URL(fileURLWithPath: "/r")
+        func take(_ name: String, title: String = "", in project: String = "Inbox", cuts: Int = 0) -> TakeItem {
+            TakeItem(name: name, movie: root.appendingPathComponent("\(project).ftc/media/\(name).mov"), wav: nil, project: nil, title: title, date: Date(),
+                     length: 1, bytes: 1, width: 0, height: 0, marks: [], cuts: cuts, stars: 0)
+        }
+        func key(_ takes: [TakeItem], live: String? = nil) -> [String] { AppModel.listKey(takes, root: root, live: live) }
+        let before = key([take("a"), take("b")])
+        XCTAssertEqual(before, key([take("b"), take("a", cuts: 3)]))
+        XCTAssertEqual(before, key([take("a"), take("b"), take("c")], live: "c"))  // still recording
+        XCTAssertNotEqual(before, key([take("a"), take("b"), take("c")]))
+        XCTAssertNotEqual(before, key([take("a")]))
+        XCTAssertNotEqual(before, key([take("a", title: "Named"), take("b")]))
+        XCTAssertNotEqual(before, key([take("a", in: "Course"), take("b")]))
+        // A take of this app's own is never offered as a new clip or as a camera's file.
+        func clip(_ take: String?) -> FootageClip {
+            .init(id: "1", name: "x.mov", filmed: nil, imported: Date(), length: 1, camera: "", file: root, drive: nil, picture: nil, take: take)
+        }
+        XCTAssertEqual(AppModel.fresh([clip("x"), clip(nil)], since: .distantPast).count, 1)
+    }
+
     /// Footage's own list, as `footage clips --json` prints it.
     func testFootageList() throws {
         let json = #"""

@@ -125,7 +125,7 @@ extension AppModel {
 
     /// Not what Free the Cam sent there itself.
     nonisolated static func fresh(_ clips: [FootageClip], since seen: Date) -> [FootageClip] {
-        clips.filter { $0.file != nil && ($0.imported ?? .distantPast) > seen && !$0.name.hasPrefix("REC_") }
+        clips.filter { $0.file != nil && $0.take == nil && ($0.imported ?? .distantPast) > seen && !$0.name.hasPrefix("REC_") }
     }
 
     func sawFootage() {
@@ -321,7 +321,7 @@ final class LineUpModel: ObservableObject, Identifiable {
 
     /// In Footage, or on a card, from about these times.
     nonisolated static func clips(near dates: [Date]) async -> [FootageClip] {
-        var all = FootageLibrary.clips().filter { $0.file != nil && !$0.name.hasPrefix("REC_") }
+        var all = FootageLibrary.clips().filter { $0.file != nil && $0.take == nil && !$0.name.hasPrefix("REC_") }
         for file in Importer.videos(in: AppModel.cards()) where !all.contains(where: { $0.name == file.lastPathComponent }) {
             let filmed = await Importer.date(of: file)
             guard dates.contains(where: { abs(filmed.timeIntervalSince($0)) < 43200 }) else { continue }

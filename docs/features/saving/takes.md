@@ -21,7 +21,9 @@ Find, name, sort and trash what you recorded.
 - Moving takes to another project moves their parts, edits and exports, also what another program exported from them, like a reel from Claude. Files are renamed, never copied, all or nothing. If the Mac stops halfway, the next start puts them back. Move back undoes it.
 - Deleting a project asks first. It is refused while a take in another project plays something in it.
 - Takes with no project are called Unsorted. Their folder is still `Inbox.ftc`, so nothing that points to it breaks.
-- A take goes to Footage only when the switch in Settings is on. There is no Send to Footage in the menus: Footage is one person's archive, not something every person has. Takes that Footage has say so. Without Footage installed, none of this shows.
+- Footage lists every take where it is, with List takes in Footage on in Settings (it is on at first). Nothing is copied, and Footage only reads a take: it can't move or delete one. It hears about takes that are new, gone, moved or renamed, never about cuts. If it can't be told, nobody is bothered: the log says why.
+- Listing a take has Footage write down its words on the Mac, then send them and four pictures to Claude for a summary. Settings and How to say so. Turning the switch off stops that at once.
+- A take is copied to Footage only with Copy every take to Footage on (off at first), or when it is filed on a drive from Footage's own page. There is no Send to Footage in the menus: Footage is one person's archive, not something every person has. Takes that Footage has say so. Without Footage installed, none of this shows.
 
 ## How to
 
@@ -43,6 +45,7 @@ Find, name, sort and trash what you recorded.
 | 2026-12-07 | Deleting a take left Footage's copy, which had to be found and deleted there. | Delete Everywhere, through Footage, so its list stays right. |
 | 2026-12-07 | Nobody knew what Inbox.ftc was. | It is shown as Unsorted, and How to explains it. |
 | 2026-12-13 | The take menu had Fix Stretched Picture, a rare repair that did nothing on a click, and Send to Footage, which most people can't use. | Fix Stretched Picture is only on the picture in the editor. Send to Footage is only the switch in Settings. |
+| 2026-12-15 | Takes were missing from Footage unless every one was copied there, and copying had filled the disk. | Footage lists them where they are, with no second copy. Copying is a separate switch, still off (ARI-639). |
 | 2026-12-12 | A reel Claude left in a take's exports stayed behind when the take moved or went to the Trash. | Any export of the take, by its name, goes with it. |
 
 ## Code

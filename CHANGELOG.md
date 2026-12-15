@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.64 (2026-12-15)
+
+- If you have Footage, it lists your takes where they are, so you can search them with your other clips (ARI-639). Nothing is copied, and Footage can't move or delete a take. It keeps up when a take is recorded, renamed, moved or trashed. To describe a take, Footage sends its words and four pictures to Claude. The switch is List takes in Footage, in Settings. Needs a Footage with `footage takes`.
+- The old switch is called Copy every take to Footage now, and is still off unless you turned it on.
+
 ## 1.63 (2026-12-15)
 
 - Import from Footage asks Footage for its list of clips, where it used to read Footage's own files. A change inside Footage can no longer empty the list. Nothing looks different. Needs a Footage with `footage clips`; an older one is read the old way (ARI-633).
