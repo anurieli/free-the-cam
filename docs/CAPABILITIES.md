@@ -90,7 +90,7 @@ Marks are notes saved with the take. They never change the video.
 | Look back on the recording bar: scroll, zoom, whole take | Scroll, pinch, `Cmd +`, `Cmd -`, `Cmd 0` | Logic tested, controls built |
 | Cut an older part while recording | Click a sentence, then `Delete` | Logic tested, controls built |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
-| Scrap again goes back a sentence each press, to the start; the bar zooms out | `X` again | Logic tested, built. Not tried by hand |
+| Scrap again goes back a sentence each press, past what is already cut, to the start; the bar zooms out | `X` again | Logic tested, built. Not tried by hand |
 | Paused new take: play back from a click, in the camera's place, mirrored, zoomed and framed like it | Click the bar, `Space` | Logic tested, built. Not tried by hand |
 | Paused new take: continue recording at the end | `Return`, or Continue recording | Logic tested, built. Not tried by hand |
 | Paused new take: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
@@ -170,7 +170,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
 | Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
 | Find sentences said more than once, and cut them | Items panel, under Repeats | Tested |
-| Shorten or remove pauses, also where two parts meet, down to 0.2 seconds | Items panel, under Pauses | Finding and cutting tested, finding also on real takes, one pause at a time tested, buttons built |
+| Shorten or remove pauses, also where two parts meet, down to 0.2 seconds. With a transcript, a faint, short noise where nobody speaks does not end a pause. No silent scrap is left next to another cut or at the end | Items panel, under Pauses | Finding and cutting tested, finding also on six real takes, one pause at a time tested, buttons built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Go back to recording | `R` | Built |
 | Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take. Downloading the model from inside the app built |
@@ -329,7 +329,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 Mark what went wrong while you record. Nothing is deleted, and you can put it back later.
 
-- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
+- **Scrap** (`X`): Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. It goes past parts that are already cut, so every press cuts something new. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds.
 - **Cut in** (`I`): Marks where a bad part starts. Press Cut out where it ends.
 - **Cut out** (`O`): Marks where the bad part ends. Press Cut in first.
 - **Back line** (`B`): Redo a line of your script. The script goes back one line, and your last try at that line is marked to cut. To go back further, click an earlier line.
@@ -439,7 +439,7 @@ Everything you did to a take is listed at the right: finds, cuts, masking, stars
 - **Pick a type**: Repeats, Pauses, Fillers and Slips list what was found to cut, with a number for how many are still left. Under each is Already cut. Masking and stars are next to them. Click one to see its list. My cuts, the ones you made, is a button at the top, next to Show cuts.
 - **Pick several** (`Cmd click`, `Shift click`): Click one to go there. Hold Cmd or Shift and click more, then press Delete.
 - **Cut it or not**: A part with a dashed edge was found and is not cut yet. Click Cut to take it out of the video, or Don't cut to keep it. It is not found again, also after Check again or Clean up. Show declined, in the gear, brings it back. Click a row to hear it play from a second before.
-- **Cut long pauses**: Under Pauses. The gear sets how long a silence has to be. They are found by themselves in the video as it is now, so a silence where two parts meet counts too. Click Cut on one, or Cut all. The number counts only the ones left.
+- **Cut long pauses**: Under Pauses. The gear sets how long a silence has to be. They are found by themselves in the video as it is now, so a silence where two parts meet counts too. With a transcript, a faint noise where nobody speaks, like a tick or a chair, counts as silence. Click Cut on one, or Cut all. The number counts only the ones left.
 - **Shorten or remove**: Shorten leaves a little of each pause, so it sounds natural. Remove takes out almost all of it.
 - **Cut repeats**: Under Repeats. Sentences you said more than once are found by themselves, also when you stopped halfway and started over. All the tries at one line are one row, like Said 3 times, kept the last. Click a try to hear it, and Keep this one if you like it better. Click Cut on the row, or Cut all, and the other tries are cut. The number counts rows left. With Claude, ChatGPT or Ollama picked, a model reads your words for them too, and it may say an earlier try was better, but it never decides. The gear sets how close together and how alike the rule has to be.
 - **Keep this one**: In a row of tries at one line. Click a try to hear it, then Keep this one. That try stays and the others are cut. It works before you cut and after, in Already cut, and Undo brings the old choice back. If the AI thinks an earlier try was better, a short note says so, but the last whole try stays until you choose.

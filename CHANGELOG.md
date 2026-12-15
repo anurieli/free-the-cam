@@ -2,10 +2,21 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.56 (2026-12-15)
+## 1.58 (2026-12-15)
 
 - A raw package's edit files for Final Cut Pro, DaVinci Resolve and Premiere Pro now fill your frame with the camera. Before, a vertical take opened as the whole 4:3 picture with bars (ARI-625).
 - A raw package no longer says Exported when it is done. It says the raw files are saved and that it is not the finished video. The Export menu and the README in the package say so too.
+
+## 1.57 (2026-12-15)
+
+- Clean up and Pauses no longer leave little empty pieces. With a transcript, a faint, short noise where nobody speaks counts as silence, so a long silence with ticks in it is one pause (ARI-622).
+- A pause next to a filler or repeat that was cut leaves no silent scrap between the two cuts. Nor does one at the end of a take.
+
+## 1.56 (2026-12-15)
+
+- Scrap pressed again always cuts a sentence that was not cut yet. It goes past parts that are already red, so it no longer gets stuck on them after you said something again and scrapped that too.
+- Pressing Scrap quickly keeps going back, also when you are still finishing a word or the room is noisy. Before, any sound started a new cut over the same sentence.
+- Cuts that overlap are one red on the recording bar, not a darker red. With everything before it cut, Scrap says Nothing left to cut.
 
 ## 1.55 (2026-12-14)
 
