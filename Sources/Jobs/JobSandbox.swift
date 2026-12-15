@@ -10,6 +10,8 @@ package struct JobSandbox {
     package var kept: [String]
     /// What it may read besides the system: takes, clips, skills.
     package var readable: [URL]
+    /// Takes in an ordinary folder, like Desktop. Only their own files there can be read, never what lies beside them.
+    package var takes: [URL]
     /// Claude Code, the real file. nil: none, for tests.
     package var claude: URL?
     /// Where the app answers its tools.
@@ -25,11 +27,12 @@ package struct JobSandbox {
     /// Names the sandbox, so every process in it can be found. The job's id.
     package var mark: String
 
-    package init(folder: URL, kept: [String] = [], readable: [URL] = [], claude: URL? = nil, socket: URL? = nil, claudePort: UInt16? = nil, toolPort: UInt16? = nil, ownPorts: [UInt16] = [], browsers: [URL] = [],
+    package init(folder: URL, kept: [String] = [], readable: [URL] = [], takes: [URL] = [], claude: URL? = nil, socket: URL? = nil, claudePort: UInt16? = nil, toolPort: UInt16? = nil, ownPorts: [UInt16] = [], browsers: [URL] = [],
                  home: URL = FileManager.default.homeDirectoryForCurrentUser, mark: String) {
         self.folder = folder
         self.kept = kept
         self.readable = readable
+        self.takes = takes
         self.claude = claude
         self.socket = socket
         self.claudePort = claudePort
@@ -107,6 +110,12 @@ package struct JobSandbox {
             // A whole home folder is never what was meant.
             guard path != "/", path != "/Users", path != home, !home.hasPrefix(path + "/") else { return nil }
             out += "(allow file-read* (subpath \(q(path))))\n"
+        }
+        for movie in takes {
+            // `REC_1.mov`, `REC_1.edit.json`, its second camera, and its exports, `REC_1_reel_v2 - Title`. Not `REC_12.mov`.
+            guard let place = Self.real(movie.deletingLastPathComponent()) else { continue }
+            let start = "^" + Self.plain((place == "/" ? "" : place) + "/" + movie.deletingPathExtension().lastPathComponent)
+            out += "(allow file-read* (regex #\"\(start)\\.[^/]+$\") (regex #\"\(start)_cam2\\.[^/]+$\") (regex #\"\(start)_[^/]+_v[0-9][^/]*(/|$)\"))\n"
         }
         // A browser finds its own helpers this way, and asks whether the Mac is about to sleep. That last one could also put it to sleep,
         // so only these programs may, from where the job can't change them.

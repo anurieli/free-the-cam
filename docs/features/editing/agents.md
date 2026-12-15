@@ -24,7 +24,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 - `get_color` shows the color of both cameras, the looks and the LUTs there are, and only looks. `set_color` changes one camera's color, and only what it is given. It needs Let agents edit directly, like every other edit, and the person can undo it. Color is never in the recording.
 
 - `start_job` writes down that the program is making something for the person, so it shows up in Jobs. It starts nothing by itself, and works only with Let Claude work in the background on. `log_step` adds a step, `may_spend` asks before a paid tool, `ask_person` asks a question, `finish_job` ends it with a summary. If the person presses Stop, the program is told at its next call.
-- Inside a job of the app, the tools that record, import or start another job are missing, and cuts only work on the job's own takes.
+- Inside a job of the app, only the tools named in one list are there. The ones that record, import or start another job are not, a new tool is missing until it is put on the list, and whatever changes a take works only on the job's own.
 
 ## How to
 

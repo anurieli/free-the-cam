@@ -4,10 +4,13 @@ import Jobs
 
 /// Jobs, for an AI program: what it makes, with every step written down. For one the app runs itself, and for a session of the person's own.
 extension AgentServer {
-    /// A job in the app has no business with these: it can't record, bring in files, or start another job.
-    static let notInAJob: Set<String> = ["start_job", "list_jobs", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file"]
-    /// These change a take, so a job can only use them on its own.
-    static let changesATake: Set<String> = ["suggest_cuts", "apply_cuts", "restore", "add_stars", "rename_take", "add_note", "set_color"]
+    /// What a job in the app may use. Anything that isn't here is refused and isn't shown to it, so a new tool is shut until someone puts it here.
+    /// true: it changes a take, so a job can only use it on its own ones. Some of these come with other parts of the app.
+    static let inAJob: [String: Bool] = [
+        "list_projects": false, "list_takes": false, "get_transcript": false, "get_notes": false, "get_color": false, "get_layers": false, "search_footage": false, "list_ideas": false, "get_idea": false,
+        "suggest_cuts": true, "apply_cuts": true, "restore": true, "add_stars": true, "rename_take": true, "add_note": true, "set_color": true, "set_layers": true,
+        "log_step": false, "may_spend": false, "ask_person": false, "finish_job": false, "get_job": false,
+    ]
 
     private var isInAJob: Bool { desk?.mine != nil }
 
@@ -19,7 +22,7 @@ extension AgentServer {
 
     func tools(_ kit: NoteKit) -> [[String: Any]] {
         let all = Self.tools(kit) + (desk == nil ? [] : Self.jobTools(inside: isInAJob))
-        return isInAJob ? all.filter { !Self.notInAJob.contains($0["name"] as? String ?? "") } : all
+        return isInAJob ? all.filter { Self.inAJob[$0["name"] as? String ?? ""] != nil } : all
     }
 
     static func jobTools(inside: Bool) -> [[String: Any]] {
@@ -57,8 +60,8 @@ extension AgentServer {
     func jobs(_ name: String, _ given: [String: Any]) throws -> String? {
         guard let desk else { return nil }
         if isInAJob {
-            guard !Self.notInAJob.contains(name) else { throw Wrong(text: "A background job can't do that.") }
-            if Self.changesATake.contains(name), let onlyTakes, !onlyTakes.contains(given["take"] as? String ?? "") { throw Wrong(text: "This job may only change the takes it was given.") }
+            guard let changes = Self.inAJob[name] else { throw Wrong(text: "A background job can't do that.") }
+            if changes, !(onlyTakes ?? []).contains(given["take"] as? String ?? "") { throw Wrong(text: "This job may only change the takes it was given.") }
         }
         func s(_ key: String) -> String? { (given[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
         func n(_ key: String) -> Double? { (given[key] as? NSNumber)?.doubleValue }

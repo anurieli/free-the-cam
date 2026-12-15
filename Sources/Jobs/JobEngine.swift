@@ -1,3 +1,4 @@
+import Document
 import Foundation
 
 /// Runs the jobs: who is next, how many at once, who may render, and what happens when one is stopped, asks, or is done.
@@ -373,14 +374,14 @@ package final class JobEngine: @unchecked Sendable {
         return JobStep.clipped(text, 300)
     }
 
-    /// What the job may read: the folders its takes and clips are in, the skill and the ones beside it.
+    /// What the job may read: its takes' media folder and exports in a project, its clips, the skill and the ones beside it.
+    /// A take in an ordinary folder isn't here: only its own files are opened, see `JobSandbox.takes`.
     private func readable(_ job: Job) -> [URL] {
         var out = setup.readable()
         for i in job.inputs {
             if i.kind == .take {
-                let folder = i.url.deletingLastPathComponent()
-                // An older take's folder can be anywhere. A whole home folder is refused later on.
-                out.append(folder)
+                guard Package.of(i.url) != nil else { continue }
+                out.append(i.url.deletingLastPathComponent())
                 out.append(JobStore.exports(of: i.url))
             } else { out.append(i.url) }
         }
@@ -426,7 +427,7 @@ package final class JobEngine: @unchecked Sendable {
         defer { front.close(); back.close() }
         let ports = JobDoor.free(4), port = setup.instead?.port ?? front.port
 
-        let box = JobSandbox(folder: folder, kept: JobStore.kept, readable: readable(job), claude: claude, socket: phone.socket, claudePort: port, toolPort: back.port, ownPorts: ports, browsers: JobSandbox.browsers(home: setup.home), home: setup.home, mark: job.id)
+        let box = JobSandbox(folder: folder, kept: JobStore.kept, readable: readable(job), takes: job.inputs.filter { $0.kind == .take && Package.of($0.url) == nil }.map(\.url), claude: claude, socket: phone.socket, claudePort: port, toolPort: back.port, ownPorts: ports, browsers: JobSandbox.browsers(home: setup.home), home: setup.home, mark: job.id)
         // First they're tried, then they're trusted.
         try box.prove(beside: phones.deletingLastPathComponent())
 

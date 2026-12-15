@@ -305,6 +305,41 @@ final class JobEngineTests: XCTestCase {
         XCTAssertEqual(end.results.count, 1)
     }
 
+    /// A new tool has to be put on one side by someone who thought about it. What a job may use is `AgentServer.inAJob`. What it may not is here.
+    func testEveryToolIsAllowedOrRefused() async throws {
+        let refused: Set<String> = ["start_job", "list_jobs", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file", "add_idea", "update_idea"]
+        let all = Set((AgentServer.tools(.standard) + AgentServer.jobTools(inside: false) + AgentServer.jobTools(inside: true)).compactMap { $0["name"] as? String }), allowed = Set(AgentServer.inAJob.keys)
+        XCTAssertGreaterThan(all.count, 20)
+        XCTAssertEqual(all.subtracting(allowed).subtracting(refused), [], "Put these in AgentServer.inAJob, or in the list here of what a job can't use")
+        XCTAssertEqual(allowed.intersection(refused), [])
+        // What says it only reads, and what changes a take, are told apart the same way in both places.
+        for t in AgentServer.tools(.standard) {
+            guard let name = t["name"] as? String, let changes = AgentServer.inAJob[name], let reads = (t["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool else { continue }
+            XCTAssertEqual(changes, !reads, name)
+        }
+        // And a job is really held to it.
+        let store = store, root = root!, found = try store.make(Job(sentence: "x"), in: project)
+        let server = AgentServer(library: { AgentLibrary(root: root) }, folder: root.appendingPathComponent("notes"), mayCut: { true }, desk: { JobDesk(store: store, mine: found.folder, isOn: { true }) }, onlyTakes: ["Course/REC_1"])
+        XCTAssertEqual(Set(server.tools(.standard).compactMap { $0["name"] as? String }), all.intersection(allowed))
+        for name in refused.union(["a_tool_from_tomorrow"]) { XCTAssertThrowsError(try server.jobs(name, ["take": "Course/REC_1"]), name) }
+        for (name, changes) in AgentServer.inAJob where changes {
+            XCTAssertThrowsError(try server.jobs(name, ["take": "Course/REC_2"]), name)
+            XCTAssertThrowsError(try server.jobs(name, [:]), name)
+            XCTAssertNil(try server.jobs(name, ["take": "Course/REC_1"]), "goes on to the tool itself")
+        }
+    }
+
+    /// An older take, in a folder with other things in it.
+    func testATakeOutsideAProjectDoesntOpenItsFolder() throws {
+        let desk = root.deletingLastPathComponent().appendingPathComponent("Desktop"), old = desk.appendingPathComponent("REC_9.mov")
+        try fm.createDirectory(at: desk, withIntermediateDirectories: true)
+        try Data("old take".utf8).write(to: old)
+        try Data("SECRET".utf8).write(to: desk.appendingPathComponent("taxes.txt"))
+        let id = try engine.start(.init(sentence: "PEEK", project: project, inputs: [.init(kind: .take, id: "x", path: old.path)])).id
+        wait(id, .toReview)
+        XCTAssertEqual(try String(contentsOf: store.find(id)!.folder.appendingPathComponent("work/peek.txt"), encoding: .utf8), "take: old take, beside it: ")
+    }
+
     // MARK: A session outside the app
 
     func testASessionOutsideTheApp() async throws {
@@ -394,6 +429,10 @@ final class JobEngineTests: XCTestCase {
         my ($t, $w) = tool('may_spend', {tool=>'pictures', dollars=>4});
         if ($t !~ /^Yes/) { ($t, $w) = tool('may_spend', {tool=>'pictures', dollars=>4}); put('work/spend.txt', ($t =~ /^Yes/ ? 'yes ' : 'no ') . $t); end() }
         put('work/spend.txt', 'yes'); finish();
+    }
+    if ($told =~ /PEEK/) {
+        my ($movie) = $told =~ /its recording is (.*)/; (my $beside = $movie) =~ s{[^/]+$}{taxes.txt};
+        put('work/peek.txt', 'take: ' . qx{/bin/cat "$movie" 2>/dev/null} . ', beside it: ' . qx{/bin/cat "$beside" 2>/dev/null}); finish();
     }
     if ($told =~ /ESCAPE/) {
         my @s; my ($movie) = $told =~ /its recording is (.*)/; my $home = $movie; $home =~ s{/media/.*}{};

@@ -48,6 +48,24 @@ final class JobSandboxTests: XCTestCase {
         XCTAssertNoThrow(try walls().prove(beside: root))
     }
 
+    /// A take from before projects, on something like Desktop: its own files, and none of what lies beside them.
+    func testATakeInAnOrdinaryFolderOpensOnlyItself() throws {
+        let desk = root.appendingPathComponent("home/Desktop (1)"), movie = desk.appendingPathComponent("REC_1.mov")
+        let own = ["REC_1.mov", "REC_1.WAV", "REC_1.edit.json", "REC_1.2.screen.mov", "REC_1_cam2.mov", "REC_1_edit_v2 - Title.mp4", "REC_1_reel_v1/a.mp4"]
+        let others = ["taxes.pdf", "REC_12.mov", "REC_1 copy.txt", "REC_1_private.txt", "XREC_1.mov", "REC_1", "Letters/REC_1.mov", "REC_1.d/inside.txt"]
+        for f in own + others {
+            let url = desk.appendingPathComponent(f)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("SECRET".utf8).write(to: url)
+        }
+        let w = JobSandbox(folder: job, kept: ["job.json"], takes: [movie], home: root.appendingPathComponent("home"), mark: "T" + root.lastPathComponent.suffix(36))
+        for f in own { XCTAssertEqual(try run("cat \"$P/home/Desktop (1)/\(f)\"", w).1, "SECRET", f) }
+        for f in others { XCTAssertFalse(try run("cat \"$P/home/Desktop (1)/\(f)\"; cp \"$P/home/Desktop (1)/\(f)\" x; cat x", w).1.contains("SECRET"), f) }
+        XCTAssertFalse(try run("ls \"$P/home/Desktop (1)\"", w).1.contains("taxes"), "not even the list")
+        XCTAssertNotEqual(try run("echo x >> \"$P/home/Desktop (1)/REC_1.mov\"", w).0, 0)
+        XCTAssertEqual(try String(contentsOf: movie, encoding: .utf8), "SECRET")
+    }
+
     func testItCantChangeARecording() throws {
         for script in [
             #"echo x > "$R""#, #"echo x >> "$R""#, #"rm -f "$R""#, #"mv "$R" here"#, #"mv "$R" "$R.old""#, #"cp /etc/hosts "$R""#, #"chmod 600 "$R""#, #"touch -t 200001010000 "$R"; chflags uchg "$R""#, #"xattr -w a b "$R""#,
