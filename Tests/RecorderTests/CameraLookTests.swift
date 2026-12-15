@@ -56,4 +56,52 @@ final class CameraLookTests: XCTestCase {
         XCTAssertEqual(CameraLook.pick(2).ultraWide, false)
         XCTAssertEqual(CameraLook.pick(2).zoom, 2)
     }
+
+    func testLitZoomButtonSaysTheLensAgain() {
+        XCTAssertEqual(CameraLook.lensStep(0.5, crop: 1, ultraWideOn: true), .sayAgain, "The phone may not be on what is lit")
+        XCTAssertEqual(CameraLook.lensStep(1, crop: 1, ultraWideOn: false), .sayAgain)
+        XCTAssertEqual(CameraLook.lensStep(0.5, crop: 1, ultraWideOn: false), .change)
+        XCTAssertEqual(CameraLook.lensStep(1, crop: 1, ultraWideOn: true), .change)
+        XCTAssertEqual(CameraLook.lensStep(2, crop: 1.5, ultraWideOn: false), .keep, "Only the crop changes, so no blink")
+    }
+
+    /// The watch is ticked twice a second. Returns the times it asked for the lens to be said again.
+    private func asked(_ watch: inout LensWatch, _ live: Bool, from: Double, to: Double) -> [Double] {
+        stride(from: from, to: to, by: 0.5).filter { watch.tick(live: live, now: $0) }
+    }
+
+    func testLensIsSaidAgainOnceThePictureSettles() {
+        var watch = LensWatch()
+        XCTAssertEqual(asked(&watch, false, from: 0, to: 3), [])
+        XCTAssertEqual(asked(&watch, true, from: 3, to: 30), [5], "Once, after 2 seconds of picture")
+    }
+
+    func testLensIsSaidAgainAfterThePhonePauses() {
+        var watch = LensWatch()
+        _ = asked(&watch, true, from: 0, to: 20)
+        XCTAssertEqual(asked(&watch, false, from: 20, to: 40), [])
+        XCTAssertEqual(asked(&watch, true, from: 40, to: 60), [42])
+    }
+
+    func testABlinkAsksNothing() {
+        var watch = LensWatch()
+        _ = asked(&watch, true, from: 0, to: 20)
+        _ = asked(&watch, false, from: 20, to: 21)
+        XCTAssertEqual(asked(&watch, true, from: 21, to: 40), [])
+    }
+
+    func testLensIsSaidAgainAfterTheCameraStartsAgain() {
+        var watch = LensWatch()
+        _ = asked(&watch, true, from: 0, to: 20)
+        watch.started()
+        XCTAssertEqual(asked(&watch, true, from: 20, to: 40), [22])
+    }
+
+    /// Changing lenses can stop the picture for a moment. That must not ask again, for ever.
+    func testSayingItAgainDoesNotLoop() {
+        var watch = LensWatch()
+        XCTAssertEqual(asked(&watch, true, from: 0, to: 3), [2])
+        _ = asked(&watch, false, from: 3, to: 6)
+        XCTAssertEqual(asked(&watch, true, from: 6, to: 30), [])
+    }
 }

@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.56 (2026-12-15)
+
+- An iPhone's 0.5x and 1x now hold. The app tells the phone its lens again after the camera starts or comes back from a pause, and clicking the filled-in button does too. Before, 0.5x could stay filled in over a closer picture (ARI-610).
+
 ## 1.55 (2026-12-14)
 
 - Picture, with an iPhone that has two lenses: a 0.5x button for its wider lens. Before, nothing in the app could choose it (ARI-610).

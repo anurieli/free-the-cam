@@ -57,6 +57,10 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var writer: TakeWriter?  // main
     private var startedAt = Date()
     private var cameraAttempt = 0  // main
+    private var lensWatch = LensWatch()  // main
+    private var usedCamera: AVCaptureDevice?  // main
+    /// The lens to go back to, while it is being said again.
+    private var lensDue: (device: AVCaptureDevice, ultraWide: Bool)?  // main
     private var takeCodec = VideoCodecChoice.hevc
     private var endingProblem: String?
     private var timer: Timer?
@@ -181,6 +185,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     /// Takes the devices out of the session, so their lights go off.
     package func turnOff() {
         guard isOn, state == .idle else { return }
+        settleLens()
         isOn = false
         cameraAttempt += 1
         syncSecond()
@@ -214,6 +219,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         delegate?.engine(didUpdateVideoStats: Double(count) / max(dt, 0.1), dropped: writer?.dropped ?? 0,
                          width: live ? size.w : 0, height: live ? size.h : 0)
         if isTaking { watchPicture(live ? size : (0, 0)) }
+        if state == .idle, isOn, lensWatch.tick(live: live && usedCamera?.isSuspended != true,  // paused on the iPhone
+                                         now: ProcessInfo.processInfo.systemUptime) { sayLensAgain() }
         if state == .idle, live { turnIfBanded(size) }
         if state == .recording, let w = writer, !w.hasStarted, Date().timeIntervalSince(startedAt) > 5 {
             end(problem: "No video arrived from the camera")
@@ -305,7 +312,10 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     /// What can be changed about the camera in use.
     package var look: CameraLook {
         let all = Self.cameras().map(CameraTraits.init(device:))
-        return CameraLook.make(selected: all.first { $0.id == selectedVideoID }, centerStageOn: CameraLook.centerStageIsOn)
+        var look = CameraLook.make(selected: all.first { $0.id == selectedVideoID }, centerStageOn: CameraLook.centerStageIsOn)
+        // While the lens is being said again, the Mac has the other one for a moment.
+        if let lensDue, look.ultraWide { look.ultraWideOn = lensDue.ultraWide }
+        return look
     }
 
     package func setCenterStage(_ on: Bool) {
@@ -315,8 +325,25 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     /// Not during a take: the lens is part of the recording.
     package func setUltraWide(_ on: Bool) {
-        guard state == .idle, let d = Self.cameras().first(where: { $0.uniqueID == selectedVideoID }) else { return }
+        guard state == .idle, let d = usedCamera else { return }
+        lensDue = nil
         Lens.set(ultraWide: on, d)
+    }
+
+    /// The phone hears a lens only when the Mac's choice changes, so this picks the other one and then the one in use.
+    /// Not with Center Stage, which frames the picture itself.
+    package func sayLensAgain() {
+        guard state == .idle, lensDue == nil, let d = usedCamera, Lens.hasUltraWide(d), !d.isCenterStageActive else { return }
+        let on = Lens.isUltraWide(d)
+        lensDue = (d, on)
+        Lens.set(ultraWide: !on, d)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.settleLens() }
+    }
+
+    private func settleLens() {
+        guard let due = lensDue else { return }
+        lensDue = nil
+        Lens.set(ultraWide: due.ultraWide, due.device)
     }
 
     private static func mics() -> [AVCaptureDevice] {
@@ -503,6 +530,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private func useCamera(_ device: AVCaptureDevice?, format wanted: String? = nil) {
         cameraAttempt += 1
         let attempt = cameraAttempt
+        settleLens()
+        lensWatch.started()
+        usedCamera = device
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.trySmaller(after: attempt) }
         lastFrames = Date()
         selectedVideoID = device?.uniqueID
@@ -591,6 +621,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     @discardableResult package func start(codec wanted: VideoCodecChoice, small: Bool = false) throws -> TakeFiles {
         guard state == .idle else { throw RecorderError("Already recording") }
+        settleLens()
         if ownCard, isOn, standIn == nil, lock.withLock({ arriving.w }) == 0 || Date().timeIntervalSince(lastFrames) > 2 { giveUp() }
         guard standIn != nil || videoDevices.contains(where: { $0.id == selectedVideoID }) else { throw RecorderError("No camera connected") }
         guard selectedAudioID != nil else { throw RecorderError("No mic connected") }
