@@ -155,7 +155,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Overlay instructions and lessons](features/editing/overlays.md) | How you want overlays made, and every note you gave on a result, in the Training folder. Claude reads both first and adds the lessons itself | Built |
 | [Raw files for Claude](features/saving/export.md) | A message that says where the take, the raw files, your cuts and the transcript are | Built |
 | [Exports on the take](features/saving/export.md) | Everything exported from a take, newest first, in its menu, one level: click to play, Copy Caption under it, Show in Finder. Includes reels and other edits Claude made from the take | Built |
-| [Raw package](features/saving/export.md) | Every recording, the transcript and your cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro, with color as LUT files and the sound as `sound.json` | Built |
+| [Raw package](features/saving/export.md) | Every recording, the transcript and your cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro, filling your frame, with color as LUT files and the sound as `sound.json` | Built |
 | [Ask before leaving most out](features/saving/export.md) | An export that would leave out more than half asks first | Built |
 | [Save To](features/saving/export.md) | Saves the finished video into one of your go-to folders in one click, or any folder, which joins the list | Built |
 

@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.59 (2026-12-15)
+## 1.60 (2026-12-15)
 
 - Whatever happens while you record, the take is saved up to that moment (ARI-623). If the app or the Mac stops, the next start finishes the take, puts it in the list and says how long it is. At most about half a second is missing, where it used to be up to 2 seconds. A power cut can cost up to the last 5 seconds or so.
 - If the camera freezes while you talk, your sound goes on in the video, with the last picture held. Before, the video ended where the picture did. A message says so, with Stop and save.
@@ -10,6 +10,16 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - If the Mac goes to sleep during a take, it is stopped and saved first.
 - Quitting right after recording into an older take waits until the new part is in it, up to 10 seconds.
 - A take that ends because its disk is full or gone says how long it really is.
+
+## 1.59 (2026-12-15)
+
+- Color, Highlights below 0 brings a blown-out lamp or window down as one soft glow. Before, pure white hardly moved while the rest went grey, which left a patch with a bright rim (ARI-627).
+- Moody blue no longer draws a yellow-green ring around a bright lamp. Takes already on Moody blue, or with Highlights below 0, look a little different in their brightest parts.
+
+## 1.58 (2026-12-15)
+
+- A raw package's edit files for Final Cut Pro, DaVinci Resolve and Premiere Pro now fill your frame with the camera. Before, a vertical take opened as the whole 4:3 picture with bars (ARI-625).
+- A raw package no longer says Exported when it is done. It says the raw files are saved and that it is not the finished video. The Export menu and the README in the package say so too.
 
 ## 1.57 (2026-12-15)
 

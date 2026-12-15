@@ -185,7 +185,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Undo and redo everything, 10 steps or as many as you set, after quitting too | `Cmd+Z`, `Shift+Cmd+Z` | Tested with a copy of a real take |
 | Delete a part outright | `Delete` | Tested |
 | Move unused parts to the Trash | Clean up unused parts | Finding them tested, button built |
-| Export a raw package for an editor | Export | Files tested, not yet opened in other editing programs |
+| Export a raw package for an editor | Export | Files tested, also that they fill a vertical frame, not yet opened in other editing programs |
 | Copy the finished video, with notes and words in its time, for Claude | Overlays tab, or Export, Make Overlays with Claude | Folder, times, reuse, cancel and prompt tested with made-up data. The export itself not run from the menu |
 | Copy the raw files handoff for Claude | Export, Copy Raw Files for Claude | Prompt tested |
 | See everything exported from a take, also a reel Claude made: play it, copy its caption, show it in Finder | Take menu, Exports | Reading names, kinds, versions, order, videos and caption tested with made-up folders. The same list read from the real takes through the installed app. The menu itself built, not opened by hand yet |
@@ -213,7 +213,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Change how the picture looks with one click: a palette, shown on your own frame. Each palette is a film-like look done on the picture's light, with skin kept | Color, at the right | Picking, undo, saving and loading tested. Every look checked on two frames of a real take; hue under contrast, highlight roll-off, smooth bright colors and cube speed tested. Not yet watched playing in the app |
 | Make a palette from a photo, save your own, import or export a LUT | From a photo, Advanced | Tested with a made-up engine, the real colors not checked yet |
 | Fix light and color in one click, and match camera 2 to camera 1 | Color | Tested with a made-up engine, the real result not checked yet |
-| Exposure, contrast, highlights, shadows, warmth, tint and saturation, live while it plays | Advanced, under Color | Updates at most 20 times a second without a new player, tested. Looking at it needs the color engine |
+| Exposure, contrast, highlights, shadows, warmth, tint and saturation, live while it plays | Advanced, under Color | Updates at most 20 times a second without a new player, tested. Highlights down on a blown-out lamp checked on a frame of a real take, and tested |
 | Color for one camera, or only for the selected part, which follows the part | Advanced, camera tabs | Tested, mouse not tried by hand |
 | See the picture without color while a key is held | `\` | Tested, including losing focus |
 | Change how your voice sounds with one click: None, Bright and even, Lean, Warm or your own, with a curve on each tile and a Strength slider | Sound, at the right | Picking, undo, saving, renaming, deleting and loading tested. How it sounds is waiting for a listening check by ear |
@@ -512,7 +512,7 @@ Change how the picture looks. Only the picture changes, in the editor and in eve
 - **Color for a camera**: With two cameras, each has its own color. It follows the camera at the playhead, and you can click the other one.
 - **See it without color** (`\`): Hold the backslash key to see the picture without color. Let go and it comes back. Nothing is changed or saved.
 - **Advanced color**: Sliders for light and color, LUT files, and color for only a part of the take. Closed until you open it, and it stays as you leave it.
-- **Color sliders**: Exposure, Contrast, Highlights, Shadows, Warmth, Tint and Saturation, from minus 100 to 100. The picture changes as you drag, also while it plays. Double-click one to put it back to 0. One drag is one undo.
+- **Color sliders**: Exposure, Contrast, Highlights, Shadows, Warmth, Tint and Saturation, from minus 100 to 100. Highlights below 0 dims a bright lamp or window. The picture changes as you drag, also while it plays. Double-click one to put it back to 0. One drag is one undo.
 - **Whole take or this part**: Select a part on the timeline, then pick This part to give only it its own color. Pick Whole take to go back to the take's color.
 - **Own color**: This part has a color of its own, in place of the take's. It follows the part if you move or copy it. Use the take's color takes it off.
 - **Import LUT**: Brings in a .cube file, for example from a colorist. It is kept as one of your palettes and used right away.
@@ -630,8 +630,8 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 
 #### Export
 
-- **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
-- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take has a frame expansion, it is in a room folder.
+- **Export**: Final video saves your edit. Raw package saves the camera files as you recorded them, for editing software: not cropped to your frame, and with no color. To post a video, choose Video for posting. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
+- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Those files fill your frame, vertical or horizontal, like the app does. The videos themselves are whole and have no color, so opened on their own they look different from your edit. Zooms and blurs aren't in it. If the take has a frame expansion, it is in a room folder.
 - **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 
 ### More
@@ -652,7 +652,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.59**: Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video.
+- **Version 1.60**: Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video.
 - **Version 1.53**: Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports.
 - **Version 1.51**: The AI settings have a list on the left. Connections is the one place to connect Claude, ChatGPT, Ollama and KIE, and shows what is connected. Clean up, Fillers and repeats, and Scripts each pick their own AI and model, with their instructions on the same page. Learning has a switch for edits and one for scripts. Every gear opens its own page.
 - **Version 1.50**: Training data. Everything the AI learns from you, the scripts and your ratings, your Clean up decisions and your room feedback, is now in one folder on this Mac, a folder for each feature. Settings, AI, Training data shows it, exports a copy, or clears it. What you had before is moved in by itself.

@@ -2197,6 +2197,9 @@ final class ExportJob: ObservableObject {
         }
     }
 
+    /// The files as recorded, and not a finished video.
+    var isRaw: Bool { session == nil }
+
     /// nil: no telling how far along it is.
     var part: Double? { session == nil ? nil : progress }
 

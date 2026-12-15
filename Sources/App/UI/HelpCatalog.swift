@@ -222,7 +222,7 @@ enum HelpCatalog {
             .init(name: "Color for a camera", text: "With two cameras, each has its own color. It follows the camera at the playhead, and you can click the other one."),
             .init(name: "See it without color", keys: ["\\"], text: "Hold the backslash key to see the picture without color. Let go and it comes back. Nothing is changed or saved."),
             .init(name: "Advanced color", text: "Sliders for light and color, LUT files, and color for only a part of the take. Closed until you open it, and it stays as you leave it."),
-            .init(name: "Color sliders", text: "Exposure, Contrast, Highlights, Shadows, Warmth, Tint and Saturation, from minus 100 to 100. The picture changes as you drag, also while it plays. Double-click one to put it back to 0. One drag is one undo."),
+            .init(name: "Color sliders", text: "Exposure, Contrast, Highlights, Shadows, Warmth, Tint and Saturation, from minus 100 to 100. Highlights below 0 dims a bright lamp or window. The picture changes as you drag, also while it plays. Double-click one to put it back to 0. One drag is one undo."),
             .init(name: "Whole take or this part", text: "Select a part on the timeline, then pick This part to give only it its own color. Pick Whole take to go back to the take's color."),
             .init(name: "Own color", text: "This part has a color of its own, in place of the take's. It follows the part if you move or copy it. Use the take's color takes it off."),
             .init(name: "Import LUT", text: "Brings in a .cube file, for example from a colorist. It is kept as one of your palettes and used right away."),
@@ -313,8 +313,8 @@ enum HelpCatalog {
             .init(name: "Fix a stretched picture", text: "Did another app switch your camera to a different shape in the middle of a take, so faces look too tall from one moment on? Move the playhead there, right-click the picture and choose Fix Stretched Picture. Pick the shape the camera had, Wide (16:9) or 4:3. It sticks to the moment the camera switched if that was close. It fixes that recording from there to its end, and the picture fills the frame. Remove the Fix and Undo take it back. The recording isn't changed."),
         ]),
         .init(title: "Export", group: "Saving", entries: [
-            .init(name: "Export", text: "Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording."),
-            .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take has a frame expansion, it is in a room folder."),
+            .init(name: "Export", text: "Final video saves your edit. Raw package saves the camera files as you recorded them, for editing software: not cropped to your frame, and with no color. To post a video, choose Video for posting. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording."),
+            .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Those files fill your frame, vertical or horizontal, like the app does. The videos themselves are whole and have no color, so opened on their own they look different from your edit. Zooms and blurs aren't in it. If the take has a frame expansion, it is in a room folder."),
             .init(name: "Most of it left out", text: "If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing."),
         ]),
         .init(title: "Settings", group: "More", note: "Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.", entries: [
@@ -327,7 +327,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
-            .init(name: "Version 1.59", text: "Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video."),
+            .init(name: "Version 1.60", text: "Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video."),
             .init(name: "Version 1.53", text: "Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports."),
             .init(name: "Version 1.51", text: "The AI settings have a list on the left. Connections is the one place to connect Claude, ChatGPT, Ollama and KIE, and shows what is connected. Clean up, Fillers and repeats, and Scripts each pick their own AI and model, with their instructions on the same page. Learning has a switch for edits and one for scripts. Every gear opens its own page."),
             .init(name: "Version 1.50", text: "Training data. Everything the AI learns from you, the scripts and your ratings, your Clean up decisions and your room feedback, is now in one folder on this Mac, a folder for each feature. Settings, AI, Training data shows it, exports a copy, or clears it. What you had before is moved in by itself."),
@@ -416,7 +416,7 @@ enum HelpCatalog {
         .init(id: "sound", tour: .editor, areas: [.panel], title: "Sound",
               text: "Pick a sound and you are done. Make your own from a recording of a voice you like.", learn: "Sound", panel: "sound"),
         .init(id: "export", tour: .editor, areas: [.export], title: "Export",
-              text: "Final video is ready to post. Raw package is for an editor. You can also copy your video to Claude from here.", learn: "Export"),
+              text: "Final video is ready to post. Raw package is the uncropped camera files, for editing software. You can also copy your video to Claude from here.", learn: "Export"),
 
         .init(id: "notes-add", tour: .notes, areas: [.note], title: "Add a note",
               text: "Click Note, press W or double-click the picture. Then type what should go there and press Enter.", learn: "Add a note, step by step"),
