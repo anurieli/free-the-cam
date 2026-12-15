@@ -19,11 +19,13 @@ package struct JobSandbox {
     package var toolPort: UInt16?
     /// Ports it may open for its own programs to talk to each other, like the page a video is rendered from.
     package var ownPorts: [UInt16]
+    /// Browsers without a window, that skills draw video with. The real files.
+    package var browsers: [URL]
     package var home: URL
     /// Names the sandbox, so every process in it can be found. The job's id.
     package var mark: String
 
-    package init(folder: URL, kept: [String] = [], readable: [URL] = [], claude: URL? = nil, socket: URL? = nil, claudePort: UInt16? = nil, toolPort: UInt16? = nil, ownPorts: [UInt16] = [],
+    package init(folder: URL, kept: [String] = [], readable: [URL] = [], claude: URL? = nil, socket: URL? = nil, claudePort: UInt16? = nil, toolPort: UInt16? = nil, ownPorts: [UInt16] = [], browsers: [URL] = [],
                  home: URL = FileManager.default.homeDirectoryForCurrentUser, mark: String) {
         self.folder = folder
         self.kept = kept
@@ -33,6 +35,7 @@ package struct JobSandbox {
         self.claudePort = claudePort
         self.toolPort = toolPort
         self.ownPorts = ownPorts
+        self.browsers = browsers
         self.home = home
         self.mark = mark
     }
@@ -105,13 +108,23 @@ package struct JobSandbox {
             guard path != "/", path != "/Users", path != home, !home.hasPrefix(path + "/") else { return nil }
             out += "(allow file-read* (subpath \(q(path))))\n"
         }
+        // A browser finds its own helpers this way, and asks whether the Mac is about to sleep. That last one could also put it to sleep,
+        // so only these programs may, from where the job can't change them.
+        let own = browsers.compactMap(Self.real).filter { !$0.hasPrefix(folder + "/") }
+        if !own.isEmpty {
+            out += "(allow mach-register mach-lookup (global-name-regex #\"MachPortRendezvousServer\"))\n"
+            for path in own {
+                out += "(allow file-read* (subpath \(q((path as NSString).deletingLastPathComponent))))\n"
+                out += "(allow iokit-open-user-client (require-all (iokit-user-client-class \"RootDomainUserClient\") (process-path \(q(path)))))\n"
+            }
+        }
         if let claude {
             guard let path = Self.real(claude) else { return nil }
             out += "(allow file-read* (literal \(q(path))))\n"
         }
         for s in Self.secrets { out += "(deny file-read-data file-read-xattr (regex #\"\(s)\"))\n" }
         // Public: how programs know a web address is who it says.
-        out += "(allow file-read* (literal \"/private/etc/ssl/cert.pem\") (regex #\"^/(opt|usr|Library|Applications|System)/.*/(cert|cacert)\\.pem$\"))\n"
+        out += "(allow file-read-data file-read-xattr (literal \"/private/etc/ssl/cert.pem\") (regex #\"^/(opt|usr|Library|Applications|System)/.*/(cert|cacert)\\.pem$\"))\n"
         out += """
 
         ; Writing: only in the job's folder, and not the files the app keeps there.
@@ -148,7 +161,7 @@ package struct JobSandbox {
             (deny process-exec (literal \(q(path))))
             (allow process-exec (require-all (literal \(q(path))) (require-any \(me) (process-path "/usr/bin/sandbox-exec"))))
             (allow mach-lookup (require-all \(tool) (require-any (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.securityd"))))
-            (allow file-read* file-write* (require-all \(tool) (subpath \(q(keys)))))
+            (allow file-read* file-read-data file-read-xattr file-write* (require-all \(tool) (subpath \(q(keys)))))
             (allow file-read* (require-all \(tool) (literal \(q(home + "/Library/Preferences/com.apple.security.plist")))))
             (allow user-preference-read (require-all \(tool) (preference-domain "com.apple.security")))
 
@@ -190,6 +203,20 @@ package struct JobSandbox {
         let (status, _) = try JobProcess.runAndWait(command(["/bin/sh", "-c", script, "sh", probe.path, file.path, inside.path]), in: folder, environment: ["PATH": "/usr/bin:/bin"], limit: 20)
         guard status == 42, (try? Data(contentsOf: file)) == Data("whole".utf8), (try? fm.contentsOfDirectory(atPath: probe.path)) == ["recording"] else {
             throw JobTrouble("The walls around this job didn't hold when they were tried (\(status)), so nothing was started.")
+        }
+    }
+
+    /// The ones that HyperFrames, Puppeteer and Playwright keep.
+    package static func browsers(home: URL) -> [URL] {
+        let fm = FileManager.default
+        return [".cache/hyperframes/chrome", ".cache/puppeteer", "Library/Caches/ms-playwright"].flatMap { place -> [URL] in
+            guard let walk = fm.enumerator(at: home.appendingPathComponent(place), includingPropertiesForKeys: nil, options: .skipsHiddenFiles) else { return [] }
+            var out: [URL] = []
+            for case let u as URL in walk {
+                if walk.level > 4 || u.pathExtension == "app" { walk.skipDescendants() }
+                if u.lastPathComponent == "chrome-headless-shell", fm.isExecutableFile(atPath: u.path), (try? u.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true { out.append(u) }
+            }
+            return out
         }
     }
 

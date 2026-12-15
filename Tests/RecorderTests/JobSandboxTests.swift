@@ -199,4 +199,17 @@ final class JobSandboxTests: XCTestCase {
         // Walls with a hole in them are noticed: what's outside is given as readable.
         XCTAssertThrowsError(try walls(readable: [root]).prove(beside: root))
     }
+
+    /// What skills draw video with. Only where there is one.
+    func testABrowserCanDraw() throws {
+        let home = FileManager.default.homeDirectoryForCurrentUser, all = JobSandbox.browsers(home: home)
+        guard let browser = all.last else { throw XCTSkip("No browser without a window on this Mac") }
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent("ftc-draw-" + UUID().uuidString).resolvingSymlinksInPath(), mark = "JOB_draw_" + UUID().uuidString.prefix(6)
+        try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
+        defer { JobProcess.end(mark); try? FileManager.default.removeItem(at: f) }
+        let box = JobSandbox(folder: f, browsers: all, mark: mark)
+        let script = "echo '<body style=background:red>' > a.html; \"$1\" --no-sandbox --user-data-dir=\"$PWD/u\" --screenshot=\"$PWD/s.png\" \"file://$PWD/a.html\""
+        let (_, said) = try JobProcess.runAndWait(box.command(["/bin/sh", "-c", script, "sh", browser.path]), in: f, environment: ["HOME": f.path, "TMPDIR": f.path, "PATH": "/usr/bin:/bin"], limit: 60)
+        XCTAssertGreaterThan((try? Data(contentsOf: f.appendingPathComponent("s.png")))?.count ?? 0, 100, String(decoding: said.suffix(800), as: UTF8.self))
+    }
 }

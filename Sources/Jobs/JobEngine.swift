@@ -422,7 +422,7 @@ package final class JobEngine: @unchecked Sendable {
         defer { front.close(); back.close() }
         let ports = JobDoor.free(4), port = setup.instead?.port ?? front.port
 
-        let box = JobSandbox(folder: folder, kept: JobStore.kept, readable: readable(job), claude: claude, socket: phone.socket, claudePort: port, toolPort: back.port, ownPorts: ports, home: setup.home, mark: job.id)
+        let box = JobSandbox(folder: folder, kept: JobStore.kept, readable: readable(job), claude: claude, socket: phone.socket, claudePort: port, toolPort: back.port, ownPorts: ports, browsers: JobSandbox.browsers(home: setup.home), home: setup.home, mark: job.id)
         // First they're tried, then they're trusted.
         try box.prove(beside: phones.deletingLastPathComponent())
 
