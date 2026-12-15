@@ -312,8 +312,8 @@ enum HelpCatalog {
             .init(name: "Fix a stretched picture", text: "Did another app switch your camera to a different shape in the middle of a take, so faces look too tall from one moment on? Move the playhead there, right-click the picture and choose Fix Stretched Picture. Pick the shape the camera had, Wide (16:9) or 4:3. It sticks to the moment the camera switched if that was close. It fixes that recording from there to its end, and the picture fills the frame. Remove the Fix and Undo take it back. The recording isn't changed."),
         ]),
         .init(title: "Export", group: "Saving", entries: [
-            .init(name: "Export", text: "Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording."),
-            .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take has a frame expansion, it is in a room folder."),
+            .init(name: "Export", text: "Final video saves your edit. Raw package saves the camera files as you recorded them, for editing software: not cropped to your frame, and with no color. To post a video, choose Video for posting. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording."),
+            .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Those files fill your frame, vertical or horizontal, like the app does. The videos themselves are whole and have no color, so opened on their own they look different from your edit. Zooms and blurs aren't in it. If the take has a frame expansion, it is in a room folder."),
             .init(name: "Most of it left out", text: "If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing."),
         ]),
         .init(title: "Settings", group: "More", note: "Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.", entries: [
@@ -414,7 +414,7 @@ enum HelpCatalog {
         .init(id: "sound", tour: .editor, areas: [.panel], title: "Sound",
               text: "Pick a sound and you are done. Make your own from a recording of a voice you like.", learn: "Sound", panel: "sound"),
         .init(id: "export", tour: .editor, areas: [.export], title: "Export",
-              text: "Final video is ready to post. Raw package is for an editor. You can also copy your video to Claude from here.", learn: "Export"),
+              text: "Final video is ready to post. Raw package is the uncropped camera files, for editing software. You can also copy your video to Claude from here.", learn: "Export"),
 
         .init(id: "notes-add", tour: .notes, areas: [.note], title: "Add a note",
               text: "Click Note, press W or double-click the picture. Then type what should go there and press Enter.", learn: "Add a note, step by step"),

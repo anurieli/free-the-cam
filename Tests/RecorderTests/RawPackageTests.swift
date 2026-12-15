@@ -41,6 +41,47 @@ final class RawPackageTests: XCTestCase {
         XCTAssertEqual(try x.nodes(forXPath: "//file/pathurl").first?.stringValue, "file:///tmp/x%20y/Video/a%201.mov")
     }
 
+    /// A vertical frame from a 4:3 camera: the edit files scale the camera to fill it, as the app does. Without that, editing programs show the whole 4:3 picture with bars.
+    func testEditFilesFillTheFrame() throws {
+        func pack(_ frame: CGSize, _ camera: (Int, Int)) -> RawPackage {
+            RawPackage(name: "REC_1", title: "Me", fps: 60, size: frame,
+                       videos: [.init(file: "a.mov", url: URL(fileURLWithPath: "/x/a.mov"), length: 10, width: camera.0, height: camera.1)],
+                       audios: [.init(file: "a.WAV", url: URL(fileURLWithPath: "/x/a.WAV"), length: 10)],
+                       screens: [.init(file: "s.mov", url: URL(fileURLWithPath: "/x/s.mov"), length: 10, width: 1600, height: 900)],
+                       parts: [.init(video: "a.mov", audio: "a.WAV", screen: "s.mov", start: 0, end: 3, at: 0, heard: [.init(start: 0, end: 3)])], edit: Timeline(), transcript: nil)
+        }
+        let tall = CGSize(width: 1080, height: 1920), place = URL(fileURLWithPath: "/tmp/x")
+        func final(_ p: RawPackage) throws -> [Double] {
+            let doc = try XMLDocument(xmlString: p.fcpxml())
+            // Final Cut wants these before the clips on top, and only on the camera.
+            XCTAssertEqual(try doc.nodes(forXPath: "//asset-clip/asset-clip/adjust-transform").count, 0)
+            guard let scale = try doc.nodes(forXPath: "//spine/asset-clip/adjust-transform/@scale").first?.stringValue else { return [] }
+            let names = try XCTUnwrap(try doc.nodes(forXPath: "//spine/asset-clip").first?.children).compactMap(\.name)
+            XCTAssertEqual(Array(names.prefix(3)), ["adjust-conform", "adjust-transform", "asset-clip"])
+            XCTAssertEqual(try doc.nodes(forXPath: "//spine/asset-clip/adjust-conform/@type").first?.stringValue, "fit")
+            return scale.split(separator: " ").compactMap { Double($0) }
+        }
+        func premiere(_ p: RawPackage) throws -> [Double] {
+            try XMLDocument(xmlString: p.premiere(in: place)).nodes(forXPath: "//clipitem/filter/effect[effectid='basic']/parameter[parameterid='scale']/value").compactMap { Double($0.stringValue ?? "") }
+        }
+        // Fitted, 1920x1440 is 1080x810. It has to be 2560x1920 to fill.
+        let four = pack(tall, (1920, 1440))
+        XCTAssertEqual(try final(four), [1920.0 / 810, 1920.0 / 810].map { ($0 * 10000).rounded() / 10000 })
+        XCTAssertEqual(try premiere(four).count, 1, "the camera, not the screen")
+        XCTAssertEqual(try XCTUnwrap(premiere(four).first), 1920.0 / 1440 * 100, accuracy: 0.001)
+        // 4K, filmed wide: Premiere has to make it smaller.
+        XCTAssertEqual(try XCTUnwrap(premiere(pack(tall, (3840, 2160))).first), 1920.0 / 2160 * 100, accuracy: 0.001)
+        // The camera's own frame: nothing to say.
+        let own = pack(CGSize(width: 1920, height: 1440), (1920, 1440))
+        XCTAssertEqual(try final(own), [])
+        XCTAssertEqual(try premiere(own), [])
+        // The README says these are not the finished video, and why they look different.
+        XCTAssertTrue(four.readme().contains("This is not the finished video."))
+        XCTAssertTrue(four.readme().contains("1080x1920"))
+        XCTAssertTrue(own.readme().contains("This is not the finished video."))
+        XCTAssertFalse(own.readme().contains("1920x1440"))
+    }
+
     func testTranscript() {
         let w = "a b c d e".split(separator: " ").enumerated().map { Word(text: String($1), start: Double($0) / 2, end: Double($0) / 2 + 0.4) }
             + [Word(text: "f", start: 70, end: 70.4), Word(text: "g", start: 70.5, end: 70.9)]

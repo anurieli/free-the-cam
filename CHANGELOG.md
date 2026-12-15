@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.56 (2026-12-15)
+
+- A raw package's edit files for Final Cut Pro, DaVinci Resolve and Premiere Pro now fill your frame with the camera. Before, a vertical take opened as the whole 4:3 picture with bars (ARI-625).
+- A raw package no longer says Exported when it is done. It says the raw files are saved and that it is not the finished video. The Export menu and the README in the package say so too.
+
 ## 1.55 (2026-12-14)
 
 - Picture, with an iPhone that has two lenses: a 0.5x button for its wider lens. Before, nothing in the app could choose it (ARI-610).
