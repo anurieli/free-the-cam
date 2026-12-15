@@ -223,10 +223,10 @@ final class NoteUITests: XCTestCase {
         XCTAssertEqual(edit.timeline.notes?.count, 10)
         edit.seek(1)
         let wide = edit.timeline.notes![0].id
-        try await shot(EditTimeline(edit: edit).background(Color.panel), CGSize(width: 800, height: 330), "notes-row")
+        try await shot(EditTimeline(edit: edit).background(Color.black), CGSize(width: 800, height: 330), "notes-row")
         edit.selection = .note(try XCTUnwrap(edit.timeline.notes?[1].id))
         edit.grip.tip = (edit.timeline.notes![1].id, 300)
-        try await shot(EditTimeline(edit: edit).background(Color.panel), CGSize(width: 800, height: 330), "notes-row-tip", wait: 1)
+        try await shot(EditTimeline(edit: edit).background(Color.black), CGSize(width: 800, height: 330), "notes-row-tip", wait: 1)
         edit.grip.tip = nil
         _ = wide
     }
@@ -441,7 +441,7 @@ final class NoteUITests: XCTestCase {
         // The row, with the short note's dashed end, and the card.
         edit.seek(1)
         edit.grip.tip = (id, 120)
-        try await shot(EditTimeline(edit: edit).background(Color.panel), CGSize(width: 800, height: 330), "notes-row-short", wait: 1)
+        try await shot(EditTimeline(edit: edit).background(Color.black), CGSize(width: 800, height: 330), "notes-row-short", wait: 1)
         edit.grip.tip = nil
         XCTAssertTrue(try XCTUnwrap(edit.note(id)).isShort(edit.kits.kit.minimumNoteLength, length: edit.length))
     }

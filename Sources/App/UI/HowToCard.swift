@@ -22,44 +22,44 @@ struct HowToOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.6).contentShape(Rectangle()).onTapGesture { model.showHelp = false }
+            Color.black.opacity(0.35).contentShape(Rectangle()).onTapGesture { model.showHelp = false }
             VStack(spacing: 0) {
                 VStack(spacing: 10) {
                     HStack {
-                        Text("How to use Free the Cam").font(.system(size: 24 * fit, weight: .bold))
+                        Text("How to use Free the Cam").font(.system(size: 28 * fit, weight: .light))
                         Spacer()
                         Toggle("Show when Free the Cam opens", isOn: $model.helpOnOpen).focusable(false).help("Turn this off once you know your way around.")
                         Button { model.showHelp = false } label: {
                             HStack(spacing: 6) { Text("Close"); KeyCap("Esc") }
                         }
-                        .focusable(false).help("Closes this card. The ? key opens it again.")
+                        .buttonStyle(.pill).focusable(false).help("Closes this card. The ? key opens it again.")
                     }
                     HStack(spacing: 10) {
                         HStack(spacing: 6) {
-                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                            Image(systemName: "magnifyingglass").foregroundStyle(.quiet)
                             TextField("Search how to", text: $search.query)
                                 .textFieldStyle(.plain)
                                 .onExitCommand { if search.query.isEmpty { model.showHelp = false } else { search.query = "" } }
                                 .help("Finds a feature by what it is called, what it does or its key. Esc clears it.")
                             if !search.query.isEmpty {
                                 Button { search.query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                                    .buttonStyle(.plain).foregroundStyle(.secondary).focusable(false).help("Clears the search.")
+                                    .buttonStyle(.plain).foregroundStyle(.quiet).focusable(false).help("Clears the search.")
                             }
                         }
-                        .padding(.horizontal, 8).padding(.vertical, 5)
-                        .background(Color.control, in: RoundedRectangle(cornerRadius: 7))
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
                         Button("Show Tour") { model.showTour() }
-                            .focusable(false).help("A short walk around the window. It points at each part and says what it does.")
+                            .buttonStyle(.pill).focusable(false).help("A short walk around the window. It points at each part and says what it does.")
                     }
                 }
                 .padding(20)
-                Divider()
+                Rectangle().fill(.white.opacity(0.14)).frame(height: 1)
                 HStack(alignment: .top, spacing: 0) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(HelpCatalog.groups, id: \.self) { group in
                                 if group != HelpCatalog.groups.first {
-                                    Text(group.uppercased()).font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+                                    KitLabel(group)
                                         .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 2)
                                 }
                                 ForEach(HelpCatalog.sections.filter { $0.group == group }, id: \.title) { button($0) }
@@ -68,7 +68,7 @@ struct HowToOverlay: View {
                     }
                     .padding(12)
                     .frame(width: 200)
-                    Divider()
+                    Rectangle().fill(.white.opacity(0.14)).frame(width: 1)
                     if search.query.trimmingCharacters(in: .whitespaces).isEmpty {
                         ScrollViewReader { proxy in
                             ScrollView {
@@ -84,7 +84,7 @@ struct HowToOverlay: View {
                     }
                 }
             }
-            .background(Color.panel, in: RoundedRectangle(cornerRadius: 14))
+            .floatingGlass()
             .frame(maxWidth: 860, maxHeight: 760)
             .padding(32 * fit * fit)
         }
@@ -100,10 +100,10 @@ struct HowToOverlay: View {
 
     private func button(_ section: HelpSection) -> some View {
         Button { search.query = ""; picked = section.title; model.helpEntry = nil } label: {
-            Text(section.title).font(.system(size: 15 * max(fit, 0.85), weight: .medium))
-                .padding(.horizontal, 12).padding(.vertical, 3)
+            Text(section.title).font(.system(size: 13.5, weight: .medium))
+                .padding(.horizontal, 12).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(section.title == shown.title ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(section.title == shown.title ? Color.white.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false)
@@ -118,7 +118,7 @@ private struct HowToResults: View {
     var body: some View {
         let found = HelpCatalog.search(query)
         VStack(alignment: .leading, spacing: 12) {
-            Text(found.isEmpty ? "Nothing found for \u{201C}\(query)\u{201D}" : "\(found.count) found").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+            Text(found.isEmpty ? "Nothing found for \u{201C}\(query)\u{201D}" : "\(found.count) found").font(.system(size: 14, weight: .semibold)).foregroundStyle(.quiet)
             ForEach(found, id: \.entry.name) { hit in
                 Button { pick(hit.entry.name) } label: {
                     VStack(alignment: .leading, spacing: 3) {
@@ -126,14 +126,14 @@ private struct HowToResults: View {
                             Text(hit.entry.name).font(.system(size: 15, weight: .semibold))
                             ForEach(hit.entry.keys, id: \.self) { KeyCap($0) }
                             Spacer(minLength: 6)
-                            Text(hit.section).font(.system(size: 12)).foregroundStyle(.secondary)
+                            Text(hit.section).font(.system(size: 12)).foregroundStyle(.quiet)
                         }
-                        Text(hit.entry.text).font(.system(size: 14)).foregroundStyle(.white.opacity(0.7)).lineLimit(2)
+                        Text(hit.entry.text).font(.system(size: 14)).foregroundStyle(.quiet).lineLimit(2)
                             .multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(Color.control.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                    .plate(12)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).focusable(false)
@@ -151,7 +151,7 @@ private struct HowToSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(section.title).font(.system(size: 20, weight: .bold))
+            Text(section.title).font(.system(size: 22, weight: .light))
             if let note = section.note { body(note) }
             if section.title == "Notes" {
                 Button("Show Notes Tour") { notesTour() }.focusable(false).help("A short walk through notes: adding, tags, links and sending them to Claude.")
@@ -162,7 +162,7 @@ private struct HowToSection: View {
                     HStack(spacing: 6) {
                         Text(entry.name).font(.system(size: 15, weight: .semibold))
                         ForEach(entry.keys, id: \.self) { KeyCap($0) }
-                        if entry.go != nil { Spacer(minLength: 4); Image(systemName: "chevron.right").foregroundStyle(.secondary) }
+                        if entry.go != nil { Spacer(minLength: 4); Image(systemName: "chevron.right").foregroundStyle(.quiet) }
                     }
                     body(entry.text)
                 }
@@ -170,7 +170,7 @@ private struct HowToSection: View {
                 .contentShape(Rectangle())
                 .onTapGesture { if let to = entry.go { go(to) } }
                 .padding(entry.name == marked ? 10 : 0)
-                .background(entry.name == marked ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 8))
+                .background(entry.name == marked ? Color.white.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .id(entry.name)
             }
         }
@@ -178,7 +178,7 @@ private struct HowToSection: View {
     }
 
     private func body(_ text: String) -> some View {
-        Text(text).font(.system(size: 15)).foregroundStyle(.white.opacity(0.75))
+        Text(text).font(.system(size: 15)).foregroundStyle(.quiet)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

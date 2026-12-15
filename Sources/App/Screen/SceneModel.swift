@@ -232,41 +232,40 @@ struct SceneBar: View {
     @ObservedObject var scene: SceneModel
 
     var body: some View {
-        Flow(spacing: 10) {
-            Picker("Frame", selection: $scene.frame) {
-                ForEach(FrameShape.allCases) { Text($0.label).tag($0) }
+        Flow(spacing: 8) {
+            PillMenu {
+                Picker("Frame", selection: $scene.frame) { ForEach(FrameShape.allCases) { Text($0.label).tag($0) } }
+                    .pickerStyle(.inline).labelsHidden()
+            } face: {
+                Image(systemName: "aspectratio")
+                Text(scene.frame.label)
             }
-            .labelsHidden().frame(width: 170)
+            .fixedSize()
             .disabled(model.state != .idle)
             .howTo("Frame")
-            Button(scene.screenSize == nil ? "Add screen..." : "Change screen...") { scene.chooseScreen() }
-                .howTo("Add screen")
+            Button { scene.chooseScreen() } label: { Label(scene.screenSize == nil ? "Add screen..." : "Change screen...", systemImage: "display") }
+                .buttonStyle(.pill).howTo("Add screen")
             if scene.screenSize != nil {
-                Button("Remove screen") { scene.screen.stop() }.howTo("Remove screen")
+                Button("Remove screen") { scene.screen.stop() }.buttonStyle(.pill).howTo("Remove screen")
                 layout("Just me", "1", .camera)
                 layout("Screen over me", "2", .overlay)
                 layout("Me over screen", "3", .background)
-                if scene.mode == .background { Toggle("Fill", isOn: $scene.fill).toggleStyle(.checkbox).howTo("Fill") }
+                if scene.mode == .background { Button("Fill") { scene.fill.toggle() }.buttonStyle(.pill(on: scene.fill)).howTo("Fill") }
             }
             if let size = scene.recorded {
-                Text("Screen \(Int(size.width))x\(Int(size.height))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                Text("Screen \(Int(size.width))x\(Int(size.height))").font(.system(size: 12, design: .monospaced)).foregroundStyle(.quiet)
                     .fixedSize().howTo("Add screen", "The size your screen is recorded at.")
             }
         }
         .focusable(false)
-        .padding(.horizontal, 14).padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-        .background(Color.panel)
         .tourStop(.screen)
     }
 
     private func layout(_ title: String, _ key: String, _ mode: SceneLayout.Mode) -> some View {
         Button { scene.set(mode) } label: {
             HStack(spacing: 6) { Text(title); KeyCap(key) }
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(scene.mode == mode ? Color.accentColor : .control, in: RoundedRectangle(cornerRadius: 6))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pill(on: scene.mode == mode))
         .howTo(title)
     }
 }

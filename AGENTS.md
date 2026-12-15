@@ -10,7 +10,9 @@ Hard rules: record at the camera's own size (set `activeFormat`, never a session
 
 `docs/FEATURES.md` is the tracked list of every feature, one line each, with its status. A new or changed feature updates its line there and its **How to** on its `docs/features/` page in the same commit. The README's "What it does" says the same in plain words.
 
-Keep the window simple. No new top-level button unless it is essential: group related actions into menus, dropdowns and right-click menus. Show an option only when it matters (camera 2 only with two cameras). Every feature links to its settings and its how-to, and settings link back. Before a release, look at every changed screen for clutter.
+Keep the window simple. The rooms are in the sidebar, and only rooms that work are listed, never "coming soon". Inside a room, no new top-level button unless it is essential: group related actions into menus, dropdowns and right-click menus. Show an option only when it matters (camera 2 only with two cameras). Every feature links to its settings and its how-to, and settings link back. Before a release, look at every changed screen for clutter.
+
+The look comes from one kit, `Sources/App/Look`: the wallpaper, `.glass()`, `.pill`, `RoomTitle`, `KitLabel`, `KitTabs`, `.kitField()`, `CornerPill`. No screen draws its own glass, and nothing is ever drawn over or behind the camera's picture that tints it.
 
 `docs/features/` is how each feature must feel, and what was tried before. Read its page before changing one. Every change people can see updates that page and adds a line to its Decisions, in the same commit.
 

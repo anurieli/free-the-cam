@@ -136,7 +136,7 @@ final class TranscriptTests: XCTestCase {
         edit.cut([1..<2, 5..<7], why: "Filler")
         edit.seek(4)
         guard let out = env["RECORDER_SHOTS"] else { return }
-        let host = NSHostingView(rootView: TranscriptPanel(model: .shared, edit: edit).padding(12).preferredColorScheme(.dark).background(Color.panel))
+        let host = NSHostingView(rootView: TranscriptPanel(model: .shared, edit: edit).padding(12).preferredColorScheme(.dark).background(Color.black))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = host

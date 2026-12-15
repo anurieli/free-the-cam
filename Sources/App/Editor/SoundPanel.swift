@@ -16,16 +16,16 @@ struct SoundPanel: View {
             VStack(alignment: .leading, spacing: 10) {
                 if let gone = edit.deletedPreset {
                     HStack(spacing: 6) {
-                        Text("Deleted \(gone).").font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                        Text("Deleted \(gone).").font(.system(size: 12)).foregroundStyle(.quiet).lineLimit(1)
                         Button("Undo") {
                             do { try edit.undoDelete(); note = SoundNote() } catch { note = SoundNote(error) }
                         }
-                        .buttonStyle(.link).font(.system(size: 12)).focusable(false)
+                        .buttonStyle(.kitLink).font(.system(size: 12)).focusable(false)
                     }
                 }
                 if !edit.canSound {
                     Text(edit.timeline.voiceOn ? "This take has no voice to change." : "Voice is off. Turn it on to change its sound.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(.quiet)
                 } else {
                     SoundGrid(edit: edit, note: $note)
                     if edit.timeline.sound != nil {
@@ -33,10 +33,10 @@ struct SoundPanel: View {
                             .help("How much of the sound to use. Double-click to put it back to full.")
                     }
                     if !note.text.isEmpty {
-                        Text(note.text).font(.system(size: 12)).foregroundStyle(note.wrong ? Color.yellow : .secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(note.text).font(.system(size: 12)).foregroundStyle(note.wrong ? Kit.amber : Kit.quiet).fixedSize(horizontal: false, vertical: true)
                     }
                     if edit.timeline.sound != nil {
-                        Text("Hold \\ to hear the voice without the sound.").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text("Hold \\ to hear the voice without the sound.").font(.system(size: 11)).foregroundStyle(.quiet)
                     }
                     DisclosureGroup(isExpanded: $advanced) {
                         AdvancedSound(edit: edit, note: $note).padding(.top, 6)
@@ -76,7 +76,7 @@ private struct UpdatingMark: View {
     var body: some View {
         HStack(spacing: 4) {
             ProgressView().controlSize(.mini)
-            Text("Updating").font(.system(size: 11)).foregroundStyle(.secondary)
+            Text("Updating").font(.system(size: 11)).foregroundStyle(.quiet)
         }
         .help("The voice is being made with the new sound. You hear it already; exports wait until it is done.")
         .accessibilityElement(children: .combine)
@@ -180,14 +180,14 @@ private struct SoundTile: View {
                     }
                 }
                 if working {
-                    Text("Updating").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text("Updating").font(.system(size: 10)).foregroundStyle(.quiet)
                 } else if forNewTakes {
-                    Text("New takes").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text("New takes").font(.system(size: 10)).foregroundStyle(.quiet)
                 }
             }
             .padding(4)
-            .background(selected ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Color.accentColor : .white.opacity(0.1), lineWidth: selected ? 2 : 1))
+            .background(selected ? Kit.on : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Color.white.opacity(0.85) : .white.opacity(0.1), lineWidth: selected ? 2 : 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false)
@@ -217,7 +217,7 @@ private struct SoundCurve: View {
                 let p = CGPoint(x: Double(i) * step, y: y)
                 if i == 0 { curve.move(to: p) } else { curve.addLine(to: p) }
             }
-            context.stroke(curve, with: .color(.accentColor), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            context.stroke(curve, with: .color(.white), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
         }
         .accessibilityHidden(true)
     }
@@ -237,7 +237,7 @@ private struct RecordingTile: View {
                 Text("From a recording").font(.system(size: 12)).multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: 46).padding(4)
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(over ? Color.accentColor : .white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [4])))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(over ? Color.white : .white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [4])))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false).disabled(busy)
@@ -293,7 +293,7 @@ private struct SoundSlider: View {
             HStack {
                 Text(title).font(.system(size: 12))
                 Spacer()
-                Text(text(value)).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                Text(text(value)).font(.system(size: 12)).monospacedDigit().foregroundStyle(.quiet)
             }
             Slider(value: Binding(get: { min(max(value, range.lowerBound), range.upperBound) }, set: { new in edit.dragSound { $0[keyPath: path] = new } }), in: range) { moving in
                 if !moving { edit.endSound(undo) }
@@ -317,7 +317,7 @@ private struct AdvancedSound: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if edit.timeline.sound == nil {
-                Text("Pick a sound to change it here.").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("Pick a sound to change it here.").font(.system(size: 11)).foregroundStyle(.quiet)
             } else {
                 Group {
                     slider("Rumble", \.adjust.rumble, "Below 100 Hz.")
@@ -345,7 +345,7 @@ private struct AdvancedSound: View {
                 .help("Every new or imported take starts with this sound. Takes you already have are not changed.")
             if naming {
                 HStack {
-                    TextField("Name", text: $name).textFieldStyle(.roundedBorder).onSubmit(save).accessibilityLabel("Preset name")
+                    TextField("Name", text: $name).textFieldStyle(.kitBox).onSubmit(save).accessibilityLabel("Preset name")
                     Button("Save", action: save).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 .controlSize(.small)

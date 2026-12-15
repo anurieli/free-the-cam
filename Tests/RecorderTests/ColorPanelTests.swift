@@ -397,7 +397,7 @@ final class ColorPanelTests: XCTestCase {
         for (size, name) in [(NSSize(width: 1512, height: 982), "color-panel-1512"), (Fit.smallest, "color-panel-800")] {
             for advanced in [false, true] {
                 UserDefaults.standard.set(advanced, forKey: "colorAdvanced")
-                UserDefaults.standard.set("color", forKey: "editPanel")
+                UserDefaults.standard.set("color", forKey: "editTab")
                 let view = VStack(spacing: 1) {
                     HStack(spacing: 1) {
                         TakesList(model: model, library: library).frame(width: 240)
@@ -410,7 +410,7 @@ final class ColorPanelTests: XCTestCase {
                 XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size)")
                 XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, "\(size)")
                 guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { continue }
-                let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark).background(Color.windowBack))
+                let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark).background(Color.black))
                 let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: .darkAqua)
                 window.contentView = host
@@ -423,7 +423,7 @@ final class ColorPanelTests: XCTestCase {
             }
         }
         UserDefaults.standard.removeObject(forKey: "colorAdvanced")
-        UserDefaults.standard.removeObject(forKey: "editPanel")
+        UserDefaults.standard.removeObject(forKey: "editTab")
         Self.store.cubes = [:]
     }
 }

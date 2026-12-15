@@ -61,13 +61,13 @@ struct WordsSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("The speech model sometimes mishears names. List the right word, and what it writes instead.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Text("Word or phrase").frame(width: 190, alignment: .leading)
                 Text("Also heard as, with commas").frame(maxWidth: .infinity, alignment: .leading)
                 Color.clear.frame(width: 24, height: 1)
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(.quiet)
             ScrollView {
                 VStack(spacing: 6) {
                     ForEach(store.list) { entry in row(entry) }
@@ -80,16 +80,16 @@ struct WordsSettings: View {
                 Button("Reset to prefilled") { store.reset() }.help("Puts back the three words that came with the app, and takes out the rest.")
             }
             Text("Everything in Also heard as is replaced wherever it is heard, so leave out words you really use. The ones that came with the app are only replaced when the take's script has the right word.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func row(_ entry: WordToGetRight) -> some View {
         HStack(spacing: 8) {
             TextField("Word or phrase", text: Binding(get: { entry.word }, set: { store.setWord(entry.id, $0) }))
-                .textFieldStyle(.roundedBorder).frame(width: 190).labelsHidden()
+                .textFieldStyle(.kitBox).frame(width: 190).labelsHidden()
             TextField("Also heard as", text: Binding(get: { entry.alsoHeard }, set: { store.setAlsoHeard(entry.id, $0) }))
-                .textFieldStyle(.roundedBorder).labelsHidden()
+                .textFieldStyle(.kitBox).labelsHidden()
                 .help(entry.typed || entry.alsoHeard.isEmpty ? "Replaced wherever it is heard." : "Came with the app. Replaced only when the take's script has the right word. Type in it to replace it everywhere.")
             Button { store.remove(entry.id) } label: { Image(systemName: "minus.circle") }
                 .buttonStyle(.borderless).help("Takes this word out of the list.").accessibilityLabel("Delete \(entry.word)")

@@ -353,7 +353,7 @@ struct PauseTools: View {
                 .howTo("Shorten or remove")
                 if !remove { seconds(Binding(get: { leave }, set: { leave = min(max($0, PauseRule.remove), 5) }), "How much of a pause stays, in seconds") }
             }
-            if note { Text("Click Check again to count them again.").font(.system(size: 11)).foregroundStyle(.secondary) }
+            if note { Text("Click Check again to count them again.").font(.system(size: 11)).foregroundStyle(.quiet) }
         }
         .focusable(false)
     }
@@ -361,9 +361,9 @@ struct PauseTools: View {
     private func seconds(_ value: Binding<Double>, _ name: String) -> some View {
         HStack(spacing: 4) {
             TextField("", value: value, format: .number.precision(.fractionLength(0...2)))
-                .textFieldStyle(.roundedBorder).frame(width: 48).multilineTextAlignment(.trailing).monospacedDigit()
+                .textFieldStyle(.kitBox).frame(width: 48).multilineTextAlignment(.trailing).monospacedDigit()
                 .help(name + ".").accessibilityLabel(name)
-            Text("s").foregroundStyle(.secondary)
+            Text("s").foregroundStyle(.quiet)
         }
         .font(.system(size: 12))
     }
@@ -393,22 +393,22 @@ struct CleanUpTools: View {
                     Button(action: { cleaner.stop() }) { Text("Stop").frame(maxWidth: .infinity) }.controlSize(.large).howTo("Clean up", "Stops reading. Nothing is cut.")
                 } else {
                     Button(action: go) { Text("Clean up").font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).controlSize(.large).howTo("Clean up")
+                        .buttonStyle(.pillMain).controlSize(.large).howTo("Clean up")
                         .disabled(request.isEmpty && !kinds.any)
                 }
                 Button { saying = true } label: { Image(systemName: request.isEmpty && kinds.off.isEmpty ? "gearshape" : "gearshape.fill") }
                     .buttonStyle(.borderless).focusable(false).howTo("Tell it what to cut").accessibilityLabel("What Clean up does")
                     .popover(isPresented: $saying, arrowEdge: .leading) {
-                        CleanUpGear(request: $request, busy: cleaner.done != nil) { saying = false; go() }
+                        CleanUpGear(request: $request, busy: cleaner.done != nil) { saying = false; go() }.kitSheet()
                     }
             }
             HStack(spacing: 4) {
-                Text(usesLine).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(usesLine).font(.system(size: 11)).foregroundStyle(.quiet)
                 AISettingsButton(page: .cleanUp) { Image(systemName: "questionmark.circle").font(.system(size: 11)) }
-                    .buttonStyle(.borderless).focusable(false).foregroundStyle(.secondary)
+                    .buttonStyle(.borderless).focusable(false).foregroundStyle(.quiet)
                     .help(uses.general.fine).accessibilityLabel("What \(uses.general.name) is sent. Opens the AI settings.")
             }
-            if !kinds.line.isEmpty, request.isEmpty { Text(kinds.line).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if !kinds.line.isEmpty, request.isEmpty { Text(kinds.line).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
             ReaderState(cleaner: cleaner, with: uses.general)
         }
     }

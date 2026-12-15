@@ -24,7 +24,7 @@ struct RetakeGroupRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(group.title).font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
             if let better = group.better {
-                Text("An earlier try may be better: \(better)").font(.system(size: 11)).foregroundStyle(.orange).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                Text("An earlier try may be better: \(better)").font(.system(size: 11)).foregroundStyle(Kit.amber).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 5) { ForEach(group.tries) { line($0) } }
             Flow(spacing: 6) {
@@ -39,7 +39,7 @@ struct RetakeGroupRow: View {
         .controlSize(.small).focusable(false)
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+        .plate(10)
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(picked ? Color.white : done ? .clear : .orange, style: .init(lineWidth: 2, dash: done || picked ? [] : [5, 4])))
         .contentShape(Rectangle())
         .onTapGesture { edit.pick(group, add: NSEvent.modifierFlags.contains(.command)) }

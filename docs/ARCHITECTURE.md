@@ -31,7 +31,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 4. `TakeSession` collects the pauses, mutes, marks and script lines. It has no clock: it is told the time, so tests can run it without a camera.
 5. When it's done, `AppModel` saves the take's document, and what comes after a take (a copy, or a command) runs in the background. Nobody waits for it to record again.
 
-`AppModel` is the window's model, and decides what the keys do. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
+`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record or Cutting room). The recorder stays in the window behind the other rooms, so its camera layer is never made again, and the camera rests while another room is open. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
 
 ## From an edit to a video
 
@@ -120,3 +120,10 @@ Restart, Cancel and Trash move files to the macOS Trash. The app never erases a 
 ### 12. One place decides which AI does what
 
 Clean up, Fillers and repeats, and Scripts each ask `AIRoute.resolve` which AI to use, with what `AIConnections` (in the app) last found connected. Nothing else reads the old picks or the engines' global models: the route hands each engine the model its feature uses. The rules are in [docs/features/editing/items.md](features/editing/items.md). Why: there were three places to connect Claude, scripts ignored the pick, and a model change for one feature changed all of them. One place makes the consent rule (a run nobody clicked only sends with an AI the person chose) hold for every feature at once.
+
+### 13. One kit draws the look
+`Sources/App/Look/` is the only place that knows what the app looks like. `Kit` has the sizes, corners and colors, `Font.kit` the type, and the rest are pieces: `.glass()` for a panel, `.floatingGlass()` for a card over the window, `.plate()` for a card or a field on a panel, `.buttonStyle(.pill)` and `.round`, `PillMenu`, `CornerPill` for the corner of a picture, `RoomTitle`, `KitLabel`. A screen never draws its own glass, and quieter words are `.quiet`, never `.secondary`, which is too faint on glass.
+
+Glass is not a live blur. `WallpaperMaker` makes each wallpaper's blurred copy once, held under a brightness that white words can always be read on, and each panel shows its own part of it. So it costs nothing while the camera records, and a white photo behind the window is as readable as a night sky. For a panel to find its part, the window sets `\.windowSize` and the `WindowSpace.name` coordinate space. Without them, as in a sheet, or with Reduce Transparency on, glass is a solid color.
+
+*Instead of:* macOS's own materials, which blur what is behind them on every frame, change with the system's version, and can't promise the words on them are readable.

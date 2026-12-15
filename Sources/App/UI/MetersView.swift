@@ -1,11 +1,5 @@
 import SwiftUI
 
-extension Color {
-    static let windowBack = Color(red: 0.055, green: 0.06, blue: 0.07)
-    static let panel = Color(red: 0.10, green: 0.105, blue: 0.12)
-    static let control = Color(red: 0.17, green: 0.18, blue: 0.20)
-}
-
 extension View {
     /// Takes the space it is given, and whatever changes inside never makes the window measure itself again.
     /// For anything that changes many times a second.
@@ -25,30 +19,38 @@ struct VideoPanel: View {
     @Environment(\.fit) private var fit
 
     var body: some View {
-        VStack(alignment: .leading, spacing: fit < 0.8 ? 0 : 8) {
-            Text("VIDEO").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
-            HStack(spacing: 24 * fit * fit) {
-                stat("Picture", clock.width > 0 ? "\(clock.width)x\(clock.height)" : "None")
-                stat("FPS", String(format: "%.1f", clock.fps))
-                stat("Drops", "\(clock.dropped)", clock.dropped > 0 ? .yellow : .white)
-                stat("Time", clockText(clock.time))
-                stat("Size", sizeText(clock.fileSize))
-                stat("Free", clock.freeSpace.map(sizeText) ?? "?", lowDisk ? .yellow : .white)
+        VStack(alignment: .leading, spacing: fit < 0.8 ? 0 : 5) {
+            KitLabel("Video")
+            // All one size, the biggest that fits.
+            ViewThatFits(in: .horizontal) {
+                stats(15, 24)
+                stats(13.5, 16)
+                stats(12.5, 10)
+                stats(11, 7)
             }
         }
-        .padding(.horizontal, 14 * fit).padding(.vertical, fit < 0.8 ? 4 : 14)
+        .padding(.horizontal, 14 * fit).padding(.vertical, fit < 0.8 ? 4 : 11)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.panel)
         .howTo("Levels", "The picture that's arriving, and how much space is left. Drops are frames the Mac couldn't keep up with: there should be none.")
     }
 
-    private func stat(_ name: String, _ value: String, _ color: Color = .white) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.system(size: 12)).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 18, weight: .semibold)).monospacedDigit().foregroundStyle(color)
+    private func stats(_ size: Double, _ gap: Double) -> some View {
+        HStack(spacing: gap) {
+            stat("Picture", clock.width > 0 ? "\(clock.width)x\(clock.height)" : "None", size)
+            stat("FPS", String(format: "%.1f", clock.fps), size)
+            stat("Drops", "\(clock.dropped)", size, clock.dropped > 0 ? Kit.amber : .white)
+            stat("Time", clockText(clock.time), size)
+            stat("Size", sizeText(clock.fileSize), size)
+            stat("Free", clock.freeSpace.map(sizeText) ?? "?", size, lowDisk ? Kit.amber : .white)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
+    }
+
+    private func stat(_ name: String, _ value: String, _ size: Double, _ color: Color = .white) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).font(.system(size: min(11, size - 1.5))).foregroundStyle(.quiet)
+            Text(value).font(.system(size: size, weight: .semibold)).monospacedDigit().foregroundStyle(color)
+        }
+        .lineLimit(1).fixedSize()
     }
 }
 
@@ -59,36 +61,35 @@ struct AudioPanel: View {
     @Environment(\.fit) private var fit
 
     var body: some View {
-        VStack(alignment: .leading, spacing: fit < 0.8 ? 0 : 8) {
+        VStack(alignment: .leading, spacing: fit < 0.8 ? 0 : 5) {
             HStack {
-                Text("AUDIO").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                KitLabel("Audio")
                 Text(mic ?? "No mic connected")
-                    .font(.system(size: 14))
-                    .foregroundStyle(mic == nil ? Color.yellow : .white)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(mic == nil ? Kit.amber : .white)
                     .lineLimit(1)
                 Spacer()
                 if muted {
                     Text("MUTED").fixedSize()
-                        .font(.system(size: 18, weight: .black))
+                        .font(.system(size: 14, weight: .black))
                         .padding(.horizontal, 10)
-                        .background(Color.red, in: RoundedRectangle(cornerRadius: 4))
+                        .background(Color.red, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 Text("CLIP").fixedSize()
-                    .font(.system(size: 13, weight: .black))
-                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .font(.system(size: 11, weight: .black))
+                    .padding(.horizontal, 7).padding(.vertical, 2)
                     .foregroundStyle(meter.clipping ? Color.white : .white.opacity(0.2))
-                    .background(meter.clipping ? Color.red : .control, in: RoundedRectangle(cornerRadius: 4))
+                    .background(meter.clipping ? Color.red : Kit.fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             HStack(spacing: 12) {
-                LevelBar(peak: meter.peak, rms: meter.rms).frame(height: 22)
+                LevelBar(peak: meter.peak, rms: meter.rms).frame(height: 16)
                 Text(meter.peak <= -99 ? "-inf dB" : String(format: "%.0f dB", meter.peak))
-                    .font(.system(size: 18, weight: .semibold)).monospacedDigit()
+                    .font(.system(size: 15, weight: .semibold)).monospacedDigit()
                     .frame(width: 72, alignment: .trailing)
             }
         }
-        .padding(.horizontal, 14 * fit).padding(.vertical, fit < 0.8 ? 4 : 14)
+        .padding(.horizontal, 14 * fit).padding(.vertical, fit < 0.8 ? 4 : 11)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.panel)
         .howTo("Levels", "How loud you are. If CLIP lights up, turn the mic down or move back.")
     }
 }
@@ -98,7 +99,7 @@ private struct LevelBar: View {
     let peak: Float, rms: Float
 
     private static let zones: [(low: Float, high: Float, color: Color)] = [
-        (-60, -12, .green), (-12, -3, .yellow), (-3, 0, .red),
+        (-60, -12, Kit.green), (-12, -3, Kit.amber), (-3, 0, Kit.red),
     ]
 
     var body: some View {
@@ -120,6 +121,6 @@ private struct LevelBar: View {
                 context.fill(Path(rect), with: .color(.white))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }

@@ -14,13 +14,13 @@ struct AboutYouView: View {
                     .accessibilityLabel("About you")
                 if about.isEmpty {
                     Text("For example: I say \u{201C}basically\u{201D} on purpose, never cut my jokes, and Free the Cam is spelled like that.")
-                        .font(.system(size: 12)).foregroundStyle(.tertiary).padding(9).allowsHitTesting(false)
+                        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).padding(9).allowsHitTesting(false)
                 }
             }
             .frame(height: 140).background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
             .howTo("Tell the AI about you")
             Text("Sent with every AI action. Write your habits, what to never cut and words the transcript gets wrong. It goes to the AI you picked, along with your transcript. Apple's AI doesn't use it.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -44,7 +44,7 @@ struct InstructionsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("What the AI is told to look for. Only the instructions can be changed. How it answers stays the same, so an edit can't break it.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 .howTo("Edit the AI's instructions")
             ForEach(actions, id: \.self) { action in row(action) }
         }
@@ -60,7 +60,7 @@ struct InstructionsView: View {
                         Text(action.title).font(.system(size: 13))
                         if changed { Text("edited").font(.system(size: 10, weight: .semibold)).padding(.horizontal, 5).padding(.vertical, 1).background(Color.white.opacity(0.15), in: Capsule()) }
                     }
-                    Text(action.detail).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(action.detail).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 if changed { Button("Reset to default") { reset(action) }.howTo("Edit the AI's instructions", "Puts back the instructions that came with the app.") }
@@ -113,11 +113,11 @@ struct EditLearningView: View {
             Toggle("Learn from my edits", isOn: $learn).font(.system(size: 13, weight: .semibold)).howTo("Learn from my edits")
             Text(learn ? "Your decisions are kept on this Mac: what the AI cut that you kept or put back, what you cut yourself, which try you chose, and words you add to Words to get right. A few of them, with the words they are about, go to the AI you picked along with your transcript. Only words, never video or sound."
                  : "Off. Nothing is saved and nothing is sent.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Button("Show") { reveal() }.howTo("Learn from my edits", "Shows the file of your decisions in Finder.")
                 Button("Clear") { asking = true }.disabled(kept == 0).howTo("Learn from my edits", "Deletes what was learned from your edits. Your videos and cuts are not touched.")
-                Text(kept == 0 ? "Nothing kept yet" : "\(kept) kept").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(kept == 0 ? "Nothing kept yet" : "\(kept) kept").font(.system(size: 11)).foregroundStyle(.quiet)
             }
             .controlSize(.small)
         }
