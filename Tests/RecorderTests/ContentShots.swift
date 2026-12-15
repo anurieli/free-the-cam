@@ -1,5 +1,6 @@
 import Combine
 @testable import Ideas
+@testable import Jobs
 @testable import Recorder
 import SwiftUI
 import XCTest
@@ -10,18 +11,24 @@ import XCTest
         let changed = PassthroughSubject<Void, Never>().eraseToAnyPublisher()
         let now: Date
         init(_ now: Date) { self.now = now }
-        static func picture(_ hue: Double) -> NSImage {
-            NSImage(size: .init(width: 320, height: 180), flipped: false) { r in
+        /// Drawn once, as files, the way the app gets them.
+        static func picture(_ hue: Double) -> URL {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("shots-hue-\(Int(hue * 100)).png")
+            guard !FileManager.default.fileExists(atPath: url.path) else { return url }
+            let image = NSImage(size: .init(width: 320, height: 180), flipped: false) { r in
                 NSGradient(starting: .init(hue: hue, saturation: 0.5, brightness: 0.75, alpha: 1), ending: .init(hue: hue + 0.08, saturation: 0.6, brightness: 0.3, alpha: 1))?.draw(in: r, angle: 50)
                 return true
             }
+            try? image.tiffRepresentation.flatMap(NSBitmapImageRep.init)?.representation(using: .png, properties: [:])?.write(to: url)
+            return url
         }
         var working: [HomeJob] { [.init(id: "1", title: "A short about coffee", doing: "Cutting the pauses", progress: 0.4, started: now - 95), .init(id: "2", title: "Captions for the tea video", doing: "Which font should it use?", started: now - 300, needsYou: true)] }
         var toReview: [HomeResult] { [.init(id: "3", title: "Coffee short", note: "Pauses are out, and the first line comes sooner.", version: 2, seconds: 48, picture: Self.picture(0.05)), .init(id: "4", title: "Tea", version: 1, seconds: 31, picture: Self.picture(0.3))] }
         func last(skill: String) -> [PastJob] { skill == "add-captions" ? [.init(id: "5", title: "Coffee short", date: now - 86_400)] : [] }
         func stop(_ id: String) {}
         func open(_ id: String) {}
-        func start(_ ask: JobAsk) -> Bool { true }
+        var block: JobEngine.Block?
+        func start(_ ask: JobAsk) throws {}
         var newest: [HomeClip] { (0..<6).map { .init(id: "\($0)", title: ["Pouring water", "Beans close up", "The street", "Kitchen", "Hands", "Steam"][$0], seconds: Double(8 + $0 * 7), picture: Self.picture(Double($0) / 7)) } }
         var since: Date? { now - 4 * 86_400 }
         func clip(_ id: String) -> HomeClip? { newest.first { $0.id == id } }
@@ -70,6 +77,10 @@ import XCTest
         try await Task.sleep(for: .seconds(0.5))
         try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), big, "home-today")
         content.jobs = feeds; content.starter = feeds; content.library = feeds
+        feeds.block = .off
+        content.start(.init(sentence: "x"))
+        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), size, "home-blocked" + n, side: side) }
+        feeds.block = nil
         for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] {
             try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), size, "home" + n, side: side)
             content.open = first.id
@@ -97,8 +108,12 @@ import XCTest
 
     /// The whole window with its sidebar, for each room. Never on screen.
     private func rooms(_ from: UserDefaults, _ root: URL, _ size: CGSize, _ out: String) async throws {
-        let model = AppModel.shared, keys = Idea.Stage.allCases.map(ContentFolders.key) + [ContentFolders.skills, ContentFolders.styles]
-        defer { model.room = .record; for key in keys + ["homeWasThere", "recordingsFolder"] { UserDefaults.standard.removeObject(forKey: key) } }
+        let model = AppModel.shared, was = model.footageRoom, keys = Idea.Stage.allCases.map(ContentFolders.key) + [ContentFolders.skills, ContentFolders.styles]
+        // The sidebar with every room: a made-up Footage has the Library's.
+        model.footageRoom = LibraryModel(find: { FakeFootage.made() }, old: { [] })
+        model.footageRoom.reload()
+        await model.footageRoom.settle()
+        defer { model.room = .record; model.footageRoom = was; model.contentFeeds = []; for key in keys + ["homeWasThere", "recordingsFolder"] { UserDefaults.standard.removeObject(forKey: key) } }
         for key in keys { UserDefaults.standard.set(from.string(forKey: key), forKey: key) }
         _ = try await DrawnTakes.make(root.appendingPathComponent("window"), 1, title: "The wrong first camera", wide: false, seconds: 2)
         model.library.use(root.appendingPathComponent("window"))

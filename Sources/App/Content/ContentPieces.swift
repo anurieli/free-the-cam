@@ -112,7 +112,7 @@ struct Tile: View {
 struct ContentProblem: View {
     @ObservedObject var content: ContentModel
 
-    @ViewBuilder var body: some View {
+    var body: some View {
         let gone = content.gone.map(\.name), text = content.problem ?? (gone.isEmpty ? nil : "The folder for \(gone.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))) can't be opened. Is its disk plugged in?")
         if let block = content.blocked {
             HStack(spacing: 10) {

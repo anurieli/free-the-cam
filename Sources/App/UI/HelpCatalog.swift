@@ -294,7 +294,8 @@ enum HelpCatalog {
             .init(name: "Copy raw files for Claude", text: "For when you want Claude to edit from the original files. It copies a message that says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first."),
         ]),
         .init(title: "Ideas, skills and styles", group: "Content", note: "Your ideas, what Claude knows how to do, and looks you liked, read from folders you pick in Settings, Content. Each one shows up once its folder is picked.", entries: [
-            .init(name: "Home", text: "What needs you, what is being worked on and what came in. A part with nothing in it isn't shown."),
+            .init(name: "Home", text: "What needs you, what is being worked on, what was filmed in the last month and which ideas wait. Click anything to open it. A part with nothing in it isn't shown."),
+            .init(name: "Start a job from Home", text: "Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.", go: "Let Claude work in the background"),
             .init(name: "Ideas", text: "Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back."),
             .init(name: "Write down an idea", text: "Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas."),
             .init(name: "Script from an idea", text: "Write a script opens Generate Script with the idea in it. The one you use goes into the idea."),

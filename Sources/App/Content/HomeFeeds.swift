@@ -33,7 +33,7 @@ import Jobs
     var working: [HomeJob] {
         let now = Date()
         return jobs.all.map(\.job).filter { !$0.state.isOver }
-            .sorted { ($0.state == .needsYou ? 0 : 1, $0.created) < ($1.state == .needsYou ? 0 : 1, $1.created) }
+            .sorted { a, b in a.state != b.state && (a.state == .needsYou || b.state == .needsYou) ? a.state == .needsYou : a.created < b.created }
             .map { j in
                 HomeJob(id: j.id, title: j.sentence, doing: j.state == .needsYou ? j.question?.text : j.state == .waiting ? "In line: \(j.sentence)" : j.doing,
                         progress: j.state == .working ? j.progress : nil, started: j.state == .working ? now - j.seconds(now) : nil, needsYou: j.state == .needsYou)
@@ -153,11 +153,11 @@ import Jobs
 extension AppModel {
     /// Gives Home, Ideas, Skills and Styles the jobs and the Library.
     func joinContent() {
-        let jobs = HomeJobs(jobs) { [weak self] in self?.openJob($0) }
-        let starter = HomeStarter(self.jobs, take: { [weak self] name in self?.library.takes.first { $0.name == name }?.movie }, clip: { [weak self] in self?.footageRoom.clip($0) })
+        let feed = HomeJobs(jobs) { [weak self] in self?.openJob($0) }
+        let starter = HomeStarter(jobs, take: { [weak self] name in self?.library.takes.first { $0.name == name }?.movie }, clip: { [weak self] in self?.footageRoom.clip($0) })
         let clips = HomeLibrary(footageRoom) { [weak self] in self?.openClip($0) }
-        contentFeeds = [jobs, starter, clips]
-        (content.jobs, content.starter, content.library) = (jobs, starter, clips)
+        contentFeeds = [feed, starter, clips]
+        (content.jobs, content.starter, content.library) = (feed, starter, clips)
     }
 
     func openClip(_ id: String) {

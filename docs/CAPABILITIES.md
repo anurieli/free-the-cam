@@ -20,6 +20,8 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Read an idea's script beside the camera, and link the take to it | Record it | Linking tested, not with a live recording |
 | See what each skill does and its lessons, and the styles you saved | Skills, Styles | Reading tested, screens built |
 | Say what needs you, with real numbers, and hide what is empty | Home | Words and which rooms show tested, screens built |
+| Show what is being worked on, what is ready to look at and what was filmed in the last month | Home | Built, tests written, not run yet |
+| Start a job with a sentence, a skill, a style or an idea, and say why when it can't | The box on Home, Use it, Use this style, Start an edit | Built, tests written, not run yet. Never with the real Claude |
 | Let Claude read and add ideas, and change them if you allow it | `list_ideas`, `get_idea`, `add_idea`, `update_idea` | Tested without an AI program |
 
 ## Record
@@ -667,7 +669,8 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 
 Your ideas, what Claude knows how to do, and looks you liked, read from folders you pick in Settings, Content. Each one shows up once its folder is picked.
 
-- **Home**: What needs you, what is being worked on and what came in. A part with nothing in it isn't shown.
+- **Home**: What needs you, what is being worked on, what was filmed in the last month and which ideas wait. Click anything to open it. A part with nothing in it isn't shown.
+- **Start a job from Home**: Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.
 - **Ideas**: Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back.
 - **Write down an idea**: Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas.
 - **Script from an idea**: Write a script opens Generate Script with the idea in it. The one you use goes into the idea.

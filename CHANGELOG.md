@@ -4,7 +4,10 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Next: ARI-636
 
-- Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. Each gets a row in the sidebar once there is something to show. The app opens at Home if Home had something last time, else at Record as before. Jobs and library clips on Home come with those parts.
+- Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. Each gets a row in the sidebar once there is something to show. The app opens at Home if Home had something last time, else at Record as before. Home also has the Library's new clips and your jobs: what is being worked on, what has a question, and what is ready to look at.
+- What you type in Home's box starts a job. So do Use it on a skill, Use this style, and Start an edit on an idea, which gives Claude the idea with its takes and clips. If jobs are off, the app says so there, with Open Settings, and keeps your words.
+- A job without a skill is told which skills you have, and picks one. It can read those folders, and no others of yours.
+- A skill's page lists the last jobs that used it.
 - An idea is your own Markdown file. The app changes only the lines it has to, gives it a permanent id the first time it saves something to it, and never deletes one. What is in it: FORMAT.md, An idea.
 - A title written as a heading at the top of an idea's file is the title only, not the start of the thought too. A new title changes that heading.
 - If an idea's folder goes away while you write, your words stay on the page with the reason, and are saved when it is back.
