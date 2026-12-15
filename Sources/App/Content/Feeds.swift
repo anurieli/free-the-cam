@@ -10,6 +10,8 @@ import Jobs
 @MainActor protocol JobsFeed: AnyObject {
     /// Sends when anything below is different.
     var changed: AnyPublisher<Void, Never> { get }
+    /// It looked at least once. Until then, nothing here means nothing is known.
+    var isRead: Bool { get }
     /// Running now, or waiting for an answer. Oldest first.
     var working: [HomeJob] { get }
     /// Finished, and not looked at yet. Newest first.
@@ -31,6 +33,7 @@ import Jobs
 /// Where footage is.
 @MainActor protocol LibraryFeed: AnyObject {
     var changed: AnyPublisher<Void, Never> { get }
+    var isRead: Bool { get }
     /// What was filmed last, newest first, and since when.
     var newest: [HomeClip] { get }
     var since: Date? { get }

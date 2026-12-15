@@ -76,6 +76,8 @@ final class RoomsTests: XCTestCase {
             for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(25)) }
             XCTAssertTrue(done(), what)
         }
+        // The Library was looked at: no Footage here.
+        model.footageRoom.reload()
         // Nothing picked: it opens at Record, as it always did, and no other room can be opened.
         model.startContent(atHome: true)
         XCTAssertEqual(model.room, .record)

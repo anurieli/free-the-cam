@@ -1248,8 +1248,8 @@ final class AppModel: ObservableObject {
     /// A room that lost what it shows is left, for the one with the camera.
     private func checkRoom() {
         guard content.isRead else { return }
-        content.keepHome()
-        if edit == nil, let here = room.content, !content.shows(here) { go(.record) }
+        if content.knowsHome { content.keepHome() }
+        if edit == nil, let here = room.content, here != .home || content.knowsHome, !content.shows(here) { go(.record) }
     }
 
     func recordOver() {

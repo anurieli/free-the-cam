@@ -31,6 +31,8 @@ final class JobCenter: ObservableObject, JobStarter {
 
     /// Newest first.
     @Published private(set) var all: [JobStore.Found] = []
+    /// The folders were read at least once.
+    @Published private(set) var isRead = false
     /// The page that is open.
     @Published private(set) var page: JobPage?
     @Published var problem: String?
@@ -93,6 +95,7 @@ final class JobCenter: ObservableObject, JobStarter {
         Task {
             let found = await Task.detached(priority: .utility) { store.all() }.value
             if self.engine === engine, all != found { all = found }
+            if !isRead { isRead = true }
             if let page, self.engine === engine {
                 if let now = found.first(where: { $0.id == page.id }) { await page.read(now) } else { self.page = nil }
             }

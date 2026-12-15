@@ -78,6 +78,9 @@ enum ContentRoom: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Whether what Home has is known. Jobs and the Library take a moment after the app opens.
+    var knowsHome: Bool { isRead && (jobs?.isRead ?? true) && (library?.isRead ?? true) }
+
     private static let homeKey = "homeWasThere"
     /// Whether Home had something the last time the folders were read. Known before they are read again.
     var homeWasThere: Bool { defaults.bool(forKey: Self.homeKey) }

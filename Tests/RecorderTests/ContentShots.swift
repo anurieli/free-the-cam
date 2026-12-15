@@ -9,7 +9,7 @@ import XCTest
 @MainActor final class ContentShots: XCTestCase {
     private final class Feeds: JobsFeed, AskStarter, LibraryFeed {
         let changed = PassthroughSubject<Void, Never>().eraseToAnyPublisher()
-        let now: Date
+        let now: Date, isRead = true
         init(_ now: Date) { self.now = now }
         /// Drawn once, as files, the way the app gets them.
         static func picture(_ hue: Double) -> URL {

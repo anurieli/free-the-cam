@@ -61,6 +61,7 @@ import XCTest
         let jobs = center(), content = ContentModel(defaults: defaults)
         defer { jobs.quit() }
         XCTAssertFalse(content.shows(.home))
+        XCTAssertFalse(jobs.isRead)
         var opened: [String] = []
         let feed = HomeJobs(jobs) { opened.append($0) }
         content.jobs = feed
@@ -175,8 +176,11 @@ import XCTest
         content.library = feed
         XCTAssertEqual(feed.newest, [])
         XCTAssertFalse(content.shows(.home))
+        await content.read()
+        XCTAssertFalse(content.knowsHome, "an app that opens at Home stays there until the Library was read")
         library.reload()
         await library.settle()
+        XCTAssertTrue(content.knowsHome)
         XCTAssertEqual(feed.newest.map(\.id), ["b", "a", "c"], "not the take, and not what was filmed over a month ago")
         XCTAssertEqual(feed.newest.map(\.seconds), [90, 12.5, 3])
         XCTAssertEqual(feed.since, library.clip("c")?.filmed)

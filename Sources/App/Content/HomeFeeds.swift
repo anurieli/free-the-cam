@@ -24,20 +24,30 @@ import Jobs
         watching = [jobs.$all.sink { [weak self] all in
             self?.look(all)
             self?.different.send()
-        }, jobs.$isOn.dropFirst().sink { [weak self] _ in self?.different.send() }]
+        },
+        jobs.$isOn.dropFirst().sink { [weak self] _ in self?.different.send() },
+        jobs.$isRead.dropFirst().sink { [weak self] _ in self?.different.send() }]
     }
 
     var changed: AnyPublisher<Void, Never> { different.eraseToAnyPublisher() }
 
+    /// Without a recordings folder there is nothing to read.
+    var isRead: Bool { jobs.isRead || jobs.engine == nil }
+
     /// What needs an answer comes first: Home has room for two.
     var working: [HomeJob] {
-        let now = Date()
-        return jobs.all.map(\.job).filter { !$0.state.isOver }
-            .sorted { a, b in a.state != b.state && (a.state == .needsYou || b.state == .needsYou) ? a.state == .needsYou : a.created < b.created }
-            .map { j in
-                HomeJob(id: j.id, title: j.sentence, doing: j.state == .needsYou ? j.question?.text : j.state == .waiting ? "In line: \(j.sentence)" : j.doing,
-                        progress: j.state == .working ? j.progress : nil, started: j.state == .working ? now - j.seconds(now) : nil, needsYou: j.state == .needsYou)
-            }
+        let now = Date(), open = jobs.all.map(\.job).filter { !$0.state.isOver }.sorted { $0.created < $1.created }
+        return (open.filter { $0.state == .needsYou } + open.filter { $0.state != .needsYou }).map { Self.home($0, now) }
+    }
+
+    private static func home(_ j: Job, _ now: Date) -> HomeJob {
+        var out = HomeJob(id: j.id, title: j.sentence, doing: j.doing, needsYou: j.state == .needsYou)
+        switch j.state {
+        case .needsYou: out.doing = j.question?.text
+        case .waiting: out.doing = "In line: \(j.sentence)"
+        default: (out.progress, out.started) = (j.progress, now - j.seconds(now))
+        }
+        return out
     }
 
     var toReview: [HomeResult] {
@@ -121,19 +131,20 @@ import Jobs
 
     private let library: LibraryModel, now: () -> Date, show: (String) -> Void
     private let different = PassthroughSubject<Void, Never>()
-    private var watching: AnyCancellable?, all: [HomeClip] = []
+    private var watching: [AnyCancellable] = [], all: [HomeClip] = []
     private(set) var since: Date?
 
     /// `show` opens a clip in the Library.
     init(_ library: LibraryModel, now: @escaping () -> Date = Date.init, show: @escaping (String) -> Void) {
         (self.library, self.now, self.show) = (library, now, show)
-        watching = library.$list.sink { [weak self] list in
+        watching = [library.$list.sink { [weak self] list in
             self?.look(list)
             self?.different.send()
-        }
+        }, library.$state.removeDuplicates().sink { [weak self] _ in self?.different.send() }]
     }
 
     var changed: AnyPublisher<Void, Never> { different.eraseToAnyPublisher() }
+    var isRead: Bool { library.state == .ready || library.state == .alone }
     var newest: [HomeClip] { all }
 
     func clip(_ id: String) -> HomeClip? { library.clip(id).map(Self.home) }
