@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.58 (2026-12-15)
+## 1.59 (2026-12-15)
 
 - Whatever happens while you record, the take is saved up to that moment (ARI-623). If the app or the Mac stops, the next start finishes the take, puts it in the list and says how long it is. At most about half a second is missing, where it used to be up to 2 seconds. A power cut can cost up to the last 5 seconds or so.
 - If the camera freezes while you talk, your sound goes on in the video, with the last picture held. Before, the video ended where the picture did. A message says so, with Stop and save.
@@ -10,6 +10,11 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - If the Mac goes to sleep during a take, it is stopped and saved first.
 - Quitting right after recording into an older take waits until the new part is in it, up to 10 seconds.
 - A take that ends because its disk is full or gone says how long it really is.
+
+## 1.57 (2026-12-15)
+
+- Clean up and Pauses no longer leave little empty pieces. With a transcript, a faint, short noise where nobody speaks counts as silence, so a long silence with ticks in it is one pause (ARI-622).
+- A pause next to a filler or repeat that was cut leaves no silent scrap between the two cuts. Nor does one at the end of a take.
 
 ## 1.56 (2026-12-15)
 
