@@ -4,12 +4,13 @@ import PackageDescription
 // The parts, and what each may use. See docs/ARCHITECTURE.md.
 let core: [String: [String]] = [
     "Document": [],
+    "Ideas": [],
     "Editing": ["Document"],
     "Capture": ["Document"],
     "Transcription": ["Document"],
     "Render": ["Document"],
     "Assist": ["Document", "Editing"],
-    "Agents": ["Document", "Editing", "Render", "Transcription"],
+    "Agents": ["Document", "Editing", "Ideas", "Render", "Transcription"],
     "Interop": ["Document", "Editing", "Render"],
 ]
 let parts = core.keys.sorted().map { Target.Dependency(stringLiteral: $0) }
@@ -23,8 +24,8 @@ let package = Package(
         .target(name: name, dependencies: core[name]!.map { .init(stringLiteral: $0) } + (name == "Transcription" ? [.product(name: "FluidAudio", package: "FluidAudio")] : []))
     } + [
         .executableTarget(name: "Recorder", dependencies: parts, path: "Sources/App"),
-        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents", "Document"], path: "Sources/MCP"),
-        .testTarget(name: "RecorderTests", dependencies: ["Recorder"] + parts),
+        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents", "Document", "Ideas"], path: "Sources/MCP"),
+        .testTarget(name: "RecorderTests", dependencies: ["Recorder", "free-the-cam-mcp"] + parts),
     ],
     swiftLanguageModes: [.v5]
 )
