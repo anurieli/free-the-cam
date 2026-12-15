@@ -195,6 +195,33 @@ final class GradeTests: XCTestCase {
         XCTAssertGreaterThan(through(g, warm).max(), through(g, warm * 0.97).max())
     }
 
+    func testHighlightsBringABlownOutLightDown() {
+        // A lamp in a real take: the middle clips near 247, its rim at 255. They come down together, so no grey patch sits inside a white rim.
+        let middle = gray(247 / 255), rim = gray(1), warmRim = V(1, 1, 235 / 255)
+        let full = slider(\.highlights, -1)
+        XCTAssertLessThan(through(full, rim).x, 0.81)
+        XCTAssertLessThan(through(full, middle).x, 0.80)
+        var moody = Grade(), both = full
+        moody.look = .moody
+        both.look = .moody
+        for (g, what) in [(full, "highlights"), (slider(\.highlights, -0.5), "half"), (moody, "moody"), (both, "both")] {
+            let a = GradeTools.luma(through(g, middle)), b = GradeTools.luma(through(g, rim)), c = GradeTools.luma(through(g, warmRim))
+            // They were recorded 8 levels apart, and stay about that. It was up to 42.
+            XCTAssertLessThan(abs(b - a), 12.0 / 255, what)
+            XCTAssertLessThan(abs(c - a), 12.0 / 255, what)
+            // The lamp is still brighter than a lit wall.
+            XCTAssertGreaterThan(a, GradeTools.luma(through(g, gray(215 / 255))), what)
+        }
+        // Moody blue leaves no yellow ring: the warm rim is no yellower than the middle, only a little less blue.
+        for g in [moody, both] {
+            let a = through(g, middle), c = through(g, warmRim)
+            XCTAssertGreaterThan(c.z, c.y)
+            XCTAssertLessThan((a.z - a.y) - (c.z - c.y), 8.0 / 255)
+        }
+        // A face and the mid tones hardly move.
+        for c in [V(158, 105, 85) / 255, gray(0.5), gray(0.3)] { XCTAssertLessThan(simd_distance(through(full, c), c), 0.03, "\(c)") }
+    }
+
     func testNoJumpsNearALamp() {
         // A bright warm off-white, like a lampshade: every look moves it smoothly, with no blotch where a mask starts.
         let lamp = V(0.98, 0.90, 0.72)
