@@ -7,6 +7,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Clean up and Pauses no longer leave little empty pieces. With a transcript, a faint, short noise where nobody speaks counts as silence, so a long silence with ticks in it is one pause (ARI-622).
 - A pause next to a filler or repeat that was cut leaves no silent scrap between the two cuts. Nor does one at the end of a take.
 
+## 1.56 (2026-12-15)
+
+- Scrap pressed again always cuts a sentence that was not cut yet. It goes past parts that are already red, so it no longer gets stuck on them after you said something again and scrapped that too.
+- Pressing Scrap quickly keeps going back, also when you are still finishing a word or the room is noisy. Before, any sound started a new cut over the same sentence.
+- Cuts that overlap are one red on the recording bar, not a darker red. With everything before it cut, Scrap says Nothing left to cut.
+
 ## 1.55 (2026-12-14)
 
 - Picture, with an iPhone that has two lenses: a 0.5x button for its wider lens. Before, nothing in the app could choose it (ARI-610).

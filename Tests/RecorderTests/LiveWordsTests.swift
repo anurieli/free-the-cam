@@ -170,4 +170,114 @@ final class LiveWordsTests: XCTestCase {
         XCTAssertEqual(start, 0)
         XCTAssertEqual(s.marks.count, 1)
     }
+
+    /// Seconds of the take that are red.
+    private func red(_ s: TakeSession, _ length: Double) -> Int {
+        (0..<Int(length * 20)).filter { i in s.marks.contains { if case let .cut(a, b, _, _) = $0 { return a <= Double(i) / 20 && Double(i) / 20 < b }; return false } }.count / 20
+    }
+
+    /// Sentences at 0-9, 10-20, 21-30, 31-40. Two scraps, said again, scrapped, then more presses.
+    func testScrapAgainGoesPastWhatIsAlreadyCut() {
+        let s = session(40, quiet: [9...10, 20...21, 30...31])
+        s.scrap(at: 40)
+        s.scrap(at: 40)                       // 21 to 40 is cut
+        add(s, 40, 46, [40...41])             // said again, and flubbed
+        s.scrap(at: 46)
+        XCTAssertEqual(s.marks.count, 2)
+        var was = red(s, 46)
+        for press in 1...2 {
+            s.scrap(at: 46)
+            XCTAssertGreaterThan(red(s, 46), was + 5, "press \(press) cuts a sentence that was not cut yet")
+            was = red(s, 46)
+        }
+        guard case let .cut(start, end, .scrap, _) = s.marks[1] else { return XCTFail() }
+        XCTAssertEqual(start, 0)
+        XCTAssertEqual(end, 46)
+        XCTAssertEqual(s.marks.count, 2)
+    }
+
+    func testScrapSkipsAnyCutAndAStar() {
+        let s = session(40, quiet: [9...10, 20...21, 30...31])
+        XCTAssertTrue(s.cut(21...31))         // cut by hand
+        s.scrap(at: 40)
+        s.scrap(at: 40)
+        guard case let .cut(start, _, .scrap, _) = s.marks[1] else { return XCTFail() }
+        XCTAssertEqual(start, 10, accuracy: 0.06)
+        s.keeper(at: 40)
+        s.scrap(at: 40)                       // the star is last now, not the cut
+        XCTAssertEqual(red(s, 40), 40)
+    }
+
+    func testPressingFastKeepsGoingThroughNoise() {
+        let s = session(40, quiet: [9...10, 20...21, 30...31])
+        let words = [Word(text: "end.", start: 38, end: 39)]
+        for i in 0..<4 {
+            s.scrap(at: 40 + Double(i) * 0.7, words: words)
+            add(s, 40 + Double(i) * 0.7, 40 + Double(i + 1) * 0.7, [])  // still finishing a word, clicks, a sigh
+        }
+        XCTAssertEqual(s.marks.count, 1)
+        guard case let .cut(start, _, _, _) = s.marks[0] else { return XCTFail() }
+        XCTAssertEqual(start, 0)
+    }
+
+    func testScrapWithNothingLeftSaysSo() {
+        let s = session(20, quiet: [9...10])
+        XCTAssertTrue(s.scrap(at: 20))
+        XCTAssertTrue(s.scrap(at: 20))
+        let was = s.marks
+        XCTAssertFalse(s.scrap(at: 20))
+        XCTAssertEqual(s.marks, was)
+    }
+
+    func testPressingSlowlyInANoisyRoomKeepsGoing() {
+        let s = session(40, quiet: [])        // never below -45 dB, so only words tell sentences apart
+        let words = (0..<8).map { Word(text: "word.", start: Double($0) * 5, end: Double($0) * 5 + 4) }
+        for i in 0..<3 {
+            s.scrap(at: 40 + Double(i) * 3, words: words)
+            add(s, 40 + Double(i) * 3, 43 + Double(i) * 3, [])
+        }
+        XCTAssertEqual(s.marks, [.cut(start: 25, end: 46, reason: .scrap, lines: nil)])
+    }
+
+    /// Words said right after a cut, with no pause, are cut on their own first.
+    func testWhatIsLeftBetweenTwoCutsIsNotSkipped() {
+        let s = session(40, quiet: [10...11, 20...21])
+        XCTAssertTrue(s.cut(21...30))
+        XCTAssertTrue(s.cut(35...40))
+        s.scrap(at: 40)
+        XCTAssertEqual(s.marks.last, .cut(start: 30, end: 40, reason: .scrap, lines: nil))
+        s.scrap(at: 40)
+        guard case let .cut(start, _, _, _) = s.marks.last else { return XCTFail() }
+        XCTAssertEqual(start, 11, accuracy: 0.06)
+    }
+
+    /// Whatever is cut already, a press either cuts something new, further back, or says there is nothing left.
+    func testEveryPressCutsSomethingNew() {
+        var seed: UInt64 = 7
+        func pick(_ n: Int) -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double((seed >> 33) % UInt64(n)) }
+        func red(_ s: TakeSession) -> Double {
+            TimelineStrip.joined(s.marks.compactMap { if case let .cut(a, b, _, _) = $0 { return a...b } else { return nil } }).reduce(0) { $0 + $1.upperBound - $1.lowerBound }
+        }
+        for round in 0..<600 {
+            let quiet = (0..<Int(pick(8))).map { _ in let a = pick(580) / 10; return a...(a + 0.3 + pick(20) / 10) }
+            let s = session(60, quiet: quiet)
+            let words = pick(2) == 0 ? [] : (0..<40).map { Word(text: pick(5) == 0 ? "end." : "word", start: Double($0) * 1.5, end: Double($0) * 1.5 + 1.2) }
+            for _ in 0..<Int(pick(5)) { let a = pick(550) / 10; _ = s.cut(a...min(60, a + 1 + pick(200) / 10)) }
+            var presses = 0
+            while presses < 200 {
+                let was = red(s), count = s.marks.count
+                guard s.scrap(at: 60, words: words) else { break }
+                XCTAssertGreaterThan(red(s), was, "round \(round) press \(presses)")
+                XCTAssertLessThanOrEqual(s.marks.count, presses == 0 ? count + 1 : count, "round \(round)")
+                presses += 1
+            }
+            XCTAssertLessThan(presses, 200, "round \(round)")
+            XCTAssertEqual(red(s), 60, accuracy: 0.06, "round \(round): all of it can be cut")
+        }
+    }
+
+    func testOverlappingCutsAreOneRed() {
+        XCTAssertEqual(TimelineStrip.joined([30...46, 21...40, 5...8]), [5...8, 21...46])
+        XCTAssertEqual(TimelineStrip.joined([]), [])
+    }
 }

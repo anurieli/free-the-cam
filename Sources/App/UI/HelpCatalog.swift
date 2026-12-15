@@ -73,7 +73,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Marking mistakes", group: "Recording", note: "Mark what went wrong while you record. Nothing is deleted, and you can put it back later.", entries: [
             .init(name: "Scrap", keys: ["X"],
-                  text: "Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds."),
+                  text: "Press it right after you flub a sentence to mark that sentence to cut. Press it again, any time before you say something new, to go back another sentence, as far as the start. It goes past parts that are already cut, so every press cuts something new. The bar zooms out to show where it starts. The red dashes on the recording bar show what it cuts. If it can't find where the sentence starts, it cuts 10 seconds."),
             .init(name: "Cut in", keys: ["I"],
                   text: "Marks where a bad part starts. Press Cut out where it ends."),
             .init(name: "Cut out", keys: ["O"], text: "Marks where the bad part ends. Press Cut in first."),
