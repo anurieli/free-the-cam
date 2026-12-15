@@ -1,10 +1,12 @@
-<img src="Resources/Icon/AppIcon-1024.png" width="128" alt="">
-
 # Free the Cam
+
+![Free the Cam](docs/images/film-title.jpg)
 
 **Cut the bad parts while you record, not after.**
 
 You sit down to film a two minute video. You flub a line, say it again, lose your place, say it again. Now you have twelve minutes, and the two good ones are somewhere inside.
+
+![You just wanted to make one video.](docs/images/film-takes.jpg)
 
 So you open an editor and watch all of it again, just to find the mistakes you already knew about when you made them. That's most of the work in editing a talking video. It isn't creative. It's taking things out.
 
@@ -12,7 +14,7 @@ Free the Cam takes them out as you go. Flub a sentence, press `X`, say it again,
 
 Why on earth do we have to spend so much money to record ourselves? You have an iPhone and a mic. The basics of getting a good video out should be free. So this is a free recording studio for your Mac, with no subscription, and your recordings are saved on your own computer.
 
-![A take in the editor. It found two lines that were said twice, and kept the last try of each.](docs/images/editor.png)
+![A take in the editor. It found two lines that were said twice, and kept the last try of each.](docs/images/editor.jpg)
 
 ## What's new
 
@@ -28,7 +30,7 @@ Every version is in the [changelog](CHANGELOG.md).
 
 ### Record it once
 
-![Recording. The red part was scrapped, and the dashes show what X would cut next.](docs/images/record.png)
+![Recording. The red part was scrapped, and the dashes show what X would cut next.](docs/images/record.jpg)
 
 - **Scrap.** Press `X` and the sentence you just flubbed is cut. Press it again for the one before.
 - **Go back and fix it.** Pause, play it back, record over a part, then carry on. It's still one video.
@@ -40,7 +42,7 @@ Every version is in the [changelog](CHANGELOG.md).
 
 ### Cut it without hunting for mistakes
 
-![The Cutting room, with every take as a card](docs/images/cutting-room.png)
+![The Cutting room, with every take as a card](docs/images/cutting-room.jpg)
 
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
 - **Transcript.** Delete the words and they're gone from the video.
@@ -52,6 +54,10 @@ Your recording is never changed. Every cut can come back.
 
 ### Make it look and sound good
 
+![Tiny bedroom? What tiny bedroom? Frames from our launch film, to show the idea of Frame expansion.](docs/images/film-bedroom.jpg)
+
+*The idea of Frame expansion, from our launch film. The office was made for the film. The app paints its own.*
+
 - **Color.** Pick a look and see it on your own picture, or make one from a photo you like.
 - **Sound.** Pick a sound and your voice is even and clear. Or match a recording of a voice you like.
 - **Frame expansion.** Film in a corner and look like you're in a big office. AI paints the room around you, and you stay real. It needs a KIE key, and a room costs about 25 to 50 cents.
@@ -59,7 +65,7 @@ Your recording is never changed. Every cut can come back.
 
 ### Hand it off
 
-![Notes on the picture say what goes where, and Claude makes it](docs/images/notes.png)
+![Notes on the picture say what goes where, and Claude makes it](docs/images/notes.jpg)
 
 - **Export.** A finished video ready to post, or just the voice.
 - **Raw package.** Everything you recorded with your cuts in place, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
@@ -79,6 +85,8 @@ Every feature, with a how to for each: [docs/FEATURES.md](docs/FEATURES.md).
 ## What it isn't
 
 It's not a full video editor like Final Cut Pro. Here's how I use it. I record in here and get it to the most ideal raw footage for my editor. Then I send it out to them, and they handle it.
+
+The man in these pictures isn't real. He was made with AI for our launch film. The app around him is the real one.
 
 ## The keys
 

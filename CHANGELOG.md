@@ -10,7 +10,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - In the editor the words are beside the picture, and Transcript is the first tab. Play, the frame, Original, Show cuts and My cuts are under the picture. Export is at the top.
 - Settings, Look has the wallpaper: Dusk, Dune, Night, or a picture of yours. Free the Cam keeps its own copy of your picture.
 - Words on glass can be read over any wallpaper, also a white photo. Reduce Transparency, Increase Contrast and Reduce Motion in System Settings are followed.
-- The README starts with the problem the app solves, says what each feature gets you in one line, and has pictures of the new look (ARI-648).
+- The README starts with the problem the app solves, says what each feature gets you in one line, and has pictures of the new look and from the launch film (ARI-648).
 
 ## 1.64 (2026-12-15)
 
