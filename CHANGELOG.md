@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.57 (2026-12-15)
+
+- Clean up and Pauses no longer leave little empty pieces. With a transcript, a faint, short noise where nobody speaks counts as silence, so a long silence with ticks in it is one pause (ARI-622).
+- A pause next to a filler or repeat that was cut leaves no silent scrap between the two cuts. Nor does one at the end of a take.
+
 ## 1.55 (2026-12-14)
 
 - Picture, with an iPhone that has two lenses: a 0.5x button for its wider lens. Before, nothing in the app could choose it (ARI-610).

@@ -491,6 +491,27 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(Transcript.saved(for: wav), raw, "The saved transcript is never rewritten")
     }
 
+    /// The editor gives its transcript to the pauses: ticks in a silence don't break it up (ARI-622).
+    @MainActor func testPausesUseTheWordsInTheEditor() async throws {
+        _ = NSApplication.shared
+        // Speech, four seconds with faint ticks closer together than a lone click may be, then speech.
+        var sound = [Float](repeating: 0, count: 9 * 48000)
+        for i in sound.indices where i < 3 * 48000 || i >= 7 * 48000 { sound[i] = 0.4 * sin(Float(i) * 0.03) }
+        for tick in stride(from: 3.4, to: 6.7, by: 0.12) { for i in 0..<960 { sound[Int(tick * 48000) + i] = 0.06 * sin(Float(i) * 0.1) } }
+        let source = try await movie("ticks.mov", 320, 180, green: 30, sound: sound, seconds: 9)
+        let take = try await Importer.bring(source, into: Package.url("P", in: dir).appendingPathComponent("media")), wav = try XCTUnwrap(EditMedia.wav(of: take))
+        let starts: [Double] = [0, 0.5, 1, 1.5, 2, 2.5, 7, 7.5, 8, 8.5]
+        let words = starts.map { Word(text: "a", start: $0, end: $0 + 0.5) }
+        Transcript.save(words, for: wav)
+        defer { try? FileManager.default.removeItem(at: Transcript.cache(for: wav)) }
+        let edit = EditorModel(await TakeLibrary.item(take))
+        defer { edit.close() }
+        for _ in 0..<100 { if case .ready = edit.words, !edit.peaks.isEmpty { break }; try await Task.sleep(for: .milliseconds(100)) }
+        let found = edit.pauses(.init(atLeast: 0.3, leave: 0.2))
+        XCTAssertEqual(found.count, 1, "\(found)")
+        XCTAssertEqual(found.first?.length ?? 0, 3.8, accuracy: 0.1)
+    }
+
     @MainActor func testRepeatsInTheEditor() async throws {
         _ = NSApplication.shared
         let source = try await movie("talk.mov", 320, 180, green: 30, sound: talk(9, seed: 3), seconds: 9)
