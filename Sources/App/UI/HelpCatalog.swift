@@ -221,7 +221,7 @@ enum HelpCatalog {
             .init(name: "Color for a camera", text: "With two cameras, each has its own color. It follows the camera at the playhead, and you can click the other one."),
             .init(name: "See it without color", keys: ["\\"], text: "Hold the backslash key to see the picture without color. Let go and it comes back. Nothing is changed or saved."),
             .init(name: "Advanced color", text: "Sliders for light and color, LUT files, and color for only a part of the take. Closed until you open it, and it stays as you leave it."),
-            .init(name: "Color sliders", text: "Exposure, Contrast, Highlights, Shadows, Warmth, Tint and Saturation, from minus 100 to 100. The picture changes as you drag, also while it plays. Double-click one to put it back to 0. One drag is one undo."),
+            .init(name: "Color sliders", text: "Exposure, Contrast, Highlights, Shadows, Warmth, Tint and Saturation, from minus 100 to 100. Highlights below 0 dims a bright lamp or window. The picture changes as you drag, also while it plays. Double-click one to put it back to 0. One drag is one undo."),
             .init(name: "Whole take or this part", text: "Select a part on the timeline, then pick This part to give only it its own color. Pick Whole take to go back to the take's color."),
             .init(name: "Own color", text: "This part has a color of its own, in place of the take's. It follows the part if you move or copy it. Use the take's color takes it off."),
             .init(name: "Import LUT", text: "Brings in a .cube file, for example from a colorist. It is kept as one of your palettes and used right away."),

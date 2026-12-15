@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.59 (2026-12-15)
+
+- Color, Highlights below 0 brings a blown-out lamp or window down as one soft glow. Before, pure white hardly moved while the rest went grey, which left a patch with a bright rim (ARI-627).
+- Moody blue no longer draws a yellow-green ring around a bright lamp. Takes already on Moody blue, or with Highlights below 0, look a little different in their brightest parts.
+
 ## 1.58 (2026-12-15)
 
 - A raw package's edit files for Final Cut Pro, DaVinci Resolve and Premiere Pro now fill your frame with the camera. Before, a vertical take opened as the whole 4:3 picture with bars (ARI-625).
