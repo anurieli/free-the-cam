@@ -182,7 +182,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Undo and redo everything, 10 steps or as many as you set, after quitting too | `Cmd+Z`, `Shift+Cmd+Z` | Tested with a copy of a real take |
 | Delete a part outright | `Delete` | Tested |
 | Move unused parts to the Trash | Clean up unused parts | Finding them tested, button built |
-| Export a raw package for an editor | Export | Files tested, not yet opened in other editing programs |
+| Export a raw package for an editor | Export | Files tested, also that they fill a vertical frame, not yet opened in other editing programs |
 | Copy the finished video, with notes and words in its time, for Claude | Overlays tab, or Export, Make Overlays with Claude | Folder, times, reuse, cancel and prompt tested with made-up data. The export itself not run from the menu |
 | Copy the raw files handoff for Claude | Export, Copy Raw Files for Claude | Prompt tested |
 | See everything exported from a take, also a reel Claude made: play it, copy its caption, show it in Finder | Take menu, Exports | Reading names, kinds, versions, order, videos and caption tested with made-up folders. The same list read from the real takes through the installed app. The menu itself built, not opened by hand yet |
@@ -626,8 +626,8 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 
 #### Export
 
-- **Export**: Final video saves your edit. Raw package saves everything you recorded, for an editor. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
-- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Blurs aren't in it. If the take has a frame expansion, it is in a room folder.
+- **Export**: Final video saves your edit. Raw package saves the camera files as you recorded them, for editing software: not cropped to your frame, and with no color. To post a video, choose Video for posting. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
+- **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Those files fill your frame, vertical or horizontal, like the app does. The videos themselves are whole and have no color, so opened on their own they look different from your edit. Zooms and blurs aren't in it. If the take has a frame expansion, it is in a room folder.
 - **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 
 ### More
