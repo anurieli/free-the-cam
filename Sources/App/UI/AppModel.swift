@@ -1312,7 +1312,8 @@ final class AppModel: ObservableObject {
             }
             return
         }
-        guard let media = edit.media else { return }
+        guard edit.hasOriginals else { return edit.openOriginals { [weak self] in self?.export(kind) } }
+        guard let media = edit.takeOriginals() else { return }
         edit.pause()
         edit.endGeneral()
         do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {

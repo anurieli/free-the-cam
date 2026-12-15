@@ -64,7 +64,7 @@ struct BlurLayer: View {
         guard frame.width > 0, frame.height > 0 else { return .zero }
         let k = min(size.width / frame.width, size.height / frame.height)
         let w = frame.width * k, h = frame.height * k
-        return Self.inside(edit.blurArea, of: CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h))
+        return Self.inside(edit.blurArea, of: LayerOnPicture.zoomed(CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h), edit.timeline, at: head.recorded))
     }
 
     /// `area`, fractions from the top left, within `shown`. The whole area is `shown` itself.

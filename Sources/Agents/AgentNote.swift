@@ -37,6 +37,8 @@ package struct AgentNote: Codable, Equatable {
     package var notes: [Note]?
     /// The camera's color. Needs `apply` too.
     package var color: ColorChange?
+    /// A job's layers. Needs `apply` too.
+    package var layers: LayerChange?
 
     package struct ColorChange: Codable, Equatable {
         package var camera: Int
@@ -77,6 +79,7 @@ package struct AgentNote: Codable, Equatable {
         if n > 0 { return "\(name): Cut \(n) \(what)\(n == 1 ? "" : "s")" }
         if notes?.isEmpty == false { return "\(name): Add \(notes?.count == 1 ? "Note" : "Notes")" }
         if color != nil { return "\(name): Change Color" }
+        if let layers { return layers.layers.isEmpty ? "\(name): Take Layers Away" : "\(name): Add \(layers.layers.count) \(layers.layers.count == 1 ? "Layer" : "Layers")" }
         return "\(name): " + (keep?.isEmpty == false ? "Put Back" : "Star")
     }
 
@@ -121,6 +124,7 @@ package struct AgentNote: Codable, Equatable {
             if c.camera == 1 { t.grade = g } else { t.grade2 = g }
             n += 1
         }
+        if let layers { n += layers.put(in: &t, length: length) }
         return n
     }
 

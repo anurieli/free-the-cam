@@ -1,0 +1,131 @@
+import Document
+import Editing
+import SwiftUI
+
+/// Under the timeline: one row for each kind of layer the take has, in the same time as the rows above.
+struct LayerStrip: View {
+    @ObservedObject var edit: EditorModel
+    @Environment(\.fit) private var fit
+    private static let gap = 3.0
+
+    static func kinds(_ t: Timeline) -> [Layer.Kind] {
+        let there = Set((t.layers ?? []).filter(\.isUsable).compactMap(\.kind))
+        return Layer.Kind.allCases.filter(there.contains)
+    }
+
+    var body: some View {
+        let kinds = Self.kinds(edit.timeline)
+        if !kinds.isEmpty, !edit.original {
+            // The words need the room in a smaller window, so more rows than this scroll.
+            let row = fit < 0.8 ? 18.0 : 22, most = fit < 0.8 ? 2 : fit < 0.95 ? 3 : 6
+            let all = Double(kinds.count) * (row + Self.gap) - Self.gap, shown = Double(min(kinds.count, most)) * (row + Self.gap) - Self.gap
+            ScrollViewReader { reader in
+            ScrollView(.vertical, showsIndicators: kinds.count > most) {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Self.gap) {
+                        ForEach(kinds, id: \.self) { Text($0.row).font(.system(size: fit < 0.8 ? 11 : 12)).lineLimit(1).frame(height: row).id($0) }
+                    }
+                    .frame(width: max(116, 140 * fit), alignment: .leading)
+                    .howTo("Layers")
+                    GeometryReader { geo in
+                        let per = max(edit.span, 0.1) / edit.zoom / max(geo.size.width, 1)
+                        ZStack(alignment: .topLeading) {
+                            VStack(spacing: Self.gap) {
+                                ForEach(kinds, id: \.self) { kind in LayerRow(edit: edit, kind: kind, per: per, height: row, width: geo.size.width) }
+                            }
+                            HeadLine(head: edit.head, axis: edit.axis, left: edit.left, perPoint: per).allowsHitTesting(false)
+                        }
+                        .clipped()
+                    }
+                    // As wide as the red plus beside the rows above, so the times line up.
+                    Color.clear.frame(width: 30)
+                }
+                .frame(height: all)
+            }
+            .frame(height: shown)
+            .scrollDisabled(kinds.count <= most)
+            .onAppear { if let kind = edit.selectedLayer?.kind { reader.scrollTo(kind) } }
+            .onChange(of: edit.selectedLayer?.kind) { _, kind in if let kind { reader.scrollTo(kind) } }
+            }
+        }
+    }
+}
+
+private struct LayerRow: View {
+    @ObservedObject var edit: EditorModel
+    let kind: Layer.Kind
+    let per: Double, height: Double, width: Double
+    /// The layer being dragged, and where its start and end were on the timeline.
+    @State private var held: (id: String, start: Double, end: Double)?
+
+    var body: some View {
+        let axis = edit.axis
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 5).fill(.white.opacity(0.05)).contentShape(Rectangle())
+                .onTapGesture(coordinateSpace: .local) { p in edit.clearSelection(); edit.seek(edit.recorded(at: edit.left + p.x * per)) }
+            ForEach(edit.timeline.layers(kind), id: \.id) { l in
+                // Also where the part it's on was copied to.
+                ForEach(Array(edit.views(.init(start: l.start, end: l.end), axis).enumerated()), id: \.offset) { _, r in
+                    let x = (r.start - edit.left) / per, w = max(r.length / per, 6)
+                    if x < width, x + w > 0 { bar(l, w, axis).offset(x: x) }
+                }
+                .zIndex(edit.selection == .layer(l.id) ? 1 : 0)
+            }
+        }
+        .frame(height: height)
+    }
+
+    private func bar(_ l: Layer, _ w: Double, _ axis: Timeline.Axis) -> some View {
+        let on = edit.selection == .layer(l.id), shape = RoundedRectangle(cornerRadius: 5, style: .continuous), lost = edit.missing(l) != nil
+        return HStack(spacing: 3) {
+            if lost { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(on ? Color(Layer.Kind.ink) : Kit.amber) }
+            if w > 24 { Text(l.label).font(.system(size: 11, weight: .semibold)).lineLimit(1).foregroundStyle(on ? Color(Layer.Kind.ink) : .white) }
+        }
+        .padding(.horizontal, on ? 8 : 6)
+        .frame(width: w, height: height, alignment: .leading)
+        .background(kind.color.opacity(on ? 0.95 : 0.38), in: shape)
+        .overlay(shape.strokeBorder(on ? .white : kind.color.opacity(0.75), lineWidth: on ? 2 : 1))
+        .overlay { if on, w > 20 { HStack { grip; Spacer(minLength: 0); grip }.padding(.horizontal, 3) } }
+        .contentShape(shape)
+        .pointer(.move)
+        .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+            .onChanged { g in move(l, axis, g.translation.width) { t, v, n in t.moveLayer(l.id, to: v, in: n) } }
+            .onEnded { _ in end("Move \(kind.title)") })
+        .onTapGesture { edit.selectLayer(l.id) }
+        .overlay(alignment: .leading) { edge(l, true, w, axis) }
+        .overlay(alignment: .trailing) { edge(l, false, w, axis) }
+        .help(lost ? edit.missing(l) ?? "" : "\(l.label), \(l.when). Drag to move, drag an end to trim.")
+        .contextMenu { LayerMenu(edit: edit, id: l.id) }
+        .accessibilityElement().accessibilityLabel("\(kind.title), \(l.label), \(l.when)").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { edit.selectLayer(l.id) }
+    }
+
+    private var grip: some View { Capsule().fill(Color(Layer.Kind.ink).opacity(0.6)).frame(width: 2, height: height * 0.45) }
+
+    private func edge(_ l: Layer, _ start: Bool, _ w: Double, _ axis: Timeline.Axis) -> some View {
+        Color.clear.frame(width: min(7, w / 3)).contentShape(Rectangle())
+            .pointer(.sideways)
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { g in
+                    if held == nil { edit.selectLayer(l.id) }
+                    move(l, axis, g.translation.width, end: !start) { t, v, n in t.trimLayer(l.id, start: start, to: v, in: n) }
+                }
+                .onEnded { _ in end("Trim \(kind.title)") })
+    }
+
+    /// Where its start, or its end, was dragged to, in recording time.
+    private func move(_ l: Layer, _ axis: Timeline.Axis, _ dx: Double, end: Bool = false, _ body: @escaping (inout Timeline, Double, Double) -> Void) {
+        if held?.id != l.id {
+            edit.selectLayer(l.id)
+            held = (l.id, axis.view(l.start), axis.view(l.end))
+        }
+        guard let held else { return }
+        let to = edit.recorded(at: min(max((end ? held.end : held.start) + dx * per, 0), axis.total)), n = edit.length
+        edit.dragLayer(l.id) { body(&$0, to, n) }
+    }
+
+    private func end(_ name: String) {
+        held = nil
+        edit.endDrag(name)
+    }
+}

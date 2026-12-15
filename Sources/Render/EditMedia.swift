@@ -33,6 +33,8 @@ package struct EditMedia {
     package var fills: [String: EditMedia] = [:]
     /// The room made ready for this take. Drawn only while the timeline names it.
     package var room: RoomLook?
+    /// The files of the layers, by `LayerMedia.key`. See `openLayers`.
+    package var layers: [String: LayerMedia] = [:]
 
     /// The room to draw for `t`, if it names the one made ready.
     package func room(_ t: Timeline) -> RoomLook? { room.flatMap { t.room?.id == $0.id ? $0 : nil } }
@@ -273,20 +275,21 @@ package struct EditMedia {
         let room = room(t)
         stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
         let zoomed = scenes.contains { $0.scene.isZoomed }
-        if let videoOut, hasScreen || zoomed || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil {
+        let laid = videoOut == nil ? LaidLayers() : try layLayers(t, pieces: pieces, in: out, size: frameSize(t))
+        if let videoOut, !laid.draws.isEmpty || hasScreen || zoomed || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = frameSize(t)
             v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(min(max(base.fps.rounded(), 24), 60)))
             let end = max(out.duration, Self.time(total))
-            func instruction(_ range: CMTimeRange, passthrough: Bool = false) -> SceneInstruction {
+            func instruction(_ range: CMTimeRange, passthrough: Bool = false, layers: [LayerDraw] = []) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces,
-                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil)
+                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
             let plain = !hasScreen && !zoomed && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity
-            if plain, !stretched.isEmpty {
-                var parts: [CMTimeRange] = []
+            if plain, !stretched.isEmpty || !laid.draws.isEmpty {
+                var parts = laid.draws.map { CMTimeRange(start: Self.time($0.start), end: Self.time($0.end)) }
                 for run in stretched {
                     for fix in run.fixes where fix.ratio != nil {
                         let a = max(run.at, run.at + fix.from - Timeline.ShapeFix.slack - run.fileStart), b = min(run.end, fix.to.map { run.at + $0 - Timeline.ShapeFix.slack - run.fileStart } ?? run.end)
@@ -309,27 +312,31 @@ package struct EditMedia {
             } else {
                 v.instructions = [instruction(CMTimeRange(start: .zero, end: end))]
             }
+            if !laid.draws.isEmpty { v.instructions = v.instructions.flatMap { one in laid.split(one as! SceneInstruction) { instruction($0, layers: $1) } } }
             v.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
             v.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
             v.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
             video = v
         }
-        guard let voiceOut else { return Built(asset: out, mix: nil, video: video) }
-
-        let volume = Float(t.volume)
-        let fade = Self.time(0.008)
-        let input = AVMutableAudioMixInputParameters(track: voiceOut)
-        let heard = t.audible(pieces, in: length).filter { $0.length > 0.03 }
-        if heard.first.map({ $0.start > 0 }) ?? true { input.setVolume(0, at: .zero) }
-        for r in heard {  // short fades, so a cut does not click
-            let start = Self.time(r.start), end = Self.time(r.end)
-            input.setVolumeRamp(fromStartVolume: 0, toEndVolume: volume, timeRange: CMTimeRange(start: start, duration: fade))
-            input.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0, timeRange: CMTimeRange(start: end - fade, duration: fade))
+        var inputs = laid.sounds
+        if let voiceOut {
+            let volume = Float(t.volume)
+            let fade = Self.time(0.008)
+            let input = AVMutableAudioMixInputParameters(track: voiceOut)
+            let heard = t.audible(pieces, in: length).filter { $0.length > 0.03 }
+            if heard.first.map({ $0.start > 0 }) ?? true { input.setVolume(0, at: .zero) }
+            for r in heard {  // short fades, so a cut does not click
+                let start = Self.time(r.start), end = Self.time(r.end)
+                input.setVolumeRamp(fromStartVolume: 0, toEndVolume: volume, timeRange: CMTimeRange(start: start, duration: fade))
+                input.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0, timeRange: CMTimeRange(start: end - fade, duration: fade))
+            }
+            // Before the volume, so the fades at the cuts still apply to what the tap plays.
+            if let live { input.audioTapProcessor = live.makeTap() }
+            inputs.insert(input, at: 0)
         }
-        // Before the volume, so the fades at the cuts still apply to what the tap plays.
-        if let live { input.audioTapProcessor = live.makeTap() }
+        guard !inputs.isEmpty else { return Built(asset: out, mix: nil, video: video) }
         let mix = AVMutableAudioMix()
-        mix.inputParameters = [input]
+        mix.inputParameters = inputs
         return Built(asset: out, mix: mix, video: video, voiceMap: voiceMap, wavs: wavs)
     }
 
@@ -428,6 +435,7 @@ package enum ExportKind: CaseIterable {
 
     package func session(_ media: EditMedia, _ t: Timeline) throws -> AVAssetExportSession {
         let pieces = media.pieces(t)
+        if self != .voice, t.pictureOn, let first = media.layerProblems(t).first { throw first }
         let built = try media.build(t, pieces: pieces, picture: self != .voice && t.pictureOn, voice: self == .voice || t.voiceOn)
         guard !pieces.isEmpty, !built.asset.tracks.isEmpty, let session = AVAssetExportSession(asset: built.asset, presetName: preset) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "There is nothing left to export."])

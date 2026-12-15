@@ -225,6 +225,13 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Show short notes for a minimum time in exports, 2 s to start | Notes Settings, Shortest note. Dashed end on the bar | Extending, the video's end, the saved note unchanged and old settings tested. Setting and bar looked at in pictures |
 | A picture of the finished video at each note's start, in the finished folder | Overlays tab, or Export, Make Overlays with Claude | Pictures made from a made-up video with the box drawn, skipped when one fails, cancel, reuse and the prompt tested. Not run from the menu |
 | Overlays: the notes, the button and what Claude made in one tab, with your instructions and the lessons Claude adds read first | Overlays tab; Settings, AI, Overlays | The files and the message tested, and a result saved the way it says listed with its caption. The tab built, not opened by hand yet |
+| Lay zooms, captions, pictures, graphics, sounds and B-roll over a take | Claude adds them with `set_layers` | Each kind tested in the preview and an export with made-up clips, and a clip from HyperFrames looked at in both. Sounds tested in a file, never played |
+| Change one layer: move, trim, resize, its words, style, how it comes in, duplicate, delete | Its bar, its chip, the picture, or the panel | Tested through the editor, with undo. Dragging with a mouse is built, not tried by hand. The window looked at in pictures |
+| Take back everything one job added | Items, or the panel, Take back all | Tested |
+| Say which layer's file is missing, and stop an export | By itself | Tested, also when only a small copy is there |
+| Layers survive a save by an older version of the app | By itself | Tested with the key taken out, as an older version does |
+| B-roll from the footage library | Comes with the library panel | Tested with a made-up library only. Not connected yet |
+| Claude reads and sets a take's layers | `get_layers`, `set_layers` | Tested, also that paths, links and other jobs' files are refused. Not run from Claude itself |
 | Write notes about editing the whole video, one for each take, with a template for new videos | Right-click Note, then Notes for the Whole Video | Saving, template and own copy, one undo step, nothing lost on close and the exports tested. The page is built |
 | Change what the tags are called and mean, add, delete, reorder, reset, and edit the template | Right-click Note, then Notes Settings, or Settings, Notes | Tag rules, saved settings and the exports tested. The tab is built |
 | Change how the picture looks with one click: a palette, shown on your own frame. Each palette is a film-like look done on the picture's light, with skin kept | Color, at the right | Picking, undo, saving and loading tested. Every look checked on two frames of a real take; hue under contrast, highlight roll-off, smooth bright colors and cube speed tested. Not yet watched playing in the app |
@@ -479,6 +486,18 @@ Everything you did to a take is listed at the right: finds, cuts, masking, stars
 - **My cuts**: By the picture, next to Show cuts. It lists the cuts you made yourself, by hand or by deleting words in the transcript. Undo takes one out, and Undo all takes every one out. Click a cut on the timeline to see it in Items too.
 - **Show declined**: In the gear of each list. Finds you said Don't cut to are not found again. This puts them back in the list.
 
+#### Layers
+
+Everything that is laid over your take: zooms, captions, B-roll, pictures, graphics and sounds. Claude adds them, and you change each one by hand. Your recording stays as it is.
+
+- **Layers**: Each layer is a chip in the words and a bar under the timeline, one row for each kind. Click one to select it everywhere and change it in the panel beside it. Rows you don't use don't show.
+- **Move or trim a layer**: Under the timeline, drag its bar to move it, or drag an end to trim it. B-roll keeps showing the same moment when you trim its start. One Undo takes back the whole drag.
+- **Place a layer on the picture**: Pause where it shows. Drag it to move it, or drag a corner to make it larger or smaller. With a zoom selected, drag the picture to choose what it's on. One that covers the whole picture is selected in the words or under the timeline.
+- **Change a caption**: Select it, fix its words, pick a style or drag Size. The app then writes the new words itself, without the animation Claude made. Ask Claude to make it again if you want that back.
+- **Change a graphic**: You can move, resize, trim or delete it. What's inside was made by Claude: to change that, ask Claude, which makes this one clip again.
+- **Take back what Claude added**: In Items, or in the panel beside the words, layers are listed by who added them. Take back all removes everything that job added in one step. Your cuts and what you added stay, and Undo brings it all back.
+- **A layer's file is missing**: It shows as Missing on the picture, with a warning under the timeline. Select it to read why, such as which drive to connect, then click Look again. Export stops until it's there or you delete it, and never puts a small copy in your video.
+
 #### Masking
 
 Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.
@@ -610,7 +629,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Connect Claude**: In Settings, AI, Overlays, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out.
 - **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in Free the Cam and cut the fillers”. The transcript goes to Claude. Your video and sound don't.
 - **Check what Claude suggests**: It shows up by itself in Items, with a dashed edge and a reason. Nothing is cut until you click Cut. If Free the Cam is closed, the suggestions wait until you open it.
-- **Let agents edit directly**: In Settings, AI, Overlays. On, Claude can cut by itself when you ask. Everything it cuts is in Items, with its name, and Undo takes it back. Off, it can only suggest.
+- **Let agents edit directly**: In Settings, AI, Overlays. On, Claude can cut, and add layers such as captions and zooms, by itself when you ask. All of it is in Items, and Undo takes it back. Off, it can only suggest.
 - **Let agents start recordings**: In Settings, AI, Overlays. It's off until you turn it on. On, you can ask Claude to record while Free the Cam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
 - **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
 - **Cuts by Claude**: What Claude cut by itself says Claude, and why. Click Don't cut to keep one, or Undo Claude's cuts to keep all of them.

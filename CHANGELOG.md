@@ -10,6 +10,16 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - AI programs get `start_job`, `log_step`, `may_spend`, `ask_person`, `finish_job`, `list_jobs` and `get_job`, so what a session of your own makes shows up in Jobs too.
 - What you ask to change in a job is kept as a lesson for its skill, in the Training folder, `jobs/`.
 
+## Next: ARI-643
+
+- Layers: zooms, captions, B-roll, pictures, graphics and sounds over a take, each its own piece. They are chips in the words, rows under the timeline and outlines on the picture. Click one to move, trim, resize, change or delete it.
+- Take back all, in Items and in the panel, removes everything one job added in one step.
+- `get_layers` and `set_layers` for Claude, under Let agents edit directly. Files come only from the job's own folder.
+- Clips with a see-through background (ProRes 4444 or HEVC with alpha) are drawn over the take the same in the preview and the export.
+- An export stops, and says which layer and what to do, when a layer's file is missing. It never uses a small preview copy.
+- `timeline.layers` is in the take's document, with a copy in `<take>.layers.json` because older versions drop it.
+- B-roll from the footage library shows as missing until the library panel is in (ARI-635).
+
 ## 1.65 (2026-12-15)
 
 - A new look for the whole app (ARI-641): a wallpaper behind the window, and glass panels on it. The camera's picture is never tinted or covered by it.

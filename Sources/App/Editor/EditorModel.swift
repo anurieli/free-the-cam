@@ -29,7 +29,7 @@ final class Playhead: ObservableObject {
 /// One take, open in the editor.
 @MainActor
 final class EditorModel: ObservableObject {
-    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID), note(UUID) }
+    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID), note(UUID), layer(String) }
 
     @Published private(set) var take: TakeItem
     /// The only thing in the app that makes sound. Tests must never be heard.
@@ -42,6 +42,10 @@ final class EditorModel: ObservableObject {
     let live = LiveBlur()
     let color = ColorState()
     let grip = EditTimeline.Grip()
+    /// Layers being opened, and the real files for the next export. See EditorModel+Layers.
+    let laying = Laying()
+    /// What the panel beside the words shows.
+    @Published var inspector: Inspector? = .layers
     /// The person's tags and template for notes. Shared, and it changes by itself.
     let kits: NoteKitStore
     /// The text of the notes for the whole video, while it is typed. Its own object, so typing does not redraw the editor.
@@ -186,7 +190,7 @@ final class EditorModel: ObservableObject {
     private var canSave = true
     private var more: [Edit.More] = []
     private var firstSeek: Double?
-    private var pieces: [Timeline.Piece] = []
+    private(set) var pieces: [Timeline.Piece] = []
     private var pauseKey: PauseKey?
     private var pausesLeft: [Timeline.Pause] = []
     /// Seconds in the edited video. An added part is one point in the recording, so `head` is not enough.
@@ -369,6 +373,7 @@ final class EditorModel: ObservableObject {
             var missing = Set(timeline.files).subtracting(media.fills.keys)
             for (part, open) in zip(more, media.more) where open.media == nil { missing.insert(part.file) }
             if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(missing.sorted().joined(separator: ", "))" }
+            await media.openLayers(timeline)
             guard !closed else { return }
             replaceMedia(media)
             rebuild()
@@ -395,6 +400,7 @@ final class EditorModel: ObservableObject {
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice)
         media.more = try await openMore(edit.more ?? [], near: take.movie, voice: t.voiceChoice)
+        if withRoom { await media.openLayers(t, original: true) }
         if withRoom, let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
         return (media, t)
     }
@@ -1001,6 +1007,8 @@ final class EditorModel: ObservableObject {
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }), finds?.cuts?.contains(where: { $0.id == id }) != true { selection = nil }
         if case let .blur(id)? = selection, timeline.blur(id) == nil { selection = nil }
         if case let .note(id)? = selection, note(id) == nil { selection = nil }
+        if case let .layer(id)? = selection, timeline.layer(id) == nil { selection = nil }
+        openNewLayers()
         if case let .clip(r)? = selection, !clips.contains(r) { selection = nil }
         if onlyNotes { return save() }  // the picture and sound are the same, so playback goes on
         if onlyVoice, media != nil, player.currentItem != nil, !original {
@@ -1117,6 +1125,7 @@ final class EditorModel: ObservableObject {
         case let .cut(id)?: dontCut([id])
         case let .blur(id)?: change("Remove Masking") { $0.removeBlur(id) }
         case let .note(id)?: endNote(id)
+        case let .layer(id)?: deleteLayer(id)
         case nil: break
         }
     }
@@ -1131,7 +1140,7 @@ final class EditorModel: ObservableObject {
         switch selection {
         case let .clip(r)?: return .clip(r)
         case let .cut(id)?: return timeline.cuts.contains { $0.id == id && $0.fill != nil } ? .part(id) : nil
-        case .blur?, .note?, nil: return nil
+        case .blur?, .note?, .layer?, nil: return nil
         }
     }
 
@@ -1199,6 +1208,7 @@ final class EditorModel: ObservableObject {
         if let id = linkNote, selection != .note(id) { linkNote = nil }
         guard !picking else { return }
         pickedTries = []
+        if case .layer? = selection { inspector = .layers }
         switch selection {
         case let .cut(id)?:
             guard let cut = timeline.cuts.first(where: { $0.id == id }) ?? finds?.cuts?.first(where: { $0.id == id }) else { return picked = [] }
@@ -1209,7 +1219,7 @@ final class EditorModel: ObservableObject {
             kind = .blurs
             picked = [.blur(id)]
             lastPick = .blur(id)
-        case .clip?, .note?, nil: if !picked.isEmpty { picked = [] }
+        case .clip?, .note?, .layer?, nil: if !picked.isEmpty { picked = [] }
         }
     }
 
@@ -1725,8 +1735,11 @@ final class EditorModel: ObservableObject {
     func replaceMedia(_ new: EditMedia) {
         var new = new
         new.room = media?.room
+        if new.layers.isEmpty { new.layers = media?.layers ?? [:] }
         media = new
     }
+
+    func setLayers(_ layers: [String: LayerMedia]) { media?.layers = layers }
 
     /// The room made ready for this take, from `prepareRoom`. Plays and exports from the next build on.
     func useRoom(_ look: RoomLook?) {
