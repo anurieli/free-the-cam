@@ -12,7 +12,7 @@ struct TranscriptPanel: View {
     @State private var matches: [Range<Int>] = []
     @State private var match = 0
     @AppStorage("editPanel") private var panel = "cuts"
-    @AppStorage("transcript.size") private var size = 15.0
+    @AppStorage("transcript.size") private var size = 16.5
     private static let sizes = 9.0...40.0
     @FocusState private var searching: Bool
 
@@ -45,18 +45,19 @@ struct TranscriptPanel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func hint(_ text: String) -> some View { Text(text).font(.callout).foregroundStyle(.secondary) }
+    private func hint(_ text: String) -> some View { Text(text).font(.callout).foregroundStyle(.quiet) }
 
     @ViewBuilder private func tools(_ words: [Word]) -> some View {
         HStack(spacing: 8) {
             TextField("Search", text: $search)
-                .textFieldStyle(.roundedBorder).focused($searching).howTo("Search")
+                .focused($searching).howTo("Search")
                 .onChange(of: search) {
                     matches = Transcript.find(search, in: words)
                     show(0)
                 }
                 .onSubmit { show(match + 1); searching = matches.count > 1 }
                 .onExitCommand { search = ""; searching = false }
+                .kitField("magnifyingglass")
             TextSizeButtons(help: "Transcript text size", size: $size, range: Self.sizes, smaller: { resize(-1) }, larger: { resize(1) })
         }
         if !search.isEmpty { hint(matches.isEmpty ? "Not found" : "\(match + 1) of \(matches.count). Return for the next one.") }
@@ -69,7 +70,7 @@ struct TranscriptPanel: View {
         .focusable(false)
         TranscriptText(edit: edit, words: words, size: size)
         Text("Click a word to go there. Select words and press Delete to cut them. Click a cut word to put it back.")
-            .font(.system(size: 11)).foregroundStyle(.secondary)
+            .font(.system(size: 11)).foregroundStyle(.quiet)
     }
 
     private func resize(_ way: Double) {
@@ -89,11 +90,11 @@ private struct ListeningState: View {
 
     var body: some View {
         if case let .downloading(done) = listening.step {
-            ProgressView(value: min(max(done, 0), 1)) { Text("Downloading the speech model. This happens once.").font(.callout).foregroundStyle(.secondary) }
+            ProgressView(value: min(max(done, 0), 1)) { Text("Downloading the speech model. This happens once.").font(.callout).foregroundStyle(.quiet) }
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(listening.step == .preparing ? "Getting ready. The first time takes a minute or two." : "Listening to your take...").font(.callout).foregroundStyle(.secondary)
+                Text(listening.step == .preparing ? "Getting ready. The first time takes a minute or two." : "Listening to your take...").font(.callout).foregroundStyle(.quiet)
             }
         }
     }
@@ -112,7 +113,7 @@ struct TranscriptSettings: View {
             }
             .help("What turns your voice into text.")
             Text(ear == .bark ? "Keeps your ums and repeats, so you can cut them. Free, in English, and nothing you say leaves this Mac.\(stubbed != nil || Bark.isHere ? "" : " It downloads 420 MB the first time.")" : "Built into macOS 26. It leaves out most ums and repeats. Nothing you say leaves this Mac.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -211,9 +212,11 @@ struct TranscriptText: NSViewRepresentable {
         private func paint() {
             guard let storage = view?.textStorage, let timeline else { return }
             storage.beginEditing()
-            storage.setAttributes([.font: NSFont.systemFont(ofSize: size), .foregroundColor: NSColor.labelColor], range: NSRange(location: 0, length: storage.length))
+            let lines = NSMutableParagraphStyle()
+            lines.lineHeightMultiple = 1.35
+            storage.setAttributes([.font: NSFont.systemFont(ofSize: size), .foregroundColor: NSColor.white, .paragraphStyle: lines], range: NSRange(location: 0, length: storage.length))
             for (word, place) in zip(words, places) where timeline.isCut(word) {
-                storage.addAttributes([.foregroundColor: NSColor.tertiaryLabelColor, .strikethroughStyle: NSUnderlineStyle.single.rawValue], range: place)
+                storage.addAttributes([.foregroundColor: NSColor.white.withAlphaComponent(0.5), .strikethroughStyle: NSUnderlineStyle.single.rawValue], range: place)
             }
             storage.endEditing()
             mark(current)
@@ -223,7 +226,7 @@ struct TranscriptText: NSViewRepresentable {
             guard let view, let layout = view.layoutManager else { return }
             layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: view.string.utf16.count))
             if let index, index < places.count {
-                layout.addTemporaryAttribute(.backgroundColor, value: NSColor.systemGreen.withAlphaComponent(0.45), forCharacterRange: places[index])
+                layout.addTemporaryAttribute(.backgroundColor, value: NSColor.white.withAlphaComponent(0.28), forCharacterRange: places[index])
             }
         }
 

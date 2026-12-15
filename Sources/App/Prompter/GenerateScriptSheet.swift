@@ -65,7 +65,7 @@ struct GenerateScriptSheet: View {
                     ForEach(ScriptLength.allCases.filter { !$0.short }) { Text($0.label).tag($0.seconds) }
                 }
                 Text(maker.length.short ? "Short form" : "Long form, in parts you can cut into reels")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.quiet)
             }
             if maker.libraryMissing {
                 HStack(alignment: .firstTextBaseline) {

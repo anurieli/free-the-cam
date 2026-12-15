@@ -21,7 +21,8 @@ struct PrompterView: View {
                 content
             }
         }
-        .background(overlay ? Color.clear : Color(white: 0.06))
+        .background(overlay ? Color.clear : Color.black.opacity(0.28))
+        .buttonStyle(.pill)
         .focusable(false)
         .focusEffectDisabled()
     }
@@ -44,11 +45,11 @@ struct PrompterView: View {
                 }
             } else {
                 VStack(spacing: 14) {
-                    Text("Type or paste your script here, or open a file.").font(.title3)
+                    Text("Type or paste your script here, or open a file.").font(.system(size: 20, weight: .light))
                     Button("Open a file...") { AppModel.shared.openScript() }.howTo("Open Script")
                     Text("Don't need one? Press T to hide this.").font(.callout)
                 }
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(.quiet)
                 .multilineTextAlignment(.center)
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -122,7 +123,7 @@ private struct GeneratingScript: View {
     var body: some View {
         VStack(spacing: 10) {
             ProgressView().controlSize(.regular)
-            Text("Generating script...").font(.title3)
+            Text("Generating script...").font(.system(size: 20, weight: .light))
             if let step = maker.working { Text(step).font(.callout).foregroundStyle(.white.opacity(0.5)) }
             Button("Cancel") { maker.cancel() }.padding(.top, 4)
         }

@@ -15,6 +15,7 @@ struct RecorderApp: App {
                 .preferredColorScheme(.dark)
                 .frame(minWidth: Fit.smallest.width, minHeight: Fit.smallest.height)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1500, height: 920)
         .commands {
@@ -158,7 +159,7 @@ struct SettingsView: View {
             }
             .help("How the video is saved. HEVC is right for nearly everyone.")
             .disabled(model.state != .idle)
-            Text("At 4K, a minute is about 190 MB with HEVC, 450 MB with most detail, and 2 GB or more with ProRes.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("At 4K, a minute is about 190 MB with HEVC, 450 MB with most detail, and 2 GB or more with ProRes.").font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             LabeledContent("Recordings go in") {
                 HStack {
                     Text(library.root.path).lineLimit(1).truncationMode(.middle).help(library.root.path)
@@ -167,7 +168,7 @@ struct SettingsView: View {
             }
             .padding(.top, 12)
             Text("Takes you already have stay where they are. Pick the old folder to see them again.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             Picker("After each take", selection: $model.afterTake) {
                 ForEach(AfterTake.choices) { Text($0.label).tag($0) }
             }
@@ -208,7 +209,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var afterDetail: some View {
         switch model.afterTake {
-        case .nothing: Text("The take stays in your recordings folder.").font(.callout).foregroundStyle(.secondary)
+        case .nothing: Text("The take stays in your recordings folder.").font(.callout).foregroundStyle(.quiet)
         case .copy:
             LabeledContent("Copy to") {
                 HStack {
@@ -217,12 +218,12 @@ struct SettingsView: View {
                 }
             }
             Text("A second drive, or a Dropbox, iCloud or Google Drive folder. Each copy is checked against the original.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.quiet)
         case .footage: EmptyView()  // has its own switch
         case .command:
             TextField("Command", text: $model.afterCommand).font(.system(size: 13, design: .monospaced))
             Text("You can use {video}, {wav}, {take}, {project} and {folder}. No quotes needed around them.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.quiet)
         }
     }
 }

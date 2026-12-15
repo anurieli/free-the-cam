@@ -244,7 +244,7 @@ struct RoomPanel: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(edit.roomTall ? "Adds a bigger scene above and below your vertical frame, made by AI. Your video stays vertical. Only the area around your frame is made new."
                      : "Widens your frame with a bigger scene made by AI. Only the area around your frame is made new.")
-                    .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 12)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                     .howTo("Frame expansion")
                 if edit.roomMissing {
                     Text("The expansion this take used is gone. It plays without it.").font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
@@ -259,11 +259,11 @@ struct RoomPanel: View {
                         if edit.room != nil { giveFeedback }
                     }
                     if feedbackKept {
-                        Text(Self.feedbackKeptLine).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(Self.feedbackKeptLine).font(.system(size: 12)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if !rooms.isEmpty {
-                    Divider()
+                    KitLine()
                     Text("Settings").font(.system(size: 13, weight: .semibold))
                     tiles
                 }
@@ -304,7 +304,7 @@ struct RoomPanel: View {
             Button { job.start(edit, size: size) } label: { Text("Expand the Frame").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(job.busy || edit.frameSize == .zero)
                 .howTo("Frame expansion", "Makes a new expansion around your frame at the playhead and puts your take in it. \(Self.cost)")
-            Text(Self.cost).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(Self.cost).font(.system(size: 12)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
         DisclosureGroup("Options", isExpanded: $options) {
             VStack(alignment: .leading, spacing: 8) {
@@ -327,7 +327,7 @@ struct RoomPanel: View {
         }
         .font(.system(size: 12))
         .howTo("Frame expansion", "What a new expansion looks like, and how big you are in it.")
-        Text("Pick a moment where you sit still with your arms in.").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        Text("Pick a moment where you sit still with your arms in.").font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
         if keyThere { progress }
     }
 
@@ -335,7 +335,7 @@ struct RoomPanel: View {
         switch maker.state {
         case let .working(text):
             VStack(alignment: .leading, spacing: 4) {
-                if let again = job.again { Text("Making \(again.room.name) again for this take.").font(.system(size: 12)).foregroundStyle(.secondary) }
+                if let again = job.again { Text("Making \(again.room.name) again for this take.").font(.system(size: 12)).foregroundStyle(.quiet) }
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text(text).font(.system(size: 12)) }
             }
         case let .failed(text):
@@ -535,15 +535,15 @@ private struct RoomTile: View {
                 Color.black.opacity(0.35).aspectRatio(16 / 9, contentMode: .fit)
                     .overlay { GeometryReader { geo in picture(saved.room.isTall ? CGSize(width: geo.size.height * 9 / 16, height: geo.size.height) : geo.size, in: geo.size) } }
                     .overlay(alignment: .topTrailing) {
-                        if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(.white, Color.accentColor).padding(4) }
+                        if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(.black, .white).padding(4) }
                     }
                     .overlay { if checking { ProgressView().controlSize(.small) } }
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                 Text(saved.room.name).font(.system(size: 12, weight: selected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .padding(4)
-            .background(selected ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Color.accentColor : .white.opacity(0.1), lineWidth: selected ? 2 : 1))
+            .background(selected ? Kit.on : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Color.white.opacity(0.85) : .white.opacity(0.1), lineWidth: selected ? 2 : 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false)

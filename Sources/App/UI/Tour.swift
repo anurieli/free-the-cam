@@ -223,10 +223,10 @@ struct TourLayer: View {
         ZStack {
             Path { p in
                 p.addRect(bounds)
-                p.addRoundedRect(in: hole, cornerSize: CGSize(width: 10, height: 10))
+                p.addRoundedRect(in: hole, cornerSize: CGSize(width: 20, height: 20), style: .continuous)
             }
             .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
-            RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 2)
+            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.9), lineWidth: 2)
                 .frame(width: hole.width, height: hole.height)
                 .position(x: hole.midX, y: hole.midY)
         }
@@ -239,25 +239,23 @@ struct TourLayer: View {
     private func card(_ stop: HelpCatalog.TourStop) -> some View {
         let width = max(250, min(320, 320 * max(fit, 0.8)))
         return VStack(alignment: .leading, spacing: 8) {
-            Text("\(tour.number) of \(tour.count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).monospacedDigit()
+            Text("\(tour.number) of \(tour.count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.quiet).monospacedDigit()
             Text(stop.title).font(.system(size: 17, weight: .bold))
             Text(stop.text).font(.system(size: 14)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
-            Button("Learn more") { learn(stop.learn) }.buttonStyle(.link).focusable(false)
+            Button("Learn more") { learn(stop.learn) }.buttonStyle(.plain).underline().focusable(false)
                 .help("Opens the How to card where this is explained.")
             HStack(spacing: 8) {
-                Button("Skip") { tour.end() }.focusable(false).help("Closes the tour. Show Tour in the Help menu brings it back.")
+                Button("Skip") { tour.end() }.buttonStyle(.pill).focusable(false).help("Closes the tour. Show Tour in the Help menu brings it back.")
                 Spacer(minLength: 4)
-                Button { tour.back() } label: { Text("Back") }.focusable(false).disabled(tour.number <= 1)
+                Button { tour.back() } label: { Text("Back") }.buttonStyle(.pill).focusable(false).disabled(tour.number <= 1)
                 Button(tour.isLast ? "Done" : "Next") { tour.next() }
-                    .buttonStyle(.borderedProminent).focusable(false).help("Or press Return. The arrow keys go back and forth, and Esc skips.")
+                    .buttonStyle(.pill(on: true)).focusable(false).help("Or press Return. The arrow keys go back and forth, and Esc skips.")
             }
             .controlSize(.small)
         }
-        .padding(14)
+        .padding(16)
         .frame(width: width, alignment: .leading)
-        .background(Color.panel, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.15)))
-        .shadow(color: .black.opacity(0.4), radius: 12)
+        .floatingGlass(18)
         .background(GeometryReader { Color.clear.preference(key: CardSize.self, value: $0.size) })
         .onPreferenceChange(CardSize.self) { size in if size != .zero, size != cardSize { cardSize = size } }
     }

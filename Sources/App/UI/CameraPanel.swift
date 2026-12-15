@@ -13,7 +13,7 @@ struct CameraButton: View {
                 Text(model.formatChoice == nil ? "Picture: Auto" : "Picture")
             }
         }
-        .focusable(false)
+        .buttonStyle(.pill).focusable(false)
         // Open during a take too: Zoom can be changed while recording. The rest of the panel waits.
         .howTo("Camera settings", "Choose the size and speed of the picture, zoom in, or reconnect the camera.")
         .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock, scene: model.scene) }
@@ -116,7 +116,7 @@ struct CameraPanel: View {
                 .howTo("Zoom the picture", "Moves the zoomed picture up or down.")
                 if clock.width > 0 {
                     Text("Shows the middle \(Int(Double(clock.width) / z)) x \(Int(Double(clock.height) / z)) of the camera. The recording keeps all of it.")
-                        .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.system(size: 13)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -136,16 +136,16 @@ struct CameraPanel: View {
         .howTo("Second camera while recording")
         if model.secondID != nil {
             Text("Records a second picture at the same time, with no sound. It is added to the take as camera 2. Press 1 or 2 in the editor to switch.")
-                .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 13)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     @ViewBuilder private var reference: some View {
         Text("Free the Cam records your mic, marks and script. Add the camera's file later.")
-            .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.system(size: 13)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         row("Reference picture", [("", "Off")] + model.cameras.map { ($0.id, $0.name) }, model.cameraID ?? "") { model.selectReference($0) }
         if model.cameraID != nil {
-            Text("It's saved small, so it takes little space.").font(.system(size: 13)).foregroundStyle(.secondary)
+            Text("It's saved small, so it takes little space.").font(.system(size: 13)).foregroundStyle(.quiet)
             arriving
         }
     }
@@ -164,7 +164,7 @@ struct CameraPanel: View {
             if isOsmo, !model.ownCard { osmoSizes }
             if let speed = model.cameraSpeed {
                 Text(speed > 480 ? "USB: \(speed / 1000) Gb/s" : "USB: \(speed) Mb/s. Fine for 1080p. 4K may need a faster cable (5 Gb/s or more).")
-                    .font(.system(size: 13)).foregroundStyle(speed > 480 ? Color.secondary : .yellow)
+                    .font(.system(size: 13)).foregroundStyle(speed > 480 ? Kit.quiet : Kit.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
@@ -219,7 +219,7 @@ struct CameraPanel: View {
     @ViewBuilder private var osmoSizes: some View {
         HStack(alignment: .firstTextBaseline) {
             Text("Over USB the Osmo sends 720p, 1080p or 4K, wide or tall. For 2.7K or 3K, it records to its own card.")
-                .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 13)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Use its card") { model.selectCamera(AppModel.card) }
                 .howTo("Camera records to its own card")
