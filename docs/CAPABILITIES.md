@@ -257,7 +257,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Copy each take to a second folder or drive, checked against the original | Settings, After each take | Tested, switch built |
 | Send every take to Footage by itself, when Footage is installed and its switch in Settings is on. No longer by hand from a menu | Settings | Sending each take used for real before; the switch unchanged |
 | Send every take to Footage by itself | Settings. Off by default | Built |
-| Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built |
+| Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built. Reading Footage's own list of clips tested |
 | Flip the picture left to right | Right-click a take, Flip Picture | Tested with generated video |
 | Fix a picture a camera stretched when it switched shape in the middle of a recording, from one moment on, snapped to the switch | Right-click the picture, the Picture row or a part, Fix Stretched Picture | Drawing, times with cuts and several recordings, snapping and undo tested with generated video. Real camera files not tried |
 | Save a small reference picture when the camera films on its own card | Automatic | Tested with generated video |

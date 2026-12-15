@@ -12,8 +12,12 @@ package struct FootageClip: Identifiable, Equatable {
     /// Which drive that is.
     package let drive: String?
     package let picture: URL?
+    /// A small copy on this Mac that plays with the drive unplugged. nil: Footage has not made one yet.
+    package let preview: URL?
+    /// Free the Cam's own name for it, when it started as a take here.
+    package let take: String?
 
-    package init(id: String, name: String, filmed: Date?, imported: Date?, length: Double, camera: String, file: URL?, drive: String?, picture: URL?) {
+    package init(id: String, name: String, filmed: Date?, imported: Date?, length: Double, camera: String, file: URL?, drive: String?, picture: URL?, preview: URL? = nil, take: String? = nil) {
         self.id = id
         self.name = name
         self.filmed = filmed
@@ -23,14 +27,62 @@ package struct FootageClip: Identifiable, Equatable {
         self.file = file
         self.drive = drive
         self.picture = picture
+        self.preview = preview
+        self.take = take
     }
 }
 
 package enum FootageLibrary {
     package static var home: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".footage") }
 
-    /// Newest first.
-    package static func clips(in home: URL = home, volumes: URL = URL(fileURLWithPath: "/Volumes")) -> [FootageClip] {
+    /// Newest first. Footage's own list (`footage clips --json`) when it has one, so nothing here depends on
+    /// how Footage keeps its files. An older Footage has no list, and its files are read the old way.
+    package static func clips(tool: URL? = FootageHandoff.findTool()) -> [FootageClip] {
+        if let tool, let data = run(tool, ["clips", "--json"]), let listed = listed(data) { return listed }
+        return clips(in: home)
+    }
+
+    /// What `footage clips --json` printed. nil: not a list this app knows how to read.
+    package static func listed(_ data: Data) -> [FootageClip]? {
+        struct List: Decodable { let schema: String; let clips: [Row] }
+        struct Row: Decodable {
+            let id: String, name: String
+            let take: String?, file: String?, drive: String?, captured_at: String?, imported_at: String?
+            let duration: Double?, camera: String?, thumbnail: String?, preview: String?
+        }
+        guard let list = try? JSONDecoder().decode(List.self, from: data), list.schema.hasPrefix("footage.clips/1") else { return nil }
+        func url(_ path: String?) -> URL? { path.map { URL(fileURLWithPath: $0) } }
+        return list.clips.filter { isVideo($0.name) }.map {
+            .init(id: $0.id, name: $0.name, filmed: date($0.captured_at), imported: date($0.imported_at), length: $0.duration ?? 0, camera: $0.camera ?? "",
+                  file: url($0.file), drive: $0.drive, picture: url($0.thumbnail), preview: url($0.preview), take: $0.take)
+        }
+    }
+
+    private static func run(_ tool: URL, _ arguments: [String]) -> Data? {
+        let process = Process(), out = Pipe()
+        process.executableURL = tool
+        process.arguments = arguments
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = FootageHandoff.searchPath.joined(separator: ":")
+        process.environment = env
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = out
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile()  // read before waiting: a long list fills the pipe
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? data : nil
+    }
+
+    private static func date(_ s: String?) -> Date? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        return s.flatMap { f.date(from: String($0.prefix(19))) }
+    }
+
+    /// The old way, straight from Footage's files. Newest first.
+    package static func clips(in home: URL, volumes: URL = URL(fileURLWithPath: "/Volumes")) -> [FootageClip] {
         let fm = FileManager.default, config = (try? String(contentsOf: home.appendingPathComponent("config.toml"), encoding: .utf8)) ?? ""
         func setting(_ key: String, in text: String) -> String? {
             text.range(of: "(?m)^\(key)\\s*=\\s*\"[^\"]*\"", options: .regularExpression).map { String(text[$0].split(separator: "\"", omittingEmptySubsequences: false)[1]) }
@@ -43,11 +95,6 @@ package enum FootageLibrary {
             let url = home.appendingPathComponent("thumbs/\(id).jpg")
             return fm.fileExists(atPath: url.path) ? url : nil
         }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        func date(_ s: String?) -> Date? { s.flatMap { f.date(from: String($0.prefix(19))) } }
-
         var out: [FootageClip] = []
         // Waiting on this Mac.
         struct Waiting: Decodable { let id: String, name: String; let duration: Double?, captured_at: String?, device: String?, pulled_at: String? }

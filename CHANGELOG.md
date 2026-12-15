@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.62 (2026-12-15)
+
+- Import from Footage asks Footage for its list of clips, where it used to read Footage's own files. A change inside Footage can no longer empty the list. Nothing looks different. Needs a Footage with `footage clips`; an older one is read the old way (ARI-633).
+
 ## 1.61 (2026-12-15)
 
 - An iPhone's 0.5x and 1x now hold. The app tells the phone its lens again after the camera starts or comes back from a pause, and clicking the filled-in button does too. Before, 0.5x could stay filled in over a closer picture (ARI-610).
