@@ -330,9 +330,10 @@ package struct FootageRoom: Sendable {
         _ = try await tool.ask(["edit"] + ids + change.arguments + ["--json"], limit: patience * 2)
     }
 
-    /// Corrects one line. The words as they were heard are kept by Footage.
+    /// Corrects one line. The words as they were heard are kept by Footage. One argument, so words that start
+    /// with a dash are not read as an option. Footage splits it at the first colon.
     package func correct(_ id: String, line: Int, to text: String) async throws {
-        _ = try await tool.ask(["transcript", id, "--line", String(line), text, "--json"], limit: patience)
+        _ = try await tool.ask(["transcript", id, "--line=\(line):\(text)", "--json"], limit: patience)
     }
 
     /// Copies originals into a new folder in Downloads.

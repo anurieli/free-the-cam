@@ -279,7 +279,12 @@ final class LibraryRoomTests: XCTestCase {
         // One line of what was said.
         await m.settle()
         await m.correct("a", line: 1, to: "We plant those")
-        XCTAssertEqual(f.calls("transcript").last, ["transcript", "a", "--line", "1", "We plant those", "--json"])
+        XCTAssertEqual(f.calls("transcript").last, ["transcript", "a", "--line=1:We plant those", "--json"])
+        for words in ["-ish", "at 10:30: we plant"] {
+            let saved = await m.correct("a", line: 1, to: words)
+            XCTAssertTrue(saved)
+            XCTAssertEqual(f.calls("transcript").last { $0.count > 2 }, ["transcript", "a", "--line=1:\(words)", "--json"])
+        }
     }
 
     func testNothingMovesOrGoesWithoutTheQuestion() async throws {
