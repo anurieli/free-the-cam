@@ -1,0 +1,150 @@
+import AVFoundation
+import CoreImage
+import Document
+import ImageIO
+
+/// What a clip in the library is right now, on this Mac.
+package enum LibraryClip: Sendable {
+    /// `small`: a light copy, good enough to look at and never to export.
+    case file(URL, small: Bool)
+    /// Why it can't be shown, and what to do. A whole sentence for the person, such as which drive to plug in.
+    case missing(String)
+}
+
+/// Turns the id a B-roll layer keeps into a file. The Footage library supplies one, in `LayerLibrary.assets`.
+package protocol LayerAssets: Sendable {
+    /// `original`: for an export. Anything but the original, or `.missing`, stops the export.
+    func clip(_ id: String, original: Bool) async -> LibraryClip
+}
+
+/// No library connected.
+package struct NoLayerAssets: LayerAssets {
+    package init() {}
+    package func clip(_ id: String, original: Bool) async -> LibraryClip { .missing("Connect your footage library to find it.") }
+}
+
+package enum LayerLibrary {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var current: any LayerAssets = NoLayerAssets()
+    /// Set once, when the app opens.
+    package static var assets: any LayerAssets {
+        get { lock.withLock { current } }
+        set { lock.withLock { current = newValue } }
+    }
+}
+
+/// The file behind one layer, opened.
+package struct LayerMedia {
+    enum Content {
+        case video(AVAssetTrack, range: CMTimeRange, transform: CGAffineTransform, sound: AVAssetTrack?, soundRange: CMTimeRange)
+        case still(CIImage)
+        case sound(AVAssetTrack, range: CMTimeRange)
+        case missing(String)
+    }
+    let content: Content
+    /// A light copy of the real file. Never exported.
+    package let isSmall: Bool
+    /// Which fields this was opened for, so a layer that now shows something else is opened again.
+    package let key: String
+    // Tracks do not keep their assets alive.
+    private let asset: AVAsset?
+
+    /// Why it can't be shown. nil: it can.
+    package var missing: String? { if case let .missing(why) = content { return why } else { return nil } }
+    /// How long its clip is. nil: a picture, or missing.
+    package var length: Double? {
+        switch content {
+        case let .video(_, range, _, _, _), let .sound(_, range): return range.duration.seconds
+        default: return nil
+        }
+    }
+
+    /// nil: the layer has no file. A zoom has none, and a caption the app writes itself has none.
+    package static func key(_ l: Layer) -> String? {
+        switch l.kind {
+        case .zoom, nil: return nil
+        case .caption: return l.clipIsCurrent ? l.asset.map { "job/\($0.job)/\($0.file)" } : nil
+        case .broll where l.clip != nil: return "library/\(l.clip!)"
+        default: return l.asset.map { "job/\($0.job)/\($0.file)" } ?? "none"
+        }
+    }
+
+    private init(_ content: Content, small: Bool = false, key: String, asset: AVAsset? = nil) {
+        self.content = content
+        isSmall = small
+        self.key = key
+        self.asset = asset
+    }
+
+    static func open(_ l: Layer, key: String, near movie: URL, original: Bool, assets: any LayerAssets) async -> LayerMedia {
+        let url: URL, small: Bool
+        if l.kind == .broll, let id = l.clip {
+            switch await assets.clip(id, original: original) {
+            case let .file(file, light): (url, small) = (file, light)
+            case let .missing(why): return .init(.missing(why), key: key)
+            }
+            guard FileManager.default.fileExists(atPath: url.path) else { return .init(.missing("Its file is not there any more."), key: key) }
+        } else {
+            guard let asset = l.asset else { return .init(.missing("It has no file."), key: key) }
+            guard let file = Layer.find(asset, near: movie) else { return .init(.missing("Its file, \((asset.file as NSString).lastPathComponent), is not in the job's folder any more. Ask Claude to make it again, or delete it."), key: key) }
+            (url, small) = (file, false)
+        }
+        let broken = LayerMedia(.missing("Its file, \(url.lastPathComponent), can't be opened."), key: key)
+        if l.kind != .sound, let image = picture(url) { return .init(.still(image), small: small, key: key) }
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let sound = try? await asset.loadTracks(withMediaType: .audio).first
+        let soundRange = (try? await sound?.load(.timeRange)) ?? .zero
+        if l.kind == .sound {
+            guard let sound, !soundRange.isEmpty else { return broken }
+            return .init(.sound(sound, range: soundRange), key: key, asset: asset)
+        }
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first, let range = try? await track.load(.timeRange), !range.isEmpty,
+              let transform = try? await track.load(.preferredTransform) else { return broken }
+        return .init(.video(track, range: range, transform: transform, sound: sound, soundRange: soundRange), small: small, key: key, asset: asset)
+    }
+
+    /// A picture file, upright and decoded, at most as wide as a 4K frame. nil: it isn't one.
+    private static func picture(_ url: URL) -> CIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 3840, kCGImageSourceShouldCacheImmediately: true,
+              ] as CFDictionary) else { return nil }
+        return CIImage(cgImage: image)
+    }
+}
+
+/// A layer whose file can't be used for an export.
+package struct LayerProblem: LocalizedError, Equatable {
+    package let label: String, why: String
+    package var errorDescription: String? { "\u{201C}\(label)\u{201D} can't be exported. \(why)" }
+}
+
+package extension EditMedia {
+    /// Opens the files of `t`'s layers that are not open yet, and lets go of the others. `original`: for an export, every one again as the real file.
+    mutating func openLayers(_ t: Timeline, original: Bool = false, assets: any LayerAssets = LayerLibrary.assets) async {
+        var open: [String: LayerMedia] = [:]
+        for l in t.layers ?? [] {
+            guard l.isUsable, let key = LayerMedia.key(l), open[key] == nil else { continue }
+            // One that was missing may be there by now.
+            if !original, let had = layers[key], had.missing == nil { open[key] = had } else {
+                open[key] = await LayerMedia.open(l, key: key, near: movie, original: original, assets: assets)
+            }
+        }
+        layers = open
+    }
+
+    func layerMedia(_ l: Layer) -> LayerMedia? { LayerMedia.key(l).flatMap { layers[$0] } }
+
+    /// Layers that can't be exported as they are, by start. Nothing is ever left out of a video, or shown small, without a word.
+    func layerProblems(_ t: Timeline) -> [LayerProblem] {
+        var seen = Set<String>()
+        return t.layerRuns(pieces(t)).compactMap { run in
+            let l = run.layer
+            guard seen.insert(l.id).inserted, let key = LayerMedia.key(l) else { return nil }
+            guard let media = layers[key] else { return .init(label: l.label, why: "Its file was not opened.") }
+            if let why = media.missing { return .init(label: l.label, why: why) }
+            return media.isSmall ? .init(label: l.label, why: "Only a small copy of it is here. Connect the drive its original is on.") : nil
+        }
+    }
+}

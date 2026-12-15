@@ -41,11 +41,14 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let room: RoomLook?
     /// Where camera 2 is the camera drawn, in the edited video's time. There the picture is as without a room.
     let second: [(at: Double, end: Double)]
+    /// Drawn over the finished picture, in this order.
+    let layers: [LayerDraw]
 
     /// `scenes` in time order, in the edited video's time.
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
          blurs: [Blur] = [], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil,
-         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil) {
+         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = []) {
+        self.layers = layers
         self.shapes = shapes
         self.room = room
         self.second = second
@@ -58,7 +61,7 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
         self.screen = screen
         self.turns = turns
         self.scenes = scenes
-        requiredSourceTrackIDs = passthrough == nil ? [camera, screen].compactMap { $0 }.map { NSNumber(value: $0) } : nil
+        requiredSourceTrackIDs = passthrough == nil ? ([camera, screen].compactMap { $0 } + Set(layers.compactMap { if case let .track(id, _) = $0.source { id } else { nil } }).sorted()).map { NSNumber(value: $0) } : nil
     }
 
     /// The true shape of the camera's frame at `t` of the edited video, if the file stretched it.
@@ -106,8 +109,9 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             let cube = plan.cube(at: now)
             // Background, and camera 2, are drawn as without a room, at the frame's size.
             let room = plan.room.flatMap { look in scene.mode == .background || plan.secondCamera(at: now) ? nil : gradedRoom(look, cube) }
-            let picture = Self.frame(scene, size: size, camera: camera, screen: image(plan.screen), cube: cube, blurs: plan.blurs,
+            var picture = Self.frame(scene, size: size, camera: camera, screen: image(plan.screen), cube: cube, blurs: plan.blurs,
                                      at: plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces), room: room)
+            if !plan.layers.isEmpty { picture = LayerDraw.draw(plan.layers, on: picture, size: size, at: now) { request.sourceFrame(byTrackID: $0) } }
             context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: Self.space(of: request.sourceFrame(byTrackID: plan.camera)))
             request.finish(withComposedVideoFrame: out)
         }
@@ -139,7 +143,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     }
 
     /// The track's rotation, which counts from the top left. Core Image counts from the bottom left.
-    private static func upright(_ image: CIImage, _ t: CGAffineTransform) -> CIImage {
+    static func upright(_ image: CIImage, _ t: CGAffineTransform) -> CIImage {
         guard !t.isIdentity else { return image }
         let flip = CGAffineTransform(scaleX: 1, y: -1)
         let turned = image.transformed(by: flip.concatenating(t).concatenating(flip))
