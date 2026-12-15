@@ -3,21 +3,20 @@ import SwiftUI
 /// A place in the app, with a row in the sidebar. Only rooms that work have one: nothing says "coming soon".
 /// A new room is a case here, its words and icon below, and a view in `MainView`.
 enum AppRoom: String, CaseIterable, Identifiable {
-    case record, cutting, jobs
+    case record, cutting, jobs, all, broll, finished, photos
 
     var id: String { rawValue }
-    var label: String {
+    /// The rooms of the Library.
+    var place: LibraryPlace? { LibraryPlace(rawValue: rawValue) }
+    var label: String { place?.label ?? own.label }
+    var icon: String { place?.icon ?? own.icon }
+    /// The Library's rooms have their own.
+    private var own: (label: String, icon: String) {
         switch self {
-        case .record: return "Record"
-        case .cutting: return "Cutting room"
-        case .jobs: return "Jobs"
-        }
-    }
-    var icon: String {
-        switch self {
-        case .record: return "record.circle"
-        case .cutting: return "scissors"
-        case .jobs: return "list.bullet.indent"
+        case .record: return ("Record", "record.circle")
+        case .cutting: return ("Cutting room", "scissors")
+        case .jobs: return ("Jobs", "list.bullet.indent")
+        case .all, .broll, .finished, .photos: return (rawValue, "film")
         }
     }
     var help: (entry: String, text: String) {
@@ -25,6 +24,10 @@ enum AppRoom: String, CaseIterable, Identifiable {
         case .record: return ("1. Record", "Your camera, your script and the record button.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
         case .jobs: return ("Jobs", "What Claude is making for you, and what it made.")
+        case .all: return ("The Library", "Everything you filmed. Click a clip to play it.")
+        case .broll: return ("B-roll room", "Your B-roll clips, and which ones you haven't used.")
+        case .finished: return ("Finished videos", "What you exported from your takes.")
+        case .photos: return ("Photos", "Photos from your cameras, by day.")
         }
     }
 }
@@ -33,6 +36,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
 struct Sidebar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
+    @ObservedObject var footage: LibraryModel
     @ObservedObject var jobs: JobCenter
     /// Only icons.
     let small: Bool
@@ -45,12 +49,19 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: small ? .center : .leading, spacing: 2) {
             brand.frame(maxWidth: .infinity, alignment: small ? .center : .leading).padding(.top, Self.lights).padding(.bottom, 14).background(WindowHandle())
-            ForEach(AppRoom.allCases) { room in
-                row(room.label, room.icon, on: model.room == room, count: count(room)) { model.go(room) }
-                    .howTo(room.help.entry, room.help.text)
-                    .modifier(TakesStop(on: room == .cutting))
+            // In a low window the rooms scroll, so How to and Settings always show.
+            ScrollView {
+                VStack(alignment: small ? .center : .leading, spacing: 2) {
+                    ForEach(AppRoom.allCases.filter { $0.place.map(footage.has) ?? true }) { room in
+                        if room == .all { heading("Library") }
+                        row(room.label, room.icon, on: model.room == room, count: count(room)) { model.go(room) }
+                            .howTo(room.help.entry, room.help.text)
+                            .modifier(TakesStop(on: room == .cutting))
+                    }
+                }
             }
-            Spacer(minLength: 12)
+            .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize).padding(.bottom, 8)
+            DriveBox(model: model, library: footage, small: small).padding(.bottom, 8)
             if !small { LastTake(model: model, library: library).padding(.bottom, 8) }
             row("How to", "questionmark.circle", on: false) { model.showHelp.toggle() }
                 .help("How to use Free the Cam. Or press ? with the mouse on something.")
@@ -71,7 +82,12 @@ struct Sidebar: View {
         case .record: return nil
         case .cutting: return library.takes.filter { $0.partOf == nil }.count
         case .jobs: return jobs.active
+        case .all, .broll, .finished, .photos: return room.place.map(footage.count)
         }
+    }
+
+    @ViewBuilder private func heading(_ title: String) -> some View {
+        if small { Kit.line.frame(width: 28, height: 1).padding(.vertical, 5) } else { KitLabel(title).padding(.leading, 10).padding(.top, 12).padding(.bottom, 4) }
     }
 
     private var brand: some View {
