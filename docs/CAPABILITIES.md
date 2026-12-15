@@ -258,6 +258,11 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Copy each take to a second folder or drive, checked against the original | Settings, After each take | Tested, switch built |
 | List every take in Footage where it is, with no copy, when Footage is installed. Takes from before projects, in plain dated folders, are not listed. New, gone, moved and renamed takes are kept up to date | Settings, List takes in Footage. On by default | When it is told is tested, and so is Footage's side: takes are only read |
 | Copy every take to Footage by itself, when Footage is installed. Not from a menu | Settings, Copy every take to Footage. Off by default | Copying each take used for real before; only the switch's name changed |
+| See, play and search everything Footage has, and change its details | Library, in the File menu | Tested with a made-up Footage. Screens looked at as pictures, not clicked through |
+| Play a clip from its preview when its drive is out, and from the moment a word was said | Library | Tested with generated video |
+| Move, archive and delete clips and photos, only after a question | Library, right-click | Tested. Clips also once against the real Footage with a made-up library |
+| Finished videos, with Copy Caption | Library | Listing tested, buttons built |
+| Open on the Library when a camera's card is plugged in, and wait while recording | By itself, with Footage's automatic import | Waiting and the line tested, opening by the link built |
 | Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built. Reading Footage's own list of clips tested |
 | Flip the picture left to right | Right-click a take, Flip Picture | Tested with generated video |
 | Fix a picture a camera stretched when it switched shape in the middle of a recording, from one moment on, snapped to the switch | Right-click the picture, the Picture row or a part, Fix Stretched Picture | Drawing, times with cuts and several recordings, snapping and undo tested with generated video. Real camera files not tried |
@@ -610,6 +615,24 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Unsorted**: Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc.
 - **The exports folder**: Finished videos and raw packages go here, inside each project. A new export never replaces an older one.
 
+#### Library
+
+Everything you filmed, in one place. Most of it comes from Footage, the free tool that copies and describes what is on your camera's card. Without Footage, the Library has your own takes and finished videos.
+
+- **The Library** (`Cmd L`): Every clip you have, with its section, its length and how many videos it is in. Click one to play it. Choose Library in the File menu, or click the film beside the sidebar button at the top.
+- **Search your footage**: Type words from a title, a tag, or anything said in a clip. A clip where the words were said opens at that moment.
+- **Filter your footage**: Click a section to see only those clips. Filter has more: where a clip is, its camera, status, idea and tag, and only clips with talking.
+- **Play a clip** (`Space`): Click a clip to play it. Click a line of what was said to jump there, and right-click one to correct it. The left and right arrows go to the next clip. If its drive isn't plugged in, the small preview on this Mac plays.
+- **Edit a clip**: On a clip's page, click its title or summary to change it. Status, idea, sections and tags are there too. To change several clips, Cmd-click them and click Change. Return saves.
+- **Move or delete a clip**: Right-click a clip and choose Move to, or Delete. You're asked first. A moved clip is copied and checked before the old copy goes to the Trash. A deleted one goes to the Trash from everywhere. Their drives must be plugged in. Takes are deleted in your list of takes.
+- **B-roll room**: Only your clips in the B-roll section. Give a clip that section on its page.
+- **Not used yet**: In B-roll. Shows only clips that are in none of your videos.
+- **Finished videos**: Every video exported from your takes, newest first. Play it, copy its caption, or show it in Finder.
+- **Photos**: Photos from your cameras, by day. Click one to see it large. Select some to save the originals to Downloads, or to delete them.
+- **Drives and cards**: At the bottom of the Library's list: your library drive, and if everything still plays without it. Click it for every drive and card, and how much is free.
+- **Plug in a camera's card**: Free the Cam opens on the Library and says how many new clips there are and what is being copied. While you record, nothing changes: it waits until your take is done. This needs Footage, with its automatic import on.
+- **Choose what to keep from a card** (`K`, `D`): If Footage is set to ask, the card's takes show when you plug it in. Keep or delete each one, or press K or D. Nothing happens until you click the button at the bottom, and you're asked before anything is deleted.
+
 #### Import
 
 Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.
@@ -655,6 +678,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Next version**: The Library: everything you filmed, B-roll, finished videos and photos, in the app. Search for anything you said and it plays from there. Plugging in a camera's card opens it.
 - **Version 1.62**: Frame expansion works on vertical takes. Pick Frame: vertical, then Expand the Frame: the video stays vertical, with the scene made above and below your camera. It costs about 25 cents, like any expansion.
 - **Version 1.60**: Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video.
 - **Version 1.53**: Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports.
