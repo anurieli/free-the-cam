@@ -6,7 +6,7 @@ import XCTest
 
 /// Pictures of Home, Ideas, Skills and Styles with made-up content, when RECORDER_SHOTS names a folder.
 @MainActor final class ContentShots: XCTestCase {
-    private final class Feeds: JobsFeed, JobStarter, LibraryFeed {
+    private final class Feeds: JobsFeed, AskStarter, LibraryFeed {
         let changed = PassthroughSubject<Void, Never>().eraseToAnyPublisher()
         let now: Date
         init(_ now: Date) { self.now = now }
@@ -22,9 +22,9 @@ import XCTest
         func stop(_ id: String) {}
         func open(_ id: String) {}
         func start(_ ask: JobAsk) -> Bool { true }
-        var newest: [LibraryClip] { (0..<6).map { .init(id: "\($0)", title: ["Pouring water", "Beans close up", "The street", "Kitchen", "Hands", "Steam"][$0], seconds: Double(8 + $0 * 7), picture: Self.picture(Double($0) / 7)) } }
+        var newest: [HomeClip] { (0..<6).map { .init(id: "\($0)", title: ["Pouring water", "Beans close up", "The street", "Kitchen", "Hands", "Steam"][$0], seconds: Double(8 + $0 * 7), picture: Self.picture(Double($0) / 7)) } }
         var since: Date? { now - 4 * 86_400 }
-        func clip(_ id: String) -> LibraryClip? { newest.first { $0.id == id } }
+        func clip(_ id: String) -> HomeClip? { newest.first { $0.id == id } }
     }
 
     func testShots() async throws {

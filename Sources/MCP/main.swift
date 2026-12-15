@@ -2,6 +2,7 @@ import Agents
 import Document
 import Foundation
 import Ideas
+import Jobs
 
 // Started by an AI program on this Mac. Reads a message per line, and answers on a line. It ends when that program does.
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -18,6 +19,7 @@ let notes = ProcessInfo.processInfo.environment["FREE_THE_CAM_NOTES"].map { URL(
 /// For tests: the three folders, in the order of the stages, with a colon between them.
 let testIdeas = ProcessInfo.processInfo.environment["FREE_THE_CAM_IDEAS"].map { IdeaStore(folders: Dictionary(uniqueKeysWithValues: zip(Idea.Stage.allCases, $0.split(separator: ":").map { URL(fileURLWithPath: String($0)) }))) }
 let server = AgentServer(library: { AgentLibrary(root: root()) }, folder: notes, mayCut: { settings.object(forKey: "agentsCanCut") as? Bool ?? true }, mayRecord: { settings.bool(forKey: "agentsCanRecord") }, kit: { NoteKit.load(settings) },
+                         desk: { JobDesk(store: JobStore(root: root()), isOn: { settings.bool(forKey: "agentsCanWork") }) },
                          ideas: { testIdeas ?? ContentFolders.ideas(settings) })
 while let line = readLine() {
     guard !line.allSatisfy(\.isWhitespace) else { continue }

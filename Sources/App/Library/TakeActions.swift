@@ -54,6 +54,7 @@ extension AppModel {
 
     /// Takes can play parts from another project.
     private func usedElsewhere(_ project: String) -> String? {
+        if let why = jobs.busy(project: Package.url(project, in: library.root)) { return why }
         let here = Set(inProject(project).map(\.movie.lastPathComponent))
         for take in library.takes where take.project != project {
             guard let needs = take.needs else { return "The edits of \(take.title) can't be read, so it isn't safe to delete a project now." }
@@ -330,7 +331,8 @@ extension AppModel {
             }
             return
         }
-        guard let media = edit.media, let package = finished(edit) else { return }
+        guard edit.hasOriginals else { return edit.openOriginals { [weak self] in self?.makeFinished(in: place) } }
+        guard let package = finished(edit), let media = edit.takeOriginals() else { return }
         let take = edit.take
         edit.pause()
         do {

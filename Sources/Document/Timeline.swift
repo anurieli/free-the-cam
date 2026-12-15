@@ -208,6 +208,8 @@ package struct Timeline: Codable, Equatable {
     package var shapes: [String: [ShapeFix]]?
     /// The room the take sits in. nil: none. New in 1.38.
     package var room: RoomRef?
+    /// Zooms, captions, B-roll, pictures, graphics and sounds laid over the take. See `Layer`. New in 1.65.
+    package var layers: [Layer]?
 
     package init() {}
 

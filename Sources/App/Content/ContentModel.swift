@@ -46,7 +46,7 @@ enum ContentRoom: String, CaseIterable, Identifiable {
     @Published private(set) var isRead = false
 
     weak var jobs: JobsFeed? { didSet { listen() } }
-    weak var starter: JobStarter? { didSet { objectWillChange.send() } }
+    weak var starter: AskStarter? { didSet { objectWillChange.send() } }
     weak var library: LibraryFeed? { didSet { listen() } }
 
     let defaults: UserDefaults

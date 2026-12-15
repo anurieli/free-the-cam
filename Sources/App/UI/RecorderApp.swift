@@ -28,6 +28,7 @@ struct RecorderApp: App {
                 Button("Close Script") { model.closeScript() }
                 Divider()
                 ImportMenu(model: model)
+                Button("Library") { model.go(.all) }.keyboardShortcut("l").help(HelpCatalog.tip("The Library"))
             }
             CommandGroup(replacing: .undoRedo) {
                 UndoMenu(model: model)
@@ -63,6 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         Training.migrate()
     }
+
+    /// Footage opens the Library when a camera's card is plugged in.
+    func application(_ application: NSApplication, open urls: [URL]) { urls.forEach(AppModel.shared.openLink) }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 

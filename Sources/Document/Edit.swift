@@ -113,19 +113,20 @@ package struct Edit: Codable, Equatable {
 
     /// Throws when the file is there but cannot be read, so it is never replaced by mistake.
     package static func load(for movie: URL) throws -> Edit {
-        if Package.of(movie) != nil { return try TakeStore.read(movie).edit ?? Edit() }
+        if Package.of(movie) != nil { return (try TakeStore.read(movie).edit ?? Edit()).withLayers(for: movie) }
         let url = url(for: movie)
         guard let data = try SafeFile.read(url, works: { (try? JSONDecoder().decode(Edit.self, from: $0))?.schema == schemaName }) else { return Edit() }
         struct Header: Decodable { let schema: String }
         guard try JSONDecoder().decode(Header.self, from: data).schema == schemaName else { throw NewerFile() }
-        return try JSONDecoder().decode(Edit.self, from: data)
+        return try JSONDecoder().decode(Edit.self, from: data).withLayers(for: movie)
     }
 
     package func save(for movie: URL) throws {
-        if Package.of(movie) != nil { return try TakeStore.update(movie) { $0.edit = self } }
+        let edit = try keepingLayers(for: movie)
+        if Package.of(movie) != nil { return try TakeStore.update(movie) { $0.edit = edit } }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try SafeFile.write(encoder.encode(self), to: Self.url(for: movie))
+        try SafeFile.write(encoder.encode(edit), to: Self.url(for: movie))
     }
 
     package init(schema: String = schemaName, title: String? = nil, timeline: Timeline? = nil, more: [More]? = nil, history: History? = nil, partOf: String? = nil) {

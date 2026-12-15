@@ -4,14 +4,14 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 ## Rules
 
-- The sidebar on the left has the rooms: Home, Ideas, Record, Cutting room, Skills and Styles. Only rooms that work are listed, so without folders of your own there are two: Record and Cutting room. [When each of the others is there](ideas.md). No dimmed rows, nothing says "coming soon". Below them are the last take, How to and Settings. In a window under about 1180 points wide, or 720 high, it shows only icons.
+- The sidebar on the left has the rooms: Home, Ideas, Record, Cutting room and [Jobs](jobs.md), then the [Library](library.md)'s, then Skills and Styles under Know-how. Only rooms that work are listed. [When Home, Ideas, Skills and Styles are there](ideas.md). No dimmed rows, nothing says "coming soon". Below them are your library drive, the last take, How to and Settings. In a window under about 1180 points wide, or 720 high, it shows only icons.
 - A new room is a row in the sidebar. Inside a room the old rule holds: no new top-level button unless it is essential.
 - The wallpaper is behind the whole window, up to its edges, with macOS's three buttons in the sidebar. Dusk is the standard one, then Dune, Night, or a picture of the person's, picked in Settings, Look. Their picture is copied, and the original is never changed.
 - Glass never blurs live: each wallpaper is blurred once, when it is picked. Nothing about the look costs time while recording.
 - White words on glass are at least 4.5 to 1 on every wallpaper, also a white photo: the glass is darkened until they are. With Reduce Transparency panels are solid, and with Increase Contrast they are darker, with a clearer edge.
 - The camera's picture is never tinted, and no glass lies on it.
 - Motion answers a click, takes 150 to 250 ms and never bounces. What a key does is instant.
-- Going from Record to any other room rests the camera. Coming back does not turn it on: only a click on the picture or `R` does. During a take the rooms can't be changed.
+- Going to any other room rests the camera. Coming back does not turn it on: only a click on the picture or `R` does. During a take the rooms can't be changed.
 
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
 - On the editor's bottom bar every button is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.

@@ -20,7 +20,7 @@ import Ideas
 }
 
 /// Starts jobs.
-@MainActor protocol JobStarter: AnyObject {
+@MainActor protocol AskStarter: AnyObject {
     /// false: it didn't start, and has said why.
     @discardableResult func start(_ ask: JobAsk) -> Bool
 }
@@ -29,10 +29,10 @@ import Ideas
 @MainActor protocol LibraryFeed: AnyObject {
     var changed: AnyPublisher<Void, Never> { get }
     /// What came in last, newest first, and since when.
-    var newest: [LibraryClip] { get }
+    var newest: [HomeClip] { get }
     var since: Date? { get }
     /// nil: it isn't in the library any more.
-    func clip(_ id: String) -> LibraryClip?
+    func clip(_ id: String) -> HomeClip?
     func open(_ id: String)
 }
 
@@ -72,7 +72,7 @@ struct PastJob: Identifiable, Equatable {
     var date: Date
 }
 
-struct LibraryClip: Identifiable, Equatable {
+struct HomeClip: Identifiable, Equatable {
     var id: String
     var title: String
     var seconds: Double?

@@ -4,7 +4,7 @@ One folder on this Mac that holds everything the AI features learn from the pers
 
 ## Rules
 
-- The folder is `~/Library/Application Support/Free the Cam/Training/`. It has one folder for each AI feature: `scripts/` (what Generate Script wrote and how the person rated it), `clean-up/` (what the person decided about Clean up's finds) and `frame-expansion/` (what the person said is off with a room). Files and fields: Training data in [FORMAT.md](../../FORMAT.md).
+- The folder is `~/Library/Application Support/Free the Cam/Training/`. It has one folder for each AI feature: `scripts/` (what Generate Script wrote and how the person rated it), `clean-up/` (what the person decided about Clean up's finds) `frame-expansion/` (what the person said is off with a room) and `jobs/` (what the person asked to change in a [job](../jobs.md), a file for each skill). Files and fields: Training data in [FORMAT.md](../../FORMAT.md).
 - It stays on this Mac. The app never sends it anywhere. Parts of it go into a later prompt: the newest ratings and the scripts trained on into Generate Script, a few decisions into Clean up. Only what the person gave there, never a take, a video or a sound.
 - A `README.md` at the top says in plain words what every folder and file is and every field. The app owns it and rewrites it when a new version changes its words.
 - Ratings are always in `scripts/ratings.md`, never in the content library. Styles and audiences stay in the library: they are what the person gives the AI, not what they said about it.

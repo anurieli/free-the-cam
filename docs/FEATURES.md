@@ -68,6 +68,20 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Continue recording](features/editing/add-to-a-take.md) | Carries on from the end, as one video, after a countdown | Built |
 | [Countdown and asking first](features/editing/add-to-a-take.md) | A 3, 2, 1 countdown that replays the last 2 seconds. Record over and Insert ask first, and you can turn that off in Settings | Built |
 
+## Library
+
+| Feature | What it does | Status |
+|---|---|---|
+| [All footage](features/library.md) | Every clip Footage has, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
+| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac when the drive is out | Built, tested |
+| [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
+| [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash | Built, tested |
+| [B-roll](features/library.md) | Only B-roll, and what isn't used yet. Nothing writes where a clip is used yet | Built |
+| [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
+| [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
+| [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep | Built, tested |
+| [A card opens the app](features/library.md) | Plug in a camera's card and the Library shows what is copied. Waits while you record | Built, not tried with a real card |
+
 ## Importing
 
 | Feature | What it does | Status |
@@ -164,6 +178,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
 | [Overlays](features/editing/overlays.md) | The last stage: Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut, as your notes ask. Its own tab with the notes, Make Overlays with Claude and what Claude made | Built |
+| [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, and take back all of a job at once. B-roll from your library comes later | Built |
 | [Overlay instructions and lessons](features/editing/overlays.md) | How you want overlays made, and every note you gave on a result, in the Training folder. Claude reads both first and adds the lessons itself | Built |
 | [Raw files for Claude](features/saving/export.md) | A message that says where the take, the raw files, your cuts and the transcript are | Built |
 | [Exports on the take](features/saving/export.md) | Everything exported from a take, newest first, in its menu, one level: click to play, Copy Caption under it, Show in Finder. Includes reels and other edits Claude made from the take | Built |
@@ -183,10 +198,20 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch, on Settings, AI, Learning | Built |
 | [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
 | [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
+| [Agents add layers](features/editing/agents.md) | `get_layers` and `set_layers`: Claude lays what it made over your take, only from its own job's folder | Built |
 | [Agents edit](features/editing/agents.md) | Let agents edit directly. What Claude cut is in Items, with one button to undo it all | Built |
 | [Agents record](features/editing/agents.md) | Let agents start recordings, off until you turn it on. The window comes to the front and counts down from 3 | Built |
 | [Agents import](features/editing/agents.md) | Claude imports a video you name, or attaches a camera file to a take | Built |
 | [Agents read notes and color](features/editing/agents.md) | Claude reads and adds notes, and reads and sets color | Built |
+
+## Jobs
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Jobs](features/jobs.md) | Claude makes something from your takes in the background. One room for all of them, with search and filters. Off until you turn it on | Built, tested. Nothing in the app starts one yet except the room's Continue and changes; Home's box will |
+| [Limits on a job](features/jobs.md#the-limits) | macOS's sandbox: it writes only in its own folder, can't change a recording, can't send or post, can't read passwords | Built, tested, also once with the real Claude Code |
+| [Answer and change](features/jobs.md) | A question is answered in its row. Say what to change for a new version, kept as a lesson for that skill | Built, tested |
+| [Jobs from your own sessions](features/editing/agents.md) | An AI program writes down what it makes, and it shows up in Jobs | Built, tested |
 
 ## Takes, projects and settings
 
@@ -197,6 +222,6 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
-| [Rooms](features/window.md) | A sidebar with Record and the Cutting room, the last take, How to and Settings. Only icons in a small window | Built |
+| [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, your drive, the last take, How to and Settings. Only icons in a small window | Built |
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

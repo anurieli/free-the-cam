@@ -28,7 +28,9 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Bring in a video filmed somewhere else.** Filmed on a real camera? Import its file, or attach it to the take you recorded here. It's lined up with your mic by sound, part by part if you paused, and your cuts stay. The original is never moved.
 
-**Two rooms.** Record is where you film. The Cutting room has every take as a card, and it's where you edit them. Put a wallpaper behind them: Dusk, Dune, Night or a picture of yours.
+**Rooms.** Record is where you film. The Cutting room has every take as a card, and it's where you edit them. The Library has everything else you filmed. Put a wallpaper behind them: Dusk, Dune, Night or a picture of yours.
+
+**Library.** Everything you filmed, in one place. With Footage, the free tool that copies and describes your camera's card, every clip is there to play, search by what was said, sort and tidy up, even with the drive unplugged. Without it, your takes and finished videos are.
 
 **Edit.** Open a take to play it with the cuts skipped. Cut, split, move a part, make it shorter, duplicate it, silence the voice, and clean up the sound. Record over a part, insert one you forgot, or continue from the end. Undo anything, even after you quit. Your recording is never changed.
 
@@ -52,7 +54,11 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Send it off.** Export a finished video or just the voice. Or a raw package with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
 
+**Layers.** What Claude puts over your take (zooms, captions, pictures, graphics and sounds) stays in pieces. Click one in the words or under the timeline to move, trim, resize, change or delete it, or take back everything Claude added with one button.
+
 **Overlays.** The last stage of editing. Write notes on the picture where something should go, open the Overlays tab and click Make Overlays with Claude. Claude adds the captions, logos, graphics, b-roll and sound effects your notes ask for on top of your finished cut, and never changes your cuts. It reads how you like overlays made, and every note you gave it before, so you never say the same thing twice. When Claude makes a reel from a take, it lands in the take's project and shows under Exports in the take's menu, with its caption ready to copy.
+
+**Let Claude work in the background.** If you turn it on, Claude makes things from your takes while you do something else. Jobs shows every step, every file and what it cost. It can't change a recording, post, or send for you, and macOS's sandbox holds it to that. You need Claude Code.
 
 **Let AI help, if you want.** It finds ums, slips and rambles and tells you why. Use the Claude or ChatGPT plan you already pay for, with no API key, or a free model on your Mac with Ollama or Apple's AI. Connect Claude over MCP and ask it to read your takes, edit them and import videos. It can start a recording too, if you turn that on. Transcripts are made on your Mac.
 

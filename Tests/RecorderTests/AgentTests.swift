@@ -68,7 +68,7 @@ final class AgentTests: XCTestCase {
         let tools = try await ask(s, "tools/list")
         let names = ((tools["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
         XCTAssertEqual(names, ["list_projects", "list_takes", "get_transcript", "suggest_cuts", "apply_cuts", "restore", "add_stars", "rename_take", "get_notes", "add_note", "get_color", "set_color",
-                               "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file",
+                               "get_layers", "set_layers", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file",
                                "list_ideas", "get_idea", "add_idea", "update_idea"])
     }
 
@@ -279,6 +279,70 @@ final class AgentTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testLayers() async throws {
+        let project = try XCTUnwrap(Package.of(movie)), assets = project.appendingPathComponent("jobs/job-1/assets")
+        try fm.createDirectory(at: assets, withIntermediateDirectories: true)
+        try Data([1]).write(to: assets.appendingPathComponent("list.mov"))
+        try Data([1]).write(to: project.appendingPathComponent("secret.mov"))
+        try fm.createSymbolicLink(at: assets.appendingPathComponent("link.mov"), withDestinationURL: project.appendingPathComponent("secret.mov"))
+        try Edit(timeline: Timeline(), more: [.init(file: "REC_more.mov", length: 12)]).save(for: movie)
+        func set(_ layers: Any, job: String = "job-1", on: Bool = true) async throws -> (text: String, wrong: Bool) {
+            let r = try await call(server(mayCut: on), "set_layers", ["take": id, "job": job, "layers": layers])
+            _ = AppModel.takeNotes(in: notes, for: [item], open: nil, mayCut: true)
+            return r
+        }
+        func now() throws -> [Layer] { try Edit.load(for: movie).timeline?.layers ?? [] }
+        let caption: [String: Any] = ["id": "c1", "kind": "caption", "start": 1, "end": 2, "text": "three things", "style": "Glow serif", "shine": 3]
+        let graphic: [String: Any] = ["kind": "graphic", "start": 3, "end": 5, "asset": ["file": "list.mov"], "box": ["x": 0.1, "y": 0.1, "width": 0.5, "height": 0.5]]
+        let off = try await set([caption], on: false)
+        XCTAssertTrue(off.wrong && off.text.contains("Let agents edit directly"))
+        for (bad, why) in [
+            (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "../../../secret.mov"]], "no .."), (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "link.mov"]], "no links"),
+            (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "/etc/hosts"]], "real file"), (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "nope.mov"]], "there is no nope.mov"),
+            (["kind": "broll", "start": 1, "end": 2, "clip": "/Volumes/x/a.mov"], "not a path"), (["kind": "broll", "start": 1, "end": 2], "needs clip"), (["kind": "hologram", "start": 1, "end": 2], "kind is"),
+            (["kind": "zoom", "start": 5, "end": 2], "later end"), (["kind": "zoom", "start": 50, "end": 60], "later end"), (["kind": "zoom", "start": 1, "end": 2, "amount": 9], "amount"), (["kind": "caption", "start": 1, "end": 2], "needs text"),
+            (["kind": "caption", "start": 1, "end": 2, "text": "x", "box": ["x": 120, "y": 800, "width": 800, "height": 200]], "not in pixels"),
+        ] as [([String: Any], String)] {
+            let r = try await set([caption, bad])
+            XCTAssertTrue(r.wrong && r.text.contains(why) && r.text.hasPrefix("Layer 2"), r.text)
+        }
+        for job in ["", "you", "../job-1", ".hidden"] { let r = try await set([caption], job: job); XCTAssertTrue(r.wrong, job) }
+        XCTAssertEqual(try now(), [])
+
+        let ok = try await set([caption, graphic])
+        XCTAssertFalse(ok.wrong, ok.text)
+        XCTAssertEqual(try now().map(\.by), ["job-1", "job-1"])
+        XCTAssertEqual(try now().last?.asset, .init(job: "job-1", file: "list.mov"))
+        let read = try await call(server(), "get_layers", ["take": id])
+        XCTAssertFalse(read.wrong)
+        XCTAssertTrue(read.text.contains("freethecam.layers/1") && read.text.contains("shine"), read.text)
+
+        // A second job and the person are left alone when the first one sends its layers again.
+        var edit = try Edit.load(for: movie)
+        edit.timeline?.addLayer(Layer(.zoom, start: 6, end: 7, id: "mine"))
+        try edit.save(for: movie)
+        _ = try await set([["kind": "zoom", "start": 8, "end": 9]], job: "job-2")
+        _ = try await set([["id": "c1", "kind": "caption", "start": 1, "end": 2, "text": "four things"], ["id": "mine", "kind": "zoom", "start": 2, "end": 3]])
+        XCTAssertEqual(try now().map(\.by), ["you", "job-2", "job-1", "job-1"])
+        XCTAssertEqual(Set(try now().map(\.id)).count, 4)
+        XCTAssertEqual(try now()[2].words, "four things")
+        _ = try await set([] as [Any])
+        XCTAssertEqual(try now().map(\.by), ["you", "job-2"])
+        edit = try Edit.load(for: movie)
+        XCTAssertEqual(edit.undo()?.hasSuffix("Take Layers Away"), true)
+        XCTAssertEqual(edit.timeline?.layers?.count, 4)
+
+        // Written straight into the folder, past the checks: a path out is still never opened.
+        var out = Layer(.graphic, start: 1, end: 2, by: "you")
+        out.asset = .init(job: "../..", file: "../../secret.mov")
+        _ = try AgentNote(take: id, from: "x", apply: true).with(.init(job: "job-3", layers: [out])).leave(in: notes)
+        _ = AppModel.takeNotes(in: notes, for: [item], open: nil, mayCut: true)
+        let sneaked = try XCTUnwrap(try now().last)
+        XCTAssertEqual(sneaked.by, "job-3")
+        XCTAssertNil(Layer.find(try XCTUnwrap(sneaked.asset), near: movie))
+    }
+
     /// While the take is open in the editor.
     @MainActor
     func testOpenTake() async throws {
@@ -323,4 +387,8 @@ final class AgentTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: file), Data(bad.utf8))
         }
     }
+}
+
+private extension AgentNote {
+    func with(_ layers: LayerChange) -> AgentNote { var n = self; n.layers = layers; return n }
 }

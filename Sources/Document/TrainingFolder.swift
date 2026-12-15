@@ -12,6 +12,7 @@ import Foundation
 ///       frame-expansion/            what was said is off with a room, one folder each
 ///       overlays/instructions.md    how the person wants overlays made, theirs to edit
 ///       overlays/lessons.md         every note on an overlays result, added by Claude
+///       jobs/<skill>.md             what the person asked to change in a job made with that skill
 ///
 /// Every writer gets its place from here. It lives in `Document` because both `Assist` and `Render` write in it.
 package struct TrainingFolder: Sendable {
@@ -50,6 +51,39 @@ package struct TrainingFolder: Sendable {
     package var overlays: URL { root.appendingPathComponent("overlays", isDirectory: true) }
     package var overlayInstructions: URL { overlays.appendingPathComponent("instructions.md") }
     package var overlayLessons: URL { overlays.appendingPathComponent("lessons.md") }
+
+    package var jobs: URL { root.appendingPathComponent("jobs", isDirectory: true) }
+
+    // MARK: Jobs
+
+    /// What the person asked to change before, when this skill was used. A name can't lead anywhere else.
+    package func jobLessonsFile(_ skill: String) -> URL {
+        let name = String(skill.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) || $0 == "-" || $0 == "_" ? $0 : "-" }.prefix(60))
+        return jobs.appendingPathComponent((name.isEmpty ? "no-skill" : name) + ".md")
+    }
+
+    /// Newest first.
+    package func jobLessons(_ skill: String) -> [String] {
+        ((try? String(contentsOf: jobLessonsFile(skill), encoding: .utf8)) ?? "").split(separator: "\n").filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) }
+    }
+
+    /// On top of the others. A line the person took out or changed stays that way.
+    package func addJobLesson(_ text: String, skill: String, day: Date = Date()) {
+        let words = text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        guard !words.isEmpty else { return }
+        let url = jobLessonsFile(skill), f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let old = try? String(contentsOf: url, encoding: .utf8)
+        // It's there, but can't be read: it isn't written over.
+        guard old != nil || !FileManager.default.fileExists(atPath: url.path) else { return }
+        let start = "# Lessons for \(skill)\n\nWhat you asked to change in a job is added here, newest first. Claude reads it before the next job with this skill. You can edit or delete any line.\n\n"
+        var all = old ?? start
+        let line = "- \(f.string(from: day)): \(words)\n"
+        if let first = all.range(of: "\n- ") { all.insert(contentsOf: line, at: all.index(after: first.lowerBound)) } else { all += (all.hasSuffix("\n") ? "" : "\n") + line }
+        try? FileManager.default.createDirectory(at: jobs, withIntermediateDirectories: true)
+        try? Data(all.utf8).write(to: url, options: .atomic)
+    }
 
     // MARK: Overlays
 
@@ -160,6 +194,10 @@ package struct TrainingFolder: Sendable {
 
     - `instructions.md`: how you want overlays made. Yours to edit. The app makes it once and never writes over it.
     - `lessons.md`: every note you gave Claude on a result, one dated line each, newest first. Claude adds them. Edit or delete any line.
+
+    ## jobs/
+
+    One `.md` file for each skill a background job used, like `short-form-cut.md`. Every time you say what to change on a job's page, your words are added as a dated line, newest first. Claude reads them before the next job with that skill. Edit or delete any line.
     """
 
     // MARK: Moving the old places in
