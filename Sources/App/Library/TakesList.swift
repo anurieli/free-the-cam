@@ -71,7 +71,7 @@ struct TakesList: View {
         }
         .padding(2).padding(.bottom, 12)
         // The arrow keys go up and down by a row.
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { model.gridColumns = max(1, Int(($0 - 4 + Self.space) / (least + Self.space))) }
+        .onGeometryChange(for: Int.self) { [least] in max(1, Int(($0.size.width - 4 + Self.space) / (least + Self.space))) } action: { model.gridColumns = $0 }
     }
 
     private var empty: some View {

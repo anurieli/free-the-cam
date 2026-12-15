@@ -22,6 +22,7 @@ struct LookSettings: View {
             KitLine()
             Text("Free the Cam follows Reduce Transparency, Increase Contrast and Reduce Motion in System Settings, Accessibility.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            Button("How the wallpaper works") { AppModel.shared.openHowTo("Wallpaper") }.buttonStyle(.kitLink)
         }
         .padding(24)
         .frame(width: 640, alignment: .leading)

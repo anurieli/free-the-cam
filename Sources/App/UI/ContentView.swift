@@ -21,6 +21,19 @@ struct ContentView: View {
     }
 }
 
+/// A few words that go away by themselves, such as "Copied".
+struct FlashWords: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.system(size: 20, weight: .semibold)).multilineTextAlignment(.center)
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            .background(.black.opacity(0.75), in: Capsule())
+            .allowsHitTesting(false)
+    }
+}
+
 struct MainView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
@@ -42,6 +55,7 @@ struct MainView: View {
                         EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)).opacity(model.recording ? 0 : 1).allowsHitTesting(!model.recording)
                     } else if model.showTakes {
                         TakesList(model: model, library: model.library)
+                            .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
                     }
                 }
             }
