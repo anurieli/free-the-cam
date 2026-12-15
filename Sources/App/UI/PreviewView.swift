@@ -242,7 +242,7 @@ struct PreviewArea: View {
             .allowsHitTesting(false)
         }
         .background(Color.black)
-        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     @ViewBuilder private var emptyMessage: some View {
@@ -251,7 +251,7 @@ struct PreviewArea: View {
                 VStack(spacing: 10) {
                     Image(systemName: "video.slash").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
                     message("The camera and mic are off")
-                    Text("Click to turn them on. Or press R to record.").font(.system(size: 17)).foregroundStyle(.white.opacity(0.6))
+                    Text("Click to turn them on. Or press R to record.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -275,13 +275,13 @@ struct PreviewArea: View {
         } else if model.cameras.isEmpty {
             VStack(spacing: 10) {
                 message("No camera found")
-                Text("Plug one in and turn it on. If it has a webcam mode, choose that.").font(.system(size: 17)).foregroundStyle(.white.opacity(0.6))
+                Text("Plug one in and turn it on. If it has a webcam mode, choose that.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
             }
         }
     }
 
     private func message(_ text: String) -> some View {
-        Text(text).font(.system(size: 28, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+        Text(text).font(.system(size: 26, weight: .light)).foregroundStyle(.white.opacity(0.9))
     }
 }
 
@@ -311,7 +311,7 @@ struct Badge: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 20, weight: .bold))
+            .font(.system(size: 15, weight: .bold))
             .foregroundStyle(.black)
             .padding(.horizontal, 14).padding(.vertical, 6)
             .background(color, in: Capsule())
@@ -330,13 +330,13 @@ struct RecBadge: View {
         case .finishing: Badge("Saving...", color: .white)
         case .recording, .paused:
             HStack(spacing: 10) {
-                Circle().fill(state == .recording ? Color.red : .yellow).frame(width: 16, height: 16)
+                Circle().fill(state == .recording ? Kit.red : Kit.amber).frame(width: 11, height: 11)
                 Text(state == .recording ? "REC" : "PAUSED")
                 Text(clockText(base + clock.time)).monospacedDigit()
             }
-            .font(.system(size: 22, weight: .bold))
+            .font(.system(size: 17, weight: .bold))
             .foregroundStyle(.white)
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .padding(.horizontal, 14).padding(.vertical, 7)
             .background(.black.opacity(0.7), in: Capsule())
         }
     }

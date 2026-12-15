@@ -88,7 +88,7 @@ struct EverywhereSheet: View {
             Text("Only from Free the Cam: \(sizeText(what.bytes)), and Footage keeps its \(what.copies.count == 1 ? "copy" : "copies").\nEverywhere: \(sizeText(what.bytes + what.copies.reduce(0) { $0 + $1.size })). Both go to the Trash, with edits and exports, and you can put them back.")
                 .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             Text(away.isEmpty ? "Deleting everywhere may leave no full-quality copy. Once you empty the Trash, it's gone." : "To delete everywhere, plug in \(away.formatted(.list(type: .and))) first.")
-                .font(.system(size: 12, weight: .semibold)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.warn).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Cancel", role: .cancel) { model.trashing = nil }.keyboardShortcut(.cancelAction).help("Deletes nothing.")
                 Spacer()
@@ -101,7 +101,7 @@ struct EverywhereSheet: View {
                     model.trashing = nil
                     model.trash(what.takes)
                 }
-                .keyboardShortcut(.defaultAction).help("Moves it to the Trash here. Footage keeps its copy.")
+                .buttonStyle(.pillMain).keyboardShortcut(.defaultAction).help("Moves it to the Trash here. Footage keeps its copy.")
             }
         }
         .padding(20).frame(width: 480)
@@ -111,7 +111,7 @@ struct EverywhereSheet: View {
         HStack {
             Text(name).lineLimit(1).truncationMode(.middle)
             Spacer()
-            Text([place, sizeText(size)].compactMap { $0 }.joined(separator: ", ")).foregroundStyle(.secondary).lineLimit(1)
+            Text([place, sizeText(size)].compactMap { $0 }.joined(separator: ", ")).foregroundStyle(.quiet).lineLimit(1)
         }
         .font(.system(size: 12))
     }

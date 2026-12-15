@@ -159,8 +159,7 @@ extension AppModel {
         footageStatus[name] = status
         if status == .saved { sent.insert(name) }
         if case let .failed(why) = status {
-            showTakes = true
-            if !library.shown.contains(where: { $0.name == name }) { problem = "Could not send a take to Footage: \(why)" }
+            problem = "Could not send a take to Footage: \(why)"
         }
     }
 

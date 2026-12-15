@@ -28,6 +28,8 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Bring in a video filmed somewhere else.** Filmed on a real camera? Import its file, or attach it to the take you recorded here. It's lined up with your mic by sound, part by part if you paused, and your cuts stay. The original is never moved.
 
+**Two rooms.** Record is where you film. The Cutting room has every take as a card, and it's where you edit them. Put a wallpaper behind them: Dusk, Dune, Night or a picture of yours.
+
 **Edit.** Open a take to play it with the cuts skipped. Cut, split, move a part, make it shorter, duplicate it, silence the voice, and clean up the sound. Record over a part, insert one you forgot, or continue from the end. Undo anything, even after you quit. Your recording is never changed.
 
 **Frame expansion.** Film in a corner and look like you filmed in a big office. Pick Frame: expanded, click Expand the Frame, and the AI paints a bigger scene around your frame. Your own picture is always the real one. It is the same room every time, with the same desk, laptop, mug, poster, plant and bookcase, so two takes look like one room. Every room is kept as a setting: click it on any take, and if that take is framed differently it is made again to fit, with the same desk. If a room is not good, click Give feedback and write what is off: it is kept on your Mac with the room's pictures, for the next round of fixes. It needs a KIE key, and a room costs about 25 cents, up to 50 if a picture has to be made again.

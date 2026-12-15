@@ -27,7 +27,7 @@ struct FoundSection: View {
             header(left: left, found: found, pauses: pauses)
             FinderState(finder: finder)
             if left == 0 {
-                Text(empty).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(empty).font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             } else {
                 LazyVStack(spacing: 6) {
                     if kind == .pauses {
@@ -49,7 +49,7 @@ struct FoundSection: View {
             Button { rules = true } label: { Image(systemName: "gearshape") }
                 .buttonStyle(.borderless).focusable(false)
                 .howTo(settingsHelp.0, settingsHelp.1).accessibilityLabel("\(kind.label) settings")
-                .popover(isPresented: $rules, arrowEdge: .leading) { VStack(alignment: .leading, spacing: 12) { settings; declined }.padding(16).frame(width: 260) }
+                .popover(isPresented: $rules, arrowEdge: .leading) { VStack(alignment: .leading, spacing: 12) { settings; declined }.padding(16).frame(width: 260).kitSheet() }
             Button { edit.lookAgain(kind) } label: { Image(systemName: "arrow.clockwise") }
                 .buttonStyle(.borderless).focusable(false)
                 .disabled(finder.done != nil || edit.cleaner.done != nil)
@@ -106,7 +106,7 @@ struct FoundSection: View {
         case .repeats: RepeatSettings()
         case .pauses: PauseTools()
         case .fillers: FillerSettings()
-        default: Text("Nothing to set here.").font(.callout).foregroundStyle(.secondary)
+        default: Text("Nothing to set here.").font(.callout).foregroundStyle(.quiet)
         }
     }
 
@@ -149,7 +149,7 @@ struct PauseRow: View {
         VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Pause").font(.system(size: 13, weight: .semibold))
-                Text("\(clockText(first)), \(String(format: "%.1f s", pause.length))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                Text("\(clockText(first)), \(String(format: "%.1f s", pause.length))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.quiet)
             }
             Flow(spacing: 6) {
                 Button("Cut") { edit.cutPause(pause) }.howTo("Cut it or not", "Takes this pause out of the video.")
@@ -159,7 +159,7 @@ struct PauseRow: View {
         .controlSize(.small).focusable(false)
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+        .plate(10)
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(.orange, style: .init(lineWidth: 2, dash: [5, 4])))
         .contentShape(Rectangle())
         .onTapGesture {
@@ -201,7 +201,7 @@ struct RepeatSettings: View {
         VStack(alignment: .leading, spacing: 12) {
             Stepper("Within \(Int(within)) seconds", value: $within, in: 10...300, step: 10)
             Stepper("\(Int((alike * 100).rounded()))% the same words", value: $alike, in: 0.5...1, step: 0.05)
-            if note { Text("Click Check again to use these.").font(.system(size: 11)).foregroundStyle(.secondary) }
+            if note { Text("Click Check again to use these.").font(.system(size: 11)).foregroundStyle(.quiet) }
         }
     }
 }
@@ -221,7 +221,7 @@ struct FillerSettings: View {
             }
             .pickerStyle(.segmented).labelsHidden().accessibilityLabel("How many fillers to cut").howTo("How tight")
             Toggle("Keep breaths", isOn: $breaths).howTo("Keep breaths")
-            if note { Text("Click Check again to use these.").font(.system(size: 11)).foregroundStyle(.secondary) }
+            if note { Text("Click Check again to use these.").font(.system(size: 11)).foregroundStyle(.quiet) }
         }
     }
 }

@@ -1,14 +1,23 @@
 # The window
 
-Everything fits, at any size.
+Everything fits, at any size. One wallpaper, with glass on it.
 
 ## Rules
 
+- The sidebar on the left has the rooms: Record and Cutting room. Only rooms that work are listed. No dimmed rows, nothing says "coming soon". Below them are the last take, How to and Settings. In a window under about 1180 points wide, or 720 high, it shows only icons.
+- A new room is a row in the sidebar. Inside a room the old rule holds: no new top-level button unless it is essential.
+- The wallpaper is behind the whole window, up to its edges, with macOS's three buttons in the sidebar. Dusk is the standard one, then Dune, Night, or a picture of the person's, picked in Settings, Look. Their picture is copied, and the original is never changed.
+- Glass never blurs live: each wallpaper is blurred once, when it is picked. Nothing about the look costs time while recording.
+- White words on glass are at least 4.5 to 1 on every wallpaper, also a white photo: the glass is darkened until they are. With Reduce Transparency panels are solid, and with Increase Contrast they are darker, with a clearer edge.
+- The camera's picture is never tinted, and no glass lies on it.
+- Motion answers a click, takes 150 to 250 ms and never bounces. What a key does is instant.
+- Going to the Cutting room rests the camera, and coming back turns it on again if it was on. During a take the rooms can't be changed.
+
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
-- On the editor's bottom bar, Record and Play are the big ones. Every other button, from Cut in to Export, is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.
-- The bottom bar holds no button for something that has a tab at the top right.
+- On the editor's bottom bar every button is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.
+- The bottom bar holds no button for something that has a tab on the words panel, or a place by the picture: Play, the frame and the cuts are under the picture, and Export is at the top.
 - When there is less room, in this order: text, buttons and panels shrink, then rows of controls go onto more lines. The picture gives up its room first.
-- Only lists and long texts scroll. So do the AI and Notes tabs of Settings.
+- Only lists and long texts scroll. So do the AI and Notes tabs of Settings. The Cutting room scrolls its cards.
 - Anything that changes many times a second (levels, clocks, the playhead) must not make the window measure itself again: put it in `apart()` or `SteadyText`. Hidden views get no updates.
 - Every control has a tooltip, and `?` explains what the mouse is on.
 - A newer app in `~/Library/Application Support/Free the Cam/Update` is an update. It must have the same bundle id, a higher version and a whole signature. A Restart now button switches to it, and so does quitting. The old one stays in `Update/Old`. Nothing is downloaded, and nobody is asked: someone has to put it there.
@@ -22,6 +31,8 @@ Everything fits, at any size.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-15 | Ariel wanted the whole app to look like the one-content-app mockup, and more rooms are coming. The rule was "keep the window simple, no new top-level button". | The rule is bent for rooms only: the sidebar holds them, and each must work before it is listed. Inside a room the rule stands. The gear, the help button and the takes list moved into the sidebar and the Cutting room. |
+| 2026-12-15 | The mockup's glass is blurred live, and its words are white on whatever is behind. | The wallpaper is blurred once, and darkened behind panels until white words can be read, so panels are a bit darker than in the mockup. |
 | 2026-12-13 | On the editor's bottom bar the editing buttons were squeezed to "Cu..." and "Rec...", since all seven got the room of one. Color and Sound repeated the tabs above. | Color and Sound are gone from the bar, and the rest are one size, bigger, in a standard row. |
 | 2026-12-10 | The Sound stop opened Items for a take with no voice, since the Sound tab is offered only for one with a voice. | The Sound stop is skipped for a take with no voice of its own. |
 | 2026-12-10 | Sound was new and the editor tour did not mention it. | The editor tour has a Sound stop after Color, which opens the Sound tab. The editor tour is now up to 9 stops. |
@@ -35,5 +46,7 @@ Everything fits, at any size.
 | 2026-12-13 | Claude edit in the AI list. | Overlays, with the Claude connection and how Claude makes overlays. |
 
 ## Code
+
+`Sources/App/Look` is the kit: wallpaper, glass, pills and type. `Sidebar.swift` has the rooms (`AppRoom`) and puts macOS's buttons in place. `StageLayout.swift` places the picture, the side panel, the timeline and the buttons, for Record and for the editor. `LookSettings.swift` is Settings, Look. `RoomShotsTests` makes a picture of every room on every wallpaper, at four sizes.
 
 `Fit.swift`, with `ButtonRow`. Views read `fit` from the environment: 1 in a big window, 0.6 in the smallest. `testShots` checks the sizes. `apart()` and `SteadyText` are in `MetersView.swift`. `Updater.swift` switches versions. `Tour.swift` has the tour and `.tourStop`. `AISettings.swift` has the AI tab and `AISettingsButton`.

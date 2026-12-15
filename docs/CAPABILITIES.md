@@ -60,6 +60,15 @@ Everything fits in the window at any size down to 800 by 600. Tested at six size
 
 All built: a How to card, tooltips on everything, `?` to read more about what the mouse is on, live preview, picture size and real frame rate, dropped frames, file size, free space, mic level with a clip warning, a red banner while muted, a timeline of pauses, mutes, cuts and stars, and a list of saved takes.
 
+### Rooms and wallpaper
+
+| What | How | Status |
+|---|---|---|
+| Go between Record and the Cutting room. The camera rests in the Cutting room | The sidebar | Built |
+| Open the take you recorded last | The card at the bottom left | Built |
+| Put Dusk, Dune, Night or your own picture behind the window | Settings, Look | Tested: words are readable on each, also on a white photo |
+| Solid panels, stronger contrast, no motion | macOS's Accessibility settings | Contrast tested, the rest built |
+
 ### Tour and help
 
 | What | How | Status |
@@ -255,8 +264,9 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 
 | What | How | Status |
 |---|---|---|
-| Sort takes into projects, each one a folder | Menu and plus button above the list | Tested |
-| See length, size and folder | Takes list | Size tested, the rest built |
+| See every take as a card, with its length, size and version | Cutting room | Pictures of it tested at four sizes, clicks built |
+| Move between takes with the arrow keys, and open one | Arrows, `Return` | Built |
+| Sort takes into projects, each one a folder | The project's name at the top | Tested |
 | Rename a take | Click its name in the editor, or double-click it in the list | Saving tested, typing built |
 | Move takes and their parts to another project, and back | Right-click, or the three dots | Tested, menu and Move back built |
 | Show, save, send or trash takes and projects from a menu | Right-click, or the three dots | Built |
@@ -316,11 +326,17 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 - **1. Record** (`R`): Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop.
 - **2. Messed up? Mark it** (`X`): Press X, then say it again. The sentence you just said is marked to cut. Or press E to go back and fix it right away, then E again to keep recording.
-- **3. Fix it**: Click a take to open it. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo.
-- **4. Get help with the cuts**: Click Transcript, then Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back.
+- **3. Fix it**: Open the Cutting room and click a take. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo.
+- **4. Get help with the cuts**: In the take, click Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back.
 - **5. Send it off**: Click Export. Final video is ready to post. Raw package is for an editor.
 - **Show the tour**: Under Help, choose Show Tour. It points at each part of the window and says what it does. There is one for recording and one for editing a take. Show Notes Tour is only about notes.
 - **Not sure what something does?** (`?`): Rest the mouse on it to find out. Then press ? to read more about it here.
+
+#### The window
+
+- **Record and Cutting room**: The two rooms, on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Stop a take before you change rooms.
+- **Last take**: The card at the bottom left opens the take you recorded last.
+- **Wallpaper**: In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it.
 
 ### Recording
 
@@ -331,7 +347,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Continue recording after a pause** (`Return`): While a new take is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
 - **Play back while paused** (`Space`): While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
 - **Stop** (`Cmd .`): Ends the take and saves it.
-- **If something goes wrong**: Your take is saved while you record. If the app or your Mac stops, open Free the Cam again: the take is in the list, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
+- **If something goes wrong**: Your take is saved while you record. If the app or your Mac stops, open Free the Cam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
@@ -346,7 +362,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: expanded widens your frame with a bigger scene made by AI.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
-- **Levels**: The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
+- **Levels**: The Audio bar under the picture is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **No picture**: Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
 
 #### Marking mistakes
@@ -445,7 +461,7 @@ Forgot something, or want to say it better? To move a part, split the take with 
 
 #### Transcript
 
-Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.
+Cut your video by deleting words. Open a take: the words are beside the picture, under Transcript. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.
 
 - **Make transcript**: Turns what you said into text. The first time, it downloads Bark, a free speech model that keeps your ums and repeats. It's 420 MB. Parts you add or record over are included.
 - **Cut words** (`Delete`, `X`): Drag over the words first. Cut words are crossed out.
@@ -460,7 +476,7 @@ Cut your video by deleting words. Open a take and click Transcript at the top ri
 
 Everything you did to a take is listed at the right: finds, cuts, masking, stars and more.
 
-- **Pick a type**: Repeats, Pauses, Fillers and Slips list what was found to cut, with a number for how many are still left. Under each is Already cut. Masking and stars are next to them. Click one to see its list. My cuts, the ones you made, is a button at the top, next to Show cuts.
+- **Pick a type**: Repeats, Pauses, Fillers and Slips list what was found to cut, with a number for how many are still left. Under each is Already cut. Masking and stars are next to them. Click one to see its list. My cuts, the ones you made, is a button by the picture, next to Show cuts.
 - **Pick several** (`Cmd click`, `Shift click`): Click one to go there. Hold Cmd or Shift and click more, then press Delete.
 - **Cut it or not**: A part with a dashed edge was found and is not cut yet. Click Cut to take it out of the video, or Don't cut to keep it. It is not found again, also after Check again or Clean up. Show declined, in the gear, brings it back. Click a row to hear it play from a second before.
 - **Cut long pauses**: Under Pauses. The gear sets how long a silence has to be. They are found by themselves in the video as it is now, so a silence where two parts meet counts too. With a transcript, a faint noise where nobody speaks, like a tick or a chair, counts as silence. Click Cut on one, or Cut all. The number counts only the ones left.
@@ -472,7 +488,7 @@ Everything you did to a take is listed at the right: finds, cuts, masking, stars
 - **Undo a cut**: Takes a cut out of the video again. If it was found, it goes back to the list of finds. A cut you made yourself is just removed.
 - **Check again**: The round arrow next to the gear. Looks again at the video as it is now, for this list only. Repeats and slips use the AI you picked, so the text of your transcript goes to it when that is Claude or ChatGPT. Pauses are counted again.
 - **Where a part meets the recording**: After you insert, record over or keep recording, the few seconds on each side of where the new part meets the recording are checked, by the words alone. Words the new part says again are listed under Repeats, and the copy in the original recording is the one to cut, because the new part is the newest. A sentence left unfinished at the join is listed under Slips. Nothing is cut and nothing is sent anywhere. They are listed again when a part is added, changed or removed. Check again on Repeats or Slips looks again. Clean up cuts them too, and Don't cut keeps them out.
-- **My cuts**: At the top, next to Show cuts. It lists the cuts you made yourself, by hand or by deleting words in the transcript. Undo takes one out, and Undo all takes every one out. Click a cut on the timeline to see it in Items too.
+- **My cuts**: By the picture, next to Show cuts. It lists the cuts you made yourself, by hand or by deleting words in the transcript. Undo takes one out, and Undo all takes every one out. Click a cut on the timeline to see it in Items too.
 - **Show declined**: In the gear of each list. Finds you said Don't cut to are not found again. This puts them back in the list.
 
 #### Masking
@@ -580,7 +596,7 @@ It reads your transcript and cuts what you don't need. Cmd Z brings it all back,
 
 All of this is optional. Use the AI you already have, or a free one on your Mac.
 
-- **AI settings**: Click the gear at the top, then AI. The list on the left has Connections, About you, a page for each feature, and Learning. Every gear next to an AI feature opens its own page.
+- **AI settings**: Click Settings at the bottom left, then AI. The list on the left has Connections, About you, a page for each feature, and Learning. Every gear next to an AI feature opens its own page.
 - **Show the run log**: In Settings, AI, Clean up, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac.
 - **Connect an AI**: In Settings, AI, Connections, the only place to connect one. Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key, or Claude with your own API key, which Anthropic charges. They get the words of your transcript and script, but not your video or sound. Ollama is free and nothing leaves this Mac, but it misses more. The KIE key, for frame expansion, goes here too. Each one says whether it is connected. Default AI is what every feature uses unless its own page picks another. With nothing connected, Apple's AI is used for what it can do.
 - **Pick the AI for a feature**: At the top of each feature's page in Settings, AI: Clean up, Fillers and repeats, and Scripts. Uses lists Default and each connected AI that can do the job, and Model picks which of its models this feature uses. If the one you picked isn't connected, the page says what is used instead. An Ollama you picked that isn't open is never swapped for one that sends your words. Under Clean up, the question mark opens Clean up's page.
@@ -624,8 +640,8 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 #### Takes
 
 - **What a take is**: One recording, with its edits. The video file is never changed, so you can always go back.
-- **Open a take**: Click it to play and edit it. Each one shows its length, size and folder.
-- **Rename a take**: Click its name above the picture, or double-click it in the list. Return saves it.
+- **Open a take**: Takes are in the Cutting room, on the left. Click one to play and edit it. Each one shows its length and size, and which version of the finished video it is at, like v2. The arrow keys move between them, and Return opens one. The arrow at the top left goes back.
+- **Rename a take**: Click its name at the top, or double-click its name in the Cutting room. Return saves it.
 - **Take menu**: Right-click a take, or click its three dots. Show it in Finder, see its exports, save the finished video to a folder, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
 - **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
 - **Trash a take** (`Delete`): Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere.
@@ -637,8 +653,8 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 #### Projects
 
 - **What a project is**: A folder for takes that belong together. In Finder its name ends in .ftc. It has your recordings in media and your exports in exports.
-- **Projects**: Pick a project above the takes. New takes are saved in it. Each project is a folder.
-- **Project menu**: Click the three dots beside the project's name, or right-click it. Show it in Finder, save or move all its takes, or move the project to the Trash.
+- **Projects**: Pick a project at the top of Record or the Cutting room. New takes are saved in it. Each project is a folder.
+- **Project menu**: Click the three dots at the top of the Cutting room. Show it in Finder, save or move all its takes, or move the project to the Trash.
 - **Move to a project**: Right-click a take and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it.
 - **Unsorted**: Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc.
 - **The exports folder**: Finished videos and raw packages go here, inside each project. A new export never replaces an older one.
@@ -647,7 +663,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 
 Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.
 
-- **Import a video**: Plug in the camera's card, click Import above your takes, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other.
+- **Import a video**: Plug in the camera's card, open the Cutting room, click Import, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other.
 - **Line up a video you filmed separately**: Your mic was recorded here while another camera filmed you.
 1. Record here as usual. The mic is saved in the take.
 2. Right-click that take and choose Replace Picture with Camera File.
@@ -674,7 +690,7 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 
 #### Settings
 
-Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.
+Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.
 
 - **Where takes go**: The folder your recordings are saved in. Takes you already have stay where they are.
 - **After each take**: Copy every take to a second drive, run your own command, or do nothing.
@@ -688,6 +704,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.65**: A new look. Record and the Cutting room are on the left, every take is a card in the Cutting room, and the words are beside the picture while you edit. Pick a wallpaper in Settings, Look.
 - **Version 1.62**: Frame expansion works on vertical takes. Pick Frame: vertical, then Expand the Frame: the video stays vertical, with the scene made above and below your camera. It costs about 25 cents, like any expansion.
 - **Version 1.60**: Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video.
 - **Version 1.53**: Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports.

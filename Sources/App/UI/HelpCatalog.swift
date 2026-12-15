@@ -39,11 +39,16 @@ enum HelpCatalog {
         .init(title: "Start here", group: "Start here", note: "Recording and editing should be simple. This gets you the best raw footage, without the fidgeting.", entries: [
             .init(name: "1. Record", keys: ["R"], text: "Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop."),
             .init(name: "2. Messed up? Mark it", keys: ["X"], text: "Press X, then say it again. The sentence you just said is marked to cut. Or press E to go back and fix it right away, then E again to keep recording."),
-            .init(name: "3. Fix it", text: "Click a take to open it. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo."),
-            .init(name: "4. Get help with the cuts", text: "Click Transcript, then Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back."),
+            .init(name: "3. Fix it", text: "Open the Cutting room and click a take. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo."),
+            .init(name: "4. Get help with the cuts", text: "In the take, click Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back."),
             .init(name: "5. Send it off", text: "Click Export. Final video is ready to post. Raw package is for an editor."),
             .init(name: "Show the tour", text: "Under Help, choose Show Tour. It points at each part of the window and says what it does. There is one for recording and one for editing a take. Show Notes Tour is only about notes."),
             .init(name: "Not sure what something does?", keys: ["?"], text: "Rest the mouse on it to find out. Then press ? to read more about it here."),
+        ]),
+        .init(title: "The window", group: "Start here", entries: [
+            .init(name: "Record and Cutting room", text: "The two rooms, on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Stop a take before you change rooms."),
+            .init(name: "Last take", text: "The card at the bottom left opens the take you recorded last."),
+            .init(name: "Wallpaper", text: "In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it."),
         ]),
         .init(title: "Record", group: "Recording", entries: [
             .init(name: "Record", keys: ["R"], text: "Starts a new take. You don't have to wait for the last one to be copied or sent."),
@@ -54,7 +59,7 @@ enum HelpCatalog {
             .init(name: "Play back while paused", keys: ["Space"],
                   text: "While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records."),
             .init(name: "Stop", keys: ["Cmd ."], text: "Ends the take and saves it."),
-            .init(name: "If something goes wrong", text: "Your take is saved while you record. If the app or your Mac stops, open Free the Cam again: the take is in the list, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved."),
+            .init(name: "If something goes wrong", text: "Your take is saved while you record. If the app or your Mac stops, open Free the Cam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved."),
             .init(name: "Restart", keys: ["Cmd R"], text: "Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash."),
             .init(name: "Cancel recording", keys: ["Cmd Delete"], text: "Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back."),
             .init(name: "Mute", keys: ["M"],
@@ -69,7 +74,7 @@ enum HelpCatalog {
             .init(name: "Another app took the camera", text: "If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export."),
             .init(name: "Frame", text: "Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: expanded widens your frame with a bigger scene made by AI.", go: "Frame expansion"),
             .init(name: "Mirror", text: "In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back."),
-            .init(name: "Levels", text: "The bar at the bottom right is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none."),
+            .init(name: "Levels", text: "The Audio bar under the picture is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none."),
             .init(name: "No picture", text: "Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends."),
         ]),
         .init(title: "Marking mistakes", group: "Recording", note: "Mark what went wrong while you record. Nothing is deleted, and you can put it back later.", entries: [
@@ -159,7 +164,7 @@ enum HelpCatalog {
             .init(name: "Show or hide cuts", keys: ["H"], text: "Hides the red cuts, so the timeline shows only what's in the video. Press H again to show them."),
             .init(name: "Clean up unused parts", text: "Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back."),
         ]),
-        .init(title: "Transcript", group: "Editing", note: "Cut your video by deleting words. Open a take and click Transcript at the top right. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.", entries: [
+        .init(title: "Transcript", group: "Editing", note: "Cut your video by deleting words. Open a take: the words are beside the picture, under Transcript. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.", entries: [
             .init(name: "Make transcript", text: "Turns what you said into text. The first time, it downloads Bark, a free speech model that keeps your ums and repeats. It's 420 MB. Parts you add or record over are included."),
             .init(name: "Cut words", keys: ["Delete", "X"], text: "Drag over the words first. Cut words are crossed out."),
             .init(name: "Put words back", text: "Click a crossed-out word, or select several and press Delete."),
@@ -170,7 +175,7 @@ enum HelpCatalog {
             .init(name: "Words to get right", text: "In Settings, AI, Transcripts. For names the speech model mishears, like Claude written as cloth. Type the right word, and in Also heard as what it writes instead, with commas between. Everything in Also heard as is replaced wherever it is heard, so leave out words you really use. The ones that came with the app are only replaced when the take's script has the right word. It changes the words you see and export, never the times or your cuts, and takes you already made are fixed too."),
         ]),
         .init(title: "Items", group: "Editing", note: "Everything you did to a take is listed at the right: finds, cuts, masking, stars and more.", entries: [
-            .init(name: "Pick a type", text: "Repeats, Pauses, Fillers and Slips list what was found to cut, with a number for how many are still left. Under each is Already cut. Masking and stars are next to them. Click one to see its list. My cuts, the ones you made, is a button at the top, next to Show cuts."),
+            .init(name: "Pick a type", text: "Repeats, Pauses, Fillers and Slips list what was found to cut, with a number for how many are still left. Under each is Already cut. Masking and stars are next to them. Click one to see its list. My cuts, the ones you made, is a button by the picture, next to Show cuts."),
             .init(name: "Pick several", keys: ["Cmd click", "Shift click"], text: "Click one to go there. Hold Cmd or Shift and click more, then press Delete."),
             .init(name: "Cut it or not", text: "A part with a dashed edge was found and is not cut yet. Click Cut to take it out of the video, or Don't cut to keep it. It is not found again, also after Check again or Clean up. Show declined, in the gear, brings it back. Click a row to hear it play from a second before."),
             .init(name: "Cut long pauses", text: "Under Pauses. The gear sets how long a silence has to be. They are found by themselves in the video as it is now, so a silence where two parts meet counts too. With a transcript, a faint noise where nobody speaks, like a tick or a chair, counts as silence. Click Cut on one, or Cut all. The number counts only the ones left."),
@@ -182,7 +187,7 @@ enum HelpCatalog {
             .init(name: "Undo a cut", text: "Takes a cut out of the video again. If it was found, it goes back to the list of finds. A cut you made yourself is just removed."),
             .init(name: "Check again", text: "The round arrow next to the gear. Looks again at the video as it is now, for this list only. Repeats and slips use the AI you picked, so the text of your transcript goes to it when that is Claude or ChatGPT. Pauses are counted again."),
             .init(name: "Where a part meets the recording", text: "After you insert, record over or keep recording, the few seconds on each side of where the new part meets the recording are checked, by the words alone. Words the new part says again are listed under Repeats, and the copy in the original recording is the one to cut, because the new part is the newest. A sentence left unfinished at the join is listed under Slips. Nothing is cut and nothing is sent anywhere. They are listed again when a part is added, changed or removed. Check again on Repeats or Slips looks again. Clean up cuts them too, and Don't cut keeps them out."),
-            .init(name: "My cuts", text: "At the top, next to Show cuts. It lists the cuts you made yourself, by hand or by deleting words in the transcript. Undo takes one out, and Undo all takes every one out. Click a cut on the timeline to see it in Items too."),
+            .init(name: "My cuts", text: "By the picture, next to Show cuts. It lists the cuts you made yourself, by hand or by deleting words in the transcript. Undo takes one out, and Undo all takes every one out. Click a cut on the timeline to see it in Items too."),
             .init(name: "Show declined", text: "In the gear of each list. Finds you said Don't cut to are not found again. This puts them back in the list."),
         ]),
         .init(title: "Masking", group: "Editing", note: "Hide a face, a name or anything else in the picture. It's hidden in the videos you export. Your recording still shows it, so don't share that one.", entries: [
@@ -256,7 +261,7 @@ enum HelpCatalog {
             .init(name: "Keep breaths", text: "On, the pause after a filler stays, which sounds natural. Off, it's cut too."),
         ]),
         .init(title: "Set up AI", group: "AI", note: "All of this is optional. Use the AI you already have, or a free one on your Mac.", entries: [
-            .init(name: "AI settings", text: "Click the gear at the top, then AI. The list on the left has Connections, About you, a page for each feature, and Learning. Every gear next to an AI feature opens its own page."),
+            .init(name: "AI settings", text: "Click Settings at the bottom left, then AI. The list on the left has Connections, About you, a page for each feature, and Learning. Every gear next to an AI feature opens its own page."),
             .init(name: "Show the run log", text: "In Settings, AI, Clean up, and under the result of a clean up. Shows a file on this Mac that lists what each run cut, which model read your words, and how long it took. It never leaves this Mac."),
             .init(name: "Connect an AI", text: "In Settings, AI, Connections, the only place to connect one. Claude and ChatGPT are best. They use the plan you already pay for, through Claude Code or Codex on your Mac, with no key, or Claude with your own API key, which Anthropic charges. They get the words of your transcript and script, but not your video or sound. Ollama is free and nothing leaves this Mac, but it misses more. The KIE key, for frame expansion, goes here too. Each one says whether it is connected. Default AI is what every feature uses unless its own page picks another. With nothing connected, Apple's AI is used for what it can do."),
             .init(name: "Pick the AI for a feature", text: "At the top of each feature's page in Settings, AI: Clean up, Fillers and repeats, and Scripts. Uses lists Default and each connected AI that can do the job, and Model picks which of its models this feature uses. If the one you picked isn't connected, the page says what is used instead. An Ollama you picked that isn't open is never swapped for one that sends your words. Under Clean up, the question mark opens Clean up's page."),
@@ -292,8 +297,8 @@ enum HelpCatalog {
         ]),
         .init(title: "Takes", group: "Saving", entries: [
             .init(name: "What a take is", text: "One recording, with its edits. The video file is never changed, so you can always go back."),
-            .init(name: "Open a take", text: "Click it to play and edit it. Each one shows its length, size and folder."),
-            .init(name: "Rename a take", text: "Click its name above the picture, or double-click it in the list. Return saves it."),
+            .init(name: "Open a take", text: "Takes are in the Cutting room, on the left. Click one to play and edit it. Each one shows its length and size, and which version of the finished video it is at, like v2. The arrow keys move between them, and Return opens one. The arrow at the top left goes back."),
+            .init(name: "Rename a take", text: "Click its name at the top, or double-click its name in the Cutting room. Return saves it."),
             .init(name: "Take menu", text: "Right-click a take, or click its three dots. Show it in Finder, see its exports, save the finished video to a folder, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them."),
             .init(name: "Select several takes", keys: ["Cmd A"], text: "Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together."),
             .init(name: "Trash a take", keys: ["Delete"], text: "Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere."),
@@ -304,14 +309,14 @@ enum HelpCatalog {
         ]),
         .init(title: "Projects", group: "Saving", entries: [
             .init(name: "What a project is", text: "A folder for takes that belong together. In Finder its name ends in .ftc. It has your recordings in media and your exports in exports."),
-            .init(name: "Projects", text: "Pick a project above the takes. New takes are saved in it. Each project is a folder."),
-            .init(name: "Project menu", text: "Click the three dots beside the project's name, or right-click it. Show it in Finder, save or move all its takes, or move the project to the Trash."),
+            .init(name: "Projects", text: "Pick a project at the top of Record or the Cutting room. New takes are saved in it. Each project is a folder."),
+            .init(name: "Project menu", text: "Click the three dots at the top of the Cutting room. Show it in Finder, save or move all its takes, or move the project to the Trash."),
             .init(name: "Move to a project", text: "Right-click a take and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it."),
             .init(name: "Unsorted", text: "Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc."),
             .init(name: "The exports folder", text: "Finished videos and raw packages go here, inside each project. A new export never replaces an older one."),
         ]),
         .init(title: "Import", group: "Saving", note: "Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.", entries: [
-            .init(name: "Import a video", text: "Plug in the camera's card, click Import above your takes, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other."),
+            .init(name: "Import a video", text: "Plug in the camera's card, open the Cutting room, click Import, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other."),
             .init(name: "Line up a video you filmed separately", text: "Your mic was recorded here while another camera filmed you.\n1. Record here as usual. The mic is saved in the take.\n2. Right-click that take and choose Replace Picture with Camera File.\n3. Pick the video from the other camera. It is lined up by sound.\n4. Check that the two pictures match, then click Use This Picture.\nYour mic, cuts and notes stay. Undo brings the old picture back."),
             .init(name: "Import from Footage", text: "If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one."),
             .init(name: "Camera records to its own card", text: "In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture."),
@@ -328,7 +333,7 @@ enum HelpCatalog {
             .init(name: "Raw package", text: "One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Those files fill your frame, vertical or horizontal, like the app does. The videos themselves are whole and have no color, so opened on their own they look different from your edit. Zooms and blurs aren't in it. If the take has a frame expansion, it is in a room folder."),
             .init(name: "Most of it left out", text: "If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing."),
         ]),
-        .init(title: "Settings", group: "More", note: "Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.", entries: [
+        .init(title: "Settings", group: "More", note: "Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.", entries: [
             .init(name: "Where takes go", text: "The folder your recordings are saved in. Takes you already have stay where they are."),
             .init(name: "After each take", text: "Copy every take to a second drive, run your own command, or do nothing."),
             .init(name: "Video codec", text: "How the video is saved. HEVC is right for nearly everyone: at 4K a minute is about 190 MB, and it looks the same for talking to camera. HEVC, most detail is about 450 MB a minute. ProRes is 2 GB a minute or more."),
@@ -338,6 +343,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.65", text: "A new look. Record and the Cutting room are on the left, every take is a card in the Cutting room, and the words are beside the picture while you edit. Pick a wallpaper in Settings, Look."),
             .init(name: "Version 1.62", text: "Frame expansion works on vertical takes. Pick Frame: vertical, then Expand the Frame: the video stays vertical, with the scene made above and below your camera. It costs about 25 cents, like any expansion."),
             .init(name: "Version 1.60", text: "Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video."),
             .init(name: "Version 1.53", text: "Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports."),
@@ -407,8 +413,8 @@ enum HelpCatalog {
               text: "Write or open a script and read from it while you record. It can sit beside the picture or over it.", learn: "Script: side, box, off"),
         .init(id: "screen", tour: .recording, areas: [.screen], title: "Screen sharing",
               text: "Add a window or app to show while you talk. Keys 1, 2 and 3 switch how it shows, also while recording.", learn: "Share your screen, step by step"),
-        .init(id: "takes", tour: .recording, areas: [.takes], title: "Your takes",
-              text: "Every recording is listed here. Click one to edit it. Import brings in a video you filmed somewhere else.", learn: "Open a take"),
+        .init(id: "takes", tour: .recording, areas: [.takes], title: "The Cutting room",
+              text: "Every recording is in here. Click one to edit it. Import brings in a video you filmed somewhere else.", learn: "Open a take"),
 
         .init(id: "timeline", tour: .editor, areas: [.timeline], title: "The timeline",
               text: "Your take. Cuts are red. Click to move around, hold Cmd or Shift and drag to move a part, and drag an edge to shorten it.", learn: "Move around"),
@@ -419,7 +425,7 @@ enum HelpCatalog {
         .init(id: "notes", tour: .editor, areas: [.note], title: "Notes",
               text: "Write on the picture for whoever edits next. A note is never in the exported picture.", learn: "Add a note, step by step"),
         .init(id: "items", tour: .editor, areas: [.panel], title: "Items and Clean up",
-              text: "Items lists everything cut. Each kind shows what is left to check, with Already cut below it. Clean up finds repeats, pauses and fillers for you, and its gear picks which. Your own cuts are under My cuts, at the top, next to Show cuts.",
+              text: "Items lists everything cut. Each kind shows what is left to check, with Already cut below it. Clean up finds repeats, pauses and fillers for you, and its gear picks which. Your own cuts are under My cuts, by the picture.",
               learn: "Items", panel: "cuts"),
         .init(id: "transcript", tour: .editor, areas: [.panel], title: "Transcript",
               text: "Make a transcript, then cut your video by deleting words. It is made on this Mac.", learn: "Make transcript", panel: "transcript"),

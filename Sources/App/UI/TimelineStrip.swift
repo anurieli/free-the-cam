@@ -191,7 +191,7 @@ struct TimelineStrip: View {
         .padding(.bottom, 3)
         .apart()
         .frame(height: large + 4 + whole + 3 + 17 + 3)
-        .background(Color.panel)
+        .padding(.horizontal, 12)
         .howTo("The recording bar")
     }
 
@@ -249,18 +249,18 @@ struct TimelineStrip: View {
             if length > 0 { controls.fixedSize() }
         }
         .font(.system(size: 12))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.quiet)
         .padding(.horizontal, 6)
     }
 
     private var controls: some View {
         HStack(spacing: 6) {
             if !clock.place.following {
-                Button("Back to live") { clock.place.live() }.foregroundStyle(.red).bold().howTo("See the whole take", "Goes back to what you're recording now.")
+                Button("Back to live") { clock.place.live() }.foregroundStyle(Kit.warn).bold().howTo("See the whole take", "Goes back to what you're recording now.")
             }
             if model.state == .paused, model.over == nil {
                 if model.selectedIsCut {
-                    Button("Don't cut") { model.dontCut() }.foregroundStyle(.red).bold().howTo("Bring a cut back")
+                    Button("Don't cut") { model.dontCut() }.foregroundStyle(Kit.warn).bold().howTo("Bring a cut back")
                 }
                 Button(model.onSplit ? "Remove split" : "Split") { model.splitHere() }.howTo("Split while paused")
                 Toggle("Show cuts", isOn: Binding(get: { clock.bar.showCuts }, set: { model.setShowCuts($0) }))
@@ -299,7 +299,7 @@ struct TimelineStrip: View {
                 Text(amount(picked)).foregroundStyle(.white)
             }
         } else if let done = bar.done {
-            Text("Cut \(amount(done))").foregroundStyle(.red).bold() + Text(bar.next == nil ? "  Cmd Z puts it back." : "  X again cuts more. Cmd Z puts it back.")
+            Text("Cut \(amount(done))").foregroundStyle(Kit.warn).bold() + Text(bar.next == nil ? "  Cmd Z puts it back." : "  X again cuts more. Cmd Z puts it back.")
         } else if let next = bar.next {
             Text("X cuts \(amount(next))").foregroundStyle(Color(red: 1, green: 0.6, blue: 0.55))
         } else if bar.words == .no {

@@ -21,7 +21,8 @@ struct PrompterView: View {
                 content
             }
         }
-        .background(overlay ? Color.clear : Color(white: 0.06))
+        .background(overlay ? Color.clear : Color.black.opacity(0.28))
+        .buttonStyle(.pill)
         .focusable(false)
         .focusEffectDisabled()
     }
@@ -44,11 +45,11 @@ struct PrompterView: View {
                 }
             } else {
                 VStack(spacing: 14) {
-                    Text("Type or paste your script here, or open a file.").font(.title3)
+                    Text("Type or paste your script here, or open a file.").font(.system(size: 20, weight: .light))
                     Button("Open a file...") { AppModel.shared.openScript() }.howTo("Open Script")
                     Text("Don't need one? Press T to hide this.").font(.callout)
                 }
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(.quiet)
                 .multilineTextAlignment(.center)
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -122,7 +123,7 @@ private struct GeneratingScript: View {
     var body: some View {
         VStack(spacing: 10) {
             ProgressView().controlSize(.regular)
-            Text("Generating script...").font(.title3)
+            Text("Generating script...").font(.system(size: 20, weight: .light))
             if let step = maker.working { Text(step).font(.callout).foregroundStyle(.white.opacity(0.5)) }
             Button("Cancel") { maker.cancel() }.padding(.top, 4)
         }
@@ -143,7 +144,7 @@ private struct ScriptProblemLine: View {
     var body: some View {
         if let problem = maker.problem, !maker.writingScript, !app.showGenerate {
             VStack(alignment: .leading, spacing: 6) {
-                Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Text(problem).foregroundStyle(Kit.warn).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Try Again") { app.generateScript() }
                     Button("Dismiss") { maker.problem = nil }
@@ -169,7 +170,7 @@ private struct PickOne: View {
                 Text("Pick one").font(.title3.weight(.semibold))
                 Spacer()
                 Button("Discard") { maker.discard() }
-                    .buttonStyle(.link)
+                    .buttonStyle(.kitLink)
                     .help("Drops all three. They stay in the generation log.")
             }
             if choices.long {
@@ -217,7 +218,7 @@ private struct PickOne: View {
                     if let url = await maker.use(item.angle) { AppModel.shared.openGenerated(url) }
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.pillMain)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

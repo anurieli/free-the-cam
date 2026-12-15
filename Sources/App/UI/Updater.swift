@@ -93,12 +93,7 @@ struct UpdateNotice: View {
 
     var body: some View {
         if let version = updater.ready, model.state == .idle {
-            HStack {
-                Text("Free the Cam \(version) is ready.").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                Spacer()
-                Button("Restart now") { updater.restartNow() }.focusable(false).howTo("Restart now")
-            }
-            .padding(.horizontal, 14).padding(.vertical, 6).background(Color.blue.opacity(0.9))
+            NoticeRow(message: "Free the Cam \(version) is ready.", kind: .plain, extra: Button("Restart now") { updater.restartNow() }.focusable(false).howTo("Restart now"))
         }
     }
 }

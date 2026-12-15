@@ -229,9 +229,9 @@ struct AskedOverlay: View {
 
     var body: some View {
         VStack(spacing: 18 * fit) {
-            Text("\(asked.by) is starting a recording").font(.system(size: 28 * fit, weight: .bold)).multilineTextAlignment(.center)
-            Text(asked.count.map(String.init) ?? " ").font(.system(size: 160 * fit, weight: .black)).monospacedDigit()
-            Button("Cancel (Esc)", action: cancel).controlSize(.large).focusable(false).help(HelpCatalog.tip("Let agents start recordings"))
+            Text("\(asked.by) is starting a recording").font(.system(size: 28 * fit, weight: .light)).multilineTextAlignment(.center)
+            Text(asked.count.map(String.init) ?? " ").font(.system(size: 160 * fit, weight: .light)).monospacedDigit()
+            Button("Cancel (Esc)", action: cancel).buttonStyle(.pill).controlSize(.large).focusable(false).help(HelpCatalog.tip("Let agents start recordings"))
         }
         .foregroundStyle(.white).padding(30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
