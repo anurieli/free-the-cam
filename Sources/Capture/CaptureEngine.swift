@@ -218,6 +218,10 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         if state == .recording, let w = writer, !w.hasStarted, Date().timeIntervalSince(startedAt) > 5 {
             end(problem: "No video arrived from the camera")
         }
+        if state == .recording, writer?.hasStarted == true, Date().timeIntervalSince(startedAt) > Self.dead,
+           Self.isDead(picture: Date().timeIntervalSince(lastFrames), sound: Date().timeIntervalSince(lock.withLock { lastAudioAt })) {
+            end(problem: "The camera and the mic stopped sending")
+        }
     }
 
     /// Another app can change the camera's size under a take (it opens the same camera). The take keeps its shape and goes on;
@@ -656,6 +660,16 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     }
 
     package func stop() { end(problem: nil) }
+
+    /// The second camera's file in the take in progress, once it has a picture.
+    package var secondFile: (file: URL, offset: Double)? {
+        guard let two = lock.withLock({ liveSecond }), let offset = two.offset else { return nil }
+        return (two.url, offset)
+    }
+
+    /// Neither a picture nor sound for this long means nothing is being recorded any more.
+    static let dead = 10.0
+    static func isDead(picture: Double, sound: Double) -> Bool { min(picture, sound) > dead }
 
     private func end(problem: String?) {
         guard isTaking, let take = writer, let files = currentFiles else { return }

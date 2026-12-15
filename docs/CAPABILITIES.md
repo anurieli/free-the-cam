@@ -13,7 +13,11 @@ The one list of what the app does today. Updated with every change. Last updated
 | Pause and resume in one file, with the gap removed | `Space` | Tested |
 | Mute the mic, which writes silence so sound stays in sync | `M` | Tested |
 | Save the mic as its own 48 kHz, 24-bit WAV | Automatic | Tested |
-| Keep a playable file if the app crashes | Automatic | Tested with a forced quit |
+| Keep a take if the app or the Mac stops while recording, and finish it at the next start | Automatic | Tested with a made-up camera: forced quits at 1.5, 8 and 18 seconds, each missing about half a second or less of video. Not tried with a real camera or a real power cut |
+| Keep a take when its disk is pulled out, and finish it when the disk is back | Automatic | Tested with a made-up camera and a disk image |
+| Keep your sound in the video when the camera freezes, with the last picture held | Automatic | Tested with made-up picture and sound |
+| Keep saving the video when the mic goes quiet, and say so | Automatic | Saving tested with made-up picture and sound, the message built |
+| Stop and save when the Mac goes to sleep, or nothing arrives for 10 seconds | Automatic | Built |
 | Pick the camera, mic and picture size | Menus at the top | Built |
 | A camera that sends its picture the other way up, between black bands, is set to the same size turned around before a take, with a message | Automatic | Band finding tested with generated frames and a real frame from an Osmo held sideways at 1080x1920. The turn itself not yet tried with a live camera |
 | Pick the landscape picture when the same size comes both ways up | Format set to Auto | Tested |
@@ -308,6 +312,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Continue recording after a pause** (`Return`): While a new take is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
 - **Play back while paused** (`Space`): While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
 - **Stop** (`Cmd .`): Ends the take and saves it.
+- **If something goes wrong**: Your take is saved while you record. If the app or your Mac stops, open Free the Cam again: the take is in the list, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
@@ -648,6 +653,7 @@ Click the gear at the top, or press Cmd comma. For AI, see Set up AI. For note t
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.60**: Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video.
 - **Version 1.53**: Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports.
 - **Version 1.51**: The AI settings have a list on the left. Connections is the one place to connect Claude, ChatGPT, Ollama and KIE, and shows what is connected. Clean up, Fillers and repeats, and Scripts each pick their own AI and model, with their instructions on the same page. Learning has a switch for edits and one for scripts. Every gear opens its own page.
 - **Version 1.50**: Training data. Everything the AI learns from you, the scripts and your ratings, your Clean up decisions and your room feedback, is now in one folder on this Mac, a folder for each feature. Settings, AI, Training data shows it, exports a copy, or clears it. What you had before is moved in by itself.

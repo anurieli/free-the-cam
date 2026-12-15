@@ -29,7 +29,7 @@ extension SecondResult {
         edit.partOf = host
         try edit.save(for: file)
         _ = try TakeFileWriter(files).save(take)
-        try TakeStore.register(file)
+        if Package.of(file) != nil { try TakeStore.register(file) }
     }
 
     /// On a take that has just been recorded.

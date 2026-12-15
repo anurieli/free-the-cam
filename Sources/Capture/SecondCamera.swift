@@ -38,6 +38,9 @@ package final class SecondWriter {
     package var onProblem: ((String) -> Void)?
     package var problem: String? { lock.withLock { _problem } }
     package var hasFrames: Bool { lock.withLock { last.isValid } }
+    private var _offset: Double?
+    /// Its time against the take's. nil before its first picture.
+    var offset: Double? { lock.withLock { _offset } }
 
     package init(url: URL, fps: Double, map: @escaping (CMTime) -> CMTime?) {
         self.url = url
@@ -53,6 +56,7 @@ package final class SecondWriter {
         if writer == nil {
             do { try open(first: sb) } catch { return fail(error.localizedDescription) }
             origin = t
+            lock.withLock { _offset = -t.seconds }
         }
         guard let input, let origin else { return }
         let at = t - origin
@@ -73,7 +77,7 @@ package final class SecondWriter {
         size = (Int(dim.width), Int(dim.height))
         guard !FileManager.default.fileExists(atPath: url.path) else { throw RecorderError("\(url.lastPathComponent) already exists") }
         let w = try AVAssetWriter(outputURL: url, fileType: .mov)
-        w.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
+        w.movieFragmentInterval = TakeWriter.piece
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: size.w, AVVideoHeightKey: size.h,
             // A frame of another size is fitted, never stretched.
