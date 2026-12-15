@@ -4,6 +4,8 @@ import SwiftUI
 /// What the rooms can ask of the rest of the app.
 struct ContentActions {
     var go: (ContentRoom) -> Void = { _ in }
+    /// Says a few words over the room for a moment.
+    var say: (String) -> Void = { _ in }
     var openTake: (TakeItem) -> Void = { _ in }
     /// Puts an idea's script in the prompter, in Record.
     var record: (Idea) -> Void = { _ in }
@@ -89,13 +91,14 @@ struct PartTitle: View {
 
 /// A clip or a take, with its length in the corner.
 struct Tile: View {
-    let picture: NSImage?, width: Double, height: Double
+    var picture: NSImage?, file: URL?
+    let width: Double, height: Double
     var top: String?, bottom: String?
 
     var body: some View {
         ZStack {
             Color.black.opacity(0.4)
-            if let picture { Image(nsImage: picture).resizable().scaledToFill() } else { Image(systemName: "film").font(.system(size: 18)).foregroundStyle(.quiet) }
+            if let picture { Image(nsImage: picture).resizable().scaledToFill() } else if let file { Thumb(url: file) } else { Image(systemName: "film").font(.system(size: 18)).foregroundStyle(.quiet) }
         }
         .frame(width: width, height: height)
         .overlay(alignment: .topLeading) { if let top { CornerPill(top).padding(6) } }
@@ -105,12 +108,20 @@ struct Tile: View {
     }
 }
 
-/// Something that could not be done, with a way to put it away.
+/// Something that could not be done, or why a job can't start, with a way to put it away.
 struct ContentProblem: View {
     @ObservedObject var content: ContentModel
 
-    var body: some View {
+    @ViewBuilder var body: some View {
         let gone = content.gone.map(\.name), text = content.problem ?? (gone.isEmpty ? nil : "The folder for \(gone.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))) can't be opened. Is its disk plugged in?")
+        if let block = content.blocked {
+            HStack(spacing: 10) {
+                BlockNote(block: block)
+                Spacer(minLength: 8)
+                Button("Not now") { content.dropBlocked() }.buttonStyle(.pill)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading).glass()
+        }
         if let text {
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Kit.amber).accessibilityHidden(true)

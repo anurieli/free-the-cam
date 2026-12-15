@@ -2,6 +2,9 @@ import Foundation
 
 /// What Home says. Every number is counted from something that is there.
 enum Home {
+    /// Said where Working now isn't on screen.
+    static let started = "Started. You can follow it in Jobs."
+
     /// The Mac user's first name. Empty: the greeting goes without.
     static func firstName(_ full: String = NSFullUserName()) -> String { full.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? "" }
 

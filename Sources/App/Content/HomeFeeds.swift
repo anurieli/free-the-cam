@@ -1,0 +1,167 @@
+import AVFoundation
+import Combine
+import Foundation
+import Ideas
+import Interop
+import Jobs
+
+// What Home, Ideas, Skills and Styles get from Jobs and the Library. No list of their own: they look in `JobCenter` and `LibraryModel`.
+// `ContentModel` holds its feeds weakly, so the app's model keeps these.
+
+/// The jobs, as Home shows them.
+@MainActor final class HomeJobs: JobsFeed {
+    private let jobs: JobCenter, show: (String) -> Void
+    private let different = PassthroughSubject<Void, Never>()
+    private var watching: [AnyCancellable] = [], looked: [String: Made] = [:]
+
+    /// What a finished round has in its folder. Read once for each round.
+    private struct Made: Equatable { var note: String?, video: URL?, seconds: Double? }
+
+    /// `show` opens a job's page.
+    init(_ jobs: JobCenter, show: @escaping (String) -> Void) {
+        self.jobs = jobs
+        self.show = show
+        watching = [jobs.$all.sink { [weak self] all in
+            self?.look(all)
+            self?.different.send()
+        }, jobs.$isOn.dropFirst().sink { [weak self] _ in self?.different.send() }]
+    }
+
+    var changed: AnyPublisher<Void, Never> { different.eraseToAnyPublisher() }
+
+    /// What needs an answer comes first: Home has room for two.
+    var working: [HomeJob] {
+        let now = Date()
+        return jobs.all.map(\.job).filter { !$0.state.isOver }
+            .sorted { ($0.state == .needsYou ? 0 : 1, $0.created) < ($1.state == .needsYou ? 0 : 1, $1.created) }
+            .map { j in
+                HomeJob(id: j.id, title: j.sentence, doing: j.state == .needsYou ? j.question?.text : j.state == .waiting ? "In line: \(j.sentence)" : j.doing,
+                        progress: j.state == .working ? j.progress : nil, started: j.state == .working ? now - j.seconds(now) : nil, needsYou: j.state == .needsYou)
+            }
+    }
+
+    var toReview: [HomeResult] {
+        jobs.all.filter { $0.job.state == .toReview }.sorted { ($0.job.ended ?? $0.job.created) > ($1.job.ended ?? $1.job.created) }.map { f in
+            let made = looked[Self.key(f)]
+            return HomeResult(id: f.id, title: f.job.sentence, note: made?.note, version: f.job.results.last?.version, seconds: made?.seconds, picture: made?.video)
+        }
+    }
+
+    func last(skill: String) -> [PastJob] {
+        jobs.all.map(\.job).filter { $0.skill?.name.lowercased() == skill.lowercased() && $0.started != nil }
+            .map { PastJob(id: $0.id, title: $0.sentence, date: $0.started ?? $0.created) }.sorted { $0.date > $1.date }
+    }
+
+    func stop(_ id: String) { jobs.stop(id) }
+    func open(_ id: String) { show(id) }
+
+    // MARK: What was made
+
+    private static func key(_ f: JobStore.Found) -> String { "\(f.id) \(f.job.results.last?.version ?? 0)" }
+
+    private func look(_ all: [JobStore.Found]) {
+        let new = all.filter { $0.job.state == .toReview && looked[Self.key($0)] == nil }
+        for f in new {
+            looked[Self.key(f)] = Made()
+            Task { [weak self] in
+                let made = await Task.detached(priority: .utility) { await Self.made(f) }.value
+                guard let self, looked[Self.key(f)] != made else { return }
+                looked[Self.key(f)] = made
+                different.send()
+            }
+        }
+    }
+
+    nonisolated private static func made(_ f: JobStore.Found) async -> Made {
+        var out = Made(note: (try? String(contentsOf: f.summary, encoding: .utf8)).flatMap(sentence))
+        guard let result = f.job.results.last else { return out }
+        out.video = JobPage.video(in: JobStore(root: f.project.deletingLastPathComponent()).place(of: result, in: f))
+        if let video = out.video { out.seconds = try? await AVURLAsset(url: video).load(.duration).seconds }
+        return out
+    }
+
+    /// The first words of a summary that aren't a heading, without its Markdown.
+    nonisolated static func sentence(_ summary: String) -> String? {
+        let told = summary.components(separatedBy: "\n## Could not do\n")[0]
+        guard let line = told.components(separatedBy: .newlines).map({ $0.trimmingCharacters(in: .whitespaces) }).first(where: { !$0.isEmpty && !$0.hasPrefix("#") }) else { return nil }
+        let plain = line.replacingOccurrences(of: #"^([-*+]|\d+\.)\s+"#, with: "", options: .regularExpression)
+        return (try? AttributedString(markdown: plain)).map { String($0.characters) } ?? plain
+    }
+}
+
+/// Starts jobs with what the person picked in one of these rooms.
+@MainActor final class HomeStarter: AskStarter {
+    private let jobs: JobCenter, take: (String) -> URL?, clip: (String) -> LibraryClip?
+
+    /// `take` finds one by its file's name, `clip` by its id in the Library.
+    init(_ jobs: JobCenter, take: @escaping (String) -> URL?, clip: @escaping (String) -> LibraryClip?) {
+        (self.jobs, self.take, self.clip) = (jobs, take, clip)
+    }
+
+    var block: JobEngine.Block? { jobs.block }
+
+    func start(_ ask: JobAsk) throws {
+        var more: [Job.Input] = []
+        if let idea = ask.idea {
+            more.append(.init(kind: .idea, id: idea.id, path: idea.file.path, title: idea.title))
+            // A script can be in a file beside it.
+            if let folder = idea.folder { more += idea.scriptFiles.map { .init(kind: .file, path: folder.appendingPathComponent($0).path, title: $0) } }
+            more += (idea.linked[.clips] ?? []).compactMap(clip).compactMap { c in c.plays.map { .init(kind: .clip, id: c.id, path: $0.path, title: c.label) } }
+        }
+        if let style = ask.style { more.append(.init(kind: .file, path: style.file.path, title: style.name)) }
+        try jobs.start(ask.sentence, takes: (ask.idea?.linked[.takes] ?? []).compactMap(take), more: more,
+                       skill: ask.skill.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) })
+    }
+}
+
+/// The Library, as Home and Ideas show it.
+@MainActor final class HomeLibrary: LibraryFeed {
+    /// Filmed longer ago than this isn't new.
+    static let days = 30.0
+
+    private let library: LibraryModel, now: () -> Date, show: (String) -> Void
+    private let different = PassthroughSubject<Void, Never>()
+    private var watching: AnyCancellable?, all: [HomeClip] = []
+    private(set) var since: Date?
+
+    /// `show` opens a clip in the Library.
+    init(_ library: LibraryModel, now: @escaping () -> Date = Date.init, show: @escaping (String) -> Void) {
+        (self.library, self.now, self.show) = (library, now, show)
+        watching = library.$list.sink { [weak self] list in
+            self?.look(list)
+            self?.different.send()
+        }
+    }
+
+    var changed: AnyPublisher<Void, Never> { different.eraseToAnyPublisher() }
+    var newest: [HomeClip] { all }
+
+    func clip(_ id: String) -> HomeClip? { library.clip(id).map(Self.home) }
+    func open(_ id: String) { show(id) }
+
+    /// Takes are left out: they are in the Cutting room, and have their own line on Home.
+    private func look(_ list: LibraryList) {
+        let from = now() - Self.days * 86_400
+        let new = (list.clips + list.elsewhere).filter { !$0.isTake && $0.filmed.map { $0 > from } ?? false }.sorted { ($0.filmed ?? from, $1.id) > ($1.filmed ?? from, $0.id) }.prefix(6)
+        all = new.map(Self.home)
+        since = new.last?.filmed
+    }
+
+    private static func home(_ c: LibraryClip) -> HomeClip { .init(id: c.id, title: c.label, seconds: c.length > 0 ? c.length : nil, picture: c.picture) }
+}
+
+extension AppModel {
+    /// Gives Home, Ideas, Skills and Styles the jobs and the Library.
+    func joinContent() {
+        let jobs = HomeJobs(jobs) { [weak self] in self?.openJob($0) }
+        let starter = HomeStarter(self.jobs, take: { [weak self] name in self?.library.takes.first { $0.name == name }?.movie }, clip: { [weak self] in self?.footageRoom.clip($0) })
+        let clips = HomeLibrary(footageRoom) { [weak self] in self?.openClip($0) }
+        contentFeeds = [jobs, starter, clips]
+        (content.jobs, content.starter, content.library) = (jobs, starter, clips)
+    }
+
+    func openClip(_ id: String) {
+        go(.all)
+        if room == .all, edit == nil { footageRoom.openClip(id) }
+    }
+}

@@ -169,7 +169,7 @@ private struct IdeaPage: View {
             HStack(spacing: 8) {
                 if !idea.hasScript { Button("Write a script") { go(actions.write) }.buttonStyle(.mainPill).howTo("Script from an idea") }
                 if idea.hasScript { Button("Record it") { go(actions.record) }.buttonStyle(.mainPill).howTo("Record an idea") } else { Button("Record it") { go(actions.record) }.buttonStyle(.pill).howTo("Record an idea") }
-                if let starter = content.starter { Button("Start an edit") { go { starter.start(.init(sentence: "Make a video from my idea: \($0.title)", idea: $0)) } }.buttonStyle(.pill) }
+                if content.starter != nil { Button("Start an edit") { go { if content.start(.init(sentence: "Make a video from my idea: \($0.title)", idea: $0)) { actions.say(Home.started) } } }.buttonStyle(.pill).howTo("Start a job from Home") }
             }
             .padding(.horizontal, 28).padding(.vertical, 18)
         }
@@ -252,7 +252,7 @@ private struct IdeaPage: View {
             PartTitle(text: "Linked", count: counts.joined(separator: ", ")).padding(.top, 18).padding(.bottom, 8)
             Flow(spacing: 10, line: 10) {
                 ForEach(clips, id: \.0) { id, clip in
-                    Button { content.library?.open(id) } label: { Tile(picture: clip?.picture, width: 150, height: 84, bottom: clip?.seconds.map(Home.time)) }
+                    Button { content.library?.open(id) } label: { Tile(file: clip?.picture, width: 150, height: 84, bottom: clip?.seconds.map(Home.time)) }
                         .buttonStyle(.plain).disabled(clip == nil).help(clip?.title ?? "This clip isn't in the library now.").contextMenu { unlink(.clips, id) }
                 }
                 ForEach(takes, id: \.0) { name, take in

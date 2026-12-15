@@ -28,6 +28,7 @@ struct SkillsView: View {
                 }
                 .padding(.top, 12)
             }
+            ContentProblem(content: content)
             GeometryReader { geo in
                 HStack(alignment: .top, spacing: Kit.gap) {
                     ScrollView {
@@ -69,7 +70,7 @@ struct SkillsView: View {
                 Text(s.name).font(.system(size: 30, weight: .light)).tracking(-0.6).fixedSize(horizontal: false, vertical: true)
                 Text(s.description).font(.kit(.small)).lineSpacing(3).foregroundStyle(.quiet).textSelection(.enabled).padding(.top, 6)
                 Flow(spacing: 8, line: 8) {
-                    if let starter = content.starter { Button("Use it") { starter.start(.init(sentence: "Use the skill \(s.name)", skill: s)) }.buttonStyle(.mainPill) }
+                    if content.starter != nil { Button("Use it") { if content.start(.init(sentence: "Use the skill \(s.name)", skill: s)) { actions.say(Home.started) } }.buttonStyle(.mainPill).help("Starts a job with this skill. Claude asks you what it needs.") }
                     Button("Edit") { NSWorkspace.shared.open(s.file) }.buttonStyle(.pill).help("Opens the skill's file in your editor.")
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([s.file]) }.buttonStyle(.pill)
                 }
@@ -110,6 +111,7 @@ struct StylesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Kit.gap) {
             RoomHead(line: "Looks taken from videos you liked", title: "Styles") {}
+            ContentProblem(content: content)
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: Kit.gap)], spacing: Kit.gap) { ForEach(content.styles) { card($0) } }
             }
@@ -126,7 +128,7 @@ struct StylesView: View {
             Spacer(minLength: 18)
             // Always one row, so the cards stay even.
             HStack(spacing: 8) {
-                if let starter = content.starter { Button("Use this style") { starter.start(.init(sentence: "Make an edit in the style \(s.name)", style: s)) }.buttonStyle(.mainPill).help("Starts an edit in this style.") }
+                if content.starter != nil { Button("Use this style") { if content.start(.init(sentence: "Make an edit in the style \(s.name)", style: s)) { actions.say(Home.started) } }.buttonStyle(.mainPill).help("Starts an edit in this style. Claude asks you which take.") }
                 Button("Open") { NSWorkspace.shared.open(s.file) }.buttonStyle(.pill).help("Opens the style's file.")
                 if let url = s.source.flatMap(WebLink.url) { Button("Watch") { NSWorkspace.shared.open(url) }.buttonStyle(.pill).help("Opens the video it came from: \(url.absoluteString)") }
             }

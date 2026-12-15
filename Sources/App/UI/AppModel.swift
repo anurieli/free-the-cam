@@ -109,6 +109,8 @@ final class AppModel: ObservableObject {
     let library = TakeLibrary()
     /// Home, Ideas, Skills and Styles.
     let content = ContentModel()
+    /// What Home gets from Jobs and the Library. `content` holds them weakly.
+    var contentFeeds: [AnyObject] = []
     let jobs = JobCenter()
     let markSettings = MarkSettings()
     let scene = SceneModel()
@@ -1237,6 +1239,7 @@ final class AppModel: ObservableObject {
 
     /// Reads the person's folders. The window opens at Home if Home had something last time, so it never jumps there later.
     func startContent(atHome: Bool) {
+        joinContent()
         if atHome, content.homeWasThere, edit == nil, over == nil, state == .idle { room = .home }
         contentChanged = content.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkRoom() } }
         content.follow()

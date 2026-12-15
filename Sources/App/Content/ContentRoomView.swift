@@ -8,7 +8,7 @@ struct ContentRoomView: View {
     let toRecord: () -> Void, toTake: (TakeItem) -> Void
 
     var body: some View {
-        let actions = ContentActions(go: go, openTake: toTake, record: { if model.read($0) { toRecord() } }, write: { model.writeScript(for: $0) })
+        let actions = ContentActions(go: go, say: { model.show($0) }, openTake: toTake, record: { if model.read($0) { toRecord() } }, write: { model.writeScript(for: $0) })
         switch room {
         case .home: HomeView(content: model.content, library: model.library, actions: actions)
         case .ideas: IdeasView(content: model.content, library: model.library, actions: actions)

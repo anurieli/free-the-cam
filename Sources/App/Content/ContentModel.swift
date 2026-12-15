@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import CoreServices
 import Ideas
+import Jobs
 import SwiftUI
 
 /// The rooms that come from the person's own folders, and Home.
@@ -49,6 +50,9 @@ enum ContentRoom: String, CaseIterable, Identifiable {
     weak var starter: AskStarter? { didSet { objectWillChange.send() } }
     weak var library: LibraryFeed? { didSet { listen() } }
 
+    /// Something was to start and couldn't.
+    @Published private var wanted = false
+    private var asked: (ask: JobAsk, at: Date)?
     let defaults: UserDefaults
     private var feeds: Set<AnyCancellable> = [], settings: AnyCancellable?, saved: AnyCancellable?, quits: AnyCancellable?
     private var watch: FolderWatch?, watched: [URL] = [], reading = 0
@@ -129,6 +133,30 @@ enum ContentRoom: String, CaseIterable, Identifiable {
         feeds = []
         for feed in [jobs?.changed, library?.changed].compactMap({ $0 }) { feed.sink { [weak self] in self?.objectWillChange.send() }.store(in: &feeds) }
         objectWillChange.send()
+    }
+
+    // MARK: Jobs
+
+    /// Why the last job didn't start, as long as that is still so.
+    var blocked: JobEngine.Block? { wanted ? starter?.block : nil }
+    func dropBlocked() { wanted = false }
+
+    /// false: it didn't start, and the room says why.
+    @discardableResult func start(_ ask: JobAsk, now: Date = Date()) -> Bool {
+        guard let starter else { return false }
+        wanted = starter.block != nil
+        guard !wanted else { return false }
+        // The second half of a double click.
+        if let asked, asked.ask == ask, now.timeIntervalSince(asked.at) < 2 { return false }
+        do {
+            try starter.start(ask)
+            asked = (ask, now)
+            problem = nil
+            return true
+        } catch {
+            problem = error.localizedDescription
+            return false
+        }
     }
 
     // MARK: Changing ideas

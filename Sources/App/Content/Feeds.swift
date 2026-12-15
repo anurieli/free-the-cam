@@ -1,6 +1,7 @@
-import AppKit
 import Combine
+import Foundation
 import Ideas
+import Jobs
 
 // What Home, Ideas, Skills and Styles need from the jobs and the library. They know nothing else about either.
 // Without one, everything that would need it isn't shown: no empty boxes and no button that does nothing.
@@ -21,14 +22,16 @@ import Ideas
 
 /// Starts jobs.
 @MainActor protocol AskStarter: AnyObject {
-    /// false: it didn't start, and has said why.
-    @discardableResult func start(_ ask: JobAsk) -> Bool
+    /// Why nothing can start now. nil: it can.
+    var block: JobEngine.Block? { get }
+    /// Throws why it didn't start, in words for the person.
+    func start(_ ask: JobAsk) throws
 }
 
 /// Where footage is.
 @MainActor protocol LibraryFeed: AnyObject {
     var changed: AnyPublisher<Void, Never> { get }
-    /// What came in last, newest first, and since when.
+    /// What was filmed last, newest first, and since when.
     var newest: [HomeClip] { get }
     var since: Date? { get }
     /// nil: it isn't in the library any more.
@@ -52,7 +55,8 @@ struct HomeJob: Identifiable, Equatable {
     var doing: String?
     /// 0 to 1, if it says.
     var progress: Double?
-    var started: Date
+    /// nil: it isn't working now.
+    var started: Date?
     var needsYou = false
 }
 
@@ -63,7 +67,8 @@ struct HomeResult: Identifiable, Equatable {
     var note: String?
     var version: Int?
     var seconds: Double?
-    var picture: NSImage?
+    /// A picture or a video.
+    var picture: URL?
 }
 
 struct PastJob: Identifiable, Equatable {
@@ -76,5 +81,6 @@ struct HomeClip: Identifiable, Equatable {
     var id: String
     var title: String
     var seconds: Double?
-    var picture: NSImage?
+    /// A picture or a video.
+    var picture: URL?
 }

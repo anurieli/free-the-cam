@@ -18,8 +18,8 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Kit.gap) {
                     TimelineView(.everyMinute) { hero(now ?? $0.date) }.padding(.leading, 20).padding(.top, 34 * fit)
+                    ContentProblem(content: content).frame(maxWidth: 720).padding(.leading, 20)
                     Spacer(minLength: 20)
-                    ContentProblem(content: content)
                     if let jobs = content.jobs, !jobs.working.isEmpty { WorkingNow(jobs: jobs) }
                     strips(geo.size.width)
                 }
@@ -72,7 +72,7 @@ struct HomeView: View {
     private var words: String { ask.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func send() {
-        guard !words.isEmpty, content.starter?.start(.init(sentence: words, skill: skill)) == true else { return }
+        guard !words.isEmpty, content.start(.init(sentence: words, skill: skill)) else { return }
         ask = ""
         skill = nil
     }
@@ -135,8 +135,8 @@ private struct WorkingNow: View {
                     .frame(maxWidth: 230, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).help(job.title)
-                if job.needsYou { CornerPill("Needs you") } else {
-                    TimelineView(.periodic(from: job.started, by: 1)) { Text(Home.time(max(0, $0.date.timeIntervalSince(job.started)))).font(.kit(.label)).monospacedDigit().foregroundStyle(.quiet) }
+                if job.needsYou { CornerPill("Needs you") } else if let started = job.started {
+                    TimelineView(.periodic(from: started, by: 1)) { Text(Home.time(max(0, $0.date.timeIntervalSince(started)))).font(.kit(.label)).monospacedDigit().foregroundStyle(.quiet) }
                 }
                 Button { jobs.stop(job.id) } label: { RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 9, height: 9).frame(width: 26, height: 26).background(Kit.stop, in: Circle()) }
                     .buttonStyle(.plain).help("Stops this job. What it made so far is kept.").accessibilityLabel("Stop \(job.title)")
@@ -156,7 +156,7 @@ private struct ReviewStrip: View {
             PartTitle(text: "To review", count: "\(all.count)")
             HStack(alignment: .top, spacing: 10) {
                 ForEach(all.prefix(2)) { r in
-                    Button { jobs.open(r.id) } label: { Tile(picture: r.picture, width: 118, height: 210, top: r.version.map { "Version \($0)" }, bottom: r.seconds.map(Home.time)) }
+                    Button { jobs.open(r.id) } label: { Tile(file: r.picture, width: 118, height: 210, top: r.version.map { "Version \($0)" }, bottom: r.seconds.map(Home.time)) }
                         .buttonStyle(.plain).help(r.title).accessibilityLabel("Review \(r.title)")
                 }
                 if let first = all.first {
@@ -183,7 +183,7 @@ private struct NewStrip: View {
                     ForEach(feed.newest.prefix(6)) { clip in
                         Button { feed.open(clip.id) } label: {
                             VStack(alignment: .leading, spacing: 5) {
-                                Tile(picture: clip.picture, width: wide, height: min(wide * 0.5625, 82), bottom: clip.seconds.map(Home.time))
+                                Tile(file: clip.picture, width: wide, height: min(wide * 0.5625, 82), bottom: clip.seconds.map(Home.time))
                                 Text(clip.title).font(.system(size: 11.5)).lineLimit(1)
                             }
                         }

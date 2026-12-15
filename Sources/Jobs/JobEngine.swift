@@ -13,6 +13,8 @@ package final class JobEngine: @unchecked Sendable {
         package var model: @Sendable () -> String = { "opus" }
         /// More that a job may read, like the folder with the person's skills.
         package var readable: @Sendable () -> [URL] = { [] }
+        /// The person's skills, for a job where Claude picks one.
+        package var skills: @Sendable () -> [Job.Skill] = { [] }
         /// What the person said before about work with this skill.
         package var lessons: @Sendable (String) -> [String] = { _ in [] }
         package var learn: @Sendable (_ skill: String, _ text: String) -> Void = { _, _ in }
@@ -374,7 +376,7 @@ package final class JobEngine: @unchecked Sendable {
         return JobStep.clipped(text, 300)
     }
 
-    /// What the job may read: its takes' media folder and exports in a project, its clips, the skill and the ones beside it.
+    /// What the job may read: its takes' media folder and exports in a project, its clips, the skill and the ones beside it. Without a skill, all of the person's.
     /// A take in an ordinary folder isn't here: only its own files are opened, see `JobSandbox.takes`.
     private func readable(_ job: Job) -> [URL] {
         var out = setup.readable()
@@ -385,10 +387,12 @@ package final class JobEngine: @unchecked Sendable {
                 out.append(JobStore.exports(of: i.url))
             } else { out.append(i.url) }
         }
-        if let folder = job.skill?.folder, let real = JobSandbox.real(URL(fileURLWithPath: folder)) {
+        for skill in job.skill.map({ [$0] }) ?? setup.skills() {
+            guard let folder = skill.folder, let real = JobSandbox.real(URL(fileURLWithPath: folder)) else { continue }
             let skill = URL(fileURLWithPath: real), above = skill.deletingLastPathComponent()
             // Skills use each other's scripts.
-            out.append(above.lastPathComponent == "skills" ? above : skill)
+            let read = above.lastPathComponent == "skills" ? above : skill
+            if !out.contains(read) { out.append(read) }
         }
         return out
     }
@@ -442,7 +446,7 @@ package final class JobEngine: @unchecked Sendable {
         try Data(shell.utf8).write(to: app.appendingPathComponent(".zshenv"), options: .atomic)
         let config = ["mcpServers": ["free-the-cam": ["command": "/usr/bin/nc", "args": ["-U", phone.socket.path]] as [String: Any]]]
         try JSONSerialization.data(withJSONObject: config, options: .sortedKeys).write(to: app.appendingPathComponent("mcp.json"), options: .atomic)
-        let prompt = JobPrompt.text(job, folder: folder, lessons: job.skill.map { setup.lessons($0.name) } ?? [], ports: ports)
+        let prompt = JobPrompt.text(job, folder: folder, lessons: job.skill.map { setup.lessons($0.name) } ?? [], ports: ports, skills: job.skill == nil ? setup.skills() : [])
         try Data(prompt.utf8).write(to: app.appendingPathComponent("prompt.txt"), options: .atomic)
 
         var environment = [

@@ -62,6 +62,7 @@ final class JobCenter: ObservableObject, JobStarter {
         })
         setup.atOnce = { Self.atOnce(defaults.now) }
         setup.model = { ClaudeCode.model }
+        setup.skills = { ContentFolders.folder(ContentFolders.skills, defaults.now).map(KnowHow.skills)?.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) } ?? [] }
         setup.lessons = { training.jobLessons($0) }
         setup.learn = { training.addJobLesson($1, skill: $0) }
         let engine = JobEngine(store: JobStore(root: root), setup: setup)
