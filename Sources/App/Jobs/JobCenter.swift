@@ -3,6 +3,7 @@ import Assist
 import Combine
 import Document
 import Foundation
+import Interop
 import Jobs
 
 /// How any screen starts a job, like the box on Home.
@@ -42,24 +43,29 @@ final class JobCenter: ObservableObject, JobStarter {
     private let claude: @Sendable () -> URL?
     /// Makes a clip when nothing in the footage fits.
     let clips: ClipMaker
+    private let footage: FootageSearching?
     private var reading = false, readAgain = false
     private var wasRecording = false
 
-    init(defaults: UserDefaults = .standard, claude: @escaping @Sendable () -> URL? = { ClaudeCode.program }, clips: ClipMaker = .kie()) {
+    init(defaults: UserDefaults = .standard, claude: @escaping @Sendable () -> URL? = { ClaudeCode.program }, clips: ClipMaker = .kie(), footage: FootageSearching? = JobCenter.library) {
         self.defaults = defaults
         self.clips = clips
+        self.footage = footage
         self.claude = claude
         isOn = defaults.bool(forKey: Self.isOnKey)
     }
 
+    /// A test never asks the Footage on this Mac.
+    nonisolated static var library: FootageSearching? { NSClassFromString("XCTestCase") == nil ? FootageRoom.searching : nil }
+
     /// Looks in this recordings folder from now on. What was working in the one before is stopped, and can be continued there.
     func use(_ root: URL, training: TrainingFolder = .standard, notes: URL = AgentNote.folder) {
         guard engine?.store.root != root else { return }
-        let old = engine, defaults = Defaults(defaults), clips = clips
+        let old = engine, defaults = Defaults(defaults), clips = clips, footage = footage
         close()
         all = []
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, clips: clips)
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, footage: footage, clips: clips)
             return { await server.answer($0) }
         })
         setup.atOnce = { Self.atOnce(defaults.now) }

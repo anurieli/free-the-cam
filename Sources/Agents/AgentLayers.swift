@@ -46,7 +46,7 @@ enum LayerReader {
     box {x, y, width, height}, each 0 to 1 from the picture's top left, for everything but zoom and sound; the whole picture if left out. \
     asset {file}: a file in this job's assets folder, such as graphics/list.mov. Never a path, a link or .. . A caption, graphic or picture can be a video with a see-through background (ProRes 4444 or HEVC with alpha) or a picture. \
     zoom: amount (1 to 4) around x and y (0 to 1). caption: text and style, and asset {file, text, style} saying what its clip was made with; without a clip the app writes the words itself. \
-    broll: clip, the id from the footage library, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide.
+    broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide.
     """
 
     static func layers(_ given: Any?, job: String, length: Double, near movie: URL) throws -> [Layer] {

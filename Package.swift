@@ -26,7 +26,7 @@ let package = Package(
         // One call to macOS's sandbox that Swift can't make.
         .target(name: "JobsC"),
         .executableTarget(name: "Recorder", dependencies: parts, path: "Sources/App"),
-        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents", "Document", "Jobs"], path: "Sources/MCP"),
+        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents", "Document", "Interop", "Jobs"], path: "Sources/MCP"),
         .testTarget(name: "RecorderTests", dependencies: ["Recorder"] + parts),
     ],
     swiftLanguageModes: [.v5]
