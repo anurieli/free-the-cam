@@ -33,7 +33,7 @@ struct TrainingSettings: View {
                 }
             }
             Text("Every script the app writes and how you rated it, what you decided about Clean up's finds, and what you said is off with a room, kept on this Mac in one folder, a folder for each AI feature. It is never sent anywhere by the app. Scripts you trained on and your latest ratings and decisions go into later prompts.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             LabeledContent("How to") {
                 Button("Training data") { AppModel.shared.openHowTo("Training data") }
                     .buttonStyle(.link).help("Opens the How to card in the main window.")

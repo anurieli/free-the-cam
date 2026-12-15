@@ -13,14 +13,14 @@ struct OverlaysPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut. Your notes say what goes where. Your cuts and timing stay as they are.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 Button { model.copyFinishedHandoff() } label: { Label("Make Overlays with Claude", systemImage: "sparkles").frame(maxWidth: .infinity) }
                     .controlSize(.large).buttonStyle(.borderedProminent)
                     .disabled(!edit.ready || model.exporting)
                     .howTo("Overlays")
                 Text("Copies a message for Claude with the finished video and your notes. Paste it into Claude. What it makes shows below.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Divider()
+                    .font(.caption).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                KitLine()
                 HStack {
                     Text(notes.isEmpty ? "No notes yet" : notes.count == 1 ? "1 note" : "\(notes.count) notes").font(.headline)
                     Spacer()
@@ -28,19 +28,19 @@ struct OverlaysPanel: View {
                 }
                 if notes.isEmpty {
                     Text("Press W on the picture where something should go, and say what: a logo, a photo, a headline.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(notes) { note in
                     Button { edit.seek(note.start) } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(clockText(note.start)).font(.system(size: 12).monospacedDigit()).foregroundStyle(.secondary)
+                            Text(clockText(note.start)).font(.system(size: 12).monospacedDigit()).foregroundStyle(.quiet)
                             Text(note.text.isEmpty ? "No words" : note.text).font(.system(size: 13)).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain).help("Goes there.")
                 }
                 if !made.isEmpty {
-                    Divider()
+                    KitLine()
                     Text("Made by Claude").font(.headline)
                     ForEach(made, id: \.url) { export in
                         HStack {
@@ -57,7 +57,7 @@ struct OverlaysPanel: View {
                         }
                     }
                 }
-                Divider()
+                KitLine()
                 AISettingsButton(page: .overlays) { Text("How Claude makes them...") }
             }
         }

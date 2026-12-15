@@ -70,14 +70,14 @@ private struct ClipRow: View {
         HStack(spacing: 10) {
             ZStack {
                 Color.black
-                if let url = clip.picture, let image = NSImage(contentsOf: url) { Image(nsImage: image).resizable().scaledToFit() } else { Image(systemName: "film").foregroundStyle(.secondary) }
+                if let url = clip.picture, let image = NSImage(contentsOf: url) { Image(nsImage: image).resizable().scaledToFit() } else { Image(systemName: "film").foregroundStyle(.quiet) }
             }
             .frame(width: 96, height: 54).clipShape(RoundedRectangle(cornerRadius: 4))
             VStack(alignment: .leading, spacing: 2) {
                 Text(clip.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                 Text([clip.filmed.map { $0.formatted(date: .abbreviated, time: .shortened) }, clip.length > 0 ? clockText(clip.length) : nil, clip.camera]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "   "))
-                    .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.system(size: 12)).foregroundStyle(.quiet).lineLimit(1)
                 if clip.file == nil, let drive = clip.drive { Text("Plug in \(drive) to import this").font(.system(size: 12)).foregroundStyle(.yellow) }
             }
             Spacer(minLength: 0)
@@ -98,7 +98,7 @@ struct FootageSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Import from Footage").font(.system(size: 17, weight: .bold))
-            Text("Pick clips to copy into \(model.library.shownName). Footage keeps its own.").foregroundStyle(.secondary)
+            Text("Pick clips to copy into \(model.library.shownName). Footage keeps its own.").foregroundStyle(.quiet)
             if !away.isEmpty { Text("\(away.joined(separator: " and ")) \(away.count == 1 ? "isn't" : "aren't") plugged in, so some clips can't be imported now.").foregroundStyle(.yellow) }
             if let clips {
                 if clips.isEmpty { Text("Footage has no clips yet.").frame(maxWidth: .infinity, maxHeight: .infinity) } else {
@@ -108,7 +108,7 @@ struct FootageSheet: View {
                                 let on = picked.contains(clip.id)
                                 Button { if on { picked.remove(clip.id) } else { picked.insert(clip.id) } } label: {
                                     HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.accentColor : .secondary); ClipRow(clip: clip) }
-                                        .padding(6).background(on ? Color.accentColor.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle())
+                                        .padding(6).background(on ? Kit.on : .clear, in: RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain).disabled(clip.file == nil)
                                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -147,12 +147,8 @@ struct MisfitNotice: View {
 
     var body: some View {
         if let take = library.takes.first(where: { $0.misfit != nil }) {
-            HStack(spacing: 10) {
-                Text("You paused during \(take.title), so its camera picture is out of sync.").lineLimit(2)
-                Button("Line Up Again") { model.lineUpAgain(take) }.focusable(false).howTo("Attach the camera file", "Finds each part between your pauses. You check it before anything changes.")
-            }
-            .font(.system(size: 14, weight: .semibold)).foregroundStyle(.black)
-            .padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: .infinity).background(.yellow)
+            NoticeRow(message: "You paused during \(take.title), so its camera picture is out of sync.", kind: .careful,
+                      extra: Button("Line Up Again") { model.lineUpAgain(take) }.focusable(false).howTo("Attach the camera file", "Finds each part between your pauses. You check it before anything changes."))
         }
     }
 }
@@ -194,7 +190,7 @@ struct LineUpSheet: View {
     @ViewBuilder private var pick: some View {
         Text("Filmed this with your camera too? Pick its video. It's lined up with this take by sound, and your cuts stay where they are.")
         if line.likely.isEmpty {
-            Text("No camera files from the time of this take were found in Footage or on a card. You can pick one yourself.").foregroundStyle(.secondary)
+            Text("No camera files from the time of this take were found in Footage or on a card. You can pick one yourself.").foregroundStyle(.quiet)
         } else {
             Text("Filmed around the same time:").font(.system(size: 13, weight: .semibold))
         }
@@ -238,7 +234,7 @@ struct LineUpSheet: View {
                     Button { line.pick(p.id) } label: {
                         HStack {
                             Text("Part \(p.id + 1)").frame(width: 60, alignment: .leading)
-                            Text("\(clockText(p.range.lowerBound)) to \(clockText(p.range.upperBound))").monospacedDigit().foregroundStyle(.secondary)
+                            Text("\(clockText(p.range.lowerBound)) to \(clockText(p.range.upperBound))").monospacedDigit().foregroundStyle(.quiet)
                             Spacer()
                             if p.nudge != 0 { Text("\(p.nudge > 0 ? "+" : "\u{2212}")\(abs(p.nudge))").monospacedDigit() }
                             if p.offset == nil { Text("No match").foregroundStyle(.red) }
@@ -246,7 +242,7 @@ struct LineUpSheet: View {
                             else { Text("Check this one").foregroundStyle(.yellow) }
                         }
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(p.id == line.picked ? Color.accentColor.opacity(0.3) : .clear, in: RoundedRectangle(cornerRadius: 5))
+                        .background(p.id == line.picked ? Kit.on : .clear, in: RoundedRectangle(cornerRadius: 5))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -264,7 +260,7 @@ struct LineUpSheet: View {
                 if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
             }
             .clipShape(RoundedRectangle(cornerRadius: 6))
-            Text(name).font(.system(size: 12)).foregroundStyle(.secondary)
+            Text(name).font(.system(size: 12)).foregroundStyle(.quiet)
         }
     }
 }

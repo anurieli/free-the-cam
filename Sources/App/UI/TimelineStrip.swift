@@ -191,7 +191,7 @@ struct TimelineStrip: View {
         .padding(.bottom, 3)
         .apart()
         .frame(height: large + 4 + whole + 3 + 17 + 3)
-        .background(Color.panel)
+        .padding(.horizontal, 12)
         .howTo("The recording bar")
     }
 
@@ -249,7 +249,7 @@ struct TimelineStrip: View {
             if length > 0 { controls.fixedSize() }
         }
         .font(.system(size: 12))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.quiet)
         .padding(.horizontal, 6)
     }
 

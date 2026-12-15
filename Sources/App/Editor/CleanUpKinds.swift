@@ -56,7 +56,7 @@ struct CleanUpGear: View {
                 .textFieldStyle(.roundedBorder).lineLimit(1...4).font(.system(size: 13))
                 .onSubmit(go)
             Text(request.isEmpty ? "A normal clean up runs these, in this order." : "It cuts only what you wrote. The switches below are not used.")
-                .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 11)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) {
                 kind("Repeats", $repeats, "Within \(Int(within)) seconds, \(Int((alike * 100).rounded()))% alike", help: "Cut repeats") { RepeatSettings(note: false) }
                 kind("Slips", $slips, nil, help: "Clean up kinds") { EmptyView() }
@@ -82,7 +82,7 @@ struct CleanUpGear: View {
                 Toggle("", isOn: on).toggleStyle(.switch).controlSize(.mini).labelsHidden().accessibilityLabel(name)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.system(size: 13, weight: .semibold))
-                    if let summary { Text(summary).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    if let summary { Text(summary).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer(minLength: 0)
                 if hasSettings {

@@ -2,88 +2,101 @@ import Document
 import Editing
 import SwiftUI
 
+/// The Cutting room: everything you recorded in this project, as cards. A click opens one.
 struct TakesList: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
     @Environment(\.fit) private var fit
     @State private var asking: Ask?
     @State private var text = ""
-    /// The project to go to, after being asked about unused parts in this one.
-    @State private var leaving: Destination?
-
-    private struct Destination { let project: String?, unused: [TakeItem] }
+    /// The newest finished video of each take, by its name.
+    @State private var versions: [String: Int] = [:]
 
     private enum Ask: Equatable { case newProject, projectFor([TakeItem]), renameProject(String), rename(TakeItem) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Flow(spacing: 6) {
-                Menu {
-                    Button(TakeLibrary.unsorted) { go(nil) }
-                    ForEach(library.projects, id: \.self) { name in Button(name) { go(name) } }
-                    Divider()
-                    Button("New Project...") { ask(.newProject, "") }
-                    if let name = library.current { Button("Rename Project...") { ask(.renameProject(name), name) } }
-                } label: {
-                    if fit < 0.8 { Text(library.shownName) } else { Label(library.shownName, systemImage: "folder") }
+        VStack(alignment: .leading, spacing: Kit.gap) {
+            head
+            ScrollViewReader { scroll in
+                ScrollView {
+                    if library.shown.isEmpty { empty } else { grid }
                 }
-                .howTo("Projects", library.current == nil ? "Unsorted: takes that aren't in a project. In Finder, it's the folder Inbox.ftc. Click to pick a project." : "Pick a project. New takes are saved in it.")
-                Button { ask(.newProject, "") } label: { Image(systemName: "plus") }.howTo("Projects", "New project")
-                Menu { projectMenu } label: { Image(systemName: "ellipsis") }
-                    .menuIndicator(.hidden).fixedSize()
-                    .howTo("Project menu").accessibilityLabel("More for this project")
-                Menu { ImportMenu(model: model) } label: { Text("Import") }
-                    .fixedSize().howTo("Import a video")
+                .scrollIndicators(.automatic)
+                .onChange(of: model.lastPicked) { _, id in if let id { scroll.scrollTo(id) } }
             }
-            .contextMenu { projectMenu }
-            .focusable(false)
-            .controlSize(fit < 0.8 ? .small : .regular)
-            .disabled(model.state != .idle)
-            .padding([.horizontal, .top], 12)
-
-            if !model.pickedTakes.isEmpty { pickedBar }
-            ScrollView {
-                VStack(spacing: 8) {
-                    if model.state != .idle, model.over == nil { live }
-                    ForEach(library.shown) { row($0) }
-                    if library.shown.isEmpty, model.state == .idle {
-                        Text("No takes in \(library.shownName) yet. Press R to record one. It shows up here, and you can click it to edit. Or drag a video in.")
-                            .font(.callout).foregroundStyle(.secondary).padding(.top, 8)
-                    }
-                }
-                .padding(.horizontal, 10)
-            }
-            Footer(clock: model.clock, used: sizeText(library.bytes)).font(.system(size: 12)).foregroundStyle(.secondary).padding([.horizontal, .bottom], 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.panel)
+        .task(id: library.shown.map(\.id)) {
+            let takes = library.shown.map { ($0.name, $0.movie) }
+            let found = await Task.detached(priority: .utility) { Exports.versions(of: takes.map(\.1)) }.value
+            if !Task.isCancelled { versions = found }
+        }
         .alert(question, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
             TextField("Name", text: $text)
             Button("Save") { answer() }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog(
-            "Clean up unused parts before you go?",
-            isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving
-        ) { to in
-            Button("Move to Trash", role: .destructive) { model.cleanUp(to.unused); library.current = to.project }
-            Button("Keep Them") { library.current = to.project }
-            Button("Cancel", role: .cancel) {}
-        } message: { to in
-            Text("\(to.unused.count) \(to.unused.count == 1 ? "part" : "parts") you deleted or undid, \(sizeText(to.unused.reduce(0) { $0 + $1.bytes })). Nothing uses them.")
+    }
+
+    private var head: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .bottom, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Facts(clock: model.clock, takes: library.shown.count, used: sizeText(library.bytes))
+                    RoomTitle("Cutting room")
+                }
+                Spacer(minLength: 8)
+                ProjectPill(model: model, library: library)
+                PillMenu { ImportMenu(model: model) } face: { Text("Import") }.fixedSize().focusable(false).howTo("Import a video")
+                Menu { projectMenu } label: { Image(systemName: "ellipsis") }
+                    .menuStyle(.button).buttonStyle(.round).menuIndicator(.hidden).fixedSize().focusable(false)
+                    .howTo("Project menu").accessibilityLabel("More for this project")
+            }
+            if !model.pickedTakes.isEmpty { pickedBar }
         }
+        .disabled(model.state != .idle)
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass()
+        .contextMenu { projectMenu }
+    }
+
+    private static let space = 12.0
+    private var least: Double { max(150, 196 * fit) }
+
+    private var grid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: least, maximum: 320), spacing: Self.space, alignment: .top)], alignment: .leading, spacing: Self.space) {
+            ForEach(library.shown) { take in card(take).id(take.id) }
+        }
+        .padding(2).padding(.bottom, 12)
+        // The arrow keys go up and down by a row.
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { model.gridColumns = max(1, Int(($0 - 4 + Self.space) / (least + Self.space))) }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "film.stack").font(.system(size: 34, weight: .light)).foregroundStyle(.quiet)
+            Text("No takes in \(library.shownName) yet").font(.system(size: 22, weight: .light))
+            Text("Record one and it shows up here, ready to cut. Or drag a video in.").font(.kit(.body)).foregroundStyle(.quiet)
+            HStack(spacing: 8) {
+                Button { model.go(.record) } label: { Label("Go to Record", systemImage: "record.circle") }.buttonStyle(.pill(on: true))
+                PillMenu { ImportMenu(model: model) } face: { Text("Import a video") }.fixedSize()
+            }
+            .focusable(false).padding(.top, 6)
+        }
+        .multilineTextAlignment(.center).padding(32)
+        .frame(maxWidth: .infinity).padding(.top, 60 * fit)
     }
 
     private var pickedBar: some View {
         Flow {
-            Text("\(model.pickedTakes.count) selected").font(.system(size: 13, weight: .semibold)).fixedSize()
-            Button("Select all") { model.pickAll() }.fixedSize().howTo("Select several takes", "Selects every take in this project.")
-            Button { model.askTrash(model.pickedTakes) } label: { Image(systemName: "trash") }.howTo("Trash a take", "Moves the selected takes to the Trash. Asks first.")
-            Menu { takeMenu(model.pickedTakes) } label: { Image(systemName: "ellipsis") }.menuIndicator(.hidden).fixedSize().howTo("Take menu").accessibilityLabel("More for the selected takes")
-            Button { model.pickNone() } label: { Image(systemName: "xmark") }.howTo("Select several takes", "Selects none.").accessibilityLabel("Select none")
+            Text("\(model.pickedTakes.count) selected").font(.kit(.row)).fixedSize()
+            Button("Select all") { model.pickAll() }.howTo("Select several takes", "Selects every take in this project.")
+            Button { model.askTrash(model.pickedTakes) } label: { Label("Trash", systemImage: "trash") }.howTo("Trash a take", "Moves the selected takes to the Trash. Asks first.")
+            PillMenu { takeMenu(model.pickedTakes) } face: { Text("More") }.fixedSize().howTo("Take menu").accessibilityLabel("More for the selected takes")
+            Button { model.pickNone() } label: { HStack(spacing: 6) { Text("Select none"); KeyCap("Esc") } }.howTo("Select several takes", "Selects none.")
         }
-        .controlSize(.small).focusable(false)
-        .padding(.horizontal, 12)
+        .buttonStyle(.pill).focusable(false)
     }
 
     /// Like in Finder: Cmd adds one, Shift adds everything up to it.
@@ -94,23 +107,12 @@ struct TakesList: View {
         model.openEditor(take)
     }
 
-    private func go(_ project: String?) {
-        model.pickNone()
-        let unused = library.unusedInProject()
-        if unused.isEmpty || project == library.current { library.current = project } else { leaving = .init(project: project, unused: unused) }
-    }
-
-    private struct Footer: View {
+    /// How many, and how much room they take.
+    private struct Facts: View {
         @ObservedObject var clock: ClockModel
-        let used: String
+        let takes: Int, used: String
 
-        var body: some View { Text("\(used) here" + (clock.freeSpace.map { "   \(sizeText($0)) free" } ?? "")) }
-    }
-
-    private struct LiveTime: View {
-        @ObservedObject var clock: ClockModel
-
-        var body: some View { SteadyText(text: clockText(clock.time), widest: clockText(0)).monospacedDigit() }
+        var body: some View { KitLabel(["\(takes) \(takes == 1 ? "take" : "takes")", "\(used) here", clock.freeSpace.map { "\(sizeText($0)) free" }].compactMap { $0 }.joined(separator: " \u{00B7} ")) }
     }
 
     private var question: String {
@@ -138,68 +140,34 @@ struct TakesList: View {
         }
     }
 
-    private var live: some View {
-        HStack(spacing: 8) {
-            Circle().fill(model.state == .paused ? Color.yellow : .red).frame(width: 12, height: 12)
-            Text(model.state == .paused ? "Paused" : model.state == .finishing ? "Saving" : "Recording")
-            Spacer()
-            LiveTime(clock: model.clock)
-        }
-        .font(.system(size: 14, weight: .semibold))
-        .padding(12)
-        .background(Color.control, in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func row(_ take: TakeItem) -> some View {
-        let open = model.edit?.take.id == take.id, picked = model.picked.contains(take.id)
-        return VStack(alignment: .leading, spacing: 5) {
-            ZStack {
-                Color.black
-                if let picture = library.pictures[take.id] { Image(nsImage: picture).resizable().scaledToFit() }
-            }
-            .frame(height: 112 * fit)
-            .overlay(alignment: .bottomTrailing) {
-                Text(clockText(take.length)).font(.system(size: 12, weight: .bold)).monospacedDigit()
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 4)).padding(5)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 5))
-            Text(take.title).font(.system(size: 14, weight: .semibold)).lineLimit(2).help(take.title)
+    private func card(_ take: TakeItem) -> some View {
+        let picked = model.picked.contains(take.id)
+        return Card(take: take, picture: library.pictures[take.id], version: versions[take.name], picked: picked) {
+            Menu { takeMenu(model.withPicked(take)) } label: { Image(systemName: "ellipsis").foregroundStyle(.white) }
+                .menuStyle(.button).buttonStyle(DarkRound()).menuIndicator(.hidden).fixedSize().focusable(false)
+                .howTo("Take menu").accessibilityLabel("More for \(take.title)")
+        } words: {
+            Text(take.title).font(.system(size: 12.5, weight: .medium)).lineLimit(2).help(take.title)
                 .onTapGesture(count: 2) { ask(.rename(take), take.title) }
                 .onTapGesture { click(take) }
-            Text(facts(take)).font(.system(size: 12)).foregroundStyle(.secondary)
-            Text((take.folder.path as NSString).abbreviatingWithTildeInPath)
-                .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head).help(take.movie.path)
+            Text(facts(take)).font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1).help(take.movie.path)
             if let problem = model.takeProblems[take.name] {
-                Text(problem).font(.system(size: 12)).foregroundStyle(.yellow)
+                Text(problem).font(.system(size: 11)).foregroundStyle(Kit.amber)
             }
             status(take)
             if take.misfit == nil, !take.waiting.isEmpty {
                 Button { model.startLineUp(take) } label: { Label("Waiting for camera file", systemImage: "sdcard") }
-                    .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.yellow).focusable(false)
+                    .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Kit.amber).focusable(false)
                     .howTo("Attach the camera file", "Its real picture is on your camera's card. Click to pick the file.")
             }
             if let host = model.waiting(for: take) {
                 Button { model.attach(take.movie, to: host) } label: { Label("Attach to \(host.title)", systemImage: "paperclip") }
-                    .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.yellow).focusable(false).lineLimit(2)
+                    .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Kit.amber).focusable(false).lineLimit(2)
                     .howTo("Attach the camera file", "Makes this the picture of the take you filmed it with. It isn't copied again.")
             }
             footage(take)
-            Flow {
-                Button("Reveal in Finder") { model.reveal(take) }.help("Shows the video file in Finder.")
-                Button { model.askTrash(model.withPicked(take)) } label: { Image(systemName: "trash") }.howTo("Trash a take", picked ? "Moves the selected takes to the Trash. Asks first." : "Moves this take and its edits to the Trash. Asks first.")
-                Menu { takeMenu(model.withPicked(take)) } label: { Image(systemName: "ellipsis") }
-                    .menuIndicator(.hidden).fixedSize()
-                    .howTo("Take menu").accessibilityLabel("More for this take")
-            }
-            .controlSize(.small).focusable(false)
         }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(picked ? Color.accentColor.opacity(0.35) : Color.control, in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityAddTraits(picked ? .isSelected : [])
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(open || picked ? Color.accentColor : .clear, lineWidth: 2))
-        .contentShape(Rectangle())
+        .accessibilityElement(children: .contain).accessibilityAddTraits(picked ? .isSelected : [])
         .onTapGesture { click(take) }
         .howTo("Open a take", "Click to play and edit. Cmd-click to select several. Right-click for more.")
         .contextMenu { takeMenu(model.withPicked(take)) }
@@ -209,6 +177,44 @@ struct TakesList: View {
             return item
         }
         .modifier(CameraDrop(on: !take.waiting.isEmpty) { model.attach($0, to: take) })
+    }
+
+    /// On a picture, so it is dark and not glass.
+    private struct DarkRound: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.font(.system(size: 12, weight: .bold)).frame(width: 26, height: 26)
+                .background(.black.opacity(configuration.isPressed ? 0.75 : 0.58), in: Circle()).overlay(Circle().strokeBorder(Kit.line)).contentShape(Circle())
+        }
+    }
+
+    /// A tall picture with its words under it.
+    private struct Card<Corner: View, Words: View>: View {
+        let take: TakeItem, picture: NSImage?, version: Int?, picked: Bool
+        @ViewBuilder let corner: Corner
+        @ViewBuilder let words: Words
+        @State private var over = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous)
+            VStack(alignment: .leading, spacing: 0) {
+                Color.black.opacity(0.35)
+                    .aspectRatio(4 / 5, contentMode: .fit)
+                    .overlay { if let picture { Image(nsImage: picture).resizable().scaledToFill() } }
+                    .clipped()
+                    .overlay(alignment: .topLeading) { if let version { CornerPill("v\(version)").help("The newest video you exported.").padding(6) } }
+                    .overlay(alignment: .bottomTrailing) { CornerPill(clockText(take.length)).padding(6) }
+                    // Always there for VoiceOver and for a click, seen when the mouse is on the card.
+                    .overlay(alignment: .topTrailing) { corner.padding(6).opacity(over || picked ? 1 : 0) }
+                VStack(alignment: .leading, spacing: 3) { words }
+                    .padding(.horizontal, 10).padding(.vertical, 9)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
+            }
+            .background(.white.opacity(picked ? 0.28 : over ? 0.2 : 0.12), in: shape)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(.white.opacity(picked ? 0.95 : over ? 0.45 : 0.2), lineWidth: picked ? 2 : 1).allowsHitTesting(false) }
+            .contentShape(shape)
+            .onHover { over = $0 }
+        }
     }
 
     static let dragged = "local.recorder.take"
@@ -222,7 +228,7 @@ struct TakesList: View {
         func body(content: Content) -> some View {
             if on {
                 content
-                    .overlay { if over { RoundedRectangle(cornerRadius: 8).stroke(.yellow, lineWidth: 3).allowsHitTesting(false) } }
+                    .overlay { if over { RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous).stroke(Kit.amber, lineWidth: 3).allowsHitTesting(false) } }
                     .onDrop(of: [TakesList.dragged, "public.file-url"], isTargeted: $over) { items in
                         guard let item = items.first else { return false }
                         if item.hasItemConformingToTypeIdentifier(TakesList.dragged) {
@@ -301,12 +307,12 @@ struct TakesList: View {
     @ViewBuilder private func footage(_ take: TakeItem) -> some View {
         switch model.footageStatus[take.name] {
         case .waiting?, .running?:
-            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Sending to Footage") }.font(.system(size: 12)).foregroundStyle(.secondary)
+            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Sending to Footage") }.font(.system(size: 11)).foregroundStyle(.quiet)
         case let .failed(why)?:
-            Text("Not sent to Footage: \(why)").font(.system(size: 12)).foregroundStyle(.red).lineLimit(6).help(why)
+            Text("Not sent to Footage: \(why)").font(.system(size: 11)).foregroundStyle(Color(hex: 0xff9aa3)).lineLimit(6).help(why)
         default:
             if model.isInFootage(take.name) {
-                Label("In Footage", systemImage: "film.stack").font(.system(size: 12)).foregroundStyle(.secondary).howTo("Takes in Footage", "Footage has a copy of this take.")
+                Label("In Footage", systemImage: "film.stack").font(.system(size: 11)).foregroundStyle(.quiet).howTo("Takes in Footage", "Footage has a copy of this take.")
             }
         }
     }
@@ -327,13 +333,13 @@ struct TakesList: View {
                 ProgressView().controlSize(.mini)
                 Text((model.takeAfter[take.name] ?? .nothing).busy)
             }
-            .font(.system(size: 12)).foregroundStyle(.secondary)
+            .font(.system(size: 11)).foregroundStyle(.quiet)
         case .saved:
-            Label((model.takeAfter[take.name] ?? .nothing).done, systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(.green)
+            Label((model.takeAfter[take.name] ?? .nothing).done, systemImage: "checkmark.circle.fill").font(.system(size: 11)).foregroundStyle(Kit.green)
         case .local:
-            Label("Saved on this Mac", systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(.green)
+            Label("Saved on this Mac", systemImage: "checkmark.circle.fill").font(.system(size: 11)).foregroundStyle(Kit.green)
         case let .failed(why):
-            Text(why).font(.system(size: 12)).foregroundStyle(.red).lineLimit(8).help(why)
+            Text(why).font(.system(size: 11)).foregroundStyle(Color(hex: 0xff9aa3)).lineLimit(8).help(why)
         }
     }
 }
@@ -348,9 +354,9 @@ struct FootageButton: View {
         let status = model.footageStatus[take.name]
         if model.hasFootage {
             if status == .waiting || status == .running {
-                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Sending").fixedSize() }.foregroundStyle(.secondary)
+                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Sending").fixedSize() }.foregroundStyle(.quiet)
             } else if model.isInFootage(take.name) {
-                Label("In Footage", systemImage: "film.stack").fixedSize().foregroundStyle(.secondary).howTo("Takes in Footage", "Footage has a copy of this take.")
+                Label("In Footage", systemImage: "film.stack").fixedSize().foregroundStyle(.quiet).howTo("Takes in Footage", "Footage has a copy of this take.")
             }
             // Sending by hand is gone: Settings sends every take by itself, for whoever has Footage.
         }

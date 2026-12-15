@@ -1255,19 +1255,19 @@ final class ImportTests: XCTestCase {
         edit.keep(finds: store)
         guard case let .group(noted) = edit.foundRows(.repeats)[0] else { return XCTFail("a group") }
         for width in [294.0, 220.0] {
-            try await shot(RetakeGroupRow(edit: edit, group: noted, done: false, heard: noted.tries[0].id).padding(10).frame(width: width).background(Color.panel), "r2-group-heard-\(Int(width))", width, 330)
+            try await shot(RetakeGroupRow(edit: edit, group: noted, done: false, heard: noted.tries[0].id).padding(10).frame(width: width).background(Color.black), "r2-group-heard-\(Int(width))", width, 330)
         }
         edit.accept(three.cuts.map(\.id))
         guard case let .group(done) = edit.cutRows(.repeats)[0] else { return XCTFail("a group") }
         try await shot(panel(true), "r3-group-cut", 294)
         for width in [294.0, 220.0] {
-            try await shot(RetakeGroupRow(edit: edit, group: done, done: true, heard: done.tries.first { !$0.kept }?.id).padding(10).frame(width: width).background(Color.panel), "r4-group-cut-heard-\(width == 294 ? "294" : "220")", width, 300)
+            try await shot(RetakeGroupRow(edit: edit, group: done, done: true, heard: done.tries.first { !$0.kept }?.id).padding(10).frame(width: width).background(Color.black), "r4-group-cut-heard-\(width == 294 ? "294" : "220")", width, 300)
         }
         try await shot(panel(true), "r3-group-cut-narrow", 220)
         // The gear.
         picks.set(false, forKey: CleanUpKinds.pausesKey)
         for (name, opened) in [("r5-gear", Set<String>()), ("r5-gear-open", Set(["Repeats", "Fillers", "Pauses"]))] {
-            try await shot(CleanUpGear(request: .constant(""), opened: opened).frame(maxHeight: .infinity, alignment: .top).background(Color.panel), name, 280, opened.isEmpty ? 330 : 900)
+            try await shot(CleanUpGear(request: .constant(""), opened: opened).frame(maxHeight: .infinity, alignment: .top).background(Color.black), name, 280, opened.isEmpty ? 330 : 900)
         }
         edit.close()
     }

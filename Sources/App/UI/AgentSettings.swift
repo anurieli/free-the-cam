@@ -17,7 +17,7 @@ struct AgentSettings: View {
             LabeledContent(client.label) {
                 HStack(spacing: 8) {
                     if busy == client { ProgressView().controlSize(.small) } else if stubbed == nil, !client.isInstalled {
-                        Text("Not on this Mac").foregroundStyle(.secondary)
+                        Text("Not on this Mac").foregroundStyle(.quiet)
                     } else if stubbed != nil || connected[client] == Self.program {
                         Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         Button("Disconnect") { set(client, nil) }.help("Takes Free the Cam out of \(client.label)'s settings.").accessibilityLabel("Disconnect \(client.label)")
@@ -30,7 +30,7 @@ struct AgentSettings: View {
         }
         .onAppear(perform: look)
         Text(said.isEmpty ? "Lets Claude list your takes, read their transcripts and edit. It never touches your recordings." : said)
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         Toggle("Let agents edit directly", isOn: $canCut)
             .help(HelpCatalog.tip("Let agents edit directly"))
         Toggle("Let agents start recordings", isOn: $canRecord)

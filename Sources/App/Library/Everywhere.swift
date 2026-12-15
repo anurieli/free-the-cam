@@ -111,7 +111,7 @@ struct EverywhereSheet: View {
         HStack {
             Text(name).lineLimit(1).truncationMode(.middle)
             Spacer()
-            Text([place, sizeText(size)].compactMap { $0 }.joined(separator: ", ")).foregroundStyle(.secondary).lineLimit(1)
+            Text([place, sizeText(size)].compactMap { $0 }.joined(separator: ", ")).foregroundStyle(.quiet).lineLimit(1)
         }
         .font(.system(size: 12))
     }

@@ -1,0 +1,156 @@
+import AppKit
+import AVFoundation
+@testable import Document
+@testable import Recorder
+import SwiftUI
+import Transcription
+import XCTest
+
+/// Made-up takes with a drawn person, so pictures of the window show nobody real.
+enum DrawnTakes {
+    static let words = "Okay so um the first camera I bought was the wrong one. That's the, that's the thing nobody tells you. Nobody tells you the light matters more. So before you spend anything, turn your desk to face a window, and film ten takes there. You know, then watch them back with the sound off. If you still look good, keep the camera you have."
+
+    static func make(_ dir: URL, _ n: Int, title: String, wide: Bool, seconds: Double = 24, project: String = "Inbox") async throws -> URL {
+        let package = Package.url(project, in: dir), media = package.appendingPathComponent("media")
+        if !FileManager.default.fileExists(atPath: package.path) { try Package.create(package) }
+        let name = String(format: "REC_202612%02d_0912%02d", 1 + n % 14, n % 60), movie = media.appendingPathComponent("\(name).mov")
+        let size = wide ? CGSize(width: 1280, height: 720) : CGSize(width: 720, height: 1280)
+        let w = try AVAssetWriter(outputURL: movie, fileType: .mov)
+        let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: size.width, AVVideoHeightKey: size.height])
+        let adapt = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: v, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: size.width, kCVPixelBufferHeightKey as String: size.height])
+        w.add(v)
+        w.startWriting()
+        w.startSession(atSourceTime: .zero)
+        for i in 0..<Int(seconds * 2) {
+            while !v.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+            var out: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, try XCTUnwrap(adapt.pixelBufferPool), &out)
+            let frame = try XCTUnwrap(out)
+            CVPixelBufferLockBaseAddress(frame, [])
+            let c = try XCTUnwrap(CGContext(data: CVPixelBufferGetBaseAddress(frame), width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                            bytesPerRow: CVPixelBufferGetBytesPerRow(frame), space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
+            person(c, size, hue: Double((n * 37) % 100) / 100, sway: sin(Double(i) / 3) * 6)
+            CVPixelBufferUnlockBaseAddress(frame, [])
+            adapt.append(frame, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 2))
+        }
+        v.markAsFinished()
+        w.endSession(atSourceTime: CMTime(seconds: seconds, preferredTimescale: 600))
+        await w.finishWriting()
+        XCTAssertEqual(w.status, .completed)
+        var sound: [Float] = []
+        for i in 0..<Int(seconds * 48000) {
+            let t = Double(i) / 48000, loud = max(0, sin(t * 2.1)) * abs(sin(t * 9))
+            sound.append(Float(0.3 * sin(t * 900) * loud))
+        }
+        let wav = try SoundFixture.wav(sound, in: media, name: "\(name).wav")
+        let all = words.split(separator: " ").map(String.init), each = (seconds - 1) / Double(all.count)
+        var said: [Word] = []
+        for (i, text) in all.enumerated() {
+            let start: Double = 0.4 + Double(i) * each
+            said.append(Word(text: text, start: start, end: start + each * 0.85))
+        }
+        Transcript.save(said, for: wav)
+        var edit = Edit()
+        edit.title = title
+        try edit.save(for: movie)
+        return movie
+    }
+
+    private static func person(_ c: CGContext, _ s: CGSize, hue: Double, sway: Double) {
+        func color(_ h: Double, _ sat: Double, _ b: Double) -> CGColor { NSColor(hue: h.truncatingRemainder(dividingBy: 1), saturation: sat, brightness: b, alpha: 1).usingColorSpace(.sRGB)!.cgColor }
+        let k = min(s.width, s.height) / 720, x = s.width / 2 + sway, base = s.height * 0.1
+        c.drawLinearGradient(CGGradient(colorsSpace: nil, colors: [color(hue, 0.35, 0.35), color(hue + 0.08, 0.3, 0.72)] as CFArray, locations: nil)!, start: .zero, end: CGPoint(x: s.width, y: s.height), options: [])
+        c.setFillColor(color(hue + 0.12, 0.2, 0.9))  // a window
+        c.fill(CGRect(x: s.width * 0.08, y: s.height * 0.5, width: s.width * 0.2, height: s.height * 0.36))
+        c.setFillColor(color(hue + 0.5, 0.45, 0.45))
+        c.addPath(CGPath(roundedRect: CGRect(x: x - 230 * k, y: -120 * k, width: 460 * k, height: base + 330 * k), cornerWidth: 150 * k, cornerHeight: 150 * k, transform: nil)); c.fillPath()
+        c.setFillColor(color(0.07, 0.42, 0.78))
+        c.fill(CGRect(x: x - 45 * k, y: base + 170 * k, width: 90 * k, height: 120 * k))
+        c.fillEllipse(in: CGRect(x: x - 105 * k, y: base + 240 * k, width: 210 * k, height: 270 * k))
+        c.setFillColor(color(0.06, 0.5, 0.2))
+        c.addArc(center: CGPoint(x: x, y: base + 400 * k), radius: 116 * k, startAngle: 0, endAngle: .pi, clockwise: false); c.fillPath()
+    }
+}
+
+/// Pictures of every room when RECORDER_SHOTS names a folder, and that each fits its window.
+final class RoomShotsTests: XCTestCase {
+    @MainActor
+    func testShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rooms-\(UUID().uuidString)"), model = AppModel.shared
+        defer { try? FileManager.default.removeItem(at: dir); UserDefaults.standard.removeObject(forKey: "recordingsFolder") }
+        let titles = ["The wrong first camera", "Desk by the window", "Why your takes feel slow, and the one thing that fixes it every time", "Ten takes a day", "Light before lens", "Talking to nobody", "The sound off test", "One idea per video", "Start in the middle", "Say it twice"]
+        var first: URL?, wide: URL?
+        for (n, title) in titles.enumerated() {
+            let movie = try await DrawnTakes.make(dir, n + 1, title: title, wide: n % 4 == 1, seconds: n < 2 ? 24 : Double(4 + n * 3))
+            if n == 0 { first = movie } else if n == 1 { wide = movie }
+        }
+        let exports = dir.appendingPathComponent("Inbox.ftc/exports")
+        try FileManager.default.createDirectory(at: exports, withIntermediateDirectories: true)
+        for v in 1...2 { try Data().write(to: exports.appendingPathComponent("\(first!.deletingPathExtension().lastPathComponent)_edit_v\(v).mp4")) }
+        model.library.use(dir)
+        for _ in 0..<100 where model.library.pictures.count < titles.count { try await Task.sleep(for: .milliseconds(50)) }
+        UserDefaults.standard.set("transcript", forKey: "editPanel")
+        defer { UserDefaults.standard.removeObject(forKey: "editPanel"); model.edit = nil; model.room = .record; Look.shared.pick(.dusk) }
+        let only = ProcessInfo.processInfo.environment["RECORDER_ROOM"]
+        let all = ProcessInfo.processInfo.environment["RECORDER_ALL"] != nil
+        var edits: [String: EditorModel] = [:]
+        for (key, url) in [("edit", first!), ("wide", wide!)] {
+            let edit = EditorModel(await TakeLibrary.item(url))
+            for _ in 0..<200 where !edit.ready { try await Task.sleep(for: .milliseconds(50)) }
+            edit.seek(1); edit.markIn(); edit.seek(2.4); edit.markOut()
+            edit.seek(5); edit.markIn(); edit.seek(6.5); edit.markOut()
+            edit.seek(9)
+            edits[key] = edit
+        }
+        for wallpaper in all ? Wallpaper.allCases.filter({ $0 != .own }) : [.dusk] {
+            Look.shared.pick(wallpaper)
+            for size in all && wallpaper == .dusk ? [Fit.smallest, CGSize(width: 1180, height: 760), CGSize(width: 1440, height: 900), CGSize(width: 2560, height: 1440)] : [CGSize(width: 1440, height: 900)] {
+                for room in ["record", "takes", "edit", "wide", "help"] where only == nil || only == room {
+                    model.edit = edits[room]
+                    model.room = room == "record" || room == "help" ? .record : .cutting
+                    model.showHelp = room == "help"
+                    let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
+                    let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
+                    XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size) \(room)")
+                    XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, "\(size) \(room)")
+                    let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark))
+                    let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+                    window.isReleasedWhenClosed = false
+                    window.appearance = NSAppearance(named: .darkAqua)
+                    window.contentView = host
+                    host.layoutSubtreeIfNeeded()
+                    try await Task.sleep(for: .seconds(0.9))
+                    let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png"))
+                    if ProcessInfo.processInfo.environment["RECORDER_LIVE"] != nil { try await live(model, size, "\(out)/live-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png") }
+                    window.close()
+                }
+            }
+        }
+        model.showHelp = false
+    }
+
+    /// The real window on screen for a moment, as macOS draws it, with its three buttons and its video.
+    @MainActor
+    private func live(_ model: AppModel, _ size: CGSize, _ path: String) async throws {
+        let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: 40, y: 40), size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = NSHostingView(rootView: MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).frame(width: size.width, height: size.height)
+            .ignoresSafeArea().background { WindowDress() }.preferredColorScheme(.dark))
+        window.setContentSize(size)
+        window.orderFrontRegardless()
+        try await Task.sleep(for: .seconds(1.5))
+        // An app may always picture its own windows. The call is hidden from newer SDKs, not gone.
+        typealias Grab = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        let grab = unsafeBitCast(try XCTUnwrap(dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage")), to: Grab.self)
+        let image = try XCTUnwrap(grab(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue())
+        try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        window.close()
+    }
+}

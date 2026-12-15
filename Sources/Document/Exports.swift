@@ -66,6 +66,21 @@ package enum Exports {
         list(take: movie.deletingPathExtension().lastPathComponent, in: folder(of: movie))
     }
 
+    /// The newest version of a finished video for each take that has one, by the take's name. Reads each folder once.
+    package static func versions(of movies: [URL]) -> [String: Int] {
+        var out: [String: Int] = [:]
+        for (folder, movies) in Dictionary(grouping: movies, by: folder(of:)) {
+            let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.contains("_v") }
+            for take in movies.map({ $0.deletingPathExtension().lastPathComponent }) {
+                for name in names {
+                    guard let found = parse(name, take: take), found.kind != "raw", found.kind != "for-claude" else { continue }
+                    out[take] = max(out[take] ?? 0, found.version)
+                }
+            }
+        }
+        return out
+    }
+
     package static func list(take: String, in folder: URL) -> [Export] {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey]
