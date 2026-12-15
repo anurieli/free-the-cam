@@ -199,4 +199,6 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
+| [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, your drive, the last take, How to and Settings. Only icons in a small window | Built |
+| [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

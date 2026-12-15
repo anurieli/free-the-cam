@@ -7,7 +7,7 @@ struct GenerateScriptSheets: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        Color.clear.sheet(isPresented: $model.showGenerate) { GenerateScriptSheet(model: model) }
+        Color.clear.sheet(isPresented: $model.showGenerate) { GenerateScriptSheet(model: model).kitSheet() }
     }
 }
 
@@ -65,25 +65,25 @@ struct GenerateScriptSheet: View {
                     ForEach(ScriptLength.allCases.filter { !$0.short }) { Text($0.label).tag($0.seconds) }
                 }
                 Text(maker.length.short ? "Short form" : "Long form, in parts you can cut into reels")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.quiet)
             }
             if maker.libraryMissing {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Your content library folder can't be found. Using the built-in types.")
-                        .foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     AISettingsButton(page: .scripts) { Text("Settings") }.howTo("Content library folder")
                 }
             }
             if let problem = maker.problem {
-                Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Text(problem).foregroundStyle(Kit.warn).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
                 Button("Cancel") { model.showGenerate = false }
                     .keyboardShortcut(.cancelAction)
                 Button("Generate") { generate() }
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.pillMain).keyboardShortcut(.defaultAction)
                     .disabled(busy)
             }
         }
@@ -100,7 +100,7 @@ struct GenerateScriptSheet: View {
                     .accessibilityLabel("About")
                 if maker.about.isEmpty {
                     Text("Paste a link, notes or an essay.")
-                        .font(.system(size: 13)).foregroundStyle(.tertiary).padding(9).allowsHitTesting(false)
+                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.7)).padding(9).allowsHitTesting(false)
                 }
             }
             .frame(height: 110)
@@ -111,12 +111,12 @@ struct GenerateScriptSheet: View {
     /// A reel's link, its video dropped in, or its words pasted. Pasted words are used first, then the link, then the video.
     private var copy: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField("Reel link", text: $maker.copyLink).textFieldStyle(.roundedBorder)
+            TextField("Reel link", text: $maker.copyLink).textFieldStyle(.kitBox)
             Text(maker.copyVideo?.lastPathComponent ?? "or drop a video here")
-                .font(.system(size: 12)).foregroundStyle(maker.copyVideo == nil ? .secondary : .primary)
+                .font(.system(size: 12)).foregroundStyle(maker.copyVideo == nil ? Kit.quiet : .white)
                 .lineLimit(1).truncationMode(.middle)
                 .frame(maxWidth: .infinity, minHeight: 46)
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(dropping ? Color.accentColor : .white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [4])))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(dropping ? Color.white : .white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [4])))
                 .contentShape(Rectangle())
                 .dropDestination(for: URL.self) { urls, _ in drop(urls) } isTargeted: { dropping = $0 }
                 .accessibilityLabel(maker.copyVideo.map { "Reel video: \($0.lastPathComponent)" } ?? "Drop a reel's video here")
@@ -125,7 +125,7 @@ struct GenerateScriptSheet: View {
                     .accessibilityLabel("The reel's words")
                 if maker.copyWords.isEmpty {
                     Text("or paste the reel's words")
-                        .font(.system(size: 13)).foregroundStyle(.tertiary).padding(9).allowsHitTesting(false)
+                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.7)).padding(9).allowsHitTesting(false)
                 }
             }
             .frame(height: 60)

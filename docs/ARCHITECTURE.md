@@ -31,7 +31,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 4. `TakeSession` collects the pauses, mutes, marks and script lines. It has no clock: it is told the time, so tests can run it without a camera.
 5. When it's done, `AppModel` saves the take's document, and what comes after a take (a copy, or a command) runs in the background. Nobody waits for it to record again.
 
-`AppModel` is the window's model, and decides what the keys do. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
+`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms, so its camera layer is never made again, and the camera rests while another room is open. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
 
 ## From an edit to a video
 

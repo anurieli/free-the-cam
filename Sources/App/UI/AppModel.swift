@@ -163,7 +163,8 @@ final class AppModel: ObservableObject {
     }
     let hasFootage = FootageHandoff.findTool() != nil
     /// The Library's rooms.
-    let footageRoom = LibraryModel()
+    /// A test never asks the Footage on this Mac.
+    var footageRoom = NSClassFromString("XCTestCase") == nil ? LibraryModel() : LibraryModel(find: { nil }, old: { [] })
     /// Footage keeps a list of the takes, where they are. Nothing is copied.
     @Published var listInFootage = UserDefaults.standard.object(forKey: "listInFootage") as? Bool ?? true {
         didSet {
@@ -217,9 +218,20 @@ final class AppModel: ObservableObject {
     @Published var helpOnOpen = UserDefaults.standard.object(forKey: "helpOnOpen") as? Bool ?? true {
         didSet { UserDefaults.standard.set(helpOnOpen, forKey: "helpOnOpen") }
     }
-    @Published var showTakes = UserDefaults.standard.object(forKey: "showTakes") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(showTakes, forKey: "showTakes") }
+    /// The room on screen. A take open in the editor is always in the Cutting room.
+    @Published var room = AppRoom.record {
+        // However a room is left, by a take, the editor or the sidebar, the Library stops playing.
+        didSet { if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() } }
     }
+    /// The Cutting room's takes are on screen.
+    var showTakes: Bool {
+        get { room == .cutting && edit == nil && over == nil }
+        set {
+            if !newValue { room = .record } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
+        }
+    }
+    /// A room without the camera is on screen, and no take is open.
+    private var elsewhere: Bool { room != .record && edit == nil && over == nil }
     @Published var codec = VideoCodecChoice(rawValue: UserDefaults.standard.string(forKey: "codec") ?? "") ?? .hevc {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
@@ -352,6 +364,10 @@ final class AppModel: ObservableObject {
     /// Takes that are selected in the list, to do something with all of them.
     @Published private(set) var picked: Set<String> = []
     private var pickedFrom: String?
+    /// The one the arrow keys are at. The list scrolls to it.
+    @Published private(set) var lastPicked: String?
+    /// How many takes are in a row of the Cutting room now.
+    var gridColumns = 1
     /// About to go to the Trash, when the person says yes.
     @Published var trashing: Trashing?
     /// Footage is checking copies that go to the Trash.
@@ -416,6 +432,7 @@ final class AppModel: ObservableObject {
         }
         if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
         library.reload()
+        footageRoom.follow { [weak self] in self?.isRecordingNow ?? true }
         finishCutShort()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -424,7 +441,7 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
         }
-        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles(); self?.listTakes() } }
+        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles(); self?.listTakes(); if let self { self.footageRoom.use(self.library.takes) } } }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
@@ -538,10 +555,13 @@ final class AppModel: ObservableObject {
         refreshDevices()
     }
 
+    /// Nobody sees its picture: a take is open, or another room is.
+    var cameraUnseen: Bool { edit != nil || room != .record || footageRoom.shown != nil }
+
     private func checkCamera() {
         guard engine.isOn else { return }
         let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? false
-        if Self.shouldRest(editing: edit != nil || footageRoom.shown != nil, hidden: hidden, following: voice.isOn, idle: Date().timeIntervalSince(lastUse)) { restCamera() }
+        if Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn, idle: Date().timeIntervalSince(lastUse)) { restCamera() }
     }
 
     /// Returns when both send, or after some seconds. Starting then says what's wrong.
@@ -679,6 +699,7 @@ final class AppModel: ObservableObject {
             return
         }
         if warming { return stopWarming() }
+        if over == nil { room = .record }
         if over == nil, !engine.isReady {
             closeEditor()
             warming = true
@@ -946,10 +967,8 @@ final class AppModel: ObservableObject {
         library.reload()
         if let why = result.problem, !thrown {
             problem = "The take ended early: \(why)"
-            showTakes = true
         } else if let cutShort {
             problem = cutShort
-            showTakes = true
         }
         let fm = FileManager.default
         if thrown {
@@ -1129,9 +1148,8 @@ final class AppModel: ObservableObject {
         if id.hasSuffix(Self.footageID) { return footageChanged(String(id.dropLast(Self.footageID.count)), status) }
         takeStatus[id] = status
         if case let .failed(why) = status {
-            showTakes = true
-            // Parts of a take have no row to show it in.
-            if library.takes.contains(where: { $0.parts.contains(id + ".mov") }) { problem = why }
+            // The take says so too, but in the Cutting room, which may not be on screen.
+            problem = why
         }
     }
 
@@ -1168,6 +1186,7 @@ final class AppModel: ObservableObject {
         guard edit?.take.id != take.id else { return }
         over = nil
         closeEditor()
+        room = .cutting
         if voice.isOn { voice.toggle() }  // it would follow the playback
         use(EditorModel(take))
     }
@@ -1185,6 +1204,23 @@ final class AppModel: ObservableObject {
         tour.cancel()
         edit?.close()
         edit = nil
+    }
+
+    // MARK: Rooms
+
+    /// Goes to a room, at its start: the Cutting room shows its takes.
+    func go(_ new: AppRoom) {
+        if new == room, edit == nil { return footageRoom.closeClip() }
+        guard state == .idle, over == nil, !warming, !placing, asked == nil else { return show("Stop the take first") }
+        guard new == .record || prompter.draft == nil || endScriptEdit(keep: true) else { return }
+        closeEditor()
+        if new != .record, room == .record {
+            // Nobody sees the picture there, so the camera rests. It never comes on by itself: that takes a click or R.
+            if voice.isOn { voice.toggle() }
+            restCamera()
+        }
+        room = new
+        if new == .record { pickNone() }
     }
 
     func recordOver() {
@@ -1213,7 +1249,7 @@ final class AppModel: ObservableObject {
     }
 
     /// The recorder is on screen, also when it records into the take that is open.
-    var recording: Bool { edit == nil || over != nil }
+    var recording: Bool { over != nil || edit == nil && room == .record }
     /// How much of the take there is already, when recording more of it.
     var before: Double { over?.kind == .more ? over?.start ?? 0 : 0 }
 
@@ -1357,6 +1393,7 @@ final class AppModel: ObservableObject {
         edit?.clearSelection()  // so Delete can only mean the takes
         (picked, pickedFrom) = TakeLibrary.pick(
             take.id, in: library.shown.map(\.id), picked: Set(pickedTakes.map(\.id)), from: pickedFrom ?? edit?.take.id, range: range)
+        lastPicked = take.id  // the arrow keys go on from here
     }
 
     func pickAll() {
@@ -1366,7 +1403,20 @@ final class AppModel: ObservableObject {
 
     func pickNone() {
         pickedFrom = nil
+        if lastPicked != nil { lastPicked = nil }
         if !picked.isEmpty { picked = [] }
+    }
+
+    /// One take further along, or one row with `by` as wide as a row. With nothing picked, the first.
+    func pickNext(_ by: Int) {
+        let shown = library.shown
+        guard !shown.isEmpty else { return }
+        let at = shown.firstIndex { $0.id == lastPicked } ?? shown.firstIndex { picked.contains($0.id) }
+        let to = at.map { $0 + by } ?? 0
+        guard shown.indices.contains(to) else { return }
+        picked = [shown[to].id]
+        pickedFrom = shown[to].id
+        lastPicked = shown[to].id
     }
 
     /// A take, or every selected one if it is one of those.
@@ -1899,6 +1949,9 @@ final class AppModel: ObservableObject {
         guard state == .idle, !scriptMaker.writingScript else { return }
         // If the open edit can't be saved, nothing starts. The save says why.
         guard endScriptEdit(keep: true) else { return }
+        // The script panel is in Record. An open take stays open.
+        if elsewhere { go(.record) }
+        if edit != nil, over == nil { say("Generating script. It will be in Record.") }
         if prompter.layout == .hidden { prompter.layout = .side }
         // With the editor open and no script, the side panel isn't there to show it.
         if over != nil, prompter.script == nil { say("Generating script...") }
@@ -1931,6 +1984,7 @@ final class AppModel: ObservableObject {
     }
 
     private func edit(_ draft: ScriptDraft) {
+        if elsewhere { go(.record) }
         showHelp = false
         if prompter.layout == .hidden { prompter.layout = .side }
         if UserDefaults.standard.bool(forKey: "pauseToEdit"), state == .recording {
@@ -2034,6 +2088,7 @@ final class AppModel: ObservableObject {
 
     private func loadScript(_ url: URL) {
         guard endScriptEdit(keep: true) else { return }
+        if elsewhere { go(.record) }  // where the script is read
         do {
             let script = try PrompterScript.load(url)
             guard !script.lines.isEmpty else {
@@ -2166,6 +2221,7 @@ final class AppModel: ObservableObject {
         if kind != .recording, edit == nil { return show("Open a take first, then the tour has something to show") }
         if kind == .recording, edit != nil { return show("Close the take first, to see the recording tour") }
         showHelp = false
+        if kind == .recording { go(.record) }
         tour.start(kind)
     }
 
@@ -2173,10 +2229,10 @@ final class AppModel: ObservableObject {
     private func tourPanel(_ panel: String?) {
         let defaults = UserDefaults.standard
         if let panel {
-            if panelBeforeTour == nil { panelBeforeTour = defaults.string(forKey: "editPanel") ?? "cuts" }
-            defaults.set(panel, forKey: "editPanel")
+            if panelBeforeTour == nil { panelBeforeTour = defaults.string(forKey: "editTab") ?? "transcript" }
+            defaults.set(panel, forKey: "editTab")
         } else if let before = panelBeforeTour {
-            defaults.set(before, forKey: "editPanel")
+            defaults.set(before, forKey: "editTab")
             panelBeforeTour = nil
         }
     }
@@ -2191,7 +2247,9 @@ final class AppModel: ObservableObject {
             return true
         }
         // Nothing is recorded from the Library by a key that plays a clip there.
-        if footageRoom.shown != nil { return footageRoom.key(event.keyCode, event.charactersIgnoringModifiers?.lowercased() ?? "") }
+        if footageRoom.shown != nil {
+            return event.modifierFlags.isDisjoint(with: [.command, .control, .option]) && footageRoom.key(event.keyCode, event.charactersIgnoringModifiers?.lowercased() ?? "")
+        }
         if event.keyCode == 53, over != nil {
             cancelOver()
             return true
@@ -2222,6 +2280,8 @@ final class AppModel: ObservableObject {
             }
         }
         if let edit, over == nil { return modifiers.isEmpty && editKey(event, key, edit) }
+        // The recording keys do nothing here: there is no picture to see what they did.
+        if showTakes { return modifiers.isEmpty && takesKey(event, key) }
         if modifiers == .option, event.keyCode == 123 || event.keyCode == 124 {
             return nudge(event.keyCode == 123 ? -0.25 : 0.25, end: event.modifierFlags.contains(.shift))
         }
@@ -2324,6 +2384,23 @@ extension AppModel {
         ![last, growing].contains { $0.map { $0.lowerBound <= span.lowerBound && span.upperBound <= $0.upperBound } ?? false }
     }
 
+    /// In the Cutting room: the arrows pick a take, Return opens it, and R goes to Record and starts.
+    private func takesKey(_ event: NSEvent, _ key: String) -> Bool {
+        switch event.keyCode {
+        case 123: pickNext(-1)
+        case 124: pickNext(1)
+        case 125: pickNext(gridColumns)
+        case 126: pickNext(-gridColumns)
+        case 36, 76:
+            guard let take = pickedTakes.first, pickedTakes.count == 1 else { return true }
+            if !event.isARepeat { pickNone(); openEditor(take) }
+        default:
+            guard key == "r" else { return false }
+            if !event.isARepeat { record() }
+        }
+        return true
+    }
+
     private func editKey(_ event: NSEvent, _ key: String, _ edit: EditorModel) -> Bool {
         // Meant for the note, which is about to have the focus.
         if edit.typing != nil { return true }
@@ -2339,13 +2416,13 @@ extension AppModel {
         // Held: the picture shows without color until it is let go. With Sound open, the voice plays without its sound instead.
         if key == "\\" {
             if !event.isARepeat {
-                if UserDefaults.standard.string(forKey: "editPanel") == "sound", edit.take.wav != nil { edit.peekSound(true, key: event.keyCode) } else { edit.peek(true, key: event.keyCode) }
+                if UserDefaults.standard.string(forKey: "editTab") == "sound", edit.take.wav != nil { edit.peekSound(true, key: event.keyCode) } else { edit.peek(true, key: event.keyCode) }
             }
             return true
         }
         let action: () -> Void
         switch key {
-        case "r": action = closeEditor
+        case "r": action = { self.go(.record) }
         case " ": action = edit.togglePlay
         case "i": action = edit.markIn
         case "o": action = edit.markOut

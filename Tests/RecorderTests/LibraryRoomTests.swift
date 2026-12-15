@@ -534,6 +534,81 @@ final class LibraryRoomTests: XCTestCase {
         for p in LibraryPlace.allCases { XCTAssertNotNil(HelpCatalog.section(of: p.help), p.label) }
     }
 
+    // MARK: The sidebar
+
+    /// Every room of the Library has a row, and is left by whatever else is opened.
+    func testTheSidebarsRooms() async throws {
+        _ = NSApplication.shared
+        let model = AppModel.shared, was = model.footageRoom, m = LibraryModel(find: { FakeFootage.made() }, old: { [] })
+        model.footageRoom = m
+        defer { model.closeEditor(); model.room = .record; model.footageRoom = was }
+        XCTAssertEqual(AppRoom.allCases.compactMap(\.place), LibraryPlace.allCases)
+        let entries = HelpCatalog.sections.flatMap(\.entries).map(\.name)
+        XCTAssertTrue(AppRoom.allCases.allSatisfy { entries.contains($0.help.entry) })
+
+        for room in AppRoom.allCases where room.place != nil {
+            model.go(room)
+            XCTAssertEqual(model.room, room)
+            XCTAssertEqual(m.shown, room.place)
+            XCTAssertFalse(model.recording, "The recorder is not on screen, so its keys do nothing")
+            XCTAssertFalse(model.showTakes)
+        }
+        await m.settle()
+
+        // The row of the room you are in goes back from a clip.
+        model.go(.all)
+        m.openClip("a", at: nil)
+        model.go(.all)
+        XCTAssertNil(m.open)
+
+        model.go(.record)
+        XCTAssertNil(m.shown)
+        XCTAssertTrue(model.recording)
+        model.go(.broll)
+        model.go(.cutting)
+        XCTAssertNil(m.shown)
+        XCTAssertTrue(model.showTakes)
+
+        // An import starts with this: what is copied in shows up in the Cutting room.
+        model.go(.all)
+        model.showTakes = true
+        XCTAssertEqual(model.room, .cutting)
+        XCTAssertNil(m.shown)
+        model.go(.all)
+
+        // A take opens in the editor.
+        _ = try await DrawnTakes.make(dir, 1, title: "A take", wide: false, seconds: 1)
+        model.library.use(dir)
+        defer { UserDefaults.standard.removeObject(forKey: "recordingsFolder") }
+        for _ in 0..<200 where model.library.shown.isEmpty { try await Task.sleep(for: .milliseconds(25)) }
+        model.openEditor(try XCTUnwrap(model.library.shown.first))
+        XCTAssertNil(m.shown)
+        XCTAssertEqual(model.room, .cutting)
+        model.go(.finished)
+        XCTAssertNil(model.edit)
+        XCTAssertEqual(m.shown, .finished)
+    }
+
+    func testTheCameraRestsInTheLibrary() {
+        let model = AppModel.shared, was = model.footageRoom
+        defer { model.room = .record; model.footageRoom = was }
+        model.footageRoom = LibraryModel(find: { nil }, old: { [] })
+        model.go(.record)
+        XCTAssertFalse(model.cameraUnseen)
+        for room in AppRoom.allCases where room != .record {
+            model.go(room)
+            XCTAssertTrue(model.cameraUnseen)
+        }
+        XCTAssertTrue(AppModel.shouldRest(editing: true, hidden: false, following: false, idle: 0))
+    }
+
+    func testWithoutFootageTwoRooms() async {
+        let m = LibraryModel(find: { nil }, old: { [] })
+        m.show(.all)
+        await m.settle()
+        XCTAssertEqual(LibraryPlace.allCases.filter(m.has), [.all, .finished])
+    }
+
     // MARK: Pictures, when RECORDER_SHOTS names a folder
 
     func testLibraryShots() async throws {
@@ -563,29 +638,35 @@ final class LibraryRoomTests: XCTestCase {
             await m.settle()
             return m
         }
-        func shot(_ name: String, _ m: LibraryModel, _ size: CGSize = CGSize(width: 1440, height: 900)) async throws {
-            let host = NSHostingView(rootView: LibraryLayer(model: model, library: m).frame(width: size.width, height: size.height).environment(\.colorScheme, .dark))
-            host.frame = NSRect(origin: .zero, size: size)
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-            window.appearance = NSAppearance(named: .darkAqua)
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .seconds(1))
-            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: rep)
-            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("library-\(name).png"))
+        let was = model.footageRoom
+        defer { model.room = .record; model.footageRoom = was }
+        /// The whole window, in both sizes. It never goes on screen.
+        func shot(_ name: String, _ m: LibraryModel, in room: AppRoom? = nil) async throws {
+            model.footageRoom = m
+            model.room = try XCTUnwrap(room ?? m.shown.flatMap { AppRoom(rawValue: $0.rawValue) })
+            for size in [CGSize(width: 1440, height: 900), Fit.smallest] {
+                let host = NSHostingView(rootView: MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).frame(width: size.width, height: size.height).ignoresSafeArea().preferredColorScheme(.dark))
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .seconds(1))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("library-\(name)-\(Int(size.width)).png"))
+                XCTAssertFalse(window.isVisible)
+                window.close()
+            }
         }
         var m = await made(f)
         try await shot("all", m)
-        try await shot("small", m, CGSize(width: 900, height: 600))
         m.query = "tomatoes"
         await m.settle()
         try await shot("search", m)
         m.query = ""
         m.openClip("a", at: 5)
         try await shot("clip", m)
-        try await shot("clip-small", m, CGSize(width: 1000, height: 640))
-        try await shot("clip-smallest", m, Fit.smallest)
         m.closeClip()
         m.pick("a", range: false)
         m.pick("b", range: false)
@@ -611,8 +692,10 @@ final class LibraryRoomTests: XCTestCase {
         await m.settle()
         m.choices["k2"] = false
         try await shot("card", m)
-        m.leave()
-        try await shot("arrival-line", m)
+        m.putOffTakes()
+        try await shot("arrival", m)
+        try await shot("arrival-record", m, in: .record)
+        try await shot("arrival-cutting", m, in: .cutting)
         m = await made(nil)
         try await shot("no-footage", m)
         m.show(.photos)

@@ -11,33 +11,108 @@ struct EditorView: View {
     @Environment(\.fit) private var fit
 
     var body: some View {
-        HStack(spacing: 1) {
-            VStack(spacing: 1) {
-                EditorHeader(model: model, edit: edit)
-                ZStack {
-                    PlayerView(player: edit.player)
-                    if let flash = model.flash {
-                        Text(flash).font(.system(size: 22, weight: .bold))
-                            .padding(.horizontal, 20).padding(.vertical, 10)
-                            .background(.black.opacity(0.75), in: Capsule())
-                            .frame(maxHeight: .infinity, alignment: .bottom).padding(20)
-                    }
-                }
-                .contentShape(Rectangle())
-                .overlay { NoteClicks(edit: edit) }
-                .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
-                .overlay { NoteLayer(edit: edit) }
-                .contextMenu { PictureMenu(model: model, edit: edit) }
-                .tourStop(.editorPicture)
-                EditTimeline(edit: edit) { model.recordMore() }.tourStop(.timeline)
+        let kind = Self.kind(edit)
+        StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: Self.column(kind, fit)) {
+            EditorHeader(model: model, edit: edit).stage(.top)
+            ItemsPanel(model: model, edit: edit).tourStop(.panel).stage(.side)
+            VStack(spacing: 8) {
+                picture.tourStop(.editorPicture)
+                PlayBar(edit: edit)
             }
-            ItemsPanel(model: model, edit: edit).frame(width: Self.side(fit)).tourStop(.panel)
+            .stage(.picture)
+            EditTimeline(edit: edit) { model.recordMore() }.glass().tourStop(.timeline).stage(.lane)
+            EditorBar(model: model, edit: edit).stage(.tools)
         }
-        .background(Color.windowBack)
+        .foregroundStyle(.white)
     }
 
-    /// How wide the right side is.
-    static func side(_ fit: Double) -> Double { max(220, 300 * fit) }
+    private var picture: some View {
+        ZStack {
+            PlayerView(player: edit.player)
+            if let flash = model.flash {
+                FlashWords(flash)
+                    .frame(maxHeight: .infinity, alignment: .bottom).padding(20)
+            }
+        }
+        .contentShape(Rectangle())
+        .overlay { NoteClicks(edit: edit) }
+        .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
+        .overlay { NoteLayer(edit: edit) }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contextMenu { PictureMenu(model: model, edit: edit) }
+    }
+
+    /// A tall video stands beside everything else. A wide one sits over the timeline.
+    static func kind(_ edit: EditorModel) -> StageLayout.Kind { isTall(edit) ? .tall : .wide }
+
+    private static func isTall(_ edit: EditorModel) -> Bool {
+        let camera = CGSize(width: max(edit.take.width, 1), height: max(edit.take.height, 1))
+        let shape = edit.frameSize == .zero ? edit.frame.size(camera: camera) : edit.frameSize
+        return shape.height > shape.width
+    }
+
+    /// How wide the words are beside a wide video, or a tall video beside the words.
+    static func column(_ kind: StageLayout.Kind, _ fit: Double) -> Double { kind == .tall ? max(240, 400 * fit) : side(fit) }
+    static func side(_ fit: Double) -> Double { max(250, 380 * fit) }
+}
+
+/// Play, the time, and how the picture shows, right under it.
+private struct PlayBar: View {
+    @ObservedObject var edit: EditorModel
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { play; HeadClock(head: edit.head, length: edit.length); Spacer(minLength: 6); shape; looks }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) { play; HeadClock(head: edit.head, length: edit.length); Spacer(minLength: 6); shape }
+                HStack(spacing: 8) { looks }
+            }
+            // Beside a tall video in the smallest window.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) { play; HeadClock(head: edit.head, length: edit.length) }
+                Flow { shape; looks }
+            }
+        }
+        .padding(.leading, 6).padding(.trailing, 8).padding(.vertical, 6)
+        .glass(24)
+    }
+
+    private var play: some View {
+        Button { edit.togglePlay() } label: { Image(systemName: edit.playing ? "pause.fill" : "play.fill").foregroundStyle(Color(hex: 0x1a1c22)) }
+            .buttonStyle(WhiteRound()).focusable(false)
+            .howTo("Play, Pause").accessibilityLabel(edit.playing ? "Pause" : "Play")
+    }
+
+    // A menu of actions, not a picker: Frame: expanded opens Expansion every time, also when it is the one shown.
+    private var shape: some View {
+        PillMenu {
+            ForEach(FrameShape.allCases) { shape in
+                Toggle(shape.label, isOn: Binding(get: { edit.room == nil && edit.frame == shape }, set: { _ in edit.pickFrame(shape) }))
+            }
+            Toggle("Frame: expanded", isOn: Binding(get: { edit.room != nil }, set: { _ in UserDefaults.standard.set("room", forKey: "editTab") }))
+        } face: {
+            Image(systemName: "aspectratio")
+            Text(edit.room != nil ? "Frame: expanded" : edit.frame.label)
+        }
+        .fixedSize().focusable(false)
+        .howTo("Frame")
+    }
+
+    @ViewBuilder private var looks: some View {
+        Button("Original") { edit.toggleOriginal() }.buttonStyle(.pill(on: edit.original)).fixedSize().focusable(false)
+            .howTo("Show original").accessibilityAddTraits(edit.original ? .isSelected : [])
+        Button("Show cuts") { edit.toggleCuts() }.buttonStyle(.pill(on: !edit.hidesCuts)).fixedSize().focusable(false)
+            .howTo("Show or hide cuts").accessibilityAddTraits(edit.hidesCuts ? [] : .isSelected)
+        MyCutsButton(edit: edit).fixedSize()
+    }
+
+    /// The one solid white button: what you press most.
+    private struct WhiteRound: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.font(.system(size: 14, weight: .bold)).frame(width: 36, height: 36).background(.white, in: Circle()).contentShape(Circle())
+                .opacity(configuration.isPressed ? 0.8 : 1)
+        }
+    }
 }
 
 struct EditorHeader: View {
@@ -47,22 +122,40 @@ struct EditorHeader: View {
     /// The new name, while it is typed.
     @State private var naming: String?
 
-    /// On one line if there is room.
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { title; HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength); Spacer(minLength: 8); tools; send }.fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 12) { title; Spacer(minLength: 8); send }
-                Flow {
-                    tools
-                    HeadClock(head: edit.head, length: edit.length, edited: edit.editedLength)
-                }
+        HStack(spacing: 12) {
+            Button { model.closeEditor() } label: { Image(systemName: "chevron.left") }
+                .buttonStyle(.round(34)).focusable(false)
+                .help("Back to your takes.").accessibilityLabel("Back to the Cutting room")
+            title
+            Spacer(minLength: 8)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { kept; send; overlays; export }
+                HStack(spacing: 10) { kept; send; export }
+                HStack(spacing: 10) { send; export }
+                // An export's progress, its Cancel and what went wrong always show.
+                HStack(spacing: 10) { status; export }
             }
         }
-        .controlSize(fit < 0.85 ? .small : .regular)
-        .padding(.horizontal, 12).padding(.vertical, 7)
-        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-        .background(Color.panel)
+        .padding(.leading, 8).padding(.trailing, 11)
+        .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+        .glass(25)
+    }
+
+    private var kept: some View {
+        Text("\(clockText(edit.editedLength)) kept of \(clockText(edit.length))").font(.system(size: 12, design: .monospaced)).foregroundStyle(.quiet).fixedSize()
+            .help("How long the video is after your cuts, and how long you recorded.")
+    }
+
+    @ViewBuilder private var overlays: some View {
+        if edit.timeline.notes?.isEmpty == false {
+            Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editTab"); model.copyFinishedHandoff() }
+                .buttonStyle(.pill).fixedSize().focusable(false).disabled(!edit.ready || model.exporting).help(HelpCatalog.tip("Overlays"))
+        }
+    }
+
+    private var export: some View {
+        ExportMenu(model: model, edit: edit).tourStop(.export)
     }
 
     @ViewBuilder private var title: some View {
@@ -75,8 +168,8 @@ struct EditorHeader: View {
         } else {
             Button { naming = edit.take.title } label: {
                 HStack(spacing: 5) {
-                    Text(edit.take.title).font(.system(size: 16 * max(fit, 0.8), weight: .bold)).lineLimit(1)
-                    Image(systemName: "pencil").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(edit.take.title).font(.kit(.title)).lineLimit(1)
+                    Image(systemName: "pencil").font(.system(size: 11)).foregroundStyle(.quiet)
                 }
                 .contentShape(Rectangle())
             }
@@ -85,42 +178,57 @@ struct EditorHeader: View {
         }
     }
 
-    @ViewBuilder private var tools: some View {
-        // A menu of actions, not a picker: Frame: expanded opens Expansion every time, also when it is the one shown.
-        Menu {
-            ForEach(FrameShape.allCases) { shape in
-                Toggle(shape.label, isOn: Binding(get: { edit.room == nil && edit.frame == shape }, set: { _ in edit.pickFrame(shape) }))
-            }
-            Toggle("Frame: expanded", isOn: Binding(get: { edit.room != nil }, set: { _ in UserDefaults.standard.set("room", forKey: "editPanel") }))
-        } label: {
-            Text(edit.room != nil ? "Frame: expanded" : edit.frame.label)
-        }
-        .labelsHidden().frame(width: 140).focusable(false)
-        .howTo("Frame")
-        Toggle(isOn: Binding(get: { edit.original }, set: { _ in edit.toggleOriginal() })) { Text("Show original").fixedSize() }
-            .toggleStyle(.switch).focusable(false)
-            .howTo("Show original")
-        Toggle(isOn: Binding(get: { !edit.hidesCuts }, set: { _ in edit.toggleCuts() })) { Text("Show cuts").fixedSize() }
-            .toggleStyle(.switch).focusable(false)
-            .howTo("Show or hide cuts")
-        MyCutsButton(edit: edit)
-    }
-
     @ViewBuilder private var send: some View {
         FootageButton(model: model, library: model.library, take: edit.take)
+        status
+    }
+
+    @ViewBuilder private var status: some View {
         if let job = model.export { ExportStatus(job: job, model: model) }
     }
 }
 
 private struct HeadClock: View {
     @ObservedObject var head: Playhead
-    let length: Double, edited: Double
+    let length: Double
 
     var body: some View {
-        let rest = " of \(clockText(length))   \(clockText(edited)) after cuts"
-        Text(clockText(length) + rest).lineLimit(1).minimumScaleFactor(0.6).hidden()
-            .overlay(alignment: .leading) { Text(clockText(head.time) + rest).lineLimit(1).minimumScaleFactor(0.6) }
-            .font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary)
+        let rest = " / \(clockText(length))"
+        Text(clockText(length) + rest).hidden()
+            .overlay(alignment: .leading) { Text(clockText(head.time) + rest) }
+            .font(.system(size: 12, design: .monospaced)).lineLimit(1).fixedSize()
+    }
+}
+
+/// Everything that can come out of a take.
+private struct ExportMenu: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var edit: EditorModel
+
+    var body: some View {
+        Menu {
+            Section("Final video, with your cuts") {
+                ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
+            }
+            Section("Raw files for editing software, not a finished video") {
+                Button("Raw Package") { model.startRaw(elsewhere: false) }.help(HelpCatalog.tip("Raw package"))
+                Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
+            }
+            Section("For an AI agent") {
+                Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editTab"); model.copyFinishedHandoff() }.help(HelpCatalog.tip("Overlays"))
+                Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
+                AISettingsButton(page: .overlays) { Text("AI Settings...") }
+            }
+        } label: {
+            HStack(spacing: 6) { Text("Export"); Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)) }
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(hex: 0x1a1c22))
+                .padding(.horizontal, 14).frame(height: 28).background(.white, in: Capsule()).contentShape(Capsule())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .disabled(!edit.ready || model.exporting)
+        .opacity(!edit.ready || model.exporting ? 0.45 : 1)
+        .focusable(false)
+        .howTo("Export")
     }
 }
 
@@ -133,12 +241,12 @@ private struct ExportStatus: View {
             HStack {
                 // A raw package is not a finished video, so it never says the same.
                 Label(job.isRaw ? "Raw files saved, not the finished video" : "Exported", systemImage: job.isRaw ? "folder.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(job.isRaw ? Color.orange : .green).lineLimit(1)
+                    .foregroundStyle(job.isRaw ? Kit.amber : Kit.green).lineLimit(1).frame(maxWidth: 260).fixedSize()
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }.fixedSize()
             }
             .help(job.isRaw ? "The camera files as recorded: not cut, not cropped to your frame, no color. For a video to post, click Export and choose Video for posting." : url.path).focusable(false)
         } else if let problem = job.problem {
-            Text(problem).foregroundStyle(.red).lineLimit(1).help(problem)
+            Text(problem).foregroundStyle(Kit.warn).lineLimit(1).frame(maxWidth: 260).fixedSize().help(problem)
         } else {
             HStack {
                 if let part = job.part {
@@ -243,8 +351,7 @@ struct EditTimeline: View {
             Overview(edit: edit)
             rows
         }
-        .padding(10)
-        .background(Color.panel)
+        .padding(12)
         .overlay(alignment: .top) {
             Capsule().fill(.white.opacity(0.25)).frame(width: 44, height: 4).frame(maxWidth: .infinity).frame(height: 10)
                 .contentShape(Rectangle())
@@ -759,7 +866,7 @@ struct EditTimeline: View {
             for y in [top, voiceTop] {
                 let r = CGRect(x: from + 2.5, y: y, width: max(1, to - from - 5), height: tall)
                 let p = Path(roundedRect: r, cornerRadius: min(6, r.width / 2))
-                c.fill(Path(CGRect(x: from, y: y, width: to - from, height: tall)), with: .color(.panel))
+                c.fill(Path(CGRect(x: from, y: y, width: to - from, height: tall)), with: .color(.black))
                 c.fill(p, with: .color((cut.fill?.isHere == true ? Color.cyan : .blue).opacity(0.5)))
                 c.stroke(p, with: .color(.white.opacity(on ? 1 : 0.5)), lineWidth: on ? 3 : 1)
             }
@@ -968,7 +1075,7 @@ struct Overview: View {
             let width = max(Double(geo.size.width), 1), total = max(edit.span, 0.1), wide = max(width / edit.zoom, 10)
             let x = min(edit.left / total * width, width - wide)
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 4).fill(Color.control)
+                RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.22))
                 Canvas { c, size in draw(c, size) }
                 HeadLine(head: edit.head, axis: edit.axis, left: 0, perPoint: total / width).opacity(0.7)
                 RoundedRectangle(cornerRadius: 4).fill(.white.opacity(edit.zoom > 1 ? 0.16 : 0))
@@ -1106,11 +1213,6 @@ struct EditorBar: View {
 
     var body: some View {
         HStack(spacing: 12 * fit * fit) {
-            ControlButton("Record", "R", "record.circle", help: "Back to recording", tint: .red, filled: true) { model.closeEditor() }
-                .frame(maxWidth: max(90, 110 * fit * fit + 20))
-            ControlButton(edit.playing ? "Pause" : "Play", "Space", edit.playing ? "pause.fill" : "play.fill", help: "Play, Pause",
-                          tint: .green) { edit.togglePlay() }
-                .frame(maxWidth: max(90, 110 * fit * fit + 20))
             ButtonRow(spacing: 6 * fit) {
                 Group {
                     ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
@@ -1118,15 +1220,15 @@ struct EditorBar: View {
                     ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
                     ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
                         .disabled(edit.selection == nil && edit.picked.isEmpty)
-                    ControlButton("Record over", "N", "record.circle", help: "Record over", tint: .red) { model.recordOver() }
-                    ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
+                    ControlButton("Record over", "N", "record.circle", help: "Record over", tint: Kit.warn) { model.recordOver() }
+                    ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: Kit.warn) { model.insertHere() }
                     ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
                 }.tourStop(.editTools)
                 Menu {
                     BlurShapes(edit: edit)
                     Divider()
                     Button("Masking Settings") {
-                        UserDefaults.standard.set("cuts", forKey: "editPanel")
+                        UserDefaults.standard.set("cuts", forKey: "editTab")
                         edit.show(.blurs)
                     }
                 } label: { ControlFace(title: "Masking", key: "B", icon: "eye.slash", filled: edit.blurTool != nil) }
@@ -1137,7 +1239,7 @@ struct EditorBar: View {
                     .disabled(edit.frameSize == .zero)
                     .tourStop(.note)
                     .contextMenu {
-                        Button("Overlays...") { UserDefaults.standard.set("overlays", forKey: "editPanel") }.howTo("Overlays")
+                        Button("Overlays...") { UserDefaults.standard.set("overlays", forKey: "editTab") }.howTo("Overlays")
                         Button("Notes for the Whole Video...") { edit.openGeneral() }.howTo("Notes for the whole video")
                         Button("Notes Settings...") {
                             SettingsTab.notes.pick()
@@ -1145,34 +1247,13 @@ struct EditorBar: View {
                             openSettings()
                         }.howTo("Notes settings")
                     }
-                    .popover(isPresented: $edit.showGeneral, arrowEdge: .top) { GeneralNotesPage(edit: edit, kits: edit.kits, general: edit.general) }
+                    .popover(isPresented: $edit.showGeneral, arrowEdge: .top) { GeneralNotesPage(edit: edit, kits: edit.kits, general: edit.general).kitSheet() }
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
                 ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo an edit") { edit.undo() }.disabled(!edit.canUndo)
-                Menu {
-                    Section("Final video, with your cuts") {
-                        ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
-                    }
-                    Section("Raw files for editing software, not a finished video") {
-                        Button("Raw Package") { model.startRaw(elsewhere: false) }.help(HelpCatalog.tip("Raw package"))
-                        Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
-                    }
-                    Section("For an AI agent") {
-                        Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editPanel"); model.copyFinishedHandoff() }.help(HelpCatalog.tip("Overlays"))
-                        Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
-                        AISettingsButton(page: .overlays) { Text("AI Settings...") }
-                    }
-                } label: { ControlFace(title: "Export", key: "", icon: "square.and.arrow.up") }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-                .disabled(!edit.ready || model.exporting)
-                .opacity(!edit.ready || model.exporting ? 0.35 : 1)
-                .focusable(false)
-                .howTo("Export")
-                .tourStop(.export)
             }
         }
-        .environment(\.tallControls, true)
         .padding(10)
-        .background(Color.panel)
+        .glass()
     }
 
     /// A cut, and not a part that was recorded in.

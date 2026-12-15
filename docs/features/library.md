@@ -10,7 +10,9 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 - Everything that is deleted goes to the macOS Trash.
 - Every clip Footage lists is in the grid, and the counts are the length of that list.
 - A clip plays from its file. If the drive is out, it plays the small preview on this Mac. With neither, its picture shows and says which drive to plug in.
-- The line at the bottom says everything still opens from previews only when every clip has something that plays.
+- The Library is rooms in the sidebar: All footage, B-roll, Finished videos and Photos, each with its count. B-roll and Photos come from Footage, so without it they have no row.
+- Opening a take, starting a recording or importing leaves the Library, and what played there stops. The camera rests while you are in it, and only a click or `R` brings it back.
+- The drive line at the bottom of the sidebar says everything still opens from previews only when every clip has something that plays.
 - Search looks in titles, tags and what was said. A clip found by its words opens at that moment.
 - With no Footage, the Library has your own takes and finished videos. That is not an error. An older Footage shows what it can. If Footage is slow or fails, what was there stays and a line says what happened.
 - Pictures are read off the main thread and kept, and only for the cards on screen.
@@ -20,11 +22,11 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 
 ## How to
 
-1. Choose Library in the File menu, press `Cmd+L`, or click the film at the top of the window.
+1. Choose Library in the File menu, press `Cmd+L`, or click All footage on the left.
 2. Click a clip to play it. Click a line of what was said to jump there, and right-click one to correct it.
 3. Click the title or summary to change it. Sections, tags, status and idea are beside the picture. `Cmd`-click several clips to change them together.
 4. To move, archive or delete, right-click a clip or open Change on its page.
-5. Click the drive at the bottom of the list for every drive and card.
+5. Click the drive at the bottom of the sidebar for every drive and card.
 
 ## Decisions
 
@@ -33,7 +35,8 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 | 2026-12-15 | Clips were in Footage's page in a browser, and takes in the app. | The Library, with the same clips, changes and questions as the page (ARI-634). |
 | 2026-12-15 | What was said beside the details made the page wider than a small window. | It sits under the picture. |
 | 2026-12-15 | Plugging in a card opened the browser. | Footage opens `freethecam://library?plugged=<card>`. Without Free the Cam, the old page still opens. |
+| 2026-12-15 | The Library had its own list of rooms over the window, opened with a film button. The new look has a sidebar for that. | Its rooms are rows in the sidebar, with the drive line at the bottom. The film button and the second list are gone. |
 
 ## Code
 
-`FootageRoom` (in `Interop`) is every question and change sent to Footage, behind `FootageAsking`, so tests use a made-up one. `LibrarySearch` finds clips and moments. `Sources/App/Rooms/` has the rest: `LibraryModel` is what is shown and done, `Confirming` the only place that makes a `PersonConfirmed`, without which nothing can be moved or deleted. `LibraryRoom` is one room on its own, for a sidebar. `LibraryLayer` is the list of rooms until the sidebar has them.
+`FootageRoom` (in `Interop`) is every question and change sent to Footage, behind `FootageAsking`, so tests use a made-up one. `LibrarySearch` finds clips and moments. `Sources/App/Rooms/` has the rest: `LibraryModel` is what is shown and done, `Confirming` the only place that makes a `PersonConfirmed`, without which nothing can be moved or deleted. `LibraryRoom` is the room on screen. The rooms are cases of `AppRoom` in `Sidebar.swift`, and `AppModel.room` tells `LibraryModel` which one is open, or that it was left.

@@ -4,9 +4,18 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Next: ARI-634
 
-- The Library: everything you filmed, in the app. All footage, B-roll, Finished videos and Photos, from File, Library, or `Cmd+L`. Play a clip, read what was said, search for a word and land where it was said, change titles, sections, tags, status and idea, and move, archive or delete with a question first. Needs a Footage with `footage edit`, `move`, `delete`, `photos` and `drives`. Without Footage it has your takes and finished videos.
+- The Library: everything you filmed, in the app. All footage, B-roll, Finished videos and Photos, on the left, or with `Cmd+L`. Play a clip, read what was said, search for a word and land where it was said, change titles, sections, tags, status and idea, and move, archive or delete with a question first. Needs a Footage with `footage edit`, `move`, `delete`, `photos` and `drives`. Without Footage it has your takes and finished videos.
 - With the drives unplugged, clips play from Footage's previews on this Mac.
 - Plugging in a camera's card opens the Library and says what is being copied, where it used to open a page in the browser. Never during a take: it waits. The app now answers to `freethecam://library`.
+
+## 1.65 (2026-12-15)
+
+- A new look for the whole app (ARI-641): a wallpaper behind the window, and glass panels on it. The camera's picture is never tinted or covered by it.
+- A sidebar on the left with two rooms, Record and Cutting room, your last take, How to and Settings. The gear and the takes list at the side are gone from the old places.
+- The Cutting room is where your takes are: a tall card each, with its length, and which version of the finished video it is at. The arrow keys move between them, Return opens one, and R starts a new recording.
+- In the editor the words are beside the picture, and Transcript is the first tab. Play, the frame, Original, Show cuts and My cuts are under the picture. Export is at the top.
+- Settings, Look has the wallpaper: Dusk, Dune, Night, or a picture of yours. Free the Cam keeps its own copy of your picture.
+- Words on glass can be read over any wallpaper, also a white photo. Reduce Transparency, Increase Contrast and Reduce Motion in System Settings are followed.
 
 ## 1.64 (2026-12-15)
 

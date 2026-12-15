@@ -156,6 +156,7 @@ final class LibraryModel: ObservableObject {
     /// The photo that is shown large.
     @Published private(set) var photo: String?
     let player = LibraryPlayer()
+    private var following: Task<Void, Never>?
     /// What is picked for the takes on a card: true keeps one.
     @Published var choices: [String: Bool] = [:]
     /// The take on a card that K and D are about.
@@ -190,6 +191,29 @@ final class LibraryModel: ObservableObject {
     private var footage: FootageRoom? { find().map { FootageRoom($0, patience: patience) } }
 
     // MARK: Reading
+
+    /// Keeps the counts and the drive line right, from the start of the app: often while something is being copied,
+    /// seldom when nothing is, and never while something is recorded.
+    func follow(busy: @escaping @MainActor () -> Bool) {
+        guard following == nil else { return }
+        following = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            while !Task.isCancelled, let self {
+                if !busy() {
+                    if self.state == .empty { self.reload() } else if NSApp.isActive || self.now.importing { await self.checkNow() }
+                }
+                try? await Task.sleep(for: .seconds(self.now.importing ? 2 : 10))
+            }
+        }
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if !busy() { Task { await self?.checkNow() } } }
+            }
+        }
+    }
+
+    /// Without Footage there is no B-roll and there are no photos, so those rooms have no row.
+    func has(_ place: LibraryPlace) -> Bool { state != .alone || place == .all || place == .finished }
 
     /// Every clip, also the ones that stay on a card.
     var clips: [LibraryClip] { list.clips + list.elsewhere }

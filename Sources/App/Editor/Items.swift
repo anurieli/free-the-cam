@@ -90,7 +90,7 @@ struct ItemsPanel: View {
     @ObservedObject var edit: EditorModel
     /// Starts with Already cut open. For pictures of the panel.
     var cutsOpen = false
-    @AppStorage("editPanel") private var panel = "cuts"
+    @AppStorage("editTab") private var panel = "transcript"
     @Environment(\.fit) private var fit
 
     /// Sound is offered only for a take with its own voice. Asked for on one without, Items shows.
@@ -98,22 +98,12 @@ struct ItemsPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("", selection: Binding(get: { shown }, set: { panel = $0 })) {
-                Text("Items").tag("cuts")
-                Text("Transcript").tag("transcript")
-                Text("Color").tag("color")
-                if edit.take.wav != nil { Text("Sound").tag("sound") }
-                if showsRoom { Text("Expansion").tag("room") }
-                if showsOverlays { Text("Overlays").tag("overlays") }
-            }
-            .pickerStyle(.segmented).labelsHidden().focusable(false)
-            // Four or more names fit a narrow panel only in the small size.
-            .controlSize(EditorView.side(fit) < (tabCount > 4 ? 330 : 260) && tabCount > 3 ? .small : .regular)
-            .howTo("Pick a type", "Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, above. Transcript lets you cut by deleting words. Color changes how the picture looks."
+            KitTabs(tabs: tabs, picked: Binding(get: { shown }, set: { panel = $0 }))
+            .howTo("Pick a type", "Transcript lets you cut by deleting words. Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, by the picture. Color changes how the picture looks."
                 + (edit.take.wav != nil ? " Sound changes how your voice sounds." : "")
                 + (showsRoom ? " Expansion widens your frame with a bigger scene made by AI." : "")
                 + (showsOverlays ? " Overlays lists your notes and has Claude add what they ask for." : ""))
-            if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(.yellow) }
+            if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(Kit.amber) }
             if shown == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
             } else if shown == "color" {
@@ -128,19 +118,20 @@ struct ItemsPanel: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         if case .ready = edit.words { CleanUpTools(edit: edit, cleaner: edit.cleaner) } else { transcriptFirst }
-                        Divider()
+                        KitLine()
                         Flow(spacing: 5, line: 5) { ForEach(ItemKind.finding.filter { $0 != .slips || edit.kind == .slips || edit.left(.slips) > 0 || !edit.cutOnes(.slips).isEmpty }, id: \.self) { chip($0) } }
                         Flow(spacing: 5, line: 5) { ForEach([ItemKind.blurs, .stars], id: \.self) { chip($0) } }
-                        Divider()
+                        KitLine()
                         section
                         CleanUp(model: model, library: model.library, takes: [edit.take])
                     }
                 }
             }
         }
-        .padding(10)
+        .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.panel)
+        .buttonStyle(.pill)
+        .glass()
         .onChange(of: edit.selection) { _, new in if case .blur? = new { panel = "cuts" } }
         .onChange(of: panel) { edit.clearPicks() }
         .task { edit.autoFind() }
@@ -150,7 +141,13 @@ struct ItemsPanel: View {
     private var showsRoom: Bool { edit.timeline.room != nil || panel == "room" }
     /// Only once there is a note, or it was opened from the Note button or the Export menu.
     private var showsOverlays: Bool { edit.timeline.notes?.isEmpty == false || panel == "overlays" }
-    private var tabCount: Int { 3 + (edit.take.wav != nil ? 1 : 0) + (showsRoom ? 1 : 0) + (showsOverlays ? 1 : 0) }
+    private var tabs: [(tag: String, name: String)] {
+        var all = [("transcript", "Transcript"), ("cuts", "Items"), ("color", "Color")]
+        if edit.take.wav != nil { all.append(("sound", "Sound")) }
+        if showsRoom { all.append(("room", "Expansion")) }
+        if showsOverlays { all.append(("overlays", "Overlays")) }
+        return all.map { (tag: $0.0, name: $0.1) }
+    }
 
     @ViewBuilder private var section: some View {
         switch edit.kind {
@@ -172,7 +169,7 @@ struct ItemsPanel: View {
             .font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
             .foregroundStyle(on ? Color.black : .white.opacity(n > 0 ? 1 : 0.55))
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(on ? Color.white : .control, in: Capsule())
+            .background(on ? Color.white : Kit.fill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain).focusable(false)
@@ -201,7 +198,7 @@ struct Others: View {
             }
             .focusable(false)
             let items = edit.kind == .cuts ? edit.items(.cuts).filter { edit.picked.contains($0.id) } : edit.items(edit.kind)
-            if items.isEmpty { Text(empty).font(.callout).foregroundStyle(.secondary) } else {
+            if items.isEmpty { Text(empty).font(.callout).foregroundStyle(.quiet) } else {
                 let blurs = edit.pickedBlurs
                 if !blurs.isEmpty { BlurSettings(edit: edit, blurs: blurs) }
                 LazyVStack(spacing: 6) { ForEach(items) { ItemRow(edit: edit, item: $0, mode: edit.kind == .cuts ? .cut : .plain) } }
@@ -234,10 +231,10 @@ struct MyCutsButton: View {
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
             }
         }
-        .controlSize(.small).focusable(false).disabled(n == 0)
+        .buttonStyle(.pill).focusable(false).disabled(n == 0)
         .howTo("My cuts")
         .accessibilityLabel(n > 0 ? "My cuts, \(n)" : "My cuts")
-        .popover(isPresented: Binding(get: { open && n > 0 }, set: { open = $0 }), arrowEdge: .bottom) { MyCuts(edit: edit).padding(12).frame(width: 300).frame(maxHeight: 360) }
+        .popover(isPresented: Binding(get: { open && n > 0 }, set: { open = $0 }), arrowEdge: .bottom) { MyCuts(edit: edit).padding(12).frame(width: 300).frame(maxHeight: 360).kitSheet() }
         .onAppear { open = shown }
     }
 }
@@ -256,7 +253,7 @@ struct MyCuts: View {
                 if cuts.count > 1 { Button("Undo all") { edit.putBack(cuts.map(\.id)) }.controlSize(.small).howTo("Undo a cut", "Takes every cut of yours out of the video again, as one undo step.") }
             }
             if edit.agentCuts > 0 { Button("Undo Claude's cuts (\(edit.agentCuts))") { edit.undoAgents() }.controlSize(.small).howTo("Cuts by Claude", "Everything Claude cut by itself stays in the video. Undo cuts it again.") }
-            if items.isEmpty { Text("No cuts of your own. Press I where a bad part starts and O where it ends.").font(.callout).foregroundStyle(.secondary) } else {
+            if items.isEmpty { Text("No cuts of your own. Press I where a bad part starts and O where it ends.").font(.callout).foregroundStyle(.quiet) } else {
                 ScrollView { LazyVStack(spacing: 6) { ForEach(items) { ItemRow(edit: edit, item: $0, mode: .cut) } } }
             }
         }
@@ -281,7 +278,7 @@ struct ItemRow: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).font(.system(size: 13, weight: .semibold)).strikethrough(cut != nil && !waiting, color: .red).lineLimit(3)
-                    Text(item.detail).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).lineLimit(3)
+                    Text(item.detail).font(.system(size: 12)).monospacedDigit().foregroundStyle(.quiet).lineLimit(3)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -302,7 +299,7 @@ struct ItemRow: View {
                 }
             }
             if let cut, let keep = cut.hint?.keep {
-                Text("Stays: \u{201C}\(edit.spoken(keep.start, keep.end))\u{201D}").font(.system(size: 12)).foregroundStyle(.green).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                Text("Stays: \u{201C}\(edit.spoken(keep.start, keep.end))\u{201D}").font(.system(size: 12)).foregroundStyle(Kit.green).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 Flow(spacing: 6) {
                     play(keep, "Plays the one that stays.")
                     Button("Keep this one instead") { edit.keepInstead(cut.id) }.howTo("Cut it or not", "This one stays, and the other one is cut.")
@@ -322,8 +319,8 @@ struct ItemRow: View {
         .controlSize(.small).focusable(false)
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(picked ? Color.white : waiting ? .orange : .clear, style: .init(lineWidth: 2, dash: waiting && !picked ? [5, 4] : [])))
+        .plate(10)
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(picked ? Color.white : waiting ? .orange : .clear, style: .init(lineWidth: 2, dash: waiting && !picked ? [5, 4] : [])))
         .contentShape(Rectangle())
         .onTapGesture {
             let keys = NSEvent.modifierFlags

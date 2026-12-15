@@ -273,7 +273,7 @@ final class ScriptFileTests: XCTestCase {
             ("script-empty", AnyView(PrompterView(model: model.prompter, overlay: false)), NSSize(width: 420, height: 500)),
         ]
         for (name, view, size) in views + extra {
-            let host = NSHostingView(rootView: view.preferredColorScheme(.dark).background(Color.windowBack))
+            let host = NSHostingView(rootView: view.preferredColorScheme(.dark).background(Color.black))
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: .darkAqua)
             window.contentView = host

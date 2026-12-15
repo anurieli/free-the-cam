@@ -4,7 +4,7 @@ Change how the picture looks. Only the picture changes: while it plays and in ev
 
 ## Rules
 
-- The Color tab is at the right, next to Items and Transcript. It has no button on the bottom bar. It never covers the picture, at any window size down to 800 by 600.
+- The Color tab is on the words panel, next to Transcript and Items. It has no button on the bottom bar. It never covers the picture, at any window size down to 800 by 600.
 - The simple path is one click: Color, then a palette. Nothing else is needed.
 - Palettes come in a grid, two to a row. Each tile is the person's own frame with that palette on, five swatches under it, and its name. First is None, then the eight built in palettes, then the person's saved, imported and photo palettes, and last "From a photo".
 - Clicking a tile applies it at once. Hovering changes nothing. A palette starts at full strength.

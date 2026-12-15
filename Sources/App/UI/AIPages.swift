@@ -63,7 +63,7 @@ struct AISettings: View {
             VStack(alignment: .leading, spacing: 1) {
                 ForEach(AIPage.allCases) { p in
                     if let group = p.group {
-                        Text(group).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 12).padding(.leading, 8).padding(.bottom, 2)
+                        Text(group).font(.system(size: 11, weight: .semibold)).foregroundStyle(.quiet).padding(.top, 12).padding(.leading, 8).padding(.bottom, 2)
                     }
                     Button { page = p } label: {
                         HStack(spacing: 7) {
@@ -74,7 +74,7 @@ struct AISettings: View {
                         .font(.system(size: 13))
                         .padding(.vertical, 4).padding(.horizontal, 8)
                         .contentShape(Rectangle())
-                        .background(RoundedRectangle(cornerRadius: 6).fill(page == p ? Color.accentColor.opacity(0.35) : .clear))
+                        .background(RoundedRectangle(cornerRadius: 6).fill(page == p ? Kit.on : .clear))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(page == p ? .isSelected : [])
@@ -87,8 +87,8 @@ struct AISettings: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(page.title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    Form { AIPageView(page: page, connections: connections) }.frame(width: width - 191 - 48, alignment: .leading)
+                    Text(page.title).font(.system(size: 22, weight: .light)).accessibilityAddTraits(.isHeader)
+                    Form { AIPageView(page: page, connections: connections) }.frame(width: width - 191 - 64, alignment: .leading)
                 }
                 .padding(24)
                 .frame(width: width - 191, alignment: .leading)
@@ -119,11 +119,11 @@ struct AIPageView: View {
         case .fillers:
             AIUsesRow(feature: .fillers, connections: connections)
             Text("Fillers, and what was said twice, are read by this AI. Slips and the rest of Clean up use the Clean up page's.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             section("Instructions")
             InstructionsView([.repeats, .fillers])
             Text("How close two tries must be, and how alike, is in the gear next to Clean up in the editor.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         case .scripts:
             AIUsesRow(feature: .scripts, connections: connections)
             section("Library")
@@ -135,7 +135,7 @@ struct AIPageView: View {
         case .frame: FramePage(connections: connections)
         case .overlays:
             Text("Claude adds overlays on top of your finished cut: captions, logos, graphics, b-roll and sound effects. Your notes say what goes where. Start it from the Overlays tab in the editor.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             section("Claude")
             AgentSettings()
             section("How Claude makes them")
@@ -170,7 +170,7 @@ struct AIConnectionsPage: View {
 
     var body: some View {
         Text("Connect an AI here once. Every feature then lists only what is connected.")
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             .howTo("Connect an AI")
         LabeledContent("Claude plan") { state(connections.plan, out: "Not signed in. In Terminal, type claude", missing: "Needs Claude Code") }
         note("Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. Get Claude Code at claude.com.")
@@ -182,7 +182,7 @@ struct AIConnectionsPage: View {
         note("Free, and nothing leaves this Mac. Slower, and it misses more than Claude or ChatGPT.")
         KeyRow(title: "KIE key", tip: "Paste your key from kie.ai here.", there: { KIEKey.there }, save: { KIEKey.save($0) }, connections: connections)
         note("For frame expansion only. Make a key at kie.ai.")
-        LabeledContent("Apple's AI") { Text(OnThisMac.problem == nil ? "On this Mac" : "Not on this Mac").foregroundStyle(.secondary) }
+        LabeledContent("Apple's AI") { Text(OnThisMac.problem == nil ? "On this Mac" : "Not on this Mac").foregroundStyle(.quiet) }
         note("Not a choice. It is used only when nothing else is connected, for what it can do. Nothing leaves this Mac.")
         Button("Check again") { connections.refresh() }.controlSize(.small).help("Asks each program again whether it is signed in.")
         Divider().padding(.vertical, 6)
@@ -193,7 +193,7 @@ struct AIConnectionsPage: View {
         let connected = AIEngine.order.filter { connections.connected?.contains($0) ?? false }
         let d = stubbed ?? .standard, current = AIRoute.pickedDefault(d)
         if connected.isEmpty {
-            LabeledContent("Default AI") { Text(connections.connected == nil ? "Checking..." : "Apple's AI (nothing else is connected)").foregroundStyle(.secondary) }
+            LabeledContent("Default AI") { Text(connections.connected == nil ? "Checking..." : "Apple's AI (nothing else is connected)").foregroundStyle(.quiet) }
         } else {
             Picker("Default AI", selection: Binding(get: { current ?? AIRoute.resolve(.cleanUp, d, connected: connections.connected).engine ?? connected[0] },
                                                     set: { defaultPick = $0.rawValue })) {
@@ -208,15 +208,15 @@ struct AIConnectionsPage: View {
     @ViewBuilder private func state(_ s: AIConnections.State, out: String, missing: String) -> some View {
         switch s {
         case .looking: ProgressView().controlSize(.small)
-        case .ready: SwiftUI.Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-        case .out: Text(out).foregroundStyle(.yellow)
-        case .closed: Text("Not open").foregroundStyle(.secondary)
-        case .missing: Text(missing).foregroundStyle(.secondary)
+        case .ready: SwiftUI.Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(Kit.green)
+        case .out: Text(out).foregroundStyle(Kit.amber)
+        case .closed: Text("Not open").foregroundStyle(.quiet)
+        case .missing: Text(missing).foregroundStyle(.quiet)
         }
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -236,7 +236,7 @@ struct KeyRow: View {
         LabeledContent(title) {
             HStack {
                 if saved {
-                    SwiftUI.Label("Saved in your keychain", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    SwiftUI.Label("Saved in your keychain", systemImage: "checkmark.circle.fill").foregroundStyle(Kit.green)
                     Button("Remove") { _ = save(""); saved = false; connections.keysChanged() }.help("Takes the key out of your keychain.")
                 } else {
                     SecureField("", text: $key).labelsHidden().frame(width: 200).onSubmit(store).help(tip).accessibilityLabel(title)
@@ -245,7 +245,7 @@ struct KeyRow: View {
             }
         }
         .onAppear { saved = stubbed != nil || there() }
-        if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(.yellow) }
+        if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(Kit.amber) }
     }
 
     /// The key as pasted, without spaces around it. Only spaces is no key.
@@ -309,7 +309,7 @@ struct AIUsesRow: View {
     }
 
     private func line(_ text: String) -> some View {
-        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
     }
 
     /// The models of the AI in use. Each feature keeps its own.
@@ -347,7 +347,7 @@ struct AutoFindSettings: View {
             .help("Lists repeats and slips by itself. It cuts nothing.")
         Text(auto ? "When a take has a transcript, repeats and slips are looked for by themselves and listed in Items. Nothing is cut. With Claude or ChatGPT, the text of the transcript, and of your script if you had one, is then sent by itself, never your video or sound, and it uses your plan or your key. That starts only after you pick that AI, as the default or on a page, or use Clean up with it once. Apple's AI and Ollama stay on this Mac."
              : "Off. With Claude or ChatGPT, nothing is sent by itself: repeats and slips are looked for when you click Clean up or Check again. Apple's AI and Ollama still look by themselves, because nothing leaves this Mac.")
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -355,7 +355,7 @@ struct RunLogRow: View {
     var body: some View {
         LabeledContent("Run log") { ShowLog() }
         Text("Every Clean Up, Cut Fillers and Cut Repeats adds what it found, which AI and model read it, and whether your own instructions were used. It stays on this Mac.")
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -378,18 +378,18 @@ struct FramePage: View {
         Text((KIE.ImageModel(rawValue: model) ?? .gptImage26) == .gptImage26
              ? "GPT Image 2.6 keeps your standard room best. About 25 cents an expansion, up to 50 if a picture has to be made again."
              : "Nano Banana 3 may change your standard room more, and adds things at the frame's edge more often. KIE charges it to your account like the other.")
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         Text("Higgsfield isn't offered yet: its models for apps redraw your frame.")
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {
         if !connections.kieKey && stubbed == nil {
-            Text("Frame expansion needs a KIE key.").font(.callout).foregroundStyle(.secondary)
+            Text("Frame expansion needs a KIE key.").font(.callout).foregroundStyle(.quiet)
             ToConnections(title: "Add it in Connections")
         } else {
             Text("When you click Expand the Frame, or an expansion has to be made again for a take, one still frame of your camera, with your blurs on it, and the words for it go to KIE.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 .howTo("Frame expansion")
             madeWith
             Text("Prompt").font(.headline).padding(.top, 14).accessibilityAddTraits(.isHeader)
@@ -403,7 +403,7 @@ struct FramePage: View {
                 Text(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                      ? "This is what KIE is told for your standard room. A description you type under Options in the Expansion tab takes the place of the room part. Change this to send your own words."
                      : "Your own words are sent, and a description typed under Options is not used.")
-                    .foregroundStyle(prompt.isEmpty ? .secondary : Color.yellow).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(prompt.isEmpty ? Kit.quiet : Kit.amber).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Button("Reset to default") { prompt = "" }.controlSize(.small).howTo("Frame expansion", "Goes back to the words the app builds.")
@@ -417,7 +417,7 @@ struct FramePage: View {
                 Text(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                      ? "A vertical take is told this: the same set and rules, written for a picture that spans the width. Your own words above, if you write them, are sent for a vertical take too."
                      : "Your own words above are sent for a vertical take too, instead of this.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             .font(.callout).padding(.top, 4)
             .howTo("Frame expansion", "A take framed vertical gets an expansion above and below it, made from these words: the same set and the same rules, written for a picture that spans the width.")
@@ -438,7 +438,7 @@ struct AILearningPage: View {
         Toggle("Learn from my scripts", isOn: $scripts).font(.system(size: 13, weight: .semibold)).howTo("Learn from my scripts")
         Text(scripts ? "Your Good and Bad ratings, with why, and the scripts you trained on go to the writer with each new script, so it writes more like the ones you liked."
              : "Off. Neither your ratings nor the scripts you trained on are sent. Every run is still kept in the Training folder on this Mac.")
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         Text("Training data").font(.headline).padding(.top, 14).accessibilityAddTraits(.isHeader)
         TrainingSettings()
     }

@@ -87,8 +87,12 @@ enum WallpaperMaker {
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
     static func make(_ wallpaper: Wallpaper, own: URL? = nil) -> Set? {
-        guard let plain = wallpaper == .own ? own.flatMap { photo($0) } ?? drawn(.dusk) : drawn(wallpaper) else { return nil }
-        return make(from: plain)
+        plain(wallpaper, own: own).flatMap { make(from: $0) }
+    }
+
+    /// Only the picture itself, as for a small one to pick from.
+    static func plain(_ wallpaper: Wallpaper, own: URL? = nil, most: Int = 2880) -> CGImage? {
+        wallpaper == .own ? own.flatMap { photo($0, most: most) } ?? drawn(.dusk) : drawn(wallpaper)
     }
 
     static func make(from plain: CGImage) -> Set? {
@@ -214,6 +218,8 @@ final class Look: ObservableObject {
     }
 
     var hasOwn: Bool { FileManager.default.fileExists(atPath: ownPicture.path) }
+
+    func thumb(_ wallpaper: Wallpaper) -> CGImage? { WallpaperMaker.plain(wallpaper, own: ownPicture, most: 400) }
 
     func pick(_ new: Wallpaper) {
         guard new != .own || hasOwn else { return choose() }

@@ -257,7 +257,7 @@ final class TourTests: XCTestCase {
         let edit = EditorModel(await TakeLibrary.item(url))
         defer { edit.close(); try? FileManager.default.removeItem(at: dir); model.tour.cancel(); model.edit = nil }
         try await Task.sleep(for: .seconds(2))
-        model.tour.panelWanted = { UserDefaults.standard.set($0 ?? "cuts", forKey: "editPanel") }
+        model.tour.panelWanted = { UserDefaults.standard.set($0 ?? "cuts", forKey: "editTab") }
         for size in [CGSize(width: 800, height: 600), CGSize(width: 1280, height: 800)] {
             for kind in TourKind.allCases {
                 model.edit = kind == .recording ? nil : edit

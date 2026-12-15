@@ -55,7 +55,7 @@ struct ScriptRatingBar: View {
             rate(true)
             rate(false)
             TextField("Why?", text: $why)
-                .textFieldStyle(.roundedBorder).controlSize(.small)
+                .textFieldStyle(.kitBox).controlSize(.small)
                 .focused($typing)
                 .onSubmit { save() }
                 .onChange(of: typing) { was, now in if was, !now { save() } }
@@ -67,7 +67,7 @@ struct ScriptRatingBar: View {
             .accessibilityLabel("Train on this")
             if let working = maker.working {
                 ProgressView().controlSize(.small)
-                Text(working).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(working).font(.system(size: 12)).foregroundStyle(.quiet)
             }
             menu
         }
@@ -82,7 +82,7 @@ struct ScriptRatingBar: View {
             save()
         } label: {
             Image(systemName: (yes ? "hand.thumbsup" : "hand.thumbsdown") + (on ? ".fill" : ""))
-                .foregroundStyle(on ? Color.accentColor : .secondary)
+                .foregroundStyle(on ? Color.white : Kit.quiet)
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(yes ? "Good" : "Bad")

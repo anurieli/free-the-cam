@@ -1025,17 +1025,17 @@ extension SoundTests {
         SoundDefaults.store = SoundFixture.scratchDefaults()
         defer { SoundFixture.dropScratchDefaults(); SoundDefaults.store = wasStore }
         edit.useForNewTakes = true
-        let wasAdvanced = UserDefaults.standard.object(forKey: "soundAdvanced"), wasPanel = UserDefaults.standard.object(forKey: "editPanel")
+        let wasAdvanced = UserDefaults.standard.object(forKey: "soundAdvanced"), wasPanel = UserDefaults.standard.object(forKey: "editTab")
         defer {
             UserDefaults.standard.set(wasAdvanced, forKey: "soundAdvanced")
-            UserDefaults.standard.set(wasPanel, forKey: "editPanel")
+            UserDefaults.standard.set(wasPanel, forKey: "editTab")
         }
         let model = AppModel.shared
         let library = TakeLibrary(root: dir)
         for (size, name) in [(NSSize(width: 1512, height: 982), "sound-panel-1512"), (Fit.smallest, "sound-panel-800")] {
             for advanced in [false, true] {
                 UserDefaults.standard.set(advanced, forKey: "soundAdvanced")
-                UserDefaults.standard.set("sound", forKey: "editPanel")
+                UserDefaults.standard.set("sound", forKey: "editTab")
                 let view = VStack(spacing: 1) {
                     HStack(spacing: 1) {
                         TakesList(model: model, library: library).frame(width: 240)
@@ -1048,7 +1048,7 @@ extension SoundTests {
                 XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size)")
                 XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, "\(size)")
                 guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { continue }
-                let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark).background(Color.windowBack))
+                let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark).background(Color.black))
                 let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: .darkAqua)
                 window.contentView = host
