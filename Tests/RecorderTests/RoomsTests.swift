@@ -37,6 +37,10 @@ final class RoomsTests: XCTestCase {
         XCTAssertEqual(model.picked, [shown[4].id], "Down goes a row")
         model.pickNext(1)
         XCTAssertEqual(model.picked, [shown[4].id], "It stops at the last one")
+        model.pick(shown[2])
+        model.pickNext(1)
+        XCTAssertEqual(model.picked, [shown[3].id], "The arrows go on from the take that was clicked")
+
 
         // Opening a take from Record goes to the Cutting room, and back leaves you there.
         model.go(.record)

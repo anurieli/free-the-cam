@@ -106,17 +106,26 @@ final class RoomShotsTests: XCTestCase {
             edit.seek(9)
             edits[key] = edit
         }
+        // An export that went wrong, with a long reason.
+        let session = try XCTUnwrap(AVAssetExportSession(asset: AVURLAsset(url: try XCTUnwrap(model.library.shown.first).movie), presetName: AVAssetExportPresetPassthrough))
+        session.outputURL = URL(fileURLWithPath: "/no/such/folder/video.mov")
+        session.outputFileType = .mov
+        let failed = ExportJob(session, name: "x")
+        for _ in 0..<200 where failed.running { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertNotNil(failed.problem)
+        defer { model.export = nil }
         for wallpaper in all ? Wallpaper.allCases.filter({ $0 != .own }) : [.dusk] {
             Look.shared.pick(wallpaper)
             for size in all && wallpaper == .dusk ? [Fit.smallest, CGSize(width: 1180, height: 760), CGSize(width: 1440, height: 900), CGSize(width: 2560, height: 1440)] : [CGSize(width: 1440, height: 900)] {
-                for room in ["record", "problem", "takes", "picked", "edit", "wide", "items", "color", "sound", "overlays", "help"] where only == nil || only == room {
+                for room in ["record", "problem", "takes", "picked", "edit", "wide", "items", "color", "sound", "overlays", "export", "help"] where only == nil || only == room {
                     let tab = ["items": "cuts", "color": "color", "sound": "sound", "overlays": "overlays"][room]
                     UserDefaults.standard.set(tab ?? "transcript", forKey: "editTab")
-                    model.edit = edits[tab == nil ? room : "wide"]
+                    model.edit = edits[tab == nil && room != "export" ? room : "wide"]
                     model.problem = room == "problem" ? "The camera stopped sending its picture. Your sound is still being saved." : nil
                     if room == "picked" { model.pickAll() } else { model.pickNone() }
                     model.room = ["record", "help", "problem"].contains(room) ? .record : .cutting
                     model.showHelp = room == "help"
+                    model.export = room == "export" ? failed : nil
                     let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
                     let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
                     XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size) \(room)")
@@ -131,7 +140,6 @@ final class RoomShotsTests: XCTestCase {
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: rep)
                     try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png"))
-                    if ProcessInfo.processInfo.environment["RECORDER_LIVE"] != nil { try await live(model, size, "\(out)/live-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png") }
                     window.close()
                 }
             }
@@ -222,24 +230,5 @@ final class RoomShotsTests: XCTestCase {
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(name).png"))
             window.close()
         }
-    }
-
-    /// The real window on screen for a moment, as macOS draws it, with its three buttons and its video.
-    @MainActor
-    private func live(_ model: AppModel, _ size: CGSize, _ path: String) async throws {
-        let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: 40, y: 40), size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = NSHostingView(rootView: MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).frame(width: size.width, height: size.height)
-            .ignoresSafeArea().background { WindowDress() }.preferredColorScheme(.dark))
-        window.setContentSize(size)
-        window.orderFrontRegardless()
-        try await Task.sleep(for: .seconds(1.5))
-        // An app may always picture its own windows. The call is hidden from newer SDKs, not gone.
-        typealias Grab = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-        let grab = unsafeBitCast(try XCTUnwrap(dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage")), to: Grab.self)
-        let image = try XCTUnwrap(grab(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue())
-        try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-        window.close()
     }
 }

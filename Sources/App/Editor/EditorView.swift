@@ -30,9 +30,7 @@ struct EditorView: View {
         ZStack {
             PlayerView(player: edit.player)
             if let flash = model.flash {
-                Text(flash).font(.system(size: 20, weight: .semibold))
-                    .padding(.horizontal, 20).padding(.vertical, 10)
-                    .background(.black.opacity(0.75), in: Capsule())
+                FlashWords(flash)
                     .frame(maxHeight: .infinity, alignment: .bottom).padding(20)
             }
         }
@@ -135,7 +133,8 @@ struct EditorHeader: View {
                 HStack(spacing: 10) { kept; send; overlays; export }
                 HStack(spacing: 10) { kept; send; export }
                 HStack(spacing: 10) { send; export }
-                export
+                // An export's progress, its Cancel and what went wrong always show.
+                HStack(spacing: 10) { status; export }
             }
         }
         .padding(.leading, 8).padding(.trailing, 11)
@@ -181,6 +180,10 @@ struct EditorHeader: View {
 
     @ViewBuilder private var send: some View {
         FootageButton(model: model, library: model.library, take: edit.take)
+        status
+    }
+
+    @ViewBuilder private var status: some View {
         if let job = model.export { ExportStatus(job: job, model: model) }
     }
 }
@@ -238,12 +241,12 @@ private struct ExportStatus: View {
             HStack {
                 // A raw package is not a finished video, so it never says the same.
                 Label(job.isRaw ? "Raw files saved, not the finished video" : "Exported", systemImage: job.isRaw ? "folder.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(job.isRaw ? Kit.amber : Kit.green).lineLimit(1)
+                    .foregroundStyle(job.isRaw ? Kit.amber : Kit.green).lineLimit(1).frame(maxWidth: 260).fixedSize()
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }.fixedSize()
             }
             .help(job.isRaw ? "The camera files as recorded: not cut, not cropped to your frame, no color. For a video to post, click Export and choose Video for posting." : url.path).focusable(false)
         } else if let problem = job.problem {
-            Text(problem).foregroundStyle(Kit.warn).lineLimit(1).help(problem)
+            Text(problem).foregroundStyle(Kit.warn).lineLimit(1).frame(maxWidth: 260).fixedSize().help(problem)
         } else {
             HStack {
                 if let part = job.part {

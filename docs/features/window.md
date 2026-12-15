@@ -11,7 +11,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - White words on glass are at least 4.5 to 1 on every wallpaper, also a white photo: the glass is darkened until they are. With Reduce Transparency panels are solid, and with Increase Contrast they are darker, with a clearer edge.
 - The camera's picture is never tinted, and no glass lies on it.
 - Motion answers a click, takes 150 to 250 ms and never bounces. What a key does is instant.
-- Going from Record to any other room rests the camera, and coming back turns it on again if it was on. During a take the rooms can't be changed.
+- Going from Record to any other room rests the camera. Coming back does not turn it on: only a click on the picture or `R` does. During a take the rooms can't be changed.
 
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
 - On the editor's bottom bar every button is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.
