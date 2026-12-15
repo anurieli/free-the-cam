@@ -140,7 +140,6 @@ final class RoomShotsTests: XCTestCase {
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: rep)
                     try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png"))
-                    if ProcessInfo.processInfo.environment["RECORDER_LIVE"] != nil { try await live(model, size, "\(out)/live-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png") }
                     window.close()
                 }
             }
@@ -231,24 +230,5 @@ final class RoomShotsTests: XCTestCase {
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(name).png"))
             window.close()
         }
-    }
-
-    /// The real window on screen for a moment, as macOS draws it, with its three buttons and its video.
-    @MainActor
-    private func live(_ model: AppModel, _ size: CGSize, _ path: String) async throws {
-        let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: 40, y: 40), size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = NSHostingView(rootView: MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).frame(width: size.width, height: size.height)
-            .ignoresSafeArea().background { WindowDress() }.preferredColorScheme(.dark))
-        window.setContentSize(size)
-        window.orderFrontRegardless()
-        try await Task.sleep(for: .seconds(1.5))
-        // An app may always picture its own windows. The call is hidden from newer SDKs, not gone.
-        typealias Grab = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-        let grab = unsafeBitCast(try XCTUnwrap(dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage")), to: Grab.self)
-        let image = try XCTUnwrap(grab(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue())
-        try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-        window.close()
     }
 }
