@@ -107,11 +107,18 @@ extension EditorModel {
 
     /// Whether the take is framed as the room's reference frame was: compares their edges, camera 1 at the playhead.
     /// A frame that can't be measured (plain edges, or a picture that can't be read) counts as fitting: the room is applied and nothing is said.
+    /// A vertical take (Frame: vertical) gets a vertical expansion, any other take a horizontal one: a room of the other shape doesn't fit, whatever the camera's edges say.
     func roomFits(_ saved: Rooms.Saved) async -> Bool {
-        guard let media, let take = await media.cameraFrame(timeline, at: head.recorded, camera: 1, maxWidth: 640) else { return true }
-        let reference = saved.reference
-        return await Task.detached { Rooms.image(reference).flatMap { RoomCanvas.fits(reference: $0, take: take) } ?? true }.value
+        guard saved.room.isTall == roomTall else { return false }
+        guard let media, var take = await media.cameraFrame(timeline, at: head.recorded, camera: 1, maxWidth: 640) else { return true }
+        // A vertical expansion's reference is the camera cut in, so the take is cut in the same way.
+        if saved.room.isTall { take = RoomCanvas.tallFrame(take, size: saved.room.size) }
+        let reference = saved.reference, still = take
+        return await Task.detached { Rooms.image(reference).flatMap { RoomCanvas.fits(reference: $0, take: still) } ?? true }.value
     }
+
+    /// The take is framed vertical (Frame: vertical): a new expansion is made vertical too, 9:16, with the camera cut in from its sides (`RoomSize.tallShape`) across its width.
+    var roomTall: Bool { frame == .tall }
 
     /// Camera 1 at the playhead, as it was recorded: no color, no blur, no layout. Up to 3840 wide. The frame a room is made from.
     func cameraStill() async -> CGImage? {
@@ -121,17 +128,26 @@ extension EditorModel {
     /// What a room is made from, at the playhead: `real`, camera 1 as recorded, which stays on the Mac in the room's files;
     /// `sent`, the copy that goes to KIE, with the take's blurs at that moment drawn on it where they cover the camera; and `at`, the recording time, for the light.
     /// Inside a room, blurs are already fractions of the camera's own picture. Otherwise they are fractions of the shown frame, so each is moved onto the camera as the layout places it there.
-    func roomFrame() async -> (real: CGImage, sent: CGImage, at: Double)? {
+    /// For a vertical expansion (`roomTall`), `real` and `sent` are the camera cut in from its sides to what `size` keeps, and the blurs are fractions of that part.
+    func roomFrame(size: RoomSize = .medium) async -> (real: CGImage, sent: CGImage, at: Double, tall: Bool)? {
         guard let media else { return nil }
-        let at = head.recorded
+        let at = head.recorded, tall = roomTall
         var blurs = timeline.hidden
         if !blursInRoom {
-            let frame = media.frameSize(timeline, room: false), here = sceneAtHead
-            let camera = here.scene.place(in: frame, camera: cameraShapeAtHead, screen: here.screen).camera
+            let frame = media.frameSize(timeline, room: false), here = sceneAtHead, shape = cameraShapeAtHead
+            var camera = here.scene.place(in: frame, camera: shape, screen: here.screen).camera
+            if tall {
+                // The part kept, where it lies in the shown frame.
+                let keep = RoomCanvas.tallCrop(camera: shape, size: size)
+                camera = CGRect(x: camera.minX + keep.minX / shape.width * camera.width, y: camera.minY + keep.minY / shape.height * camera.height,
+                                width: keep.width / shape.width * camera.width, height: keep.height / shape.height * camera.height)
+            }
             blurs = RoomCanvas.inCamera(blurs, camera: camera, frame: frame)
         }
-        guard let real = await media.cameraFrame(timeline, at: at, camera: 1, maxWidth: 3840) else { return nil }
-        let sent = await Task.detached { RoomCanvas.withBlurs(real, blurs, at: at) }.value
-        return (real, sent, at)
+        guard var real = await media.cameraFrame(timeline, at: at, camera: 1, maxWidth: 3840) else { return nil }
+        if tall { real = RoomCanvas.tallFrame(real, size: size) }
+        let still = real
+        let sent = await Task.detached { RoomCanvas.withBlurs(still, blurs, at: at) }.value
+        return (still, sent, at, tall)
     }
 }
