@@ -84,6 +84,61 @@ extension AppModel {
         [takeStatus[name], footageStatus[name]].contains { $0 == .waiting || $0 == .running }
     }
 
+    /// Tells Footage what takes there are, when that has changed since it was last told. It lists them where they are and
+    /// copies nothing. If it can't, its log says why: the takes themselves are fine, so nobody is bothered with it.
+    func listTakes() {
+        guard hasFootage, listInFootage, !listing, let tool = FootageHandoff.findTool() else { return }
+        let now = Self.listKey(library.takes, root: library.root, live: library.live)
+        guard now != listed, listed != nil || !library.takes.isEmpty else { return }
+        listed = now
+        listing = true
+        lister.enqueue(.init(id: "footage-takes", movie: library.root, wav: nil, take: nil, words: [tool.path, "takes", library.root.path, "--only-list"]))
+    }
+
+    /// What Footage has to hear about: a take that is new, gone, moved or renamed. Not a cut.
+    nonisolated static func listKey(_ takes: [TakeItem], root: URL, live: String?) -> [String] {
+        [root.path] + takes.filter { $0.name != live }.map { $0.movie.path + "\n" + $0.title }.sorted()
+    }
+
+    func listingChanged(_ status: FootageHandoff.Status) {
+        switch status {
+        case .waiting, .running: return
+        case .saved, .failed, .local:
+            listing = false
+            if status == .saved { describeTakes() }
+            listTakes()  // what changed meanwhile
+        }
+    }
+
+    /// Previews, words and descriptions, for the takes that have none yet. It can take minutes.
+    private func describeTakes() {
+        guard listInFootage, let tool = FootageHandoff.findTool() else { return }
+        guard !describing else { return describeAgain = true }
+        describing = true
+        describer.enqueue(.init(id: "footage-describe", movie: library.root, wav: nil, take: nil, words: [tool.path, "takes", library.root.path]))
+    }
+
+    func describingChanged(_ status: FootageHandoff.Status) {
+        switch status {
+        case .waiting, .running: return
+        case .saved, .failed, .local:
+            describing = false
+            guard describeAgain else { return }
+            describeAgain = false
+            describeTakes()
+        }
+    }
+
+    /// The switch went off: no more is sent to Claude, starting now. A stopped job says nothing back.
+    func stopListing() {
+        lister.cancel("footage-takes")
+        describer.cancel("footage-describe")
+        listing = false
+        describing = false
+        describeAgain = false
+        listed = nil
+    }
+
     func sendFiles(of movie: URL) {
         let name = movie.deletingPathExtension().lastPathComponent, fm = FileManager.default
         // What was noted while recording. In a project that is a copy, which can be made again.

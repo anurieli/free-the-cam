@@ -175,8 +175,11 @@ struct SettingsView: View {
             .padding(.top, 12)
             afterDetail
             if model.hasFootage {
-                Toggle("Send every take to Footage automatically", isOn: $model.autoFootage)
-                    .help("Off: a take goes to Footage only when you send it.")
+                Toggle("List takes in Footage", isOn: $model.listInFootage)
+                    .help("Footage can find your takes, where they are. Nothing is copied. Footage sends Claude each take's words and four pictures to describe it.")
+                    .padding(.top, 12)
+                Toggle("Copy every take to Footage", isOn: $model.autoFootage)
+                    .help("Footage keeps a second copy of each take, on this Mac until its drive is plugged in. Off: nothing is copied.")
                     .padding(.top, 12)
             }
             Toggle("Ask before Record over and Insert", isOn: $model.askFirst)
