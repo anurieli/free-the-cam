@@ -271,6 +271,32 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(FootageLibrary.clips(in: dir.appendingPathComponent("none"), volumes: volumes), [])
     }
 
+    /// Footage's own list, as `footage clips --json` prints it.
+    func testFootageList() throws {
+        let json = #"""
+            {"schema":"footage.clips/1","clips":[
+             {"id":"b","name":"b.MP4","take":null,"where":"library","drive":"Lib","file":null,"captured_at":"2026-12-04T10:00:00","imported_at":"2026-12-04T11:00:00","duration":3,"device":"x","camera":"X","thumbnail":"/t/b.jpg","preview":"/p/b.mp4","later":1},
+             {"id":"a","name":"REC_1.mov","take":"REC_1","where":"inbox","drive":null,"file":"/i/REC_1.mov","captured_at":null,"imported_at":null,"duration":null,"device":null,"camera":null,"thumbnail":null,"preview":null},
+             {"id":"n","name":"notes.txt","take":null,"file":null,"drive":null}]}
+            """#
+        let clips = try XCTUnwrap(FootageLibrary.listed(Data(json.utf8)))
+        XCTAssertEqual(clips.map(\.id), ["b", "a"])
+        XCTAssertEqual(clips[0].preview?.path, "/p/b.mp4")
+        XCTAssertNil(clips[0].file)
+        XCTAssertEqual(clips[0].drive, "Lib")
+        XCTAssertEqual(clips[0].camera, "X")
+        XCTAssertEqual(clips[0].length, 3)
+        XCTAssertNotNil(clips[0].filmed)
+        XCTAssertEqual(clips[1].take, "REC_1")
+        XCTAssertEqual(clips[1].file?.path, "/i/REC_1.mov")
+        XCTAssertNil(clips[1].preview)
+        // A list from a Footage this app does not know, or no list at all: the caller reads the files instead.
+        XCTAssertNil(FootageLibrary.listed(Data(#"{"schema":"footage.clips/2","clips":[]}"#.utf8)))
+        XCTAssertNil(FootageLibrary.listed(Data("Usage: footage".utf8)))
+        // With no Footage installed, the files are read.
+        XCTAssertEqual(FootageLibrary.clips(tool: URL(fileURLWithPath: "/nonexistent/footage")).count, FootageLibrary.clips(in: FootageLibrary.home).count)
+    }
+
     /// The sheet, from picking a file to the new picture, and back.
     @MainActor func testLineUpSheet() async throws {
         _ = NSApplication.shared

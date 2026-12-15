@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.63 (2026-12-15)
+
+- Import from Footage asks Footage for its list of clips, where it used to read Footage's own files. A change inside Footage can no longer empty the list. Nothing looks different. Needs a Footage with `footage clips`; an older one is read the old way (ARI-633).
+
 ## 1.62 (2026-12-15)
 
 - Frame expansion for vertical takes (ARI-626). On a take framed vertical, Frame expansion keeps the video vertical and paints the AI scene above and below your camera, in the editor and in export. The camera is cut in at its sides by the size: Small shows all of it, Medium the middle 4:3, Large the middle square. A horizontal expansion is made again for a vertical take, and the other way round.

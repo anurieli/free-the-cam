@@ -10,7 +10,8 @@ Bring in videos filmed somewhere else, and edit them like any take.
 - Nothing is encoded again. A MOV is copied as it is, and an MP4 is put in a MOV with the same picture and sound.
 - Half a copy is never shown. It becomes a take once it is whole and its size and length have been checked.
 - The take gets the file's name and the time it was filmed. With one video, it opens in the editor.
-- Import from Footage lists what Footage has, newest first. Footage's files and index are only read. If a drive isn't plugged in, it says which.
+- Import from Footage lists what Footage has, newest first. The list is Footage's own (`footage clips --json`), so a change inside Footage can't break it. Nothing of Footage's is changed. If a drive isn't plugged in, it says which.
+- Each clip in that list also carries Footage's small preview copy on this Mac, when Footage has made one. Nothing shows it yet: it is there for the Library.
 - Nothing asks you to import. A clip from a take that's waiting for one is offered for that take instead.
 
 ## How to
@@ -24,7 +25,8 @@ Bring in videos filmed somewhere else, and edit them like any take.
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-07 | Videos recorded on the camera's own card could not be opened here. | Import, from a card, Footage or anywhere else. |
+| 2026-12-15 | The app read Footage's database and settings file directly, so a change inside Footage could empty the list without a word. | It asks Footage for its list. An older Footage with no list is read the old way (ARI-633). |
 
 ## Code
 
-`Importer` makes the take. `FootageLibrary` reads Footage's index. `Importing.swift` and `ImportViews.swift` are the rest.
+`Importer` makes the take. `FootageLibrary` asks Footage for its list (`listed`), and reads its files only when there is no list. `Importing.swift` and `ImportViews.swift` are the rest.
