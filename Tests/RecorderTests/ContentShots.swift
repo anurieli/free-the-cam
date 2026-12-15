@@ -77,9 +77,32 @@ import XCTest
             try await shot(SkillsView(content: content, actions: a), size, "skills" + n, side: side)
             try await shot(StylesView(content: content, actions: a), size, "styles" + n, side: side)
         }
+        try await rooms(defaults, root, big, out)
         let s = CGSize(width: 688, height: 420)
         try await picture(ContentSettings(defaults: defaults).background(Color(white: 0.16)).environment(\.colorScheme, .dark), s, "settings-content", out)
         for f in try store.list().ideas { XCTAssertEqual(f.changed.timeIntervalSince(now) < 5, true) }
+    }
+
+    /// The whole window with its sidebar, for each room. Never on screen.
+    private func rooms(_ from: UserDefaults, _ root: URL, _ size: CGSize, _ out: String) async throws {
+        let model = AppModel.shared, keys = Idea.Stage.allCases.map(ContentFolders.key) + [ContentFolders.skills, ContentFolders.styles]
+        defer { model.room = .record; for key in keys + ["homeWasThere", "recordingsFolder"] { UserDefaults.standard.removeObject(forKey: key) } }
+        for key in keys { UserDefaults.standard.set(from.string(forKey: key), forKey: key) }
+        _ = try await DrawnTakes.make(root.appendingPathComponent("window"), 1, title: "The wrong first camera", wide: false, seconds: 2)
+        model.library.use(root.appendingPathComponent("window"))
+        model.startContent(atHome: false)
+        for _ in 0..<100 where !model.content.shows(.home) { try await Task.sleep(for: .milliseconds(50)) }
+        for room in [AppRoom.home, .ideas, .skills, .styles] {
+            model.go(room)
+            XCTAssertEqual(model.room, room)
+            try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).environment(\.colorScheme, .dark).ignoresSafeArea(), size, "window-" + room.rawValue, out)
+        }
+        // What Record it does: its script beside the camera, with nothing recording.
+        XCTAssertTrue(model.read(try XCTUnwrap(model.content.ideas.first { $0.hasScript })))
+        model.go(.record)
+        XCTAssertEqual(model.state, .idle)
+        try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).environment(\.colorScheme, .dark).ignoresSafeArea(), size, "window-record-it", out)
+        model.closeScript()
     }
 
     private func picture(_ view: some View, _ size: CGSize, _ name: String, _ out: String) async throws {

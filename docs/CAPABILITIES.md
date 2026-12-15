@@ -6,7 +6,7 @@ The one list of what the app does today. Updated with every change. Last updated
 
 ## Home, ideas, skills and styles
 
-The rooms are built but not in the window yet: they come with the new sidebar.
+Each has a row in the sidebar once there is something to show. Tested with made-up folders and never on screen: going between the rooms, writing in an idea and quitting before it saves, and putting its script beside the camera. Not tested: recording from an idea, and clicking and typing by hand.
 
 | What | How | Status |
 |---|---|---|
@@ -334,7 +334,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 #### The window
 
-- **Record and Cutting room**: The two rooms, on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Stop a take before you change rooms.
+- **Record and Cutting room**: Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once you pick folders for them. Stop a take before you change rooms.
 - **Last take**: The card at the bottom left opens the take you recorded last.
 - **Wallpaper**: In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it.
 

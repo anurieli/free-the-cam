@@ -4,7 +4,8 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 
 ## Rules
 
-- All of it comes from the person's own files, in folders they pick in Settings, Content. There is no default folder. Without its folder a room isn't there, and Skills and Styles also need something in them. Home always is.
+- All of it comes from the person's own files, in folders they pick in Settings, Content. There is no default folder. Without its folder a room isn't there, and Skills and Styles also need something in them. Home is there while an idea is waiting, or there is a job, a video to review or a new clip. Takes alone don't make a Home: they are in the Cutting room.
+- The app opens at Home if Home had something the last time, else at Record, as it always did. It never jumps to Home by itself. When the room you are in loses its folder, you are back at Record.
 - Nothing is made up. Every number on Home is counted from something that is there. A part with nothing in it isn't shown, and a button that needs jobs or the library isn't either until they are connected.
 - Home greets with the Mac user's first name. The line under it says the one thing that needs the person first: a job with a question, then videos to review, then today's takes with no cuts, then ideas.
 - An idea is a Markdown file, or a folder with an `index.md`. [What is in it](../FORMAT.md#an-idea). Its stage is the folder it is in, so moving it to another stage moves its file. Looking at an idea never writes to it.
@@ -33,6 +34,8 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 | 2026-12-15 | A list of ideas inside the app would be a second truth beside the files people and Claude already write. | No database. The files are read again when they change. |
 | 2026-12-15 | Claude and the person can write in the same idea at the same moment. | The programs take turns, and words are only replaced by someone who has seen them. |
 | 2026-12-15 | Small words over the bright part of the wallpaper were hard to read. | The panels with small words are a step darker. |
+| 2026-12-15 | The rooms were built and could not be reached, and Home with nothing in it would have greeted everyone who only records. | A row in the sidebar for each, only with something in it. Without folders the app looks and opens as before. |
+| 2026-12-15 | On Styles, See the video went onto a second line and made the cards uneven. | Shorter words, always on one row: Use this style, Open, Watch. |
 
 ## Code
 

@@ -3,13 +3,20 @@ import SwiftUI
 /// A place in the app, with a row in the sidebar. Only rooms that work have one: nothing says "coming soon".
 /// A new room is a case here, its words and icon below, and a view in `MainView`.
 enum AppRoom: String, CaseIterable, Identifiable {
-    case record, cutting
+    case home, ideas, record, cutting, skills, styles
 
     var id: String { rawValue }
-    var label: String { self == .record ? "Record" : "Cutting room" }
-    var icon: String { self == .record ? "record.circle" : "scissors" }
+    /// Home and the rooms that come from the person's own folders. They are only there with something in them.
+    var content: ContentRoom? { ContentRoom(rawValue: rawValue) }
+    init(_ room: ContentRoom) { self = AppRoom(rawValue: room.rawValue)! }
+    var label: String { content?.label ?? (self == .record ? "Record" : "Cutting room") }
+    var icon: String { content?.icon ?? (self == .record ? "record.circle" : "scissors") }
     var help: (entry: String, text: String) {
         switch self {
+        case .home: return ("Home", "What needs you, and what is new.")
+        case .ideas: return ("Ideas", "Your ideas, from your own files.")
+        case .skills: return ("Skills folder", "What Claude knows how to do with your videos.")
+        case .styles: return ("Styles folder", "Looks for a finished video.")
         case .record: return ("1. Record", "Your camera, your script and the record button.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
         }
@@ -20,6 +27,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
 struct Sidebar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
+    @ObservedObject var content: ContentModel
     /// Only icons.
     let small: Bool
     @Environment(\.openSettings) private var openSettings
@@ -31,8 +39,8 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: small ? .center : .leading, spacing: 2) {
             brand.frame(maxWidth: .infinity, alignment: small ? .center : .leading).padding(.top, Self.lights).padding(.bottom, 14).background(WindowHandle())
-            ForEach(AppRoom.allCases) { room in
-                row(room.label, room.icon, on: model.room == room, count: room == .cutting ? library.takes.filter { $0.partOf == nil }.count : nil) { model.go(room) }
+            ForEach(AppRoom.allCases.filter { $0.content.map(content.shows) ?? true }) { room in
+                row(room.label, room.icon, on: model.room == room, count: count(room)) { model.go(room) }
                     .howTo(room.help.entry, room.help.text)
                     .modifier(TakesStop(on: room == .cutting))
             }
@@ -50,6 +58,10 @@ struct Sidebar: View {
         .frame(width: Self.width(small: small))
         .frame(maxHeight: .infinity, alignment: .top)
         .glass(Kit.Corner.sidebar)
+    }
+
+    private func count(_ room: AppRoom) -> Int? {
+        room == .cutting ? library.takes.filter { $0.partOf == nil }.count : room.content.flatMap(content.count)
     }
 
     private var brand: some View {

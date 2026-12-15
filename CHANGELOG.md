@@ -4,7 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Next: ARI-636
 
-- Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. They are in the code and show up with the new sidebar. Jobs and library clips on Home come with those parts.
+- Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. Each gets a row in the sidebar once there is something to show. The app opens at Home if Home had something last time, else at Record as before. Jobs and library clips on Home come with those parts.
 - An idea is your own Markdown file. The app changes only the lines it has to, gives it a permanent id the first time it saves something to it, and never deletes one. What is in it: FORMAT.md, An idea.
 - Claude can list, read and add ideas. Changing or moving one needs Let agents edit directly.
 - A script that has no file yet can be edited in the script panel without losing its words.

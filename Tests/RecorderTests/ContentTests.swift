@@ -68,7 +68,9 @@ import XCTest
     func testRoomsWithoutFoldersAreHidden() async throws {
         let c = ContentModel(defaults: defaults)
         await c.read()
-        XCTAssertEqual(ContentRoom.allCases.filter(c.shows), [.home])
+        XCTAssertEqual(ContentRoom.allCases.filter(c.shows), [])
+        c.keepHome()
+        XCTAssertFalse(c.homeWasThere)
         XCTAssertEqual(c.stages(), [])
 
         pickIdeas()
@@ -76,11 +78,15 @@ import XCTest
         pick(ContentFolders.styles, "styles")
         await c.read()
         // Ideas is there to write the first one. An empty skills folder has nothing to show.
-        XCTAssertEqual(ContentRoom.allCases.filter(c.shows), [.home, .ideas])
+        XCTAssertEqual(ContentRoom.allCases.filter(c.shows), [.ideas])
         try put("skills/cut/SKILL.md", "---\nname: cut\ndescription: Cuts.\n---\n")
         try put("styles/bold/STYLE.md", "# Bold\n\nBig words.\n")
         await c.read()
+        XCTAssertEqual(ContentRoom.allCases.filter(c.shows), [.ideas, .skills, .styles], "Nothing to show at Home yet")
+        _ = await c.add(title: "Water")
         XCTAssertEqual(ContentRoom.allCases.filter(c.shows), ContentRoom.allCases)
+        c.keepHome()
+        XCTAssertTrue(ContentModel(defaults: defaults).homeWasThere)
         XCTAssertNil(c.count(.styles))
         XCTAssertEqual(c.count(.skills), 1)
     }
@@ -143,6 +149,33 @@ import XCTest
         d.thought = "b"
         d.saveNow()
         XCTAssertEqual(try store.get(i.id).thought, "b")
+    }
+
+    /// Typed into the room's own text field, in a window that is never on screen. Then the app quits before the save would come.
+    func testTypedWordsAreSavedWhenTheAppQuits() async throws {
+        _ = NSApplication.shared
+        let (store, i) = try idea()
+        let c = ContentModel(defaults: defaults)
+        await c.read()
+        let host = NSHostingView(rootView: IdeasView(content: c, library: TakeLibrary(root: root.appendingPathComponent("takes")), actions: .init()).frame(width: 1100, height: 700))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil }
+        func fields(_ v: NSView) -> [NSTextField] { (v as? NSTextField).map { [$0] } ?? v.subviews.flatMap(fields) }
+        var field: NSTextField?
+        for _ in 0..<80 where field == nil {
+            try await Task.sleep(for: .milliseconds(25))
+            field = fields(host).first { $0.isEditable && $0.stringValue == i.thought }
+        }
+        let thought = try XCTUnwrap(field, "The thought is there to write in")
+        XCTAssertTrue(window.makeFirstResponder(thought))
+        let editor = try XCTUnwrap(thought.currentEditor() as? NSTextView)
+        editor.insertText(" Typed.", replacementRange: NSRange(location: (i.thought as NSString).length, length: 0))
+        XCTAssertFalse(window.isVisible)
+        XCTAssertEqual(try store.get(i.id).thought, i.thought, "Not saved yet")
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: NSApp)
+        XCTAssertEqual(try store.get(i.id).thought, i.thought + " Typed.")
     }
 
     func testOtherWordsAreNeverLost() async throws {

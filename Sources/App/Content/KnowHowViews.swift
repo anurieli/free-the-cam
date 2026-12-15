@@ -124,11 +124,13 @@ struct StylesView: View {
             Text(s.about).font(.system(size: 13.5)).lineSpacing(5).lineLimit(5).padding(.top, 12)
             Text(Self.from(s, now ?? Date())).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(2).padding(.top, 16)
             Spacer(minLength: 18)
-            Flow(spacing: 8, line: 8) {
-                if let starter = content.starter { Button("Start an edit in this style") { starter.start(.init(sentence: "Make an edit in the style \(s.name)", style: s)) }.buttonStyle(.mainPill) }
+            // Always one row, so the cards stay even.
+            HStack(spacing: 8) {
+                if let starter = content.starter { Button("Use this style") { starter.start(.init(sentence: "Make an edit in the style \(s.name)", style: s)) }.buttonStyle(.mainPill).help("Starts an edit in this style.") }
                 Button("Open") { NSWorkspace.shared.open(s.file) }.buttonStyle(.pill).help("Opens the style's file.")
-                if let url = s.source.flatMap(WebLink.url) { Button("See the video") { NSWorkspace.shared.open(url) }.buttonStyle(.pill).help(url.absoluteString) }
+                if let url = s.source.flatMap(WebLink.url) { Button("Watch") { NSWorkspace.shared.open(url) }.buttonStyle(.pill).help("Opens the video it came from: \(url.absoluteString)") }
             }
+            .fixedSize()
         }
         .padding(.horizontal, 26).padding(.vertical, 24).frame(maxWidth: .infinity, minHeight: 280, alignment: .topLeading).readingGlass()
     }

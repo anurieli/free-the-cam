@@ -59,14 +59,22 @@ enum ContentRoom: String, CaseIterable, Identifiable {
 
     var store: IdeaStore? { ContentFolders.ideas(defaults) }
 
-    /// A room with nothing behind it isn't there. Home always is.
+    /// A room with nothing behind it isn't there. Home needs something of its own to show: a takes list alone is the Cutting room's.
     func shows(_ room: ContentRoom) -> Bool {
         switch room {
-        case .home: return true
+        case .home: return !waiting.isEmpty || jobs.map { !$0.working.isEmpty || !$0.toReview.isEmpty } ?? false || !(library?.newest.isEmpty ?? true)
         case .ideas: return store != nil
         case .skills: return !skills.isEmpty
         case .styles: return !styles.isEmpty
         }
+    }
+
+    private static let homeKey = "homeWasThere"
+    /// Whether Home had something the last time the folders were read. Known before they are read again.
+    var homeWasThere: Bool { defaults.bool(forKey: Self.homeKey) }
+    func keepHome() {
+        let now = shows(.home)
+        if now != homeWasThere { defaults.set(now, forKey: Self.homeKey) }
     }
 
     func count(_ room: ContentRoom) -> Int? {

@@ -33,7 +33,7 @@ struct MainView: View {
 
     var body: some View {
         HStack(spacing: Kit.gap) {
-            Sidebar(model: model, library: model.library, small: small)
+            Sidebar(model: model, library: model.library, content: model.content, small: small)
             VStack(spacing: 0) {
                 Notices(model: model)
                 ZStack {
@@ -42,6 +42,8 @@ struct MainView: View {
                         EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)).opacity(model.recording ? 0 : 1).allowsHitTesting(!model.recording)
                     } else if model.showTakes {
                         TakesList(model: model, library: model.library)
+                    } else if !model.recording, let room = model.room.content {
+                        ContentRoomView(model: model, room: room, go: { model.go(AppRoom($0)) }, toRecord: { model.go(.record) }, toTake: { model.openEditor($0) })
                     }
                 }
             }

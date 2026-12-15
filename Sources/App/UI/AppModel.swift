@@ -221,6 +221,7 @@ final class AppModel: ObservableObject {
     @Published var room = AppRoom.record
     /// Whether the camera was on when Record was left.
     private var wakeCamera = false
+    private var contentChanged: AnyCancellable?
     /// The Cutting room's takes are on screen.
     var showTakes: Bool {
         get { room == .cutting && edit == nil && over == nil }
@@ -228,6 +229,8 @@ final class AppModel: ObservableObject {
             if !newValue { room = .record } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
         }
     }
+    /// A room without the camera is on screen, and no take is open.
+    private var elsewhere: Bool { room != .record && edit == nil && over == nil }
     @Published var codec = VideoCodecChoice(rawValue: UserDefaults.standard.string(forKey: "codec") ?? "") ?? .hevc {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
@@ -427,6 +430,7 @@ final class AppModel: ObservableObject {
             self.showHelp = self.helpOnOpen
         }
         if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
+        startContent(atHome: !tour.isOpen)
         library.reload()
         finishCutShort()
         checkFootage()
@@ -1206,9 +1210,10 @@ final class AppModel: ObservableObject {
     func go(_ new: AppRoom) {
         if new == room, edit == nil { return }
         guard state == .idle, over == nil, !warming, !placing, asked == nil else { return show("Stop the take first") }
+        guard new.content.map(content.shows) ?? true else { return }
         guard new == .record || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
-        if new == .cutting, room == .record {
+        if new != .record, room == .record {
             // Nobody sees the picture there, so the camera rests. It comes back on with Record if it was on.
             wakeCamera = engine.isOn
             if voice.isOn { voice.toggle() }
@@ -1218,6 +1223,20 @@ final class AppModel: ObservableObject {
         room = new
         if new == .record, was != .record, wakeCamera { turnOn() }
         if new == .record { pickNone() }
+    }
+
+    /// Reads the person's folders. The window opens at Home if Home had something last time, so it never jumps there later.
+    func startContent(atHome: Bool) {
+        if atHome, content.homeWasThere, edit == nil, over == nil, state == .idle { room = .home }
+        contentChanged = content.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkRoom() } }
+        content.follow()
+    }
+
+    /// A room that lost what it shows is left, for the one with the camera.
+    private func checkRoom() {
+        guard content.isRead else { return }
+        content.keepHome()
+        if edit == nil, let here = room.content, !content.shows(here) { go(.record) }
     }
 
     func recordOver() {
@@ -1977,7 +1996,7 @@ final class AppModel: ObservableObject {
     }
 
     private func edit(_ draft: ScriptDraft) {
-        if showTakes { go(.record) }
+        if elsewhere { go(.record) }
         showHelp = false
         if prompter.layout == .hidden { prompter.layout = .side }
         if UserDefaults.standard.bool(forKey: "pauseToEdit"), state == .recording {
@@ -2082,7 +2101,7 @@ final class AppModel: ObservableObject {
 
     private func loadScript(_ url: URL) {
         guard endScriptEdit(keep: true) else { return }
-        if showTakes { go(.record) }  // where the script is read
+        if elsewhere { go(.record) }  // where the script is read
         do {
             let script = try PrompterScript.load(url)
             guard !script.lines.isEmpty else {
@@ -2272,6 +2291,7 @@ final class AppModel: ObservableObject {
         if let edit, over == nil { return modifiers.isEmpty && editKey(event, key, edit) }
         // The recording keys do nothing here: there is no picture to see what they did.
         if showTakes { return modifiers.isEmpty && takesKey(event, key) }
+        if elsewhere { return false }
         if modifiers == .option, event.keyCode == 123 || event.keyCode == 124 {
             return nudge(event.keyCode == 123 ? -0.25 : 0.25, end: event.modifierFlags.contains(.shift))
         }

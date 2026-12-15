@@ -1,5 +1,6 @@
 import AppKit
 @testable import Document
+import Ideas
 @testable import Recorder
 import XCTest
 
@@ -55,6 +56,59 @@ final class RoomsTests: XCTestCase {
         model.go(.record)
         XCTAssertNil(model.edit)
         XCTAssertTrue(model.recording)
+    }
+
+    /// The sidebar has a row for a room only while there is something in it, and a room that empties is left for Record.
+    @MainActor
+    func testRoomsFromFolders() async throws {
+        _ = NSApplication.shared
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("folders-\(UUID().uuidString)"), model = AppModel.shared, defaults = UserDefaults.standard, key = ContentFolders.key(.idea)
+        defer {
+            model.closeEditor(); model.room = .record
+            defaults.removeObject(forKey: key); defaults.removeObject(forKey: "homeWasThere")
+            try? FileManager.default.removeItem(at: dir)
+        }
+        func wait(_ what: String, _ done: () -> Bool) async throws {
+            for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(25)) }
+            XCTAssertTrue(done(), what)
+        }
+        // Nothing picked: it opens at Record, as it always did, and no other room can be opened.
+        model.startContent(atHome: true)
+        XCTAssertEqual(model.room, .record)
+        model.go(.ideas)
+        XCTAssertEqual(model.room, .record)
+
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("# Water\n\nNobody measures it.\n".utf8).write(to: dir.appendingPathComponent("water.md"))
+        defaults.set(dir.path, forKey: key)
+        try await wait("The idea is read") { model.content.shows(.home) && model.content.homeWasThere }
+        XCTAssertEqual(model.room, .record, "It never jumps to Home by itself")
+        for room in [AppRoom.home, .ideas] {
+            model.go(room)
+            XCTAssertEqual(model.room, room)
+            XCTAssertFalse(model.recording)
+            XCTAssertFalse(model.showTakes)
+        }
+        model.go(.record)
+
+        // Next time it opens at Home, but not over the tour.
+        model.startContent(atHome: false)
+        XCTAssertEqual(model.room, .record)
+        model.startContent(atHome: true)
+        XCTAssertEqual(model.room, .home)
+
+        // Record it: the script is there to read, and nothing records.
+        let idea = try XCTUnwrap(model.content.ideas.first)
+        XCTAssertTrue(model.read(idea))
+        model.go(.record)
+        XCTAssertEqual(model.prompter.script?.title, "Water")
+        XCTAssertEqual(model.state, .idle)
+        model.go(.home)
+
+        defaults.removeObject(forKey: key)
+        try await wait("Without the folder, Record is all there is") { model.room == .record && !model.content.homeWasThere }
+        XCTAssertFalse(model.content.shows(.ideas))
+        model.closeScript()
     }
 
     func testVersions() throws {
