@@ -10,7 +10,9 @@ Record, pause, stop, mute, throw away.
 - Auto uses the biggest picture that works. It goes to a smaller one only when nothing arrives, and says so.
 - With an Osmo, Camera settings says it sends only 720p, 1080p or 4K over USB, wide or tall, and that 2.7K or 3K means recording to its own card, with a button for that.
 - The camera and mic are on during a take, or after someone turns them on. Otherwise they are off. They go off after a take, in the editor, when the window is hidden, when the Mac sleeps, and after 2 minutes without a click or key. Follow Voice stops only the last of these.
-- Zoom, in Picture, works during a take too, noted at that moment. Its sliders stick to Wide and the button steps. It zooms in on the middle of any camera's picture, 1x to 4x, with sliders to look left, right, up and down. It is kept for each camera. macOS gives apps no lens zoom, so it is done on the picture: the camera still records all of it, at its own size, and only the finished video is cropped. In the preview, the editor and every export it is the same. A big zoom is a smaller part of the camera's picture, so it looks softer, and Picture says how much is shown.
+- Zoom, in Picture, works during a take too, noted at that moment. Its sliders stick to 1x and the button steps. It zooms in on the middle of any camera's picture, 1x to 4x, with sliders to look left, right, up and down. It is kept for each camera. macOS gives apps no lens zoom, so it is done on the picture: the camera still records all of it, at its own size, and only the finished video is cropped. In the preview, the editor and every export it is the same. A big zoom is a smaller part of the camera's picture, so it looks softer, and Picture says how much is shown.
+- The zoom buttons are named as the iPhone's own camera names them, and the one in use is filled in, never greyed out. 1x is every camera's whole picture.
+- An iPhone with two lenses also gets 0.5x. It changes the lens itself, so the recording is wider too, and it waits for a take to end. On 0.5x the zoom numbers are half, as on the phone. The Mac remembers the lens. macOS has no public call for it, so the app asks the way the Mac's Video menu does, and the button goes away if an update takes that away.
 - Camera look, also in Picture, shows only what the camera in use can do. macOS gives apps no focus, exposure or white balance for a camera (checked on an iPhone: it reports none). What is offered: Wider view, which turns on Center Stage (an iPhone's wide lens, keeping you in the picture), and a button for the Mac's Video Effects panel (Studio Light, portrait, reactions). A camera that can do none shows nothing.
 - Center Stage is the Mac's setting, shared with Control Center: a change there shows when Picture opens. It does not change the size the picture is recorded at.
 - Pressing Record with the camera off turns it on, and starts when picture and sound arrive.
@@ -47,7 +49,7 @@ Record, pause, stop, mute, throw away.
 7. While a new take is paused, click the recording bar and press `Space` to watch it back. `S` splits where you are, click a cut and press `Delete` to bring it back, `H` hides the cuts. Press `Return` to continue recording.
 8. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
 9. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, Free the Cam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
-10. To zoom, click Picture and move Zoom, or click Wide, 1.5x, 2x or 3x. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
+10. To zoom, click Picture and move Zoom, or click 1x, 1.5x, 2x or 3x. With an iPhone, 0.5x is its wider lens. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
 
 ## Decisions
 
@@ -71,6 +73,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-12 | A paused take could not be checked or fixed until it was stopped and opened. | While a new take is paused, it plays back, splits, brings cuts back, hides the cuts, and continues at the end. |
 | 2026-12-12 | Paused playback showed the raw file over the preview: not mirrored, zoomed or framed, so the picture jumped when it started. | It plays in the camera's own place, with the same mirror, zoom, frame and corners as the live picture. The screen part stays live. |
 | 2026-12-12 | Space after playing to the end, or with the playhead in the last second or two before the pause, played the whole take from 0:00. That last bit is still being saved. | After the end, Space plays your last sentence again. In the part still being saved, it plays from 2 seconds before what is saved ends. |
+| 2026-12-14 | An iPhone couldn't be set to 0.5x: the phone's screen has no lens choice, the app had no button for it, and no click on 0.5 had reached the phone. The first zoom button was called Wide, so there was no 1x to go back to, and it was greyed out when in use. | A 0.5x button for iPhones with two lenses, Wide is now 1x, and the one in use is filled in. |
 
 ## Code
 

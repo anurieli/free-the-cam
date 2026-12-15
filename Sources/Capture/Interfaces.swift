@@ -149,6 +149,8 @@ package protocol CaptureControlling: AnyObject {
     /// What can be changed about the camera in use: Center Stage, Desk View, Video Effects.
     var look: CameraLook { get }
     func setCenterStage(_ on: Bool)
+    /// The iPhone's 0.5x lens, or its 1x.
+    func setUltraWide(_ on: Bool)
     func selectAudio(_ id: String)
     /// Throws with a readable message when there is no camera or mic. Creates the files and folder.
     /// `small`: the picture is only for reference.

@@ -313,6 +313,12 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         delegate?.engineDevicesChanged()
     }
 
+    /// Not during a take: the lens is part of the recording.
+    package func setUltraWide(_ on: Bool) {
+        guard state == .idle, let d = Self.cameras().first(where: { $0.uniqueID == selectedVideoID }) else { return }
+        Lens.set(ultraWide: on, d)
+    }
+
     private static func mics() -> [AVCaptureDevice] {
         AVCaptureDevice.DiscoverySession(
             deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified
