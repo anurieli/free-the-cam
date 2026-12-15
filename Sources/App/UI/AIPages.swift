@@ -410,6 +410,17 @@ struct FramePage: View {
                 }
             }
             .font(.callout)
+            DisclosureGroup("What KIE is told for a vertical take") {
+                Text(RoomJob.sent(words: "", prompt: prompt, tall: true))
+                    .font(.system(size: 11)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(4)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
+                Text(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                     ? "A vertical take is told this: the same set and rules, written for a picture that spans the width. Your own words above, if you write them, are sent for a vertical take too."
+                     : "Your own words above are sent for a vertical take too, instead of this.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.callout).padding(.top, 4)
+            .howTo("Frame expansion", "A take framed vertical gets an expansion above and below it, made from these words: the same set and the same rules, written for a picture that spans the width.")
         }
     }
 }

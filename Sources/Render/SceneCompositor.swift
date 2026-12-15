@@ -172,9 +172,10 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         let camera = camera.map { c in cube.map { GradeTools.apply(cube: $0, to: c) } ?? c }
         if let room, scene.mode != .background {
             let inner = camera.map { c in
-                let inner = c.extent.size
-                let picture = draw(scene, size: inner, camera: c, screen: screen)
-                return blurs.isEmpty ? picture : Blur.draw(blurs, at: recorded, on: picture, size: inner)
+                var picture = draw(scene, size: c.extent.size, camera: c, screen: screen)
+                // A vertical expansion takes the middle of the picture, cut in from its sides; its blurs are fractions of that part.
+                if room.look.tall { picture = cut(picture, to: RoomCanvas.tallCrop(camera: picture.extent.size, size: room.look.keep)) }
+                return blurs.isEmpty ? picture : Blur.draw(blurs, at: recorded, on: picture, size: picture.extent.size)
             }
             // No camera picture: the room with the whole box filled, so the frame it was made around never shows.
             let alone = inner == nil ? room.look.empty.map { e in cube.map { GradeTools.apply(cube: $0, to: e) } ?? e } : nil
@@ -183,6 +184,12 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         var picture = draw(scene, size: size, camera: camera, screen: screen)
         if !blurs.isEmpty { picture = Blur.draw(blurs, at: recorded, on: picture, size: size) }
         return picture
+    }
+
+    /// `image` cut to `r`, a rect from its top left, and moved so its corner is at 0, 0.
+    static func cut(_ image: CIImage, to r: CGRect) -> CIImage {
+        let from = CGRect(x: r.minX, y: image.extent.height - r.maxY, width: r.width, height: r.height)
+        return image.cropped(to: from).transformed(by: CGAffineTransform(translationX: -from.minX, y: -from.minY))
     }
 
     static func draw(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?) -> CIImage {
@@ -284,11 +291,11 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         }
         let f = feather(size)
         // Clear to white over `f`, from each faded edge inward: left, right and top. None at the bottom.
-        let ramps: [(CGPoint, CGPoint)] = [
-            (CGPoint(x: target.minX, y: 0), CGPoint(x: target.minX + f, y: 0)),
-            (CGPoint(x: target.maxX, y: 0), CGPoint(x: target.maxX - f, y: 0)),
-            (CGPoint(x: 0, y: target.maxY), CGPoint(x: 0, y: target.maxY - f)),
-        ]
+        // A side that is the frame's own edge (a vertical expansion's camera spans the width) has nothing beyond it to fade into.
+        var ramps: [(CGPoint, CGPoint)] = []
+        if target.minX > 0.5 { ramps.append((CGPoint(x: target.minX, y: 0), CGPoint(x: target.minX + f, y: 0))) }
+        if target.maxX < size.width - 0.5 { ramps.append((CGPoint(x: target.maxX, y: 0), CGPoint(x: target.maxX - f, y: 0))) }
+        ramps.append((CGPoint(x: 0, y: target.maxY), CGPoint(x: 0, y: target.maxY - f)))
         let mask = ramps.reduce(CIImage(color: .white).cropped(to: target)) { mask, ramp in
             CIFilter(name: "CILinearGradient", parameters: [
                 "inputPoint0": CIVector(cgPoint: ramp.0), "inputPoint1": CIVector(cgPoint: ramp.1),

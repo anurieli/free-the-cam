@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.62 (2026-12-15)
+
+- Frame expansion for vertical takes (ARI-626). On a take framed vertical, Frame expansion keeps the video vertical and paints the AI scene above and below your camera, in the editor and in export. The camera is cut in at its sides by the size: Small shows all of it, Medium the middle 4:3, Large the middle square. A horizontal expansion is made again for a vertical take, and the other way round.
+- The AI settings page, Frame expansion, shows what KIE is told for a vertical take.
+- `room.json` has `tall` for a vertical expansion. Horizontal ones are written as before.
+
 ## 1.61 (2026-12-15)
 
 - An iPhone's 0.5x and 1x now hold. The app tells the phone its lens again after the camera starts or comes back from a pause, and clicking the filled-in button does too. Before, 0.5x could stay filled in over a closer picture (ARI-610).

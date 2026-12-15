@@ -36,8 +36,8 @@ final class RoomJob: ObservableObject {
     @Published private(set) var other: Other?
     /// How the last room was made, for Try again.
     private(set) var last: (again: Rooms.Saved?, size: RoomSize, words: String)?
-    /// What the versions were made from, so each is saved with the same frame, size and words, and lit by the moment it was made from (nil: the playhead).
-    private var made: (frame: CGImage, size: RoomSize, words: String, again: Rooms.Saved?, at: Double?)?
+    /// What the versions were made from, so each is saved with the same frame, size and words, and lit by the moment it was made from (nil: the playhead). `tall`: made vertical.
+    private var made: (frame: CGImage, size: RoomSize, words: String, again: Rooms.Saved?, at: Double?, tall: Bool)?
     /// A make started with `start`: kept, so closing the take stops it.
     @Published private var running: Task<Void, Never>?
 
@@ -65,9 +65,10 @@ final class RoomJob: ObservableObject {
     }
 
     /// What goes to KIE for a room with these words: his own prompt when he set one, as it is sent, else the words the app builds.
-    nonisolated static func sent(words: String, prompt: String) -> String {
+    /// `tall`: for a vertical expansion.
+    nonisolated static func sent(words: String, prompt: String, tall: Bool = false) -> String {
         let own = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        return own.isEmpty ? KIE.words(words) : own
+        return own.isEmpty ? KIE.words(words, tall: tall) : own
     }
 
     nonisolated static let noRoom = "There is no frame expansion on this take."
@@ -76,7 +77,7 @@ final class RoomJob: ObservableObject {
     /// and copies of the room's files (`RoomFeedback`). Written off the main thread. Nothing is sent.
     func feedback(_ note: String, on edit: EditorModel) async throws -> RoomFeedback.Saved {
         guard let saved = edit.room else { throw RecorderError(Self.noRoom) }
-        let told = Self.sent(words: saved.room.words, prompt: prompt), take = edit.take.movie.lastPathComponent, time = edit.head.recorded
+        let told = Self.sent(words: saved.room.words, prompt: prompt, tall: saved.room.isTall), take = edit.take.movie.lastPathComponent, time = edit.head.recorded
         let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
         return try await Task.detached { try RoomFeedback.save(note, about: saved, prompt: told, take: take, time: time, app: app) }.value
     }
@@ -94,15 +95,16 @@ final class RoomJob: ObservableObject {
     /// Makes a room around `frame`, then saves the first version and puts the take in it. `sent` is the copy that goes to KIE, with the take's blurs on it;
     /// `at` is the recording time `frame` is from. With `again`, the setting is made again for this take, at its size and with its words.
     /// While one is being made or saved, this does nothing, so one click never sends twice.
-    func make(_ frame: CGImage, sent: CGImage? = nil, size: RoomSize, words: String? = nil, again: Rooms.Saved? = nil, at: Double? = nil, into edit: EditorModel) async {
+    /// `tall`: a vertical expansion; `frame` and `sent` are then the camera cut in from its sides.
+    func make(_ frame: CGImage, sent: CGImage? = nil, size: RoomSize, words: String? = nil, again: Rooms.Saved? = nil, at: Double? = nil, tall: Bool = false, into edit: EditorModel) async {
         guard !making, !saving else { return }
         problem = nil
         let words = Self.description(again?.room.words ?? words ?? self.words)
-        made = (frame, size, words, again, at)
+        made = (frame, size, words, again, at, tall)
         last = (again, size, words)
         self.again = again
         defer { self.again = nil }
-        await maker.make(frame: frame, sent: sent, size: size, words: words, prompt: prompt)
+        await maker.make(frame: frame, sent: sent, size: size, words: words, prompt: prompt, tall: tall)
         guard case .picking = maker.state, let first = maker.choices.first else { return }
         let second = maker.choices.dropFirst().first
         other = nil
@@ -115,10 +117,10 @@ final class RoomJob: ObservableObject {
     func start(_ edit: EditorModel, size: RoomSize, again: Rooms.Saved? = nil, words: String? = nil) {
         guard !busy else { return }
         running = Task { [weak self, weak edit] in
-            if let edit, let still = await edit.roomFrame() {
+            if let edit, let still = await edit.roomFrame(size: size) {
                 // The take may have closed while the frame was read: nothing goes.
                 guard !Task.isCancelled else { return }
-                await self?.make(still.real, sent: still.sent, size: size, words: words, again: again, at: still.at, into: edit)
+                await self?.make(still.real, sent: still.sent, size: size, words: words, again: again, at: still.at, tall: still.tall, into: edit)
             } else if !Task.isCancelled {
                 self?.problem = "There is no camera picture here."
             }
@@ -185,7 +187,7 @@ final class RoomJob: ObservableObject {
         defer { saving = false }
         let from = made.again.map { $0.room.from ?? $0.id }
         do {
-            let saved = try await maker.keep(choice, frame: made.frame, size: made.size, words: made.words, name: made.again?.room.name ?? "Expansion", from: from)
+            let saved = try await maker.keep(choice, frame: made.frame, size: made.size, words: made.words, name: made.again?.room.name ?? "Expansion", from: from, tall: made.tall)
             edit.setRoom(saved, at: made.at)
             return saved
         } catch {
@@ -195,8 +197,9 @@ final class RoomJob: ObservableObject {
     }
 
     /// Where the take's camera goes on a tile of `size`, from the top left: where the picture puts it (`SceneCompositor.roomArea`), scaled to the tile.
-    nonisolated static func cameraRect(_ box: Room.Box, camera: CGSize, in size: CGSize) -> CGRect {
-        let a = SceneCompositor.roomArea(camera: camera, place: CGRect(x: box.x, y: box.y, width: box.width, height: box.height), size: RoomCanvas.size)
+    /// `canvas`: the room's own size (`RoomCanvas.size(tall:)`), and `camera` its shape there (cut in, for a vertical expansion).
+    nonisolated static func cameraRect(_ box: Room.Box, camera: CGSize, canvas: CGSize = RoomCanvas.size, in size: CGSize) -> CGRect {
+        let a = SceneCompositor.roomArea(camera: camera, place: CGRect(x: box.x, y: box.y, width: box.width, height: box.height), size: canvas)
         return CGRect(x: a.minX * size.width, y: a.minY * size.height, width: a.width * size.width, height: a.height * size.height)
     }
 }
@@ -239,7 +242,8 @@ struct RoomPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Widens your frame with a bigger scene made by AI. Only the area around your frame is made new.")
+                Text(edit.roomTall ? "Adds a bigger scene above and below your vertical frame, made by AI. Your video stays vertical. Only the area around your frame is made new."
+                     : "Widens your frame with a bigger scene made by AI. Only the area around your frame is made new.")
                     .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .howTo("Frame expansion")
                 if edit.roomMissing {
@@ -309,7 +313,8 @@ struct RoomPanel: View {
                     .howTo("Frame expansion", "Say what a new expansion looks like. Empty, it's your standard room: the walnut desk, the poster, the plant and the bookcase. The desk with your laptop, notebook and mug is there either way.")
                 Picker("", selection: $size) { ForEach(RoomSize.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().disabled(job.busy).accessibilityLabel("Size")
-                    .howTo("Frame expansion", "How big you are in a new expansion. Small leaves the most space around you.")
+                    .howTo("Frame expansion", edit.roomTall ? "How big you are in a new vertical expansion. Small shows your whole camera, and leaves the most space around you. Medium and Large cut in from the sides."
+                                                : "How big you are in a new expansion. Small leaves the most space around you.")
                 HStack(spacing: 4) {
                     Text(job.ownPrompt ? "Your own prompt is sent, so the description above is not used." : "What KIE is told is in")
                         .foregroundStyle(job.ownPrompt ? .yellow : .secondary).fixedSize(horizontal: false, vertical: true)
@@ -419,7 +424,7 @@ struct RoomPanel: View {
     private var tiles: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8, alignment: .top), GridItem(.flexible(), spacing: 8, alignment: .top)], spacing: 10) {
             ForEach(rooms) { saved in
-                RoomTile(saved: saved, thumb: thumbs[saved.id], take: take, selected: RoomJob.uses(edit, saved), checking: job.checking == saved.id) {
+                RoomTile(saved: saved, thumb: thumbs[saved.id], take: take.map { saved.room.isTall ? RoomCanvas.tallFrame($0, size: saved.room.size) : $0 }, selected: RoomJob.uses(edit, saved), checking: job.checking == saved.id) {
                     Task { await job.pick(saved, on: edit) }
                 }
                 .disabled(job.busy)
@@ -526,8 +531,9 @@ private struct RoomTile: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 3) {
+                // A vertical expansion is shown at the same height as the others, in the middle of its tile.
                 Color.black.opacity(0.35).aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay { GeometryReader { geo in picture(geo.size) } }
+                    .overlay { GeometryReader { geo in picture(saved.room.isTall ? CGSize(width: geo.size.height * 9 / 16, height: geo.size.height) : geo.size, in: geo.size) } }
                     .overlay(alignment: .topTrailing) {
                         if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(.white, Color.accentColor).padding(4) }
                     }
@@ -544,15 +550,18 @@ private struct RoomTile: View {
         .accessibilityLabel("Expansion \(saved.room.name)").accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
-    @ViewBuilder private func picture(_ size: CGSize) -> some View {
+    /// The room at `size`, centered in the tile (`tile`).
+    @ViewBuilder private func picture(_ size: CGSize, in tile: CGSize) -> some View {
         if let thumb {
             ZStack(alignment: .topLeading) {
                 Image(decorative: thumb, scale: 1).resizable().frame(width: size.width, height: size.height)
                 if let take {
-                    let r = RoomJob.cameraRect(saved.room.frame, camera: CGSize(width: take.width, height: take.height), in: size)
+                    let r = RoomJob.cameraRect(saved.room.frame, camera: CGSize(width: take.width, height: take.height), canvas: RoomCanvas.size(tall: saved.room.isTall), in: size)
                     Image(decorative: take, scale: 1).resizable().frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
                 }
             }
+            .frame(width: size.width, height: size.height)
+            .offset(x: (tile.width - size.width) / 2)
         }
     }
 }

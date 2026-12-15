@@ -23,6 +23,8 @@ Expand the Frame (Expansion tab)
   -> playback and export: the expansion is drawn behind the camera at 3840 x 2160, the take's grade over both
 ```
 
+**Vertical.** A take framed vertical (`Frame: vertical`, `FrameShape.tall`) gets a vertical expansion: the same steps with a 2160 x 3840 canvas, asked of KIE as 9:16 (4K gives 2160 x 3840). The camera is cut in at its sides by the size (`RoomSize.tallShape`: Small the whole camera, Medium 4:3, Large 1:1, a centered crop, as the Frame already crops), and the cut part spans the canvas's whole width, its top at 45% of the free height (`RoomCanvas.place(camera:size:in:)`, `tallCrop`). A camera that is tall already is held to 70% of the height. The desk shape is a full-width rectangle under it. Nothing is faded, stepped or measured on a side that is the canvas's edge. The room says it is vertical in `room.json` (`tall`), and a horizontal room does not fit a vertical take and the reverse (`EditorModel.roomFits` checks the shape first), so a click on a tile makes it again for the take's shape. The words: `KIE.guideTall` and `KIE.defaultRoomTall` (the wall above and the desk below are made; the poster, plant and bookcase are beside the view and not added). Own words are sent as they are for both shapes.
+
 ## The prompt: where it is and how to change it
 
 Everything KIE is told is in **`Sources/Assist/KIE.swift`**. It is plain Swift string constants, put together by one function:
@@ -150,7 +152,9 @@ The expansions he kept are the **settings**, the tiles in the Expansion tab. A c
 
 ## Trying a change for real
 
-`swift run Recorder --room-check <movie> <seconds> <out-folder> [--again <saved room folder>] [--answer <png>] [words]`
+`swift run Recorder --room-check <movie> <seconds> <out-folder> [--tall] [--again <saved room folder>] [--answer <png>] [words]`
+
+`--tall` makes a vertical expansion (the take is framed vertical, 2160 x 3840, camera cut in at its sides); a room made again keeps its own shape.
 
 Makes a real expansion from camera 1 at that time and writes everything into `<out-folder>`: `canvas.jpg`, `mask.png`, `prompt.txt` (what was sent), `answer-1.png`, `answer-2.png` (what KIE gave), `choice-1.png` and its matte, the saved expansion under `Rooms/`, and a 10 second `room-check.mp4` with it on.
 
