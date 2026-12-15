@@ -87,9 +87,9 @@ struct WordsSettings: View {
     private func row(_ entry: WordToGetRight) -> some View {
         HStack(spacing: 8) {
             TextField("Word or phrase", text: Binding(get: { entry.word }, set: { store.setWord(entry.id, $0) }))
-                .textFieldStyle(.roundedBorder).frame(width: 190).labelsHidden()
+                .textFieldStyle(.kitBox).frame(width: 190).labelsHidden()
             TextField("Also heard as", text: Binding(get: { entry.alsoHeard }, set: { store.setAlsoHeard(entry.id, $0) }))
-                .textFieldStyle(.roundedBorder).labelsHidden()
+                .textFieldStyle(.kitBox).labelsHidden()
                 .help(entry.typed || entry.alsoHeard.isEmpty ? "Replaced wherever it is heard." : "Came with the app. Replaced only when the take's script has the right word. Type in it to replace it everywhere.")
             Button { store.remove(entry.id) } label: { Image(systemName: "minus.circle") }
                 .buttonStyle(.borderless).help("Takes this word out of the list.").accessibilityLabel("Delete \(entry.word)")

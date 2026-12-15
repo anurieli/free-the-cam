@@ -4,7 +4,7 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 
 ## Rules
 
-- The Sound tab is at the right, next to Color. It has no button on the bottom bar. It never covers the picture, at any window size down to 800 by 600.
+- The Sound tab is on the words panel, next to Color. It has no button on the bottom bar. It never covers the picture, at any window size down to 800 by 600.
 - The simple path is one click: Sound, then a sound. Nothing else is needed.
 - Sounds come in a grid, two to a row. First is None, then Bright and even, Lean and Warm, then the person's own presets, and last "From a recording". Each tile shows the curve of its sound, the shape of how it lifts and lowers the voice.
 - Clicking a tile applies it at once. Hovering changes nothing. A sound starts at full strength, and Strength shows when one is on.

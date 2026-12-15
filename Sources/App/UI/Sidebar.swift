@@ -58,7 +58,7 @@ struct Sidebar: View {
                 NSApp.activate(ignoringOtherApps: true)
                 openSettings()
             }
-            .howTo("Where takes go", "Settings: the wallpaper, where takes go, what happens after each one, and more.")
+            .howTo("Wallpaper", "Settings: the wallpaper, where takes go, what happens after each one, and more.")
         }
         .padding(.horizontal, small ? 10 : 12).padding(.vertical, 14)
         .frame(width: Self.width(small: small))
@@ -117,7 +117,6 @@ struct Sidebar: View {
         private struct Face: View {
             let configuration: Configuration, on: Bool, small: Bool
             @State private var over = false
-            @FocusState private var focused: Bool
 
             var body: some View {
                 let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
@@ -160,7 +159,7 @@ private struct LastTake: View {
             }
             .buttonStyle(.plain).focusable(false)
             .onHover { over = $0 }
-            .howTo("Open a take", "Your last take: \(take.title). Click to cut it.")
+            .howTo("Last take", "Your last take: \(take.title). Click to cut it.")
             .accessibilityLabel("Last take, \(take.title)")
         }
     }

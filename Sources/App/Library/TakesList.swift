@@ -7,6 +7,7 @@ struct TakesList: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
     @Environment(\.fit) private var fit
+    @Environment(\.windowSize) private var window
     @State private var asking: Ask?
     @State private var text = ""
     /// The newest finished video of each take, by its name.
@@ -62,7 +63,7 @@ struct TakesList: View {
     }
 
     private static let space = 12.0
-    private var least: Double { max(150, 196 * fit) }
+    private var least: Double { window.width > 1900 ? 240 : max(150, 196 * fit) }
 
     private var grid: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: least, maximum: 320), spacing: Self.space, alignment: .top)], alignment: .leading, spacing: Self.space) {
@@ -70,7 +71,7 @@ struct TakesList: View {
         }
         .padding(2).padding(.bottom, 12)
         // The arrow keys go up and down by a row.
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { model.gridColumns = max(1, Int(($0 - 4 + Self.space) / (least + Self.space))) }
+        .onGeometryChange(for: Int.self) { [least] in max(1, Int(($0.size.width - 4 + Self.space) / (least + Self.space))) } action: { model.gridColumns = $0 }
     }
 
     private var empty: some View {

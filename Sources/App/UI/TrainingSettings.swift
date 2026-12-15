@@ -36,7 +36,7 @@ struct TrainingSettings: View {
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             LabeledContent("How to") {
                 Button("Training data") { AppModel.shared.openHowTo("Training data") }
-                    .buttonStyle(.link).help("Opens the How to card in the main window.")
+                    .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
             }
         }
         .confirmationDialog("Clear the training data?", isPresented: $asking) {

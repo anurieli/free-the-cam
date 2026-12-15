@@ -49,7 +49,7 @@ struct FoundSection: View {
             Button { rules = true } label: { Image(systemName: "gearshape") }
                 .buttonStyle(.borderless).focusable(false)
                 .howTo(settingsHelp.0, settingsHelp.1).accessibilityLabel("\(kind.label) settings")
-                .popover(isPresented: $rules, arrowEdge: .leading) { VStack(alignment: .leading, spacing: 12) { settings; declined }.padding(16).frame(width: 260) }
+                .popover(isPresented: $rules, arrowEdge: .leading) { VStack(alignment: .leading, spacing: 12) { settings; declined }.padding(16).frame(width: 260).kitSheet() }
             Button { edit.lookAgain(kind) } label: { Image(systemName: "arrow.clockwise") }
                 .buttonStyle(.borderless).focusable(false)
                 .disabled(finder.done != nil || edit.cleaner.done != nil)

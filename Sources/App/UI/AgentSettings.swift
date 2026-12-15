@@ -19,7 +19,7 @@ struct AgentSettings: View {
                     if busy == client { ProgressView().controlSize(.small) } else if stubbed == nil, !client.isInstalled {
                         Text("Not on this Mac").foregroundStyle(.quiet)
                     } else if stubbed != nil || connected[client] == Self.program {
-                        Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(Kit.green)
                         Button("Disconnect") { set(client, nil) }.help("Takes Free the Cam out of \(client.label)'s settings.").accessibilityLabel("Disconnect \(client.label)")
                     } else {
                         Button(connected[client] == nil ? "Connect" : "Connect again") { set(client, Self.program) }.help(HelpCatalog.tip("Connect Claude")).accessibilityLabel("Connect \(client.label)")

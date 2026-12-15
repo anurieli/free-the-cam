@@ -21,6 +21,19 @@ struct ContentView: View {
     }
 }
 
+/// A few words that go away by themselves, such as "Copied".
+struct FlashWords: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.system(size: 20, weight: .semibold)).multilineTextAlignment(.center)
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            .background(.black.opacity(0.75), in: Capsule())
+            .allowsHitTesting(false)
+    }
+}
+
 struct MainView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
@@ -42,8 +55,10 @@ struct MainView: View {
                         EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)).opacity(model.recording ? 0 : 1).allowsHitTesting(!model.recording)
                     } else if model.showTakes {
                         TakesList(model: model, library: model.library)
+                            .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
                     } else if model.room == .jobs, !model.recording {
                         JobsRoom(model: model, jobs: model.jobs, library: model.library)
+                            .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
                     }
                 }
             }
@@ -245,7 +260,7 @@ private struct TrashQuestion: View {
         } message: { Text($0.details) }
             .background {
                 Color.clear.sheet(isPresented: Binding(get: { model.trashing?.copies.isEmpty == false }, set: { if !$0 { model.trashing = nil } })) {
-                    if let what = model.trashing { EverywhereSheet(model: model, what: what) }
+                    if let what = model.trashing { EverywhereSheet(model: model, what: what).kitSheet() }
                 }
             }
     }
@@ -601,7 +616,7 @@ private struct SettingsOnRightClick: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(RightClick { shown = true })
-            .popover(isPresented: $shown, arrowEdge: .top) { MarkSettingsView(settings: settings, panel: panel) }
+            .popover(isPresented: $shown, arrowEdge: .top) { MarkSettingsView(settings: settings, panel: panel).kitSheet() }
     }
 }
 

@@ -15,7 +15,7 @@ struct EditorView: View {
         StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: Self.column(kind, fit)) {
             EditorHeader(model: model, edit: edit).stage(.top)
             ItemsPanel(model: model, edit: edit).tourStop(.panel).stage(.side)
-            VStack(spacing: 0) {
+            VStack(spacing: 8) {
                 picture.tourStop(.editorPicture)
                 PlayBar(edit: edit)
             }
@@ -30,9 +30,7 @@ struct EditorView: View {
         ZStack {
             PlayerView(player: edit.player)
             if let flash = model.flash {
-                Text(flash).font(.system(size: 20, weight: .semibold))
-                    .padding(.horizontal, 20).padding(.vertical, 10)
-                    .background(.black.opacity(0.75), in: Capsule())
+                FlashWords(flash)
                     .frame(maxHeight: .infinity, alignment: .bottom).padding(20)
             }
         }
@@ -69,8 +67,14 @@ private struct PlayBar: View {
                 HStack(spacing: 10) { play; HeadClock(head: edit.head, length: edit.length); Spacer(minLength: 6); shape }
                 HStack(spacing: 8) { looks }
             }
+            // Beside a tall video in the smallest window.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) { play; HeadClock(head: edit.head, length: edit.length) }
+                Flow { shape; looks }
+            }
         }
-        .padding(.top, 10)
+        .padding(.leading, 6).padding(.trailing, 8).padding(.vertical, 6)
+        .glass(24)
     }
 
     private var play: some View {
@@ -85,7 +89,7 @@ private struct PlayBar: View {
             ForEach(FrameShape.allCases) { shape in
                 Toggle(shape.label, isOn: Binding(get: { edit.room == nil && edit.frame == shape }, set: { _ in edit.pickFrame(shape) }))
             }
-            Toggle("Frame: expanded", isOn: Binding(get: { edit.room != nil }, set: { _ in UserDefaults.standard.set("room", forKey: "editPanel") }))
+            Toggle("Frame: expanded", isOn: Binding(get: { edit.room != nil }, set: { _ in UserDefaults.standard.set("room", forKey: "editTab") }))
         } face: {
             Image(systemName: "aspectratio")
             Text(edit.room != nil ? "Frame: expanded" : edit.frame.label)
@@ -95,9 +99,9 @@ private struct PlayBar: View {
     }
 
     @ViewBuilder private var looks: some View {
-        Button("Original") { edit.toggleOriginal() }.buttonStyle(.pill(on: edit.original)).focusable(false)
+        Button("Original") { edit.toggleOriginal() }.buttonStyle(.pill(on: edit.original)).fixedSize().focusable(false)
             .howTo("Show original").accessibilityAddTraits(edit.original ? .isSelected : [])
-        Button("Show cuts") { edit.toggleCuts() }.buttonStyle(.pill(on: !edit.hidesCuts)).focusable(false)
+        Button("Show cuts") { edit.toggleCuts() }.buttonStyle(.pill(on: !edit.hidesCuts)).fixedSize().focusable(false)
             .howTo("Show or hide cuts").accessibilityAddTraits(edit.hidesCuts ? [] : .isSelected)
         MyCutsButton(edit: edit).fixedSize()
     }
@@ -129,7 +133,8 @@ struct EditorHeader: View {
                 HStack(spacing: 10) { kept; send; overlays; export }
                 HStack(spacing: 10) { kept; send; export }
                 HStack(spacing: 10) { send; export }
-                export
+                // An export's progress, its Cancel and what went wrong always show.
+                HStack(spacing: 10) { status; export }
             }
         }
         .padding(.leading, 8).padding(.trailing, 11)
@@ -144,7 +149,7 @@ struct EditorHeader: View {
 
     @ViewBuilder private var overlays: some View {
         if edit.timeline.notes?.isEmpty == false {
-            Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editPanel"); model.copyFinishedHandoff() }
+            Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editTab"); model.copyFinishedHandoff() }
                 .buttonStyle(.pill).fixedSize().focusable(false).disabled(!edit.ready || model.exporting).help(HelpCatalog.tip("Overlays"))
         }
     }
@@ -175,6 +180,10 @@ struct EditorHeader: View {
 
     @ViewBuilder private var send: some View {
         FootageButton(model: model, library: model.library, take: edit.take)
+        status
+    }
+
+    @ViewBuilder private var status: some View {
         if let job = model.export { ExportStatus(job: job, model: model) }
     }
 }
@@ -206,7 +215,7 @@ private struct ExportMenu: View {
                 Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
             }
             Section("For an AI agent") {
-                Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editPanel"); model.copyFinishedHandoff() }.help(HelpCatalog.tip("Overlays"))
+                Button("Make Overlays with Claude") { UserDefaults.standard.set("overlays", forKey: "editTab"); model.copyFinishedHandoff() }.help(HelpCatalog.tip("Overlays"))
                 Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
                 AISettingsButton(page: .overlays) { Text("AI Settings...") }
             }
@@ -232,12 +241,12 @@ private struct ExportStatus: View {
             HStack {
                 // A raw package is not a finished video, so it never says the same.
                 Label(job.isRaw ? "Raw files saved, not the finished video" : "Exported", systemImage: job.isRaw ? "folder.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(job.isRaw ? Color.orange : .green).lineLimit(1)
+                    .foregroundStyle(job.isRaw ? Kit.amber : Kit.green).lineLimit(1).frame(maxWidth: 260).fixedSize()
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }.fixedSize()
             }
             .help(job.isRaw ? "The camera files as recorded: not cut, not cropped to your frame, no color. For a video to post, click Export and choose Video for posting." : url.path).focusable(false)
         } else if let problem = job.problem {
-            Text(problem).foregroundStyle(.red).lineLimit(1).help(problem)
+            Text(problem).foregroundStyle(Kit.warn).lineLimit(1).frame(maxWidth: 260).fixedSize().help(problem)
         } else {
             HStack {
                 if let part = job.part {
@@ -1211,15 +1220,15 @@ struct EditorBar: View {
                     ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
                     ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
                         .disabled(edit.selection == nil && edit.picked.isEmpty)
-                    ControlButton("Record over", "N", "record.circle", help: "Record over", tint: .red) { model.recordOver() }
-                    ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: .red) { model.insertHere() }
+                    ControlButton("Record over", "N", "record.circle", help: "Record over", tint: Kit.warn) { model.recordOver() }
+                    ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: Kit.warn) { model.insertHere() }
                     ControlButton("Silence", "M", "speaker.slash.fill", help: "Silence") { edit.silence() }.disabled(!edit.canSilence)
                 }.tourStop(.editTools)
                 Menu {
                     BlurShapes(edit: edit)
                     Divider()
                     Button("Masking Settings") {
-                        UserDefaults.standard.set("cuts", forKey: "editPanel")
+                        UserDefaults.standard.set("cuts", forKey: "editTab")
                         edit.show(.blurs)
                     }
                 } label: { ControlFace(title: "Masking", key: "B", icon: "eye.slash", filled: edit.blurTool != nil) }
@@ -1230,7 +1239,7 @@ struct EditorBar: View {
                     .disabled(edit.frameSize == .zero)
                     .tourStop(.note)
                     .contextMenu {
-                        Button("Overlays...") { UserDefaults.standard.set("overlays", forKey: "editPanel") }.howTo("Overlays")
+                        Button("Overlays...") { UserDefaults.standard.set("overlays", forKey: "editTab") }.howTo("Overlays")
                         Button("Notes for the Whole Video...") { edit.openGeneral() }.howTo("Notes for the whole video")
                         Button("Notes Settings...") {
                             SettingsTab.notes.pick()
@@ -1238,7 +1247,7 @@ struct EditorBar: View {
                             openSettings()
                         }.howTo("Notes settings")
                     }
-                    .popover(isPresented: $edit.showGeneral, arrowEdge: .top) { GeneralNotesPage(edit: edit, kits: edit.kits, general: edit.general) }
+                    .popover(isPresented: $edit.showGeneral, arrowEdge: .top) { GeneralNotesPage(edit: edit, kits: edit.kits, general: edit.general).kitSheet() }
                 ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { edit.star() }
                 ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo an edit") { edit.undo() }.disabled(!edit.canUndo)
             }

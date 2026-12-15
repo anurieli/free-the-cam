@@ -44,7 +44,7 @@ enum DrawnTakes {
             let t = Double(i) / 48000, loud = max(0, sin(t * 2.1)) * abs(sin(t * 9))
             sound.append(Float(0.3 * sin(t * 900) * loud))
         }
-        let wav = try SoundFixture.wav(sound, in: media, name: "\(name).wav")
+        let wav = try SoundFixture.wav(sound, in: media, name: "\(name).WAV")
         let all = words.split(separator: " ").map(String.init), each = (seconds - 1) / Double(all.count)
         var said: [Word] = []
         for (i, text) in all.enumerated() {
@@ -93,8 +93,8 @@ final class RoomShotsTests: XCTestCase {
         for v in 1...2 { try Data().write(to: exports.appendingPathComponent("\(first!.deletingPathExtension().lastPathComponent)_edit_v\(v).mp4")) }
         model.library.use(dir)
         for _ in 0..<100 where model.library.pictures.count < titles.count { try await Task.sleep(for: .milliseconds(50)) }
-        UserDefaults.standard.set("transcript", forKey: "editPanel")
-        defer { UserDefaults.standard.removeObject(forKey: "editPanel"); model.edit = nil; model.room = .record; Look.shared.pick(.dusk) }
+        UserDefaults.standard.set("transcript", forKey: "editTab")
+        defer { UserDefaults.standard.removeObject(forKey: "editTab"); model.edit = nil; model.room = .record; Look.shared.pick(.dusk) }
         let only = ProcessInfo.processInfo.environment["RECORDER_ROOM"]
         let all = ProcessInfo.processInfo.environment["RECORDER_ALL"] != nil
         var edits: [String: EditorModel] = [:]
@@ -106,18 +106,31 @@ final class RoomShotsTests: XCTestCase {
             edit.seek(9)
             edits[key] = edit
         }
+        // An export that went wrong, with a long reason.
+        let session = try XCTUnwrap(AVAssetExportSession(asset: AVURLAsset(url: try XCTUnwrap(model.library.shown.first).movie), presetName: AVAssetExportPresetPassthrough))
+        session.outputURL = URL(fileURLWithPath: "/no/such/folder/video.mov")
+        session.outputFileType = .mov
+        let failed = ExportJob(session, name: "x")
+        for _ in 0..<200 where failed.running { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertNotNil(failed.problem)
+        defer { model.export = nil }
         for wallpaper in all ? Wallpaper.allCases.filter({ $0 != .own }) : [.dusk] {
             Look.shared.pick(wallpaper)
             for size in all && wallpaper == .dusk ? [Fit.smallest, CGSize(width: 1180, height: 760), CGSize(width: 1440, height: 900), CGSize(width: 2560, height: 1440)] : [CGSize(width: 1440, height: 900)] {
-                for room in ["record", "takes", "edit", "wide", "help"] where only == nil || only == room {
-                    model.edit = edits[room]
-                    model.room = room == "record" || room == "help" ? .record : .cutting
+                for room in ["record", "problem", "takes", "picked", "edit", "wide", "items", "color", "sound", "overlays", "export", "help"] where only == nil || only == room {
+                    let tab = ["items": "cuts", "color": "color", "sound": "sound", "overlays": "overlays"][room]
+                    UserDefaults.standard.set(tab ?? "transcript", forKey: "editTab")
+                    model.edit = edits[tab == nil && room != "export" ? room : "wide"]
+                    model.problem = room == "problem" ? "The camera stopped sending its picture. Your sound is still being saved." : nil
+                    if room == "picked" { model.pickAll() } else { model.pickNone() }
+                    model.room = ["record", "help", "problem"].contains(room) ? .record : .cutting
                     model.showHelp = room == "help"
+                    model.export = room == "export" ? failed : nil
                     let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
                     let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
                     XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size) \(room)")
                     XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, "\(size) \(room)")
-                    let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark))
+                    let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).ignoresSafeArea().preferredColorScheme(.dark))
                     let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
                     window.isReleasedWhenClosed = false
                     window.appearance = NSAppearance(named: .darkAqua)
@@ -127,30 +140,95 @@ final class RoomShotsTests: XCTestCase {
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: rep)
                     try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png"))
-                    if ProcessInfo.processInfo.environment["RECORDER_LIVE"] != nil { try await live(model, size, "\(out)/live-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png") }
                     window.close()
                 }
             }
         }
         model.showHelp = false
+        model.problem = nil
+        model.pickNone()
+        Look.shared.pick(.dusk)
+        let was = UserDefaults.standard.string(forKey: SettingsTab.key)
+        defer { UserDefaults.standard.set(was, forKey: SettingsTab.key) }
+        for tab in [SettingsTab.general, .look, .ai, .notes] where only == nil || only == "settings" {
+            tab.pick()
+            let host = NSHostingView(rootView: SettingsView(model: model, library: model.library, scripts: model.scripts).environment(\.stubbed, .standard).preferredColorScheme(.dark))
+            host.frame.size = host.fittingSize
+            let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            try await Task.sleep(for: .seconds(0.9))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("settings-\(tab.rawValue).png"))
+            window.close()
+        }
     }
 
-    /// The real window on screen for a moment, as macOS draws it, with its three buttons and its video.
+    /// What opens in a window of its own, on the dark glass it gets.
     @MainActor
-    private func live(_ model: AppModel, _ size: CGSize, _ path: String) async throws {
-        let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: 40, y: 40), size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = NSHostingView(rootView: MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).frame(width: size.width, height: size.height)
-            .ignoresSafeArea().background { WindowDress() }.preferredColorScheme(.dark))
-        window.setContentSize(size)
-        window.orderFrontRegardless()
-        try await Task.sleep(for: .seconds(1.5))
-        // An app may always picture its own windows. The call is hidden from newer SDKs, not gone.
-        typealias Grab = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-        let grab = unsafeBitCast(try XCTUnwrap(dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage")), to: Grab.self)
-        let image = try XCTUnwrap(grab(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue())
-        try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-        window.close()
+    func testSheets() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let model = AppModel.shared
+        let sheets: [(String, AnyView)] = [
+            ("camera", AnyView(CameraPanel(model: model, clock: model.clock, scene: model.scene))),
+            ("generate", AnyView(GenerateScriptSheet(model: model))),
+            ("scrap", AnyView(MarkSettingsView(settings: model.markSettings, panel: .scrap))),
+            ("asked", AnyView(AskedOverlay(asked: .init(by: "Claude", count: 3)) {}.frame(width: 900, height: 560))),
+        ]
+        for (name, view) in sheets {
+            let host = NSHostingView(rootView: view.fixedSize().kitSheet().background { SheetBack() }.preferredColorScheme(.dark))
+            host.frame.size = host.fittingSize
+            let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            try await Task.sleep(for: .seconds(1))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("sheet-\(name).png"))
+            window.close()
+        }
+    }
+
+    /// Two hundred takes, and none.
+    @MainActor
+    func testManyAndNone() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rooms-\(UUID().uuidString)"), model = AppModel.shared
+        defer { try? FileManager.default.removeItem(at: dir); UserDefaults.standard.removeObject(forKey: "recordingsFolder"); model.room = .record }
+        let size = CGSize(width: 1440, height: 900)
+        model.room = .cutting
+        for name in ["none", "many"] {
+            let here = dir.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: here, withIntermediateDirectories: true)
+            if name == "many" {
+                let one = try await DrawnTakes.make(here, 1, title: "Take", wide: false, seconds: 1)
+                for n in 0..<199 {
+                    let day = Calendar.current.date(byAdding: .hour, value: -n, to: Date())!, stamp = DateFormatter()
+                    stamp.dateFormat = "yyyyMMdd_HHmmss"
+                    try FileManager.default.copyItem(at: one, to: one.deletingLastPathComponent().appendingPathComponent("REC_\(stamp.string(from: day)).\(one.pathExtension)"))
+                }
+            }
+            model.library.use(here)
+            for _ in 0..<200 where name == "many" && model.library.takes.count < 200 { try await Task.sleep(for: .milliseconds(50)) }
+            if name == "many" { XCTAssertGreaterThanOrEqual(model.library.takes.count, 199) }
+            let start = Date()
+            let host = NSHostingView(rootView: MainView(model: model, prompter: model.prompter).environment(\.fit, 1).frame(width: size.width, height: size.height).ignoresSafeArea().preferredColorScheme(.dark))
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            print("\(name) opened in \(Date().timeIntervalSince(start)) s")
+            try await Task.sleep(for: .seconds(2))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(name).png"))
+            window.close()
+        }
     }
 }
