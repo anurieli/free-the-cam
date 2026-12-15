@@ -53,6 +53,7 @@ Any of them can be missing.
 - A cut with `gone` was deleted: it isn't shown any more. With `settled`, what the fill replaced was deleted.
 - `timeline.blurs`: each has `id`, `start`, `end`, `shape` (`box`, `round`, `oval` or `drawn`), `points` (a drawn shape's corners, as fractions of its box), `strength` and `feather` (0 to 1), `pixels` (squares instead of blur), `moves`, and `keys`. A key has a time, `at`, and a `box`: `x`, `y`, `width` and `height` as fractions of the frame from the top left. Between keys the box moves in a straight line.
 - `timeline.notes`: words written on the picture for whoever edits it later. Each has `id`, `text`, `start` and `end` (seconds in the recording, like blurs: no `end` means until the take ends), `x`, `y`, `width` and `height` (fractions of the frame from the top left), and a tag that can be missing. `tag` is `photo`, `logo`, `headline`, `text` or `broll`. The newer ones, `screenshot`, `graphic`, `sound` and `zoom`, are in `newTag` instead (new in 1.30), because version 1.28 fails to open an edit with a `tag` it doesn't know. Any other id is a tag the person added in Notes Settings (new in 1.33). A note can also have (new in 1.34) `link`, a web address (http or https) that is the article or photo to show, and `placement`, `full`, `beside` or `on` for full screen, beside the person and on the person. Both are left out when there is none, and `placement` missing means whoever edits decides. A placement this version does not know reads as none. Older versions ignore both keys. It is saved in `newTag` too, and is kept as it is when its tag is deleted or not known, so the note keeps it. What a tag is called and means is not in the take: it is in the app's settings (below). They are never in an export's picture. New in 1.26. Older versions leave them out when they save.
+- `timeline.layers`: what is laid over the take. See **Layers**, below. New in the version with ARI-643.
 - `timeline.generalNotes`: free text about editing the whole video, one for each take (new in 1.33). Left out when there is none: the take then shows the template from the app's settings, and the first change the person makes saves their own copy here. An empty string is their own, and means none. Older takes load without it, and an older app version ignores the key.
 - `timeline.flipped`: true when the camera's picture is flipped left to right. Screen shares aren't. New in 1.14.
 - `timeline.pictures`: another camera's picture in place of the recorded one. For each recording's file name, a list of `file` (a video in `media/`), `offset` (seconds: the same moment in that video is the recording's time plus this) `sound` (its sound plays too), and since 1.8 `length` (seconds) and `from` (the file's name before it was copied). Since 1.10, `start` and `end` limit it to a part of the recording, in seconds. Versions 1.7 to 1.9 ignore them and show the wrong moment. The last one that covers a moment is used. Versions before 1.7 ignore this.
@@ -71,6 +72,25 @@ Any of them can be missing.
 - With no `timeline`, the cuts and stars are the marks in `recording`.
 
 **scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left. If `crop` is there (`[[x, y], [width, height]]`), only that part of the screen's video is shown, as fractions from its top left. `source` says which screen file it is: 0, or missing, is `.screen.mov`, 1 is `.2.screen.mov`, and so on. With `fill` true, a screen behind the camera covers the frame and its edges are cut off.
+
+## Layers
+
+`timeline.layers` is a list, drawn in order within a kind. Every layer has `id`, `kind`, `start` and `end` (seconds in the recording, like notes) and `by`: `you`, or the id of the job that added it. `name` is optional.
+
+| Key | For | What it is |
+|---|---|---|
+| `box` | caption, broll, picture, graphic | `x`, `y`, `width`, `height` as shares of the picture from its top left. Missing: the whole picture |
+| `enter` | the same | How it comes in: `cut` (if missing), `fade`, `pop` or `slide` |
+| `asset` | all but zoom | `job` and `file`: a file in that job's `jobs/<job>/assets/` folder, in the project, or beside a take in an ordinary folder. Never a full path, `..` or a link |
+| `amount`, `x`, `y` | zoom | How far, 1 to 4, around a point in shares of the picture |
+| `text`, `style` | caption | Its words and the name of its style. `asset` then also has `text` and `style`: what its clip was made with. If they differ, the clip isn't used and the app writes the words |
+| `clip` | broll | The clip's id in the footage library (`id` in `footage clips --json`), in place of `asset` |
+| `from` | broll, graphic, sound | Seconds into its own clip where it starts. How long it runs is `end` less `start`. Past the clip's end, its last frame holds |
+| `volume` | broll, sound | 0 to 1. Missing: 1 for a sound, 0 for the rest |
+
+A clip with a see-through background is ProRes 4444 or HEVC with alpha. A kind or a key this version doesn't know is kept as it was and not drawn, also after a save.
+
+**The copy beside it.** Versions before this one drop `timeline.layers` when they save a take, because they drop every key they don't know. So the layers are also in `<take>.layers.json`, beside the take's document: `schema` is `freethecam.layers/1`, with `layers` as above. When a take's document has no `layers` key at all, they are read from there. An empty list means there are none. An older version can't show layers, and the undo steps it saved come back with the layers there are now, not the ones each step had.
 
 ## Journals
 

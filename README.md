@@ -50,6 +50,8 @@ Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short ho
 
 **Send it off.** Export a finished video or just the voice. Or a raw package with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
 
+**Layers.** What Claude puts over your take (zooms, captions, pictures, graphics and sounds) stays in pieces. Click one in the words or under the timeline to move, trim, resize, change or delete it, or take back everything Claude added with one button.
+
 **Overlays.** The last stage of editing. Write notes on the picture where something should go, open the Overlays tab and click Make Overlays with Claude. Claude adds the captions, logos, graphics, b-roll and sound effects your notes ask for on top of your finished cut, and never changes your cuts. It reads how you like overlays made, and every note you gave it before, so you never say the same thing twice. When Claude makes a reel from a take, it lands in the take's project and shows under Exports in the take's menu, with its caption ready to copy.
 
 **Let AI help, if you want.** It finds ums, slips and rambles and tells you why. Use the Claude or ChatGPT plan you already pay for, with no API key, or a free model on your Mac with Ollama or Apple's AI. Connect Claude over MCP and ask it to read your takes, edit them and import videos. It can start a recording too, if you turn that on. Transcripts are made on your Mac.
