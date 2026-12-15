@@ -54,6 +54,7 @@ enum HelpCatalog {
             .init(name: "Play back while paused", keys: ["Space"],
                   text: "While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records."),
             .init(name: "Stop", keys: ["Cmd ."], text: "Ends the take and saves it."),
+            .init(name: "If something goes wrong", text: "Your take is saved while you record. If the app or your Mac stops, open Free the Cam again: the take is in the list, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved."),
             .init(name: "Restart", keys: ["Cmd R"], text: "Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash."),
             .init(name: "Cancel recording", keys: ["Cmd Delete"], text: "Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back."),
             .init(name: "Mute", keys: ["M"],
@@ -326,6 +327,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.56", text: "Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video."),
             .init(name: "Version 1.53", text: "Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports."),
             .init(name: "Version 1.51", text: "The AI settings have a list on the left. Connections is the one place to connect Claude, ChatGPT, Ollama and KIE, and shows what is connected. Clean up, Fillers and repeats, and Scripts each pick their own AI and model, with their instructions on the same page. Learning has a switch for edits and one for scripts. Every gear opens its own page."),
             .init(name: "Version 1.50", text: "Training data. Everything the AI learns from you, the scripts and your ratings, your Clean up decisions and your room feedback, is now in one folder on this Mac, a folder for each feature. Settings, AI, Training data shows it, exports a copy, or clears it. What you had before is moved in by itself."),

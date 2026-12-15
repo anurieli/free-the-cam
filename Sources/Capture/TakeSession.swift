@@ -28,7 +28,7 @@ package enum MarkPart { case start, end, whole }
 package final class TakeSession {
     /// Recording facts. Best guess while recording, replaced by the engine's measurements at the end.
     package struct Info: Equatable {
-        var startedAt: Date
+        package var startedAt: Date
         var movieFile: String, wavFile: String
         package var width: Int, height: Int
         var fps: Double
@@ -460,15 +460,18 @@ package final class TakeFileWriter {
         movie = nil
     }
 
-    package init(_ files: TakeFiles) {
+    /// `goingOn`: the file there is this take's own, from a recording that was cut short.
+    package init(_ files: TakeFiles, goingOn: Bool = false) {
         movie = Package.of(files.movie) == nil ? nil : files.movie
         // In a project the take's document is what counts. This copy is for other programs.
         wanted = Package.of(files.movie)?.appendingPathComponent("cache/\(files.baseName).take.json") ?? files.takeJSON
+        if goingOn { owned = wanted }
     }
 
-    /// Autosave; a failure here is retried by the next one.
-    package func saveSoon(_ take: Take) {
+    /// Autosave; a failure here is retried by the next one. The recordings in `flushing` go onto the disk first.
+    package func saveSoon(_ take: Take, flushing: [URL] = []) {
         queue.async {
+            Disk.flush(flushing)
             if let movie = self.movie {
                 try? TakeStore.update(movie) { $0.recording = take }
             } else {

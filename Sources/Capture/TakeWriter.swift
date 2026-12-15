@@ -65,6 +65,10 @@ package final class WavFile {
 package final class TakeWriter {
     package struct Summary { let duration: Double, dropped: Int, width: Int, height: Int, problem: String? }
     static let rate = 48000.0
+    /// A movie is written in pieces this long. If the app goes away, all but the last piece plays.
+    static let piece = CMTime(value: 300, timescale: 600)
+    /// With no new picture for this long while sound arrives, the last one is held, so the sound stays in the video.
+    static let frozen = 1.0
 
     let files: TakeFiles
     private let codec: VideoCodecChoice
@@ -86,6 +90,7 @@ package final class TakeWriter {
     private var audioBacklog: [CMSampleBuffer] = []
     private var framesOut = 0
     private var lastVideo = CMTime.invalid
+    private var lastFrame: CMSampleBuffer?
     private var size = (w: 0, h: 0)
     private(set) var problem: String?
     /// Called once on the work queue if writing breaks.
@@ -173,6 +178,16 @@ package final class TakeWriter {
         guard let videoIn, let t = map(pts) else { return }
         if lastVideo.isValid, t <= lastVideo { return }
         guard videoIn.isReadyForMoreMediaData else { return countDrop() }
+        put(sb, at: t, in: videoIn)
+    }
+
+    /// The camera sends nothing, but the person talks on.
+    private func hold(at t: CMTime) {
+        guard let lastFrame, let videoIn, problem == nil, t > lastVideo, videoIn.isReadyForMoreMediaData else { return }
+        put(lastFrame, at: t, in: videoIn)
+    }
+
+    private func put(_ sb: CMSampleBuffer, at t: CMTime, in videoIn: AVAssetWriterInput) {
         var timing = CMSampleTimingInfo(
             duration: CMSampleBufferGetDuration(sb), presentationTimeStamp: t, decodeTimeStamp: .invalid)
         var copy: CMSampleBuffer?
@@ -183,6 +198,7 @@ package final class TakeWriter {
             return fail(writer?.error?.localizedDescription ?? "The video file stopped accepting frames")
         }
         lastVideo = t
+        lastFrame = sb
     }
 
     private func open(first sb: CMSampleBuffer) throws {
@@ -194,7 +210,7 @@ package final class TakeWriter {
             throw RecorderError("\(files.movie.lastPathComponent) already exists")
         }
         let w = try AVAssetWriter(outputURL: files.movie, fileType: .mov)
-        w.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
+        w.movieFragmentInterval = Self.piece
 
         var settings: [String: Any] = [
             AVVideoWidthKey: size.w, AVVideoHeightKey: size.h,
@@ -305,6 +321,8 @@ package final class TakeWriter {
         let movie = ch == channels ? samples : Self.rechannel(samples, from: channels, to: ch)
         if let sb = Self.pcmBuffer(movie, channels: ch, at: framesOut) { audioBacklog.append(sb) }
         framesOut += n
+        let sound = CMTime(value: CMTimeValue(framesOut), timescale: 48000)
+        if lastVideo.isValid, (sound - lastVideo).seconds > Self.frozen { hold(at: sound) }
         drainAudio()
     }
 
@@ -362,22 +380,32 @@ package final class TakeWriter {
             return done(Summary(duration: 0, dropped: dropped, width: size.w, height: size.h,
                                 problem: problem ?? "No video arrived from the camera"))
         }
-        let end = lastVideo + CMTime(seconds: 1 / fps, preferredTimescale: 600_000)
+        let frame = CMTime(seconds: 1 / fps, preferredTimescale: 600_000), sound = CMTime(value: CMTimeValue(framesOut), timescale: 48000)
+        if (sound - lastVideo).seconds > 0.25 { hold(at: sound - frame) }
+        let end = lastVideo + frame
+        lastFrame = nil
         if problem == nil {
             silence(Int((end.seconds * Self.rate).rounded()) - framesOut)
             let deadline = Date().addingTimeInterval(3)
             while !audioBacklog.isEmpty, problem == nil, Date() < deadline { drainAudio(); usleep(3000) }
         }
         do { try wav?.close() } catch { if problem == nil { problem = "Audio file did not close: \(error.localizedDescription)" } }
-        let summary = { [self] (extra: String?) in
-            Summary(duration: end.seconds, dropped: dropped, width: size.w, height: size.h, problem: problem ?? extra)
+        let summary = { [self] (extra: String?, length: Double) in
+            Summary(duration: length, dropped: dropped, width: size.w, height: size.h, problem: problem ?? extra)
         }
-        guard writer.status == .writing else { return done(summary(writer.error?.localizedDescription)) }
+        guard writer.status == .writing else {
+            // A full or unplugged disk. The file plays up to its last whole piece.
+            let why = writer.error?.localizedDescription, movie = files.movie
+            Task { done(summary(why, min(end.seconds, await CutShort.measure(movie)?.seconds ?? 0))) }
+            return
+        }
         videoIn.markAsFinished()
         audioIn.markAsFinished()
         writer.endSession(atSourceTime: end)
         writer.finishWriting {
-            done(summary(writer.status == .completed ? nil : writer.error?.localizedDescription ?? "The movie did not close cleanly"))
+            if writer.status == .completed { return done(summary(nil, end.seconds)) }
+            let why = writer.error?.localizedDescription ?? "The movie did not close cleanly", movie = self.files.movie
+            Task { done(summary(why, min(end.seconds, await CutShort.measure(movie)?.seconds ?? 0))) }
         }
     }
 }

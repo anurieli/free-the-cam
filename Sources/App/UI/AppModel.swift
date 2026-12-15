@@ -286,6 +286,8 @@ final class AppModel: ObservableObject {
         let files: TakeFiles
         let session: TakeSession
         let writer: TakeFileWriter
+        /// On the disk until the take is saved, so the next start can finish it if this one can't.
+        let note: LiveNote?
         var lastSave = Date()
     }
 
@@ -311,6 +313,8 @@ final class AppModel: ObservableObject {
     private var recordAfter = false
     /// This take goes to the Trash when it is closed.
     private var throwAway = false
+    /// What stopped the take, when it wasn't the person and nothing broke.
+    private var cutShort: String?
     /// What was just put in the Trash.
     @Published private(set) var trashed: Trashed?
 
@@ -391,12 +395,13 @@ final class AppModel: ObservableObject {
         }
         if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
         library.reload()
+        finishCutShort()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkFootage(); self?.checkCameraFiles() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkCameraFiles() }
+            MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
         }
         watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles() } }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -414,7 +419,7 @@ final class AppModel: ObservableObject {
             return event
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.restCamera() }
+            MainActor.assumeIsolated { self?.goingToSleep(); self?.restCamera() }
         }
         checkDisk()
         updater.begin()
@@ -712,7 +717,12 @@ final class AppModel: ObservableObject {
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
             livePast = []
             liveFuture = []
-            active = Active(files: files, session: session, writer: TakeFileWriter(files))
+            var facts = LiveFacts(movie: "", startedAt: session.info.startedAt, camera: cameraName ?? "Camera", mic: micName ?? "Mic", codec: codec.jsonName, fps: format?.fps ?? 0)
+            facts.mirrored = isMirrored(cameraID)
+            facts.ownCard = ownCard
+            facts.title = over == nil ? askedTitle : nil
+            facts.into = over?.take.title
+            active = Active(files: files, session: session, writer: TakeFileWriter(files), note: try? LiveNote(facts, movie: files.movie, in: library.root))
         } catch {
             over = nil
             problem = error.localizedDescription
@@ -784,6 +794,10 @@ final class AppModel: ObservableObject {
         }
         updateBar()
         showSelection()
+        if let note = active.note, note.facts.second == nil, let second = (engine as? CaptureEngine)?.secondFile {
+            let name = cameras.first { $0.id == secondID }?.name
+            note.change { $0.second = LiveNote.path(second.file, in: library.root); $0.secondOffset = second.offset; $0.secondName = name }
+        }
         if state == .recording, Date().timeIntervalSince(active.lastSave) >= 5 { autosave() }
     }
 
@@ -791,7 +805,60 @@ final class AppModel: ObservableObject {
         guard let current = active else { return }
         active?.lastSave = Date()
         saveScene(current.files.movie)
-        current.writer.saveSoon(current.session.take(at: engine.currentTime))
+        let files = [current.files.movie, current.files.wav] + SceneFile.screenURLs(for: current.files.movie) + [(engine as? CaptureEngine)?.secondFile?.file, current.note?.url].compactMap { $0 }
+        current.writer.saveSoon(current.session.take(at: engine.currentTime), flushing: files)
+    }
+
+    /// The lid was closed, say. Nothing records while the Mac sleeps, and a camera can come back as another one.
+    func goingToSleep() {
+        guard isTaking, let active else { return }
+        cutShort = "Your Mac went to sleep, so the take was stopped there. It's saved."
+        recordAfter = false
+        _ = try? active.writer.save(active.session.take(at: engine.currentTime))
+        stop()
+    }
+
+    /// Takes that nothing finished, because the app or the Mac went away while recording. Finished now, as Stop would have.
+    func finishCutShort() {
+        guard !isTaking, !placing else { return }
+        let root = library.root
+        Task { await finishCutShort(in: root) }
+    }
+
+    func finishCutShort(in root: URL) async {
+        let found = await Task.detached { await CutShort.find(in: root) }.value
+        guard !found.isEmpty else { return }
+        for one in found { finish(one) }
+        library.reload()
+        showTakes = true
+        problem = Self.cutShortText(found.map { ($0.take.duration, TakeLibrary.project(of: $0.movie), $0.note.facts.into) })
+    }
+
+    private func finish(_ one: CutShort) {
+        let facts = one.note.facts, take = one.take
+        if facts.into == nil {
+            if facts.mirrored { mirror(one.movie, take.marks, splits: take.splits, removed: take.removed) }
+            SoundDefaults.apply(to: one.movie, marks: take.marks, splits: take.splits, removed: take.removed)
+            if facts.ownCard { wait(for: one.movie, take.duration) }
+            if let title = facts.title { name(one.movie, title) }
+        }
+        if let second = one.second {
+            attempt {
+                try second.keep(partOf: one.name, startedAt: take.startedAt, camera: facts.secondName ?? "Second camera")
+                try second.attach(to: one.movie, marks: take.marks, splits: take.splits, removed: take.removed)
+            }
+        }
+        takeProblems[one.name] = "Cut short. Saved up to here."
+        sendAfter(one.movie, json: one.json)
+        one.note.done()
+    }
+
+    nonisolated static func cutShortText(_ all: [(length: Double, project: String?, into: String?)]) -> String {
+        guard let one = all.first else { return "" }
+        guard all.count == 1 else { return "\(all.count) recordings were cut short. Each one is saved up to where it stopped, in Takes." }
+        let place = one.project ?? TakeLibrary.unsorted
+        let text = "Your last recording was cut short. It's saved up to where it stopped, \(clockText(one.length)) long, in \(place)."
+        return one.into.map { text + " It was going into \($0), and is a take of its own for now." } ?? text
     }
 
     private func saveScene(_ movie: URL) {
@@ -840,11 +907,16 @@ final class AppModel: ObservableObject {
         throwAway = false
         recordAfter = false
         takeProblems[id] = result.problem
+        let cutShort = thrown ? nil : cutShort
+        self.cutShort = nil
         // What goes into a take never shows in the list.
         if over == nil || thrown || result.durationSeconds <= 0 { library.live = nil }
         library.reload()
         if let why = result.problem, !thrown {
             problem = "The take ended early: \(why)"
+            showTakes = true
+        } else if let cutShort {
+            problem = cutShort
             showTakes = true
         }
         let fm = FileManager.default
@@ -852,26 +924,13 @@ final class AppModel: ObservableObject {
             throwOut([result.files.movie], again ? "Started over. The last try is in the Trash." : "Recording cancelled. It's in the Trash.")
             if over == nil { prompter.rewind() }
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
-            let wav = result.files.wav
-            let sound = fm.fileExists(atPath: wav.path) ? wav : nil
-            let saved = result.files.movie
-            if Package.of(saved) != nil { Task.detached(priority: .utility) { try? TakeStore.register(saved) } }
-            let words = afterTake.words(
-                movie: result.files.movie, wav: sound, take: json, project: TakeLibrary.project(of: saved),
-                folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
-                extras: ([TakeStore.url(for: saved) ?? SceneFile.url(for: saved)] + SceneFile.screenURLs(for: result.files.movie)).filter { fm.fileExists(atPath: $0.path) })
-            if let words {
-                takeAfter[id] = afterTake
-                handoff.enqueue(.init(id: id, movie: result.files.movie, wav: sound, take: json, words: words))
-            } else if afterTake == .nothing {
-                handoffChanged(id, .local)
-            } else {
-                handoffChanged(id, .failed("Saved on this Mac, but After each take isn't set up. Check Settings."))
-            }
-            if autoFootage { sendFiles(of: saved) }
+            sendAfter(result.files.movie, json: json)
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
+        // Put into the older take first. Without a take file, the next start tries again.
+        let goesIn = !dropped && over != nil && result.durationSeconds > 0 && fm.fileExists(atPath: result.files.movie.path)
+        if !goesIn, json != nil { done.note?.done() }
         if dropped {
             over = nil
         } else if let over, result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
@@ -882,6 +941,8 @@ final class AppModel: ObservableObject {
                     placing = false
                     library.live = nil
                     library.reload()
+                    if json != nil { done.note?.done() }
+                    tellFinished()
                 }
                 do {
                     try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks, waiting: waits, second: second) }.value
@@ -908,9 +969,29 @@ final class AppModel: ObservableObject {
             }
         }
         editAfter = false
-        tellFinished()
+        if !placing { tellFinished() }
         // The engine is still telling everyone it is done.
         DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if again { self?.record() } else { self?.restCamera() } } }
+    }
+
+    /// Does what Settings says happens after each take.
+    private func sendAfter(_ movie: URL, json: URL?) {
+        let fm = FileManager.default, id = movie.deletingPathExtension().lastPathComponent, wav = movie.deletingPathExtension().appendingPathExtension("WAV")
+        let sound = fm.fileExists(atPath: wav.path) ? wav : nil
+        if Package.of(movie) != nil { Task.detached(priority: .utility) { try? TakeStore.register(movie) } }
+        let words = afterTake.words(
+            movie: movie, wav: sound, take: json, project: TakeLibrary.project(of: movie),
+            folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
+            extras: ([TakeStore.url(for: movie) ?? SceneFile.url(for: movie)] + SceneFile.screenURLs(for: movie)).filter { fm.fileExists(atPath: $0.path) })
+        if let words {
+            takeAfter[id] = afterTake
+            handoff.enqueue(.init(id: id, movie: movie, wav: sound, take: json, words: words))
+        } else if afterTake == .nothing {
+            handoffChanged(id, .local)
+        } else {
+            handoffChanged(id, .failed("Saved on this Mac, but After each take isn't set up. Check Settings."))
+        }
+        if autoFootage { sendFiles(of: movie) }
     }
 
     /// What the second camera recorded is kept with the take, and added as its camera 2. Nothing switches by itself.
@@ -1321,7 +1402,7 @@ final class AppModel: ObservableObject {
 
     // MARK: Quitting
 
-    var mustFinish: Bool { active != nil || engine.state != .idle }
+    var mustFinish: Bool { active != nil || engine.state != .idle || placing }
 
     /// Stops and closes the take, then calls back. Gives up waiting after 10 s.
     func finishThen(_ done: @escaping () -> Void) {
