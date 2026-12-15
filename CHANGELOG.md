@@ -2,9 +2,19 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.57 (2026-12-15)
+## 1.59 (2026-12-15)
 
 - An iPhone's 0.5x and 1x now hold. The app tells the phone its lens again after the camera starts or comes back from a pause, and clicking the filled-in button does too. Before, 0.5x could stay filled in over a closer picture (ARI-610).
+
+## 1.58 (2026-12-15)
+
+- A raw package's edit files for Final Cut Pro, DaVinci Resolve and Premiere Pro now fill your frame with the camera. Before, a vertical take opened as the whole 4:3 picture with bars (ARI-625).
+- A raw package no longer says Exported when it is done. It says the raw files are saved and that it is not the finished video. The Export menu and the README in the package say so too.
+
+## 1.57 (2026-12-15)
+
+- Clean up and Pauses no longer leave little empty pieces. With a transcript, a faint, short noise where nobody speaks counts as silence, so a long silence with ticks in it is one pause (ARI-622).
+- A pause next to a filler or repeat that was cut leaves no silent scrap between the two cuts. Nor does one at the end of a take.
 
 ## 1.56 (2026-12-15)
 

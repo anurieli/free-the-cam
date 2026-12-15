@@ -1659,7 +1659,7 @@ final class EditorModel: ObservableObject {
 
     /// The ones that are left in the video as it is now.
     func pauses(_ rule: PauseRule) -> [Timeline.Pause] {
-        let key = PauseKey(rule: rule, timeline: timeline, peaks: peaks.count, parts: partPeaks.mapValues(\.count))
+        let key = PauseKey(rule: rule, timeline: timeline, peaks: peaks.count, parts: partPeaks.mapValues(\.count), words: mainWords, partWords: partWords)
         if key != pauseKey {
             pauseKey = key
             pausesLeft = pauses(rule, in: timeline)
@@ -1673,14 +1673,17 @@ final class EditorModel: ObservableObject {
         objectWillChange.send()
     }
 
-    private struct PauseKey: Equatable { var rule: PauseRule, timeline: Timeline, peaks: Int, parts: [String: Int] }
+    private struct PauseKey: Equatable { var rule: PauseRule, timeline: Timeline, peaks: Int, parts: [String: Int], words: [Word], partWords: [String: [Word]] }
 
     private func pauses(_ rule: PauseRule, in t: Timeline) -> [Timeline.Pause] {
-        t.pauses(rule, in: length, files: Set(media?.fills.keys.map { $0 } ?? []), rate: EditMedia.peakRate) { $0.map(peaks(of:)) ?? peaks }.filter { p in
+        t.pauses(rule, in: length, files: Set(media?.fills.keys.map { $0 } ?? []), rate: EditMedia.peakRate, words: words(in:)) { $0.map(peaks(of:)) ?? peaks }.filter { p in
             guard case let .recording(r)? = p.places.first else { return true }
             return !(t.declined ?? []).contains { $0.covers(r.start, r.end, Timeline.Cut.pause) }
         }
     }
+
+    /// What is said in a piece's own file, cut or not. Empty until there is a transcript.
+    private func words(in fill: Timeline.Fill?) -> [Word] { fill.map { $0.isHere ? mainWords : partWords[$0.file] ?? [] } ?? mainWords }
 
     private func cutPauses(_ t: inout Timeline, _ rule: PauseRule) -> Int {
         let found = pauses(rule, in: t)
@@ -2193,6 +2196,9 @@ final class ExportJob: ObservableObject {
             onEnd?()
         }
     }
+
+    /// The files as recorded, and not a finished video.
+    var isRaw: Bool { session == nil }
 
     /// nil: no telling how far along it is.
     var part: Double? { session == nil ? nil : progress }

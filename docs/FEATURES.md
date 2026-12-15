@@ -106,7 +106,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Cut repeats](features/editing/items.md) | Finds what you said twice, also in other words or half way through a sentence. All tries at one line are one row: click one to hear it, and Keep this one to keep another, before or after cutting | Built |
 | [Where a part meets the recording](features/editing/items.md) | After Insert, Record over or Keep recording, finds what the new part says again, and a sentence left unfinished at the join, by the words alone. The old copy is the one to cut | Built |
 | [Cut fillers](features/editing/items.md) | Cuts ums, stammers and restarts by what is around them, with Light, Normal or Tight and Keep breaths | Built |
-| [Pauses](features/editing/items.md) | Shorten or remove long pauses, down to 0.2 seconds, also where two parts meet | Built |
+| [Pauses](features/editing/items.md) | Shorten or remove long pauses, down to 0.2 seconds, also where two parts meet and when faint noises are in them. No silent scraps are left next to other cuts | Built |
 | [Say what to cut](features/editing/items.md) | Write what to cut in your own words | Built |
 | [Run log](features/editing/items.md) | A file on your Mac of what each run cut, which model read, and how long it took | Built |
 
@@ -154,7 +154,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Overlay instructions and lessons](features/editing/overlays.md) | How you want overlays made, and every note you gave on a result, in the Training folder. Claude reads both first and adds the lessons itself | Built |
 | [Raw files for Claude](features/saving/export.md) | A message that says where the take, the raw files, your cuts and the transcript are | Built |
 | [Exports on the take](features/saving/export.md) | Everything exported from a take, newest first, in its menu, one level: click to play, Copy Caption under it, Show in Finder. Includes reels and other edits Claude made from the take | Built |
-| [Raw package](features/saving/export.md) | Every recording, the transcript and your cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro, with color as LUT files and the sound as `sound.json` | Built |
+| [Raw package](features/saving/export.md) | Every recording, the transcript and your cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro, filling your frame, with color as LUT files and the sound as `sound.json` | Built |
 | [Ask before leaving most out](features/saving/export.md) | An export that would leave out more than half asks first | Built |
 | [Save To](features/saving/export.md) | Saves the finished video into one of your go-to folders in one click, or any folder, which joins the list | Built |
 

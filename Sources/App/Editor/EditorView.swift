@@ -131,10 +131,12 @@ private struct ExportStatus: View {
     var body: some View {
         if let url = job.done {
             HStack {
-                Label("Exported", systemImage: "checkmark.circle.fill").foregroundStyle(.green).fixedSize()
+                // A raw package is not a finished video, so it never says the same.
+                Label(job.isRaw ? "Raw files saved, not the finished video" : "Exported", systemImage: job.isRaw ? "folder.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(job.isRaw ? Color.orange : .green).lineLimit(1)
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }.fixedSize()
             }
-            .help(url.path).focusable(false)
+            .help(job.isRaw ? "The camera files as recorded: not cut, not cropped to your frame, no color. For a video to post, click Export and choose Video for posting." : url.path).focusable(false)
         } else if let problem = job.problem {
             Text(problem).foregroundStyle(.red).lineLimit(1).help(problem)
         } else {
@@ -1150,7 +1152,7 @@ struct EditorBar: View {
                     Section("Final video, with your cuts") {
                         ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
                     }
-                    Section("Raw package, for an editor") {
+                    Section("Raw files for editing software, not a finished video") {
                         Button("Raw Package") { model.startRaw(elsewhere: false) }.help(HelpCatalog.tip("Raw package"))
                         Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
                     }

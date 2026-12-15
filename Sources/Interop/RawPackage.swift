@@ -318,6 +318,15 @@ package struct RawPackage {
 
     private var total: Int { clips.last.map { $0.at + $0.length } ?? 0 }
 
+    /// How much bigger than its file a camera's picture is drawn so it fills the frame, as the app draws it, and how much bigger than fitted whole inside it. nil: its shape and size are the frame's.
+    private func filling(_ video: String) -> (own: Double, fitted: Double)? {
+        guard let f = videos.first(where: { $0.file == video }), f.width > 0, f.height > 0, size.width > 0, size.height > 0 else { return nil }
+        let x = size.width / Double(f.width), y = size.height / Double(f.height), fill = max(x, y)
+        // A frame is rounded to even pixels, so nearly the same is the same.
+        guard abs(fill - 1) > 0.002 || fill / min(x, y) > 1.002 else { return nil }
+        return (Double(fill), Double(fill / min(x, y)))
+    }
+
     private static func xml(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
             .replacingOccurrences(of: "\"", with: "&quot;")
@@ -368,6 +377,11 @@ package struct RawPackage {
             }
             let own = c.part.audio == nil ? "" : " srcEnable=\"video\""
             out += "            <asset-clip ref=\"\(id)\" name=\"\(Self.xml(c.part.video))\" offset=\"\(t(c.at))\" start=\"\(t(c.from + c.video))\" duration=\"\(t(c.length))\" tcFormat=\"NDF\"\(own)>\n"
+            // Programs fit a clip whole inside the frame, with bars. The app fills the frame.
+            if let k = filling(c.part.video)?.fitted, k > 1.002 {
+                let scale = String(format: "%.4f", k)
+                out += "              <adjust-conform type=\"fit\"/>\n              <adjust-transform scale=\"\(scale) \(scale)\"/>\n"
+            }
             func over(_ key: String, _ name: String, _ lane: Int, _ from: Int, _ length: Int, _ shift: Int = 0) {
                 guard let id = ids[key] else { return }
                 out += "              <asset-clip ref=\"\(id)\" lane=\"\(lane)\" name=\"\(Self.xml(name))\" offset=\"\(t(from + c.video))\" start=\"\(t(from + shift))\" duration=\"\(t(length))\"/>\n"
@@ -395,9 +409,14 @@ package struct RawPackage {
         func item(_ place: String, _ list: [Source], _ name: String?, at: Int, from: Int, length: Int, picture: Bool) -> String {
             guard let name, let f = list.first(where: { $0.file == name }) else { return "" }
             count += 1
+            // Premiere puts a clip in at its own size, so it is told how big to draw the camera. A screen stays at full size.
+            let scale = place == "Video" ? filling(name).map { k in
+                "<filter><effect><name>Basic Motion</name><effectid>basic</effectid><effectcategory>motion</effectcategory><effecttype>motion</effecttype><mediatype>video</mediatype>"
+                    + "<parameter><parameterid>scale</parameterid><name>Scale</name><valuemin>0</valuemin><valuemax>1000</valuemax><value>\(String(format: "%.4f", k.own * 100))</value></parameter></effect></filter>"
+            } ?? "" : ""
             let track = picture ? "" : "<sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack>"
             return "          <clipitem id=\"c\(count)\"><name>\(Self.xml(name))</name><duration>\(frames(f.length))</duration>\(rate)"
-                + "<start>\(at)</start><end>\(at + length)</end><in>\(from)</in><out>\(from + length)</out>\(file(place, f, picture: picture))\(track)</clipitem>\n"
+                + "<start>\(at)</start><end>\(at + length)</end><in>\(from)</in><out>\(from + length)</out>\(file(place, f, picture: picture))\(scale)\(track)</clipitem>\n"
         }
         var camera = "", screen = "", voice = ""
         for c in clips {
@@ -449,7 +468,11 @@ package struct RawPackage {
     }
 
     func readme(roomCopied: [String] = [], roomFailed: [String] = []) -> String {
-        var lines = ["\(title)", "", "Everything recorded for this video, uncut. The cuts are in separate files.", ""]
+        var lines = ["\(title)", "", "This is not the finished video. It is everything recorded for it, uncut, for editing in another program. The cuts are in separate files.",
+                     "For the finished video, click Export in Free the Cam and choose Video for posting.", ""]
+        if videos.contains(where: { filling($0.file) != nil }) {
+            lines += ["The video's frame is \(Int(size.width))x\(Int(size.height)). The camera files are whole, as the camera recorded them, so on their own they have another shape or size. edit.fcpxml and edit-premiere.xml fill the frame with them. With edit.edl, do that yourself.", ""]
+        }
         func list(_ name: String, _ files: [Source], _ what: String) {
             if !files.isEmpty { lines.append("\(name)/  \(what)"); lines += files.map { "    \($0.file)" } }
         }
