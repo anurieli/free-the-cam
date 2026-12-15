@@ -142,6 +142,8 @@ package enum GradeTools {
     struct Recipe {
         var exposure: Float = 0, contrast: Float = 1, lift: Float = 0
         var saturation: Float = 1, skin: Float = 1, density: Float = 0
+        /// How much of its own color a near white loses, so the yellow edge of a blown-out lamp doesn't show as a ring when the look is cool.
+        var whites: Float = 0
         var bands: [Band] = []
         /// Oklab a and b added to the shadows and the lights.
         var shadows = SIMD2<Float>.zero, lights = SIMD2<Float>.zero
@@ -181,8 +183,8 @@ package enum GradeTools {
                        Band(105, 22, shift: -12), Band(25, 18, shift: 10), Band(320, 30, saturation: 0.6)]
             r.shadows = tint(215, 0.035); r.lights = tint(65, 0.015)
         case .moody:
-            t.warmth = -0.06; t.highlights = -0.5
-            r.exposure = -0.62; r.contrast = 1.0; r.saturation = 0.6; r.skin = 0.95; r.density = 0.3
+            t.warmth = -0.06; t.highlights = -0.4
+            r.exposure = -0.62; r.contrast = 1.0; r.saturation = 0.6; r.skin = 0.95; r.density = 0.3; r.whites = 0.85
             r.bands = [Band(142, 30, shift: 20, saturation: 0.6), Band(105, 25, shift: -18, saturation: 0.5), Band(70, 25, saturation: 0.6), Band(30, 20, saturation: 0.75)]
             r.shadows = tint(255, 0.03); r.lights = tint(258, 0.034)
         case .film:
@@ -205,8 +207,8 @@ package enum GradeTools {
         return t
     }
 
-    /// The look on a color in scene light. `skin` is how much it was skin on screen: skin keeps its hue and gets its own chroma, and the lights are left to roll off.
-    static func look(_ s: V, _ r: Recipe, skin k: Float) -> V {
+    /// The look on a color in scene light. `skin` is how much it was skin on screen: skin keeps its hue and gets its own chroma, and the lights are left to roll off. `bright` is its brightness on screen.
+    static func look(_ s: V, _ r: Recipe, skin k: Float, bright: Float) -> V {
         var l = oklab(s), ab = SIMD2(l.y, l.z)
         let c = simd_length(ab), mids = 1 - smooth(0.6, 0.92, l.x), other = 1 - k
         var sat = mix(r.saturation, r.skin, k)
@@ -222,11 +224,12 @@ package enum GradeTools {
             if turn != 0 { let cs = cosf(turn), sn = sinf(turn); ab = SIMD2(ab.x * cs - ab.y * sn, ab.x * sn + ab.y * cs) }
         }
         sat = 1 + (sat - 1) * (0.4 + 0.6 * mids)
-        ab *= sat
+        let white = r.whites * smooth(0.7, 0.97, bright)
+        ab *= sat * (1 - white)
         // Saturated colors get denser, not brighter.
         l.x *= max(1 - r.density * c * sat * other * mids, 0.5)
         let shade = smooth(0, 0.15, l.x) * (1 - smooth(0.2, 0.62, l.x)), light = smooth(0.45, 0.75, l.x) * (1 - smooth(0.8, 1.2, l.x))
-        ab += (r.shadows * shade + r.lights * light) * (1 - 0.5 * k)
+        ab += (r.shadows * shade + r.lights * light * (1 - 0.35 * white)) * (1 - 0.5 * k)
         return fromOklab(V(l.x, ab.x, ab.y))
     }
 
@@ -237,20 +240,29 @@ package enum GradeTools {
         return grey + (s * gain - grey) * powf(gain, -0.6 * (1 - smooth(-1.5, 0, stops)))
     }
 
-    /// One color through the sliders, in scene light, in this order: exposure, warmth and tint, highlights and shadows, contrast, look, saturation. Then the display curve rolls the lights off.
+    /// Highlights turned down by `amount`, on a color in the screen's light, hue kept. It is done here and not in scene light, because there the last few levels
+    /// below white are stops apart: a blown-out lamp came out as a grey patch in a white rim. Here everything near white comes down by the same step, so the lamp
+    /// stays the brightest thing in the picture.
+    static func soften(_ lin: V, _ amount: Float) -> V {
+        let y = luma(lin), e = toEncoded(y)
+        guard e > 0.55 else { return lin }
+        return lin * (toLinear(e - 0.215 * amount * smooth(0.55, 0.95, e)) / y)
+    }
+
+    /// One color through the sliders, in this order: highlights turned down, then in scene light exposure, warmth and tint, highlights turned up and shadows, contrast, look, saturation. Then the display curve rolls the lights off.
     static func run(_ input: V, _ t: Tune) -> V {
         if t.isZero { return input }
         let enc = clamp(input), r = t.recipe, lin = linear(enc)
-        var s = scene(lin)
+        var s = scene(t.highlights < 0 ? soften(lin, -t.highlights) : lin)
         let exposure = 1.5 * t.exposure + (r?.exposure ?? 0)
         if exposure != 0 { s *= exp2f(exposure) }
         if t.warmth != 0 || t.tint != 0 {
             let gain = V(exp2f(0.4 * t.warmth), exp2f(-0.22 * t.tint), exp2f(-0.4 * t.warmth)), after = luma(s * gain)
             s *= gain * (after > 0 ? luma(s) / after : 1)
         }
-        if t.highlights != 0 || t.shadows != 0, luma(s) > 0 {
+        if t.highlights > 0 || t.shadows != 0, luma(s) > 0 {
             let y = luma(s), stops = log2f(y) - pivot
-            s = brighten(s, y, stops, exp2f(2 * t.highlights * smooth(0, 4, stops) + 1.5 * t.shadows * (1 - smooth(-3.5, 0.5, stops))))
+            s = brighten(s, y, stops, exp2f(2 * max(t.highlights, 0) * smooth(0, 4, stops) + 1.5 * t.shadows * (1 - smooth(-3.5, 0.5, stops))))
         }
         // Contrast in stops around mid grey, on brightness only: hue and saturation stay.
         let k = (t.contrast >= 0 ? 1 + 0.5 * t.contrast : 1 + 0.4 * t.contrast) * (r?.contrast ?? 1)
@@ -258,7 +270,7 @@ package enum GradeTools {
             let y = luma(s), stops = log2f(y) - pivot
             s = brighten(s, y, stops, exp2f(stops * (k - 1)))
         }
-        if let r { s = look(s, r, skin: skinWeight(oklab(lin))) }
+        if let r { s = look(s, r, skin: skinWeight(oklab(lin)), bright: toEncoded(luma(lin))) }
         if t.saturation != 0, luma(s) > 0 {
             let y = luma(s)
             var l = oklab(s)
