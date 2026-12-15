@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.55 (2026-12-14)
+
+- Picture, with an iPhone that has two lenses: a 0.5x button for its wider lens. Before, nothing in the app could choose it (ARI-610).
+- Picture, Zoom: the Wide button is now 1x, and the zoom you are on is filled in instead of greyed out.
+
 ## 1.54 (2026-12-13)
 
 - Settings, AI, Frame expansion: Uses (KIE) and Model, GPT Image 2.6 (the default) or Nano Banana 3. Both paint only around your frame. Each expansion keeps the model it was made with.

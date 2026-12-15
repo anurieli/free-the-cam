@@ -47,7 +47,7 @@ struct CameraPanel: View {
         .onAppear { model.refreshLook() }
     }
 
-    /// Only what this camera can do. macOS gives apps no lens control, so besides Zoom it is Center Stage and Video Effects.
+    /// Only what this camera can do, besides Zoom: Center Stage and Video Effects.
     @ViewBuilder private var looks: some View {
         let look = model.look
         if !look.isEmpty {
@@ -70,7 +70,7 @@ struct CameraPanel: View {
         }
     }
 
-    /// The slider sticks to Wide and to the steps on the buttons, so it is easy to land on them.
+    /// The slider sticks to 1x and to the steps on the buttons, so it is easy to land on them.
     static func snapped(_ z: Double) -> Double {
         for k in [1.0, 1.5, 2.0, 3.0] where abs(z - k) < (k == 1 ? 0.08 : 0.05) { return k }
         return z
@@ -79,6 +79,17 @@ struct CameraPanel: View {
     /// Looking at the middle is easy to land on too.
     static func centered(_ v: Double) -> Double { abs(v) < 0.06 ? 0 : v }
 
+    /// The one in use is filled in. Changing lens waits for the take to end.
+    @ViewBuilder private func zoomButton(_ k: Double, _ z: Double) -> some View {
+        let pick = CameraLook.pick(k)
+        let on = pick.ultraWide == model.look.ultraWideOn && abs(z - pick.zoom) < 0.01
+        let button = Button(String(format: "%g", k) + "x") { model.pickZoom(k) }
+            .controlSize(.small)
+            .disabled(model.state != .idle && pick.ultraWide != model.look.ultraWideOn)
+            .howTo("Zoom the picture", k < 1 ? "The iPhone\'s wider lens." : nil)
+        if on { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+    }
+
     /// Zoom in on the picture. The camera still records all of it: only the finished picture is cropped, so it can be changed later.
     @ViewBuilder private var zoom: some View {
         let z = scene.zoom
@@ -86,16 +97,11 @@ struct CameraPanel: View {
             HStack {
                 Text("Zoom")
                 Slider(value: Binding(get: { z }, set: { model.setZoom(Self.snapped($0)) }), in: 1...SceneLayout.mostZoom)
-                Text(String(format: "%.1fx", z)).monospacedDigit().frame(width: 38, alignment: .trailing)
+                Text(String(format: "%.1fx", model.look.shown(z))).monospacedDigit().frame(width: 38, alignment: .trailing)
             }
             .howTo("Zoom the picture", "Zooms in on the middle of the picture. The camera still records all of it.")
             HStack(spacing: 6) {
-                ForEach([1.0, 1.5, 2.0, 3.0], id: \.self) { k in
-                    Button(k == 1 ? "Wide" : String(format: "%g", k) + "x") { model.setZoom(k) }
-                        .buttonStyle(.bordered).controlSize(.small)
-                        .disabled(abs(z - k) < 0.01)
-                        .howTo("Zoom the picture")
-                }
+                ForEach(model.look.zoomButtons, id: \.self) { k in zoomButton(k, z) }
             }
             if z > 1.0001 {
                 HStack {

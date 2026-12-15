@@ -33,4 +33,27 @@ final class CameraLookTests: XCTestCase {
     func testNoCameraShowsNothing() {
         XCTAssertTrue(CameraLook.make(selected: nil, centerStageOn: true).isEmpty)
     }
+
+    func testTwoLensPhoneNamesZoomAsThePhoneDoes() {
+        let near = CameraTraits(id: "p", name: "iPhone Camera", model: "iPhone16,1", ultraWide: true)
+        let far = CameraTraits(id: "p", name: "iPhone Camera", model: "iPhone16,1", ultraWide: true, ultraWideOn: true)
+        let one = CameraLook.make(selected: near, centerStageOn: false), half = CameraLook.make(selected: far, centerStageOn: false)
+        XCTAssertEqual(one.zoomButtons, [0.5, 1, 1.5, 2, 3])
+        XCTAssertEqual(one.shown(1), 1)
+        XCTAssertEqual(half.shown(1), 0.5, "The 0.5x lens with no zoom")
+        XCTAssertEqual(half.shown(2), 1, "Zoomed into the 0.5x lens")
+    }
+
+    func testOneLensCameraHasNoHalf() {
+        let look = CameraLook.make(selected: webcam, centerStageOn: false)
+        XCTAssertEqual(look.zoomButtons, [1, 1.5, 2, 3])
+        XCTAssertEqual(look.shown(1.5), 1.5)
+    }
+
+    func testZoomButtonPicksTheLens() {
+        XCTAssertEqual(CameraLook.pick(0.5).ultraWide, true)
+        XCTAssertEqual(CameraLook.pick(0.5).zoom, 1, "0.5x is the whole of the wider lens")
+        XCTAssertEqual(CameraLook.pick(2).ultraWide, false)
+        XCTAssertEqual(CameraLook.pick(2).zoom, 2)
+    }
 }
