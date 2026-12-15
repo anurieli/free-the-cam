@@ -118,7 +118,7 @@ final class IdeaTests: XCTestCase {
         let b = try store.update(a.id, .init(title: "New: \"one\"", script: "Line one.\n\n# Part two\n\nMore.", seen: a.version))
         XCTAssertEqual([b.title, b.thought, b.script], ["New: \"one\"", a.thought, "Line one.\n\n# Part two\n\nMore."])
         let now = without(try bytes("new/a.md"))
-        XCTAssertEqual(now, text.replacingOccurrences(of: "title: Old", with: #"title: "New: \"one\"""#) + "\n## Script\n\nLine one.\n\n# Part two\n\nMore.\n\(Idea.endOfScript)\n")
+        XCTAssertEqual(now, text.replacingOccurrences(of: "title: Old", with: #"title: "New: \"one\"""#).replacingOccurrences(of: "# Old", with: "# New: \"one\"") + "\n## Script\n\nLine one.\n\n# Part two\n\nMore.\n\(Idea.endOfScript)\n")
         // A shorter one, and text someone wrote after it stays.
         try Data((try bytes("new/a.md") + "\n## Posted\nno\n").utf8).write(to: at("new/a.md"))
         let c = try store.update(b.id, .init(script: "Short.", seen: b.version))
@@ -127,6 +127,101 @@ final class IdeaTests: XCTestCase {
         // The script can be emptied, and the thought changed, around it.
         let d = try store.update(c.id, .init(thought: "Other.", script: "", seen: c.version))
         XCTAssertEqual([d.thought, d.script, d.rest], ["Other.", "", "## Posted\nno"])
+    }
+
+    /// The heading that is the title is the title, not a part of the thought.
+    func testTitleFromAHeading() throws {
+        for end in ["\n", "\r\n"] {
+            func e(_ s: String) -> String { s.replacingOccurrences(of: "\n", with: end) }
+            let cases: [(file: String, title: String, thought: String)] = [
+                ("#  Old one #  \n\nWhy not.\n", "Old one", "Why not."),
+                ("\u{FEFF}# Old one\nWhy not.", "Old one", "Why not."),
+                ("---\nmine: x\n---\n\n# Old one\n\nWhy not.\n\n## More\n\n# Another\n", "Old one", "Why not.\n\n## More\n\n# Another"),
+                ("---\ntitle: Old one\n---\n# Old one\n\nWhy not.\n", "Old one", "Why not."),
+                ("---\nname: Old one\n---\n# old one\n\nWhy not.\n", "Old one", "Why not."),
+                ("---\ntitle: Old one\n---\n# Another start\n\nWhy not.\n", "Old one", "# Another start\n\nWhy not."),
+                ("Above.\n\n\n# Old one\n\nBelow.\n", "Old one", "Above.\n\nBelow."),
+                ("```\n# not a title\n```\n\n# Old one\n", "Old one", "```\n# not a title\n```"),
+                ("# Old one", "Old one", ""),
+            ]
+            for (n, c) in cases.enumerated() {
+                let path = "new/h\(n).md", id = "file:idea/h\(n).md", heading = c.file.components(separatedBy: "\n").first { $0.contains("# ") && $0.lowercased().contains("old one") }
+                func fresh() throws -> Idea { try put(path, e(c.file)); return try store.get(id) }
+                let a = try fresh()
+                XCTAssertEqual([a.title, a.thought], [c.title, c.thought], "\(n)")
+                // Other words, or a script: the heading's bytes stay, and it is still the title.
+                let b = try store.update(id, .init(thought: "New.\n\nTwo.", script: "Hello.", seen: a.version))
+                XCTAssertEqual([b.title, b.thought, b.script], [c.title, "New.\n\nTwo.", "Hello."], "\(n)")
+                if let heading { XCTAssertTrue(try bytes(path).contains(heading.replacingOccurrences(of: "\u{FEFF}", with: "")), "\(n)") }
+                // Another title leaves one, and the thought where it was.
+                let t = try store.update(id, .init(title: "Brand new", seen: try fresh().version)), now = try bytes(path)
+                XCTAssertEqual([t.title, t.thought], ["Brand new", c.thought], "\(n)")
+                XCTAssertFalse(now.lowercased().contains("old one"), "\(n): \(now)")
+                XCTAssertEqual(now.contains("title: ") && !c.file.contains("title: "), false, "\(n): a heading is enough")
+                // Both, and nothing.
+                let both = try store.update(id, .init(title: "C#", thought: "", seen: try fresh().version))
+                XCTAssertEqual([both.title, both.thought], ["C#", ""], "\(n)")
+            }
+        }
+        // Only the heading's words change.
+        try put("new/x.md", "Above.\n\n\n#  Old  \n\n\nBelow.   \n")
+        let x = try store.update("file:idea/x.md", .init(title: "New", seen: try store.get("file:idea/x.md").version))
+        XCTAssertTrue(try bytes("new/x.md").hasSuffix("---\nAbove.\n\n\n#  New\n\n\nBelow.   \n"))
+        // What didn't change on one side of it stays there.
+        try store.update(x.id, .init(thought: "Above.\n\nOther.", seen: x.version))
+        XCTAssertTrue(try bytes("new/x.md").hasSuffix("---\nAbove.\n\n\n#  New\n\n\nOther.\n"))
+        // A program that writes the title at the top of the thought again doesn't make two.
+        let y = try store.update(x.id, .init(thought: "# New\n\nAll of it.", seen: try store.get(x.id).version))
+        XCTAssertEqual([y.title, y.thought], ["New", "All of it."])
+        XCTAssertEqual(try bytes("new/x.md").components(separatedBy: "New").count, 2)
+        // A heading in the thought is not a new title for a file that is named by its name.
+        try put("new/plain.md", "Words.\n")
+        let p = try store.update("file:idea/plain.md", .init(thought: "# Big\n\nWords.", seen: try store.get("file:idea/plain.md").version))
+        XCTAssertEqual([p.title, p.thought], ["plain", "# Big\n\nWords."])
+        // A new one keeps no second title either.
+        let made = try store.add(title: "Slow", thought: "# Slow\n\nMornings.")
+        XCTAssertEqual([made.title, made.thought], ["Slow", "Mornings."])
+    }
+
+    /// Where it came from is the person's words too. What can't be read is never written over.
+    func testSourceAndOddFields() throws {
+        let a = try store.add(title: "A", source: "A walk")
+        trouble(.needsVersion) { try store.update(a.id, .init(source: "Mine")) }
+        let b = try store.update(a.id, .init(source: "Yours", seen: a.version))
+        XCTAssertEqual(b.source, "Yours")
+        trouble(.changed) { try store.update(a.id, .init(source: "Mine", seen: a.version)) }
+        XCTAssertEqual(try store.get(a.id).source, "Yours")
+        let c = try store.add(title: "C")
+        XCTAssertEqual(try store.update(c.id, .init(source: "First")).source, "First", "The first needs nothing")
+
+        for (n, field) in ["source:\n  - one\n  - two", "source: [one, two]", "source: [[A note]]", "source:\n  url: x\n  by: y", "source:\n  some key: x", "source: {url: x}", "source: []"].enumerated() {
+            let text = "---\ntitle: T\n\(field)\n---\n\nWords.\n", path = "new/s\(n).md", id = "file:idea/s\(n).md"
+            try put(path, text)
+            let i = try store.get(id)
+            XCTAssertNil(i.source)
+            trouble(.odd("source")) { try store.update(id, .init(source: "Mine", seen: i.version)) }
+            trouble(.odd("source")) { try store.update(id, .init(thought: "x", source: "", seen: i.version)) }
+            XCTAssertEqual(try bytes(path), text)
+            // Anything else still works around it.
+            try store.update(id, .init(title: "U", thought: "More.", seen: i.version))
+            XCTAssertTrue(try bytes(path).contains("\n\(field)\n"), field)
+        }
+        for (n, field) in ["title: [Draft] It", "title:\n  - a\n  - b", "title:\n  en: a"].enumerated() {
+            for body in ["Words.\n", "# Heading\n\nWords.\n"] {
+                let text = "---\n\(field)\n---\n\(body)", path = "new/t\(n).md", id = "file:idea/t\(n).md"
+                try put(path, text)
+                let i = try store.get(id)
+                trouble(.odd("title")) { try store.update(id, .init(title: "Mine", seen: i.version)) }
+                XCTAssertEqual(try bytes(path), text)
+                try store.update(id, .init(thought: "Other.", seen: i.version))
+                XCTAssertTrue(try bytes(path).contains("\(field)\n"), field)
+            }
+        }
+        // The links are kept the same way.
+        let text = "---\nftc_links:\n  a: b\n---\nx\n"
+        try put("new/l.md", text)
+        trouble(.odd("ftc_links")) { try store.update("file:idea/l.md", .init(add: [.links: ["https://example.com"]])) }
+        XCTAssertEqual(try bytes("new/l.md"), text)
     }
 
     func testScriptBetweenHeadings() throws {

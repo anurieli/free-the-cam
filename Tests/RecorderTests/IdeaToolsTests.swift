@@ -63,6 +63,10 @@ final class IdeaToolsTests: XCTestCase {
         let good = try await call(on, "update_idea", ["id": id, "thought": "Other.", "version": try XCTUnwrap(object(read.text)["version"])])
         XCTAssertFalse(good.wrong, good.text)
 
+        let source = try await call(on, "update_idea", ["id": id, "source": "Somewhere else"])
+        XCTAssertTrue(source.wrong && source.text.contains("version"))
+        XCTAssertEqual(try store.get(id).source, "A walk")
+
         let listed = try await call(off, "list_ideas", ["stage": "in_progress", "search": "other SLOW"])
         let one = try XCTUnwrap((object(listed.text)["ideas"] as? [[String: Any]])?.first)
         XCTAssertEqual(one["has_script"] as? Bool, true)

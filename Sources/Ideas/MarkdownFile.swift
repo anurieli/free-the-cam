@@ -66,7 +66,7 @@ struct MarkdownFile {
 
     enum Value: Equatable { case text(String), list([String]) }
 
-    private static func key(of line: String) -> String? {
+    fileprivate static func key(of line: String) -> String? {
         guard let first = line.unicodeScalars.first, !" \t-#[]{}".unicodeScalars.contains(first) else { return nil }
         if first == "\"" || first == "'" {
             guard let close = line.dropFirst().firstIndex(of: Character(first)), line[line.index(after: close)...].drop(while: { $0 == " " }).first == ":" else { return nil }
@@ -98,6 +98,12 @@ struct MarkdownFile {
     }
 
     func has(_ key: String) -> Bool { place(of: key) != nil }
+    /// There, and not as plain words: a list, or fields of its own.
+    func isOdd(_ key: String) -> Bool {
+        guard has(key) else { return false }
+        if case .text? = value(key) { return false }
+        return true
+    }
 
     func value(_ key: String) -> Value? {
         guard let at = place(of: key) else { return nil }
@@ -199,8 +205,34 @@ struct MarkdownFile {
         let level = line.prefix { $0 == "#" }.count, rest = line.dropFirst(level)
         guard (1...6).contains(level), rest.isEmpty || rest.first == " " || rest.first == "\t" else { return nil }
         var words = rest.trimmingCharacters(in: .whitespaces)
-        while words.hasSuffix("#") { words.removeLast() }
+        // Marks at the end close it only after a space: "# C#" is about C#.
+        let open = words.reversed().drop { $0 == "#" }
+        if open.isEmpty || open.first == " " || open.first == "\t" { words = String(open.reversed()) }
         return (level, words.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// The first big heading that says something. What is between ``` is code.
+    static func bigHeading(_ lines: [String]) -> (at: Int, text: String)? {
+        var fence: String?
+        for (i, line) in lines.enumerated() {
+            let start = String(line.drop { $0 == " " }.prefix(3))
+            if let open = fence { if start == open { fence = nil }; continue }
+            if start == "```" || start == "~~~" { fence = start; continue }
+            if let h = heading(line), h.level == 1, !h.text.isEmpty { return (i, h.text) }
+        }
+        return nil
+    }
+
+    /// Other words in a heading. Its marks, its spaces and how its line ends stay.
+    mutating func setHeading(_ line: Int, _ words: String) {
+        let old = lines[line], text = Self.text(old), marks = text.prefix { $0 == "#" }, gap = text.dropFirst(marks.count).prefix { $0 == " " || $0 == "\t" }
+        let end = old.suffix(old.last == Self.newline ? (old.dropLast().last == 13 ? 2 : 1) : 0)
+        let closes = words.hasSuffix("#") || text.dropFirst(marks.count).trimmingCharacters(in: .whitespaces).hasSuffix(" #")
+        let new = String(marks) + (gap.isEmpty ? " " : String(gap)) + words + (closes ? " #" : "")
+        var bytes: [UInt8] = old.starts(with: Self.mark) ? Self.mark : []
+        bytes += Array(new.utf8)
+        bytes += end
+        lines[line] = bytes
     }
 }
 
@@ -249,7 +281,7 @@ enum YAML {
                 return .list(filled.filter { $0.hasPrefix("- ") }.map { var s = $0.dropFirst(2).drop { $0 == " " }; return scalar(&s, ends: []) })
             }
             // Fields inside a field aren't anything this reads.
-            if filled[0].range(of: #"^[^\s"']+:(\s|$)"#, options: .regularExpression) != nil { return nil }
+            if MarkdownFile.key(of: filled[0]) != nil { return nil }
             return .text(filled.joined(separator: " "))
         default:
             var all = ([start] + rest.filter { !$0.isEmpty }).joined(separator: " ")[...]

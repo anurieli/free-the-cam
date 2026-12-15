@@ -40,6 +40,8 @@ enum ContentRoom: String, CaseIterable, Identifiable {
     @Published var problem: String?
     /// The idea that is open in Ideas.
     @Published var open: String?
+    /// The words of the open idea. They are kept here, so they outlive the room when they can't be saved.
+    @Published var draft: IdeaDraft? { didSet { saved = draft?.$idea.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() } } }
     /// The folders were read at least once.
     @Published private(set) var isRead = false
 
@@ -48,13 +50,15 @@ enum ContentRoom: String, CaseIterable, Identifiable {
     weak var library: LibraryFeed? { didSet { listen() } }
 
     let defaults: UserDefaults
-    private var feeds: Set<AnyCancellable> = [], settings: AnyCancellable?
+    private var feeds: Set<AnyCancellable> = [], settings: AnyCancellable?, saved: AnyCancellable?, quits: AnyCancellable?
     private var watch: FolderWatch?, watched: [URL] = [], reading = 0
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         settings = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: DispatchQueue.main)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.follow() } }
+        // The app quits, whatever room it is in.
+        quits = NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification).sink { [weak self] _ in MainActor.assumeIsolated { self?.draft?.saveNow() } }
     }
 
     var store: IdeaStore? { ContentFolders.ideas(defaults) }
@@ -63,7 +67,8 @@ enum ContentRoom: String, CaseIterable, Identifiable {
     func shows(_ room: ContentRoom) -> Bool {
         switch room {
         case .home: return !waiting.isEmpty || jobs.map { !$0.working.isEmpty || !$0.toReview.isEmpty } ?? false || !(library?.newest.isEmpty ?? true)
-        case .ideas: return store != nil
+        // Words that aren't saved keep the room, also when its folder isn't picked any more.
+        case .ideas: return store != nil || draft?.change != nil
         case .skills: return !skills.isEmpty
         case .styles: return !styles.isEmpty
         }

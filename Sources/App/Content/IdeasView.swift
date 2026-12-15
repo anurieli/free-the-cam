@@ -9,8 +9,6 @@ struct IdeasView: View {
     var now: Date?
     @State private var search = ""
     @State private var stage = Idea.Stage.idea
-    /// The words of the one that is open.
-    @State private var draft: IdeaDraft?
     @State private var naming = false
     @State private var newTitle = ""
     @Environment(\.fit) private var fit
@@ -20,6 +18,7 @@ struct IdeasView: View {
         return all.filter { i in i.stage == stage && words.allSatisfy { w in [i.title, i.thought, i.script, i.source ?? ""].contains { $0.localizedCaseInsensitiveContains(w) } } }
     }
 
+    private var draft: IdeaDraft? { content.draft }
     private var shown: [Idea] { Self.found(content.ideas, stage, search) }
 
     var body: some View {
@@ -47,9 +46,12 @@ struct IdeasView: View {
                 }
             }
         }
-        .onAppear { content.follow(); arrive() }
-        .onDisappear { leave() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in draft?.saveNow() }
+        .onAppear {
+            content.follow()
+            if draft?.change == nil { content.draft = nil }
+            arrive()
+        }
+        .onDisappear { if let draft { Task { await draft.save() } } }
         .onChange(of: content.open) { _, _ in arrive() }
         .onChange(of: content.ideas) { _, _ in arrive() }
         .onChange(of: stage) { _, _ in if draft?.idea.stage != stage { select(shown.first) } }
@@ -70,7 +72,7 @@ struct IdeasView: View {
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
                 }
-                if shown.isEmpty, content.isRead {
+                if shown.isEmpty, content.isRead, !content.gone.contains(stage) {
                     Text(search.isEmpty ? "Nothing here yet." : "No idea has those words.").font(.kit(.body)).padding(.horizontal, 15).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading).readingGlass(16)
                 }
             }
@@ -92,7 +94,7 @@ struct IdeasView: View {
         guard !title.isEmpty else { return }
         naming = false
         search = ""
-        Task { if let new = await content.add(title: title) { stage = .idea; content.open = new.id; select(new) } }
+        Task { if let new = await content.add(title: title) { select(new) } }
     }
 
     // MARK: The one that is open
@@ -100,31 +102,37 @@ struct IdeasView: View {
     /// By its file: an old idea gets its id with the first save.
     private func isOpen(_ idea: Idea) -> Bool { draft.map { $0.idea.file == idea.file } ?? false }
 
+    /// Another idea opens once the words of this one are saved. If they can't be, this one stays, and says why.
     private func select(_ idea: Idea?) {
         if let idea, isOpen(idea) { return }
-        leave()
-        draft = idea.flatMap { i in content.store.map { IdeaDraft(i, store: $0) } }
-        content.open = idea?.id
+        guard let draft, draft.change != nil else { return show(idea) }
+        Task {
+            while draft.change != nil {
+                guard await draft.save() else {
+                    content.open = draft.idea.id
+                    return stage = draft.idea.stage
+                }
+            }
+            show(idea)
+        }
     }
 
-    private func leave() {
-        guard let draft, draft.change != nil else { return }
-        // What can't be saved is said at the top: the page is gone.
-        Task { if await !draft.save() { content.problem = draft.problem ?? "Your last words in \(draft.idea.title) were not saved, because the file changed meanwhile." } }
+    private func show(_ idea: Idea?) {
+        content.draft = idea.flatMap { i in content.store.map { IdeaDraft(i, store: $0) } }
+        content.open = idea?.id
+        if let idea { stage = idea.stage }
     }
 
     /// What was asked for from Home, or the first one. Words that aren't saved are never swapped for the file's.
     private func arrive() {
-        if let open = content.open, let idea = content.ideas.first(where: { $0.id == open }), !isOpen(idea), draft?.idea.id != open {
-            stage = idea.stage
-            return select(idea)
-        }
-        if let draft {
-            if let now = content.ideas.first(where: { $0.id == draft.idea.id || $0.file == draft.idea.file }) {
-                draft.follow(now)
-                if now.stage != stage, content.open == now.id { stage = now.stage }
-            } else if content.isRead, draft.change == nil { select(shown.first) }
-        } else { select(shown.first) }
+        if let open = content.open, let idea = content.ideas.first(where: { $0.id == open }), !isOpen(idea), draft?.idea.id != open { return select(idea) }
+        guard let draft else { return select(shown.first) }
+        if let now = content.ideas.first(where: { $0.id == draft.idea.id || $0.file == draft.idea.file }) {
+            draft.follow(now)
+            if now.stage != stage, content.open == now.id { stage = now.stage }
+            // Its folder is back.
+            if draft.problem != nil { Task { await draft.save() } }
+        } else if content.isRead, draft.change == nil { select(shown.first) }
     }
 }
 
@@ -190,7 +198,18 @@ private struct IdeaPage: View {
             }
             .padding(12).frame(maxWidth: .infinity, alignment: .leading).plate().padding(.top, 12)
         } else if let problem = draft.problem {
-            Label(problem, systemImage: "exclamationmark.circle.fill").font(.kit(.body)).padding(12).frame(maxWidth: .infinity, alignment: .leading).plate().padding(.top, 12)
+            VStack(alignment: .leading, spacing: 8) {
+                Label(problem, systemImage: "exclamationmark.circle.fill").font(.kit(.body))
+                if draft.change != nil {
+                    Text("What you wrote here isn't saved yet. It stays here until it is.").font(.kit(.small)).foregroundStyle(.quiet)
+                    HStack(spacing: 8) {
+                        Button("Try again") { Task { await draft.save(); await content.read() } }.help("Saves your words now.")
+                        Button("Drop my changes") { draft.drop() }.help("Goes back to what was last saved. What you wrote since is gone.")
+                    }
+                    .buttonStyle(.pill)
+                }
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading).plate().padding(.top, 12)
         }
     }
 

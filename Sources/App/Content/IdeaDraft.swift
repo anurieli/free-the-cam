@@ -12,7 +12,7 @@ import SwiftUI
     @Published private(set) var isConflict = false
     @Published private(set) var problem: String?
     private let store: IdeaStore
-    private var saving = false
+    private var saving: Task<Bool, Never>?
 
     init(_ idea: Idea, store: IdeaStore) {
         self.idea = idea
@@ -33,15 +33,25 @@ import SwiftUI
         return c.title == nil && c.thought == nil && c.script == nil ? nil : c
     }
 
-    /// false: something is left that isn't saved.
+    /// false: something is left that isn't saved. One save at a time: who asks meanwhile waits for it.
     @discardableResult func save() async -> Bool {
-        guard !saving, !isConflict else { return false }
-        saving = true
-        defer { saving = false }
+        if let saving { return await saving.value }
+        let task = Task { [self] in
+            defer { saving = nil }
+            return await write()
+        }
+        saving = task
+        return await task.value
+    }
+
+    private func write() async -> Bool {
+        guard !isConflict else { return false }
         while let change {
             let id = idea.id, store = store
             switch await Task.detached(priority: .userInitiated, operation: { Result { try store.update(id, change) } }).value {
             case .success(let new):
+                // The title as a heading isn't kept in the thought too. If nothing was typed meanwhile, the page shows what was kept.
+                if let sent = change.thought, thought == sent, Idea.clean(sent) != new.thought { thought = new.thought }
                 idea = new
                 problem = nil
             case .failure(Idea.Trouble.changed):
@@ -62,17 +72,24 @@ import SwiftUI
 
     /// The file was read again. Words the person hasn't touched follow it.
     func follow(_ new: Idea) {
-        guard !saving, !isConflict, new != idea else { return }
+        guard saving == nil, !isConflict, new != idea else { return }
         guard change != nil else { return take(new) }
         // Other words in the file: the next save finds out, and asks.
         if new.version == idea.version { idea = new }
     }
 
+    /// Goes back to the words that were last saved.
+    func drop() {
+        isConflict = false
+        problem = nil
+        take(idea)
+    }
+
     private func take(_ new: Idea) {
-        idea = new
         if title != new.title { title = new.title }
         if Idea.clean(thought) != new.thought { thought = new.thought }
         if Idea.clean(script) != new.script { script = new.script }
+        idea = new
     }
 
     /// After a conflict: the person's words, or the file's.

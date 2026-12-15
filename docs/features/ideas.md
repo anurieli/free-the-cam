@@ -5,11 +5,13 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 ## Rules
 
 - All of it comes from the person's own files, in folders they pick in Settings, Content. There is no default folder. Without its folder a room isn't there, and Skills and Styles also need something in them. Home is there while an idea is waiting, or there is a job, a video to review or a new clip. Takes alone don't make a Home: they are in the Cutting room.
-- The app opens at Home if Home had something the last time, else at Record, as it always did. It never jumps to Home by itself. When the room you are in loses its folder, you are back at Record.
+- The app opens at Home if Home had something the last time, else at Record, as it always did. It never jumps to Home by itself. When the room you are in loses its folder, you are back at Record, unless something you wrote in an idea isn't saved yet: then you stay.
 - Nothing is made up. Every number on Home is counted from something that is there. A part with nothing in it isn't shown, and a button that needs jobs or the library isn't either until they are connected.
 - Home greets with the Mac user's first name. The line under it says the one thing that needs the person first: a job with a question, then videos to review, then today's takes with no cuts, then ideas.
 - An idea is a Markdown file, or a folder with an `index.md`. [What is in it](../FORMAT.md#an-idea). Its stage is the folder it is in, so moving it to another stage moves its file. Looking at an idea never writes to it.
-- The title, the thought and the script are edited right on the page and saved a second after the last letter, when another idea is opened, and when the app quits.
+- The title, the thought and the script are edited right on the page and saved a second after the last letter, when another idea or room is opened, and when the app quits.
+- One idea has one title. When it is a heading in the file, it isn't in the thought too, and a new title changes that heading.
+- Words that can't be saved, as when the disk with the folder is unplugged, stay on the page with the reason. No other idea opens over them, and they are still there after a look at another room. They are saved when the folder is back, with Try again, or given up with Drop my changes.
 - Nobody's words are lost. If the file changed while the person was writing, nothing is saved until they pick Keep mine or Use the file's. A new link, or a take added by the app, is not a conflict.
 - What Claude or another program adds shows up by itself, under Ideas waiting on Home, with who added it. If nobody is written down, no one is named.
 - Write a script opens Generate Script with the idea in it. The script that is used goes into the idea if it has none. Its own file stays too.
@@ -36,7 +38,10 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 | 2026-12-15 | Small words over the bright part of the wallpaper were hard to read. | The panels with small words are a step darker. |
 | 2026-12-15 | The rooms were built and could not be reached, and Home with nothing in it would have greeted everyone who only records. | A row in the sidebar for each, only with something in it. Without folders the app looks and opens as before. |
 | 2026-12-15 | On Styles, See the video went onto a second line and made the cards uneven. | Shorter words, always on one row: Use this style, Open, Watch. |
+| 2026-12-15 | Files that start with their title as a heading showed it twice, and a new title left two that disagreed. | That heading is the title, and changes with it. |
+| 2026-12-15 | If the folder went away while something was typed, the room could close, or another idea could open, over words that weren't saved. | The words outlive the room, and the page stays and says why. |
+| 2026-12-15 | A program could replace where an idea came from without having read it, also when it was a list. | It needs the version, like the other words. What the app can't read it doesn't write over. |
 
 ## Code
 
-`IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `IdeaDraft` the words being written, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter` and `content.library`. They are nil until those parts set them.
+`IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `IdeaDraft` the words being written, kept by `ContentModel` so they outlive the room, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter` and `content.library`. They are nil until those parts set them.

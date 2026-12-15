@@ -22,7 +22,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 - A program can point at transcript lines or words instead of times. Lines keep their numbers when something is cut.
 - What was recorded into a take in place of something else isn't in the transcript it gets.
 - `get_color` shows the color of both cameras, the looks and the LUTs there are, and only looks. `set_color` changes one camera's color, and only what it is given. It needs Let agents edit directly, like every other edit, and the person can undo it. Color is never in the recording.
-- `list_ideas` and `get_idea` read the person's [ideas](../ideas.md), and `add_idea` writes a new one, with who added it. They need only the folders picked in Settings, Content. `update_idea` changes, links or moves one, and needs Let agents edit directly. To replace words it has to say which version it read. There is no tool to delete one.
+- `list_ideas` and `get_idea` read the person's [ideas](../ideas.md), and `add_idea` writes a new one, with who added it. They need only the folders picked in Settings, Content. `update_idea` changes, links or moves one, and needs Let agents edit directly. To replace words, also where the idea came from, it has to say which version it read. There is no tool to delete one.
 
 ## How to
 

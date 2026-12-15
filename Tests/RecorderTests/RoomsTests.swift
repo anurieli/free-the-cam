@@ -109,7 +109,26 @@ final class RoomsTests: XCTestCase {
         XCTAssertEqual(model.state, .idle)
         model.go(.home)
 
+        // The folder is taken away while something isn't saved: the room stays until it is.
+        model.go(.ideas)
+        let draft = IdeaDraft(try XCTUnwrap(model.content.ideas.first), store: try XCTUnwrap(model.content.store)), away = dir.appendingPathExtension("away")
+        model.content.draft = draft
+        draft.thought = "Typed."
+        try FileManager.default.moveItem(at: dir, to: away)
+        defer { try? FileManager.default.removeItem(at: away) }
         defaults.removeObject(forKey: key)
+        try await wait("It is read again, without the idea") { model.content.ideas.isEmpty }
+        let lost = await draft.save()
+        XCTAssertFalse(lost)
+        XCTAssertNotNil(draft.problem)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(model.room, .ideas)
+        XCTAssertTrue(model.content.shows(.ideas))
+        XCTAssertEqual(draft.thought, "Typed.")
+        try FileManager.default.moveItem(at: away, to: dir)
+        let kept = await draft.save()
+        XCTAssertTrue(kept)
+        XCTAssertTrue(try String(contentsOf: dir.appendingPathComponent("water.md"), encoding: .utf8).hasSuffix("# Water\n\nTyped.\n"))
         try await wait("Without the folder, Record is all there is") { model.room == .record && !model.content.homeWasThere }
         XCTAssertFalse(model.content.shows(.ideas))
         model.closeScript()

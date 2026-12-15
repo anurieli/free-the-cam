@@ -208,6 +208,73 @@ import XCTest
 
     // MARK: Recording from one
 
+    /// The disk goes away while something is typed: the words stay, and are saved when it is back.
+    func testWordsOutliveTheirFolder() async throws {
+        _ = NSApplication.shared
+        let (store, i) = try idea(), other = try store.add(title: "Two", thought: "b")
+        let c = ContentModel(defaults: defaults), fm = FileManager.default
+        await c.read()
+        c.open = i.id
+        let host = NSHostingView(rootView: IdeasView(content: c, library: TakeLibrary(root: root.appendingPathComponent("takes")), actions: .init()).frame(width: 1100, height: 700))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        try await until("It opens") { c.draft?.idea.id == i.id }
+        let draft = try XCTUnwrap(c.draft), folder = try XCTUnwrap(store.folders[.idea]), away = root.appendingPathComponent("unplugged")
+        try fm.moveItem(at: folder, to: away)
+        draft.thought = "Typed."
+        await c.read()
+        XCTAssertEqual(c.gone, [.idea])
+        XCTAssertTrue(c.ideas.isEmpty)
+        try await until("It says why") { draft.problem != nil }
+        XCTAssertTrue(c.draft === draft && c.shows(.ideas))
+        XCTAssertEqual(draft.thought, "Typed.")
+        // Leaving the room keeps them too.
+        window.contentView = NSView()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(c.draft === draft)
+        window.contentView = NSHostingView(rootView: IdeasView(content: c, library: TakeLibrary(root: root.appendingPathComponent("takes")), actions: .init()).frame(width: 1100, height: 700))
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(c.draft === draft)
+        XCTAssertEqual(draft.thought, "Typed.")
+        // Another idea doesn't open over them.
+        let saved = await draft.save()
+        XCTAssertFalse(saved)
+
+        try fm.moveItem(at: away, to: folder)
+        await c.read()
+        try await until("It is saved when the folder is back") { draft.change == nil && draft.problem == nil }
+        XCTAssertEqual(try store.get(i.id).thought, "Typed.")
+        c.open = other.id
+        try await until("And the other one opens") { c.draft?.idea.id == other.id }
+        XCTAssertFalse(window.isVisible)
+    }
+
+    /// An idea asked for while the open one can't be saved waits, and nothing is lost.
+    func testAnotherIdeaWaitsForWordsThatCantBeSaved() async throws {
+        _ = NSApplication.shared
+        let (store, i) = try idea(), other = try store.add(title: "Two", thought: "b"), c = ContentModel(defaults: defaults)
+        await c.read()
+        c.open = i.id
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: IdeasView(content: c, library: TakeLibrary(root: root.appendingPathComponent("takes")), actions: .init()).frame(width: 1100, height: 700))
+        defer { window.close() }
+        try await until("It opens") { c.draft?.idea.id == i.id }
+        let draft = try XCTUnwrap(c.draft)
+        _ = try store.update(i.id, .init(thought: "theirs", seen: i.version))
+        draft.thought = "mine"
+        c.open = other.id
+        try await until("It asks, and stays") { draft.isConflict && c.open == i.id }
+        XCTAssertTrue(c.draft === draft)
+        XCTAssertEqual(draft.thought, "mine")
+        draft.drop()
+        XCTAssertNil(draft.change)
+        c.open = other.id
+        try await until("Then the other one opens") { c.draft?.idea.id == other.id }
+    }
+
     func testTakesAreLinked() async throws {
         let (store, i) = try idea("My title", thought: "Say this.")
         let c = ContentModel(defaults: defaults)

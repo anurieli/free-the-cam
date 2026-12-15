@@ -286,7 +286,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Ideas, skills and styles", group: "Content", note: "Your ideas, what Claude knows how to do, and looks you liked, read from folders you pick in Settings, Content. Each one shows up once its folder is picked.", entries: [
             .init(name: "Home", text: "What needs you, what is being worked on and what came in. A part with nothing in it isn't shown."),
-            .init(name: "Ideas", text: "Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay."),
+            .init(name: "Ideas", text: "Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back."),
             .init(name: "Write down an idea", text: "Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas."),
             .init(name: "Script from an idea", text: "Write a script opens Generate Script with the idea in it. The one you use goes into the idea."),
             .init(name: "Record an idea", text: "Record it puts the idea's script beside the camera. The take you record is linked to the idea."),

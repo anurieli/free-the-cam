@@ -6,6 +6,8 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. Each gets a row in the sidebar once there is something to show. The app opens at Home if Home had something last time, else at Record as before. Jobs and library clips on Home come with those parts.
 - An idea is your own Markdown file. The app changes only the lines it has to, gives it a permanent id the first time it saves something to it, and never deletes one. What is in it: FORMAT.md, An idea.
+- A title written as a heading at the top of an idea's file is the title only, not the start of the thought too. A new title changes that heading.
+- If an idea's folder goes away while you write, your words stay on the page with the reason, and are saved when it is back.
 - Claude can list, read and add ideas. Changing or moving one needs Let agents edit directly.
 - A script that has no file yet can be edited in the script panel without losing its words.
 

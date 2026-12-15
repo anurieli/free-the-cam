@@ -77,6 +77,18 @@ import XCTest
             try await shot(SkillsView(content: content, actions: a), size, "skills" + n, side: side)
             try await shot(StylesView(content: content, actions: a), size, "styles" + n, side: side)
         }
+        // Words that can't be saved, because the folder went away.
+        let folder = root.appendingPathComponent("new"), away = root.appendingPathComponent("away")
+        content.open = first.id
+        content.draft = IdeaDraft(first, store: store)
+        content.draft?.thought += " And what I got back."
+        try fm.moveItem(at: folder, to: away)
+        await content.read()
+        await content.draft?.save()
+        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(IdeasView(content: content, library: library, actions: a), size, "ideas-unsaved" + n, side: side) }
+        try fm.moveItem(at: away, to: folder)
+        content.draft = nil
+        await content.read()
         try await rooms(defaults, root, big, out)
         let s = CGSize(width: 688, height: 420)
         try await picture(ContentSettings(defaults: defaults).background(Color(white: 0.16)).environment(\.colorScheme, .dark), s, "settings-content", out)
@@ -106,16 +118,21 @@ import XCTest
     }
 
     private func picture(_ view: some View, _ size: CGSize, _ name: String, _ out: String) async throws {
+        let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
+        XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, name)
+        XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, name)
         let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
         host.frame = NSRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = host
+        host.layoutSubtreeIfNeeded()
         try await Task.sleep(for: .seconds(1))
         let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: rep)
         try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(name).png"))
-        window.contentView = nil
+        XCTAssertFalse(window.isVisible)
+        window.close()
     }
 }

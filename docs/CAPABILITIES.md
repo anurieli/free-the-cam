@@ -13,6 +13,7 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Read ideas from your own folders, one for each stage, and see changes by themselves | Settings, Content | Tested with made-up files |
 | Write an idea's title, thought and script, saved by itself, changing nothing else in the file | Ideas | Saving tested, typing built |
 | Keep your words and the file's when both changed, and ask | Keep mine, Use the file's | Tested, buttons built |
+| Keep what you wrote when an idea's folder goes away, and save it when it is back | Try again, Drop my changes | Tested by moving the folder away, not with a real disk |
 | Move an idea to another stage, which moves its file | The stages on its page | Tested, buttons built |
 | Two programs changing ideas at the same time lose nothing | Automatic | Tested with two real programs |
 | Write a script from an idea, and put it in the idea | Write a script | Tested without calling an AI, button built |
@@ -626,7 +627,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 Your ideas, what Claude knows how to do, and looks you liked, read from folders you pick in Settings, Content. Each one shows up once its folder is picked.
 
 - **Home**: What needs you, what is being worked on and what came in. A part with nothing in it isn't shown.
-- **Ideas**: Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay.
+- **Ideas**: Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back.
 - **Write down an idea**: Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas.
 - **Script from an idea**: Write a script opens Generate Script with the idea in it. The one you use goes into the idea.
 - **Record an idea**: Record it puts the idea's script beside the camera. The take you record is linked to the idea.

@@ -163,7 +163,7 @@ An idea is one Markdown file with fields at its top, in a folder the person pick
 
 | Field | What it is |
 |---|---|
-| `title` | The title. Without one: `name`, the first big heading, or the file's name |
+| `title` | The title. Without one: `name`, the first big heading (`# ...`) above the script, or the file's name |
 | `source` | Where it came from: words or a web address |
 | `created` | The day it was written. `date` is read too |
 | `type` | `idea`, in files the app makes |
@@ -176,11 +176,11 @@ An idea is one Markdown file with fields at its top, in a folder the person pick
 
 The lists are YAML lists, one thing on a line. `ftc_storyboard` and a heading `## Storyboard` are kept free for later.
 
-**The text.** The thought is everything from the fields to a heading that only says Script. The script is what comes under that heading, up to the next heading that is as big, or up to a line `<!-- end of script -->`, which is written only if the script has such headings itself. What comes after stays as it is.
+**The text.** The thought is everything from the fields to a heading that only says Script, without the heading that is the title. That is the first big heading, if no field says the title, or if the field says the same words. A heading with other words than `title` belongs to the thought. Changing the thought or the script leaves that heading as it is, byte for byte. Changing the title changes the words in the heading and in the field, whichever are there, so a file never has two titles that disagree. The script is what comes under that heading, up to the next heading that is as big, or up to a line `<!-- end of script -->`, which is written only if the script has such headings itself. What comes after stays as it is.
 
-**Files that were there before** open as they are. They have no id, so until something is first saved they are asked for by their place, like `file:idea/<name>`. The first save adds `ftc_schema` and `ftc_id`. A save changes only the lines of what was changed: other fields, comments, empty lines, spaces and the kind of line ending all stay, byte for byte. A file with fields in another form (`+++`) is read and never changed. If two files have the same `ftc_id`, as when one was copied, neither is changed by that id.
+**Files that were there before** open as they are. They have no id, so until something is first saved they are asked for by their place, like `file:idea/<name>`. The first save adds `ftc_schema` and `ftc_id`. A save changes only the lines of what was changed: other fields, comments, empty lines, spaces and the kind of line ending all stay, byte for byte. A file with fields in another form (`+++`) is read and never changed. A `title`, `source` or `ftc_` list written in a shape the app can't read, such as `source` as a list or with fields of its own, is never written over: that change is refused and the file stays as it was. If two files have the same `ftc_id`, as when one was copied, neither is changed by that id.
 
-**Saving.** The new file is written beside the old one, forced onto the disk, and takes its place in one step, with the old one's rights, tags and date made. Programs take turns with a lock (`flock`) on the stage folders themselves, so no lock file is left. Just before the new file takes its place the old one is read again: if an editor saved meanwhile, the change is made again on what is there now. Words only take the place of words for someone who has read them: `version`, from the title, the thought and the script, has to be the one that was read.
+**Saving.** The new file is written beside the old one, forced onto the disk, and takes its place in one step, with the old one's rights, tags and date made. Programs take turns with a lock (`flock`) on the stage folders themselves, so no lock file is left. Just before the new file takes its place the old one is read again: if an editor saved meanwhile, the change is made again on what is there now. Words only take the place of words for someone who has read them: `version`, from the title, the thought, the script and `source`, has to be the one that was read.
 
 ## Training data
 
