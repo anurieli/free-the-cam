@@ -44,7 +44,10 @@ struct MainView: View {
             }
         }
         .background(Color.windowBack)
-        .overlay { if model.showHelp { HowToOverlay(model: model) } }
+        .overlay {
+            LibraryLayer(model: model, library: model.footageRoom)
+            if model.showHelp { HowToOverlay(model: model) }
+        }
         .tourLayer(model.tour, hidden: model.showHelp) { model.explain($0) }
         .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }
         .overlay { if let asked = model.asked { AskedOverlay(asked: asked) { model.asked = nil } } }
@@ -134,6 +137,7 @@ private struct TopBar: View {
         Button { model.showTakes.toggle() } label: { Image(systemName: "sidebar.left") }
             .howTo("Open a take", "Shows or hides your takes.")
             .focusable(false)
+        Button { model.showLibrary() } label: { Image(systemName: "film.stack") }.howTo("The Library").focusable(false)
         pickers.tourStop(.pickers)
     }
 

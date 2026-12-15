@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import Document
 import SwiftUI
@@ -29,12 +30,12 @@ final class FakeFootage: FootageAsking, @unchecked Sendable {
     }
 
     /// Clips a, b and c, one on a card, one of your own takes.
-    static func made(_ pictures: [String: String] = [:]) -> FakeFootage {
+    static func made(_ pictures: [String: String] = [:], film: String = "/p/a.mp4") -> FakeFootage {
         let f = FakeFootage()
         func clip(_ id: String, _ more: String) -> String { #"{"id":"\#(id)","name":"\#(id).MP4","thumbnail":\#(pictures[id].map { "\"\($0)\"" } ?? "null"),\#(more)}"# }
         f.answer("clips", """
             {"schema":"footage.clips/1","sections":["B-roll","Talking","Drone"],"clips":[
-            \(clip("a", #""where":"library","drive":"Films","file":null,"preview":"/p/a.mp4","captured_at":"2026-03-02T10:00:00","duration":12.5,"size":4000000000,"camera":"Cam","title":"Harvest plan","summary":"Planning a dawn shoot.","status":"edit","idea":"farm-film","sections":["Talking"],"topics":["farm","dawn"],"tags":["keep"],"has_transcript":true,"speech":true,"used_in":["Spring film",{"title":"Short one"},7]"#)),
+            \(clip("a", #""where":"library","drive":"Films","file":null,"preview":"\#(film)","captured_at":"2026-03-02T10:00:00","duration":12.5,"size":4000000000,"camera":"Cam","title":"Harvest plan","summary":"Planning a dawn shoot.","status":"edit","idea":"farm-film","sections":["Talking"],"topics":["farm","dawn"],"tags":["keep"],"has_transcript":true,"speech":true,"used_in":["Spring film",{"title":"Short one"},7]"#)),
             \(clip("b", #""where":"library","drive":"Films","file":null,"preview":"/p/b.mp4","captured_at":"2026-03-03T10:00:00","duration":90,"size":1000,"camera":"Cam","title":"Café window","sections":["B-roll"],"topics":["city"],"used_in":[]"#)),
             \(clip("c", #""where":"inbox","file":"/i/c.mp4","captured_at":"2026-03-01T10:00:00","duration":3,"camera":"Phone","sections":["B-roll"],"used_in":["Spring film"]"#)),
             {"id":"t","name":"REC_1.mov","take":"REC_1","where":"recorder","file":"/r/REC_1.mov","captured_at":"2026-03-04T10:00:00","duration":60,"title":"My take"},
@@ -436,5 +437,180 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(c.label, "sunset over town")
         c.title = "Sunset"
         XCTAssertEqual(c.label, "Sunset")
+    }
+
+    // MARK: Going around
+
+    func testKeysNeverDelete() async throws {
+        let f = FakeFootage.made(), m = await room(f)
+        m.openClip("k", at: 2)
+        XCTAssertEqual(m.open, "k")
+        XCTAssertTrue(m.player.player.isMuted)
+        XCTAssertTrue(m.key(51, ""))
+        XCTAssertNotNil(m.question, "It asks")
+        for (code, letter) in [(36, "\r"), (49, " "), (51, ""), (76, "")] { XCTAssertFalse(m.key(UInt16(code), letter)) }
+        XCTAssertNotNil(m.question)
+        XCTAssertEqual(f.calls("delete"), [])
+        XCTAssertTrue(m.key(53, ""))
+        XCTAssertNil(m.question)
+        XCTAssertEqual(m.open, "k")
+        XCTAssertTrue(m.key(123, ""))
+        XCTAssertEqual(m.open, "c", "The clip before it in the grid")
+        XCTAssertTrue(m.key(53, ""))
+        XCTAssertNil(m.open)
+        XCTAssertNil(m.player.file)
+        // On a card, K keeps, D marks for deleting, and each goes on to the next.
+        m.openCard("CARD01")
+        XCTAssertTrue(m.key(40, "k"))
+        XCTAssertTrue(m.key(2, "d"))
+        XCTAssertEqual(m.choices, ["k1": true, "k2": false])
+        XCTAssertEqual(m.choosing, "k3")
+        XCTAssertEqual(f.calls("card"), [])
+    }
+
+    /// A clip opens where the words were said, and plays its preview when its file is gone.
+    func testPlaysFromTheMomentAndFromThePreview() async throws {
+        let video = try await Self.movie(dir.appendingPathComponent("p.mov"), seconds: 4, shade: 120)
+        let f = FakeFootage()
+        f.answer("clips", """
+            {"schema":"footage.clips/1","sections":[],"clips":[{"id":"a","name":"a.MP4","duration":4,"file":"/nothing/a.mp4","preview":"\(video.path)"},{"id":"b","name":"b.MP4","duration":4,"preview":"\(video.path)"},{"id":"c","name":"c.MP4","drive":"Films"}]}
+            """)
+        f.answer("transcript", #"{"transcripts":{"b":[{"start":0,"end":2,"text":"one"},{"start":2,"end":4,"text":"two"}]}}"#)
+        let m = await room(f)
+        m.query = "two"
+        await m.settle()
+        let hit = try XCTUnwrap(m.rows(.all).first)
+        m.openClip(hit.clip.id, at: hit.moment?.start)
+        for _ in 0..<100 where m.player.player.currentTime().seconds < 2.05 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertGreaterThan(m.player.player.currentTime().seconds, 1.9)
+        XCTAssertTrue(m.player.playing)
+        m.query = ""
+        m.openClip("a")
+        for _ in 0..<100 where m.player.file != video { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(m.player.file, video, "Its drive went away")
+        m.openClip("c")
+        XCTAssertNil(m.player.file)
+        m.leave()
+        XCTAssertNil(m.shown)
+        XCTAssertFalse(m.player.playing)
+    }
+
+    static func movie(_ url: URL, seconds: Int, shade: UInt8) async throws -> URL {
+        let writer = try AVAssetWriter(url: url, fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 180])
+        let to = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 320, kCVPixelBufferHeightKey as String: 180])
+        writer.add(input)
+        writer.startWriting()
+        writer.startSession(atSourceTime: .zero)
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 320, 180, kCVPixelFormatType_32BGRA, nil, &buffer)
+        let b = try XCTUnwrap(buffer)
+        CVPixelBufferLockBaseAddress(b, [])
+        memset(CVPixelBufferGetBaseAddress(b), Int32(shade), CVPixelBufferGetDataSize(b))
+        CVPixelBufferUnlockBaseAddress(b, [])
+        for i in 0..<seconds * 10 {
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            to.append(b, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 10))
+        }
+        input.markAsFinished()
+        writer.endSession(atSourceTime: CMTime(value: CMTimeValue(seconds), timescale: 1))
+        await writer.finishWriting()
+        return url
+    }
+
+    func testTheAppAnswersToTheLink() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let plist = try XCTUnwrap(NSDictionary(contentsOf: root.appendingPathComponent("scripts/Info.plist")))
+        let types = try XCTUnwrap(plist["CFBundleURLTypes"] as? [[String: Any]])
+        XCTAssertEqual(types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }, ["freethecam"])
+    }
+
+    func testEveryRoomHasItsHelp() {
+        for p in LibraryPlace.allCases { XCTAssertNotNil(HelpCatalog.section(of: p.help), p.label) }
+    }
+
+    // MARK: Pictures, when RECORDER_SHOTS names a folder
+
+    func testLibraryShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        Look.shared.pick(.dusk)
+        var pictures: [String: String] = [:]
+        for (i, id) in ["a", "b", "c", "k", "p"].enumerated() {
+            let c = try XCTUnwrap(CGContext(data: nil, width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            let colors = [CGColor(srgbRed: 0.95, green: 0.8 - Double(i) * 0.15, blue: 0.3, alpha: 1), CGColor(srgbRed: 0.2, green: 0.3, blue: 0.3 + Double(i) * 0.12, alpha: 1)]
+            c.drawLinearGradient(CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil)!, start: .zero, end: CGPoint(x: 640, y: 360), options: [])
+            let url = dir.appendingPathComponent("\(id).png")
+            try NSBitmapImageRep(cgImage: XCTUnwrap(c.makeImage())).representation(using: .png, properties: [:])?.write(to: url)
+            pictures[id] = url.path
+        }
+        let media = dir.appendingPathComponent("P.ftc/media"), reel = dir.appendingPathComponent("P.ftc/exports/REC_1_reel_v1 - Short")
+        for d in [media, reel] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+        _ = try await Self.movie(reel.appendingPathComponent("short.mov"), seconds: 2, shade: 90)
+        try Data("Hello".utf8).write(to: reel.appendingPathComponent("caption.md"))
+        let film = try await Self.movie(dir.appendingPathComponent("film.mov"), seconds: 8, shade: 150).path
+        let f = FakeFootage.made(pictures, film: film), model = AppModel.shared
+        f.answer("photos", "{\"photos\":[" + (0..<9).map { "{\"id\":\"p\($0)\",\"name\":\"P\($0).JPG\",\"captured_at\":\"2026-03-0\(9 - $0 / 5)T09:00:00\",\"where\":\"\($0 == 0 ? "mac" : "library")\",\"thumbnail\":\"\(pictures["p"]!)\"}" }.joined(separator: ",") + "]}")
+        func made(_ f: FakeFootage?) async -> LibraryModel {
+            let m = LibraryModel(find: { f }, old: { [] })
+            m.use([take("REC_1", "My take", project: media)])
+            m.show(.all)
+            await m.settle()
+            return m
+        }
+        func shot(_ name: String, _ m: LibraryModel, _ size: CGSize = CGSize(width: 1440, height: 900)) async throws {
+            let host = NSHostingView(rootView: LibraryLayer(model: model, library: m).frame(width: size.width, height: size.height).environment(\.colorScheme, .dark))
+            host.frame = NSRect(origin: .zero, size: size)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(1))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("library-\(name).png"))
+        }
+        var m = await made(f)
+        try await shot("all", m)
+        try await shot("small", m, CGSize(width: 900, height: 600))
+        m.query = "tomatoes"
+        await m.settle()
+        try await shot("search", m)
+        m.query = ""
+        m.openClip("a", at: 5)
+        try await shot("clip", m)
+        try await shot("clip-small", m, CGSize(width: 1000, height: 640))
+        try await shot("clip-smallest", m, Fit.smallest)
+        m.closeClip()
+        m.pick("a", range: false)
+        m.pick("b", range: false)
+        m.askDelete([try XCTUnwrap(m.clip("k"))])
+        try await shot("delete", m)
+        m.question = nil
+        m.showsDrives = true
+        try await shot("drives", m)
+        m.show(.broll)
+        m.showsDrives = false
+        try await shot("broll", m)
+        m.show(.finished)
+        try await shot("finished", m)
+        m.watch(m.finished.first)
+        try await shot("watching", m)
+        m.show(.photos)
+        try await shot("photos", m)
+        m.showPhoto("p3")
+        try await shot("photo", m)
+        f.answer("drives", FakeFootage.drives(ask: true))
+        m = await made(f)
+        _ = m.arrive(["CARD01"], recording: false)
+        await m.settle()
+        m.choices["k2"] = false
+        try await shot("card", m)
+        m.leave()
+        try await shot("arrival-line", m)
+        m = await made(nil)
+        try await shot("no-footage", m)
+        m.show(.photos)
+        try await shot("no-footage-photos", m)
     }
 }

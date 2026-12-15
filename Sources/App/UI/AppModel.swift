@@ -162,6 +162,8 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(autoFootage, forKey: "autoFootage") }
     }
     let hasFootage = FootageHandoff.findTool() != nil
+    /// The Library's rooms.
+    let footageRoom = LibraryModel()
     /// Footage keeps a list of the takes, where they are. Nothing is copied.
     @Published var listInFootage = UserDefaults.standard.object(forKey: "listInFootage") as? Bool ?? true {
         didSet {
@@ -432,7 +434,7 @@ final class AppModel: ObservableObject {
         }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
         requestTimer = repeating(0.5) { [weak self] in self?.takeRequests(); self?.edit?.checkPeek(); self?.edit?.checkSoundPeek() }
-        noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera() }
+        noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera(); self?.showWaitingArrivals() }
         useMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
             MainActor.assumeIsolated { self?.lastUse = Date() }
             return event
@@ -539,7 +541,7 @@ final class AppModel: ObservableObject {
     private func checkCamera() {
         guard engine.isOn else { return }
         let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? false
-        if Self.shouldRest(editing: edit != nil, hidden: hidden, following: voice.isOn, idle: Date().timeIntervalSince(lastUse)) { restCamera() }
+        if Self.shouldRest(editing: edit != nil || footageRoom.shown != nil, hidden: hidden, following: voice.isOn, idle: Date().timeIntervalSince(lastUse)) { restCamera() }
     }
 
     /// Returns when both send, or after some seconds. Starting then says what's wrong.
@@ -2188,6 +2190,8 @@ final class AppModel: ObservableObject {
             if showHelp { showHelp = false } else { explain(Hovered.help) }
             return true
         }
+        // Nothing is recorded from the Library by a key that plays a clip there.
+        if footageRoom.shown != nil { return footageRoom.key(event.keyCode, event.charactersIgnoringModifiers?.lowercased() ?? "") }
         if event.keyCode == 53, over != nil {
             cancelOver()
             return true

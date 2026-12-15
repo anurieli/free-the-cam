@@ -151,6 +151,15 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var picked: Set<String> = []
     private var pickedFrom: String?
     @Published var showsDrives = false
+    /// The finished video that is playing.
+    @Published private(set) var watching: FinishedVideo?
+    /// The photo that is shown large.
+    @Published private(set) var photo: String?
+    let player = LibraryPlayer()
+    /// What is picked for the takes on a card: true keeps one.
+    @Published var choices: [String: Bool] = [:]
+    /// The take on a card that K and D are about.
+    @Published var choosing: String?
     /// The card whose takes are on screen to choose from.
     @Published private(set) var card: String?
     /// "Not now" was clicked for these takes.
@@ -334,7 +343,7 @@ final class LibraryModel: ObservableObject {
     private func tidy() {
         let ids = Set(clips.map(\.id))
         picked.formIntersection(ids)
-        if let id = open, !ids.contains(id) { open = nil }
+        if let id = open, !ids.contains(id) { closeAll() }
         if let s = filter.section, !s.isEmpty, !clips.contains(where: { $0.sections.contains(s) }) { filter.section = nil }
     }
 
@@ -413,21 +422,45 @@ final class LibraryModel: ObservableObject {
     func show(_ place: LibraryPlace) {
         if place != shown {
             filter = LibraryFilter()
-            (open, picked, pickedFrom, query) = (nil, [], nil, "")
+            closeAll()
+            (picked, pickedFrom, query) = ([], nil, "")
         }
         let first = shown == nil
         shown = place
         if first { reload() }
     }
 
-    func leave() { (shown, open, card, question, showsDrives) = (nil, nil, nil, nil, false) }
-
-    func openClip(_ id: String, at time: Double? = nil) {
-        start = time
-        open = id
+    func leave() {
+        closeAll()
+        (shown, card, question, showsDrives) = (nil, nil, nil, false)
     }
 
-    func closeClip() { open = nil }
+    private func closeAll() {
+        (open, watching, photo) = (nil, nil, nil)
+        player.close()
+    }
+
+    func openClip(_ id: String, at time: Double? = nil) {
+        guard let clip = clip(id) else { return }
+        start = time
+        open = id
+        player.load(clip.plays, spare: clip.preview, length: clip.length, at: time, play: true)
+    }
+
+    func closeClip() { closeAll() }
+
+    func watch(_ video: FinishedVideo?) {
+        closeAll()
+        watching = video
+        if let video { player.load(video.video, length: 0, play: true) }
+    }
+
+    func showPhoto(_ id: String?) { photo = id }
+
+    private func stepPhoto(_ by: Int) {
+        guard let i = photos.firstIndex(where: { $0.id == photo }), photos.indices.contains(i + by) else { return }
+        photo = photos[i + by].id
+    }
 
     /// The clip before or after the one that is open, as the grid shows them.
     func step(_ by: Int) {
@@ -449,13 +482,39 @@ final class LibraryModel: ObservableObject {
 
     /// True when Esc closed something.
     func back() -> Bool {
-        if question != nil { question = nil } else if card != nil { putOffTakes() } else if showsDrives { showsDrives = false } else if open != nil { open = nil } else if !picked.isEmpty { pickNone() } else if !query.isEmpty { query = "" } else { return false }
+        if question != nil { question = nil } else if card != nil { putOffTakes() } else if showsDrives { showsDrives = false } else if open != nil || watching != nil || photo != nil { closeAll() } else if !picked.isEmpty { pickNone() } else if !query.isEmpty { query = "" } else { return false }
+        return true
+    }
+
+    /// A key pressed while the Library is on screen, and not into text. Returns whether it did something.
+    func key(_ code: UInt16, _ letter: String) -> Bool {
+        if code == 53 { return back() }
+        // The question is answered with the mouse, so a key can't delete.
+        guard question == nil else { return false }
+        if card != nil {
+            switch letter {
+            case "k": choose(true)
+            case "d": choose(false)
+            default: return false
+            }
+            return true
+        }
+        guard !showsDrives else { return false }
+        switch code {
+        case 49 where open != nil || watching != nil: player.toggle()
+        case 123, 124:
+            let by = code == 123 ? -1 : 1
+            if photo != nil { stepPhoto(by) } else if open != nil { step(by) } else { return false }
+        case 51:
+            if let photo { askDelete(photos: photos.filter { $0.id == photo }) } else if shown == .photos { askDelete(photos: photos.filter { picked.contains($0.id) }) } else if let clip = clip(open) { askDelete([clip]) } else { askDelete(pickedClips) }
+        default: return false
+        }
         return true
     }
 
     // MARK: Changing words
 
-    private func tell(_ text: String) {
+    func tell(_ text: String) {
         guard !text.isEmpty else { return }
         toldCount += 1
         let mine = toldCount
@@ -647,10 +706,22 @@ final class LibraryModel: ObservableObject {
 
     func openCard(_ name: String) {
         showsDrives = false
+        closeAll()
         card = name
+        choices = [:]
+        choosing = choosable(name).first?.key
         guard let footage else { return }
         // Makes the pictures that are missing, which reads the card.
         Task { if let d = try? await footage.drives(pictures: true), card == name { take(d) } }
+    }
+
+    /// Keeps or deletes the take that is marked, and goes on to the next one without a choice.
+    private func choose(_ keep: Bool) {
+        guard let card, let now = choosing else { return }
+        choices[now] = keep
+        let all = choosable(card).map(\.key)
+        guard let i = all.firstIndex(of: now) else { return }
+        choosing = (all[(i + 1)...] + all[...i]).first { choices[$0] == nil } ?? now
     }
 
     func putOffTakes() {
