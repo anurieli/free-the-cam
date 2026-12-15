@@ -17,7 +17,7 @@ struct GeneralNotesPage: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Notes for the whole video").font(.headline)
             Text("About how the whole video should be edited, such as the style, captions and music. They are the first thing whoever edits it next reads, and they are never in the picture.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Label(general.own ? "This video has its own notes. Changing the template does not change them." : "This video uses your template. Type to make a copy that is this video's own.",
                       systemImage: general.own ? "doc.text" : "doc.on.doc")
@@ -31,7 +31,7 @@ struct GeneralNotesPage: View {
             DisclosureGroup(isExpanded: $peeking) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("For all your new videos. A video that has no notes of its own shows this. A video that has its own is never changed by it.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                     field(Binding(get: { kits.kit.templateText }, set: { kits.setTemplate($0) }), height: 90)
                 }
                 .padding(.top, 4)
@@ -82,7 +82,7 @@ struct NotesSettings: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Tags").font(.headline)
                 Text("A tag tells whoever edits what a note asks for. Its name and meaning are in every export. Renaming a tag changes the notes that have it. A tag you delete is hidden, and notes that have it keep its last name.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 ForEach(kits.kit.tags) { tag in row(tag.id) }
                 HStack {
                     Button("Add Tag") { kits.add() }
@@ -92,7 +92,7 @@ struct NotesSettings: View {
                 .padding(.top, 4)
                 Text("Shortest note").font(.headline).padding(.top, 14)
                 Text("A note shorter than this is shown for this long in exports, so whoever edits has time to read it. It never goes past the end of the video, and the note itself is not changed. 0 turns it off.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Stepper(value: Binding(get: { kits.kit.minimumNoteLength }, set: { kits.setMinimum($0) }), in: 0...NoteKit.longestMinimum, step: 0.5) {
                         Text(kits.kit.minimumNoteLength == 0 ? "Off" : kits.kit.minimumText).monospacedDigit().frame(minWidth: 48, alignment: .leading)
@@ -104,7 +104,7 @@ struct NotesSettings: View {
                 }
                 Text("Template").font(.headline).padding(.top, 14)
                 Text("A starting point for the notes about the whole video, for all your new videos. A video shows it until you change something, and then keeps its own copy. Changing it here never changes a video that has its own notes.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 TextEditor(text: Binding(get: { kits.kit.templateText }, set: { kits.setTemplate($0) }))
                     .font(.system(size: 13)).scrollContentBackground(.hidden).padding(6)
                     .frame(height: 150)
@@ -113,7 +113,7 @@ struct NotesSettings: View {
                     .accessibilityLabel("Template for notes about the whole video")
                 HStack {
                     Button("Use the Starter Again") { kits.setTemplate(nil) }.disabled(kits.kit.templateIsStarter)
-                    if kits.kit.templateIsStarter { Text("This is the starter, so it is not exported until you change it.").font(.callout).foregroundStyle(.secondary) }
+                    if kits.kit.templateIsStarter { Text("This is the starter, so it is not exported until you change it.").font(.callout).foregroundStyle(.quiet) }
                 }
             }
             .textFieldStyle(.roundedBorder)

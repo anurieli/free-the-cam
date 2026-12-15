@@ -185,11 +185,13 @@ struct PillStyle: ButtonStyle {
         let configuration: Configuration, on: Bool, tint: Color?
         @State private var over = false
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.controlSize) private var controls
         @Environment(\.accessibilityReduceMotion) private var still
 
         var body: some View {
-            configuration.label.font(.system(size: 12, weight: .medium)).lineLimit(1)
-                .padding(.horizontal, 12).frame(height: 28)
+            let small = controls == .small || controls == .mini
+            configuration.label.font(.system(size: small ? 11.5 : 12, weight: .medium)).lineLimit(1)
+                .padding(.horizontal, small ? 10 : 12).frame(height: small ? 24 : 28)
                 .background(tint ?? (on ? Kit.on : over ? .white.opacity(0.19) : Kit.fill), in: Capsule())
                 .overlay(Capsule().strokeBorder(on ? .white.opacity(0.55) : Kit.line))
                 .contentShape(Capsule())
@@ -266,6 +268,60 @@ struct RoundStyle: ButtonStyle {
 extension ButtonStyle where Self == RoundStyle {
     static var round: RoundStyle { RoundStyle() }
     static func round(_ size: Double) -> RoundStyle { RoundStyle(size: size) }
+}
+
+/// A few choices, one picked, in a capsule.
+struct KitTabs<Tag: Hashable>: View {
+    let tabs: [(tag: Tag, name: String)]
+    @Binding var picked: Tag
+
+    var body: some View {
+        // The longest lists get smaller words first, then scroll.
+        ViewThatFits(in: .horizontal) {
+            row(12, 11)
+            row(11.5, 7)
+            ScrollView(.horizontal, showsIndicators: false) { row(11.5, 8) }
+        }
+    }
+
+    private func row(_ size: Double, _ side: Double) -> some View {
+        HStack(spacing: 1) {
+            ForEach(tabs, id: \.tag) { tab in
+                let on = tab.tag == picked
+                Button { picked = tab.tag } label: {
+                    Text(tab.name).font(.system(size: size, weight: .medium)).lineLimit(1).fixedSize()
+                        .padding(.horizontal, side).frame(height: 26)
+                        .background(.white.opacity(on ? 0.26 : 0), in: Capsule()).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).focusable(false)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2).background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.16)))
+    }
+}
+
+/// Where to type, with what it's for in front.
+struct KitField: ViewModifier {
+    var icon: String?
+
+    func body(content: Content) -> some View {
+        HStack(spacing: 7) {
+            if let icon { Image(systemName: icon).font(.system(size: 12, weight: .medium)).foregroundStyle(.quiet) }
+            content.textFieldStyle(.plain).font(.kit(.body))
+        }
+        .padding(.horizontal, 12).frame(height: 30)
+        .background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
+    }
+}
+
+extension View {
+    func kitField(_ icon: String? = nil) -> some View { modifier(KitField(icon: icon)) }
+}
+
+/// A thin line between groups on a panel.
+struct KitLine: View {
+    var body: some View { Rectangle().fill(.white.opacity(0.14)).frame(height: 1) }
 }
 
 /// How many there are.

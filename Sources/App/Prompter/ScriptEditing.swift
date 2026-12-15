@@ -157,7 +157,7 @@ struct PrompterHeader: View {
                 Text(voice.isOn ? "Editing script, Follow Voice paused" : "Editing script")
                     .font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Color.accentColor, in: Capsule())
+                    .background(Kit.on, in: Capsule())
                 Spacer(minLength: 0)
                 textSize
             } else {
@@ -170,8 +170,9 @@ struct PrompterHeader: View {
                 }
             }
         }
-        .padding(.horizontal, 14).padding(.vertical, 5)
-        .frame(minHeight: 38)
+        .buttonStyle(.pill).controlSize(.small)
+        .padding(.horizontal, 14).padding(.vertical, 7)
+        .frame(minHeight: 42)
     }
 
     @ViewBuilder private var nameAndPencil: some View {
@@ -189,7 +190,7 @@ struct PrompterHeader: View {
         KeyCap("V")
         Toggle("Follow Voice", isOn: Binding(get: { voice.isOn }, set: { if $0 != voice.isOn { voice.toggle() } }))
             .toggleStyle(.switch)
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: 12.5, weight: .medium))
             .fixedSize()
             .focusable(false)
             .disabled(!voice.isAvailable)
@@ -202,7 +203,7 @@ struct PrompterHeader: View {
             NameField(text: $title) { finish() }
         } else {
             Text(shown.isEmpty ? "Untitled script" : shown)
-                .font(.system(size: 14, weight: .semibold)).lineLimit(1).foregroundStyle(.secondary)
+                .font(.system(size: 14, weight: .semibold)).lineLimit(1).foregroundStyle(.quiet)
                 .contentShape(Rectangle())
                 .onTapGesture { if model.canRenameScript { title = shown } }
                 .howTo("Name a script")

@@ -39,7 +39,7 @@ struct RetakeGroupRow: View {
         .controlSize(.small).focusable(false)
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+        .plate(10)
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(picked ? Color.white : done ? .clear : .orange, style: .init(lineWidth: 2, dash: done || picked ? [] : [5, 4])))
         .contentShape(Rectangle())
         .onTapGesture { edit.pick(group, add: NSEvent.modifierFlags.contains(.command)) }

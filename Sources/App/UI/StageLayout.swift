@@ -1,0 +1,70 @@
+import SwiftUI
+
+/// Where the parts of Record and of the editor go. One layout for all of them, so the camera picture stays the same view when only its place changes.
+struct StageLayout: Layout {
+    enum Slot { case top, side, picture, lane, tools }
+    enum Kind {
+        /// The picture over the bar, the script beside them, the buttons across the bottom.
+        case record
+        /// The words and the picture side by side, the timeline and the tools across the bottom.
+        case wide
+        /// A tall picture the full height on the right. The words, the timeline and the tools on the left.
+        case tall
+    }
+
+    var kind: Kind, gap = Kit.gap
+    /// How wide the side is, or the picture when it's tall.
+    var column: Double
+
+    private func frames(_ views: Subviews, _ size: CGSize) -> [(LayoutSubview, CGRect)] {
+        func height(_ slot: Slot, _ width: Double) -> Double {
+            views.filter { $0[StageSlot.self] == slot }.map { Double($0.sizeThatFits(.init(width: width, height: nil)).height) }.max() ?? 0
+        }
+        let has = { (slot: Slot) in views.contains { $0[StageSlot.self] == slot } }
+        var out: [Slot: CGRect] = [:]
+        let w = Double(size.width), h = Double(size.height)
+        let top = has(.top) ? height(.top, w) : 0, y = top > 0 ? top + gap : 0
+        out[.top] = CGRect(x: 0, y: 0, width: w, height: top)
+        let side = has(.side) ? min(column, w / 2) : 0, rest = side > 0 ? w - side - gap : w
+        switch kind {
+        case .record, .wide:
+            let tools = has(.tools) ? height(.tools, w) : 0, bottom = h - (tools > 0 ? tools + gap : 0)
+            out[.tools] = CGRect(x: 0, y: h - tools, width: w, height: tools)
+            let lane = has(.lane) ? height(.lane, kind == .wide ? w : rest) : 0, middle = max(0, bottom - y - (lane > 0 ? lane + gap : 0))
+            if kind == .wide {
+                out[.lane] = CGRect(x: 0, y: bottom - lane, width: w, height: lane)
+                out[.side] = CGRect(x: 0, y: y, width: side, height: middle)
+                out[.picture] = CGRect(x: side > 0 ? side + gap : 0, y: y, width: rest, height: middle)
+            } else {
+                out[.lane] = CGRect(x: 0, y: bottom - lane, width: rest, height: lane)
+                out[.picture] = CGRect(x: 0, y: y, width: rest, height: middle)
+                out[.side] = CGRect(x: rest + gap, y: y, width: side, height: max(0, bottom - y))
+            }
+        case .tall:
+            let picture = min(column, w / 2), left = w - picture - gap
+            let tools = has(.tools) ? height(.tools, left) : 0, lane = has(.lane) ? height(.lane, left) : 0
+            let bottom = h - (tools > 0 ? tools + gap : 0)
+            out[.picture] = CGRect(x: left + gap, y: y, width: picture, height: max(0, h - y))
+            out[.tools] = CGRect(x: 0, y: h - tools, width: left, height: tools)
+            out[.lane] = CGRect(x: 0, y: bottom - lane, width: left, height: lane)
+            out[.side] = CGRect(x: 0, y: y, width: left, height: max(0, bottom - y - (lane > 0 ? lane + gap : 0)))
+        }
+        return views.map { ($0, out[$0[StageSlot.self]] ?? .zero) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 1000, height: 700))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in frames(subviews, bounds.size) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: .init(frame.size))
+        }
+    }
+}
+
+private struct StageSlot: LayoutValueKey { static let defaultValue = StageLayout.Slot.picture }
+
+extension View {
+    func stage(_ slot: StageLayout.Slot) -> some View { layoutValue(key: StageSlot.self, value: slot) }
+}

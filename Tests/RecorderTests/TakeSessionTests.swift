@@ -418,7 +418,7 @@ final class TakeFilesTests: XCTestCase {
             _ = NSApplication.shared
             let take = TakeItem(name: "a", movie: movie, wav: nil, project: nil, title: "Morning talk", date: Date(), length: 1, bytes: 12_000_000_000, width: 1, height: 1, marks: [], cuts: 0, stars: 0)
             for (n, c) in [copies, [copies[1]]].enumerated() {
-                let host = NSHostingView(rootView: EverywhereSheet(model: .shared, what: .init(takes: [take], question: TakeLibrary.trashQuestion([take]), details: "", copies: c, bytes: 12_000_000_000)).background(Color.windowBack).environment(\.colorScheme, .dark))
+                let host = NSHostingView(rootView: EverywhereSheet(model: .shared, what: .init(takes: [take], question: TakeLibrary.trashQuestion([take]), details: "", copies: c, bytes: 12_000_000_000)).background(Color.black).environment(\.colorScheme, .dark))
                 host.frame = NSRect(origin: .zero, size: host.fittingSize)
                 let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: .darkAqua)

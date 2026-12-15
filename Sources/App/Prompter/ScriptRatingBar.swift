@@ -67,7 +67,7 @@ struct ScriptRatingBar: View {
             .accessibilityLabel("Train on this")
             if let working = maker.working {
                 ProgressView().controlSize(.small)
-                Text(working).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(working).font(.system(size: 12)).foregroundStyle(.quiet)
             }
             menu
         }

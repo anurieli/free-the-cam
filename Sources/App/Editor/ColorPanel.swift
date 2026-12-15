@@ -15,11 +15,11 @@ struct ColorPanel: View {
             VStack(alignment: .leading, spacing: 10) {
                 ColorWatcher(edit: edit, head: edit.head, color: color)
                 if let room = edit.room {
-                    Label("Expansion: \(room.room.name)", systemImage: "square.dashed.inset.filled").font(.system(size: 12)).foregroundStyle(.secondary)
+                    Label("Expansion: \(room.room.name)", systemImage: "square.dashed.inset.filled").font(.system(size: 12)).foregroundStyle(.quiet)
                         .howTo("Frame expansion", "The color is on the expansion too, so you and it match.")
                 }
                 if !edit.canColor {
-                    Text("There is no picture to change the color of.").font(.callout).foregroundStyle(.secondary)
+                    Text("There is no picture to change the color of.").font(.callout).foregroundStyle(.quiet)
                 } else {
                     let target = edit.colorTarget, shown = color.live ?? edit.grade(target)
                     forWhom(target)
@@ -45,7 +45,7 @@ struct ColorPanel: View {
                     }
                     if color.busy { ProgressView().controlSize(.small) }
                     if !color.note.isEmpty { Text(color.note).font(.system(size: 12)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
-                    Text("Hold \\ to see the picture without color.").font(.system(size: 11)).foregroundStyle(.secondary).howTo("See it without color")
+                    Text("Hold \\ to see the picture without color.").font(.system(size: 11)).foregroundStyle(.quiet).howTo("See it without color")
                     DisclosureGroup("Advanced", isExpanded: $advanced) { AdvancedColor(edit: edit, color: color, target: target, shown: shown).padding(.top, 6) }
                         .howTo("Advanced color")
                 }
@@ -63,7 +63,7 @@ struct ColorPanel: View {
                     Button("Use the take's color") { edit.useTakeColor() }.controlSize(.small).howTo("Own color")
                 }
             } else if case .take = target, !edit.colorRuns.isEmpty {
-                Text("A part is selected. Advanced has This part.").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("A part is selected. Advanced has This part.").font(.system(size: 11)).foregroundStyle(.quiet)
             }
         }
     }
@@ -153,8 +153,8 @@ private struct PaletteTile: View {
                 Text(title).font(.system(size: 12, weight: selected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .padding(4)
-            .background(selected ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Color.accentColor : .white.opacity(0.1), lineWidth: selected ? 2 : 1))
+            .background(selected ? Kit.on : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Color.white.opacity(0.85) : .white.opacity(0.1), lineWidth: selected ? 2 : 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false)
@@ -175,7 +175,7 @@ private struct PhotoTile: View {
                 Text("From a photo").font(.system(size: 12))
             }
             .frame(maxWidth: .infinity).aspectRatio(2, contentMode: .fit).padding(.bottom, 14)
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(over ? Color.accentColor : .white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [4])))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(over ? Color.white : .white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [4])))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable().focusEffectDisabled().disabled(busy)
@@ -234,7 +234,7 @@ private struct ColorSlider: View {
             HStack {
                 Text(title).font(.system(size: 12))
                 Spacer()
-                Text("\(Int(value.rounded()))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                Text("\(Int(value.rounded()))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.quiet)
             }
             Slider(value: Binding(get: { value }, set: { new in edit.dragColor { $0[keyPath: path] = new / 100 } }), in: range) { moving in
                 if !moving { edit.endColor(undo) }
@@ -259,7 +259,7 @@ private struct AdvancedColor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if edit.colorRuns.isEmpty {
-                Text("Select a part of the timeline to color only that part.").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("Select a part of the timeline to color only that part.").font(.system(size: 11)).foregroundStyle(.quiet)
             } else {
                 Picker("", selection: $color.scope) {
                     Text("Whole take").tag(ColorState.Scope.take)

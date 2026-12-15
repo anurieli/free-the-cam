@@ -218,7 +218,7 @@ struct BlurSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(blurs.count == 1 ? "This blur" : "All \(blurs.count) blurs").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                Text(blurs.count == 1 ? "This blur" : "All \(blurs.count) blurs").font(.system(size: 12, weight: .bold)).foregroundStyle(.quiet)
                 Spacer()
             }
             row("Strength", blur.strength) { $0.strength = $1 }.howTo("How it looks", "How much it hides.")
@@ -241,7 +241,7 @@ struct BlurSettings: View {
         .font(.system(size: 13))
         .focusable(false)
         .padding(10)
-        .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+        .plate(10)
     }
 
     private func set<T>(_ value: T, _ change: @escaping (inout Blur, T) -> Void) -> Binding<T> {
@@ -268,7 +268,7 @@ private struct MoveNote: View {
     var body: some View {
         HStack {
             Text(blur.keys.count == 1 ? "Go to another moment and drag it into place." : "\(blur.keys.count) places. It glides between them.")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.system(size: 12)).foregroundStyle(.quiet)
             if blur.keys.count > 1, blur.keys.contains(where: { abs($0.at - head.recorded) < Blur.sameMoment }) {
                 Button("Remove this one") { let t = head.recorded; edit.changeBlur(blur.id) { $0.removeKey(at: t) } }.controlSize(.small).help("The blur no longer stops at this place.")
             }
