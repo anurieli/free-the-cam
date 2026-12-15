@@ -46,7 +46,7 @@ enum HelpCatalog {
             .init(name: "Not sure what something does?", keys: ["?"], text: "Rest the mouse on it to find out. Then press ? to read more about it here."),
         ]),
         .init(title: "The window", group: "Start here", entries: [
-            .init(name: "Record and Cutting room", text: "Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once you pick folders for them. Stop a take before you change rooms."),
+            .init(name: "Record and Cutting room", text: "Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once there is something in them. Stop a take before you change rooms."),
             .init(name: "Last take", text: "The card at the bottom left opens the take you recorded last."),
             .init(name: "Wallpaper", text: "In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it."),
         ]),
