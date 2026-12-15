@@ -167,4 +167,159 @@ final class LayerRenderTests: XCTestCase {
         save(try await played(media, t, at: 2), "hyperframes-preview")
         save(try await frame(export(media, t), at: 2), "hyperframes-export")
     }
+
+    // MARK: Each kind
+
+    private static func png(_ url: URL, _ size: CGSize, _ draw: @escaping (Int, Int) -> (UInt8, UInt8, UInt8, UInt8)) throws {
+        let image = CIImage(cvPixelBuffer: buffer(size, draw))
+        try CIContext().writePNGRepresentation(of: image, to: url, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+    }
+
+    private struct Library: LayerAssets {
+        var small: URL?, original: URL?
+        func clip(_ id: String, original real: Bool) async -> LibraryClip {
+            if real { return original.map { .file($0, small: false) } ?? .missing("Plug in the drive called Trips.") }
+            return small.map { .file($0, small: true) } ?? .missing("Plug in the drive called Trips.")
+        }
+    }
+
+    /// The left half red and the right half green, one second, then the right half blue.
+    private func clip(_ name: String, sound: Bool = false) async throws -> URL {
+        let a = Self.buffer(.init(width: 640, height: 360)) { x, _ in x < 320 ? (220, 30, 30, 255) : (30, 200, 60, 255) }
+        let b = Self.buffer(.init(width: 640, height: 360)) { x, _ in x < 320 ? (220, 30, 30, 255) : (30, 60, 220, 255) }
+        let url = assets.appendingPathComponent(name)
+        try await Self.movie(url, size: .init(width: 640, height: 360), codec: .hevc, seconds: 2) { $0 < 30 ? a : b }
+        return url
+    }
+
+    /// From video's curve, as macOS reads it, to a picture file's.
+    private static func asPicture(_ v: Double) -> Double {
+        let light = pow(v / 255, 1.961)
+        return 255 * (light <= 0.0031308 ? light * 12.92 : 1.055 * pow(light, 1 / 2.4) - 0.055)
+    }
+
+    private func isGreen(_ c: [Double]) -> Bool { c[1] > 150 && c[2] < 110 }
+    private func isBlue(_ c: [Double]) -> Bool { c[2] > 170 && c[1] < 110 }
+
+    func testBrollPlaysItsPartAndHoldsItsLastFrame() async throws {
+        let url = try await clip("road.mov")
+        var l = Layer(.broll, start: 1, end: 5, by: "j1")
+        l.clip = "clip-1"
+        l.from = 0.5
+        let (media, t) = try await open([l], original: true, library: Library(original: url))
+        let built = try media.build(t, pieces: media.pieces(t), picture: true, voice: true)
+        XCTAssertEqual(built.asset.tracks(withMediaType: .video).count, 2)
+        XCTAssertEqual((built.video?.instructions as? [SceneInstruction])?.map { $0.requiredSourceTrackIDs?.count ?? 0 }, [0, 2, 0], "its file is only read while it shows, and the rest is passed through")
+        for (what, image) in [("preview", { try await self.played(media, t, at: $0) }), ("export", try await { let f = try await export(media, t); return { try await self.frame(f, at: $0) } }())] as [(String, (Double) async throws -> CGImage)] {
+            same(color(try await image(0.5), 0.75, 0.5), Self.ground, 5, what)
+            let first = try await image(1.2), next = try await image(1.8), last = try await image(4.8)
+            XCTAssertTrue(isGreen(color(first, 0.75, 0.5)), what)
+            XCTAssertTrue(isBlue(color(next, 0.75, 0.5)), what)
+            XCTAssertTrue(isBlue(color(last, 0.75, 0.5)), "\(what): longer than its clip, so the last frame stays")
+            same(color(try await image(5.2), 0.75, 0.5), Self.ground, 5, what)
+        }
+    }
+
+    /// Nothing is left out of a video, or put in small, without a word.
+    func testAnExportRefusesWhatIsMissingOrOnlySmall() async throws {
+        let url = try await clip("road.mov")
+        var l = Layer(.broll, start: 1, end: 3, by: "j1")
+        l.clip = "clip-1"
+        l.name = "Dirt road"
+        func why(_ media: EditMedia, _ t: Timeline) -> String? { do { _ = try ExportKind.hevc.session(media, t); return nil } catch { return error.localizedDescription } }
+        var (media, t) = try await open([l], library: Library(small: url))
+        let light = try await played(media, t, at: 1.2)
+        XCTAssertTrue(isGreen(color(light, 0.75, 0.5)), "the light copy is fine to look at")
+        XCTAssertEqual(why(media, t), "\u{201C}Dirt road\u{201D} can't be exported. Only a small copy of it is here. Connect the drive its original is on.")
+        await media.openLayers(t, original: true, assets: Library(small: url))
+        XCTAssertEqual(why(media, t), "\u{201C}Dirt road\u{201D} can't be exported. Plug in the drive called Trips.")
+        let shown = try await played(media, t, at: 1.2)
+        save(shown, "missing")
+        XCTAssertGreaterThan(zip(color(shown, 0.05, 0.05), Self.ground).map { abs($0 - $1) }.max()!, 15, "it is shown as missing")
+        // Cut away, or only the voice: it isn't in the video, so it's in nobody's way.
+        XCTAssertNoThrow(try ExportKind.voice.session(media, t))
+        t.cuts = [.init(start: 0.5, end: 3.5, why: "Cut")]
+        XCTAssertNil(why(media, t))
+        (media, t) = try await open([layer(.graphic, 1, 2, "gone.mov")], original: true)
+        XCTAssertTrue(why(media, t)?.contains("gone.mov, is not in the job's folder any more") == true)
+    }
+
+    func testZoomPictureAndCaption() async throws {
+        // Something to zoom in on: a white square at the middle right.
+        let marks = Self.buffer(Self.size) { x, y in (900..<1000).contains(x) && (310..<410).contains(y) ? (240, 240, 240, 255) : (60, 90, 140, 255) }
+        try FileManager.default.removeItem(at: movie)
+        try await Self.movie(movie, size: Self.size, codec: .hevc, seconds: 6) { _ in marks }
+        try Self.png(assets.appendingPathComponent("chart.png"), .init(width: 400, height: 200)) { _, _ in (200, 60, 200, 255) }
+        var zoom = layer(.zoom, 0, 2), words = layer(.caption, 4, 6, box: .init(x: 0.1, y: 0.7, width: 0.8, height: 0.2)), chart = layer(.picture, 2, 4, "chart.png", box: .init(x: 0, y: 0, width: 0.5, height: 0.5))
+        (zoom.amount, zoom.x, zoom.y) = (2, 950.0 / 1280, 0.5)
+        words.words = "the second question"
+        words.style = "Glow serif"
+        chart.enter = .fade
+        let (media, t) = try await open([words, chart, zoom])
+        let file = try await export(media, t)
+        for (what, image) in [("preview", { try await self.played(media, t, at: $0) }), ("export", { try await self.frame(file, at: $0) })] as [(String, (Double) async throws -> CGImage)] {
+            let big = try await image(1)
+            // Twice as large, with the square in the middle: from 0.42 to 0.58.
+            same(color(big, 0.5, 0.5), [240, 240, 240], 8, "\(what) zoomed")
+            same(color(big, 0.435, 0.5), [240, 240, 240], 8, "\(what) zoomed, twice as wide")
+            same(color(big, 0.41, 0.5), Self.ground, 8, "\(what) zoomed, and no wider")
+            same(color(big, 0.742, 0.2), Self.ground, 8, "\(what) zoomed")
+            let pic = try await image(3)
+            // Video has another curve than a picture file. A player turns it back, so it looks like the file did.
+            same(color(pic, 0.25, 0.25).map(Self.asPicture), [200, 60, 200], 5, "\(what) picture")
+            same(color(pic, 0.25, 0.02), Self.ground, 8, "\(what) picture: kept to its shape")
+            let half = color(try await image(2.04), 0.25, 0.25)
+            XCTAssertTrue(half[0] > 70 && half[0] < 195, "\(what) coming in \(half)")
+            let text = try await image(5)
+            save(text, "caption-\(what)")
+            let white = stride(from: 0.1, to: 0.9, by: 0.004).filter { color(text, $0, 0.8).min()! > 200 }.count
+            XCTAssertGreaterThan(white, 8, "\(what) words")
+            same(color(text, 0.5, 0.3), Self.ground, 6, "\(what) words only in their place")
+        }
+    }
+
+    func testACaptionWhoseWordsChangedIsWrittenByTheApp() async throws {
+        _ = try await clip("cap.mov")
+        var l = layer(.caption, 0, 4, "cap.mov", box: .init(x: 0.2, y: 0.2, width: 0.6, height: 0.6))
+        (l.words, l.style) = ("ten jobs", "Glow serif")
+        l.madeWith = ("ten jobs", "Glow serif")
+        var (media, t) = try await open([l])
+        let own = try await played(media, t, at: 0.5)
+        XCTAssertTrue(isGreen(color(own, 0.7, 0.3)), "its own clip")
+        t.changeLayer(l.id) { $0.words = "two jobs" }
+        await media.openLayers(t)
+        same(color(try await played(media, t, at: 0.5), 0.7, 0.22), Self.ground, 8, "the old words are gone")
+        XCTAssertEqual(media.layerProblems(t), [])
+    }
+
+    func testSoundsAreInTheMix() async throws {
+        try Self.tone(assets.appendingPathComponent("pop.wav"), seconds: 1, level: 0.8)
+        var quiet = layer(.sound, 3, 4, "pop.wav")
+        quiet.volume = 0.25
+        let (media, t) = try await open([layer(.sound, 1, 1.5, "pop.wav"), quiet])
+        let file = try await export(media, t)
+        let tracks = try await AVURLAsset(url: file).loadTracks(withMediaType: .audio)
+        XCTAssertEqual(tracks.count, 1)
+        let peaks = try EditMedia.peaks(of: file)
+        func top(_ a: Double, _ b: Double) -> Float { peaks[Int(a * 100)..<Int(b * 100)].max()! }
+        XCTAssertLessThan(top(0.2, 0.9), 0.02)
+        XCTAssertEqual(top(1.1, 1.4), 0.8, accuracy: 0.08)
+        XCTAssertGreaterThan(top(1.0, 1.04), 0.6, "its first hit is whole")
+        XCTAssertLessThan(top(1.6, 2.9), 0.02, "cut off where the layer ends")
+        XCTAssertEqual(top(3.1, 3.9), 0.2, accuracy: 0.04)
+        // The video alone, with Voice off, keeps them. The voice alone has none.
+        var off = t
+        off.voiceOn = false
+        let built = try media.build(off, pieces: media.pieces(off), picture: true, voice: false)
+        XCTAssertEqual(built.asset.tracks(withMediaType: .audio).count, 1)
+        XCTAssertNotNil(built.mix)
+        XCTAssertEqual(try media.build(t, pieces: media.pieces(t), picture: false, voice: true).asset.tracks.count, 1)
+    }
+
+    /// Layers over each other need a track each, and ones after each other share.
+    func testTracksAreShared() async throws {
+        _ = try await clip("a.mov")
+        let (media, t) = try await open([layer(.graphic, 0, 1, "a.mov"), layer(.graphic, 1, 2, "a.mov"), layer(.graphic, 1.5, 3, "a.mov"), layer(.graphic, 4, 5, "a.mov")])
+        XCTAssertEqual(try media.build(t, pieces: media.pieces(t), picture: true, voice: false).asset.tracks(withMediaType: .video).count, 3)
+    }
 }

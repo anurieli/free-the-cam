@@ -815,7 +815,7 @@ struct EditTimeline: View {
         switch edit.selection {
         case let .clip(r)?: selected = r
         case let .cut(id)?: selected = (t.cuts.first { $0.id == id } ?? edit.finds?.cuts?.first { $0.id == id }).map { .init(start: $0.start, end: $0.end) }
-        case .blur?, .note?, nil: break
+        case .blur?, .note?, .layer?, nil: break
         }
         for (n, row) in noteRows {
             for r in spans(n.start, n.end ?? edit.length, notesTop + Double(row) * Self.blurRow, Self.blurRow - 2) {

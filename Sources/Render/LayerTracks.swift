@@ -82,7 +82,8 @@ extension EditMedia {
                 lanes[i].end = place.end
                 add(.track(lanes[i].track.trackID, transform))
                 if let sound { try hear(r, sound, soundRange) }
-            case .missing, nil:
+            case nil: continue  // still being opened
+            case .missing:
                 if l.kind != .sound, let image = LayerDraw.missing(l, size: size) { add(.missing(image)) }
             }
         }

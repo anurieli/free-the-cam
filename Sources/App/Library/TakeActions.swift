@@ -331,7 +331,8 @@ extension AppModel {
             }
             return
         }
-        guard let media = edit.media, let package = finished(edit) else { return }
+        guard edit.hasOriginals else { return edit.openOriginals { [weak self] in self?.makeFinished(in: place) } }
+        guard let package = finished(edit), let media = edit.takeOriginals() else { return }
         let take = edit.take
         edit.pause()
         do {

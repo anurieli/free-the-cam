@@ -26,6 +26,8 @@ package extension EditMedia {
     func still(_ t: Timeline, pieces: [Timeline.Piece], at output: Double, size: CGFloat = 1600, area: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) async throws -> StillFrame {
         var bare = t
         bare.blurs = nil
+        // Blurs go under the layers, and are placed on the picture as it is without a zoom.
+        bare.layers = nil
         let built = try build(bare, pieces: pieces, picture: true, voice: false)
         let maker = AVAssetImageGenerator(asset: built.asset)
         maker.videoComposition = built.video

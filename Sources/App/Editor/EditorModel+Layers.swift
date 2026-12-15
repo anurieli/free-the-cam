@@ -1,0 +1,139 @@
+import AVFoundation
+import Document
+import Editing
+import Render
+import SwiftUI
+
+/// What the editor keeps about layers that is not in the take.
+@MainActor
+final class Laying {
+    fileprivate var opening: Task<Void, Never>?
+    /// The real files, opened for one export.
+    fileprivate var originals: [String: LayerMedia]?
+    fileprivate var shown = Date.distantPast, next: Task<Void, Never>?
+}
+
+extension EditorModel {
+    // MARK: Their files
+
+    private func keys(_ t: Timeline) -> Set<String> { Set((t.layers ?? []).filter(\.isUsable).compactMap(LayerMedia.key)) }
+
+    /// A layer added, changed or brought back by undo may need a file that isn't open. The rest plays meanwhile.
+    func openNewLayers() {
+        guard let media, !keys(timeline).isSubset(of: media.layers.keys) else { return }
+        laying.opening?.cancel()
+        laying.opening = Task { [weak self] in
+            guard var open = self?.media, let t = self?.timeline else { return }
+            await open.openLayers(t)
+            guard let self, !self.closed, !Task.isCancelled else { return }
+            self.setLayers(open.layers)
+            self.laying.opening = nil
+            self.rebuild()
+        }
+    }
+
+    /// Looks again for the files that were missing, such as after a drive was plugged in.
+    func findMissingLayers() {
+        Task {
+            guard var open = media else { return }
+            await open.openLayers(timeline)
+            guard !closed else { return }
+            setLayers(open.layers)
+            rebuild()
+        }
+    }
+
+    /// nil: its file is fine, or still being opened.
+    func missing(_ l: Layer) -> String? { media?.layerMedia(l)?.missing }
+
+    /// An export never uses a light copy, so the real files are opened for each one.
+    var hasOriginals: Bool { keys(timeline).isSubset(of: (laying.originals ?? [:]).keys) }
+
+    func openOriginals(then go: @escaping () -> Void) {
+        Task {
+            guard var open = media else { return }
+            await open.openLayers(timeline, original: true)
+            guard !closed else { return }
+            laying.originals = open.layers
+            go()
+        }
+    }
+
+    /// The take with the real files, for one export. The next one opens them again.
+    func takeOriginals() -> EditMedia? {
+        var out = media
+        if let originals = laying.originals { out?.layers = originals }
+        laying.originals = nil
+        return out
+    }
+
+    // MARK: Changing
+
+    var selectedLayer: Layer? { if case let .layer(id)? = selection { return timeline.layer(id) } else { return nil } }
+
+    /// Selects it everywhere. The playhead only moves if the layer doesn't show where it is.
+    func selectLayer(_ id: String) {
+        guard let l = timeline.layer(id) else { return }
+        selection = .layer(id)
+        let t = head.recorded
+        if t < l.start || t >= l.end { pause(); seek(l.start) }
+    }
+
+    private static func name(_ l: Layer?) -> String { l?.kind?.title ?? "Layer" }
+
+    func changeLayer(_ id: String, _ name: String? = nil, _ body: (inout Layer) -> Void) {
+        change(name ?? "Change \(Self.name(timeline.layer(id)))") { $0.changeLayer(id, body) }
+    }
+
+    func moveLayer(_ id: String, to t: Double) { change("Move \(Self.name(timeline.layer(id)))") { $0.moveLayer(id, to: t, in: length) } }
+    func trimLayer(_ id: String, start: Bool, to t: Double) { change("Trim \(Self.name(timeline.layer(id)))") { $0.trimLayer(id, start: start, to: t, in: length) } }
+
+    /// While the mouse moves. `endDrag` makes it one undo.
+    func dragLayer(_ id: String, _ body: (inout Timeline) -> Void) {
+        drag { body(&$0) }
+        showLayers()
+    }
+
+    func duplicateLayer(_ id: String) {
+        var new: String?
+        change("Duplicate \(Self.name(timeline.layer(id)))") { new = $0.duplicateLayer(id, in: length) }
+        if let new { selectLayer(new) }
+    }
+
+    func deleteLayer(_ id: String) {
+        let name = Self.name(timeline.layer(id))
+        if selection == .layer(id) { selection = nil }
+        change("Delete \(name)") { $0.removeLayers([id]) }
+    }
+
+    /// Everything one job added that is still there, in one undo.
+    func takeBack(job: String) {
+        let n = timeline.layers?.filter { $0.by == job }.count ?? 0
+        guard n > 0 else { return }
+        change("Take Back \(n) \(n == 1 ? "Layer" : "Layers")") { $0.removeLayers(by: job) }
+    }
+
+    /// The same item with its layers drawn anew, at most 20 times a second, so dragging one shows it where it will be.
+    private func showLayers() {
+        laying.next?.cancel()
+        let wait = 0.05 - Date().timeIntervalSince(laying.shown)
+        guard wait <= 0 else {
+            laying.next = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                if !Task.isCancelled { self?.showLayers() }
+            }
+            return
+        }
+        laying.shown = Date()
+        guard let media, let item = player.currentItem, !original,
+              let built = try? media.build(timeline, pieces: pieces, picture: timeline.pictureOn, voice: timeline.voiceOn),
+              built.asset.tracks.map(\.trackID) == item.asset.tracks.map(\.trackID), built.asset.duration == item.asset.duration else { return }
+        item.videoComposition = built.video
+    }
+}
+
+extension Layer.Kind {
+    /// One of them, and its row.
+    var title: String { switch self { case .zoom: "Zoom"; case .caption: "Caption"; case .broll: "B-roll"; case .picture: "Picture"; case .graphic: "Graphic"; case .sound: "Sound" } }
+    var row: String { switch self { case .broll: "B-roll"; default: title + "s" } }
+}
