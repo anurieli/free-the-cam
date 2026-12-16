@@ -10,6 +10,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Claude Code and the Claude app, if you connected them, are moved to the new name the first time it opens. Start a new Claude session after that.
 - The program for Claude is now `opencam-mcp`, and its tools start with `mcp__opencam__`.
 - The code is at github.com/theopencam/opencam. The old links still work.
+- The README pictures show OpenCam 1.72.
 
 ## 1.71 (2026-12-16)
 

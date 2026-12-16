@@ -167,7 +167,7 @@ Marks are notes for your edit. Marks and edits never change your recording.
 
 ## Install
 
-OpenCam used to be called Free the Cam. Some pictures above still show the old name.
+OpenCam used to be called Free the Cam. The app in the latest release still has the old name.
 
 1. Download the zip from the [latest release](https://github.com/theopencam/opencam/releases/latest) and open it.
 2. Drag the app into your Applications folder.
