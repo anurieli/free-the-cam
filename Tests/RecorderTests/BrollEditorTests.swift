@@ -20,8 +20,12 @@ final class BrollEditorTests: XCTestCase {
 
     override func tearDown() async throws { try? FileManager.default.removeItem(at: dir) }
 
+    private var made = 0
+
+    /// A new take each time, so one test can open several.
     private func open(wide: Bool = false) async throws -> EditorModel {
-        let movie = try await DrawnTakes.make(dir, wide ? 2 : 1, title: "The wrong first camera", wide: wide)
+        made += 1
+        let movie = try await DrawnTakes.make(dir, made, title: "The wrong first camera", wide: wide)
         let cache = Transcript.cache(for: movie.deletingPathExtension().appendingPathExtension("WAV"))
         addTeardownBlock { try? FileManager.default.removeItem(at: cache) }
         let item = await TakeLibrary.item(movie), e = EditorModel(item)
