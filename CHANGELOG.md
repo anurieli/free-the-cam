@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.78 (2026-12-16)
+
+- Make Overlays never goes quiet. With Let Claude work in the background off, it made a finished video and copied a message, said only "Copied", and nothing showed up in Jobs. Now it asks: Turn On and Make, or Copy for Claude Instead (ARI-707).
+- When a job starts, a line at the top says so, with Open in Jobs.
+- Without Claude Code on the Mac, it says so before it gets the video ready. While a take is opening or its voice is being cleaned, a click says what it waits for.
+
 ## 1.77 (2026-12-16)
 
 - Double-click the picture while you record to write a note right there. Recording goes on, the recording keys wait while you type, and the note is in the take when you open it. It also works while the take is paused, and the notes are kept if the app stops in the middle of a take (ARI-706).

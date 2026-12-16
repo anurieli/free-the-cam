@@ -303,17 +303,20 @@ extension AppModel {
     // MARK: For an agent
 
     /// The finished video, with its notes and words. Made first if need be, by the ordinary export.
-    func copyFinishedHandoff() {
+    /// `why`: what to say first, if it isn't what the person asked for.
+    func copyFinishedHandoff(_ why: String = "") {
         guard let edit, let package = finished(edit), !exporting else { return }
         let take = edit.take
         let place = Package.of(take.movie)?.appendingPathComponent("exports") ?? take.folder
         let document = TakeStore.url(for: take.movie) ?? Edit.url(for: take.movie)
         if let ready = Handoff.latestFinished(take.name, in: place, after: document, notes: package.notesFile, transcript: !package.spoken.isEmpty, said: FinishedPackage.readable(package.spoken)) {
             Self.copy(Handoff.finishedPrompt(title: take.title, folder: ready))
-            return say("Copied")
+            return tell(.init(text: why + Self.pasteIt))
         }
-        checkLeftOut { [weak self] in self?.makeFinished(in: place) }
+        checkLeftOut { [weak self] in self?.makeFinished(in: place, why) }
     }
+
+    private static let pasteIt = "A message for Claude is copied. Paste it into Claude. It won't be in Jobs."
 
     private func finished(_ edit: EditorModel) -> FinishedPackage? {
         guard edit.ready else { return nil }
@@ -321,17 +324,17 @@ extension AppModel {
         return edit.media?.finished(edit.timeline, name: edit.take.name, title: edit.take.title, fileTitle: ExportName.title(of: edit.take.movie), words: edit.said.isEmpty ? nil : edit.said, kit: edit.kits.kit)
     }
 
-    private func makeFinished(in place: URL) {
+    private func makeFinished(in place: URL, _ why: String) {
         guard let edit, edit.media != nil, !exporting else { return }
         // A room still being made ready would be left out of the video: wait for it.
         if edit.roomTask != nil {
             Task { [weak self] in
                 await edit.roomReady()
-                self?.makeFinished(in: place)
+                self?.makeFinished(in: place, why)
             }
             return
         }
-        guard edit.hasOriginals else { return edit.openOriginals { [weak self] in self?.makeFinished(in: place) } }
+        guard edit.hasOriginals else { return edit.openOriginals { [weak self] in self?.makeFinished(in: place, why) } }
         guard let package = finished(edit), let media = edit.takeOriginals() else { return }
         let take = edit.take
         edit.pause()
@@ -348,6 +351,7 @@ extension AppModel {
                 self?.objectWillChange.send()
                 guard job?.done != nil else {
                     FinishedPackage.discard(work)
+                    self?.tell(nil)
                     return
                 }
                 do {
@@ -355,11 +359,14 @@ extension AppModel {
                     if let video = Handoff.video(in: work) { try? FileManager.default.setAttributes([.modificationDate: started], ofItemAtPath: video.path) }
                     let folder = try package.finish(work, in: place)
                     Self.copy(Handoff.finishedPrompt(title: take.title, folder: folder))
-                    self?.say("Copied")
-                } catch { self?.problem = "Could not get the video ready for Claude: \(error.localizedDescription)" }
+                    self?.tell(.init(text: why + Self.pasteIt))
+                } catch {
+                    self?.tell(nil)
+                    self?.problem = "Could not get the video ready for Claude: \(error.localizedDescription)"
+                }
             }
             export = job
-            say("Getting the video ready")
+            tell(.init(text: why + "Getting the video ready for Claude."), stays: true)
         } catch { problem = error.localizedDescription }
     }
 

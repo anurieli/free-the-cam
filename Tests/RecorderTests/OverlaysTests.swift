@@ -22,6 +22,16 @@ final class OverlaysTests: XCTestCase {
         for text in [TrainingFolder.instructionsText, TrainingFolder.lessonsText] { XCTAssertNil(text.rangeOfCharacter(from: CharacterSet(charactersIn: "\u{2013}\u{2014}"))) }
     }
 
+    /// A click never goes quiet: it says why not, asks, says it copied, or starts.
+    func testWhatAClickDoes() {
+        let step = AppModel.overlayStep
+        XCTAssertEqual(step(nil, true, false), .start)
+        XCTAssertEqual(step(nil, false, false), .ask, "off is never a quiet copy")
+        XCTAssertEqual(step(nil, true, true), .copy)
+        XCTAssertEqual(step(nil, false, true), .copy, "turning jobs on wouldn't help without Claude Code")
+        for isOn in [true, false] { for noClaude in [true, false] { XCTAssertEqual(step("Later", isOn, noClaude), .wait("Later")) } }
+    }
+
     func testPromptPointsAtTheFilesAndWhereTheResultGoes() throws {
         let root = fm.temporaryDirectory.appendingPathComponent("overlays-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: root) }
