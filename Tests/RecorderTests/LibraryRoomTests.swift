@@ -609,6 +609,117 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(LibraryPlace.allCases.filter(m.has), [.all, .finished])
     }
 
+    // MARK: The AI that describes footage (ARI-653)
+
+    private static func ai(_ words: String = "Standard words", describe: Bool = true, model: String = "haiku") -> String {
+        #"{"schema":"footage.ai/1","transcribe":true,"describe":\#(describe),"model":"\#(model)","instructions":"\#(words)","standard":"Standard words","always":"Reply with JSON","models":["haiku","opus"],"ready":{"transcribe":false,"describe":true}}"#
+    }
+
+    func testTheAISettingsAreReadAndSentToFootage() async {
+        let f = FakeFootage()
+        f.answer("ai") { a in
+            Self.ai(a.first { $0.hasPrefix("--instructions=") }.map { String($0.dropFirst(15)) } ?? "Standard words", describe: !a.contains("--describe=off"))
+        }
+        let m = FootageAIModel(find: { f }, pause: .milliseconds(20))
+        m.load()
+        await m.settle()
+        XCTAssertEqual(f.calls, [["ai", "--json"]])
+        XCTAssertEqual(m.draft, "Standard words")
+        XCTAssertFalse(m.isEdited)
+        XCTAssertEqual(m.now?.canTranscribe, false)
+        m.set(.init(describes: false))
+        XCTAssertEqual(m.now?.describes, false, "Shown at once")
+        await m.settle()
+        XCTAssertEqual(f.calls.last, ["ai", "--describe=off", "--json"])
+        // Only the last of what is typed is sent, and the space at the end stays in the box.
+        m.type("-- In")
+        m.type("-- In French ")
+        try? await Task.sleep(for: .milliseconds(200))
+        await m.settle()
+        XCTAssertEqual(f.calls.filter { $0.contains { $0.hasPrefix("--instructions") } }, [["ai", "--instructions=-- In French", "--json"]])
+        XCTAssertEqual(m.draft, "-- In French ")
+        XCTAssertTrue(m.isEdited)
+        m.reset()
+        await m.settle()
+        XCTAssertEqual(m.draft, "Standard words")
+        XCTAssertFalse(m.isEdited)
+    }
+
+    func testAnEmptiedBoxStaysEmptyUntilThePageIsOpenedAgain() async {
+        let f = FakeFootage()
+        f.answer("ai", Self.ai())
+        let m = FootageAIModel(find: { f })
+        m.load()
+        await m.settle()
+        m.type(" ")
+        m.save()
+        await m.settle()
+        XCTAssertEqual(f.calls.last, ["ai", "--instructions=", "--json"])
+        XCTAssertEqual(m.draft, " ")
+        m.load()
+        await m.settle()
+        XCTAssertEqual(m.draft, "Standard words")
+    }
+
+    func testARefusedAIChangeGoesBackAndKeepsWhatWasTyped() async {
+        let f = FakeFootage()
+        f.answer("ai") { a in
+            if a.count > 2 { throw FootageTrouble.said("No room on the disk.") }
+            return Self.ai()
+        }
+        let m = FootageAIModel(find: { f })
+        m.load()
+        await m.settle()
+        m.set(.init(describes: false, model: "opus"))
+        await m.settle()
+        XCTAssertEqual(m.now?.describes, true)
+        XCTAssertEqual(m.now?.model, "haiku")
+        XCTAssertEqual(m.trouble, .said("No room on the disk."))
+        m.type("Mine")
+        m.save()
+        await m.settle()
+        XCTAssertEqual(m.draft, "Mine")
+        f.answer("ai", Self.ai("Mine"))
+        m.save()
+        await m.settle()
+        XCTAssertEqual(f.calls.last, ["ai", "--instructions=Mine", "--json"])
+        XCTAssertNil(m.trouble)
+    }
+
+    func testNoFootageOrAnOlderOneSaysSo() async {
+        let none = FootageAIModel(find: { nil })
+        none.load()
+        await none.settle()
+        XCTAssertEqual(none.trouble, .absent)
+        let old = FootageAIModel(find: { FakeFootage() })
+        old.load()
+        await old.settle()
+        XCTAssertEqual(old.trouble, .old)
+        XCTAssertNil(old.now)
+    }
+
+    func testClipsAreDescribedAgainOneAtATime() async {
+        let f = FakeFootage.made(), m = await room(f)
+        f.answer("describe", #"{"notes":{}}"#)
+        await m.describe(["a", "b"])
+        await m.settle()
+        XCTAssertEqual(f.calls("describe"), [["describe", "a", "--json"], ["describe", "b", "--json"]])
+        XCTAssertEqual(m.told, "2 clips described again")
+        XCTAssertTrue(m.writing.isEmpty)
+        f.answer("describe") { _ in throw FootageTrouble.said("Claude gave no answer, so nothing was changed.") }
+        await m.describe(["a", "b"])
+        XCTAssertEqual(f.calls("describe").count, 3, "It stops at the first that fails")
+        XCTAssertEqual(m.problem, "Harvest plan wasn't described again. Claude gave no answer, so nothing was changed. 1 more was not tried.")
+        XCTAssertTrue(m.writing.isEmpty)
+    }
+
+    func testEditFromTheMenuOpensTheClipWithTheCursorInItsTitle() async {
+        let m = await room(FakeFootage.made())
+        m.openToEdit("a")
+        XCTAssertEqual(m.open, "a")
+        XCTAssertTrue(m.wantsTitle)
+    }
+
     // MARK: Pictures, when RECORDER_SHOTS names a folder
 
     func testLibraryShots() async throws {

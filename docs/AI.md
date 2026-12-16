@@ -1,0 +1,44 @@
+# The AI OpenCam uses
+
+Every AI the app can use, what it does, where it runs and how to get it. You can record, cut by hand and export with none of them.
+
+## Set it up
+
+```bash
+scripts/setup-ai.sh
+```
+
+It shows what is already on your Mac and what is missing, and how big it is. It gets nothing until you say yes. `--check` only shows. Run it again whenever you like: what is there is left alone. Missing programs come from [Homebrew](https://brew.sh), so get that first.
+
+Signing in to Claude is the one thing it can't do for you: `claude auth login`.
+
+## On your Mac
+
+Nothing you say or film leaves your Mac for these.
+
+| AI | What it does | How to get it | Size | License |
+|---|---|---|---|---|
+| [Underdog Bark 3.0](https://huggingface.co/FluidInference/bark-3.0-coreml), run by [FluidAudio](https://github.com/FluidInference/FluidAudio) | The transcript of a take | The app downloads it the first time. Needs macOS 15 | About 420 MB | CC BY 4.0, FluidAudio is Apache 2.0 |
+| [Whisper small](https://huggingface.co/Systran/faster-whisper-small) by OpenAI, run by [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Writes down what is said in the footage in your Library | `scripts/setup-ai.sh` | About 480 MB, and 190 MB for what runs it | MIT |
+| Apple's speech | Teleprompter that follows your voice, words as you talk, and transcripts if you pick it | Comes with macOS | | |
+| Apple's AI | Finds lines you said twice, when no other AI is connected | Comes with macOS 26, with Apple Intelligence on | | |
+| [Ollama](https://ollama.com), with a model you choose | Clean up, fillers and repeats. It doesn't write scripts | Install Ollama, then get a model in it | Depends on the model | Depends on the model |
+
+## With your own account
+
+These run on the company's servers. You pick them in Settings, AI.
+
+| AI | What it does | What is sent | How to get it |
+|---|---|---|---|
+| Claude, through [Claude Code](https://code.claude.com/docs/en/setup) and your Claude plan | Titles, descriptions and sections for your footage, with Claude Sonnet unless you pick another. Clean up, fillers and repeats, scripts, overlays and jobs | Words. For a clip in your footage, also four still pictures. Never the video, except that a job may look at pictures from your take | `scripts/setup-ai.sh`, then `claude auth login` |
+| ChatGPT, through [Codex](https://github.com/openai/codex) and your ChatGPT plan | Clean up, fillers and repeats, scripts | Words | Install Codex and sign in |
+| Claude, with an API key | Clean up, fillers and repeats, scripts | Words | Put the key in Settings, AI. Anthropic charges for each use |
+| GPT Image 2.6 or Nano Banana 3, through [KIE](https://kie.ai) | Paints the room in Frame expansion | A still picture from your take | Put a KIE key in Settings, AI. A room costs about 25 to 50 cents |
+
+## Footage
+
+Copying your camera's card, Whisper and the descriptions are done by Footage, a separate tool that the Library talks to. It isn't public yet. Without it, the Library shows your takes and finished videos, and you need neither Whisper nor ffmpeg.
+
+## Who decides what runs
+
+Settings, AI, By itself lists every AI step that runs without a click, with a switch for each. Settings, AI, Footage has exactly what Claude is told about your footage, and you can change it.
