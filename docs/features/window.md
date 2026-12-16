@@ -31,6 +31,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-16 | Ariel chose a new name, OpenCam, and a new icon. | Every word people see has the new name. The bundle id, the saved settings, the keys, the `freethecam://` link, the names inside saved files and the Application Support folder keep the old one, because changing them would lose takes, settings or the link Footage uses. The app renames its own file once, before its window opens, and only if no other OpenCam is beside it. |
 | 2026-12-15 | Ariel wanted the whole app to look like the one-content-app mockup, and more rooms are coming. The rule was "keep the window simple, no new top-level button". | The rule is bent for rooms only: the sidebar holds them, and each must work before it is listed. Inside a room the rule stands. The gear, the help button and the takes list moved into the sidebar and the Cutting room. |
 | 2026-12-15 | The mockup's glass is blurred live, and its words are white on whatever is behind. | The wallpaper is blurred once, and darkened behind panels until white words can be read, so panels are a bit darker than in the mockup. |
 | 2026-12-13 | On the editor's bottom bar the editing buttons were squeezed to "Cu..." and "Rec...", since all seven got the room of one. Color and Sound repeated the tabs above. | Color and Sound are gone from the bar, and the rest are one size, bigger, in a standard row. |

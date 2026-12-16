@@ -8,6 +8,9 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 - Moving or deleting takes a click and then a click on the question. The question says what happens to which clips, and where they go. No key answers it, and no agent can ask it. Footage refuses both without `--confirmed`.
 - Takes are never moved, changed or deleted from here. They open in the editor.
 - Everything that is deleted goes to the macOS Trash.
+- The title and the description look like boxes to type in. Return, or a click somewhere else, saves.
+- Describe Again asks Claude for one clip at a time, and other changes can go on. What was typed by hand stays. If Claude doesn't answer, the old words stay and a line says so.
+- What the AI does with footage by itself is set in Settings, AI, Footage. See [AI instructions](editing/ai-instructions.md).
 - Every clip Footage lists is in the grid, and the counts are the length of that list.
 - A clip plays from its file. If the drive is out, it plays the small preview on this Mac. With neither, its picture shows and says which drive to plug in.
 - The Library is rooms in the sidebar: All footage, B-roll, Finished videos and Photos, each with its count. B-roll and Photos come from Footage, so without it they have no row.
@@ -27,7 +30,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 
 1. Choose Library in the File menu, press `Cmd+L`, or click All footage on the left.
 2. Click a clip to play it. Click a line of what was said to jump there, and right-click one to correct it.
-3. Click the title or summary to change it. Sections, tags, status and idea are beside the picture. `Cmd`-click several clips to change them together.
+3. Type in Title or Description to change it. The round arrow has Claude write them again, and the gear opens what Claude is told. Sections, tags, status and idea are beside the picture. `Cmd`-click several clips to change them together.
 4. To move, archive or delete, right-click a clip or open Change on its page.
 5. Click the drive at the bottom of the sidebar for every drive and card.
 
@@ -40,6 +43,8 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 | 2026-12-15 | Plugging in a card opened the browser. | Footage opens `freethecam://library?plugged=<card>`. Without OpenCam, the old page still opens. |
 | 2026-12-15 | The Library had its own list of rooms over the window, opened with a film button. The new look has a sidebar for that. | Its rooms are rows in the sidebar, with the drive line at the bottom. The film button and the second list are gone. |
 | 2026-12-15 | Used in was always empty, so Not used yet showed everything. | The editor tells Footage, with `footage used`. |
+| 2026-12-15 | Ariel: "make it so I can edit the title, the text of the description". They could be edited, but were plain text with no sign of it. | Each is a box with its name above it, and Edit Title and Description is in the right-click menu (ARI-653). |
+| 2026-12-15 | New instructions only counted for new clips, so there was no way to try them. | Describe Again with Claude, for a clip or several (ARI-653). |
 
 ## Code
 

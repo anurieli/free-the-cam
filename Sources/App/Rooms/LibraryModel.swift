@@ -120,6 +120,10 @@ final class LibraryModel: ObservableObject {
 
     @Published private(set) var state = State.empty
     @Published private(set) var list = LibraryList()
+    /// Clips Claude is describing again.
+    @Published private(set) var writing: [String] = []
+    /// The page that opens next starts with the cursor in the title.
+    @Published var wantsTitle = false
     @Published private(set) var photos: [LibraryPhoto] = []
     @Published private(set) var finished: [FinishedVideo] = []
     @Published private(set) var drives: [LibraryDrive] = []
@@ -538,11 +542,11 @@ final class LibraryModel: ObservableObject {
         player.close()
     }
 
-    func openClip(_ id: String, at time: Double? = nil) {
+    func openClip(_ id: String, at time: Double? = nil, play: Bool = true) {
         guard let clip = clip(id) else { return }
         start = time
         open = id
-        player.load(clip.plays, spare: clip.preview, length: clip.length, at: time, play: true)
+        player.load(clip.plays, spare: clip.preview, length: clip.length, at: time, play: play)
     }
 
     func closeClip() { closeAll() }
@@ -671,6 +675,36 @@ final class LibraryModel: ObservableObject {
     func correct(_ id: String, line: Int, to text: String) async -> Bool {
         guard let lines = said[id], lines.indices.contains(line), lines[line].text != text, !text.isEmpty else { return true }
         return await change("Saving") { try await $0.correct(id, line: line, to: text); return "" }
+    }
+
+    /// Opens a clip with the cursor in its title.
+    func openToEdit(_ id: String) {
+        openClip(id, play: false)
+        wantsTitle = true
+    }
+
+    /// Claude writes these clips' words again, one at a time. Other changes can go on meanwhile.
+    func describe(_ ids: [String]) async {
+        let new = ids.filter { !writing.contains($0) }
+        guard !new.isEmpty else { return }
+        guard let footage else { problem = FootageTrouble.absent.localizedDescription; return }
+        writing += new
+        problem = nil
+        var done = 0
+        for (i, id) in new.enumerated() {
+            do {
+                try await footage.describe(id)
+                done += 1
+                reload()
+            } catch {
+                let name = clip(id)?.label ?? "A clip", left = new.count - i - 1
+                problem = "\(name) wasn't described again. \(error.localizedDescription)" + (left > 0 ? " \(left) more \(left == 1 ? "was" : "were") not tried." : "")
+                break
+            }
+            writing.removeAll { $0 == id }
+        }
+        writing.removeAll { new.contains($0) }
+        if done > 0 { tell(done == 1 ? "Described again" : "\(done) clips described again") }
     }
 
     // MARK: Moving and deleting. These only ask: the dialog's button does it.

@@ -2,7 +2,16 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.70 (2026-12-15)
+## 1.72 (2026-12-16)
+
+- Free the Cam is now OpenCam: the app, its window, menus, help and docs (ARI-652).
+- A new icon: a glass camera on a blue to orange sky.
+- An update renames the app's file by itself, once. Takes, settings, keys, expansions and everything else the app saved stay where they were, so their folder in Application Support still has the old name.
+- Claude Code and the Claude app, if you connected them, are moved to the new name the first time it opens. Start a new Claude session after that.
+- The program for Claude is now `opencam-mcp`, and its tools start with `mcp__opencam__`.
+- The code is at github.com/theopencam/opencam. The old links still work.
+
+## 1.71 (2026-12-16)
 
 - Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. Each gets a row in the sidebar once there is something to show. The app opens at Home if Home had something last time, else at Record as before. Home also has the Library's new clips and your jobs: what is being worked on, what has a question, and what is ready to look at.
 - What you type in Home's box starts a job. So do Use it on a skill, Use this style, and Start an edit on an idea, which gives Claude the idea with its takes and clips. If jobs are off, the app says so there, with Open Settings, and keeps your words.
@@ -14,7 +23,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Claude can list, read and add ideas. Changing or moving one needs Let agents edit directly.
 - A script that has no file yet can be edited in the script panel without losing its words.
 
-## 1.69 (2026-12-15)
+## 1.70 (2026-12-16)
 
 - B-roll while you edit. B-roll, above the words, opens your library beside them. Drag a clip onto a sentence, or click Cover, and it lies over it while you keep talking. Swap it, trim it, undo it. The take holds the clip's id, never a copy or a path. An export names the drive to plug in before it starts.
 - Used in: a clip says which takes it lies over, and Not used yet is right. Needs a Footage with `footage used`. With an older one, covering works and Used in stays as it was.
@@ -22,7 +31,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - For Claude: `search_footage` finds your own clips, without saying where the files are, and is meant to come first. Inside a job, `make_clip` asks the app for a clip. The app checks the job's limit before anything is bought.
 - Make Overlays starts a job when Let Claude work in the background is on, and lays each piece on the take. Off, it copies a message for Claude, as before. Who added a layer links to its job.
 
-## 1.68 (2026-12-15)
+## 1.69 (2026-12-16)
 
 - Layers: zooms, captions, B-roll, pictures, graphics and sounds over a take, each its own piece. They are chips in the words, rows under the timeline and outlines on the picture. Click one to move, trim, resize, change or delete it.
 - Take back all, in Items and in the panel, removes everything one job added in one step.
@@ -31,6 +40,15 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - An export stops, and says which layer and what to do, when a layer's file is missing. It never uses a small preview copy.
 - `timeline.layers` is in the take's document, with a copy in `<take>.layers.json` because older versions drop it.
 - B-roll from the footage library shows as missing until the library panel is in (ARI-635).
+
+## 1.68 (2026-12-15)
+
+- Settings, AI, Footage: what Claude is told about every clip, to read and change, with Reset to default, which Claude does it, and a switch each for writing down what is said and for describing (ARI-653). Footage follows it also while the app is closed. Needs a Footage with `footage ai`.
+- Claude Sonnet describes your footage, not Haiku, unless you pick another.
+- `docs/AI.md` lists every AI the app can use, what it is for, what is sent and how to get it. `scripts/setup-ai.sh` shows what is missing on a Mac and gets it after a yes.
+- Settings, AI, By itself: every AI step that runs without a click, with its switch.
+- A clip's title and description are boxes with a name above them. They could be changed before, but nothing showed it. Right-click a clip and choose Edit Title and Description to go straight there.
+- Describe Again with Claude, on a clip's page and in its menu, writes its title, description and sections again. What you typed yourself stays. Needs a Footage with `footage describe`.
 
 ## 1.67 (2026-12-15)
 

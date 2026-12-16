@@ -14,6 +14,8 @@ Keep the window simple. The rooms are in the sidebar, and only rooms that work a
 
 The look comes from one kit, `Sources/App/Look`: the wallpaper, `.glass()`, `.pill`, `RoomTitle`, `KitLabel`, `KitTabs`, `.kitField()`, `CornerPill`. No screen draws its own glass, and nothing is ever drawn over or behind the camera's picture that tints it.
 
+`docs/AI.md` lists every AI the app uses, and `scripts/setup-ai.sh` gets them. A new model, or a changed default, updates both in the same commit.
+
 `docs/features/` is how each feature must feel, and what was tried before. Read its page before changing one. Every change people can see updates that page and adds a line to its Decisions, in the same commit.
 
 `CHANGELOG.md` is the rolling log: every change adds a line under its version, newest version first. Bigger versions also get a line in What's new, in the help catalog.
