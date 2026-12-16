@@ -2,13 +2,20 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.76 (2026-12-16)
+## 1.79 (2026-12-16)
 
 - Drop a picture or a video on the picture or the timeline of an open take, and it shows there. A picture shows for 10 seconds. Move, resize and trim it like any layer (ARI-705).
 - What you drop is copied once into the project's assets. Assets is a new tab in the Footage panel, and you can drag from it again.
 - The Footage panel opens from Footage at the top, in place of B-roll above the words, and stays open from take to take.
 - The side panel on the left folds to icons, with a button beside the app's name or Ctrl Cmd S, and stays that way. The name of the icon under the mouse shows at once.
 - With a take open, files dropped beside the picture go to the assets. Before, a video became a take of its own.
+
+## 1.77 (2026-12-16)
+
+- Double-click the picture while you record to write a note right there. Recording goes on, the recording keys wait while you type, and the note is in the take when you open it. It also works while the take is paused, and the notes are kept if the app stops in the middle of a take (ARI-706).
+- End now ends a note at that moment of the take. It is on the card while you type, and on the small label the note leaves on the picture.
+- In the editor, End here is on the note's card, beside where it goes. It is dimmed until the playhead is past the note's start.
+- Shift Enter starts a new line in a note, as How to always said. It was keeping the note instead.
 
 ## 1.75 (2026-12-16)
 

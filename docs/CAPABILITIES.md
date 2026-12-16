@@ -137,6 +137,9 @@ Marks are notes saved with the take. They never change the video.
 | Paused new take: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
 | Paused new take: hide the cuts, playback skips them | `H`, Show cuts | Logic tested, built. Not tried by hand |
 | Splits and taken-away cuts saved with the take | Automatic | Logic tested. Not tried by hand |
+| Write a note on the picture while recording or paused. Recording goes on | Double-click the picture | Typing, keys, clicks, saving and the moment tested in parts. Not tried on a real take by hand |
+| End a note at this moment of the take | End now, on its card or its label | Clicks and saving tested. Not tried on a real take by hand |
+| Notes survive a crash in the middle of a take | Automatic | Tested with a made-up cut-short take |
 | Set how far a button reaches | Right-click Scrap, Cut in, Cut out or Back line | Logic tested, controls built |
 
 ## Screen and frame
@@ -245,7 +248,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | End a note at the playhead, or remove one just started | X on the note, or Delete | Tested |
 | Clear every showing note at once | Clear screen | Tested |
 | Tag a note, with a tooltip on each tag | Chips under the note, or right-click it | Tagging tested, chips and menu built |
-| End a note here, or duplicate it | Right-click it, on the picture or its bar | Tested through the editor, menu built |
+| End a note here, or duplicate it | End here under the note, or right-click it, on the picture or its bar | Tested through the editor, button looked at in pictures, menu built |
 | Read a note's words on its bar | Hover the bar | White card built and looked at in a picture |
 | Say where a note's picture goes: Full screen, Beside me, On me, You decide | Chips under the note, or right-click, Where It Goes | Setting, undo, copies, typing and the exports tested. Chips and menu built and looked at in pictures |
 | Give a note a link to the article or photo to show | Link chip, or right-click, Add Link | Checking, undo, closing and the exports tested. The small field built and looked at in a picture |
@@ -400,6 +403,13 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The Audio bar under the picture is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **No picture**: Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
+
+#### Notes while you record
+
+Write on the picture the moment you think of it. Recording goes on. The notes are in the take when you open it.
+
+- **Add a note while recording**: While you record, or while the take is paused, double-click the picture where the note should go. Type it and press Enter. Option or Shift Enter starts a new line, and Esc drops it. The note starts at the moment you double-clicked, however long you type. Under it you can pick a tag and where it goes. The recording keys wait while you type. Notes are only on your screen, never in the video.
+- **End a note while recording**: A note you wrote stays on the picture as a small label. Click End now on it, and the note stops at that moment. Recording goes on. If you don't, the note lasts until the take ends, and you can end it later in the editor.
 
 #### Marking mistakes
 
@@ -572,10 +582,10 @@ Write on the picture for whoever edits the video later. A note is never in the e
 3. Type what should go there, then press Enter.
 4. Drag it to move it. Drag a corner to resize it.
 5. Under it, click a tag like Photo, and where it goes, like Full screen.
-6. Click the X on it when it should end.
+6. Play or move to where it should stop, and click End here under it.
 A note is never in the exported picture.
 - **Note** (`W`): Double-click the picture, press W, or click Note. Type what should go there, like “photo of my dog”, then press Enter. Long words wrap and the box grows, so you see it all. Option or Shift Enter starts a new line. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words.
-- **End a note** (`Delete`): Click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead. Right-click a note and choose End Here to stop it at the playhead without ever removing it.
+- **End a note** (`Delete`): A note lasts until the take ends, or until you end it. Play or move to where it should stop, click the note, and click End here in the strip under it. Or click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead. Right-click a note and choose End Here to stop it at the playhead without ever removing it.
 - **Tag a note**: Tell whoever edits what to put there. Click a tag under the note while you type or after, or right-click it and pick one. Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound or Zoom, or tags you made in Notes Settings. Hover a tag to see what it means. None is just a note: it still comes with the export, and whoever edits decides.
 - **Where a note goes**: Tell whoever edits where the picture should be on the screen. Click Full screen, Beside me or On me in the strip under the note, or right-click it and open Where It Goes. You decide, which is the start, leaves it to them. It is separate from the tag, so a Photo can be full screen or small on you. Hover one to see what it means.
 - **Link a note**: A link is the web address of the article or photo to show. Click Link in the strip under the note, or right-click it and choose Add Link. Paste the address and press Enter. Esc leaves it as it was. Empty takes it off. Right-click and Remove Link does too. A small link mark shows on a note that has one.
@@ -795,7 +805,8 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.76**: Footage beside the editor. Drop a picture or a video on the picture or the timeline, and it shows there. Everything you drop is kept in the project's assets, in the Footage panel. The side panel on the left folds to icons.
+- **Version 1.79**: Footage beside the editor. Drop a picture or a video on the picture or the timeline, and it shows there. Everything you drop is kept in the project's assets, in the Footage panel. The side panel on the left folds to icons.
+- **Version 1.77**: Double-click the picture while you record to write a note right there. Recording goes on, and the note is in the take when you open it. Click End now when it should stop. In the editor, End here is on the note's card too.
 - **Version 1.75**: The box on Home does more. Attach a take, a clip or a file, and Claude works on it. Ask a question and the answer is right there, with the clips it found as pictures.
 - **Version 1.74**: One studio folder: OpenCam makes the folders for your ideas, skills and styles, and you pick where. Each has a short guide for Claude, and every job leaves a page with its steps and cost in logs.
 - **Version 1.73**: Footage, which copies your camera's card and fills the Library, now comes with OpenCam's code, free for everyone. If you don't have it, Settings, AI, Footage has a link to get it.

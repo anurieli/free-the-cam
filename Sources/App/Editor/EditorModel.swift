@@ -1376,7 +1376,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Saves a new recording into a take. If it is open, nothing else may change it, and `landed` shows it.
-    nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark], waiting: Bool = false, second: SecondResult? = nil) async throws {
+    nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark], waiting: Bool = false, second: SecondResult? = nil, notes: [Note] = []) async throws {
         let take = over.take
         let old = try await EditMedia.open(movie: take.movie, wav: take.wav)
         let new = try await EditMedia.open(movie: movie, wav: EditMedia.wav(of: movie))
@@ -1413,15 +1413,30 @@ final class EditorModel: ObservableObject {
                 t.recordOver(at: over.place ?? Timeline.output(start, t.pieces(in: length, files: files)), with: fill, in: length, files: files)
             }
         }
+        // The time inside a part has no place of its own, so a note there starts where the part does, like one added to it in the editor.
+        // One that was ended stops where the part does.
+        let part = t.cuts.first { $0.fill?.file == movie.lastPathComponent }
+        let added = notes.map { note in
+            var n = note.inside(new.length)
+            if over.kind == .more {
+                n.start += length
+                n.end = n.end.map { $0 + length }
+            } else {
+                n.start = part?.start ?? over.start
+                if n.end != nil { n.end = max(part?.end ?? 0, n.start + 0.1) }
+            }
+            return n
+        }
+        if !added.isEmpty { t.notes = (t.notes ?? []) + added }
         if let second { t.angles = (t.angles ?? [:]).merging([movie.lastPathComponent: [second.picture]]) { $1 } }
         edit.step(over.kind.name)
         edit.timeline = t
         edit.more = after
         if waiting { edit.waiting = (edit.waiting ?? []) + [.init(file: movie.lastPathComponent, length: new.length)] }
         try edit.save(for: take.movie)
-        var part = (try? Edit.load(for: movie)) ?? Edit()
-        part.partOf = take.name
-        try part.save(for: movie)
+        var own = (try? Edit.load(for: movie)) ?? Edit()
+        own.partOf = take.name
+        try own.save(for: movie)
         try second?.keep(partOf: take.name, startedAt: Date(), camera: "Second camera")
     }
 
@@ -1856,15 +1871,7 @@ final class EditorModel: ObservableObject {
         let start = max(0, min(head.recorded, length))
         resumes = was ?? playing
         pause()
-        var n = Note(start: start, x: 0, y: 0)
-        n.x = min(max(x - n.width / 2, 0), 1 - n.width)
-        n.y = min(max(y - n.height / 2, 0), 1 - n.height)
-        // Not exactly on top of one that shows now.
-        for _ in 0..<12 where (timeline.notes ?? []).contains(where: { $0.shows(at: start) && abs($0.x - n.x) < 0.01 && abs($0.y - n.y) < 0.01 }) {
-            n.x = n.x + 0.03 > 1 - n.width ? max(0, n.x - 0.06) : n.x + 0.03
-            n.y = n.y + 0.03 > 1 - n.height ? max(0, n.y - 0.06) : n.y + 0.03
-        }
-        typing = n
+        typing = Note.new(at: start, x: x, y: y, beside: timeline.notes ?? [])
         typingNew = true
         selection = nil
     }

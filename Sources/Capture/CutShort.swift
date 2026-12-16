@@ -21,6 +21,8 @@ package struct LiveFacts: Codable, Equatable {
     package var pid: Int32?, app: String?, mac: String?
     /// The second camera's file, and its time against the take's.
     package var second: String?, secondOffset: Double?, secondName: String?
+    /// Typed on the picture so far. nil: none.
+    package var notes: [Note]?
 
     package init(movie: String, startedAt: Date, camera: String, mic: String, codec: String, fps: Double) {
         self.movie = movie
@@ -185,6 +187,7 @@ package struct CutShort {
             WavFile.mend(files.wav)
             // Not saved: the note stays, and the next start tries again.
             guard let json = try? TakeFileWriter(files, goingOn: true).save(take) else { continue }
+            if let notes = facts.notes, (try? Edit.keep(notes, in: movie, of: take)) == nil { continue }
             if facts.stopped { note.done(); continue }
             var second: SecondResult?
             if let path = facts.second, let offset = facts.secondOffset {

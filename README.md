@@ -76,7 +76,7 @@ Your recording is never changed. Every cut can come back.
 
 - **Export.** A finished video ready to post, or just the voice.
 - **Raw package.** Everything you recorded with your cuts in place, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
-- **Notes.** Write on the picture what should go there. Your editor gets a shot list, and the notes never show in the video.
+- **Notes.** Write on the picture what should go there, also while you record. Your editor gets a shot list, and the notes never show in the video.
 - **Overlays.** Claude follows your notes and puts the captions, logos, graphics and sound effects on top of your cut.
 - **Layers.** What Claude puts over your take stays in pieces. Click one to move, trim, change or delete it, or take back everything Claude added.
 - **Drop it in.** Drag a picture or a video onto your take and it shows there. Move it, resize it or trim it. Everything you drop is kept with the project.
@@ -122,6 +122,7 @@ You can do all of it without the mouse. In the app, click How to for what every 
 | `X` | Scrap: mark the sentence you just flubbed (again and again for the ones before) |
 | `I`, `O` | Mark a longer bad part, start and end |
 | `K` | Star a good moment |
+| Double-click the picture | Write a note there, for the edit. Recording goes on |
 | `B` | Go back a line in your script and mark the bad try |
 | `Cmd+Z` | Undo the last mark |
 | `Option+Left`, `Option+Right` | Move the mark you just made (add `Shift` for its end) |

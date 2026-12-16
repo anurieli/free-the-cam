@@ -8,7 +8,8 @@ Write on the picture for whoever edits the video later.
 - While you type, the words wrap at the box's width, in the same font, width and padding as the finished note, and the box grows taller so every word and the caret show. It stays inside the picture. The finished note keeps that height. The text size follows the picture, not the box, so the words never move when you press Enter. Typing is one undo step.
 - It shows on the picture for its time, and lasts until the take ends unless it is ended. Drag it to move it, drag a corner to resize it.
 - X on the note, or Delete, ends it at the playhead and keeps it. Right after it starts, X removes it instead, since it was a mistake. Right-click it, on the picture or on its bar, for one menu: End Here, Edit Text, Duplicate, the tags and Delete Note.
-- End Here stops the note at the playhead and keeps it, in one undo step. It shows only while the playhead is inside the note and not at its very start, so no note of no length is made.
+- End Here stops the note at the playhead and keeps it, in one undo step. In the menu it shows only while the playhead is inside the note and not at its very start, so no note of no length is made. End here is also a button on the note's card, after where it goes and Link. There it is always shown, dimmed until the playhead is past the start, and its tooltip says to play or move to where the note should stop.
+- Notes can also be written [while you record](../recording/notes.md).
 - Duplicate makes a copy from the playhead, a little to the side and inside the picture, with the same words, tag, size and length. A note with no end has none. If the playhead is at the end of the take the copy starts early enough to show. The copy is selected, and it is one undo step.
 - Tags: the nine standard ones (Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound and Zoom) or whatever the person made in Notes Settings, or None. Each has its own color, and a plain sentence as a tooltip (also in the menu item, since a menu may not show one). While a note is selected or being typed, a row of chips under it sets the tag with a real hover tooltip. A tag is set the moment the mouse goes down, so typing goes on. None is a plain note: it still comes with the export, and whoever edits decides.
 - Where it goes: each note can say where the picture should be on the screen, apart from its tag: Full screen, Beside me, On me or You decide. You decide is the start, and nothing is saved for it. A row of four chips sits under the tags in the same dark strip, set the moment the mouse goes down like tags, each with a plain tooltip (and the meaning in the menu item too). Right-click, then Where It Goes, does the same. A small mark in the note's corner shows a placement that was chosen. A Photo can be full screen or small on me, so it is not a tag.
@@ -39,10 +40,11 @@ Write on the picture for whoever edits the video later.
 
 1. Press `W`, or double-click the picture, and type what should go there. Press Enter.
 2. Click a tag under the note, say where it goes, or click Link and paste an address.
-3. Drag the note or its corner. Click its X, or right-click and choose End Here, when it should stop.
-4. Right-click Note and choose Notes for the Whole Video to write how the whole video should be edited.
-5. Right-click Note and choose Notes Settings to change the tags and the template.
-6. Export. The notes come with every export.
+3. To end it, play or move to where it should stop, click the note, and click End here under it. Its X, or right-click and End Here, does the same.
+4. Drag the note or its corner to move or resize it.
+5. Right-click Note and choose Notes for the Whole Video to write how the whole video should be edited.
+6. Right-click Note and choose Notes Settings to change the tags and the template.
+7. Export. The notes come with every export.
 
 ## Decisions
 
@@ -55,6 +57,8 @@ Write on the picture for whoever edits the video later.
 | 2026-12-08 | No quick way to end a note where you are, or to repeat one. | End Here and Duplicate in one menu on the picture and on the bar. |
 | 2026-12-08 | Instructions about the whole video, such as style, captions and music, had nowhere to go, and the tags could not be changed. | Notes for the whole video, one per take, with a template for new videos in settings, and tags whose names and meanings the person edits. Exports carry both for whoever edits next. || 2026-12-08 | A note could not say where the picture goes, or which article or photo to show, and a note that flashed by was gone before it could be read. Whoever edits had only the words and the times. | Placement (Full screen, Beside me, On me, You decide) and an optional link on each note, a shortest note length for exports, numbered rows in every list, and a picture of the finished video at each note's start in the finished folder. Agents read and write link and placement. |
 | 2026-12-13 | Notes were the instructions for Claude, but starting Claude was in the Export menu, away from them. | The Overlays tab lists the notes beside Make Overlays with Claude. Right-click Note, Overlays... opens it. |
+| 2026-12-16 | The note's card had where it goes but not how to end it, so it was not clear how to end a note where you are. | End here on the card, beside where it goes. |
+| 2026-12-16 | Shift Enter kept the note instead of starting a new line. | It starts a new line, like Option Enter. |
 
 ## Code
 

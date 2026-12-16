@@ -64,6 +64,28 @@ extension Note {
         return min(start + minimum, length)
     }
 
+    /// A new one around a place in the frame, kept inside it, and not exactly on top of one that shows then.
+    static func new(at start: Double, x: Double, y: Double, beside others: [Note]) -> Note {
+        var n = Note(start: start, x: 0, y: 0)
+        n.x = min(max(x - n.width / 2, 0), 1 - n.width)
+        n.y = min(max(y - n.height / 2, 0), 1 - n.height)
+        for _ in 0..<12 where others.contains(where: { $0.shows(at: start) && abs($0.x - n.x) < 0.01 && abs($0.y - n.y) < 0.01 }) {
+            n.x = n.x + 0.03 > 1 - n.width ? max(0, n.x - 0.06) : n.x + 0.03
+            n.y = n.y + 0.03 > 1 - n.height ? max(0, n.y - 0.06) : n.y + 0.03
+        }
+        return n
+    }
+
+    /// With these words, and as tall as they need. nil: there are none, so there is no note.
+    func saying(_ words: String, height: Double?) -> Note? {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return nil }
+        var n = self
+        n.text = words
+        n.fit(height: height)
+        return n
+    }
+
     /// Which row each note is on, so none overlap on the timeline.
     static func rows(_ notes: [Note], length: Double) -> [(note: Note, row: Int)] {
         var ends: [Double] = []
@@ -151,12 +173,12 @@ private struct NoteSet: View {
         ZStack(alignment: .topLeading) {
             ForEach(edit.timeline.notes ?? []) { n in
                 if let typing, typing.id == n.id {
-                    NoteBox(edit: edit, note: typing, v: v, typing: true)
+                    NoteBox(edit: edit, note: typing, v: v, typing: true, canEnd: edit.canEndNoteHere(n.id))
                 } else if n.shows(at: t) {
-                    NoteBox(edit: edit, note: n, v: v, typing: false)
+                    NoteBox(edit: edit, note: n, v: v, typing: false, canEnd: edit.canEndNoteHere(n.id))
                 }
             }
-            if let typing, edit.typingNew { NoteBox(edit: edit, note: typing, v: v, typing: true) }
+            if let typing, edit.typingNew { NoteBox(edit: edit, note: typing, v: v, typing: true, canEnd: false) }
             if (edit.timeline.notes ?? []).filter({ $0.shows(at: t) }).count >= 2 {
                 Button { edit.clearScreen() } label: {
                     Text("Clear screen").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
@@ -178,16 +200,19 @@ private struct NoteBox: View {
     let note: Note
     let v: CGRect
     let typing: Bool
+    /// The playhead is past its start, so it can end there.
+    let canEnd: Bool
     @State private var over = false
     /// What is typed so far. The box is as tall as it needs to be for it.
     @State private var draft: String
 
-    init(edit: EditorModel, note: Note, v: CGRect, typing: Bool) {
+    init(edit: EditorModel, note: Note, v: CGRect, typing: Bool, canEnd: Bool) {
         self.edit = edit
         kits = edit.kits
         self.note = note
         self.v = v
         self.typing = typing
+        self.canEnd = canEnd
         _draft = State(initialValue: note.text)
     }
 
@@ -195,10 +220,8 @@ private struct NoteBox: View {
     private var twoLines: Bool { v.width < 510 }
     /// The room the tags and the placements take, with a little space. A link in the small field takes less.
     private var chips: CGSize {
-        let lines = Int((Double(kits.kit.tags.count + 1) / Double(TagChips.perLine(twoLines: twoLines))).rounded(.up))
-        let tags = lines <= 1 ? 26.0 : Double(lines) * 22
         if edit.linkNote == note.id { return CGSize(width: LinkField.width, height: 32) }
-        return CGSize(width: twoLines ? 300 : 500, height: tags + 25)
+        return NoteChips.size(tags: kits.kit.tags.count, twoLines: twoLines)
     }
     /// No room under it for the tags.
     private var above: Bool { rect.maxY + chips.height > v.maxY }
@@ -222,7 +245,7 @@ private struct NoteBox: View {
             RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.8))
             RoundedRectangle(cornerRadius: 6).stroke(on || typing ? .white : color, style: StrokeStyle(lineWidth: on ? 2 : 1.5, dash: on ? [] : [5, 3]))
             if typing {
-                NoteField(edit: edit, text: $draft, picture: v.height, height: r.height / v.height)
+                NoteField(text: $draft, picture: v.height) { edit.finishNote(draft, height: r.height / v.height) } drop: { edit.cancelNote() }
             } else {
                 Text(note.text).font(.system(size: NoteText.size(v.height), weight: .semibold)).foregroundStyle(.white)
                     .padding(.horizontal, NoteText.padding.width).padding(.vertical, NoteText.padding.height)
@@ -270,6 +293,9 @@ private struct NoteBox: View {
                             // The words are kept, and the small field takes the typing.
                             if typing { edit.finishNote(draft, height: r.height / v.height) }
                             edit.editLink(note.id)
+                        }, end: .init(name: "End here", on: canEnd, tip: canEnd ? "The note stops where the playhead is, and is kept." : "Play or move to where the note should stop, then click End here.") {
+                            if typing { edit.finishNote(draft, height: r.height / v.height) }
+                            edit.endNoteHere(note.id)
                         })
                     }
                 }
@@ -314,12 +340,14 @@ private struct NoteBox: View {
 }
 
 /// Return or clicking away keeps the words, Esc does not. Option or Shift Return starts a new line.
-private struct NoteField: View {
-    let edit: EditorModel
+struct NoteField: View {
     @Binding var text: String
     let picture: CGFloat
-    /// How tall the box is, as a share of the frame.
-    let height: Double
+    var help = "Note"
+    /// Clicks there, from the top left of the window, leave it open.
+    var stays: (CGPoint) -> Bool = { _ in false }
+    let keep: () -> Void
+    let drop: () -> Void
     @FocusState private var focused: Bool
     @State private var clicks: Any?
 
@@ -330,19 +358,28 @@ private struct NoteField: View {
             .focused($focused)
             .padding(.horizontal, NoteText.padding.width).padding(.vertical, NoteText.padding.height)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .onSubmit { edit.finishNote(text, height: height) }
-            .onExitCommand { edit.cancelNote() }
-            .onChange(of: focused) { _, now in if !now { edit.finishNote(text, height: height) } }
+            .onSubmit(keep)
+            .onExitCommand(perform: drop)
+            .onChange(of: focused) { _, now in if !now { keep() } }
             .onAppear {
                 focused = true
-                clicks = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+                clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { event in
+                    if event.type == .keyDown { return Self.newLine(event) ? nil : event }
                     let hit = event.window?.contentView.flatMap { $0.hitTest($0.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) }
-                    if !(hit is NSText || hit is NSTextField) { DispatchQueue.main.async { edit.finishNote(text, height: height) } }
+                    let at = event.locationInWindow, tall = event.window?.contentView?.bounds.height ?? 0
+                    if !(hit is NSText || hit is NSTextField), !stays(CGPoint(x: at.x, y: tall - at.y)) { DispatchQueue.main.async(execute: keep) }
                     return event
                 }
             }
             .onDisappear { if let clicks { NSEvent.removeMonitor(clicks) } }
-            .howTo("Note")
+            .howTo(help)
+    }
+
+    /// Shift Enter makes a new line. macOS only does it with Option, and would keep the note.
+    static func newLine(_ event: NSEvent) -> Bool {
+        guard event.keyCode == 36, event.modifierFlags.intersection([.shift, .option, .command, .control]) == .shift, let words = event.window?.firstResponder as? NSTextView else { return false }
+        words.insertNewlineIgnoringFieldEditor(nil)
+        return true
     }
 }
 
@@ -386,7 +423,21 @@ struct NoteChips: View {
     var twoLines = false
     let pick: (Note.Tag?) -> Void
     let place: (Note.Placement?) -> Void
-    let link: () -> Void
+    /// nil: not here.
+    var link: (() -> Void)?
+    var end: End?
+
+    /// The button that ends the note at this moment.
+    struct End {
+        let name: String, on: Bool, tip: String
+        let act: () -> Void
+    }
+
+    /// The room the strip takes, with a little space.
+    static func size(tags: Int, twoLines: Bool) -> CGSize {
+        let lines = Int((Double(tags + 1) / Double(TagChips.perLine(twoLines: twoLines))).rounded(.up))
+        return CGSize(width: twoLines ? 300 : 500, height: (lines <= 1 ? 26.0 : Double(lines) * 22) + (twoLines ? 45 : 25))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -394,12 +445,23 @@ struct NoteChips: View {
             HStack(spacing: 3) {
                 ForEach(Note.Placement.allCases, id: \.self) { p in chip(p.name, p.meaning, note.placement == p) { place(p) } }
                 chip(Note.Placement.youDecide, Note.Placement.youDecideMeaning, note.placement == nil) { place(nil) }
-                Rectangle().fill(.white.opacity(0.35)).frame(width: 1, height: 12).padding(.horizontal, 2)
-                chip("Link", note.link ?? "Add the web address of an article or photo to show here.", note.link != nil, symbol: "link") { link() }
+                if !twoLines { line; more }
             }
+            // A small picture has no room for it all in one row.
+            if twoLines { HStack(spacing: 3) { more } }
         }
         .fixedSize()
         .padding(3).background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 11))
+    }
+
+    private var line: some View { Rectangle().fill(.white.opacity(0.35)).frame(width: 1, height: 12).padding(.horizontal, 2) }
+
+    @ViewBuilder private var more: some View {
+        if let link { chip("Link", note.link ?? "Add the web address of an article or photo to show here.", note.link != nil, symbol: "link", link) }
+        if let end {
+            if link != nil { line }
+            NoteEndButton(end: end)
+        }
     }
 
     private func chip(_ name: String, _ tip: String, _ on: Bool, symbol: String? = nil, _ act: @escaping () -> Void) -> some View {
@@ -414,6 +476,25 @@ struct NoteChips: View {
         .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if !on || symbol != nil { act() } })
         .help(tip)
         .accessibilityLabel(name)
+    }
+}
+
+/// Ends a note at this moment. Not the keyboard's, so typing and the recording keys are left alone.
+struct NoteEndButton: View {
+    let end: NoteChips.End
+
+    var body: some View {
+        Button(action: end.act) {
+            HStack(spacing: 3) {
+                Image(systemName: "stop.fill").font(.system(size: 8, weight: .bold))
+                Text(end.name).font(.system(size: 10, weight: .bold)).lineLimit(1)
+            }
+            .foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 2)
+            .background(Kit.stop, in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).focusable(false).fixedSize()
+        .disabled(!end.on).opacity(end.on ? 1 : 0.45)
+        .help(end.tip)
     }
 }
 
