@@ -87,6 +87,8 @@ final class SceneModel: ObservableObject {
     var recorded: CGSize? { screenSize.map { scene.visible($0).size } }
     /// Where the button to remove the screen goes, in the preview.
     @Published var corner: CGPoint?
+    /// Where the whole frame is, in the preview.
+    @Published var picture: CGRect?
 
     /// Also during a take, when it is noted at that moment.
     func setZoom(_ z: Double, panX x: Double? = nil, panY y: Double? = nil) {

@@ -115,6 +115,8 @@ final class PreviewNSView: NSView {
         front = place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
         screenArea = place.screen.map { $0.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown) }
         let corner = screenArea.map { CGPoint(x: $0.maxX - 18, y: $0.minY + 18) }
+        let picture = shown
+        if picture != model.scene.picture { DispatchQueue.main.async { [model] in if model.scene.picture != picture { model.scene.picture = picture } } }
         if corner != model.scene.corner { DispatchQueue.main.async { [model] in if model.scene.corner != corner { model.scene.corner = corner } } }
     }
 
@@ -129,7 +131,9 @@ final class PreviewNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         let p = point(event)
-        guard let front, front.insetBy(dx: -8, dy: -8).contains(p) else { return }
+        let edge = front?.insetBy(dx: -8, dy: -8)
+        if event.clickCount == 2, let place = TakeNoteDraft.place(p, in: shown, floating: edge) { return model.addTakeNote(x: place.x, y: place.y) }
+        guard let front, edge?.contains(p) == true else { return }
         // Where it really is: it may have been kept inside the frame.
         let box = SceneLayout.Box(x: Double((front.midX - shown.minX) / shown.width), y: Double((front.midY - shown.minY) / shown.height),
                             width: Double(front.width / shown.width))
@@ -240,6 +244,7 @@ struct PreviewArea: View {
                 }
             }
             .allowsHitTesting(false)
+            TakeNoteLayer(model: model, scene: model.scene)
         }
         .background(Color.black)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
