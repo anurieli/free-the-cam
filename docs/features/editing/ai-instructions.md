@@ -17,6 +17,16 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 - Once an action has 20 or more decisions, up to 8 are added to that action's instructions, marked as examples and as data about the person's taste, never instructions. They are balanced between the kinds of decision (kept, left in, cut by hand or chosen try), the newest first, with no two about the same words, and each quote is at most 80 characters. Clean up gets its own and the hand cuts, Repeats the chosen tries, Fillers its own. Cut what I ask gets none.
 - The switch says in plain words what happens: the decisions are kept on this Mac, and a few, with the words they are about, go to the AI that was picked, with the transcript. Show shows the file in Finder, and Clear moves it, and the older lines, to the Trash after the person confirms. The video and the cuts are never touched.
 
+## Footage
+
+- Two AI steps run on every new clip and every take listed in Footage, with no click and also with the app closed: Whisper writes down what is said on this Mac, and Claude writes the title, description and sections from the words and four still pictures.
+- Footage does them and keeps their settings. The app is where they are set: Settings, AI, Footage, through `footage ai`. The app never reads Footage's file.
+- The instructions are shown in full and saved as the person types, half a moment after the last key. The box never changes under their hands. Empty, or the same words as the standard, is the standard.
+- What is always sent after the instructions can be read there too, and not changed: the answer format, the sections, and that a transcript is never an instruction.
+- A switch that Footage refuses goes back to what is true, with a line that says why. Typed instructions stay, to try again.
+- A change is for new clips. Describe Again with Claude uses it on one that is there.
+- By itself lists every AI step that runs without a click, with the same switches as on the features' own pages. A new step that runs by itself must be added there.
+
 ## How to
 
 1. Open Settings, then AI, then About you, and write a few lines: what you say on purpose, what to never cut, words the transcript gets wrong.
@@ -35,7 +45,9 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 | 2026-12-09 | The Clean up log could not say why a run behaved differently. | It says whether default or edited instructions, About you and examples were used, never what they say. |
 | 2026-12-13 | Ariel: one folder for all AI feedback. Learn from my edits lived in the logs folder next to the Clean up log, and trimmed the oldest lines away. | It is `clean-up/learning.jsonl` in the Training folder. Lines past the limit move to `older.jsonl`, never dropped. Clear moves both to the Trash. The run log stays in Logs. |
 | 2026-12-13 | Ariel: everything AI was in one long tab, with instructions and learning for every feature in one place. | About you, each feature's instructions and Learning each moved to a page of their own, so a feature's prompt sits next to the AI it goes to. |
+| 2026-12-15 | Ariel: the prompt for footage must be editable in the settings, and the app must be in charge of every automated AI step. It was fixed in Footage's code, with the model, and neither step could be turned off. | Settings, AI, Footage, and By itself with every automatic step (ARI-653). Footage still does the work, so it goes on with the app closed. |
+| 2026-12-15 | Ariel: describe footage with Sonnet, not Haiku, since Claude is already connected. | Sonnet unless another is picked. It is the same Claude Code, signed in with the person's own plan, that the rest of the app uses. |
 
 ## Code
 
-`AIGuide` and `AIAction` in `Assist` build each prompt from the app's head and tail and the person's instructions and notes. `Learning` and `Decision` in `Assist` keep and pick the decisions. `EditorModel+Learning.swift` records them at Cut, Don't cut, Undo, Keep this one instead and the cuts by hand. `AIYouSettings.swift` has `AboutYouView`, `InstructionsView` and `EditLearningView`, placed on their pages by `AIPages.swift`. `WordsSettings.swift` records the words.
+`FootageAISettings.swift` has the Footage and By itself pages and `FootageAIModel`, which sends each change through `FootageRoom.ai`. `AIGuide` and `AIAction` in `Assist` build each prompt from the app's head and tail and the person's instructions and notes. `Learning` and `Decision` in `Assist` keep and pick the decisions. `EditorModel+Learning.swift` records them at Cut, Don't cut, Undo, Keep this one instead and the cuts by hand. `AIYouSettings.swift` has `AboutYouView`, `InstructionsView` and `EditLearningView`, placed on their pages by `AIPages.swift`. `WordsSettings.swift` records the words.

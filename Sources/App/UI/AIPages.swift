@@ -5,7 +5,7 @@ import Transcription
 
 /// The pages of the AI tab, in the list on its left.
 enum AIPage: String, CaseIterable, Identifiable {
-    case connections, aboutYou, cleanUp, fillers, scripts, transcripts, frame, overlays, learning
+    case connections, aboutYou, byItself, cleanUp, fillers, scripts, transcripts, footage, frame, overlays, learning
 
     static let key = "aiPage"
     var id: Self { self }
@@ -14,10 +14,12 @@ enum AIPage: String, CaseIterable, Identifiable {
         switch self {
         case .connections: return "Connections"
         case .aboutYou: return "About you"
+        case .byItself: return "By itself"
         case .cleanUp: return AIFeature.cleanUp.title
         case .fillers: return AIFeature.fillers.title
         case .scripts: return AIFeature.scripts.title
         case .transcripts: return "Transcripts"
+        case .footage: return "Footage"
         case .frame: return "Frame expansion"
         case .overlays: return "Overlays"
         case .learning: return "Learning"
@@ -28,10 +30,12 @@ enum AIPage: String, CaseIterable, Identifiable {
         switch self {
         case .connections: return "link"
         case .aboutYou: return "person.crop.circle"
+        case .byItself: return "bolt"
         case .cleanUp: return "wand.and.stars"
         case .fillers: return "scissors"
         case .scripts: return "text.quote"
         case .transcripts: return "captions.bubble"
+        case .footage: return "film.stack"
         case .frame: return "rectangle.expand.vertical"
         case .overlays: return "sparkles.rectangle.stack"
         case .learning: return "graduationcap"
@@ -109,6 +113,8 @@ struct AIPageView: View {
         switch page {
         case .connections: AIConnectionsPage(connections: connections)
         case .aboutYou: AboutYouView()
+        case .byItself: ByItselfPage(footage: stubbed != nil ? .stub : .shared)
+        case .footage: FootageAIPage(footage: stubbed != nil ? .stub : .shared)
         case .cleanUp:
             AIUsesRow(feature: .cleanUp, connections: connections)
             section("Instructions")

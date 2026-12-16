@@ -75,6 +75,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [All footage](features/library.md) | Every clip Footage has, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
 | [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac when the drive is out | Built, tested |
+| [Describe a clip again](features/library.md) | Claude writes its title, description and sections again. What you typed stays | Built, tested |
 | [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
 | [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash | Built, tested |
 | [B-roll](features/library.md) | Only B-roll, and what isn't used yet. The clips Claude made for you are here too, marked Made by AI. Used in follows the takes a clip lies over | Written, not built yet |
@@ -198,6 +199,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Learn from my scripts](features/editing/script.md) | A switch on Learning: off, past ratings and scripts trained on are not sent to the writer | Built |
 | [About you](features/editing/ai-instructions.md) | A note about your habits, what to never cut and words the transcript gets wrong, sent with every AI action | Built |
 | [Edit the AI's instructions](features/editing/ai-instructions.md) | Change what Clean up, Cut what I ask, Repeats and Fillers are told to look for, with Reset to default. The answer format can't be edited | Built |
+| [AI for your footage](features/editing/ai-instructions.md) | What Claude is told about every clip, which Claude, and a switch for each step, in Settings, AI, Footage | Built, tested |
+| [AI that runs by itself](features/editing/ai-instructions.md) | Every AI step that runs without a click, with its switch, in Settings, AI, By itself | Built, tested |
 | [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch, on Settings, AI, Learning | Built |
 | [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
 | [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
