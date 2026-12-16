@@ -4,7 +4,7 @@ Bring in videos filmed somewhere else, and edit them like any take.
 
 ## Rules
 
-- Import Video is in the File menu, in the Import menu above the takes, and in the project's menu. Dragging videos or folders into the window does the same.
+- Import Video is in the File menu, in the Import menu above the takes, and in the project's menu. Dragging videos or folders into the window does the same when no take is open. With a take open, what is dropped is for that take: see [Layers](../editing/layers.md).
 - With a camera card plugged in, the file picker opens on the card.
 - Videos are copied into the project on screen. The originals are only read: never moved, changed or deleted.
 - Nothing is encoded again. A MOV is copied as it is, and an MP4 is put in a MOV with the same picture and sound.
@@ -16,7 +16,7 @@ Bring in videos filmed somewhere else, and edit them like any take.
 
 ## How to
 
-1. In the Cutting room, click Import and choose Import Video, or drag the files into the window. A camera card is offered first.
+1. In the Cutting room, click Import and choose Import Video, or drag the files into the window with no take open. A camera card is offered first.
 2. Each file becomes a take. The original stays where it is.
 3. To use a real camera's video in place of the picture you recorded here, right-click the take, choose Replace Picture with Camera File, and pick the video. See [Replace the picture](../editing/replace-picture.md).
 
@@ -26,6 +26,7 @@ Bring in videos filmed somewhere else, and edit them like any take.
 |---|---|---|
 | 2026-12-07 | Videos recorded on the camera's own card could not be opened here. | Import, from a card, Footage or anywhere else. |
 | 2026-12-15 | The app read Footage's database and settings file directly, so a change inside Footage could empty the list without a word. | It asks Footage for its list. An older Footage with no list is read the old way (ARI-633). |
+| 2026-12-16 | A picture or a clip that was meant for the open take became a take of its own, or nothing. | With a take open, files dropped in the window go to that project's assets (ARI-705). |
 
 ## Code
 

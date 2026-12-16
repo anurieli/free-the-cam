@@ -65,7 +65,6 @@ struct TranscriptPanel: View {
         Flow {
             Button("Clean up...") { panel = "cuts" }
             .howTo("Clean up")
-            Button("B-roll") { edit.toggleFootage() }.buttonStyle(.pill(on: edit.inspector == .footage)).howTo("Cover with B-roll")
             if tight {
                 sizes
             } else {

@@ -53,6 +53,7 @@ struct EditorView: View {
         .overlay { LayerOnPicture(edit: edit, watched: edit.playing ? .still : edit.head) }
         .overlay { NoteLayer(edit: edit) }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .modifier(DropOnPicture(edit: edit))
         .contextMenu { PictureMenu(model: model, edit: edit) }
     }
 
@@ -144,10 +145,11 @@ struct EditorHeader: View {
             title
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { kept; send; overlays; export }
-                HStack(spacing: 10) { kept; send; export }
-                HStack(spacing: 10) { send; export }
+                HStack(spacing: 10) { kept; footage; send; overlays; export }
+                HStack(spacing: 10) { kept; footage; send; export }
+                HStack(spacing: 10) { footage; send; export }
                 // An export's progress, its Cancel and what went wrong always show.
+                HStack(spacing: 10) { status; footage; export }
                 HStack(spacing: 10) { status; export }
             }
         }
@@ -166,6 +168,11 @@ struct EditorHeader: View {
             Button(model.jobs.block == nil ? "Make Overlays" : "Make Overlays with Claude") { model.makeOverlays() }
                 .buttonStyle(.pill).fixedSize().focusable(false).disabled(model.exporting).help(HelpCatalog.tip("Overlays"))
         }
+    }
+
+    private var footage: some View {
+        Button { edit.toggleFootage() } label: { HStack(spacing: 6) { Image(systemName: "sidebar.right"); Text("Footage") } }
+            .buttonStyle(.pill(on: edit.inspector == .footage)).fixedSize().focusable(false).disabled(edit.original).howTo("Footage beside the editor")
     }
 
     private var export: some View {
@@ -448,6 +455,7 @@ struct EditTimeline: View {
                     wheel(x, y, pinch, at, width)
                 })
                 .clipped()
+                .modifier(DropOnTime(edit: edit, perPoint: perPoint(width)))
                 .overlay(alignment: .topLeading) { noteTip(width) }
             }
             .frame(height: height)

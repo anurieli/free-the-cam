@@ -86,7 +86,7 @@ package struct LayerMedia {
             guard FileManager.default.fileExists(atPath: url.path) else { return .init(.missing("Its file is not there any more."), key: key) }
         } else {
             guard let asset = l.asset else { return .init(.missing("It has no file."), key: key) }
-            guard let file = Layer.find(asset, near: movie) else { return .init(.missing("Its file, \((asset.file as NSString).lastPathComponent), is not in the job's folder any more. Ask Claude to make it again, or delete it."), key: key) }
+            guard let file = Layer.find(asset, near: movie) else { return .init(.missing("Its file, \((asset.file as NSString).lastPathComponent), is not in the \(asset.job == Layer.you ? "project's assets any more. Drop it in again" : "job's folder any more. Ask Claude to make it again"), or delete it."), key: key) }
             (url, small) = (file, false)
         }
         let broken = LayerMedia(.missing("Its file, \(url.lastPathComponent), can't be opened."), key: key)

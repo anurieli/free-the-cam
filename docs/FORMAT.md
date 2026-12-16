@@ -81,7 +81,7 @@ Any of them can be missing.
 |---|---|---|
 | `box` | caption, broll, picture, graphic | `x`, `y`, `width`, `height` as shares of the picture from its top left. Missing: the whole picture |
 | `enter` | the same | How it comes in: `cut` (if missing), `fade`, `pop` or `slide` |
-| `asset` | all but zoom | `job` and `file`: a file in that job's `jobs/<job>/assets/` folder, in the project, or beside a take in an ordinary folder. Never a full path, `..` or a link |
+| `asset` | all but zoom | `job` and `file`: a file in that job's `jobs/<job>/assets/` folder, in the project, or beside a take in an ordinary folder. Never a full path, `..` or a link. `job` is `you` for what the person added: a file in the project's `assets/` folder, or in `assets/` beside a take in an ordinary folder. Since 1.79. Its name is the original one, `-`, the first 12 hex digits of the file's SHA-256, and its ending, like `Logo-1a2b3c4d5e6f.png`, so the same file is there once. Earlier versions show it as missing |
 | `amount`, `x`, `y` | zoom | How far, 1 to 4, around a point in shares of the picture |
 | `text`, `style` | caption | Its words and the name of its style. `asset` then also has `text` and `style`: what its clip was made with. If they differ, the clip isn't used and the app writes the words |
 | `clip` | broll | The clip's id in the footage library (`id` in `footage clips --json`), in place of `asset`. Never a path. A clip that isn't in the library any more shows as missing |

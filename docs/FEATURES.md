@@ -92,7 +92,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Import a video](features/saving/import.md) | From a camera card, a folder or Footage, or drag it into the window. It is copied and the original stays | Built |
+| [Import a video](features/saving/import.md) | From a camera card, a folder or Footage, or drag it into the window with no take open. It is copied and the original stays | Built |
 | [Replace the picture with a camera file](features/editing/replace-picture.md) | Use what a real camera filmed in place of the picture recorded here, lined up with the mic recorded here by sound, part by part if you paused. Check each part, and line it up again if needed | Built |
 | [Attach a camera file](features/recording/own-card.md) | Takes waiting for a camera file offer the clip when it turns up. Drag a video onto a waiting take | Built |
 | [Add a second camera's video](features/editing/angles.md) | Add a second camera's file to a take, lined up by sound | Built |
@@ -186,6 +186,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
 | [Overlays](features/editing/overlays.md) | The last stage: Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut, as your notes ask. Its own tab with the notes, Make Overlays and what Claude made. In the background as layers when jobs are on, or a message to paste. With jobs off, it asks which | Built, the choice tested. In the background: never tried with Claude |
 | [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, and take back all of a job at once. | Built |
+| [Footage beside the editor](features/editing/layers.md) | A panel with your library and this project's assets. It opens from Footage at the top, and stays open in the next take | Built |
+| [Drop a picture or a video](features/editing/layers.md) | From Finder or the panel onto the picture, the timeline or the panel. A picture shows for 10 seconds where it was dropped. Each file is kept once in the project's assets | Built |
 | [Cover with B-roll](features/editing/layers.md) | Your library beside the words. Drag a clip onto a sentence, or click Cover, and swap it later. Nothing is copied | Written, not built yet |
 | [Make a clip with AI](features/editing/layers.md) | Nothing fits? Say what it should show, see the likely cost, and a job makes it with your KIE key and lays it over the same words. Make Another | Written, not built yet. No real clip made |
 | [Overlay instructions and lessons](features/editing/overlays.md) | How you want overlays made, and every note you gave on a result, in the Training folder. Claude reads both first and adds the lessons itself | Built |
@@ -236,5 +238,6 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
 | [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, your drive, the last take, How to and Settings. Only icons in a small window | Built |
+| [Fold the side panel](features/window.md) | Only icons, for more room, with each name shown at once beside the mouse. Remembered | Built |
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

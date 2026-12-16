@@ -69,7 +69,6 @@ struct LayerPanel: View {
                     HStack {
                         Text("Layers").font(.kit(.title))
                         Spacer()
-                        Button("B-roll") { edit.toggleFootage() }.controlSize(.small).focusable(false).howTo("Cover with B-roll")
                         Button { edit.inspector = nil } label: { Image(systemName: "xmark") }.buttonStyle(.round(22)).focusable(false).help("Closes this panel. Click a layer to open it again.").accessibilityLabel("Close")
                     }
                     Text("Click one in the words, under the timeline or on the picture to change it.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)

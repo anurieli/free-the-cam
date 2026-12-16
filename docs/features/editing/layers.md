@@ -17,7 +17,13 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 - The preview and the export are drawn by the same code.
 - A file that isn't there shows as Missing, with the reason and what to do. Export stops and says which layer it is. It never puts a small preview copy in a video.
 - B-roll holds the library clip's id, never a path or a copy.
-- B-roll lies over a whole sentence, and the voice goes on underneath. **B-roll**, above the words, opens the library beside them: the same list as the Library, with search, sections and Not used yet, and In this video for what is there already. In a small window it takes the words' place until it's closed.
+- B-roll lies over a whole sentence, and the voice goes on underneath. **Footage**, at the top, opens the library beside them: the same list as the Library, with search, sections and Not used yet, and In this video for what is there already. In a small window it takes the words' place until it's closed.
+- The Footage panel has All footage, Assets and In this video. It stays open from take to take until Footage is clicked again. Selecting a layer shows its settings in the same place, and the panel comes back after.
+- A picture or a video can be dropped from Finder on the picture, the timeline or the panel. On the picture it shows where it was dropped, from the playhead. On the timeline it starts where it was dropped, in the middle of the picture. On the panel, or beside the picture, it is only kept.
+- A picture shows for 10 seconds of the finished video, also when there are cuts in between. A video shows for its own length, with its sound off.
+- What is dropped is copied into the project's assets, once, also when it has another name. The original stays. Undo takes it off the video and leaves it in the assets.
+- Files dropped together come one after another, in one Undo. What the app can't show is left out, and it says so.
+- A clip from the library that is dropped keeps its id and isn't copied.
 - The panel says what the next clip will cover before anything is clicked: the words that are selected, the B-roll that is selected (then it's swapped), or the sentence at the playhead. A part that was cut or added can't be covered.
 - Dragging a clip onto the words marks the sentence it would cover. Nothing else that is dragged there is taken.
 - One sentence has one clip over the same seconds: another takes its place. A clip that is shorter than the sentence covers its first part, and the app says so. It never loops or slows down.
@@ -34,9 +40,10 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 3. Drag the bar to move it, or an end to trim it. Pause where it shows to drag it on the picture.
 4. Delete removes it. Right-click for Duplicate.
 5. To take back everything Claude added, open Items, find the list it added, and click Take back all.
-6. To cover a sentence, click B-roll above the words, then drag a clip onto the sentence. Or click a word, then Cover.
-7. To put another clip there, select it and click Swap Clip.
-8. If nothing fits, click Nothing fits? Make one, say what it should show, and check the cost.
+6. To show a picture or a video of your own, drag it from Finder onto the picture or the timeline. Drag it to move it. It is also under Footage, Assets.
+7. To cover a sentence, click Footage at the top, then drag a clip onto the sentence. Or click a word, then Cover.
+8. To put another clip there, select it and click Swap Clip.
+9. If nothing fits, click Nothing fits? Make one, say what it should show, and check the cost.
 
 ## Decisions
 
@@ -51,9 +58,14 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 | 2026-12-15 | Covering a sentence meant finding the clip in Finder and handing Claude its path. | The library beside the words. The take holds the clip's id, so a clip that is moved is still found. |
 | 2026-12-15 | Nobody could see which clips were already in a video. | In this video, Not used yet, and Used in, which Footage keeps in the clip's own note. |
 | 2026-12-15 | A made clip could cost money by surprise, or be taken for real footage. | The cost before the click, the job's limit checked by the app and not by Claude, and Made by AI wherever it shows. |
+| 2026-12-16 | Only Claude could put a picture or a file over a take, and the footage panel closed with each take. | Drop files on the picture, the timeline or the panel, with the project's own assets. The panel opens from the top bar and stays (ARI-705). |
 
 ## Not yet
 
+- A GIF shows as a still picture.
+- Only files can be dropped, not a picture straight from a web page or from Photos.
+- Assets can't be deleted from the panel. They are in the project's `assets` folder.
+- A take that is moved to another project still uses the files in the first one's assets.
 - A part that was inserted or recorded over has no words of its own to drop a clip on.
 - A drop covers one sentence. For more, select the words first and click Cover, or drag the clip's end.
 - A voice-only export has no sound layers.
@@ -63,5 +75,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 `Layer.swift` and `LayerRuns.swift` in `Document`, `Layers.swift` in `Editing`, `LayerMedia.swift`, `LayerTracks.swift` and `LayerDrawing.swift` in `Render`, `AgentLayers.swift` in `Agents`. In the app: `EditorModel+Layers.swift`, `LayerStrip.swift`, `LayerChips.swift`, `LayerOnPicture.swift`, `LayerPanel.swift` and `LayerLook.swift`.
 
 B-roll: `Cover.swift` in `Editing` is a clip laid over a sentence. In the app, `EditorModel+Broll.swift` decides what it covers, `FootagePanel.swift` is the panel and what a job that makes a clip is asked, and the drop is in `TranscriptView.swift`. `AppModel+Covers.swift` gives layers their files and keeps Used in, and `MadeClips.swift` reads the jobs' clips. Tests: `CoverTests`, `LibraryCoverTests`, `BrollEditorTests`.
+
+Dropping: `ProjectAssets.swift` in `Document` keeps the files, `EditorModel+Assets.swift` is the drops and where each thing goes, and `Timeline.place` in `Layers.swift` finds the 10 seconds. Tests: `DropTests`.
 
 Tests of layers: `LayerTests`, `LayerRenderTests`, `LayerEditorTests`, `AgentTests.testLayers`, and `LayerSpeedTests`, which prints numbers when `LAYER_SPEED` is set.

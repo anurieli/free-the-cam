@@ -165,8 +165,8 @@ final class BrollEditorTests: XCTestCase {
             try await shoot(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)), size, "\(out)/broll-\(name).png")
             if name == "tall" {
                 let panel = CGSize(width: 320, height: 620)
-                for (what, mine, making) in [("mine", true, false), ("making", false, true)] {
-                    let view = FootagePanel(model: model, edit: e, library: library, jobs: model.jobs, mine: mine, making: making).padding(14).buttonStyle(.pill).background(Color(hex: 0x2b4a63))
+                for (what, tab, making) in [("mine", FootagePanel.Tab.mine, false), ("making", .all, true)] {
+                    let view = FootagePanel(model: model, edit: e, library: library, jobs: model.jobs, tab: tab, making: making).padding(14).buttonStyle(.pill).background(Color(hex: 0x2b4a63))
                     try await shoot(view, panel, "\(out)/broll-\(what).png")
                 }
             }

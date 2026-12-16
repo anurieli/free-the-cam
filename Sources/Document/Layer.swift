@@ -52,7 +52,7 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
         package static let whole = Box(x: 0, y: 0, width: 1, height: 1)
     }
 
-    /// A file a job made or fetched: `file` is inside that job's `assets` folder. Never a path.
+    /// A file a job made or fetched: `file` is inside that job's `assets` folder. Never a path. With `you` as the job, it is in the project's own `assets` folder: see `ProjectAssets`.
     package struct Asset: Equatable, Sendable {
         package var job: String, file: String
         package init(job: String, file: String) { self.job = job; self.file = file }
@@ -179,9 +179,11 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
 package extension Layer {
     /// The folder a job keeps its files in, for a take at `movie`: in its project, or beside a take in an ordinary folder.
     static func assets(job: String, near movie: URL) -> URL? {
-        guard isPlain(job) else { return nil }
-        return (Package.of(movie) ?? movie.deletingLastPathComponent()).appendingPathComponent("jobs/\(job)/assets")
+        isPlain(job) ? home(of: movie).appendingPathComponent(inside(job)) : nil
     }
+
+    static func home(of movie: URL) -> URL { Package.of(movie) ?? movie.deletingLastPathComponent() }
+    private static func inside(_ job: String) -> String { job == you ? "assets" : "jobs/\(job)/assets" }
 
     private static func isPlain(_ name: String) -> Bool { !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\0") && name != "~" }
 
@@ -205,9 +207,9 @@ package extension Layer {
     static func find(_ asset: Asset, near movie: URL) -> URL? {
         guard let first = assets(job: asset.job, near: movie) else { return nil }
         if let here = file(asset.file, in: first) { return here }
-        let home = Package.of(movie) ?? movie.deletingLastPathComponent(), root = home.deletingLastPathComponent()
+        let home = home(of: movie), root = home.deletingLastPathComponent()
         let others = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        return others.sorted { $0.path < $1.path }.lazy.compactMap { file(asset.file, in: $0.appendingPathComponent("jobs/\(asset.job)/assets")) }.first
+        return others.sorted { $0.path < $1.path }.lazy.compactMap { file(asset.file, in: $0.appendingPathComponent(inside(asset.job))) }.first
     }
 }
 

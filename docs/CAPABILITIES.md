@@ -74,6 +74,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | What | How | Status |
 |---|---|---|
 | Go between Record and the Cutting room. The camera rests in the Cutting room | The sidebar | Built |
+| Fold the sidebar to icons, with the name of the one under the mouse shown at once | The button beside OpenCam, or `Ctrl Cmd S` | Folding tested and looked at in pictures. The names not tried with a mouse |
 | Open the take you recorded last | The card at the bottom left | Built |
 | Put Dusk, Dune, Night or your own picture behind the window | Settings, Look | Tested: words are readable on each, also on a white photo |
 | Solid panels, stronger contrast, no motion | macOS's Accessibility settings | Contrast tested, the rest built |
@@ -259,9 +260,11 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Take back everything one job added | Items, or the panel, Take back all | Tested |
 | Say which layer's file is missing, and stop an export | By itself | Tested, also when only a small copy is there |
 | Layers survive a save by an older version of the app | By itself | Tested with the key taken out, as an older version does |
-| Cover a sentence with a clip from your library, and swap it | B-roll, above the words. Drag a clip onto a sentence, or click Cover | Written, with tests that haven't run yet |
+| Cover a sentence with a clip from your library, and swap it | Footage, at the top. Drag a clip onto a sentence, or click Cover | Tested through the editor. Not dragged with a mouse |
+| Your library and the project's assets beside the editor, left open from take to take | Footage, at the top, or right-click the picture | Tested, and looked at in pictures |
+| Drop a picture or a video on the picture, the timeline or the panel. It is kept once in the project's assets | Drag from Finder or the Footage panel | Tested with made-up drags over the editor, off screen. Not dragged with a mouse |
 | Used in, on a clip, follows the takes it lies over | By itself. Needs a Footage with `footage used` | Footage's side tested. The app's side written, with tests that haven't run yet |
-| Have a clip made with AI, after its likely cost is shown, and make another | B-roll, Nothing fits? Make one | The job's tool tested against a made-up KIE. No real clip was ever made. The panel is written, not built yet |
+| Have a clip made with AI, after its likely cost is shown, and make another | Footage, Nothing fits? Make one | The job's tool tested against a made-up KIE. No real clip was ever made. The panel is written, not built yet |
 | Claude searches your own footage | `search_footage` | Tested with made-up clips. Not run from Claude itself |
 | Overlays made in the background, as layers | Make Overlays, with Let Claude work in the background on | What the job is asked is tested. Never tried with Claude |
 | Make Overlays says what it does: starts and opens the job, asks when background work is off, or says why not | Overlays tab, the button over the timeline, Export | Which of them a click does is tested. The question and the lines at the top not clicked through |
@@ -371,6 +374,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 #### The window
 
 - **Record and Cutting room**: Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once there is something in them. Stop a take before you change rooms.
+- **Fold the side panel** (`Ctrl Cmd S`): Click the panel button beside the name OpenCam. Only the icons stay, so your video and footage get more room. Put the mouse on an icon to see its name at once. Click the button again to bring the names back. OpenCam remembers it. In a small window it is always icons.
 - **Last take**: The card at the bottom left opens the take you recorded last.
 - **Wallpaper**: In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it.
 
@@ -543,8 +547,10 @@ Everything that is laid over your take: zooms, captions, B-roll, pictures, graph
 - **Place a layer on the picture**: Pause where it shows. Drag it to move it, or drag a corner to make it larger or smaller. With a zoom selected, drag the picture to choose what it's on. One that covers the whole picture is selected in the words or under the timeline.
 - **Change a caption**: Select it, fix its words, pick a style or drag Size. The app then writes the new words itself, without the animation Claude made. Ask Claude to make it again if you want that back.
 - **Change a graphic**: You can move, resize, trim or delete it. What's inside was made by Claude: to change that, ask Claude, which makes this one clip again.
-- **Cover with B-roll**: Click B-roll above the words. Your library opens beside them. Drag a clip onto a sentence, or click Cover: it lies over the sentence at the playhead, or the words you selected. Your voice goes on underneath. Select B-roll and click Swap Clip to put another one in its place. Nothing is copied: the video points at the clip in your library.
-- **Make a clip with AI**: Under B-roll, click Nothing fits? Make one, and say what it should show. You see what it's likely to cost before you click. Claude makes it in Jobs, with your KIE key, and lays it over the same words. It's marked Made by AI, and stays in your Library to use again. Make Another makes a new one in its place. It needs Let Claude work in the background.
+- **Footage beside the editor**: Click Footage at the top. All footage is your Library, and Assets is what you added to this project. The panel stays open in the next take too, until you click Footage again. Drag something from it onto the picture or the timeline.
+- **Drop a picture or a video**: Drag a file from Finder onto the picture. A picture shows where you dropped it, from the playhead, for 10 seconds. A video shows for as long as it is, with its sound off. Then drag it to move it, or a corner to resize it. Drop it on the timeline to start it there, or on the Footage panel to only keep it. Each file is copied once into the project's assets, and Undo takes it off the video. PNG, JPG, HEIC, GIF, MOV, MP4 and M4V. A GIF shows as a still picture.
+- **Cover with B-roll**: Click Footage at the top. Your library opens beside the words. Drag a clip onto a sentence, or click Cover: it lies over the sentence at the playhead, or the words you selected. Your voice goes on underneath. Select B-roll and click Swap Clip to put another one in its place. Nothing is copied: the video points at the clip in your library.
+- **Make a clip with AI**: In the Footage panel, click Nothing fits? Make one, and say what it should show. You see what it's likely to cost before you click. Claude makes it in Jobs, with your KIE key, and lays it over the same words. It's marked Made by AI, and stays in your Library to use again. Make Another makes a new one in its place. It needs Let Claude work in the background.
 - **Take back what Claude added**: In Items, or in the panel beside the words, layers are listed by who added them. Take back all removes everything that job added in one step. Your cuts and what you added stay, and Undo brings it all back.
 - **A layer's file is missing**: It shows as Missing on the picture, with a warning under the timeline. Select it to read why, such as which drive to connect, then click Look again. Export stops until it's there or you delete it, and never puts a small copy in your video.
 
@@ -759,7 +765,7 @@ Everything you filmed, in one place. Most of it comes from Footage, the free par
 
 Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.
 
-- **Import a video**: Plug in the camera's card, open the Cutting room, click Import, choose Import Video and pick the files. Or drag them into the window. Each one becomes a take you can edit like any other.
+- **Import a video**: Plug in the camera's card, open the Cutting room, click Import, choose Import Video and pick the files. Or drag them into the window with no take open. Each one becomes a take you can edit like any other.
 - **Line up a video you filmed separately**: Your mic was recorded here while another camera filmed you.
 1. Record here as usual. The mic is saved in the take.
 2. Right-click that take and choose Replace Picture with Camera File.
@@ -800,6 +806,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.79**: Footage beside the editor. Drop a picture or a video on the picture or the timeline, and it shows there. Everything you drop is kept in the project's assets, in the Footage panel. The side panel on the left folds to icons.
 - **Version 1.78**: Make Overlays asks if Claude should work here, in the background, when that is off. When a job starts, a line at the top opens it in Jobs.
 - **Version 1.77**: Double-click the picture while you record to write a note right there. Recording goes on, and the note is in the take when you open it. Click End now when it should stop. In the editor, End here is on the note's card too.
 - **Version 1.75**: The box on Home does more. Attach a take, a clip or a file, and Claude works on it. Ask a question and the answer is right there, with the clips it found as pictures.

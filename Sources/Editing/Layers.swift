@@ -7,6 +7,29 @@ package extension Timeline {
     /// One of the kinds this version knows, by start.
     func layers(_ kind: Layer.Kind) -> [Layer] { (layers ?? []).filter { $0.kind == kind && $0.isUsable }.sorted { ($0.start, $0.end) < ($1.start, $1.end) } }
 
+    /// Where something has to lie in the recording to show for `seconds` from `t`, whatever is cut there. At the very end, where it would hardly show, it starts earlier.
+    /// `pieces`: what plays. nil: nothing does.
+    func place(for seconds: Double, from t: Double, _ pieces: [Piece]) -> Range? {
+        var plays: [Range] = []
+        for p in pieces.filter({ $0.fill?.isHere != true && $0.span.length > 0 }).map(\.span).sorted(by: { $0.start < $1.start }) {
+            if let last = plays.last, p.start <= last.end { plays[plays.count - 1].end = max(last.end, p.end) } else { plays.append(p) }
+        }
+        guard seconds > 0, let first = plays.first, let last = plays.last else { return nil }
+        var left = seconds, start: Double?, end = t
+        for p in plays where p.end > t && left > 0 {
+            let a = max(p.start, t), n = min(p.end - a, left)
+            if start == nil { start = a }
+            (end, left) = (a + n, left - n)
+        }
+        if let start, seconds - left >= min(seconds, 1) - 0.001 { return .init(start: start, end: end) }
+        (left, end) = (seconds, first.start)
+        for p in plays.reversed() where left > 0 {
+            let n = min(p.length, left)
+            (end, left) = (p.end - n, left - n)
+        }
+        return .init(start: end, end: last.end)
+    }
+
     // MARK: Changing
 
     mutating func addLayer(_ layer: Layer) { layers = (layers ?? []) + [layer] }
@@ -92,6 +115,14 @@ package extension Layer.Box {
         b.x += dx
         b.y += dy
         return b.kept()
+    }
+
+    /// Something `width` by `height`, in its own shape, at most half as wide and half as tall as the picture, around a point and whole inside it.
+    static func half(_ size: CGSize, in picture: CGSize, x: Double, y: Double) -> Self {
+        guard size.width > 0, size.height > 0, picture.width > 0, picture.height > 0 else { return .init(x: 0.25, y: 0.25, width: 0.5, height: 0.5) }
+        let k = min(0.5 * picture.width / size.width, 0.5 * picture.height / size.height)
+        let w = size.width * k / picture.width, h = size.height * k / picture.height
+        return .init(x: min(max(x - w / 2, 0), 1 - w), y: min(max(y - h / 2, 0), 1 - h), width: w, height: h)
     }
 
     /// As wide as `width`, around its own middle, in the same shape.

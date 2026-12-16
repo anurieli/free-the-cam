@@ -11,16 +11,19 @@ struct FootagePanel: View {
     @ObservedObject var edit: EditorModel
     @ObservedObject var library: LibraryModel
     @ObservedObject var jobs: JobCenter
-    @State private var mine: Bool
+    @State private var tab: Tab
+    @State private var over = false
     @State private var making: Bool
 
-    /// `mine` and `making`: for pictures of the panel.
-    init(model: AppModel, edit: EditorModel, library: LibraryModel, jobs: JobCenter, mine: Bool = false, making: Bool = false) {
+    enum Tab { case all, assets, mine }
+
+    /// `tab` and `making`: for pictures of the panel.
+    init(model: AppModel, edit: EditorModel, library: LibraryModel, jobs: JobCenter, tab: Tab = .all, making: Bool = false) {
         self.model = model
         self.edit = edit
         self.library = library
         self.jobs = jobs
-        _mine = State(initialValue: mine)
+        _tab = State(initialValue: tab)
         _making = State(initialValue: making)
     }
 
@@ -28,19 +31,58 @@ struct FootagePanel: View {
         let used = edit.usedClips
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("B-roll").font(.kit(.title))
+                Text("Footage").font(.kit(.title))
+                if edit.copying > 0 { ProgressView().controlSize(.mini).help("Copying into the project's assets.") }
                 Spacer(minLength: 0)
                 Button { edit.toggleFootage() } label: { Image(systemName: "xmark") }.buttonStyle(.round(22)).focusable(false).help("Closes the library.").accessibilityLabel("Close")
             }
-            .howTo("Cover with B-roll")
-            CoverLine(edit: edit, head: edit.playing ? .still : edit.head)
-            KitTabs(tabs: [(false, "All footage"), (true, "In this video \(used.count)")], picked: $mine)
-            if mine { inThisVideo(used) } else { all }
+            .howTo("Footage beside the editor")
+            if tab != .assets { CoverLine(edit: edit, head: edit.playing ? .still : edit.head) }
+            KitTabs(tabs: [(.all, "All footage"), (.assets, "Assets \(edit.assets.count)"), (.mine, "In this video \(used.count)")], picked: $tab)
+            switch tab {
+            case .all: all
+            case .assets: assets
+            case .mine: inThisVideo(used)
+            }
             TakeJobs(model: model, jobs: jobs, take: edit.take, active: true)
             KitLine()
             MakeClip(model: model, edit: edit, jobs: jobs, open: $making)
         }
         .onAppear { library.offerBroll() }
+        .task { await edit.readAssets() }
+        .contentShape(Rectangle())
+        .overlay { if over { RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous).strokeBorder(.white, style: StrokeStyle(lineWidth: 1.5, dash: [5])).allowsHitTesting(false) } }
+        .onDrop(of: [.fileURL], isTargeted: $over) { providers in
+            Task { edit.addAssets(await DroppedThings.files(providers)) }
+            return true
+        }
+        // What was just dropped shows.
+        .onChange(of: edit.assets.count) { old, new in if new > old, edit.copying > 0 { tab = .assets } }
+    }
+
+    // MARK: Assets
+
+    @ViewBuilder private var assets: some View {
+        if edit.assets.isEmpty {
+            Text("Drop pictures and videos here, on the picture or on the timeline. They are copied into this project's assets.")
+                .font(.kit(.body)).foregroundStyle(.quiet).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            ScrollView {
+                LazyVGrid(columns: Self.columns, spacing: 12) {
+                    ForEach(edit.assets) { a in
+                        CoverTile(clip: a.clip, under: a.item.kind == .picture ? "Picture" : "Video", button: "Add", edit: edit) { edit.lay([a], at: .playhead) }
+                            .onDrag {
+                                edit.laying.carriedAsset = a
+                                edit.laying.carried = a.cover
+                                return NSItemProvider(object: a.item.name as NSString)
+                            }
+                    }
+                }
+                .padding(.bottom, 6)
+            }
+            .scrollIndicators(.never)
+            Text("Drag one onto the picture or the timeline, or click Add to put it at the playhead. A picture shows for 10 seconds.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     // MARK: All footage
@@ -60,6 +102,7 @@ struct FootagePanel: View {
                         .onDrag {
                             guard let c = hit.clip.cover(at: hit.moment?.start) else { return NSItemProvider() }
                             edit.laying.carried = c
+                            edit.laying.carriedAsset = nil
                             return NSItemProvider(object: c.name as NSString)
                         }
                     }
@@ -68,7 +111,7 @@ struct FootagePanel: View {
             }
             .scrollIndicators(.never)
         }
-        Text("Drag a clip onto a sentence, or click \(swaps ? "Use this" : "Cover"). The video points at the clip in your library, so nothing is copied.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+        Text("Drag a clip onto a sentence, the picture or the timeline, or click \(swaps ? "Use this" : "Cover"). The video points at the clip in your library, so nothing is copied.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
     }
 
     private static let columns = [GridItem(.adaptive(minimum: 104, maximum: 190), spacing: 10, alignment: .top)]
@@ -102,7 +145,7 @@ struct FootagePanel: View {
                 LazyVGrid(columns: Self.columns, spacing: 12) {
                     ForEach(used) { u in
                         // One that left the library still has its place here.
-                        let clip = library.clip(u.id) ?? LibraryClip(id: u.id)
+                        let clip = library.clip(u.id) ?? edit.assets.first { $0.clip.id == u.id }?.clip ?? LibraryClip(id: u.id)
                         CoverTile(clip: clip, name: u.name, under: u.layers.map { Layer.clock($0.start) }.joined(separator: ", "), button: "Show", edit: edit) { edit.selectLayer(u.layers[0].id) }
                     }
                 }

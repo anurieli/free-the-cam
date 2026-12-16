@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.79 (2026-12-16)
+
+- Drop a picture or a video on the picture or the timeline of an open take, and it shows there. A picture shows for 10 seconds. Move, resize and trim it like any layer (ARI-705).
+- What you drop is copied once into the project's assets. Assets is a new tab in the Footage panel, and you can drag from it again.
+- The Footage panel opens from Footage at the top, in place of B-roll above the words, and stays open from take to take.
+- The side panel on the left folds to icons, with a button beside the app's name or Ctrl Cmd S, and stays that way. The name of the icon under the mouse shows at once.
+- With a take open, files dropped beside the picture go to the assets. Before, a video became a take of its own.
+
 ## 1.78 (2026-12-16)
 
 - Make Overlays never goes quiet. With Let Claude work in the background off, it made a finished video and copied a message, said only "Copied", and nothing showed up in Jobs. Now it asks: Turn On and Make, or Copy for Claude Instead (ARI-707).
