@@ -9,7 +9,10 @@ struct ContentSettings: View {
     var body: some View {
         Form {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Ideas").font(.headline)
+                Text("Your studio").font(.headline)
+                StudioRow(defaults: defaults)
+                note("One folder for all of this. OpenCam makes what is missing, and sets the folders below.")
+                Text("Ideas").font(.headline).padding(.top, 14)
                 ForEach(Idea.Stage.allCases, id: \.self) { FolderRow(label: $0.folderLabel, key: ContentFolders.key($0), entry: "Ideas folders", defaults: defaults) }
                 note("Each idea is a Markdown file, or a folder with an index.md in it. Moving an idea to another stage moves its file. One folder is enough to start.")
                 Text("What Claude knows").font(.headline).padding(.top, 14)
@@ -27,6 +30,22 @@ struct ContentSettings: View {
     }
 
     private func note(_ text: String) -> some View { Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+}
+
+private struct StudioRow: View {
+    @AppStorage private var folder: String
+
+    init(defaults: UserDefaults?) { _folder = AppStorage(wrappedValue: "", Studio.key, store: defaults) }
+
+    var body: some View {
+        LabeledContent("Folder") {
+            HStack {
+                Text(folder.isEmpty ? "None" : folder).lineLimit(1).truncationMode(.middle).help(folder).frame(maxWidth: .infinity, alignment: .leading)
+                if !folder.isEmpty { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder, isDirectory: true)]) }.help("Opens the folder's place in Finder.") }
+                Button(folder.isEmpty ? "Set up..." : "Change...") { AppModel.shared.openStudio() }.howTo("The studio folder")
+            }
+        }
+    }
 }
 
 private struct FolderRow: View {

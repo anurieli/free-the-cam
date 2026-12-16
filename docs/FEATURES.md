@@ -16,7 +16,9 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Script or recording from an idea](features/ideas.md) | Generate Script with the idea in it, or its script beside the camera. The take is linked to the idea | Works |
 | [Skills](features/ideas.md) | What each of your Claude skills does, and the lessons in it | Works |
 | [Styles](features/ideas.md) | Looks taken from videos you liked, and where each came from | Works |
-| [Content folders](features/ideas.md) | Settings, Content: where ideas, skills and styles are. None until you pick them | Built |
+| [The studio folder](features/ideas.md) | One folder for ideas, skills, styles and logs, with a guide for Claude in each step (ICM). The app makes it, you pick where, when it first opens or in Settings, Content. A folder that is laid out like that already is used as it is | Built |
+| [Logs of every job](features/ideas.md) | A page for each job that ended, in the studio's logs: the request, each step, the files and the cost | Built |
+| [Content folders](features/ideas.md) | Settings, Content: the same folders one by one, for who wants them in other places | Built |
 | [Ideas through Claude](features/editing/agents.md) | Claude reads your ideas and adds one. Changing one needs Let agents edit directly | Built |
 
 ## Recording

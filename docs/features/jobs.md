@@ -38,7 +38,7 @@ What stays possible:
 - A web address can carry words. A job that was tricked could put some in the address of an icon, for the picture places only.
 - Names and sizes of files anywhere on the Mac can be seen, not what is in them. Programs in `/Applications`, `/usr` and `/opt` can be read and run.
 - OpenCam's tools let a job list all takes and read their transcripts and notes, not only its own. It can change only its own. The same goes for [ideas](ideas.md): it can read all of them, and can't add or change one.
-- A job can read its skill's folder and, if that lies in a folder called `skills`, the skills beside it. A job without a skill can read the folders of all skills in the folder picked in Settings, Content, because Claude picks one.
+- A job can read its skill's folder and, if that lies in a folder called `skills`, the skills beside it. A job without a skill can read the folders of all skills in the folder picked in Settings, Content, because Claude picks one. Every job can read `_config` in the studio folder, if there is one: how the person sounds, and their rules.
 - The $5 depends on the skill being honest about its costs. What holds it today is that the paid tools can't be reached from a background job and their keys can't be read. The one paid thing it can ask for, a clip, is bought by the app, and not on the job's word.
 - Cuts a job makes go through the app like any agent's: only on its own takes, only with Let agents edit directly on, and Undo takes them back.
 

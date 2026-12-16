@@ -86,6 +86,7 @@ Your recording is never changed. Every cut can come back.
 - **Your plan or a free one.** Use the Claude or ChatGPT plan you already pay for, or a free model on your Mac.
 - **Claude can do the editing.** Connect it, and it can read your takes and cut them. You see what it cut and why, and one button undoes it all.
 - **Claude can work in the background.** Turn it on, and Claude makes things from your takes while you do something else. Jobs shows every step, every file and what it cost. It can't change a recording, post, or send for you. It needs Claude Code.
+- **One studio folder.** Pick a place, and OpenCam makes the folders for your ideas, skills, styles and a log of every job. They are plain files, laid out the [ICM](https://arxiv.org/abs/2603.16021) way, so any AI you open the folder with knows what to do there.
 - **You know what is sent.** Transcripts are made on your Mac. Clean up sends only words to the AI you picked, never the video. Describing footage sends its words and four stills to Claude. Frame expansion sends a still from your take to KIE.
 - **You know what it uses.** Bark and Whisper listen, Claude Sonnet describes your footage, and you pick the rest. [Every AI, what it's for and how to get it](docs/AI.md).
 

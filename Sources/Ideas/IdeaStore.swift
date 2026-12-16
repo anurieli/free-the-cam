@@ -167,7 +167,7 @@ package struct IdeaStore: Sendable {
         throw Idea.Trouble.none(id)
     }
 
-    private static let notIdeas: Set<String> = ["readme.md", "index.md", "agents.md", "claude.md"]
+    private static let notIdeas: Set<String> = ["readme.md", "index.md", "agents.md", "claude.md", "context.md"]
 
     private func scan() -> Listing {
         var out = Listing()

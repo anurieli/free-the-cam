@@ -17,6 +17,8 @@ package final class JobEngine: @unchecked Sendable {
         package var skills: @Sendable () -> [Job.Skill] = { [] }
         /// What the person said before about work with this skill.
         package var lessons: @Sendable (String) -> [String] = { _ in [] }
+        /// The folder with how the person sounds and their rules, if they have one.
+        package var config: @Sendable () -> URL? = { nil }
         package var learn: @Sendable (_ skill: String, _ text: String) -> Void = { _, _ in }
         /// Answers the job's tools. `takes`: the only ones it may change.
         package var tools: @Sendable (_ desk: JobDesk, _ takes: Set<String>) -> JobPhone.Answer
@@ -383,7 +385,7 @@ package final class JobEngine: @unchecked Sendable {
     /// What the job may read: its takes' media folder and exports in a project, its clips, the skill and the ones beside it. Without a skill, all of the person's.
     /// A take in an ordinary folder isn't here: only its own files are opened, see `JobSandbox.takes`.
     private func readable(_ job: Job) -> [URL] {
-        var out = setup.readable()
+        var out = setup.readable() + [setup.config()].compactMap { $0 }
         for i in job.inputs {
             if i.kind == .take {
                 guard Package.of(i.url) != nil else { continue }
@@ -450,7 +452,7 @@ package final class JobEngine: @unchecked Sendable {
         try Data(shell.utf8).write(to: app.appendingPathComponent(".zshenv"), options: .atomic)
         let config = ["mcpServers": ["opencam": ["command": "/usr/bin/nc", "args": ["-U", phone.socket.path]] as [String: Any]]]
         try JSONSerialization.data(withJSONObject: config, options: .sortedKeys).write(to: app.appendingPathComponent("mcp.json"), options: .atomic)
-        let prompt = JobPrompt.text(job, folder: folder, lessons: job.skill.map { setup.lessons($0.name) } ?? [], ports: ports, skills: job.skill == nil ? setup.skills() : [])
+        let prompt = JobPrompt.text(job, folder: folder, lessons: job.skill.map { setup.lessons($0.name) } ?? [], ports: ports, skills: job.skill == nil ? setup.skills() : [], config: setup.config())
         try Data(prompt.utf8).write(to: app.appendingPathComponent("prompt.txt"), options: .atomic)
 
         var environment = [

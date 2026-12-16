@@ -10,6 +10,9 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 
 | What | How | Status |
 |---|---|---|
+| Make one studio folder, with a guide in each step, and use one that is there without changing it | The first time the app opens, or Settings, Content | Making and using tested, the question built |
+| Write a page about each job that ended | `logs` in the studio folder | Tested with made-up jobs |
+| Tell a job how you sound and your rules | `_config` in the studio folder | Built, never with the real Claude |
 | Read ideas from your own folders, one for each stage, and see changes by themselves | Settings, Content | Tested with made-up files |
 | Write an idea's title, thought and script, saved by itself, changing nothing else in the file | Ideas | Saving tested, typing built |
 | Keep your words and the file's when both changed, and ask | Keep mine, Use the file's | Tested, buttons built |
@@ -679,6 +682,9 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 
 Your ideas, what Claude knows how to do, and looks you liked, read from folders you pick in Settings, Content. Each one shows up once its folder is picked.
 
+- **The studio folder**: One folder for your ideas, skills, styles and the logs of every job. OpenCam makes it: you only pick the place, when you first open the app or in Settings, Content. If you pick a folder that has these stages already, it is used as it is, and only what is missing is added. Nothing in it is ever replaced.
+- **How the studio is laid out**: It follows ICM, the Interpretable Context Methodology by Jake Van Clief and David McDermott: folders with numbers are the steps, and a short CONTEXT.md in each says what to read, what to do and what to leave there. So Claude, or any AI you open the folder with, knows where it is. In ICM each step hands on files. Here the whole idea moves to the next folder.
+- **Logs of every job**: When a job ends, the studio's logs folder gets a page with what you asked, each step, the files and the cost. Passwords and keys that can be recognized are taken out. The page is written again if the job goes on.
 - **Home**: What needs you, what is being worked on, what was filmed in the last month and which ideas wait. Click anything to open it. A part with nothing in it isn't shown.
 - **Start a job from Home**: Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.
 - **Ideas**: Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back.
@@ -778,6 +784,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.74**: One studio folder: OpenCam makes the folders for your ideas, skills and styles, and you pick where. Each has a short guide for Claude, and every job leaves a page with its steps and cost in logs.
 - **Version 1.73**: Footage, which copies your camera's card and fills the Library, now comes with OpenCam's code, free for everyone. If you don't have it, Settings, AI, Footage has a link to get it.
 - **Version 1.72**: Free the Cam is now OpenCam, with a new icon. Your takes and settings are where they were. If Claude was connected, start a new Claude session.
 - **Version 1.71**: Home, Ideas, Skills and Styles, on the left once you pick their folders in Settings, Content. Write an idea down, see what is being made, and ask Claude to start an edit.

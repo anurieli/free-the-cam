@@ -104,6 +104,8 @@ final class AppModel: ObservableObject {
     /// Writes scripts for the Generate Script sheet.
     let scriptMaker: ScriptMaker
     @Published var showGenerate = false
+    /// Where should your studio live?
+    @Published var showStudio = false
     /// Watches for a click away from the script being edited.
     private var clicks: Any?
     let library = TakeLibrary()
@@ -220,6 +222,7 @@ final class AppModel: ObservableObject {
     let tour = TourModel()
     /// The How to card waits for the first tour, so it comes after it and not on top.
     private var helpAfterTour = false
+    private var tourAfterStudio = false
     private var panelBeforeTour: String?
     /// The entry the How to card opens at.
     @Published var helpEntry: String?
@@ -440,8 +443,13 @@ final class AppModel: ObservableObject {
             self.helpAfterTour = false
             self.showHelp = self.helpOnOpen
         }
-        if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
-        startContent(atHome: !tour.isOpen)
+        // First where things go, then the way around.
+        if NSClassFromString("XCTestCase") == nil, canTour, StudioPick.isDue(.standard) {
+            UserDefaults.standard.set(true, forKey: StudioPick.askedKey)
+            tourAfterStudio = true
+            showStudio = true
+        } else { showAround() }
+        startContent(atHome: !tour.isOpen && !showStudio)
         library.reload()
         jobs.use(library.root)
         footageRoom.follow { [weak self] in self?.isRecordingNow ?? true }
@@ -1242,6 +1250,33 @@ final class AppModel: ObservableObject {
         room = new
         if new != .cutting { pickNone() }
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
+    }
+
+    private func showAround() {
+        if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
+    }
+
+    /// Settings has a button for it: the question is in the main window.
+    func openStudio() {
+        guard state == .idle else { return show("Finish what you are doing first") }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        guard window?.attachedSheet == nil else { return }
+        showStudio = true
+    }
+
+    /// The studio is there: the rooms read it, and jobs that ended get their logs.
+    func studioPicked() {
+        showStudio = false
+        content.follow()
+        jobs.refresh()
+        show("Your studio is ready")
+    }
+
+    func studioClosed() {
+        guard tourAfterStudio else { return }
+        tourAfterStudio = false
+        if !showHelp { showAround() }
     }
 
     /// Reads the person's folders. The window opens at Home if Home had something last time, so it never jumps there later.

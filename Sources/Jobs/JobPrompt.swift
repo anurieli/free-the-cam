@@ -11,9 +11,9 @@ package enum JobPrompt {
             + (session.map { ["--resume", $0] } ?? [])
     }
 
-    static func text(_ job: Job, folder: URL, lessons: [String], ports: [UInt16], skills: [Job.Skill] = []) -> String {
+    static func text(_ job: Job, folder: URL, lessons: [String], ports: [UInt16], skills: [Job.Skill] = [], config: URL? = nil) -> String {
         // Nothing was said yet, so whatever came since goes with the start.
-        guard job.session != nil, let next = job.next, next.kind != .start else { return start(job, folder: folder, lessons: lessons, ports: ports, skills: skills) + (job.next?.text.map { "\n\nThe person also said:\n\($0)" } ?? "") }
+        guard job.session != nil, let next = job.next, next.kind != .start else { return start(job, folder: folder, lessons: lessons, ports: ports, skills: skills, config: config) + (job.next?.text.map { "\n\nThe person also said:\n\($0)" } ?? "") }
         let sure = "Files are still where you left them, in \(folder.path)."
         switch next.kind {
         case .start, .carryOn: return "You were stopped. Go on where you were. \(sure) Look at what is there before you make it again."
@@ -35,7 +35,7 @@ package enum JobPrompt {
         return "\nThese are the person's skills. If one fits what they asked, read its file first and follow it, and say which one with log_step. Where it says to put files somewhere else, to ask in chat, to open something, to move or archive footage, or to post, do what is said here instead.\n" + all.joined(separator: "\n") + "\n"
     }
 
-    private static func start(_ job: Job, folder: URL, lessons: [String], ports: [UInt16], skills: [Job.Skill] = []) -> String {
+    private static func start(_ job: Job, folder: URL, lessons: [String], ports: [UInt16], skills: [Job.Skill] = [], config: URL? = nil) -> String {
         let inputs = job.inputs.map { i in
             switch i.kind {
             case .take: "- A take: \(i.title ?? "")\(i.id.map { " (take id for the tools: \($0))" } ?? ""), its recording is \(i.path)"
@@ -52,7 +52,7 @@ package enum JobPrompt {
         </request>
         \(inputs.isEmpty ? "" : "\nWork with these:\n\(inputs)\n")\(job.skill.map { s in
             s.folder.map { "\nRead \($0)/SKILL.md first and follow it. Where it says to put files somewhere else, to ask in chat, to open something, to move or archive footage, or to post, do what is said here instead.\n" } ?? "\nThey picked the skill \(s.name).\n"
-        } ?? "")\(pick(skills))\(lessons.isEmpty ? "" : "\nWhat they said about earlier work like this. Follow it:\n" + lessons.map { "- " + $0 }.joined(separator: "\n") + "\n")
+        } ?? "")\(pick(skills))\(config.map { "\nHow they sound and what always holds for their videos is in \($0.path). Read what is there before you write or design anything. A line that was never filled in says nothing.\n" } ?? "")\(lessons.isEmpty ? "" : "\nWhat they said about earlier work like this. Follow it:\n" + lessons.map { "- " + $0 }.joined(separator: "\n") + "\n")
         Where things go:
         - Your job's id is \(job.id), and your folder is \(folder.path). It's the only place you can write. Work in work/, and put what you fetch or make on the way in assets/.
         - Put only what is finished in result/: the videos, and a caption in a file with caption in its name. The app moves it to the take's exports when you are done, and gives it a name and a number.
