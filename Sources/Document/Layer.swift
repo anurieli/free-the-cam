@@ -225,7 +225,7 @@ package struct LayersFile: Codable, Equatable {
         return Package.of(movie)?.appendingPathComponent("takes/\(name)") ?? movie.deletingLastPathComponent().appendingPathComponent(name)
     }
 
-    static func read(for movie: URL) -> LayersFile? {
+    package static func read(for movie: URL) -> LayersFile? {
         guard let data = try? SafeFile.read(url(for: movie), works: { (try? JSONDecoder().decode(LayersFile.self, from: $0)) != nil }) else { return nil }
         let file = try? JSONDecoder().decode(LayersFile.self, from: data)
         return file?.schema == schemaName ? file : nil

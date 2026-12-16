@@ -65,7 +65,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Describe a clip again](features/library.md) | Claude writes its title, description and sections again. What you typed stays | Built, tested |
 | [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
 | [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash | Built, tested |
-| [B-roll](features/library.md) | Only B-roll, and what isn't used yet. Nothing writes where a clip is used yet | Built |
+| [B-roll](features/library.md) | Only B-roll, and what isn't used yet. The clips Claude made for you are here too, marked Made by AI. Used in follows the takes a clip lies over | Written, not built yet |
 | [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
 | [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
 | [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep | Built, tested |
@@ -166,8 +166,10 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
-| [Overlays](features/editing/overlays.md) | The last stage: Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut, as your notes ask. Its own tab with the notes, Make Overlays with Claude and what Claude made | Built |
-| [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, and take back all of a job at once. B-roll from your library comes later | Built |
+| [Overlays](features/editing/overlays.md) | The last stage: Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut, as your notes ask. Its own tab with the notes, Make Overlays and what Claude made. In the background as layers when jobs are on, or a message to paste | Built. In the background: written, not built yet |
+| [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, and take back all of a job at once. | Built |
+| [Cover with B-roll](features/editing/layers.md) | Your library beside the words. Drag a clip onto a sentence, or click Cover, and swap it later. Nothing is copied | Written, not built yet |
+| [Make a clip with AI](features/editing/layers.md) | Nothing fits? Say what it should show, see the likely cost, and a job makes it with your KIE key and lays it over the same words. Make Another | Written, not built yet. No real clip made |
 | [Overlay instructions and lessons](features/editing/overlays.md) | How you want overlays made, and every note you gave on a result, in the Training folder. Claude reads both first and adds the lessons itself | Built |
 | [Raw files for Claude](features/saving/export.md) | A message that says where the take, the raw files, your cuts and the transcript are | Built |
 | [Exports on the take](features/saving/export.md) | Everything exported from a take, newest first, in its menu, one level: click to play, Copy Caption under it, Show in Finder. Includes reels and other edits Claude made from the take | Built |
@@ -190,6 +192,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
 | [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
 | [Agents add layers](features/editing/agents.md) | `get_layers` and `set_layers`: Claude lays what it made over your take, only from its own job's folder | Built |
+| [Agents search your footage](features/editing/agents.md) | `search_footage`: Claude looks through your own clips first, by title, tag and what was said. It never gets a file's place | Built, tested |
 | [Agents edit](features/editing/agents.md) | Let agents edit directly. What Claude cut is in Items, with one button to undo it all | Built |
 | [Agents record](features/editing/agents.md) | Let agents start recordings, off until you turn it on. The window comes to the front and counts down from 3 | Built |
 | [Agents import](features/editing/agents.md) | Claude imports a video you name, or attaches a camera file to a take | Built |
@@ -199,7 +202,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Jobs](features/jobs.md) | Claude makes something from your takes in the background. One room for all of them, with search and filters. Off until you turn it on | Built, tested. Nothing in the app starts one yet except the room's Continue and changes; Home's box will |
+| [Jobs](features/jobs.md) | Claude makes something from your takes in the background. One room for all of them, with search and filters. Off until you turn it on | Built, tested. Make Overlays and Make a clip with AI start one |
 | [Limits on a job](features/jobs.md#the-limits) | macOS's sandbox: it writes only in its own folder, can't change a recording, can't send or post, can't read passwords | Built, tested, also once with the real Claude Code |
 | [Answer and change](features/jobs.md) | A question is answered in its row. Say what to change for a new version, kept as a lesson for that skill | Built, tested |
 | [Jobs from your own sessions](features/editing/agents.md) | An AI program writes down what it makes, and it shows up in Jobs | Built, tested |

@@ -119,12 +119,17 @@ package struct LibraryClip: Identifiable, Equatable, Sendable {
     package var speech: Bool?
     /// The videos it is in. Footage keeps this list.
     package var usedIn: [String] = []
+    /// The same videos by id, for the ones that have one. A take's id is its file's name.
+    package var usedBy: Set<String> = []
 
     package init(id: String) { self.id = id }
 
     /// The whole file when its drive is here, else the small copy on this Mac.
     package var plays: URL? { file ?? preview }
     package var isTake: Bool { take != nil }
+    /// Made by AI, for a job. It stays with the job, and Footage doesn't know it.
+    package var isMade: Bool { place == Self.made }
+    package static let made = "made"
 
     /// Its title. A camera's own file name says nothing, so a clip with no title says what filmed it and when.
     package var label: String {
@@ -379,6 +384,12 @@ package struct FootageRoom: Sendable {
         _ = try await tool.ask(["edit"] + ids + change.arguments + ["--json"], limit: patience * 2)
     }
 
+    /// Says that a video uses these clips, or no longer does. It only adds to or takes from the list in each clip's own notes.
+    package func used(_ ids: [String], in video: String, title: String, _ on: Bool) async throws {
+        guard !ids.isEmpty else { return }
+        _ = try await tool.ask(["used"] + ids + ["--video=\(video)", "--title=\(title)", on ? "--on" : "--off", "--json"], limit: patience)
+    }
+
     /// Asks Claude for a clip's title, description and sections again. What was typed by hand stays.
     package func describe(_ id: String) async throws {
         _ = try await tool.ask(["describe", id, "--json"], limit: 420)
@@ -503,7 +514,9 @@ package struct FootageRoom: Sendable {
                 c.tags = r.tags ?? []
                 c.hasTranscript = r.has_transcript ?? false
                 c.speech = r.speech
-                c.usedIn = r.used_in?.compactMap { $0.value?.name } ?? []
+                let used = r.used_in?.compactMap(\.value) ?? []
+                c.usedIn = used.map(\.name)
+                c.usedBy = Set(used.compactMap(\.id))
                 return c
             }
         }
@@ -518,15 +531,15 @@ package struct FootageRoom: Sendable {
 
 /// A video a clip is in: its name, or an object that has one.
 private struct Used: Decodable {
-    let name: String
+    let name: String, id: String?
 
     init(from decoder: Decoder) throws {
-        if let plain = try? decoder.singleValueContainer().decode(String.self) { name = plain; return }
+        if let plain = try? decoder.singleValueContainer().decode(String.self) { (name, id) = (plain, nil); return }
         let all = try decoder.singleValueContainer().decode([String: Loose<String>].self)
         guard let found = ["title", "name", "take", "id"].lazy.compactMap({ all[$0]?.value }).first else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no name"))
         }
-        name = found
+        (name, id) = (found, all["id"]?.value)
     }
 }
 

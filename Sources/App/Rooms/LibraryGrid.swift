@@ -102,7 +102,7 @@ private struct FilterMenu: View {
     @ObservedObject var library: LibraryModel
     let place: LibraryPlace
 
-    private static let places = [("library", "Library drive"), ("archive", "Archive drive"), ("inbox", "On this Mac, waiting to be filed"), ("recorder", "Takes"), ("card", "On a card"), ("mac", "Left on this Mac")]
+    private static let places = [("library", "Library drive"), ("archive", "Archive drive"), ("inbox", "On this Mac, waiting to be filed"), ("recorder", "Takes"), ("card", "On a card"), ("mac", "Left on this Mac"), (LibraryClip.made, "Made by AI")]
 
     var body: some View {
         let clips = place == .broll ? library.clips.filter { $0.sections.contains(LibraryModel.broll) } : library.clips
@@ -132,16 +132,18 @@ private struct FilterMenu: View {
     }
 }
 
-private struct SectionPills: View {
+struct SectionPills: View {
     @ObservedObject var library: LibraryModel
     let place: LibraryPlace
+    /// In the Cutting room's panel: fewer, and Not used yet is always there.
+    var small = false
 
     var body: some View {
-        let sections = library.sections(place)
+        let sections = library.sections(place, most: small ? 3 : 7)
         if library.hasFootage, !library.isOld, !library.clips.isEmpty {
             Flow(spacing: 6, line: 6) {
                 pill("All", library.total(place), on: library.filter.section == nil) { library.filter.section = nil }
-                if place == .broll { Button("Not used yet") { library.filter.unused.toggle() }.buttonStyle(.pill(on: library.filter.unused)).howTo("Not used yet") }
+                if place == .broll || small { Button("Not used yet") { library.filter.unused.toggle() }.buttonStyle(.pill(on: library.filter.unused)).howTo("Not used yet") }
                 ForEach(sections, id: \.name) { s in
                     pill(s.name, s.count, on: library.filter.section == s.name) { library.filter.section = library.filter.section == s.name ? nil : s.name }
                 }
@@ -223,7 +225,7 @@ struct ClipCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Color.clear.aspectRatio(16 / 9, contentMode: .fit)
                     .overlay { Thumb(url: clip.picture ?? clip.plays) }
-                    .overlay(alignment: .topLeading) { if library.hasFootage { CornerPill(clip.sections.first ?? (clip.isTake ? "Take" : "Unsorted")).padding(7) } }
+                    .overlay(alignment: .topLeading) { if clip.isMade { CornerPill("Made by AI").padding(7) } else if library.hasFootage { CornerPill(clip.sections.first ?? (clip.isTake ? "Take" : "Unsorted")).padding(7) } }
                     .overlay(alignment: .bottomLeading) { if !clip.usedIn.isEmpty { CornerPill("Used in \(clip.usedIn.count)").padding(7) } }
                     .overlay(alignment: .bottomTrailing) { if clip.length > 0 { CornerPill(clockText(clip.length)).padding(7) } }
                     .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous))
@@ -274,7 +276,7 @@ struct ClipMenu: View {
     let clips: [LibraryClip]
 
     var body: some View {
-        let ids = clips.map(\.id), can = library.hasFootage && !library.isOld && library.trouble == nil
+        let ids = clips.map(\.id), can = library.hasFootage && !library.isOld && library.trouble == nil && !clips.contains(where: \.isMade)
         if can {
             if clips.count == 1 { Button("Edit Title and Description") { library.openToEdit(clips[0].id) } }
             Button("Describe Again with Claude") { Task { await library.describe(ids) } }.disabled(ids.allSatisfy(library.writing.contains))

@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.70 (2026-12-16)
+
+- B-roll while you edit. B-roll, above the words, opens your library beside them. Drag a clip onto a sentence, or click Cover, and it lies over it while you keep talking. Swap it, trim it, undo it. The take holds the clip's id, never a copy or a path. An export names the drive to plug in before it starts.
+- Used in: a clip says which takes it lies over, and Not used yet is right. Needs a Footage with `footage used`. With an older one, covering works and Used in stays as it was.
+- Nothing fits? Make one: say what a clip should show, see its likely cost, and a job makes it with Kling 3.0 from KIE and your own key, then lays it over the same words. Marked Made by AI, kept in the Library to use again, with Make Another.
+- For Claude: `search_footage` finds your own clips, without saying where the files are, and is meant to come first. Inside a job, `make_clip` asks the app for a clip. The app checks the job's limit before anything is bought.
+- Make Overlays starts a job when Let Claude work in the background is on, and lays each piece on the take. Off, it copies a message for Claude, as before. Who added a layer links to its job.
+
 ## 1.69 (2026-12-16)
 
 - Layers: zooms, captions, B-roll, pictures, graphics and sounds over a take, each its own piece. They are chips in the words, rows under the timeline and outlines on the picture. Click one to move, trim, resize, change or delete it.

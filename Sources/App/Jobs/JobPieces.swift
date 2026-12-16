@@ -108,7 +108,7 @@ struct AnswerButtons: View {
         VStack(alignment: .leading, spacing: 8) {
             Flow(spacing: 7, line: 7) {
                 if let limit = question.limit {
-                    Button("Allow \(JobDesk.money((limit * 100).rounded(.up) / 100)) in all") { jobs.allow(id, true) }.buttonStyle(.mainPill)
+                    Button(question.unpriced == true ? "Allow this one" : "Allow \(JobDesk.money((limit * 100).rounded(.up) / 100)) in all") { jobs.allow(id, true) }.buttonStyle(.mainPill)
                     Button("No, go on without it") { jobs.allow(id, false) }.buttonStyle(.pill)
                 } else {
                     if question.file { Button("Choose a file") { choose() }.buttonStyle(.mainPill) }
@@ -171,7 +171,11 @@ struct TakeJobsMenu: View {
 }
 
 extension JobRow {
-    static func short(_ text: String, _ most: Int = 48) -> String { text.count > most ? text.prefix(most - 1) + "\u{2026}" : text }
+    /// Its first line, or the start of it.
+    static func short(_ text: String, _ most: Int = 48) -> String {
+        let line = text.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? text
+        return line.count > most ? line.prefix(most - 1) + "\u{2026}" : line
+    }
 }
 
 extension AppModel {

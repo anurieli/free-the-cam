@@ -33,7 +33,7 @@ package struct JobDesk {
     }
 
     /// One it may write to. A session outside may not touch the app's own jobs.
-    private func open(_ id: String?) throws -> JobStore.Found {
+    func open(_ id: String?) throws -> JobStore.Found {
         let found = try find(id)
         if mine == nil {
             guard isOn() else { throw JobTrouble(Self.off) }
@@ -100,7 +100,7 @@ package struct JobDesk {
         return mine == nil ? "The person is asked in Free the Cam. get_job says when there is an answer." : "The person is asked. End your turn now. Their answer comes as your next message."
     }
 
-    private func ask(_ found: JobStore.Found, _ q: Job.Question) throws {
+    func ask(_ found: JobStore.Found, _ q: Job.Question) throws {
         try JobLog.add(.init(.question, q.text, asked: q.options.isEmpty ? nil : q.options.joined(separator: "\n")), to: found.log)
         if mine != nil { return signal(.ask(q)) }
         try JobStore.change(found.folder) {

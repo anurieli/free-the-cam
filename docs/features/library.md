@@ -21,6 +21,9 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 - Pictures are read off the main thread and kept, and only for the cards on screen.
 - A card that is plugged in opens the app on the Library, with one line: which card, how many new clips, what is happening. Never while recording: it waits, and shows after the take. A take that is open or a script being written is not replaced: the line shows over it, with Show Library.
 - Nothing on a card is imported or deleted from the choosing card until its button is clicked.
+- A clip Claude made with AI is in B-roll with the rest, marked Made by AI, with the words it was made from and its job. It belongs to the job, so it can't be edited, moved or deleted from here.
+- Used in is kept by Footage, in the clip's own note. The app only says which take uses a clip and when it stops. Nothing else in the note changes.
+- The [Cutting room's panel](editing/layers.md) shows this same list. There is no second one.
 - Finished videos are the exports the app already lists on each take. Raw packages are not videos, so they are not there.
 
 ## How to
@@ -39,9 +42,10 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 | 2026-12-15 | What was said beside the details made the page wider than a small window. | It sits under the picture. |
 | 2026-12-15 | Plugging in a card opened the browser. | Footage opens `freethecam://library?plugged=<card>`. Without Free the Cam, the old page still opens. |
 | 2026-12-15 | The Library had its own list of rooms over the window, opened with a film button. The new look has a sidebar for that. | Its rooms are rows in the sidebar, with the drive line at the bottom. The film button and the second list are gone. |
+| 2026-12-15 | Used in was always empty, so Not used yet showed everything. | The editor tells Footage, with `footage used`. |
 | 2026-12-15 | Ariel: "make it so I can edit the title, the text of the description". They could be edited, but were plain text with no sign of it. | Each is a box with its name above it, and Edit Title and Description is in the right-click menu (ARI-653). |
 | 2026-12-15 | New instructions only counted for new clips, so there was no way to try them. | Describe Again with Claude, for a clip or several (ARI-653). |
 
 ## Code
 
-`FootageRoom` (in `Interop`) is every question and change sent to Footage, behind `FootageAsking`, so tests use a made-up one. `LibrarySearch` finds clips and moments. `Sources/App/Rooms/` has the rest: `LibraryModel` is what is shown and done, `Confirming` the only place that makes a `PersonConfirmed`, without which nothing can be moved or deleted. `LibraryRoom` is the room on screen. The rooms are cases of `AppRoom` in `Sidebar.swift`, and `AppModel.room` tells `LibraryModel` which one is open, or that it was left.
+`FootageRoom` (in `Interop`) is every question and change sent to Footage, behind `FootageAsking`, so tests use a made-up one. `LibrarySearch` finds clips and moments. `Sources/App/Rooms/` has the rest: `LibraryModel` is what is shown and done, `Confirming` the only place that makes a `PersonConfirmed`, without which nothing can be moved or deleted. `LibraryRoom` is the room on screen. The rooms are cases of `AppRoom` in `Sidebar.swift`, and `AppModel.room` tells `LibraryModel` which one is open, or that it was left. `AppModel+Covers.swift` and `MadeClips.swift`: what the editor needs from it, and the clips jobs made.

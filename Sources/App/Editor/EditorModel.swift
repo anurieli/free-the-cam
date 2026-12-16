@@ -1617,6 +1617,8 @@ final class EditorModel: ObservableObject {
         s.hint.keep != nil || s.hint.reason.range(of: #"\b(repeat\w*|again|twice|retake|duplicate\w*|false start|restart\w*|redo\w*)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// The saved edits were read, so what is here is the take's own.
+    var isReadable: Bool { canSave }
     /// It can take in what another program suggests: it's open, and nothing is being dragged.
     var isSettled: Bool { length > 0 && dragStart == nil && canSave }
 

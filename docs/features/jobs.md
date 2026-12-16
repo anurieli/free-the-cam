@@ -30,15 +30,15 @@ macOS holds these, not the words Claude is given. Claude reads transcripts and w
 | Recordings are only read | The take's folder in its project can be read and not written, also through a link, a second name or a renamed folder. For an older take in an ordinary folder, like Desktop, only its own files and exports can be read, never what lies beside them |
 | Nothing is posted, sent or published | Claude gets only Free the Cam's tools, and none of the person's settings, hooks, plugins or connectors. Two small doors in the app are the only way out: Claude's own service, for Claude Code alone, and a short list of places for icons, fonts and pictures |
 | Passwords and keys stay shut | Keychain, ssh, GitHub, cloud settings and `.env` can't be read. Claude Code alone may ask the keychain, to sign in. Keys that show up in a log are taken out before it's written |
-| Paid tools up to $5 a job | A job asks with `may_spend`. Over the limit it waits for the person |
+| Paid tools up to $5 a job | A job asks with `may_spend`. Over the limit it waits for the person. A clip is made by the app itself (`make_clip`), which checks the limit against the known price before it asks KIE. If the price isn't known, the person is always asked |
 
 What stays possible:
 
-- What Claude reads goes to Anthropic, and so do the words of a web search.
+- What Claude reads goes to Anthropic, also what it finds in your footage: titles, tags and the words that were said, never a path. So do the words of a web search.
 - A web address can carry words. A job that was tricked could put some in the address of an icon, for the picture places only.
 - Names and sizes of files anywhere on the Mac can be seen, not what is in them. Programs in `/Applications`, `/usr` and `/opt` can be read and run.
 - Free the Cam's tools let a job list all takes and read their transcripts and notes, not only its own. It can change only its own.
-- The $5 depends on the skill being honest about its costs. What holds it today is that the paid tools can't be reached from a background job and their keys can't be read.
+- The $5 depends on the skill being honest about its costs. What holds it today is that the paid tools can't be reached from a background job and their keys can't be read. The one paid thing it can ask for, a clip, is bought by the app, and not on the job's word.
 - Cuts a job makes go through the app like any agent's: only on its own takes, only with Let agents edit directly on, and Undo takes them back.
 
 ## How to
@@ -48,6 +48,10 @@ What stays possible:
 3. If one needs you, answer it in its row.
 4. Click a job to play what it made and see every step. Say what to change at the bottom.
 5. Click Looks good when you're happy with it.
+
+## Making a clip
+
+A job can ask the app for a short video clip: what it shows, how many seconds and what shape. The app checks the limit, makes it with Kling 3.0 from KIE and the person's own key, puts it in the job's `assets`, and writes the tool, the words, the cost and the file in the log. The job never sees the key. A clip that was paid for and didn't arrive, after a stop or a crash, is waited for again and not bought twice. The job is told to search the person's own footage first, with `search_footage`.
 
 ## Not there yet
 
@@ -64,8 +68,9 @@ What stays possible:
 | 2026-12-15 | In the sandbox Claude Code couldn't sign in. | It alone may start the one program that reads its sign-in. What it runs can start neither. |
 | 2026-12-15 | A list of tools a job may not use leaves every new tool open. | A list of the ones it may use. A test fails until a new tool is on one side. |
 | 2026-12-15 | An older take on the Desktop gave its job the whole Desktop to read. | Only that take's own files. |
+| 2026-12-15 | A job couldn't make a clip without opening the paid places, and then nothing would hold it to the limit. | The app makes it. The places stay shut. |
 | 2026-12-15 | Small words were hard to read over the bright part of the wallpaper. | Rows and columns have a darker glass. |
 
 ## Code
 
-`Jobs` has the folder and its log (`JobStore`, `JobLog`), the walls (`JobSandbox`), the ways out (`JobDoors`), the queue and the runs (`JobEngine`), whose turn it is to render (`RenderTurn`), and what Claude's tools do to a job (`JobDesk`). `AgentServer+Jobs.swift` has the tools. In the app, `Sources/App/Jobs`: `JobCenter` is the list and starts jobs (`JobStarter` is what another screen calls), `JobPage` is one job, `JobsRoom` and `JobPageView` draw them. Files: [FORMAT.md](../FORMAT.md), A job.
+`Jobs` has the folder and its log (`JobStore`, `JobLog`), the walls (`JobSandbox`), the ways out (`JobDoors`), the queue and the runs (`JobEngine`), whose turn it is to render (`RenderTurn`), what Claude's tools do to a job (`JobDesk`), and buying a clip (`JobClips`; `KIEClips` in the app does it with KIE). `AgentServer+Jobs.swift` has the tools. In the app, `Sources/App/Jobs`: `JobCenter` is the list and starts jobs (`JobStarter` is what another screen calls), `JobPage` is one job, `JobsRoom` and `JobPageView` draw them. Files: [FORMAT.md](../FORMAT.md), A job.

@@ -113,11 +113,11 @@ struct ItemsPanel: View {
             } else if shown == "room" {
                 RoomPanel(edit: edit)
             } else if shown == "overlays" {
-                OverlaysPanel(model: model, edit: edit)
+                OverlaysPanel(model: model, edit: edit, jobs: model.jobs)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        LayersInItems(edit: edit)
+                        LayersInItems(model: model, edit: edit)
                         if case .ready = edit.words { CleanUpTools(edit: edit, cleaner: edit.cleaner) } else { transcriptFirst }
                         KitLine()
                         Flow(spacing: 5, line: 5) { ForEach(ItemKind.finding.filter { $0 != .slips || edit.kind == .slips || edit.left(.slips) > 0 || !edit.cutOnes(.slips).isEmpty }, id: \.self) { chip($0) } }

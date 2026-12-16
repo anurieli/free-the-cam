@@ -34,6 +34,7 @@ These run on the company's servers. You pick them in Settings, AI.
 | ChatGPT, through [Codex](https://github.com/openai/codex) and your ChatGPT plan | Clean up, fillers and repeats, scripts | Words | Install Codex and sign in |
 | Claude, with an API key | Clean up, fillers and repeats, scripts | Words | Put the key in Settings, AI. Anthropic charges for each use |
 | GPT Image 2.6 or Nano Banana 3, through [KIE](https://kie.ai) | Paints the room in Frame expansion | A still picture from your take | Put a KIE key in Settings, AI. A room costs about 25 to 50 cents |
+| Kling 3.0, through [KIE](https://kie.ai) | Makes a B-roll clip when none of yours fits | The words that say what the clip should show | The same KIE key. About 10 cents a second, and you see the likely cost first |
 
 ## Footage
 

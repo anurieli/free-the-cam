@@ -13,11 +13,11 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
 | `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
 | `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room, kept in the Training folder) | `Document` |
-| `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
+| `Interop` | Files for other editing programs, what happens after a take, and everything asked of Footage | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, writes the person's Clean up decisions in the Training folder, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote and their ratings, in the Training folder, and reads the scripts the person trained on back into the next prompt, on this Mac. Also the KIE client that makes rooms, and the words it is told. `AIRoute` decides which AI each feature uses | `Document`, `Editing` |
 | `Agents` | What an AI program on this Mac may read, the notes it leaves, and the tools for jobs | `Document`, `Editing`, `Render`, `Transcription`, `Jobs` |
 | `Jobs` | Work Claude does in the background: the job's folder and log, the sandbox around it, its two ways out, the queue, the runs, and whose turn it is to render | `Document`, and `JobsC`, three calls to macOS that Swift can't make |
-| `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents`, `Jobs` |
+| `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents`, `Document`, `Interop`, `Jobs` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
 
 The Training folder is in `Document` because both `Assist` (scripts, ratings, Clean up decisions) and `Render` (room feedback) write in it and cannot see each other. One home, grouped by feature, so the whole of what the AI learned can be taken, understood and cleared in one place.
@@ -140,3 +140,11 @@ Glass is not a live blur. `WallpaperMaker` makes each wallpaper's blurred copy o
 Claude reads transcripts and web pages, so anything in them could tell it what to do. `JobSandbox` writes a `sandbox-exec` profile that starts with nothing allowed, and every program a job starts is inside it. The profile is tried before each round: a write outside that works means no job. The app does the two things Claude can't: it carries the traffic to a short list of places (`JobDoor`), and it moves what is finished into the take's exports. The folders are the truth, and the list is made again from them. What stays possible is in [Jobs](features/jobs.md#the-limits).
 
 `sandbox-exec` is old and Apple calls it deprecated, but it is the only one that covers a tree of programs the app didn't build. If a macOS takes it away, jobs stop starting. They don't start without it.
+
+### 16. A clip is an id, and the app holds the purse
+
+B-roll from the library is saved as the clip's id, and `LayerLibrary.assets` turns it into a file when one is needed: a preview to look at, the original to export. So a clip that is moved is still found, and a drive that is out has a name to ask for. Clips made with AI are read from the jobs' folders into the same `LibraryModel`, so the Library and the Cutting room's panel show one list.
+
+A job that wants a clip asks the app with `make_clip`. `ClipMaker` is a value with the price and the calls, so tests put a made-up one in, and the app puts KIE in. The limit is checked and the money set aside before KIE is asked, and what was paid for is written down in `.app/`, where the job can't write.
+
+*Instead of:* letting jobs reach KIE, which would put the key and the limit in the hands of what Claude reads.
