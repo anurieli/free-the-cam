@@ -1,6 +1,7 @@
 import Document
 import Editing
 import Foundation
+import Ideas
 import Jobs
 import Render
 import Transcription
@@ -21,16 +22,18 @@ package final class AgentServer {
     let footage: FootageSearching?
     /// Only for jobs the app runs. nil: it isn't shown.
     let clips: ClipMaker?
+    private let ideas: () -> IdeaStore?
     private(set) var client = "An AI"
 
     /// `patience`: seconds to wait for the app to pick a note up.
     package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil,
-                 footage: FootageSearching? = nil, clips: ClipMaker? = nil) {
+                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil) {
         desks = desk
         self.footage = footage
         self.clips = clips
         self.onlyTakes = onlyTakes
         self.kit = kit
+        self.ideas = ideas
         self.library = library
         self.folder = folder
         self.mayCut = mayCut
@@ -158,6 +161,8 @@ package final class AgentServer {
                  }]
             }], pretty: true)
         case "get_transcript": return try await transcript(given)
+        case _ where IdeaTools.names.contains(name):
+            return text(try IdeaTools.call(name, given, ideas(), from: client, mayChange: mayCut()) { library().takes().map(\.id) }, pretty: true)
         case "suggest_cuts": return try await leave(given, apply: false)
         case "get_notes": return try notes(given)
         case "get_color": return try color(given)

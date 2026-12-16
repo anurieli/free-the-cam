@@ -4,13 +4,14 @@ import PackageDescription
 // The parts, and what each may use. See docs/ARCHITECTURE.md.
 let core: [String: [String]] = [
     "Document": [],
+    "Ideas": [],
     "Editing": ["Document"],
     "Capture": ["Document"],
     "Transcription": ["Document"],
     "Render": ["Document"],
     "Assist": ["Document", "Editing"],
     "Jobs": ["Document"],
-    "Agents": ["Document", "Editing", "Jobs", "Render", "Transcription"],
+    "Agents": ["Document", "Editing", "Ideas", "Jobs", "Render", "Transcription"],
     "Interop": ["Document", "Editing", "Render"],
 ]
 let parts = core.keys.sorted().map { Target.Dependency(stringLiteral: $0) }
@@ -26,8 +27,8 @@ let package = Package(
         // One call to macOS's sandbox that Swift can't make.
         .target(name: "JobsC"),
         .executableTarget(name: "Recorder", dependencies: parts, path: "Sources/App"),
-        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents", "Document", "Interop", "Jobs"], path: "Sources/MCP"),
-        .testTarget(name: "RecorderTests", dependencies: ["Recorder"] + parts),
+        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents", "Document", "Ideas", "Interop", "Jobs"], path: "Sources/MCP"),
+        .testTarget(name: "RecorderTests", dependencies: ["Recorder", "free-the-cam-mcp"] + parts),
     ],
     swiftLanguageModes: [.v5]
 )

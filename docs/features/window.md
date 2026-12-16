@@ -4,7 +4,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 ## Rules
 
-- The sidebar on the left has the rooms: Record and Cutting room, then the [Library](library.md)'s. Only rooms that work are listed. No dimmed rows, nothing says "coming soon". Below them are your library drive, the last take, How to and Settings. In a window under about 1180 points wide, or 720 high, it shows only icons.
+- The sidebar on the left has the rooms: Home, Ideas, Record, Cutting room and [Jobs](jobs.md), then the [Library](library.md)'s, then Skills and Styles under Know-how. Only rooms that work are listed. [When Home, Ideas, Skills and Styles are there](ideas.md). No dimmed rows, nothing says "coming soon". Below them are your library drive, the last take, How to and Settings. In a window under about 1180 points wide, or 720 high, it shows only icons.
 - A new room is a row in the sidebar. Inside a room the old rule holds: no new top-level button unless it is essential.
 - The wallpaper is behind the whole window, up to its edges, with macOS's three buttons in the sidebar. Dusk is the standard one, then Dune, Night, or a picture of the person's, picked in Settings, Look. Their picture is copied, and the original is never changed.
 - Glass never blurs live: each wallpaper is blurred once, when it is picked. Nothing about the look costs time while recording.

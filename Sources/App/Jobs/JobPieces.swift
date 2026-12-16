@@ -3,24 +3,6 @@ import Jobs
 import QuickLookThumbnailing
 import SwiftUI
 
-extension View {
-    /// Glass that is a step darker, where small words lie over the bright part of the wallpaper.
-    func readingGlass(_ corner: Double = Kit.Corner.panel) -> some View {
-        background(Color(hex: 0x0c2238, opacity: 0.34), in: RoundedRectangle(cornerRadius: corner, style: .continuous)).glass(corner)
-    }
-}
-
-/// The main thing to press. White, with dark words.
-struct MainPill: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 12, weight: .semibold)).lineLimit(1).foregroundStyle(Color(hex: 0x112233))
-            .padding(.horizontal, 12).frame(height: 28)
-            .background(.white.opacity(configuration.isPressed ? 0.78 : 0.92), in: Capsule()).contentShape(Capsule())
-    }
-}
-
-extension ButtonStyle where Self == MainPill { static var mainPill: MainPill { MainPill() } }
-
 struct StopButton: View {
     let job: Job
     var many = false

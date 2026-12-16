@@ -107,6 +107,10 @@ final class AppModel: ObservableObject {
     /// Watches for a click away from the script being edited.
     private var clicks: Any?
     let library = TakeLibrary()
+    /// Home, Ideas, Skills and Styles.
+    let content = ContentModel()
+    /// What Home gets from Jobs and the Library. `content` holds them weakly.
+    var contentFeeds: [AnyObject] = []
     let jobs = JobCenter()
     let markSettings = MarkSettings()
     let scene = SceneModel()
@@ -223,6 +227,7 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(helpOnOpen, forKey: "helpOnOpen") }
     }
     /// The room on screen. A take open in the editor is always in the Cutting room.
+    private var contentChanged: AnyCancellable?
     var jobTicks = 0
     @Published var room = AppRoom.record {
         // However a room is left, by a take, the editor or the sidebar, the Library stops playing.
@@ -436,6 +441,7 @@ final class AppModel: ObservableObject {
             self.showHelp = self.helpOnOpen
         }
         if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
+        startContent(atHome: !tour.isOpen)
         library.reload()
         jobs.use(library.root)
         footageRoom.follow { [weak self] in self?.isRecordingNow ?? true }
@@ -963,6 +969,7 @@ final class AppModel: ObservableObject {
         if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
         askedTitle = nil
         let id = result.files.baseName
+        if over == nil, !throwAway, result.durationSeconds > 0 { content.recorded(id, reading: prompter.script) }
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
         throwAway = false
@@ -1224,6 +1231,7 @@ final class AppModel: ObservableObject {
     func go(_ new: AppRoom) {
         if new == room, edit == nil { return footageRoom.closeClip() }
         guard state == .idle, over == nil, !warming, !placing, asked == nil else { return show("Stop the take first") }
+        guard new.content.map(content.shows) ?? true else { return }
         guard new == .record || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
         if new != .record, room == .record {
@@ -1234,6 +1242,21 @@ final class AppModel: ObservableObject {
         room = new
         if new != .cutting { pickNone() }
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
+    }
+
+    /// Reads the person's folders. The window opens at Home if Home had something last time, so it never jumps there later.
+    func startContent(atHome: Bool) {
+        joinContent()
+        if atHome, content.homeWasThere, edit == nil, over == nil, state == .idle { room = .home }
+        contentChanged = content.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkRoom() } }
+        content.follow()
+    }
+
+    /// A room that lost what it shows is left, for the one with the camera.
+    private func checkRoom() {
+        guard content.isRead else { return }
+        if content.knowsHome { content.keepHome() }
+        if edit == nil, let here = room.content, here != .home || content.knowsHome, !content.shows(here) { go(.record) }
     }
 
     func recordOver() {
@@ -1776,7 +1799,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func show(_ message: String) {
+    func show(_ message: String) {
         flashCount += 1
         let mine = flashCount
         flash = message
@@ -1998,7 +2021,7 @@ final class AppModel: ObservableObject {
     func editScript(at line: Int? = nil) {
         guard window?.attachedSheet == nil, prompter.draft == nil else { return }
         guard let script = prompter.script else { return newScript() }
-        guard let url = script.url else { return edit(ScriptDraft(file: nil)) }
+        guard let url = script.url else { return edit(ScriptDraft(file: nil, text: script.text, lines: script.lines, line: line ?? prompter.currentLine)) }
         do { edit(ScriptDraft(file: try ScriptFile(url), lines: script.lines, line: line ?? prompter.currentLine)) } catch {
             problem = "Could not open \(url.lastPathComponent): \(error.localizedDescription)"
         }
@@ -2104,6 +2127,7 @@ final class AppModel: ObservableObject {
     func openGenerated(_ url: URL) {
         scripts.used(url)
         openRecent(url)
+        if let about = scriptMaker.made(url)?.about { content.wrote(url, about: about) }
         if prompter.script?.url?.standardizedFileURL.path != url.standardizedFileURL.path { show("The new script is in Recent Scripts.") }
     }
 
@@ -2308,6 +2332,7 @@ final class AppModel: ObservableObject {
             jobs.close()
             return true
         }
+        if elsewhere { return false }
         if modifiers == .option, event.keyCode == 123 || event.keyCode == 124 {
             return nudge(event.keyCode == 123 ? -0.25 : 0.25, end: event.modifierFlags.contains(.shift))
         }

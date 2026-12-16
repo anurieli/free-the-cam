@@ -68,7 +68,8 @@ final class AgentTests: XCTestCase {
         let tools = try await ask(s, "tools/list")
         let names = ((tools["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
         XCTAssertEqual(names, ["list_projects", "list_takes", "get_transcript", "suggest_cuts", "apply_cuts", "restore", "add_stars", "rename_take", "get_notes", "add_note", "get_color", "set_color",
-                               "get_layers", "set_layers", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file"])
+                               "get_layers", "set_layers", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file",
+                               "list_ideas", "get_idea", "add_idea", "update_idea"])
     }
 
     /// What only the app can do is left for it, and taken back if it isn't open.

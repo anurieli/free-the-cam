@@ -46,7 +46,7 @@ enum HelpCatalog {
             .init(name: "Not sure what something does?", keys: ["?"], text: "Rest the mouse on it to find out. Then press ? to read more about it here."),
         ]),
         .init(title: "The window", group: "Start here", entries: [
-            .init(name: "Record and Cutting room", text: "The two rooms, on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Stop a take before you change rooms."),
+            .init(name: "Record and Cutting room", text: "Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once there is something in them. Stop a take before you change rooms."),
             .init(name: "Last take", text: "The card at the bottom left opens the take you recorded last."),
             .init(name: "Wallpaper", text: "In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it."),
         ]),
@@ -297,6 +297,18 @@ enum HelpCatalog {
             .init(name: "Overlay lessons", text: "In Settings, AI, Overlays. Every note you give Claude on an overlays result, one dated line each, newest first. Claude adds them and reads them first, so you never say the same thing twice. It is in your Training data."),
             .init(name: "Copy raw files for Claude", text: "For when you want Claude to edit from the original files. It copies a message that says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first."),
         ]),
+        .init(title: "Ideas, skills and styles", group: "Content", note: "Your ideas, what Claude knows how to do, and looks you liked, read from folders you pick in Settings, Content. Each one shows up once its folder is picked.", entries: [
+            .init(name: "Home", text: "What needs you, what is being worked on, what was filmed in the last month and which ideas wait. Click anything to open it. A part with nothing in it isn't shown."),
+            .init(name: "Start a job from Home", text: "Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.", go: "Let Claude work in the background"),
+            .init(name: "Ideas", text: "Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back."),
+            .init(name: "Write down an idea", text: "Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas."),
+            .init(name: "Script from an idea", text: "Write a script opens Generate Script with the idea in it. The one you use goes into the idea."),
+            .init(name: "Record an idea", text: "Record it puts the idea's script beside the camera. The take you record is linked to the idea."),
+            .init(name: "Ideas folders", text: "One folder for each stage: new ideas, in progress and published. Moving an idea to another stage moves its file."),
+            .init(name: "Skills folder", text: "The folder with your Claude skills, each a folder with a SKILL.md in it. Skills shows what each one does and the lessons in it. Edit opens its file."),
+            .init(name: "Styles folder", text: "The folder with styles taken from videos you liked. Each one is a folder with a STYLE.md in it."),
+            .init(name: "Ideas through Claude", text: "Claude can read your ideas and add one when it's connected. Changing or moving one needs Let agents edit directly. It can never delete one.", go: "Let agents edit directly"),
+        ]),
         .init(title: "Jobs", group: "Editing", note: "Claude makes something from your takes in the background, and you can see everything it does.", entries: [
             .init(name: "Let Claude work in the background", text: "In Settings, AI, Overlays. It's off until you turn it on, and needs Claude Code on this Mac. A job can read the takes you give it, search your footage by title, tags and what was said, and save only in its own folder. It can't change a recording, post, or send for you. What it reads and finds goes to Anthropic."),
             .init(name: "Jobs", text: "On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu."),
@@ -370,6 +382,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.71", text: "Home, Ideas, Skills and Styles, on the left once you pick their folders in Settings, Content. Write an idea down, see what is being made, and ask Claude to start an edit."),
             .init(name: "Version 1.70", text: "B-roll while you edit: open your library beside the words, and drag a clip onto a sentence to cover it. Nothing fits? Have one made, with the cost shown first. Make Overlays can now work in the background, and lays each piece on your take."),
             .init(name: "Version 1.69", text: "Layers: what Claude puts over your take stays in pieces. Click a caption, zoom, picture, graphic or sound to move, trim, change or delete it, or take back everything Claude added."),
             .init(name: "Version 1.68", text: "You are in charge of the AI that describes your footage. Settings, AI, Footage has what Claude is told, for you to change, and which Claude does it: Sonnet, unless you pick another. Settings, AI, By itself lists every AI step that runs without a click, with its switch. On a clip's page, the title and the description are boxes to type in, and Claude can write them again."),

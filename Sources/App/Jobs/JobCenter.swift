@@ -3,6 +3,7 @@ import Assist
 import Combine
 import Document
 import Foundation
+import Ideas
 import Interop
 import Jobs
 
@@ -31,6 +32,8 @@ final class JobCenter: ObservableObject, JobStarter {
 
     /// Newest first.
     @Published private(set) var all: [JobStore.Found] = []
+    /// The folders were read at least once.
+    @Published private(set) var isRead = false
     /// The page that is open.
     @Published private(set) var page: JobPage?
     @Published var problem: String?
@@ -65,11 +68,12 @@ final class JobCenter: ObservableObject, JobStarter {
         close()
         all = []
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, footage: footage, clips: clips)
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips)
             return { await server.answer($0) }
         })
         setup.atOnce = { Self.atOnce(defaults.now) }
         setup.model = { ClaudeCode.model }
+        setup.skills = { ContentFolders.folder(ContentFolders.skills, defaults.now).map(KnowHow.skills)?.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) } ?? [] }
         setup.lessons = { training.jobLessons($0) }
         setup.learn = { training.addJobLesson($1, skill: $0) }
         let engine = JobEngine(store: JobStore(root: root), setup: setup)
@@ -100,6 +104,7 @@ final class JobCenter: ObservableObject, JobStarter {
         Task {
             let found = await Task.detached(priority: .utility) { store.all() }.value
             if self.engine === engine, all != found { all = found }
+            if !isRead { isRead = true }
             if let page, self.engine === engine {
                 if let now = found.first(where: { $0.id == page.id }) { await page.read(now) } else { self.page = nil }
             }

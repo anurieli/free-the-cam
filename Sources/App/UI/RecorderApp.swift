@@ -150,13 +150,14 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            KitTabs(tabs: [(.general, "General"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes")], picked: $tab)
+            KitTabs(tabs: [(.general, "General"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes"), (.content, "Content")], picked: $tab)
             Group {
                 switch tab {
                 case .general: general.settingsPanel()
                 case .look: LookSettings().settingsPanel()
                 case .ai: AISettings().glass()
                 case .notes: NotesSettings(kits: .shared).glass()
+                case .content: ContentSettings().settingsPanel()
                 }
             }
         }

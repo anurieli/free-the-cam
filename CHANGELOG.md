@@ -2,6 +2,18 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.71 (2026-12-16)
+
+- Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. Each gets a row in the sidebar once there is something to show. The app opens at Home if Home had something last time, else at Record as before. Home also has the Library's new clips and your jobs: what is being worked on, what has a question, and what is ready to look at.
+- What you type in Home's box starts a job. So do Use it on a skill, Use this style, and Start an edit on an idea, which gives Claude the idea with its takes and clips. If jobs are off, the app says so there, with Open Settings, and keeps your words.
+- A job without a skill is told which skills you have, and picks one. It can read those folders, and no others of yours.
+- A skill's page lists the last jobs that used it.
+- An idea is your own Markdown file. The app changes only the lines it has to, gives it a permanent id the first time it saves something to it, and never deletes one. What is in it: FORMAT.md, An idea.
+- A title written as a heading at the top of an idea's file is the title only, not the start of the thought too. A new title changes that heading.
+- If an idea's folder goes away while you write, your words stay on the page with the reason, and are saved when it is back.
+- Claude can list, read and add ideas. Changing or moving one needs Let agents edit directly.
+- A script that has no file yet can be edited in the script panel without losing its words.
+
 ## 1.70 (2026-12-16)
 
 - B-roll while you edit. B-roll, above the words, opens your library beside them. Drag a clip onto a sentence, or click Cover, and it lies over it while you keep talking. Swap it, trim it, undo it. The take holds the clip's id, never a copy or a path. An export names the drive to plug in before it starts.

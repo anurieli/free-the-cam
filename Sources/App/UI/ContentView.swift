@@ -46,7 +46,7 @@ struct MainView: View {
 
     var body: some View {
         HStack(spacing: Kit.gap) {
-            Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, small: small)
+            Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, small: small)
             VStack(spacing: 0) {
                 Notices(model: model)
                 ArrivalLine(model: model, library: model.footageRoom)
@@ -57,6 +57,8 @@ struct MainView: View {
                     } else if model.showTakes {
                         TakesList(model: model, library: model.library)
                             .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
+                    } else if !model.recording, let room = model.room.content {
+                        ContentRoomView(model: model, room: room, go: { model.go(AppRoom($0)) }, toRecord: { model.go(.record) }, toTake: { model.openEditor($0) })
                     } else if model.room == .jobs, !model.recording {
                         JobsRoom(model: model, jobs: model.jobs, library: model.library)
                             .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }

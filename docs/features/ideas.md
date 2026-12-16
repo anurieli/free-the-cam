@@ -1,0 +1,54 @@
+# Home, Ideas, Skills and Styles
+
+Where a video starts: what needs you, what you want to make, and what Claude knows how to do.
+
+## Rules
+
+- All of it comes from the person's own files, in folders they pick in Settings, Content. There is no default folder. Without its folder a room isn't there, and Skills and Styles also need something in them. Home is there while an idea is waiting, or there is a job, a video to review or a new clip. Takes alone don't make a Home: they are in the Cutting room.
+- The app opens at Home if Home had something the last time, else at Record, as it always did. It never jumps to Home by itself. When the room you are in loses its folder, you are back at Record, unless something you wrote in an idea isn't saved yet: then you stay.
+- Nothing is made up. Every number on Home is counted from something that is there. A part with nothing in it isn't shown, and a button that needs something that isn't there isn't either.
+- Working now has every job that isn't over, with the ones that have a question first, and stops or opens one. To review has the last version of each finished job, with its length and the first sentence of what Claude wrote. New in the library has the last six clips filmed in the past 30 days, and the day the oldest of them was filmed. Footage doesn't say when a clip came in, so one that was filmed earlier and copied today isn't there.
+- Takes are never in New in the library. They are in the Cutting room.
+- The box, Use it, Use this style and Start an edit start a job at once. A job gets what was picked: the skill's folder, the style's file, or the idea with its scripts, its takes and its clips. What isn't there any more is left out. A double click starts one job.
+- When jobs can't start, because the switch is off or Claude Code isn't there, the room says so only after the person asked for one, with Open Settings. The words in the box stay. The note goes away when the reason does.
+- Claude picks the skill means it: the job gets the list of the person's skills, and may read their folders.
+- Home greets with the Mac user's first name. The line under it says the one thing that needs the person first: a job with a question, then videos to review, then today's takes with no cuts, then ideas.
+- An idea is a Markdown file, or a folder with an `index.md`. [What is in it](../FORMAT.md#an-idea). Its stage is the folder it is in, so moving it to another stage moves its file. Looking at an idea never writes to it.
+- The title, the thought and the script are edited right on the page and saved a second after the last letter, when another idea or room is opened, and when the app quits.
+- One idea has one title. When it is a heading in the file, it isn't in the thought too, and a new title changes that heading.
+- Words that can't be saved, as when the disk with the folder is unplugged, stay on the page with the reason. No other idea opens over them, and they are still there after a look at another room. They are saved when the folder is back, with Try again, or given up with Drop my changes.
+- Nobody's words are lost. If the file changed while the person was writing, nothing is saved until they pick Keep mine or Use the file's. A new link, or a take added by the app, is not a conflict.
+- What Claude or another program adds shows up by itself, under Ideas waiting on Home, with who added it. If nobody is written down, no one is named.
+- Write a script opens Generate Script with the idea in it. The script that is used goes into the idea if it has none. Its own file stays too.
+- Record it puts the idea's script beside the camera, or the thought if there is no script. A new take is linked to the idea while that script is the one being read. Editing it there makes a script file of its own, and the idea keeps what it had.
+- An idea keeps a take's own name, not its project, so the link stays when the take moves.
+- Links open only if they are web pages.
+- Skills and Styles only read. Edit and Open open the file in the person's own editor. A skill shows lessons only if its file has a lessons part, else when it was last changed. Last jobs lists only jobs that really ran.
+- The app never deletes an idea.
+
+## How to
+
+1. Open Settings, Content, and pick a folder for new ideas. In progress, Published, Skills and Styles are optional.
+2. Click New idea and give it a title. Write the thought.
+3. Click Write a script, or write it yourself.
+4. Click Record it.
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-15 | Ideas, scripts and skills were in other places, and the app only knew takes (ARI-636). | The four rooms, read from the person's own folders. |
+| 2026-12-15 | A list of ideas inside the app would be a second truth beside the files people and Claude already write. | No database. The files are read again when they change. |
+| 2026-12-15 | Claude and the person can write in the same idea at the same moment. | The programs take turns, and words are only replaced by someone who has seen them. |
+| 2026-12-15 | Small words over the bright part of the wallpaper were hard to read. | The panels with small words are a step darker. |
+| 2026-12-15 | The rooms were built and could not be reached, and Home with nothing in it would have greeted everyone who only records. | A row in the sidebar for each, only with something in it. Without folders the app looks and opens as before. |
+| 2026-12-15 | On Styles, See the video went onto a second line and made the cards uneven. | Shorter words, always on one row: Use this style, Open, Watch. |
+| 2026-12-15 | Files that start with their title as a heading showed it twice, and a new title left two that disagreed. | That heading is the title, and changes with it. |
+| 2026-12-15 | If the folder went away while something was typed, the room could close, or another idea could open, over words that weren't saved. | The words outlive the room, and the page stays and says why. |
+| 2026-12-15 | A program could replace where an idea came from without having read it, also when it was a list. | It needs the version, like the other words. What the app can't read it doesn't write over. |
+| 2026-12-15 | Home had places for jobs and clips, and nothing in them. | They come from the Jobs room and the Library, with no list of their own, and a click opens the same page as there. |
+| 2026-12-15 | The box says Claude picks the skill, and a job without a skill could not see any. | It is given the list. |
+
+## Code
+
+`IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `IdeaDraft` the words being written, kept by `ContentModel` so they outlive the room, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter` and `content.library`. `HomeFeeds.swift` makes them from `JobCenter` and `LibraryModel`, and `AppModel.contentFeeds` keeps them, because `ContentModel` only holds them weakly.

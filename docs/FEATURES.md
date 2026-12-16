@@ -6,6 +6,19 @@ Every feature of Free the Cam, one line each, grouped by area. This is the track
 
 Each feature links to its page in [docs/features](features/README.md). The page has the rules, why it works that way, and a short **How to** where there are steps.
 
+## Ideas
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Home](features/ideas.md) | A greeting and what needs you: jobs, videos to review, new clips, ideas waiting. Parts with nothing in them are hidden | Built, not tested on screen |
+| [Start a job from Home](features/ideas.md) | The box on Home, Use it, Use this style and Start an edit. Says why when jobs can't start | Built |
+| [Ideas](features/ideas.md) | Your ideas from your own folders, by stage. Write the thought and the script, move it on, and see what is linked | Works |
+| [Script or recording from an idea](features/ideas.md) | Generate Script with the idea in it, or its script beside the camera. The take is linked to the idea | Works |
+| [Skills](features/ideas.md) | What each of your Claude skills does, and the lessons in it | Works |
+| [Styles](features/ideas.md) | Looks taken from videos you liked, and where each came from | Works |
+| [Content folders](features/ideas.md) | Settings, Content: where ideas, skills and styles are. None until you pick them | Built |
+| [Ideas through Claude](features/editing/agents.md) | Claude reads your ideas and adds one. Changing one needs Let agents edit directly | Built |
+
 ## Recording
 
 | Feature | What it does | Status |
@@ -202,7 +215,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Jobs](features/jobs.md) | Claude makes something from your takes in the background. One room for all of them, with search and filters. Off until you turn it on | Built, tested. Make Overlays and Make a clip with AI start one |
+| [Jobs](features/jobs.md) | Claude makes something from your takes in the background. One room for all of them, with search and filters. Off until you turn it on | Built, tested. Started from [Home, an idea, a skill or a style](features/ideas.md), by Make Overlays and by Make a clip with AI |
 | [Limits on a job](features/jobs.md#the-limits) | macOS's sandbox: it writes only in its own folder, can't change a recording, can't send or post, can't read passwords | Built, tested, also once with the real Claude Code |
 | [Answer and change](features/jobs.md) | A question is answered in its row. Say what to change for a new version, kept as a lesson for that skill | Built, tested |
 | [Jobs from your own sessions](features/editing/agents.md) | An AI program writes down what it makes, and it shows up in Jobs | Built, tested |

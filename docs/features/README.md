@@ -16,6 +16,8 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Saving:** [Takes and projects](saving/takes.md) · [Import](saving/import.md) · [Export](saving/export.md) · [Training data](saving/training-data.md)
 
+**Before you record:** [Home, Ideas, Skills and Styles](ideas.md)
+
 **Library:** [Library](library.md)
 
 **Everywhere:** [The window](window.md)
@@ -51,6 +53,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Replace the picture | Matching made-up sound, playing, undo, raw package | A real take filmed by two cameras |
 | Export | Video, voice and raw package files | Opening a raw package in other programs |
 | Training data | Where each AI feature writes, moving the old places in, export, clear, the README | Show, Export... and Clear... by hand |
+| Home, Ideas, Skills and Styles | Reading, saving, two programs at once, conflicts, linking takes, which parts show | Clicking through it by hand, a real take from an idea, jobs and library clips |
 | The window | Six sizes, editor and recorder | Long camera names and a live take in the smallest window |
 
 Not built yet: a second mic, more than two cameras, titles and effects, joining old takes, streaming, cloud upload.

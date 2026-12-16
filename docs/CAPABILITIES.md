@@ -4,6 +4,26 @@ The one list of what the app does today. Updated with every change. Last updated
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
+## Home, ideas, skills and styles
+
+Each has a row in the sidebar once there is something to show. Tested with made-up folders and never on screen: going between the rooms, writing in an idea and quitting before it saves, and putting its script beside the camera. Not tested: recording from an idea, and clicking and typing by hand.
+
+| What | How | Status |
+|---|---|---|
+| Read ideas from your own folders, one for each stage, and see changes by themselves | Settings, Content | Tested with made-up files |
+| Write an idea's title, thought and script, saved by itself, changing nothing else in the file | Ideas | Saving tested, typing built |
+| Keep your words and the file's when both changed, and ask | Keep mine, Use the file's | Tested, buttons built |
+| Keep what you wrote when an idea's folder goes away, and save it when it is back | Try again, Drop my changes | Tested by moving the folder away, not with a real disk |
+| Move an idea to another stage, which moves its file | The stages on its page | Tested, buttons built |
+| Two programs changing ideas at the same time lose nothing | Automatic | Tested with two real programs |
+| Write a script from an idea, and put it in the idea | Write a script | Tested without calling an AI, button built |
+| Read an idea's script beside the camera, and link the take to it | Record it | Linking tested, not with a live recording |
+| See what each skill does and its lessons, and the styles you saved | Skills, Styles | Reading tested, screens built |
+| Say what needs you, with real numbers, and hide what is empty | Home | Words and which rooms show tested, screens built |
+| Show what is being worked on, what is ready to look at and what was filmed in the last month | Home | Built, tests written, not run yet |
+| Start a job with a sentence, a skill, a style or an idea, and say why when it can't | The box on Home, Use it, Use this style, Start an edit | Built, tests written, not run yet. Never with the real Claude |
+| Let Claude read and add ideas, and change them if you allow it | `list_ideas`, `get_idea`, `add_idea`, `update_idea` | Tested without an AI program |
+
 ## Record
 
 | What | How | Status |
@@ -340,7 +360,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 #### The window
 
-- **Record and Cutting room**: The two rooms, on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Stop a take before you change rooms.
+- **Record and Cutting room**: Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once there is something in them. Stop a take before you change rooms.
 - **Last take**: The card at the bottom left opens the take you recorded last.
 - **Wallpaper**: In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it.
 
@@ -653,6 +673,23 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Overlay lessons**: In Settings, AI, Overlays. Every note you give Claude on an overlays result, one dated line each, newest first. Claude adds them and reads them first, so you never say the same thing twice. It is in your Training data.
 - **Copy raw files for Claude**: For when you want Claude to edit from the original files. It copies a message that says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first.
 
+### Content
+
+#### Ideas, skills and styles
+
+Your ideas, what Claude knows how to do, and looks you liked, read from folders you pick in Settings, Content. Each one shows up once its folder is picked.
+
+- **Home**: What needs you, what is being worked on, what was filmed in the last month and which ideas wait. Click anything to open it. A part with nothing in it isn't shown.
+- **Start a job from Home**: Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.
+- **Ideas**: Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back.
+- **Write down an idea**: Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas.
+- **Script from an idea**: Write a script opens Generate Script with the idea in it. The one you use goes into the idea.
+- **Record an idea**: Record it puts the idea's script beside the camera. The take you record is linked to the idea.
+- **Ideas folders**: One folder for each stage: new ideas, in progress and published. Moving an idea to another stage moves its file.
+- **Skills folder**: The folder with your Claude skills, each a folder with a SKILL.md in it. Skills shows what each one does and the lessons in it. Edit opens its file.
+- **Styles folder**: The folder with styles taken from videos you liked. Each one is a folder with a STYLE.md in it.
+- **Ideas through Claude**: Claude can read your ideas and add one when it's connected. Changing or moving one needs Let agents edit directly. It can never delete one.
+
 ### Saving
 
 #### Takes
@@ -741,6 +778,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.71**: Home, Ideas, Skills and Styles, on the left once you pick their folders in Settings, Content. Write an idea down, see what is being made, and ask Claude to start an edit.
 - **Version 1.70**: B-roll while you edit: open your library beside the words, and drag a clip onto a sentence to cover it. Nothing fits? Have one made, with the cost shown first. Make Overlays can now work in the background, and lays each piece on your take.
 - **Version 1.69**: Layers: what Claude puts over your take stays in pieces. Click a caption, zoom, picture, graphic or sound to move, trim, change or delete it, or take back everything Claude added.
 - **Version 1.68**: You are in charge of the AI that describes your footage. Settings, AI, Footage has what Claude is told, for you to change, and which Claude does it: Sonnet, unless you pick another. Settings, AI, By itself lists every AI step that runs without a click, with its switch. On a clip's page, the title and the description are boxes to type in, and Claude can write them again.

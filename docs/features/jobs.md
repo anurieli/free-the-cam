@@ -37,7 +37,8 @@ What stays possible:
 - What Claude reads goes to Anthropic, also what it finds in your footage: titles, tags and the words that were said, never a path. So do the words of a web search.
 - A web address can carry words. A job that was tricked could put some in the address of an icon, for the picture places only.
 - Names and sizes of files anywhere on the Mac can be seen, not what is in them. Programs in `/Applications`, `/usr` and `/opt` can be read and run.
-- Free the Cam's tools let a job list all takes and read their transcripts and notes, not only its own. It can change only its own.
+- Free the Cam's tools let a job list all takes and read their transcripts and notes, not only its own. It can change only its own. The same goes for [ideas](ideas.md): it can read all of them, and can't add or change one.
+- A job can read its skill's folder and, if that lies in a folder called `skills`, the skills beside it. A job without a skill can read the folders of all skills in the folder picked in Settings, Content, because Claude picks one.
 - The $5 depends on the skill being honest about its costs. What holds it today is that the paid tools can't be reached from a background job and their keys can't be read. The one paid thing it can ask for, a clip, is bought by the app, and not on the job's word.
 - Cuts a job makes go through the app like any agent's: only on its own takes, only with Let agents edit directly on, and Undo takes them back.
 
@@ -70,6 +71,7 @@ A job can ask the app for a short video clip: what it shows, how many seconds an
 | 2026-12-15 | An older take on the Desktop gave its job the whole Desktop to read. | Only that take's own files. |
 | 2026-12-15 | A job couldn't make a clip without opening the paid places, and then nothing would hold it to the limit. | The app makes it. The places stay shut. |
 | 2026-12-15 | Small words were hard to read over the bright part of the wallpaper. | Rows and columns have a darker glass. |
+| 2026-12-15 | Without a skill picked, a job could not see any, so Claude could not pick. | It gets the list, and may read them. |
 
 ## Code
 

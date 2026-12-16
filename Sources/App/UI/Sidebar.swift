@@ -3,24 +3,31 @@ import SwiftUI
 /// A place in the app, with a row in the sidebar. Only rooms that work have one: nothing says "coming soon".
 /// A new room is a case here, its words and icon below, and a view in `MainView`.
 enum AppRoom: String, CaseIterable, Identifiable {
-    case record, cutting, jobs, all, broll, finished, photos
+    case home, ideas, record, cutting, jobs, all, broll, finished, photos, skills, styles
 
     var id: String { rawValue }
+    /// Home and the rooms that come from the person's own folders. They are only there with something in them.
+    var content: ContentRoom? { ContentRoom(rawValue: rawValue) }
+    init(_ room: ContentRoom) { self = AppRoom(rawValue: room.rawValue)! }
     /// The rooms of the Library.
     var place: LibraryPlace? { LibraryPlace(rawValue: rawValue) }
-    var label: String { place?.label ?? own.label }
-    var icon: String { place?.icon ?? own.icon }
-    /// The Library's rooms have their own.
+    var label: String { content?.label ?? place?.label ?? own.label }
+    var icon: String { content?.icon ?? place?.icon ?? own.icon }
+    /// The rest have their own.
     private var own: (label: String, icon: String) {
         switch self {
         case .record: return ("Record", "record.circle")
         case .cutting: return ("Cutting room", "scissors")
         case .jobs: return ("Jobs", "list.bullet.indent")
-        case .all, .broll, .finished, .photos: return (rawValue, "film")
+        default: return (rawValue, "film")
         }
     }
     var help: (entry: String, text: String) {
         switch self {
+        case .home: return ("Home", "What needs you, and what is new.")
+        case .ideas: return ("Ideas", "Your ideas, from your own files.")
+        case .skills: return ("Skills folder", "What Claude knows how to do with your videos.")
+        case .styles: return ("Styles folder", "Looks for a finished video.")
         case .record: return ("1. Record", "Your camera, your script and the record button.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
         case .jobs: return ("Jobs", "What Claude is making for you, and what it made.")
@@ -38,6 +45,7 @@ struct Sidebar: View {
     @ObservedObject var library: TakeLibrary
     @ObservedObject var footage: LibraryModel
     @ObservedObject var jobs: JobCenter
+    @ObservedObject var content: ContentModel
     /// Only icons.
     let small: Bool
     @Environment(\.openSettings) private var openSettings
@@ -52,8 +60,8 @@ struct Sidebar: View {
             // In a low window the rooms scroll, so How to and Settings always show.
             ScrollView {
                 VStack(alignment: small ? .center : .leading, spacing: 2) {
-                    ForEach(AppRoom.allCases.filter { $0.place.map(footage.has) ?? true }) { room in
-                        if room == .all { heading("Library") }
+                    ForEach(rooms) { room in
+                        if room == .all { heading("Library") } else if room == rooms.first(where: { $0 == .skills || $0 == .styles }) { heading("Know-how") }
                         row(room.label, room.icon, on: model.room == room, count: count(room)) { model.go(room) }
                             .howTo(room.help.entry, room.help.text)
                             .modifier(TakesStop(on: room == .cutting))
@@ -77,12 +85,14 @@ struct Sidebar: View {
         .glass(Kit.Corner.sidebar)
     }
 
+    private var rooms: [AppRoom] { AppRoom.allCases.filter { $0.content.map(content.shows) ?? $0.place.map(footage.has) ?? true } }
+
     private func count(_ room: AppRoom) -> Int? {
         switch room {
         case .record: return nil
         case .cutting: return library.takes.filter { $0.partOf == nil }.count
         case .jobs: return jobs.active
-        case .all, .broll, .finished, .photos: return room.place.map(footage.count)
+        default: return room.content.map(content.count) ?? room.place.map(footage.count)
         }
     }
 

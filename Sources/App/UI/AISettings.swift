@@ -4,7 +4,7 @@ import SwiftUI
 import Transcription
 
 enum SettingsTab: String {
-    case general, look, ai, notes
+    case general, look, ai, notes, content
 
     static let key = "settingsTab"
     func pick() { UserDefaults.standard.set(rawValue, forKey: Self.key) }
