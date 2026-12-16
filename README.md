@@ -52,6 +52,11 @@ Every version is in the [changelog](CHANGELOG.md).
 
 Your recording is never changed. Every cut can come back.
 
+### Find anything you filmed
+
+- **The Library.** Everything you filmed is there to play and search by what was said, even with the drive unplugged. It uses Footage, a separate tool that copies and describes what's on your camera's card. Without it, you see your takes and finished videos.
+- **Plug in a card.** The Library opens and shows what is being copied. Never during a take.
+
 ### Make it look and sound good
 
 ![Tiny bedroom? What tiny bedroom? Frames from our launch film, to show the idea of Frame expansion.](docs/images/film-bedroom.jpg)

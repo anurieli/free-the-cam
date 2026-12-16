@@ -31,7 +31,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 4. `TakeSession` collects the pauses, mutes, marks and script lines. It has no clock: it is told the time, so tests can run it without a camera.
 5. When it's done, `AppModel` saves the take's document, and what comes after a take (a copy, or a command) runs in the background. Nobody waits for it to record again.
 
-`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record or Cutting room). The recorder stays in the window behind the other rooms, so its camera layer is never made again, and the camera rests while another room is open. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
+`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms, so its camera layer is never made again, and the camera rests while another room is open. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
 
 ## From an edit to a video
 
@@ -127,3 +127,9 @@ Clean up, Fillers and repeats, and Scripts each ask `AIRoute.resolve` which AI t
 Glass is not a live blur. `WallpaperMaker` makes each wallpaper's blurred copy once, held under a brightness that white words can always be read on, and each panel shows its own part of it. So it costs nothing while the camera records, and a white photo behind the window is as readable as a night sky. For a panel to find its part, the window sets `\.windowSize` and the `WindowSpace.name` coordinate space. Without them, as in a sheet, or with Reduce Transparency on, glass is a solid color.
 
 *Instead of:* macOS's own materials, which blur what is behind them on every frame, change with the system's version, and can't promise the words on them are readable.
+
+### 14. The Library asks Footage, and a click is a value
+
+`FootageRoom` in `Interop` sends every question and change through `footage` and its JSON, behind `FootageAsking`. Each answer is read field by field, so an older or newer Footage leaves gaps, not an empty room. Moving and deleting take a `PersonConfirmed`, which only the question card makes when its button is clicked. A test reads the code to keep it so. The command writes to a file, not a pipe, because an import it starts goes on after it and would hold a pipe open. Footage opens the app with `freethecam://library?plugged=<card>`, and nothing else can be asked through that link.
+
+*Instead of:* reading Footage's database, which broke when Footage changed, or its page's server, which needs its token.

@@ -11,7 +11,7 @@ Bring in videos filmed somewhere else, and edit them like any take.
 - Half a copy is never shown. It becomes a take once it is whole and its size and length have been checked.
 - The take gets the file's name and the time it was filmed. With one video, it opens in the editor.
 - Import from Footage lists what Footage has, newest first. The list is Footage's own (`footage clips --json`), so a change inside Footage can't break it. Nothing of Footage's is changed. If a drive isn't plugged in, it says which.
-- Each clip in that list also carries Footage's small preview copy on this Mac, when Footage has made one. Nothing shows it yet: it is there for the Library.
+- Each clip in that list also carries Footage's small preview copy on this Mac, when Footage has made one. The [Library](../library.md) plays it when the drive is out.
 - Nothing asks you to import. A clip from a take that's waiting for one is offered for that take instead.
 
 ## How to

@@ -3,15 +3,21 @@ import SwiftUI
 /// A place in the app, with a row in the sidebar. Only rooms that work have one: nothing says "coming soon".
 /// A new room is a case here, its words and icon below, and a view in `MainView`.
 enum AppRoom: String, CaseIterable, Identifiable {
-    case record, cutting
+    case record, cutting, all, broll, finished, photos
 
     var id: String { rawValue }
-    var label: String { self == .record ? "Record" : "Cutting room" }
-    var icon: String { self == .record ? "record.circle" : "scissors" }
+    /// The rooms of the Library.
+    var place: LibraryPlace? { LibraryPlace(rawValue: rawValue) }
+    var label: String { place?.label ?? (self == .record ? "Record" : "Cutting room") }
+    var icon: String { place?.icon ?? (self == .record ? "record.circle" : "scissors") }
     var help: (entry: String, text: String) {
         switch self {
         case .record: return ("1. Record", "Your camera, your script and the record button.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
+        case .all: return ("The Library", "Everything you filmed. Click a clip to play it.")
+        case .broll: return ("B-roll room", "Your B-roll clips, and which ones you haven't used.")
+        case .finished: return ("Finished videos", "What you exported from your takes.")
+        case .photos: return ("Photos", "Photos from your cameras, by day.")
         }
     }
 }
@@ -20,6 +26,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
 struct Sidebar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
+    @ObservedObject var footage: LibraryModel
     /// Only icons.
     let small: Bool
     @Environment(\.openSettings) private var openSettings
@@ -31,12 +38,19 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: small ? .center : .leading, spacing: 2) {
             brand.frame(maxWidth: .infinity, alignment: small ? .center : .leading).padding(.top, Self.lights).padding(.bottom, 14).background(WindowHandle())
-            ForEach(AppRoom.allCases) { room in
-                row(room.label, room.icon, on: model.room == room, count: room == .cutting ? library.takes.filter { $0.partOf == nil }.count : nil) { model.go(room) }
-                    .howTo(room.help.entry, room.help.text)
-                    .modifier(TakesStop(on: room == .cutting))
+            // In a low window the rooms scroll, so How to and Settings always show.
+            ScrollView {
+                VStack(alignment: small ? .center : .leading, spacing: 2) {
+                    ForEach(AppRoom.allCases.filter { $0.place.map(footage.has) ?? true }) { room in
+                        if room == .all { heading("Library") }
+                        row(room.label, room.icon, on: model.room == room, count: count(room)) { model.go(room) }
+                            .howTo(room.help.entry, room.help.text)
+                            .modifier(TakesStop(on: room == .cutting))
+                    }
+                }
             }
-            Spacer(minLength: 12)
+            .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize).padding(.bottom, 8)
+            DriveBox(model: model, library: footage, small: small).padding(.bottom, 8)
             if !small { LastTake(model: model, library: library).padding(.bottom, 8) }
             row("How to", "questionmark.circle", on: false) { model.showHelp.toggle() }
                 .help("How to use Free the Cam. Or press ? with the mouse on something.")
@@ -50,6 +64,14 @@ struct Sidebar: View {
         .frame(width: Self.width(small: small))
         .frame(maxHeight: .infinity, alignment: .top)
         .glass(Kit.Corner.sidebar)
+    }
+
+    private func count(_ room: AppRoom) -> Int? {
+        room == .cutting ? library.takes.filter { $0.partOf == nil }.count : room.place.map(footage.count)
+    }
+
+    @ViewBuilder private func heading(_ title: String) -> some View {
+        if small { Kit.line.frame(width: 28, height: 1).padding(.vertical, 5) } else { KitLabel(title).padding(.leading, 10).padding(.top, 12).padding(.bottom, 4) }
     }
 
     private var brand: some View {
