@@ -347,7 +347,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
-            .init(name: "Next version", text: "The Library, on the left: everything you filmed, B-roll, finished videos and photos. Search for anything you said and it plays from there. Plugging in a camera's card opens it."),
+            .init(name: "Version 1.66", text: "The Library, on the left: everything you filmed, B-roll, finished videos and photos. Search for anything you said and it plays from there. Plugging in a camera's card opens it."),
             .init(name: "Version 1.65", text: "A new look. Record and the Cutting room are on the left, every take is a card in the Cutting room, and the words are beside the picture while you edit. Pick a wallpaper in Settings, Look."),
             .init(name: "Version 1.62", text: "Frame expansion works on vertical takes. Pick Frame: vertical, then Expand the Frame: the video stays vertical, with the scene made above and below your camera. It costs about 25 cents, like any expansion."),
             .init(name: "Version 1.60", text: "Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video."),
