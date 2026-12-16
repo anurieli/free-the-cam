@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.77 (2026-12-16)
+
+- Make Overlays never goes quiet. With Let Claude work in the background off, it made a finished video and copied a message, said only "Copied", and nothing showed up in Jobs. Now it asks: Turn On and Make, or Copy for Claude Instead (ARI-707).
+- When a job starts, a line at the top says so, with Open in Jobs.
+- Without Claude Code on the Mac, it says so before it gets the video ready. While a take is opening or its voice is being cleaned, a click says what it waits for.
+
 ## 1.75 (2026-12-16)
 
 - The box on Home takes a take, a clip or a file. Pick one under Attach, or drag it in. A job with a take works in that take's project, may edit that take, and its video goes in the take's exports (ARI-689).

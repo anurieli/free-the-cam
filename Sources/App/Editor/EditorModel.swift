@@ -634,7 +634,13 @@ final class EditorModel: ObservableObject {
     }
 
     /// Ready to export: the voice in use is the one the edit asks for.
-    var ready: Bool { media != nil && !cleaning && !peeking }
+    var ready: Bool { notReady == nil }
+    /// Why it isn't, in words for the person.
+    var notReady: String? {
+        if media == nil { return "This take is still opening. Try again in a moment." }
+        if cleaning { return "The voice is still being cleaned up. Try again when that's done." }
+        return peeking ? "You're listening without your sound changes. Let go of that first, then try again." : nil
+    }
 
     // MARK: Playing
 

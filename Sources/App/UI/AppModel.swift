@@ -203,6 +203,9 @@ final class AppModel: ObservableObject {
     @Published var lineUp: LineUpModel?
     /// Waiting for a yes to export much less than was recorded.
     @Published var leavingOut: LeavingOut?
+    /// Make Overlays was clicked with background work off.
+    @Published var askingOverlays = false
+    @Published var overlayNotice: OverlayNotice?
     @Published var backupFolder = UserDefaults.standard.string(forKey: "backupFolder").map { URL(fileURLWithPath: $0) } {
         didSet { UserDefaults.standard.set(backupFolder?.path, forKey: "backupFolder") }
     }

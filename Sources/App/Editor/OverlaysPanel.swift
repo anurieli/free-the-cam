@@ -19,14 +19,12 @@ struct OverlaysPanel: View {
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 Button { model.makeOverlays() } label: { Label(inApp ? "Make Overlays" : "Make Overlays with Claude", systemImage: "sparkles").frame(maxWidth: .infinity) }
                     .controlSize(.large).buttonStyle(.pillMain)
-                    .disabled(!edit.ready || model.exporting)
+                    .disabled(model.exporting)
                     .howTo("Overlays")
                 Text(inApp ? "Claude works on it here, in the background. Each overlay lands on the take, so you can move it, change it or take it back."
+                     : jobs.answerBlock == nil ? "Asks first: Claude can make them here, in the background, or you get a message to paste into Claude. What it makes shows below."
                      : "Copies a message for Claude with the finished video and your notes. Paste it into Claude. What it makes shows below.")
                     .font(.caption).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-                if jobs.block == .off {
-                    AISettingsButton(page: .overlays) { Text("Or let Claude do it here, in the background") }.buttonStyle(.kitLink).font(.caption).howTo("Let Claude work in the background")
-                }
                 TakeJobs(model: model, jobs: jobs, take: edit.take)
                 KitLine()
                 HStack {

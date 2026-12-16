@@ -23,7 +23,7 @@ Get the video out.
 1. Click Export.
 2. For a video to post, choose Video for posting. For just the voice, choose Voice only.
 3. For editing software, choose Raw Package. It is the camera files, not cropped to your frame and with no color, so don't post those.
-4. For Claude to add graphics, b-roll and captions, open the Overlays tab, or choose Make Overlays with Claude under Export, and paste what it copies.
+4. For Claude to add graphics, b-roll and captions, open the Overlays tab, or choose Make Overlays with Claude under Export, and pick Turn On and Make, or Copy for Claude Instead and paste what it copies.
 5. To see what was exported, including a reel Claude made, right-click the take, or click its three dots, and open Exports. Click one to play it. Copy Caption is right under it.
 6. To save the finished video somewhere, open Save To in the same menu and pick a folder, or Other Folder... to add one.
 

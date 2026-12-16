@@ -87,7 +87,10 @@ struct MainView: View {
         } message: { Text($0.details) }
         .dialogSuppressionToggle("Don't ask again", isSuppressed: Binding(get: { !model.askFirst }, set: { model.askFirst = !$0 }))
         .background { TrashQuestion(model: model) }
-        .background { LeftOutQuestion(model: model) }
+        .background {
+            LeftOutQuestion(model: model)
+            OverlaysQuestion(model: model)
+        }
         .background {
             ImportSheets(model: model)
             GenerateScriptSheets(model: model)
@@ -286,6 +289,20 @@ private struct LeftOutQuestion: View {
     }
 }
 
+private struct OverlaysQuestion: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Color.clear.alert("Let Claude make them here, in the background?", isPresented: $model.askingOverlays) {
+            Button("Turn On and Make") { model.turnOnAndMakeOverlays() }
+            Button("Copy for Claude Instead") { model.copyFinishedHandoff() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This turns on Let Claude work in the background, for all jobs. What Claude reads goes to Anthropic. You can turn it off in Settings, AI, Overlays.\n\nOr get your finished video ready, with a message to paste into Claude yourself.")
+        }
+    }
+}
+
 // MARK: Notices
 
 private struct Notices: View {
@@ -301,6 +318,17 @@ private struct Notices: View {
             }
             if let text = model.pictureNotice {
                 notice(text, .careful) { EmptyView() }
+            }
+            if let told = model.overlayNotice {
+                notice(told.text, .plain) {
+                    if let job = told.job {
+                        Button("Open in Jobs") {
+                            model.tell(nil)
+                            model.openJob(job)
+                        }.focusable(false).help("Opens the job.")
+                    }
+                    Button("Dismiss") { model.tell(nil) }.focusable(false).help("Hides this message.")
+                }
             }
             if let trashed = model.trashed {
                 notice(trashed.message, .plain) {
