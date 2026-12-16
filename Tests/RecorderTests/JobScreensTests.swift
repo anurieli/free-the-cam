@@ -1,3 +1,4 @@
+@testable import Agents
 import AppKit
 @testable import Document
 @testable import Jobs
@@ -204,6 +205,12 @@ final class JobScreensTests: XCTestCase {
         model.library.use(dir)
         jobs.use(dir, training: .init(root: dir.appendingPathComponent("Training")), notes: dir.appendingPathComponent("notes"))
         for _ in 0..<100 where model.library.pictures.count < 3 { try await Task.sleep(for: .milliseconds(50)) }
+        let was = model.footageRoom
+        model.footageRoom = LibraryModel(find: { [film = movies[1].path] in FakeFootage.made(["a": film, "b": film], film: film) }, old: { [] })
+        model.footageRoom.reload()
+        await model.footageRoom.settle()
+        model.joinContent()
+        defer { model.footageRoom = was; model.contentFeeds = [] }
         let store = JobStore(root: dir), project = Package.url("Inbox", in: dir), skill = Job.Skill(name: "short-form-cut")
         func make(_ text: String, _ movie: Int?, ago: Double, group: String? = nil, _ set: (inout Job) -> Void) throws -> JobStore.Found {
             var j = Job(sentence: text, skill: skill, inputs: movie.map { [.init(kind: .take, path: movies[$0].path, title: nil)] } ?? [], group: group, now: Date().addingTimeInterval(-ago))
@@ -230,6 +237,7 @@ final class JobScreensTests: XCTestCase {
         try FileManager.default.copyItem(at: movies[0], to: place.appendingPathComponent("short.mov"))
         let main = try make("Cut this morning's take into a short", 0, ago: 3000) { j in
             j.state = .toReview; j.worked = 380; j.money.claude = 0.41; j.money.paid = 0.02
+            j.shown = [.init(id: "a", start: 4, note: "Morning light on the desk"), .init(id: "b", start: 47, note: "The window, wide"), .init(id: AgentLibrary.id(movies[2]), start: 2, note: "You say it again here")]
             j.results = [.init(version: 1, path: "exports/\(place.lastPathComponent)"), .init(version: 2, path: "exports/\(place.lastPathComponent)", note: "Less zooming, and use the desk for the window line.")]
         }
         let picture = NSImage(size: NSSize(width: 200, height: 200), flipped: false) { r in NSColor.systemTeal.setFill(); r.fill(); return true }

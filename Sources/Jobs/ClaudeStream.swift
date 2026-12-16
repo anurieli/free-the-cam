@@ -5,12 +5,15 @@ package struct ClaudeStream {
     package enum Event: Equatable {
         case session(String)
         case step(JobStep)
+        /// An answer as it is being written, all of it so far. Only when Claude Code was asked for parts.
+        case words(String)
         /// It's done. `wrong`: what went wrong, in its words.
         case end(text: String, wrong: String?, dollars: Double, seconds: Double)
     }
 
     private struct Open { var step: JobStep, since: Date }
     private var open: [String: Open] = [:]
+    private var partial = ""
     /// To show paths from there.
     private let folders: [String]
     private let skill: Job.Skill?
@@ -29,6 +32,12 @@ package struct ClaudeStream {
         switch type {
         case "system": return (all["subtype"] as? String == "init" ? all["session_id"] as? String : nil).map { [.session($0)] } ?? []
         case "assistant": return blocks(all).compactMap { said($0, now) }
+        case "stream_event":
+            let e = all["event"] as? [String: Any] ?? [:], delta = e["delta"] as? [String: Any]
+            if e["type"] as? String == "message_start" { partial = "" }
+            guard e["type"] as? String == "content_block_delta", delta?["type"] as? String == "text_delta", let more = delta?["text"] as? String, !more.isEmpty else { return [] }
+            partial += more
+            return [.words(partial)]
         case "user": return blocks(all).compactMap { answered($0, now) }
         case "result":
             let text = all["result"] as? String ?? "", bad = all["is_error"] as? Bool == true || (all["subtype"] as? String).map { $0 != "success" } ?? false
@@ -117,11 +126,18 @@ package struct ClaudeStream {
             return step(Self.isRender(command) ? .render : .command, about.isEmpty ? "Ran \(Self.first(command, 100))" : Self.first(about), command)
         default:
             guard tool.hasPrefix(Self.server) else { return step(.tool, "Used \(tool)", Self.json(input)) }
-            let name = String(tool.dropFirst(Self.server.count)), take = s("take").split(separator: "/").last.map(String.init) ?? ""
+            let name = String(tool.dropFirst(Self.server.count)), take = s("take").split(separator: "/").last.map(String.init) ?? "", of = take.isEmpty ? "" : " of \(take)"
+            func clips(_ k: Int) -> String { k == 1 ? "1 clip" : "\(k) clips" }
+            if name == "search_footage" {
+                let words = Self.first(s("query"), 80), section = Self.first(s("section"), 40)
+                return step(.search, words.isEmpty ? section.isEmpty ? "Looked through your footage" : "Looked through \(section) in your footage" : "Searched your footage for \u{201C}\(words)\u{201D}", Self.json(input))
+            }
             let titles: [String: String] = [
-                "list_projects": "Looked at your projects", "list_takes": "Looked at your takes", "get_transcript": "Read the transcript" + (take.isEmpty ? "" : " of \(take)"), "suggest_cuts": "Suggested cutting \(parts(n("cuts")))",
+                "list_projects": "Looked at your projects", "list_takes": "Looked at your takes", "get_transcript": "Read the transcript" + of, "suggest_cuts": "Suggested cutting \(parts(n("cuts")))",
                 "apply_cuts": "Cut \(parts(n("cuts")))", "restore": "Put back \(parts(n("parts")))", "add_stars": "Marked good moments", "rename_take": "Renamed the take", "get_notes": "Read your notes", "add_note": "Wrote a note on the picture",
                 "get_color": "Looked at the color", "set_color": "Changed the color", "get_job": "Looked at this job", "list_jobs": "Looked at your jobs",
+                "get_layers": "Looked at what lies over the take", "set_layers": n("layers") == 0 ? "Took its layers off the take" : "Laid \(n("layers") == 1 ? "1 layer" : "\(n("layers")) layers") over the take",
+                "make_clip": "Asked for a clip made with AI", "show_clips": "Showed you \(clips(n("clips")))", "list_ideas": "Looked at your ideas", "get_idea": "Read one of your ideas",
             ]
             return step(.command, titles[name] ?? "Used \(name.replacingOccurrences(of: "_", with: " "))", Self.json(input))
         }

@@ -12,6 +12,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Home](features/ideas.md) | A greeting and what needs you: jobs, videos to review, new clips, ideas waiting. Parts with nothing in them are hidden | Built, not tested on screen |
 | [Start a job from Home](features/ideas.md) | The box on Home, Use it, Use this style and Start an edit. Says why when jobs can't start | Built |
+| [Attach a take, clip or file](features/ideas.md) | Attach under the box, or drag onto it. A job with a take works in its project and may edit it | Built, what a job gets tested |
+| [Ask a question on Home](features/ideas.md) | The answer comes right under the box, with the clips it found as pictures. Claude can only look. Works with jobs off | Built, tested, also once with the real Claude Code |
 | [Ideas](features/ideas.md) | Your ideas from your own folders, by stage. Write the thought and the script, move it on, and see what is linked | Works |
 | [Script or recording from an idea](features/ideas.md) | Generate Script with the idea in it, or its script beside the camera. The take is linked to the idea | Works |
 | [Skills](features/ideas.md) | What each of your Claude skills does, and the lessons in it | Works |
@@ -219,6 +221,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Jobs](features/jobs.md) | Claude makes something from your takes in the background. One room for all of them, with search and filters. Off until you turn it on | Built, tested. Started from [Home, an idea, a skill or a style](features/ideas.md), by Make Overlays and by Make a clip with AI |
 | [Limits on a job](features/jobs.md#the-limits) | macOS's sandbox: it writes only in its own folder, can't change a recording, can't send or post, can't read passwords | Built, tested, also once with the real Claude Code |
+| [Clips a job found](features/jobs.md) | Pictures on the job's page, with the moment and why. A click opens one | Built, what is kept tested |
 | [Answer and change](features/jobs.md) | A question is answered in its row. Say what to change for a new version, kept as a lesson for that skill | Built, tested |
 | [Jobs from your own sessions](features/editing/agents.md) | An AI program writes down what it makes, and it shows up in Jobs | Built, tested |
 

@@ -897,6 +897,9 @@ final class EditorModel: ObservableObject {
         go(to: Timeline.output(min(max(t, 0), length), pieces, atEnd: true))
     }
 
+    /// A moment of the recording, now or once it has loaded.
+    func seek(source t: Double) { if player.currentItem == nil { start(at: min(max(t, 0), take.length)) } else { seek(t) } }
+
     /// Where to be once it has loaded.
     func start(at t: Double) {
         firstSeek = t

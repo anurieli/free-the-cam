@@ -93,6 +93,27 @@ package struct Job: Codable, Equatable, Identifiable {
         }
     }
 
+    /// A clip or a take of the person's own that Claude found for them. Pointed to, never copied.
+    package struct Shown: Codable, Equatable, Sendable {
+        /// The Library's id for a clip, or a take's id.
+        package var id: String
+        /// Where it matters, in seconds from its own start.
+        package var start: Double?
+        package var note: String?
+        package init(id: String, start: Double? = nil, note: String? = nil) {
+            self.id = id
+            self.start = start
+            self.note = note
+        }
+
+        /// The new ones after the old, each moment once. The last word about one counts.
+        package static func joined(_ old: [Shown], _ new: [Shown], most: Int = 60) -> [Shown] {
+            var out = old
+            for s in new { if let i = out.firstIndex(where: { $0.id == s.id && $0.start == s.start }) { out[i] = s } else if out.count < most { out.append(s) } }
+            return out
+        }
+    }
+
     /// What the person wants changed, in their words.
     package struct Change: Codable, Equatable {
         package var text: String
@@ -175,13 +196,15 @@ package struct Job: Codable, Equatable, Identifiable {
     package var changes: [Change] = []
     /// Only the app writes these, so a clip made by AI is never mistaken for footage.
     package var clips: [Clip]?
+    /// What it found in the person's footage, to look at on its page.
+    package var shown: [Shown]?
     package var next: Next? = .init(.start)
     /// Claude Code's own name for the conversation, to go on with it.
     package var session: String?
     package var owner: Owner?
 
     package enum CodingKeys: String, CodingKey {
-        case schema, id, sentence, skill, inputs, group, state, by, outside, created = "created_at", queued = "queued_at", started = "started_at", ended = "ended_at", worked, money, question, doing, progress, results, changes, clips, next, session, owner
+        case schema, id, sentence, skill, inputs, group, state, by, outside, created = "created_at", queued = "queued_at", started = "started_at", ended = "ended_at", worked, money, question, doing, progress, results, changes, clips, shown, next, session, owner
     }
 
     package init(sentence: String, skill: Skill? = nil, inputs: [Input] = [], group: String? = nil, by: String = "You", outside: Bool = false, now: Date = Date()) {

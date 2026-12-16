@@ -42,8 +42,10 @@ final class JobCenter: ObservableObject, JobStarter {
     @Published private(set) var bytes: Int64 = 0
 
     private(set) var engine: JobEngine?
+    /// Answers questions from Home.
+    fileprivate var quick: QuickAsk?
     private let defaults: UserDefaults
-    private let claude: @Sendable () -> URL?
+    fileprivate let claude: @Sendable () -> URL?
     /// Makes a clip when nothing in the footage fits.
     let clips: ClipMaker
     private let footage: FootageSearching?
@@ -84,6 +86,12 @@ final class JobCenter: ObservableObject, JobStarter {
         setup.lessons = { training.jobLessons($0) }
         setup.learn = { training.addJobLesson($1, skill: $0) }
         let engine = JobEngine(store: JobStore(root: root), setup: setup)
+        quick?.stop()
+        // Only to look: it can't cut, and its tools are a short list of their own.
+        quick = QuickAsk(.init(claude: claude, tools: { show in
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { false }, kit: { NoteKit.load(defaults.now) }, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, answering: show)
+            return { await server.answer($0) }
+        }))
         engine.changed = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh() } } }
         engine.recording(wasRecording)
         self.engine = engine
@@ -228,7 +236,21 @@ final class JobCenter: ObservableObject, JobStarter {
     }
 
     /// Waits until every job's processes are gone.
-    func quit() { engine?.quit() }
+    func quit() {
+        quick?.quit()
+        engine?.quit()
+    }
+}
+
+extension JobCenter: QuickAnswerer {
+    var answerBlock: JobEngine.Block? { claude() == nil ? .noClaude : nil }
+
+    func ask(_ question: String, _ heard: @escaping @MainActor (QuickAsk.Event) -> Void) {
+        guard let quick else { return heard(.end(wrong: "Pick a recordings folder first.")) }
+        quick.start(question) { e in DispatchQueue.main.async { MainActor.assumeIsolated { heard(e) } } }
+    }
+
+    func stopAnswer() { quick?.stop() }
 }
 
 extension Job {

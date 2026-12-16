@@ -14,6 +14,11 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - Working now has every job that isn't over, with the ones that have a question first, and stops or opens one. To review has the last version of each finished job, with its length and the first sentence of what Claude wrote. New in the library has the last six clips filmed in the past 30 days, and the day the oldest of them was filmed. Footage doesn't say when a clip came in, so one that was filmed earlier and copied today isn't there.
 - Takes are never in New in the library. They are in the Cutting room.
 - The box, Use it, Use this style and Start an edit start a job at once. A job gets what was picked: the skill's folder, the style's file, or the idea with its scripts, its takes and its clips. What isn't there any more is left out. A double click starts one job.
+- Attach takes the latest take, the others from lately, new clips or a file, and all of them can be dragged onto the box. They show as small chips in the box until it's sent. A job with a take is in that take's project, may edit that take and no other, and its video goes in the take's exports. If something attached is gone, or on a drive that isn't plugged in, the room says which, and nothing starts.
+- A question is answered right there, and isn't a job. It's a question when it starts with words like what, which, where, how many or do I, or starts with find, list or show or ends with a question mark and asks for nothing to be made. With something attached or a skill picked it's always a job.
+- For an answer Claude can only look: in the takes, the footage and the ideas. It has no programs, no files and no web, and it runs inside the same walls as a job. Anything that changes something is refused, not only hidden.
+- The answer shows as it's written, under one quiet line of what Claude looked at. It stays until it's closed or something else is asked. Closing it stops Claude. It is never saved. After three minutes it stops and says to make it a job.
+- Clips and takes it found are pictures with the moment and why. A click opens the clip in the Library, or the take in the Cutting room, at that moment. A picture can be dragged into the box.
 - When jobs can't start, because the switch is off or Claude Code isn't there, the room says so only after the person asked for one, with Open Settings. The words in the box stay. The note goes away when the reason does.
 - Claude picks the skill means it: the job gets the list of the person's skills, and may read their folders.
 - Home greets with the Mac user's first name. The line under it says the one thing that needs the person first: a job with a question, then videos to review, then today's takes with no cuts, then ideas.
@@ -37,6 +42,10 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 3. Click Write a script, or write it yourself.
 4. Click Record it.
 
+To ask something, type a question in the box on Home, like What have I not used yet? Click a clip in the answer to open it, or Make it a job.
+
+To have Claude work on a take, click Attach under the box, pick the take, say what to make, and press Return.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
@@ -54,7 +63,12 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 | 2026-12-15 | The box says Claude picks the skill, and a job without a skill could not see any. | It is given the list. |
 | 2026-12-16 | Five folders had to be made and picked one by one before any of these rooms showed up (ARI-680). | One studio folder the app makes. The person only picks the place. |
 | 2026-12-16 | The stages and plain files were close to ICM, but nothing told an AI where it was, and what jobs did was spread over the recording projects. | A guide in each step, and a page for every job in one `logs` folder. |
+| 2026-12-16 | The box could only be told about a take in words, and the job then couldn't edit it (ARI-689). | Attach, one pill beside the skill, and dragging. |
+| 2026-12-16 | A question started a whole job, and its answer was a file to go and look for. | An answer under the box in seconds, with Claude Sonnet, which is quick. |
+| 2026-12-16 | Should answers need Let Claude work in the background? | No. The person asked and is waiting, and it can only look. It needs Claude Code, and says so when it isn't there. |
+| 2026-12-16 | "Find the best clips and make a short" starts like a question. | If it asks for something to be made, it's a job. A wrong guess is one click away from right: Make it a job. |
+| 2026-12-16 | Found clips were titles in a list, and the person had to look for them. | Pictures that open at the moment. |
 
 ## Code
 
-`Studio` in `Ideas` looks at a place and makes what is missing, `StudioSheet` asks, and `JobStory` in `Jobs` writes a job's page, started by `JobCenter`. `IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `IdeaDraft` the words being written, kept by `ContentModel` so they outlive the room, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter` and `content.library`. `HomeFeeds.swift` makes them from `JobCenter` and `LibraryModel`, and `AppModel.contentFeeds` keeps them, because `ContentModel` only holds them weakly.
+`Studio` in `Ideas` looks at a place and makes what is missing, `StudioSheet` asks, and `JobStory` in `Jobs` writes a job's page, started by `JobCenter`. `IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `IdeaDraft` the words being written, kept by `ContentModel` so they outlive the room, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter`, `content.answerer` and `content.library`. `HomeBox.swift` has the box, the chips, the answer card and the pictures of found clips, and `Home.isQuestion` decides between an answer and a job. `QuickAsk` in `Jobs` runs Claude Code for an answer, and its `tools` are all it may use. `HomeFeeds.swift` makes them from `JobCenter` and `LibraryModel`, and `AppModel.contentFeeds` keeps them, because `ContentModel` only holds them weakly.

@@ -11,6 +11,7 @@ The person asks for something in a sentence, and Claude makes it in the backgrou
 - Several jobs from one sentence are one row. It shows the one that needs the person first, and a click shows the rest. Stop on that row stops the ones that aren't done.
 - A question is answered right in the row, with a file, a short answer or typed words. Other jobs go on meanwhile.
 - A job's page shows the video and every version, the steps as plain sentences, the summary and what it couldn't do, the files, and the cost. A step opens to show what went in and what came out. The steps grow while it works.
+- Clips and takes a job found for the person are pictures on its page, with the moment and why. A click opens one. If nothing had to be made, the answer is the summary, and there is no file.
 - Claude's cost is measured. Paid tools are shown apart, as the skill reported them, against the limit. With a plan, Claude's part isn't paid, and the page says so.
 - Saying what to change on the page makes a new version of the same job. The words are also kept as a lesson for that skill, in the [Training folder](saving/training-data.md), so the next job reads them first.
 - A finished video goes in the take's exports as `<take>_<kind>_vN`, like every edit. The old version stays.
@@ -72,7 +73,9 @@ A job can ask the app for a short video clip: what it shows, how many seconds an
 | 2026-12-15 | A job couldn't make a clip without opening the paid places, and then nothing would hold it to the limit. | The app makes it. The places stay shut. |
 | 2026-12-15 | Small words were hard to read over the bright part of the wallpaper. | Rows and columns have a darker glass. |
 | 2026-12-15 | Without a skill picked, a job could not see any, so Claude could not pick. | It gets the list, and may read them. |
+| 2026-12-16 | A job asked to find clips wrote a list of names into a file (ARI-689). | `show_clips`: the app shows them. The job says the rest in its summary. |
+| 2026-12-16 | A question on Home needed the switch for background work, though nobody leaves while waiting for an answer. | [Quick answers](ideas.md) aren't jobs and don't need it. They run in the same sandbox, with eight tools that only look. |
 
 ## Code
 
-`Jobs` has the folder and its log (`JobStore`, `JobLog`), the walls (`JobSandbox`), the ways out (`JobDoors`), the queue and the runs (`JobEngine`), whose turn it is to render (`RenderTurn`), what Claude's tools do to a job (`JobDesk`), and buying a clip (`JobClips`; `KIEClips` in the app does it with KIE). `AgentServer+Jobs.swift` has the tools. In the app, `Sources/App/Jobs`: `JobCenter` is the list and starts jobs (`JobStarter` is what another screen calls), `JobPage` is one job, `JobsRoom` and `JobPageView` draw them. Files: [FORMAT.md](../FORMAT.md), A job.
+`Jobs` has the folder and its log (`JobStore`, `JobLog`), the walls (`JobSandbox`), the ways out (`JobDoors`), the queue and the runs (`JobEngine`), whose turn it is to render (`RenderTurn`), what Claude's tools do to a job (`JobDesk`), and buying a clip (`JobClips`; `KIEClips` in the app does it with KIE). `ClaudeRun` is what a job and a quick answer (`QuickAsk`) share in starting Claude Code. `AgentServer+Jobs.swift` has the tools. In the app, `Sources/App/Jobs`: `JobCenter` is the list and starts jobs (`JobStarter` is what another screen calls), `JobPage` is one job, `JobsRoom` and `JobPageView` draw them. Files: [FORMAT.md](../FORMAT.md), A job.
