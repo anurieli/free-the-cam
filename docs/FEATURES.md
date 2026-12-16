@@ -184,7 +184,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
-| [Overlays](features/editing/overlays.md) | The last stage: Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut, as your notes ask. Its own tab with the notes, Make Overlays and what Claude made. In the background as layers when jobs are on, or a message to paste | Built. In the background: written, not built yet |
+| [Overlays](features/editing/overlays.md) | The last stage: Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut, as your notes ask. Its own tab with the notes, Make Overlays and what Claude made. In the background as layers when jobs are on, or a message to paste. With jobs off, it asks which | Built, the choice tested. In the background: never tried with Claude |
 | [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, and take back all of a job at once. | Built |
 | [Footage beside the editor](features/editing/layers.md) | A panel with your library and this project's assets. It opens from Footage at the top, and stays open in the next take | Built |
 | [Drop a picture or a video](features/editing/layers.md) | From Finder or the panel onto the picture, the timeline or the panel. A picture shows for 10 seconds where it was dropped. Each file is kept once in the project's assets | Built |

@@ -4,17 +4,75 @@ import Foundation
 import Jobs
 
 extension AppModel {
-    /// From the Overlays tab, the button over the picture and the Export menu. With jobs on, Claude lays them on the take here. Otherwise the person gets a message to paste, as before.
+    /// What a click on Make Overlays does.
+    enum OverlayStep: Equatable {
+        /// Not now, and why.
+        case wait(String)
+        /// Background work is off: the person picks.
+        case ask
+        /// Claude Code isn't there: a message to paste.
+        case copy
+        case start
+    }
+
+    /// `noClaude` comes first: turning jobs on wouldn't help without Claude Code.
+    nonisolated static func overlayStep(wait: String?, isOn: Bool, noClaude: Bool) -> OverlayStep {
+        if let wait { return .wait(wait) }
+        if noClaude { return .copy }
+        return isOn ? .start : .ask
+    }
+
+    /// Stays at the top of the room long enough to read, with a way to what it's about.
+    struct OverlayNotice: Equatable {
+        let id = UUID()
+        let text: String
+        /// The job it opens.
+        var job: String?
+    }
+
+    /// From the Overlays tab, the button over the picture and the Export menu. It always says what it did.
     func makeOverlays() {
+        guard let edit else { return }
         UserDefaults.standard.set("overlays", forKey: "editTab")
-        guard let edit, edit.ready, jobs.block == nil else { return copyFinishedHandoff() }
+        switch Self.overlayStep(wait: edit.notReady, isOn: jobs.isOn, noClaude: jobs.answerBlock != nil) {
+        case let .wait(why): tell(.init(text: why))
+        case .ask:
+            edit.pause()
+            askingOverlays = true
+        case .copy: copyFinishedHandoff(Self.noClaudeHere)
+        case .start: startOverlays()
+        }
+    }
+
+    static let noClaudeHere = "Claude Code isn't on this Mac, so Claude can't work here. "
+
+    /// The person clicked Turn On and Make.
+    func turnOnAndMakeOverlays() {
+        jobs.turn(on: true)
+        startOverlays()
+    }
+
+    /// `stays`: until the next one, or Dismiss.
+    func tell(_ notice: OverlayNotice?, stays: Bool = false) {
+        overlayNotice = notice
+        guard let notice, !stays else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            MainActor.assumeIsolated { if self?.overlayNotice?.id == notice.id { self?.overlayNotice = nil } }
+        }
+    }
+
+    private func startOverlays() {
+        guard let edit else { return }
         edit.endGeneral()
         let training = TrainingFolder.standard
         let read = training.ensureOverlays() ? [training.overlayLessons, training.overlayInstructions].map { Job.Input(kind: .file, path: $0.path) } : []
         do {
-            try jobs.start(Self.overlaySentence(edit.timeline, general: edit.generalText, length: edit.length), takes: [edit.take.movie], more: read)
-            say("Claude is making them. You can follow it in Jobs")
-        } catch { say(error.localizedDescription) }
+            let id = try jobs.start(Self.overlaySentence(edit.timeline, general: edit.generalText, length: edit.length), takes: [edit.take.movie], more: read)
+            tell(.init(text: "Claude started on your overlays. Follow it in Jobs.", job: id))
+        } catch {
+            tell(nil)
+            problem = "The overlays didn't start. \(error.localizedDescription)"
+        }
     }
 
     /// What the job is asked. Times are in the recording, which is what layers are saved in, so later cuts don't move them.

@@ -166,7 +166,7 @@ struct EditorHeader: View {
     @ViewBuilder private var overlays: some View {
         if edit.timeline.notes?.isEmpty == false {
             Button(model.jobs.block == nil ? "Make Overlays" : "Make Overlays with Claude") { model.makeOverlays() }
-                .buttonStyle(.pill).fixedSize().focusable(false).disabled(!edit.ready || model.exporting).help(HelpCatalog.tip("Overlays"))
+                .buttonStyle(.pill).fixedSize().focusable(false).disabled(model.exporting).help(HelpCatalog.tip("Overlays"))
         }
     }
 
