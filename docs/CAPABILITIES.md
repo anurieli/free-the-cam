@@ -184,6 +184,11 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in the AI settings | Tested without an AI program. Changing settings files tested, the buttons built |
 | Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
 | Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
+| Claude works in the background on a job: two at once, one render at a time, none while recording, stop, continue, questions, new versions, and nothing lost by quitting or a crash | Jobs, on the left. Off until Let Claude work in the background is on, in the AI settings | Tested with a made-up Claude. Once with the real one, for a small text file. No real video was made by a job yet |
+| A job writes only in its own folder, can't change a recording, reaches only Claude and a few picture places, and can't read passwords. No sandbox, no job | Automatic | Tested with real child programs, links, second names and renamed folders |
+| A job asks before paid tools go over $5 | The question in its row | Tested. What a tool costs is what the skill reports |
+| See a job's steps, files, versions, summary and cost, and say what to change | A job's page | The model tested, the page built |
+| An AI program on this Mac writes its own work down as a job | Connect, in the AI settings | Tested without an AI program |
 | Find sentences said more than once, and cut them | Items panel, under Repeats | Tested |
 | Shorten or remove pauses, also where two parts meet, down to 0.2 seconds. With a transcript, a faint, short noise where nobody speaks does not end a pause. No silent scrap is left next to another cut or at the end | Items panel, under Pauses | Finding and cutting tested, finding also on six real takes, one pause at a time tested, buttons built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
@@ -569,6 +574,18 @@ Widen your take with a bigger scene made by AI. Only the area around your frame 
 
 - **Frame expansion**: Pick Frame: expanded in the Frame menu to open Expansion at the right. Pick a moment where you sit still with your arms in, and click Expand the Frame. One still frame of your camera, with your blurs on it, and the words for it go to KIE, and in about a minute your take is widened into a bigger scene. It costs about 25 cents, up to 50 if a picture has to be made again. Every expansion shows your standard room: the same desk, laptop, mug, poster, plant and bookcase, with your own walls carried on around you. Your mic carries on under your picture on its slim stand with one thin cable, and never gets an arm. Other version puts the second one KIE made on your take, for free. Try again makes it again the same way. Options has the words for it and Small, Medium or Large. Everything KIE is told is in Settings, AI, Frame expansion: change it to send your own words, and Reset to default brings the app's back. The same page picks the image model: GPT Image 2.6, which keeps your standard room best, or Nano Banana 3. On a take framed vertical, the video stays vertical: the scene is made above and below your camera, which is cut in at its sides (Small shows all of it, Medium the middle 4:3, Large the middle square). A horizontal expansion is made again for a vertical take, and the other way round. Your expansions are kept under Settings: click one to put it on your take. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 25 cents. The tooltip says which. The color is on the expansion too. Remove expansion, or another Frame, takes it off. Right-click one to rename it or move it to the Trash. If one is not good, click Give feedback, beside Remove expansion, and write what is off: it is kept in your training data on this Mac with its pictures for the next round of fixes, and nothing is sent. It needs a KIE key, in Settings, AI, Connections.
 
+#### Jobs
+
+Claude makes something from your takes in the background, and you can see everything it does.
+
+- **Let Claude work in the background**: In Settings, AI, Overlays. It's off until you turn it on, and needs Claude Code on this Mac. A job can read the takes you give it and save only in its own folder. It can't change a recording, post, or send for you. What it reads goes to Anthropic.
+- **Jobs**: On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu.
+- **Answer a question**: A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile.
+- **A job's page**: Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost.
+- **Change what a job made**: Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Your words are kept as a lesson for that skill, so you don't say them twice.
+- **Stop a job**: Click the red button. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting Free the Cam stops jobs too.
+- **What a job costs**: Claude's part is measured. With a plan you don't pay it. Paid tools are listed as the skill reported them, and a job asks you before they go over $5.
+
 ### AI
 
 #### Cut with AI
@@ -699,7 +716,8 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.67**: You are in charge of the AI that describes your footage. Settings, AI, Footage has what Claude is told, for you to change, and which Claude does it. Settings, AI, By itself lists every AI step that runs without a click, with its switch. On a clip's page, the title and the description are boxes to type in, and Claude can write them again.
+- **Version 1.68**: You are in charge of the AI that describes your footage. Settings, AI, Footage has what Claude is told, for you to change, and which Claude does it: Sonnet, unless you pick another. Settings, AI, By itself lists every AI step that runs without a click, with its switch. On a clip's page, the title and the description are boxes to type in, and Claude can write them again.
+- **Version 1.67**: Jobs: Claude can make things from your takes in the background. Follow every step, answer its questions, see what it cost and ask for changes. Turn on Let Claude work in the background in Settings, AI, Overlays.
 - **Version 1.66**: The Library, on the left: everything you filmed, B-roll, finished videos and photos. Search for anything you said and it plays from there. Plugging in a camera's card opens it.
 - **Version 1.65**: A new look. Record and the Cutting room are on the left, every take is a card in the Cutting room, and the words are beside the picture while you edit. Pick a wallpaper in Settings, Look.
 - **Version 1.62**: Frame expansion works on vertical takes. Pick Frame: vertical, then Expand the Frame: the video stays vertical, with the scene made above and below your camera. It costs about 25 cents, like any expansion.

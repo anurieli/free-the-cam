@@ -247,7 +247,7 @@ package struct FootageAI: Equatable, Sendable {
     package var transcribes = true
     /// Writes the title, the description and the sections, with Claude.
     package var describes = true
-    package var model = "haiku"
+    package var model = "sonnet"
     package var models = ["haiku", "sonnet", "opus"]
     package var instructions = ""
     /// The instructions that came with Footage.

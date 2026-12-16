@@ -1,0 +1,186 @@
+import Jobs
+import SwiftUI
+
+/// Everything you asked Claude to make, across projects. A click opens one.
+struct JobsRoom: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var jobs: JobCenter
+    @ObservedObject var library: TakeLibrary
+    @State private var filter = JobRow.Filter()
+    @State private var open: Set<String> = []
+
+    var body: some View {
+        Group {
+            if let page = jobs.page { JobPageView(model: model, jobs: jobs, library: library, page: page).id(page.id) } else { list }
+        }
+        .alert("That didn't work", isPresented: Binding(get: { jobs.problem != nil }, set: { if !$0 { jobs.problem = nil } })) { Button("OK") {} } message: { Text(jobs.problem ?? "") }
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: Kit.gap) {
+            head
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    let sections = JobRow.sections(jobs.all, filter)
+                    if sections.isEmpty { empty }
+                    ForEach(sections) { s in
+                        if let title = s.title { Text(title).font(.system(size: 12.5)).foregroundStyle(.quiet).padding(.leading, 4).padding(.top, 6).accessibilityAddTraits(.isHeader) }
+                        ForEach(s.rows) { row in
+                            JobRowView(model: model, jobs: jobs, library: library, row: row, isOpen: open.contains(row.id)) { open.formSymmetricDifference([row.id]) }
+                            if row.isGroup, open.contains(row.id) {
+                                ForEach(row.jobs) { f in JobRowView(model: model, jobs: jobs, library: library, row: JobRow(jobs: [f]), isOpen: false) {}.padding(.leading, 34) }
+                            }
+                        }
+                    }
+                }
+                .padding(2).padding(.bottom, 12)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var head: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(JobRow.counts(jobs.all)).font(.kit(.body)).foregroundStyle(.quiet)
+                    RoomTitle("Jobs")
+                }
+                Spacer()
+                if jobs.bytes > 0 { Text("\(JobRow.size(jobs.bytes)) in all").font(.kit(.small)).foregroundStyle(.quiet).help("What the jobs' folders take on the disk. Move a job to the Trash to free its part.") }
+            }
+            HStack(spacing: 8) {
+                TextField("Search what you asked for", text: $filter.text).kitField("magnifyingglass").accessibilityLabel("Search jobs")
+                PillMenu {
+                    Button("Any skill") { filter.skill = nil }
+                    ForEach(Set(jobs.all.compactMap(\.job.skill?.name)).sorted(), id: \.self) { s in Button(s) { filter.skill = s } }
+                } face: { Text(filter.skill ?? "Any skill") }.fixedSize()
+                PillMenu {
+                    Button("Any take") { filter.take = nil }
+                    ForEach(takes, id: \.file) { t in Button(t.title) { filter.take = t.file } }
+                } face: { Text(JobRow.short(takes.first { $0.file == filter.take }?.title ?? "Any take", 26)) }.fixedSize()
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    let some = jobs.all.filter { filter.fits($0.job) }
+                    ForEach(JobRow.Show.allCases, id: \.self) { s in
+                        Button { filter.show = s } label: {
+                            HStack(spacing: 6) { Text(s.rawValue); Text("\(some.filter { s.has($0.job.state) }.count)").monospacedDigit().foregroundStyle(.quiet) }
+                        }
+                        .buttonStyle(.pill(on: filter.show == s)).accessibilityAddTraits(filter.show == s ? .isSelected : [])
+                    }
+                }
+                .padding(1)
+            }
+            if let block = jobs.block { BlockNote(block: block) }
+        }
+        .focusable(false)
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass()
+        .howTo("Jobs", "What Claude is making for you, and what it made.")
+    }
+
+    private var takes: [(file: String, title: String)] {
+        var out: [(file: String, title: String)] = []
+        for i in jobs.all.flatMap(\.job.inputs) where i.kind == .take && !out.contains(where: { $0.file == i.url.lastPathComponent }) {
+            out.append((i.url.lastPathComponent, library.takes.first { $0.movie.lastPathComponent == i.url.lastPathComponent }?.title ?? i.title ?? i.url.deletingPathExtension().lastPathComponent))
+        }
+        return out
+    }
+
+    private var empty: some View {
+        VStack(spacing: 10) {
+            Image(systemName: AppRoom.jobs.icon).font(.system(size: 32, weight: .light)).foregroundStyle(.quiet)
+            Text(jobs.all.isEmpty ? "No jobs yet" : "No job fits").font(.system(size: 22, weight: .light))
+            Text(jobs.all.isEmpty ? "When Claude makes something from your takes, you can follow it here." : "Try other words, or pick All.").font(.kit(.body)).foregroundStyle(.quiet)
+        }
+        .multilineTextAlignment(.center).padding(32).frame(maxWidth: .infinity).padding(.top, 50)
+    }
+}
+
+/// Why no job can start, and the way to fix it.
+struct BlockNote: View {
+    let block: JobEngine.Block
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "info.circle").foregroundStyle(Kit.amber)
+            Text(block.text).font(.kit(.small)).fixedSize(horizontal: false, vertical: true)
+            AISettingsButton(page: block == .off ? .overlays : .connections) { Text("Open Settings") }.buttonStyle(.pill).controlSize(.small)
+        }
+    }
+}
+
+private struct JobRowView: View {
+    let model: AppModel
+    let jobs: JobCenter
+    @ObservedObject var library: TakeLibrary
+    let row: JobRow
+    let isOpen: Bool
+    /// Shows a group's jobs, or hides them.
+    let unfold: () -> Void
+    @Environment(\.fit) private var fit
+    @State private var over = false
+
+    var body: some View {
+        let f = row.face, job = f.job
+        HStack(alignment: .center, spacing: 18 * max(fit, 0.6)) {
+            pictures
+            VStack(alignment: .leading, spacing: 5) {
+                Text(row.jobs[0].job.sentence).font(.system(size: 15.5, weight: .medium)).lineLimit(2)
+                Text(row.now).font(.system(size: 12.5)).foregroundStyle(.quiet).lineLimit(job.state == .needsYou ? 4 : 2)
+                if let q = job.question, job.state == .needsYou { AnswerButtons(jobs: jobs, id: job.id, question: q).padding(.top, 3) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 6) {
+                if let part = row.progress, fit > 0.8 { ProgressLine(part: part) } else { StatePill(state: job.state) }
+                if !job.outside, job.state == .stopped || job.state == .failed { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.pill) }
+            }
+            .frame(width: fit > 0.8 ? 210 : nil, alignment: .leading)
+            TimelineView(.periodic(from: .now, by: job.state == .working ? 1 : 3600)) { t in
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(JobRow.money(row.dollars)).font(.system(size: 15, weight: .medium))
+                    Text(JobRow.time(row.seconds(t.date))).font(.system(size: 12.5)).foregroundStyle(.quiet)
+                }
+                .monospacedDigit().lineLimit(1)
+            }
+            .frame(width: 84, alignment: .trailing)
+            .help("What Claude's work and the paid tools cost, and how long it worked.")
+            ZStack { if !job.state.isOver { StopButton(job: job, many: row.isGroup) { for f in row.jobs where !f.job.state.isOver { jobs.stop(f.id) } } } else if row.isGroup { Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(.quiet) } }.frame(width: 30)
+        }
+        .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 12)
+        .background(.white.opacity(over ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .readingGlass(20)
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .onTapGesture { if row.isGroup { unfold() } else { jobs.open(job.id) } }
+        .onHover { over = $0 }
+        .contextMenu { if !row.isGroup { JobMenu(model: model, jobs: jobs, found: f) } }
+        .accessibilityElement(children: .contain).accessibilityAction(named: row.isGroup ? "Show its jobs" : "Open") { if row.isGroup { unfold() } else { jobs.open(job.id) } }
+    }
+
+    @ViewBuilder private var pictures: some View {
+        if row.isGroup {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(row.jobs.prefix(3).enumerated()), id: \.offset) { n, f in
+                    picture(f.job, 50, 78).offset(x: Double(n) * 7, y: Double(2 - n) * 3).shadow(color: .black.opacity(0.3), radius: 4, x: -2, y: 2)
+                }
+            }
+            .frame(width: 64, height: 84, alignment: .topLeading)
+        } else { picture(row.face.job, 64, isWide ? 40 : 84) }
+    }
+
+    private var isWide: Bool { model.take(of: row.face.job).map { $0.width > $0.height } ?? true }
+
+    private func picture(_ job: Job, _ w: Double, _ h: Double) -> some View {
+        ZStack {
+            Color(hex: 0x223040)
+            if let take = model.take(of: job), let picture = library.pictures[take.id] { Image(nsImage: picture).resizable().scaledToFill() } else {
+                Image(systemName: job.inputs.first?.kind == .idea ? "lightbulb" : "sparkles").font(.system(size: 15)).foregroundStyle(.quiet)
+            }
+        }
+        .frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Kit.line))
+        .accessibilityHidden(true)
+    }
+}

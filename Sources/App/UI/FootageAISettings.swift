@@ -164,7 +164,7 @@ struct FootageAIPage: View {
                 Picker("Model", selection: Binding(get: { now.model }, set: { footage.set(.init(model: $0)) })) {
                     ForEach(now.models, id: \.self) { Text("Claude " + $0.capitalized).tag($0) }
                 }
-                .padding(.top, 8).howTo("AI for your footage", "Which Claude describes your clips. Haiku is quick and uses the least of your plan. Opus is the most careful, and uses the most.")
+                .padding(.top, 8).howTo("AI for your footage", "Which Claude describes your clips. Sonnet is the standard one. Haiku is quicker and uses less of your plan. Opus is the most careful, and uses the most.")
                 instructions(now)
             }
         }

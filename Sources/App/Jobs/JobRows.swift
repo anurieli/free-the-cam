@@ -1,0 +1,136 @@
+import Foundation
+import Jobs
+
+/// One row in the list: a job, or several from one request.
+struct JobRow: Identifiable, Equatable {
+    /// In the order they were asked for.
+    let jobs: [JobStore.Found]
+
+    var id: String { jobs[0].job.group.map { "group " + $0 } ?? jobs[0].id }
+    var isGroup: Bool { jobs.count > 1 }
+    /// What the row speaks for: the one that needs the person, then the one that works.
+    var face: JobStore.Found {
+        for state in [Job.State.needsYou, .working, .waiting, .toReview, .failed, .stopped] { if let f = jobs.first(where: { $0.job.state == state }) { return f } }
+        return jobs[0]
+    }
+    var created: Date { jobs.map(\.job.created).max() ?? .distantPast }
+    var isActive: Bool { jobs.contains { !$0.job.state.isOver } }
+    var dollars: Double { jobs.reduce(0) { $0 + $1.job.money.total } }
+    func seconds(_ now: Date) -> Double { jobs.reduce(0) { $0 + $1.job.seconds(now) } }
+
+    /// 0 to 1. nil: nobody says.
+    var progress: Double? {
+        guard face.job.state == .working else { return nil }
+        guard isGroup else { return face.job.progress }
+        return jobs.reduce(0) { $0 + ($1.job.state.isOver ? 1 : $1.job.progress ?? 0) } / Double(jobs.count)
+    }
+
+    /// The smaller line: what is going on, in words.
+    var now: String {
+        let one = Self.now(face.job)
+        guard isGroup else { return one }
+        let n = (jobs.firstIndex { $0.id == face.id } ?? 0) + 1, ready = jobs.filter { $0.job.state == .toReview && $0.id != face.id }.count
+        return "\(n) of \(jobs.count): \(one)" + (ready == 0 ? "" : one.hasSuffix(".") || one.hasSuffix("?") ? " \(ready) ready to review" : ". \(ready) ready to review")
+    }
+
+    static func now(_ job: Job) -> String {
+        switch job.state {
+        case .waiting: return "Waits for its turn"
+        case .working: return job.doing ?? (job.outside ? "Works in a session of your own" : "Working")
+        case .needsYou: return job.question?.text ?? "Needs an answer"
+        case .stopped, .failed: return job.doing ?? (job.state == .failed ? "It didn't work" : "Stopped")
+        case .toReview, .done:
+            guard let v = job.results.last else { return "Done. No video was made" }
+            return "Version \(v.version)" + (v.note.map { ". You said: \u{201C}\($0)\u{201D}" } ?? "")
+        }
+    }
+
+    // MARK: The list
+
+    enum Show: String, CaseIterable {
+        case all = "All", working = "Working", needsYou = "Needs you", toReview = "To review", done = "Done", stopped = "Stopped"
+
+        func has(_ s: Job.State) -> Bool {
+            switch self {
+            case .all: return true
+            case .working: return s == .working || s == .waiting
+            case .needsYou: return s == .needsYou
+            case .toReview: return s == .toReview
+            case .done: return s == .done
+            case .stopped: return s == .stopped || s == .failed
+            }
+        }
+    }
+
+    struct Filter: Equatable {
+        var text = "", show = Show.all, skill: String?, take: String?
+
+        /// Everything but the state, for the numbers on the pills.
+        func fits(_ job: Job) -> Bool {
+            if let skill, job.skill?.name != skill { return false }
+            if let take, !job.inputs.contains(where: { $0.kind == .take && $0.url.lastPathComponent == take }) { return false }
+            let words = text.split(whereSeparator: \.isWhitespace)
+            guard !words.isEmpty else { return true }
+            let all = ([job.sentence, job.skill?.name ?? ""] + job.changes.map(\.text) + job.inputs.compactMap(\.title)).joined(separator: "\n")
+            return words.allSatisfy { all.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
+    }
+
+    struct Section: Identifiable, Equatable {
+        /// nil: what goes on now.
+        let title: String?
+        let rows: [JobRow]
+        var id: String { title ?? "now" }
+    }
+
+    static func rows(_ all: [JobStore.Found]) -> [JobRow] {
+        var groups: [String: [JobStore.Found]] = [:], order: [String] = []
+        for f in all {
+            let key = f.job.group.map { "g" + $0 } ?? f.id
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(f)
+        }
+        return order.map { JobRow(jobs: groups[$0]!.sorted { ($0.job.created, $0.id) < ($1.job.created, $1.id) }) }
+    }
+
+    /// What goes on first, what needs the person on top of that. Then the rest by day, newest first.
+    static func sections(_ all: [JobStore.Found], _ filter: Filter, now: Date = Date(), calendar: Calendar = .current) -> [Section] {
+        let fits = rows(all.filter { filter.fits($0.job) }).filter { row in row.jobs.contains { filter.show.has($0.job.state) } }
+        func rank(_ r: JobRow) -> Int { [.needsYou: 0, .working: 1][r.face.job.state] ?? 2 }
+        let active = fits.filter(\.isActive).sorted { rank($0) != rank($1) ? rank($0) < rank($1) : $0.created > $1.created }
+        var out = active.isEmpty ? [] : [Section(title: nil, rows: active)]
+        for row in fits.filter({ !$0.isActive }).sorted(by: { $0.created > $1.created }) {
+            let title = day(row.created, now, calendar)
+            if let last = out.last, last.title == title { out[out.count - 1] = .init(title: title, rows: last.rows + [row]) } else { out.append(.init(title: title, rows: [row])) }
+        }
+        return out
+    }
+
+    static func day(_ date: Date, _ now: Date, _ calendar: Calendar = .current) -> String {
+        if calendar.isDate(date, inSameDayAs: now) { return "Earlier today" }
+        if let y = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: y) { return "Yesterday" }
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "EEEE d MMMM" : "d MMMM yyyy"
+        return f.string(from: date)
+    }
+
+    static func counts(_ all: [JobStore.Found]) -> String {
+        func n(_ s: Job.State...) -> Int { all.filter { s.contains($0.job.state) }.count }
+        let parts = [(n(.working), "working"), (n(.waiting), "in line"), (n(.needsYou), "waiting for you")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }
+        return parts.isEmpty ? (all.isEmpty ? "Nothing yet" : "Nothing is running") : parts.joined(separator: ", ")
+    }
+
+    /// "40 s", "6 min", "1 h 5 min". With `exact`, "6 min 20 s".
+    static func time(_ seconds: Double, exact: Bool = false) -> String {
+        let s = Int(max(0, seconds))
+        if s < 60 { return "\(s) s" }
+        if s < 3600 { return "\(s / 60) min" + (exact && s % 60 > 0 ? " \(s % 60) s" : "") }
+        return "\(s / 3600) h" + (s % 3600 / 60 > 0 ? " \(s % 3600 / 60) min" : "")
+    }
+
+    /// Jobs are often small, so this one knows KB.
+    static func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+
+    static func money(_ d: Double) -> String { d > 0 && d < 0.005 ? "under $0.01" : JobDesk.money(d) }
+}

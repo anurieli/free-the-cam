@@ -2,12 +2,22 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.67 (2026-12-15)
+## 1.68 (2026-12-15)
 
 - Settings, AI, Footage: what Claude is told about every clip, to read and change, with Reset to default, which Claude does it, and a switch each for writing down what is said and for describing (ARI-653). Footage follows it also while the app is closed. Needs a Footage with `footage ai`.
+- Claude Sonnet describes your footage, not Haiku, unless you pick another.
+- `docs/AI.md` lists every AI the app can use, what it is for, what is sent and how to get it. `scripts/setup-ai.sh` shows what is missing on a Mac and gets it after a yes.
 - Settings, AI, By itself: every AI step that runs without a click, with its switch.
 - A clip's title and description are boxes with a name above them. They could be changed before, but nothing showed it. Right-click a clip and choose Edit Title and Description to go straight there.
 - Describe Again with Claude, on a clip's page and in its menu, writes its title, description and sections again. What you typed yourself stays. Needs a Footage with `footage describe`.
+
+## 1.67 (2026-12-15)
+
+- Jobs. Claude can make something from your takes in the background, and a new room shows all of it: what is working, what needs you, every step, every file and what it cost. Say what to change and it makes a new version. Off until you turn on Let Claude work in the background, in Settings, AI, Overlays. It needs Claude Code.
+- A job runs inside macOS's sandbox. It writes only in its own folder, can't change a recording, reaches only Claude's service and a few places for icons and fonts, and can't read passwords. If the sandbox can't be made, the job doesn't start.
+- Two jobs at once, one render at a time, and no render while you record.
+- AI programs get `start_job`, `log_step`, `may_spend`, `ask_person`, `finish_job`, `list_jobs` and `get_job`, so what a session of your own makes shows up in Jobs too.
+- What you ask to change in a job is kept as a lesson for its skill, in the Training folder, `jobs/`.
 
 ## 1.66 (2026-12-15)
 

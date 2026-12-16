@@ -9,7 +9,8 @@ let core: [String: [String]] = [
     "Transcription": ["Document"],
     "Render": ["Document"],
     "Assist": ["Document", "Editing"],
-    "Agents": ["Document", "Editing", "Render", "Transcription"],
+    "Jobs": ["Document"],
+    "Agents": ["Document", "Editing", "Jobs", "Render", "Transcription"],
     "Interop": ["Document", "Editing", "Render"],
 ]
 let parts = core.keys.sorted().map { Target.Dependency(stringLiteral: $0) }
@@ -20,10 +21,12 @@ let package = Package(
     // Only its speech to text: `traits` leaves the rest out.
     dependencies: [.package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.5", traits: [])],
     targets: core.keys.sorted().map { name in
-        .target(name: name, dependencies: core[name]!.map { .init(stringLiteral: $0) } + (name == "Transcription" ? [.product(name: "FluidAudio", package: "FluidAudio")] : []))
+        .target(name: name, dependencies: core[name]!.map { .init(stringLiteral: $0) } + (name == "Transcription" ? [.product(name: "FluidAudio", package: "FluidAudio")] : name == "Jobs" ? ["JobsC"] : []))
     } + [
+        // One call to macOS's sandbox that Swift can't make.
+        .target(name: "JobsC"),
         .executableTarget(name: "Recorder", dependencies: parts, path: "Sources/App"),
-        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents", "Document"], path: "Sources/MCP"),
+        .executableTarget(name: "free-the-cam-mcp", dependencies: ["Agents", "Document", "Jobs"], path: "Sources/MCP"),
         .testTarget(name: "RecorderTests", dependencies: ["Recorder"] + parts),
     ],
     swiftLanguageModes: [.v5]

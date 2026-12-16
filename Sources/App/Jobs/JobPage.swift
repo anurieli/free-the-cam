@@ -1,0 +1,110 @@
+import AVFoundation
+import Document
+import Foundation
+import Jobs
+
+/// One job as its page shows it. The log grows while it's open.
+@MainActor
+final class JobPage: ObservableObject, Identifiable {
+    let id: String
+    @Published private(set) var found: JobStore.Found
+    @Published private(set) var steps: [JobStep] = []
+    @Published private(set) var files: [JobStore.File] = []
+    @Published private(set) var bytes: Int64 = 0
+    /// What Claude wrote at the end, and what it couldn't do.
+    @Published private(set) var summary = ""
+    @Published private(set) var couldNot = ""
+    /// The round that's shown.
+    @Published private(set) var version: Int?
+    @Published private(set) var video: URL?
+    @Published private(set) var length: Double?
+    /// Where the shown round is now, also after its take was moved.
+    @Published private(set) var place: URL?
+    /// The steps that show what went in and what came out.
+    @Published var opened: Set<String> = []
+    let player = AVPlayer()
+
+    private var next: UInt64 = 0
+    private var log: URL
+    private var versions: [Int] = []
+
+    init(_ found: JobStore.Found) {
+        id = found.id
+        self.found = found
+        log = found.log
+        player.actionAtItemEnd = .pause
+    }
+
+    var job: Job { found.job }
+
+    func read(_ now: JobStore.Found) async {
+        if found != now { found = now }
+        if log != now.log { (log, next, steps) = (now.log, 0, []) }
+        let from = next, url = log, have = steps, project = now.project
+        let read = await Task.detached(priority: .utility) { () -> (steps: [JobStep], next: UInt64, files: [JobStore.File], bytes: Int64, summary: String) in
+            let (lines, next) = JobLog.read(url, from: from)
+            let steps = JobLog.merged(lines, into: next < from ? [] : have)
+            let files = JobStore.files(now.folder, steps: steps).filter { !JobStore.kept.contains($0.path) && !$0.path.hasPrefix("results/") }
+            return (steps, next, files, JobStore.size(now.folder), (try? String(contentsOf: now.summary, encoding: .utf8)) ?? "")
+        }.value
+        // Another read came in between.
+        guard next == from, url == log else { return }
+        if steps != read.steps { steps = read.steps }
+        next = read.next
+        if files != read.files { files = read.files }
+        if bytes != read.bytes { bytes = read.bytes }
+        let parts = read.summary.components(separatedBy: "\n## Could not do\n")
+        let (a, b) = (parts[0].trimmingCharacters(in: .whitespacesAndNewlines), parts.dropFirst().joined().trimmingCharacters(in: .whitespacesAndNewlines))
+        if a != summary { summary = a }
+        if b != couldNot { couldNot = b }
+        let rounds = now.job.results.map(\.version)
+        if rounds != versions {
+            versions = rounds
+            await show(rounds.last, root: project.deletingLastPathComponent())
+        }
+    }
+
+    func show(_ v: Int?, root: URL? = nil) async {
+        player.pause()
+        version = v
+        guard let result = job.results.first(where: { $0.version == v }) else {
+            (video, length, place) = (nil, nil, nil)
+            return player.replaceCurrentItem(with: nil)
+        }
+        let found = found, root = root ?? found.project.deletingLastPathComponent()
+        let (folder, movie, seconds) = await Task.detached(priority: .userInitiated) { () -> (URL, URL?, Double?) in
+            let folder = JobStore(root: root).place(of: result, in: found)
+            guard let movie = Self.video(in: folder) else { return (folder, nil, nil) }
+            return (folder, movie, try? await AVURLAsset(url: movie).load(.duration).seconds)
+        }.value
+        guard version == v else { return }
+        (place, video, length) = (folder, movie, seconds)
+        player.replaceCurrentItem(with: movie.map { AVPlayerItem(url: $0) })
+    }
+
+    /// The first one that plays, as the take's Exports menu picks it.
+    nonisolated static func video(in folder: URL) -> URL? {
+        guard let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) else { return nil }
+        return walk.compactMap { $0 as? URL }.filter { ["mp4", "mov", "m4v"].contains($0.pathExtension.lowercased()) }
+            .min { ($0.pathComponents.count, $0.path) < ($1.pathComponents.count, $1.path) }
+    }
+
+    // MARK: Cost
+
+    struct Cost: Equatable, Identifiable {
+        let name: String, how: String, dollars: Double
+        var id: String { name + how }
+    }
+
+    /// Claude's own, then each paid tool as the job reported it.
+    var costs: [Cost] {
+        var out = [Cost(name: "Claude", how: job.outside ? "in your own session, not counted" : "measured", dollars: job.money.claude)], place: [String: Int] = [:]
+        for s in steps { if let d = s.dollars, d > 0, s.source == .reported {
+            if let n = place[s.title] { out[n] = .init(name: s.title, how: "reported", dollars: out[n].dollars + d) } else {
+                place[s.title] = out.count
+                out.append(.init(name: s.title, how: "reported", dollars: d))
+            }
+        } }
+        return out
+    }
+}

@@ -1,21 +1,28 @@
 import Document
 import Editing
 import Foundation
+import Jobs
 import Render
 import Transcription
 
 /// Speaks MCP, one JSON message per line, so an AI program on this Mac can read transcripts, edit, record and import.
 package final class AgentServer {
-    private let library: () -> AgentLibrary
+    let library: () -> AgentLibrary
     private let folder: URL
     private let mayCut: () -> Bool
     private let mayRecord: () -> Bool
     private let patience: Double
     private let kit: () -> NoteKit
-    private var client = "An AI"
+    /// Jobs, and the only takes a job the app runs may change. nil: any.
+    private let desks: () -> JobDesk?
+    var desk: JobDesk? { desks() }
+    let onlyTakes: Set<String>?
+    private(set) var client = "An AI"
 
     /// `patience`: seconds to wait for the app to pick a note up.
-    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }) {
+    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil) {
+        desks = desk
+        self.onlyTakes = onlyTakes
         self.kit = kit
         self.library = library
         self.folder = folder
@@ -24,7 +31,7 @@ package final class AgentServer {
         self.patience = patience
     }
 
-    private struct Wrong: Error { let text: String }
+    struct Wrong: Error { let text: String }
 
     /// nil: nothing to answer.
     package func answer(_ line: String) async -> String? {
@@ -41,9 +48,9 @@ package final class AgentServer {
             client = name.lowercased().contains("claude") ? "Claude" : name.isEmpty ? "An AI" : String(name.prefix(40))
             let known = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"], asked = params["protocolVersion"] as? String ?? ""
             return reply(["protocolVersion": known.contains(asked) ? asked : "2025-06-18", "capabilities": ["tools": [String: Any]()],
-                          "serverInfo": ["name": "free-the-cam", "version": "1"], "instructions": Self.instructions])
+                          "serverInfo": ["name": "free-the-cam", "version": "1"], "instructions": instructions])
         case "ping": return reply([:])
-        case "tools/list": return reply(["tools": Self.tools(kit())])
+        case "tools/list": return reply(["tools": tools(kit())])
         case "tools/call":
             let name = params["name"] as? String ?? "", given = params["arguments"] as? [String: Any] ?? [:]
             do {
@@ -55,7 +62,7 @@ package final class AgentServer {
         }
     }
 
-    private func text(_ value: Any, pretty: Bool = false) -> String {
+    func text(_ value: Any, pretty: Bool = false) -> String {
         (try? JSONSerialization.data(withJSONObject: value, options: pretty ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes] : [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }
 
@@ -68,9 +75,7 @@ package final class AgentServer {
     list_takes gives each take's video, and its exports folder with what is already in it. A finished edit you make from a take goes in that folder as one new folder named `<take>_<kind>_vN`, like `REC_20261212_121318_reel_v1`, optionally followed by ` - ` and the take's title. Count N up from the highest there for that kind, and never replace or change one that is there. Put the videos in it, and the post's caption in a Markdown file with caption in its name. The person sees it under Exports on the take.
     """
 
-    private static var tools: [[String: Any]] { tools(.standard) }
-
-    private static func tools(_ kit: NoteKit) -> [[String: Any]] {
+    static func tools(_ kit: NoteKit) -> [[String: Any]] {
         let string = ["type": "string"], number = ["type": "number"], int = ["type": "integer"], bool = ["type": "boolean"]
         func tool(_ name: String, _ about: String, _ properties: [String: Any] = [:], _ required: [String] = [], reads: Bool = true) -> [String: Any] {
             ["name": name, "description": about, "inputSchema": ["type": "object", "properties": properties, "required": required] as [String: Any],
@@ -127,6 +132,7 @@ package final class AgentServer {
     }
 
     private func call(_ name: String, _ given: [String: Any]) async throws -> String {
+        if let done = try jobs(name, given) { return done }
         switch name {
         case "list_projects": return text(["projects": library().projects()], pretty: true)
         case "list_takes":
@@ -216,7 +222,7 @@ package final class AgentServer {
         throw Wrong(text: "Free the Cam is still working on it. Look in the app before you try again.")
     }
 
-    private func find(_ given: [String: Any]) throws -> (AgentLibrary, AgentLibrary.Take) {
+    func find(_ given: [String: Any]) throws -> (AgentLibrary, AgentLibrary.Take) {
         let all = library(), id = given["take"] as? String ?? ""
         guard let take = all.takes().first(where: { $0.id == id }) else { throw Wrong(text: "There is no take \(id). Use list_takes to find its id.") }
         return (all, take)

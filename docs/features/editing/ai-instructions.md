@@ -46,6 +46,7 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 | 2026-12-13 | Ariel: one folder for all AI feedback. Learn from my edits lived in the logs folder next to the Clean up log, and trimmed the oldest lines away. | It is `clean-up/learning.jsonl` in the Training folder. Lines past the limit move to `older.jsonl`, never dropped. Clear moves both to the Trash. The run log stays in Logs. |
 | 2026-12-13 | Ariel: everything AI was in one long tab, with instructions and learning for every feature in one place. | About you, each feature's instructions and Learning each moved to a page of their own, so a feature's prompt sits next to the AI it goes to. |
 | 2026-12-15 | Ariel: the prompt for footage must be editable in the settings, and the app must be in charge of every automated AI step. It was fixed in Footage's code, with the model, and neither step could be turned off. | Settings, AI, Footage, and By itself with every automatic step (ARI-653). Footage still does the work, so it goes on with the app closed. |
+| 2026-12-15 | Ariel: describe footage with Sonnet, not Haiku, since Claude is already connected. | Sonnet unless another is picked. It is the same Claude Code, signed in with the person's own plan, that the rest of the app uses. |
 
 ## Code
 
