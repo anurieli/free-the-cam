@@ -53,7 +53,7 @@ final class Updater: ObservableObject {
 
     // MARK: The name
 
-    /// Until 1.70 the app was Free the Cam, and an update keeps the file's name. Renames the file. nil: there is nothing to rename, or it can't be.
+    /// Until 1.71 the app was Free the Cam, and an update keeps the file's name. Renames the file. nil: there is nothing to rename, or it can't be.
     nonisolated static func renamed(_ app: URL) -> URL? {
         let new = app.deletingLastPathComponent().appendingPathComponent("OpenCam.app"), fm = FileManager.default
         guard app.lastPathComponent == "Free the Cam.app", !fm.fileExists(atPath: new.path), (try? fm.moveItem(at: app, to: new)) != nil else { return nil }

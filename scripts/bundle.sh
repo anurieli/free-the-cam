@@ -21,7 +21,7 @@ DEST="${INSTALL_DIR:-$HOME/Applications}/OpenCam.app"
 mkdir -p "$(dirname "$DEST")"
 rm -rf "$DEST"
 ditto "$APP" "$DEST"
-# The app was Free the Cam until 1.70. Its old copy goes to the Trash, so there is only one.
+# The app was Free the Cam until 1.71. Its old copy goes to the Trash, so there is only one.
 OLD="$(dirname "$DEST")/Free the Cam.app"
 if [ -d "$OLD" ]; then mv "$OLD" "$HOME/.Trash/Free the Cam $(date +%Y%m%d-%H%M%S).app"; fi
 echo "Installed $DEST"

@@ -6,7 +6,7 @@ enum AgentClient: String, CaseIterable {
     case code, app
 
     static let entry = "opencam"
-    /// Its name until 1.70.
+    /// Its name until 1.71.
     static let oldEntry = "free-the-cam"
 
     var label: String { self == .code ? "Claude Code" : "Claude app" }
