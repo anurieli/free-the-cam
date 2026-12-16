@@ -241,6 +241,55 @@ package struct ClipEdit: Equatable, Sendable {
     }
 }
 
+/// The AI steps Footage runs on every clip by itself, also with the app closed. It keeps them, the app sets them.
+package struct FootageAI: Equatable, Sendable {
+    /// Writes down what is said, on this Mac.
+    package var transcribes = true
+    /// Writes the title, the description and the sections, with Claude.
+    package var describes = true
+    package var model = "haiku"
+    package var models = ["haiku", "sonnet", "opus"]
+    package var instructions = ""
+    /// The instructions that came with Footage.
+    package var standard = ""
+    /// Sent after the instructions every time. It can't be changed.
+    package var always = ""
+    /// What each step needs is on this Mac.
+    package var canTranscribe = true, canDescribe = true
+
+    package init() {}
+
+    struct Answer: Decodable {
+        struct Ready: Decodable { let transcribe: Bool?, describe: Bool? }
+        let schema: String, instructions: String, standard: String, transcribe: Bool, describe: Bool, model: String
+        let always: String?, models: [String]?, ready: Ready?
+    }
+
+    init(_ a: Answer) {
+        (transcribes, describes, model, instructions, standard) = (a.transcribe, a.describe, a.model, a.instructions, a.standard)
+        models = a.models ?? [a.model]
+        always = a.always ?? ""
+        canTranscribe = a.ready?.transcribe ?? true
+        canDescribe = a.ready?.describe ?? true
+    }
+
+    /// Longer than this, Footage refuses them.
+    package static let limit = 8000
+}
+
+/// nil leaves one alone. Empty instructions go back to the standard ones.
+package struct FootageAIChange: Equatable, Sendable {
+    package var transcribes: Bool?, describes: Bool?, model: String?, instructions: String?
+
+    package init(transcribes: Bool? = nil, describes: Bool? = nil, model: String? = nil, instructions: String? = nil) {
+        (self.transcribes, self.describes, self.model, self.instructions) = (transcribes, describes, model, instructions)
+    }
+
+    var arguments: [String] {
+        [transcribes.map { "--transcribe=" + ($0 ? "on" : "off") }, describes.map { "--describe=" + ($0 ? "on" : "off") }, model.map { "--model=" + $0 }, instructions.map { "--instructions=" + $0 }].compactMap { $0 }
+    }
+}
+
 /// How one clip came out of a move or a delete.
 package struct ClipResult: Equatable, Decodable, Sendable {
     package let name: String
@@ -328,6 +377,18 @@ package struct FootageRoom: Sendable {
     package func edit(_ ids: [String], _ change: ClipEdit) async throws {
         guard !ids.isEmpty, !change.isEmpty else { return }
         _ = try await tool.ask(["edit"] + ids + change.arguments + ["--json"], limit: patience * 2)
+    }
+
+    /// Asks Claude for a clip's title, description and sections again. What was typed by hand stays.
+    package func describe(_ id: String) async throws {
+        _ = try await tool.ask(["describe", id, "--json"], limit: 420)
+    }
+
+    /// What the AI does by itself with your footage and what it is told, after a change if there is one.
+    package func ai(_ change: FootageAIChange = .init()) async throws -> FootageAI {
+        let a = try read(FootageAI.Answer.self, await tool.ask(["ai"] + change.arguments + ["--json"], limit: patience))
+        guard a.schema.hasPrefix("footage.ai/1") else { throw FootageTrouble.unreadable }
+        return FootageAI(a)
     }
 
     /// Corrects one line. The words as they were heard are kept by Footage. One argument, so words that start

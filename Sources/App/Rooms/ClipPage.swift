@@ -78,6 +78,7 @@ private struct ClipDetails: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { (title, summary) = (clip.title ?? "", clip.summary ?? "") }
+        .onChange(of: library.wantsTitle, initial: true) { takeCursor() }
         .onChange(of: at) { was, _ in if was != nil { save() } }
         .onChange(of: clip) { old, new in
             // What you are typing is never replaced.
@@ -88,12 +89,29 @@ private struct ClipDetails: View {
     }
 
     @ViewBuilder private var editing: some View {
-        TextField("", text: $title, prompt: Text(clip.label).foregroundColor(Kit.quiet), axis: .vertical)
-            .textFieldStyle(.plain).font(.system(size: 18, weight: .semibold)).lineLimit(1...4)
-            .focused($at, equals: .title).onSubmit { at = nil }.accessibilityLabel("Title").howTo("Edit a clip")
-        TextField("", text: $summary, prompt: Text("Add a summary").foregroundColor(Kit.quiet), axis: .vertical)
-            .textFieldStyle(.plain).font(.kit(.body)).lineLimit(1...12)
-            .focused($at, equals: .summary).onSubmit { at = nil }.accessibilityLabel("Summary")
+        VStack(alignment: .leading, spacing: 6) {
+            KitLabel("Title")
+            TextField("", text: $title, prompt: Text(clip.label).foregroundColor(Kit.quiet), axis: .vertical)
+                .font(.system(size: 16, weight: .semibold)).lineLimit(1...4).typingBox(at == .title)
+                .focused($at, equals: .title).onSubmit { at = nil }.accessibilityLabel("Title").howTo("Edit a clip")
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                KitLabel("Description")
+                Spacer(minLength: 0)
+                if library.writing.contains(clip.id) {
+                    ProgressView().controlSize(.small).accessibilityLabel("Claude is describing this clip")
+                } else {
+                    Button { at = nil; Task { await library.describe([clip.id]) } } label: { Image(systemName: "arrow.clockwise") }
+                        .howTo("Describe a clip again").accessibilityLabel("Describe again")
+                }
+                AISettingsButton.gear(.footage)
+            }
+            .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.quiet)
+            TextField("", text: $summary, prompt: Text("Add a description").foregroundColor(Kit.quiet), axis: .vertical)
+                .font(.kit(.body)).lineLimit(3...14).typingBox(at == .summary)
+                .focused($at, equals: .summary).onSubmit { at = nil }.accessibilityLabel("Description").howTo("Edit a clip")
+        }
         Flow(spacing: 6, line: 6) {
             PillMenu {
                 ForEach(LibraryModel.statuses, id: \.0) { s in Button(s.1) { edit(ClipEdit(status: s.0)) } }
@@ -146,6 +164,12 @@ private struct ClipDetails: View {
         }
     }
 
+    private func takeCursor() {
+        guard library.wantsTitle, canEdit else { return }
+        library.wantsTitle = false
+        Task { at = .title }
+    }
+
     private func save() {
         var e = ClipEdit()
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines), s = summary.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -180,6 +204,15 @@ private struct ClipDetails: View {
             HStack(spacing: 5) { Text(text); Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
         }
         .buttonStyle(.pill).help("Click to take it off").accessibilityLabel("Take off \(text)")
+    }
+}
+
+private extension View {
+    /// A box that looks like one to type in, brighter while you do.
+    func typingBox(_ on: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return textFieldStyle(.plain).padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+            .background(.black.opacity(0.2), in: shape).overlay(shape.strokeBorder(on ? Color.white.opacity(0.6) : Kit.line))
     }
 }
 
@@ -221,7 +254,7 @@ private struct SaidPanel: View {
     private var nothing: String {
         if clip.speech == false { return "Nobody talks in this clip." }
         if library.state == .alone { return "Open the take to make its transcript." }
-        return "No transcript yet. Footage makes one by itself."
+        return "No transcript yet. Footage makes one by itself, unless that is off in Settings, AI, Footage."
     }
 
     private func row(_ i: Int, _ line: SaidLine, on: Bool) -> some View {

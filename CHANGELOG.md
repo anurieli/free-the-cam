@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.67 (2026-12-15)
+
+- Settings, AI, Footage: what Claude is told about every clip, to read and change, with Reset to default, which Claude does it, and a switch each for writing down what is said and for describing (ARI-653). Footage follows it also while the app is closed. Needs a Footage with `footage ai`.
+- Settings, AI, By itself: every AI step that runs without a click, with its switch.
+- A clip's title and description are boxes with a name above them. They could be changed before, but nothing showed it. Right-click a clip and choose Edit Title and Description to go straight there.
+- Describe Again with Claude, on a clip's page and in its menu, writes its title, description and sections again. What you typed yourself stays. Needs a Footage with `footage describe`.
+
 ## 1.66 (2026-12-15)
 
 - The Library: everything you filmed, in the app. All footage, B-roll, Finished videos and Photos, on the left, or with `Cmd+L`. Play a clip, read what was said, search for a word and land where it was said, change titles, sections, tags, status and idea, and move, archive or delete with a question first. Needs a Footage with `footage edit`, `move`, `delete`, `photos` and `drives`. Without Footage it has your takes and finished videos.
