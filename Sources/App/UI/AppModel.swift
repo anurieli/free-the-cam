@@ -343,6 +343,10 @@ final class AppModel: ObservableObject {
     var describing = false
     var describeAgain = false
     private var active: Active?
+    /// Being typed on the live picture.
+    @Published private(set) var typingNote: TakeNoteDraft?
+    /// Written on the picture of the take being recorded, in its time. One without an end is still on.
+    @Published private(set) var liveNotes: [Note] = []
     private var clockTimer: Timer?
     private var diskTimer: Timer?
     private var noteTimer: Timer?
@@ -789,6 +793,7 @@ final class AppModel: ObservableObject {
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
             livePast = []
             liveFuture = []
+            liveNotes = []
             var facts = LiveFacts(movie: "", startedAt: session.info.startedAt, camera: cameraName ?? "Camera", mic: micName ?? "Mic", codec: codec.jsonName, fps: format?.fps ?? 0)
             facts.mirrored = isMirrored(cameraID)
             facts.ownCard = ownCard
@@ -818,6 +823,7 @@ final class AppModel: ObservableObject {
 
     func stop() {
         guard isTaking else { return }
+        keepTakeNote()
         if pausedHere { clock.place.live() }
         endPlayback()
         engine.stop()
@@ -945,7 +951,11 @@ final class AppModel: ObservableObject {
     }
 
     private func finished(_ result: TakeResult) {
+        // The take can end by itself, in the middle of a note.
+        keepTakeNote()
         guard let done = active, done.files == result.files else { return }
+        let notes = liveNotes
+        liveNotes = []
         done.session.info = .init(
             startedAt: result.startedAt, movieFile: result.files.movie.lastPathComponent,
             wavFile: result.files.wav.lastPathComponent, width: result.width, height: result.height, fps: result.fps,
@@ -976,6 +986,13 @@ final class AppModel: ObservableObject {
         if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks, splits: take.splits, removed: take.removed) }
         if over == nil, !throwAway, result.durationSeconds > 0 { SoundDefaults.apply(to: result.files.movie, marks: take.marks, splits: take.splits, removed: take.removed) }
         if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks, splits: take.splits, removed: take.removed) }
+        var notesKept = true
+        if over == nil, !throwAway, result.durationSeconds > 0 {
+            do { try Edit.keep(notes, in: result.files.movie, of: take) } catch {
+                notesKept = false
+                problem = "Could not save your notes: \(error.localizedDescription) They are tried again the next time OpenCam opens."
+            }
+        }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
         if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
         askedTitle = nil
@@ -1007,7 +1024,7 @@ final class AppModel: ObservableObject {
         }
         // Put into the older take first. Without a take file, the next start tries again.
         let goesIn = !dropped && over != nil && result.durationSeconds > 0 && fm.fileExists(atPath: result.files.movie.path)
-        if json == nil { done.note?.change { $0.stopped = true } } else if !goesIn { done.note?.done() }
+        if json == nil || !notesKept { done.note?.change { $0.stopped = true } } else if !goesIn { done.note?.done() }
         if dropped {
             over = nil
         } else if let over, result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
@@ -1022,13 +1039,14 @@ final class AppModel: ObservableObject {
                     tellFinished()
                 }
                 do {
-                    try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks, waiting: waits, second: second) }.value
+                    try await Task.detached { try await EditorModel.record(over, with: movie, marks: marks, waiting: waits, second: second, notes: notes) }.value
                     guard self.over == over else { return }
                     if let edit, edit.take.id == over.take.id { await edit.landed(movie.lastPathComponent, after: length) { if self.over == over { self.over = nil } } }
                     if self.over == over { self.over = nil }
                 } catch {
                     self.over = nil
                     problem = "Could not record over the take: \(error.localizedDescription) Your new recording is in the Takes list."
+                    attempt { try Edit.keep(notes, in: movie, of: take) }
                     if let second { attempt { try second.keep(partOf: id, startedAt: result.startedAt, camera: "Second camera"); try second.attach(to: movie, marks: marks) } }
                 }
             }
@@ -1606,6 +1624,56 @@ final class AppModel: ObservableObject {
             select(session.marks.isEmpty ? nil : .mark(session.marks.count - 1))
             return message
         }
+    }
+
+    // MARK: Notes while recording
+
+    /// A double-click on the live picture, at a place in the frame. The note is about what is on screen then: the paused take's picture, or what is being recorded.
+    /// Recording goes on. Nothing is kept until there are words.
+    func addTakeNote(x: Double, y: Double) {
+        guard isTaking, active != nil else { return }
+        keepTakeNote()
+        let at = shownTime
+        playback.stop()
+        typingNote = TakeNoteDraft(Note.new(at: at, x: x, y: y, beside: liveNotes))
+    }
+
+    /// When what is on screen was recorded: the paused take's picture, or what is being recorded now.
+    private var shownTime: Double {
+        guard let playhead = clock.bar.playhead, PreviewNSView.showsPlayback(paused: pausedHere, loaded: playbackLoaded, playhead: true) else { return engine.currentTime }
+        return playback.isPlaying ? playback.time : playhead
+    }
+
+    /// End now on a note that is still on. It stops at this moment of the take, which goes on.
+    func endTakeNote(_ id: UUID) {
+        guard isTaking, let i = liveNotes.firstIndex(where: { $0.id == id }) else { return }
+        guard let ended = liveNotes[i].ended(at: shownTime) else { return show(pausedHere ? "Move past the start of the note first" : "The note just started") }
+        liveNotes[i] = ended
+        saveTakeNotes()
+        show("Note ended")
+    }
+
+    /// End now while it's being typed: its words are kept too.
+    func endTakeNote(typing draft: TakeNoteDraft) {
+        keepTakeNote(draft)
+        endTakeNote(draft.note.id)
+    }
+
+    /// So they are there if the app goes away in the middle of the take.
+    private func saveTakeNotes() { active?.note?.change { $0.notes = liveNotes } }
+
+    /// Enter, clicking away, or the end of the take. No words make no note.
+    func keepTakeNote(_ draft: TakeNoteDraft? = nil) {
+        guard let typing = typingNote, draft == nil || draft === typing else { return }
+        typingNote = nil
+        guard !throwAway, active != nil, let note = typing.kept(on: scene.picture) else { return }
+        liveNotes.append(note)
+        saveTakeNotes()
+        show("Note added")
+    }
+
+    func dropTakeNote(_ draft: TakeNoteDraft) {
+        if typingNote === draft { typingNote = nil }
     }
 
     private static let selectSeconds = 6.0
@@ -2251,6 +2319,14 @@ final class AppModel: ObservableObject {
         // Nothing else in the window takes plain keys, so macOS would beep at them, into the mic.
         if prompter.draft != nil, event.window === window, event.modifierFlags.intersection([.command, .control, .option]) == .command, isTaking,
            [".", "r"].contains(event.charactersIgnoringModifiers ?? "") { return act(event) }
+        if let typingNote, event.window === window, window?.attachedSheet == nil {
+            switch TakeNoteDraft.key(event.modifierFlags, event.keyCode, event.charactersIgnoringModifiers ?? "", inBox: text != nil) {
+            case .take: return act(event)
+            case .drop: dropTakeNote(typingNote); return true
+            case .nothing: return true
+            case .box: break
+            }
+        }
         return ours(event) && (act(event) || Self.beeps(event.modifierFlags, event.keyCode))
     }
 

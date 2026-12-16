@@ -117,6 +117,14 @@ package struct Note: Codable, Equatable, Identifiable {
         y = min(y, 1 - height)
     }
 
+    /// A note typed while a take was recorded, once the take is `length` long. It still starts inside the take if Stop came right after it.
+    package func inside(_ length: Double) -> Note {
+        var n = self
+        n.start = min(max(start, 0), max(0, length - 0.5))
+        n.end = end.map { max(n.start, min($0, length)) }
+        return n
+    }
+
     /// A web address, as it will be saved: http or https, with a host. A bare "example.com/page" gets https. nil: it isn't one.
     package static func web(_ text: String) -> String? {
         var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -127,5 +135,19 @@ package struct Note: Codable, Equatable, Identifiable {
         }
         guard let url = URL(string: t), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host, host.contains(".") || host == "localhost" else { return nil }
         return t
+    }
+}
+
+extension Edit {
+    /// Puts the notes typed while a take was recorded in its edit. One that is there already is left alone, so it can safely be done again.
+    package static func keep(_ notes: [Note], in movie: URL, of take: Take) throws {
+        guard !notes.isEmpty else { return }
+        var edit = try Edit.load(for: movie)
+        var timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
+        let there = Set((timeline.notes ?? []).map(\.id)), new = notes.filter { !there.contains($0.id) }
+        guard !new.isEmpty else { return }
+        timeline.notes = (timeline.notes ?? []) + new.map { $0.inside(take.duration) }
+        edit.timeline = timeline
+        try edit.save(for: movie)
     }
 }
