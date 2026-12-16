@@ -46,7 +46,7 @@ extension AppModel {
         guard !urls.isEmpty else { return }
         guard state == .idle else { return say("Stop the take first") }
         let videos = Importer.videos(in: urls)
-        guard !videos.isEmpty else { return say("No videos there. Free the Cam opens MOV, MP4 and M4V.") }
+        guard !videos.isEmpty else { return say("No videos there. OpenCam opens MOV, MP4 and M4V.") }
         showTakes = true
         let new = videos.map { (url: $0, project: library.current) }
         if importing?.running == true {
@@ -85,7 +85,7 @@ extension AppModel {
 
     /// One video, for an AI program. The new take's movie.
     func importQuietly(_ url: URL, into project: String?) async throws -> URL {
-        guard importing?.running != true else { throw TakeLibrary.Problem("Free the Cam is importing something else. Try again when it's done.") }
+        guard importing?.running != true else { throw TakeLibrary.Problem("OpenCam is importing something else. Try again when it's done.") }
         importing = Importing(left: [(url, project)], count: 1, quiet: true)
         let task = Task { await importAll() }
         importTask = task
@@ -123,7 +123,7 @@ extension AppModel {
         }
     }
 
-    /// Not what Free the Cam sent there itself.
+    /// Not what OpenCam sent there itself.
     nonisolated static func fresh(_ clips: [FootageClip], since seen: Date) -> [FootageClip] {
         clips.filter { $0.file != nil && $0.take == nil && ($0.imported ?? .distantPast) > seen && !$0.name.hasPrefix("REC_") }
     }
@@ -271,7 +271,7 @@ extension Task where Failure == Error {
     }
 }
 
-/// Puts a camera's own file in place of the picture Free the Cam recorded.
+/// Puts a camera's own file in place of the picture OpenCam recorded.
 @MainActor
 final class LineUpModel: ObservableObject, Identifiable {
     enum Step: Equatable { case pick, listening, found, copying, failed(String) }
@@ -406,7 +406,7 @@ final class LineUpModel: ObservableObject, Identifiable {
         }
         let seconds = String(format: "%.2f seconds", abs(offset))
         let covers = "It covers \(clockText(range.lowerBound)) to \(clockText(range.upperBound))."
-        return "Matched by sound. Your camera started \(seconds) \(offset >= 0 ? "before" : "after") Free the Cam. \(covers)"
+        return "Matched by sound. Your camera started \(seconds) \(offset >= 0 ? "before" : "after") OpenCam. \(covers)"
     }
 
     /// Later in the camera's file, in frames.

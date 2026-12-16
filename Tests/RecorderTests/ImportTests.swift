@@ -1564,13 +1564,13 @@ final class ImportTests: XCTestCase {
         XCTAssertFalse(learning.all().contains { $0.choice == .byHand })
         XCTAssertEqual(learning.all().count, 1)
         // The Clean up log says which instructions and About you were used, and never what they say.
-        let guide = AIGuide(folder: dir.appendingPathComponent("instructions"), defaults: picks, spellings: { ["Free the Cam"] })
+        let guide = AIGuide(folder: dir.appendingPathComponent("instructions"), defaults: picks, spellings: { ["OpenCam"] })
         guide.save("Private words for repeats.", for: .repeats)
         picks.set("Private note about me.", forKey: AIGuide.aboutKey)
         let heard = Calls()
         answers.guide = guide
         answers.chatgpt = { _ in { system, _, _ in
-            if system.contains("Private words for repeats.") && system.contains("Private note about me.") && system.contains("Free the Cam") { heard.add("edited") }
+            if system.contains("Private words for repeats.") && system.contains("Private note about me.") && system.contains("OpenCam") { heard.add("edited") }
             return Data((system.contains("You find filler") ? #"{"fillers":[]}"# : system.contains("experienced video editor, cutting") ? #"{"retakes":[]}"# : #"{"cuts":[]}"#).utf8)
         } }
         picks.set("chatgpt", forKey: "cleanUpWith")

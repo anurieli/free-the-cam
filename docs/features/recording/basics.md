@@ -54,9 +54,9 @@ Record, pause, stop, mute, throw away.
 6. To save a take as vertical, change Frame before you record, or later in the editor.
 7. While a new take is paused, click the recording bar and press `Space` to watch it back. `S` splits where you are, click a cut and press `Delete` to bring it back, `H` hides the cuts. Press `Return` to continue recording.
 8. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
-9. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, Free the Cam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
+9. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, OpenCam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
 10. To zoom, click Picture and move Zoom, or click 1x, 1.5x, 2x or 3x. With an iPhone, 0.5x is its wider lens. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
-11. If something goes wrong while you record, open Free the Cam again. The take is in the list, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
+11. If something goes wrong while you record, open OpenCam again. The take is in the list, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
 
 ## Decisions
 

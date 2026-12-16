@@ -32,7 +32,7 @@ final class WordsToGetRightTests: XCTestCase {
 
     func testPrefilledList() {
         let list = WordsToGetRight.prefilled
-        XCTAssertEqual(list.map(\.word), ["Claude", "phishing", "Free the Cam"])
+        XCTAssertEqual(list.map(\.word), ["Claude", "phishing", "OpenCam"])
         XCTAssertEqual(list.map(\.alsoHeard), ["cloth, clod", "fishing", ""])
         XCTAssertTrue(list.allSatisfy { !$0.typed })
         XCTAssertEqual(WordsToGetRight.load(), list.map { $0 }, "Nothing saved yet")
@@ -134,7 +134,7 @@ final class WordsToGetRightTests: XCTestCase {
         // Nothing saved, or not readable: the prefilled list.
         defaults.set(Data("nope".utf8), forKey: WordsToGetRight.key)
         XCTAssertEqual(WordsToGetRight.load(), WordsToGetRight.prefilled)
-        XCTAssertEqual(WordsToGetRight.hints([.init(word: "Claude"), .init(word: " "), .init(word: "claude"), .init(word: "Free the Cam")]), ["Claude", "Free the Cam"])
+        XCTAssertEqual(WordsToGetRight.hints([.init(word: "Claude"), .init(word: " "), .init(word: "claude"), .init(word: "OpenCam")]), ["Claude", "OpenCam"])
     }
 
     @MainActor func testSettingsList() throws {
@@ -152,9 +152,9 @@ final class WordsToGetRightTests: XCTestCase {
         store.setAlsoHeard(claude, "cloth, clod, clawed")
         XCTAssertTrue(store.list[0].typed)
         store.remove(store.list[1].id)
-        XCTAssertEqual(store.list.map(\.word), ["Claude", "Free the Cam", "Zed"])
+        XCTAssertEqual(store.list.map(\.word), ["Claude", "OpenCam", "Zed"])
         store.reset()
-        XCTAssertEqual(store.list.map(\.word), ["Claude", "phishing", "Free the Cam"])
+        XCTAssertEqual(store.list.map(\.word), ["Claude", "phishing", "OpenCam"])
         XCTAssertEqual(WordsToGetRight.load(defaults).map(\.alsoHeard), ["cloth, clod", "fishing", ""])
         XCTAssertTrue(WordsToGetRight.load(defaults).allSatisfy { !$0.typed })
     }

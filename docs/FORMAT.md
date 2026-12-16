@@ -181,7 +181,7 @@ The number at the end of `schema` goes up only when older versions could misread
 
 ## Older takes
 
-Before projects, each take was files side by side in an ordinary folder: `.mov`, `.WAV`, `.take.json` (recording), `.edit.json`, `.scene.json` and `.screen.mov`. The folder was the project, or the date. Free the Cam still reads and edits them there.
+Before projects, each take was files side by side in an ordinary folder: `.mov`, `.WAV`, `.take.json` (recording), `.edit.json`, `.scene.json` and `.screen.mov`. The folder was the project, or the date. OpenCam still reads and edits them there.
 
 ## Note tags and the template, in the app's settings
 
@@ -205,7 +205,7 @@ What was each generated script made from is one key, `generatedScripts`, in the 
 
 ## An idea
 
-An idea is one Markdown file with fields at its top, in a folder the person picked. `ftc_schema` is `freethecam.idea/1`. Free the Cam and its MCP program read and write it with the same code, `Sources/Ideas`.
+An idea is one Markdown file with fields at its top, in a folder the person picked. `ftc_schema` is `freethecam.idea/1`. OpenCam and its MCP program read and write it with the same code, `Sources/Ideas`.
 
 **Where.** There is a folder for each stage, picked in Settings: ideas, in progress, published. The stage is the folder the idea is in, and nothing in the file says it. An idea is either `<name>.md`, or a folder `<name>/` with an `index.md` and whatever else belongs to it, which moves along whole. A loose file that has a `type` counts only if it is `idea`. A folder whose `index.md` has the `type` `index` or `reference` doesn't count, nor does a folder without one. `README.md`, `AGENTS.md`, `CLAUDE.md`, a loose `index.md`, hidden files and links never do. A link inside the folders is never followed.
 
@@ -292,5 +292,5 @@ At every launch, early, and cheap when there is nothing to move, what older vers
 
 ### Export and clear
 
-Settings, AI, Learning, under Training data has three buttons. Show in Finder opens the folder. Export... copies the whole folder to a place the person picks, as `free-the-cam-training-yyyy-MM-dd/` (` 2`, ` 3` when that is there), and adds `scripts/runs.jsonl` inside the copy: one run on each line, the same fields as a run file, compact with sorted keys, oldest first so the newest is last. The folder itself is only read. Clear... asks first, then moves everything in the folder except `README.md` to the macOS Trash; the app goes on, and every writer makes its folder again when it next writes.
+Settings, AI, Learning, under Training data has three buttons. Show in Finder opens the folder. Export... copies the whole folder to a place the person picks, as `opencam-training-yyyy-MM-dd/` (` 2`, ` 3` when that is there), and adds `scripts/runs.jsonl` inside the copy: one run on each line, the same fields as a run file, compact with sorted keys, oldest first so the newest is last. The folder itself is only read. Clear... asks first, then moves everything in the folder except `README.md` to the macOS Trash; the app goes on, and every writer makes its folder again when it next writes.
 

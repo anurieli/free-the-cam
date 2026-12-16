@@ -33,5 +33,5 @@ extension ClipMaker {
                          })
     }
 
-    static let noKey = "There is no KIE key yet. Add it in Free the Cam under Settings, AI."
+    static let noKey = "There is no KIE key yet. Add it in OpenCam under Settings, AI."
 }

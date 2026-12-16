@@ -246,7 +246,7 @@ package final class JobEngine: @unchecked Sendable {
                 // Nothing of it goes on without the app looking.
                 JobProcess.end(found.id)
             }
-            let why = found.job.outside ? "The session it ran in was closed" : "Free the Cam was closed"
+            let why = found.job.outside ? "The session it ran in was closed" : "OpenCam was closed"
             _ = try? JobStore.change(found.folder) { job in
                 // The time since then isn't work.
                 if job.state == .working { job.started = nil }
@@ -260,7 +260,7 @@ package final class JobEngine: @unchecked Sendable {
     }
 
     /// Ends all of them, and waits until they are. They can be continued.
-    package func quit() { end("Free the Cam was closed", forGood: true) }
+    package func quit() { end("OpenCam was closed", forGood: true) }
     package func turnedOff() { end("Background work was turned off", forGood: false) }
 
     private func end(_ why: String, forGood: Bool) {
@@ -441,14 +441,14 @@ package final class JobEngine: @unchecked Sendable {
 
         let proxy = "http://127.0.0.1:\(back.port)"
         let shell = """
-        # Made by Free the Cam for this job. What the job runs has a home of its own, and reaches the internet only through the app.
+        # Made by OpenCam for this job. What the job runs has a home of its own, and reaches the internet only through the app.
         export HOME='\(quoted(folder.path))/.home' TMPDIR='\(quoted(folder.path))/.tmp'
         export HTTPS_PROXY=\(proxy) https_proxy=\(proxy) HTTP_PROXY=\(proxy) http_proxy=\(proxy) ALL_PROXY=\(proxy) NODE_USE_ENV_PROXY=1 NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
         unset ZDOTDIR
 
         """
         try Data(shell.utf8).write(to: app.appendingPathComponent(".zshenv"), options: .atomic)
-        let config = ["mcpServers": ["free-the-cam": ["command": "/usr/bin/nc", "args": ["-U", phone.socket.path]] as [String: Any]]]
+        let config = ["mcpServers": ["opencam": ["command": "/usr/bin/nc", "args": ["-U", phone.socket.path]] as [String: Any]]]
         try JSONSerialization.data(withJSONObject: config, options: .sortedKeys).write(to: app.appendingPathComponent("mcp.json"), options: .atomic)
         let prompt = JobPrompt.text(job, folder: folder, lessons: job.skill.map { setup.lessons($0.name) } ?? [], ports: ports, skills: job.skill == nil ? setup.skills() : [])
         try Data(prompt.utf8).write(to: app.appendingPathComponent("prompt.txt"), options: .atomic)

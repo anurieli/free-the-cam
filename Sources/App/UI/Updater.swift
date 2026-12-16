@@ -40,16 +40,36 @@ final class Updater: ObservableObject {
     func willQuit() {
         if Self.update(in: Self.folder, for: app) != nil { Self.install(from: Self.folder, over: app) }
         guard restart else { return }
-        // Opens it again once this one is gone.
+        Self.openAgain(app)
+    }
+
+    /// Opens it once this one is gone.
+    nonisolated private static func openAgain(_ app: URL) {
         let open = Process()
         open.executableURL = URL(fileURLWithPath: "/bin/sh")
         open.arguments = ["-c", "n=0; while kill -0 \"$1\" 2>/dev/null && [ $n -lt 100 ]; do sleep 0.1; n=$((n+1)); done; exec /usr/bin/open \"$2\"", "sh", "\(ProcessInfo.processInfo.processIdentifier)", app.path]
         try? open.run()
     }
 
+    // MARK: The name
+
+    /// Until 1.71 the app was Free the Cam, and an update keeps the file's name. Renames the file. nil: there is nothing to rename, or it can't be.
+    nonisolated static func renamed(_ app: URL) -> URL? {
+        let new = app.deletingLastPathComponent().appendingPathComponent("OpenCam.app"), fm = FileManager.default
+        guard app.lastPathComponent == "Free the Cam.app", !fm.fileExists(atPath: new.path), (try? fm.moveItem(at: app, to: new)) != nil else { return nil }
+        return new
+    }
+
+    /// True: it was renamed, and opens again once this one ends.
+    nonisolated static func takesNewName() -> Bool {
+        guard let new = renamed(Bundle.main.bundleURL) else { return false }
+        openAgain(new)
+        return true
+    }
+
     // MARK: The work
 
-    nonisolated static func staged(_ folder: URL) -> URL { folder.appendingPathComponent("Free the Cam.app") }
+    nonisolated static func staged(_ folder: URL) -> URL { folder.appendingPathComponent("OpenCam.app") }
 
     private nonisolated static func info(_ app: URL) -> (id: String, version: String)? {
         guard let all = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")), let id = all["CFBundleIdentifier"] as? String, let v = all["CFBundleShortVersionString"] as? String else { return nil }
@@ -93,7 +113,7 @@ struct UpdateNotice: View {
 
     var body: some View {
         if let version = updater.ready, model.state == .idle {
-            NoticeRow(message: "Free the Cam \(version) is ready.", kind: .plain, extra: Button("Restart now") { updater.restartNow() }.focusable(false).howTo("Restart now"))
+            NoticeRow(message: "OpenCam \(version) is ready.", kind: .plain, extra: Button("Restart now") { updater.restartNow() }.focusable(false).howTo("Restart now"))
         }
     }
 }

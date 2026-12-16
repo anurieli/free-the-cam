@@ -38,7 +38,7 @@ struct PictureMenu: View {
         if edit.hasSecondCamera { Button("Remove Second Camera") { edit.removeSecondCamera() }.help(HelpCatalog.tip("Second camera")) }
         if shape { ShapeMenu(edit: edit) }
         if edit.timeline.pictures != nil {
-            Button(edit.cameraSound ? "Use Free the Cam's Sound" : "Use the Camera's Sound") { edit.toggleCameraSound() }
+            Button(edit.cameraSound ? "Use OpenCam's Sound" : "Use the Camera's Sound") { edit.toggleCameraSound() }
             Button("Use Original Picture") { model.useOriginalPicture() }
         }
     }
@@ -224,7 +224,7 @@ struct LineUpSheet: View {
                 Button("+10") { line.move(10) }.help("Ten frames later.")
                 if line.parts.count > 1 { Toggle("All parts", isOn: $line.together).help("Move every part, not just the one you picked.") }
                 Spacer()
-                if !line.second { Toggle("Use the camera's sound", isOn: $line.sound).help("Off, you hear the mic Free the Cam recorded.") }
+                if !line.second { Toggle("Use the camera's sound", isOn: $line.sound).help("Off, you hear the mic OpenCam recorded.") }
             }
         }
     }

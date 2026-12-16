@@ -26,9 +26,9 @@ struct HowToOverlay: View {
             VStack(spacing: 0) {
                 VStack(spacing: 10) {
                     HStack {
-                        Text("How to use Free the Cam").font(.system(size: 28 * fit, weight: .light))
+                        Text("How to use OpenCam").font(.system(size: 28 * fit, weight: .light))
                         Spacer()
-                        Toggle("Show when Free the Cam opens", isOn: $model.helpOnOpen).focusable(false).help("Turn this off once you know your way around.")
+                        Toggle("Show when OpenCam opens", isOn: $model.helpOnOpen).focusable(false).help("Turn this off once you know your way around.")
                         Button { model.showHelp = false } label: {
                             HStack(spacing: 6) { Text("Close"); KeyCap("Esc") }
                         }

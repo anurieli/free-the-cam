@@ -244,7 +244,7 @@ final class Look: ObservableObject {
 
     /// Their own picture. The file they picked is never changed.
     @discardableResult func use(_ url: URL) -> Bool {
-        guard let image = WallpaperMaker.photo(url) else { problem = "That file isn't a picture Free the Cam can open."; return false }
+        guard let image = WallpaperMaker.photo(url) else { problem = "That file isn't a picture OpenCam can open."; return false }
         do {
             try FileManager.default.createDirectory(at: ownPicture.deletingLastPathComponent(), withIntermediateDirectories: true)
             let data = NSMutableData()

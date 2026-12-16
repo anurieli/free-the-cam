@@ -1,4 +1,4 @@
-# Free the Cam
+# OpenCam
 
 Native Mac app for talking-head takes. Called Recorder at first: the code, the bundle id and `~/Recordings/Recorder/` keep that name, so saved takes and settings still work.
 

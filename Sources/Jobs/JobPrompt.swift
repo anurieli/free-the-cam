@@ -4,10 +4,10 @@ import Foundation
 package enum JobPrompt {
     static let tools = ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebSearch"]
 
-    /// Only Free the Cam's tools. No settings, hooks, plugins or connectors of the person's, so nothing that can send or post.
+    /// Only OpenCam's tools. No settings, hooks, plugins or connectors of the person's, so nothing that can send or post.
     static func arguments(config: URL, model: String, session: String?) -> [String] {
         ["-p", "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--mcp-config", config.path, "--setting-sources", "", "--tools", tools.joined(separator: ","),
-         "--allowedTools", (tools + ["mcp__free-the-cam"]).joined(separator: ","), "--permission-mode", "dontAsk", "--disable-slash-commands", "--no-chrome", "--model", model]
+         "--allowedTools", (tools + ["mcp__opencam"]).joined(separator: ","), "--permission-mode", "dontAsk", "--disable-slash-commands", "--no-chrome", "--model", model]
             + (session.map { ["--resume", $0] } ?? [])
     }
 
@@ -45,7 +45,7 @@ package enum JobPrompt {
             }
         }.joined(separator: "\n")
         return """
-        You do a job in the background for someone who makes videos, in the app Free the Cam. They can't see your messages while you work, only the steps you take. This is what they asked for:
+        You do a job in the background for someone who makes videos, in the app OpenCam. They can't see your messages while you work, only the steps you take. This is what they asked for:
 
         <request>
         \(job.sentence)
@@ -59,10 +59,10 @@ package enum JobPrompt {
         - Recordings can be read, never changed. Don't copy a whole recording if you can point at it.
 
         How to work:
-        - Use Free the Cam's tools for transcripts, cuts, stars and notes.
+        - Use OpenCam's tools for transcripts, cuts, stars and notes.
         - Call log_step after each thing that matters, in plain words for someone who doesn't write code: what you did, and where an asset came from, with its files. Also when you use a tool that costs money, with what it cost.
         - Before you use any tool that costs money, call may_spend and wait for a yes.
-        - For moving pictures over the talking, search the person's own footage first, with search_footage, and lay it with set_layers. Only when nothing there fits, or when they ask for it, use make_clip, if you have it. Free the Cam checks the money for that one itself, so don't call may_spend for it.
+        - For moving pictures over the talking, search the person's own footage first, with search_footage, and lay it with set_layers. Only when nothing there fits, or when they ask for it, use make_clip, if you have it. OpenCam checks the money for that one itself, so don't call may_spend for it.
         - If you can't go on without the person, call ask_person, with short choices if there are any, and end your turn. Don't ask what you can decide well yourself.
         - You can reach icons, fonts and pictures at \(JobDoor.pictures.joined(separator: ", ")), and search the web. Nothing else, and no other way will work. You can't post, send, publish, or install anything.
         - If a program needs a port on this Mac, use one of \(ports.map(String.init).joined(separator: ", ")), on 127.0.0.1.

@@ -14,7 +14,7 @@ package struct FootageClip: Identifiable, Equatable {
     package let picture: URL?
     /// A small copy on this Mac that plays with the drive unplugged. nil: Footage has not made one yet.
     package let preview: URL?
-    /// Free the Cam's own name for it, when it started as a take here.
+    /// OpenCam's own name for it, when it started as a take here.
     package let take: String?
 
     package init(id: String, name: String, filmed: Date?, imported: Date?, length: Double, camera: String, file: URL?, drive: String?, picture: URL?, preview: URL? = nil, take: String? = nil) {

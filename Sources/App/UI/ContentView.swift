@@ -321,12 +321,12 @@ private struct Notices: View {
             if let offer = model.cameraOffer, model.state == .idle, model.lineUp == nil {
                 notice(offer.text, .plain) {
                     Button("Attach") { model.attach(offer) }.focusable(false).howTo("Attach the camera file", "Lines it up by sound. You check it before anything changes.")
-                    Button("Not this one") { model.notNow(offer) }.focusable(false).help("Stops asking about this clip until you open Free the Cam again.")
+                    Button("Not this one") { model.notNow(offer) }.focusable(false).help("Stops asking about this clip until you open OpenCam again.")
                 }
             }
             if model.ownCard, !model.reminded, model.state == .idle, model.edit == nil || model.over != nil {
                 notice("Press record on your camera first.", .plain) {
-                    Button("Dismiss") { model.reminded = true }.focusable(false).help("Hides this until you open Free the Cam again.")
+                    Button("Dismiss") { model.reminded = true }.focusable(false).help("Hides this until you open OpenCam again.")
                 }
             }
             UpdateNotice(model: model, updater: model.updater)
@@ -350,7 +350,7 @@ private struct Notices: View {
                 }
             }
             if !model.micAllowed {
-                notice("Free the Cam is not allowed to use the microphone", .bad) {
+                notice("OpenCam is not allowed to use the microphone", .bad) {
                     SettingsButton(pane: "Privacy_Microphone")
                 }
             }

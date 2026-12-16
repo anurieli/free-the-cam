@@ -133,7 +133,7 @@ final class SoundsTests: XCTestCase {
             XCTAssertEqual(($0 as? RecorderError)?.message, "That file has less than 30 seconds of clear talking, so there's nothing to match.")
         }
         XCTAssertThrowsError(try Sounds.fromRecording(dir.appendingPathComponent("nothing.wav"))) {
-            XCTAssertEqual(($0 as? RecorderError)?.message, "That file has no sound Free the Cam can read.")
+            XCTAssertEqual(($0 as? RecorderError)?.message, "That file has no sound OpenCam can read.")
         }
     }
 }

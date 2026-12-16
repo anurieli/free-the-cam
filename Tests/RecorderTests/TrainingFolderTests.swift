@@ -274,7 +274,7 @@ final class TrainingFolderTests: XCTestCase {
         try fm.createDirectory(at: place, withIntermediateDirectories: true)
         let day = Date(timeIntervalSince1970: 1_800_000_000)
         let copy = try t.export(to: place, runsLines: "{\"id\":1}\n", day: day)
-        XCTAssertEqual(copy.lastPathComponent, "free-the-cam-training-2027-01-15")
+        XCTAssertEqual(copy.lastPathComponent, "opencam-training-2027-01-15")
         XCTAssertEqual(read(copy.appendingPathComponent("scripts/runs.jsonl")), "{\"id\":1}\n")
         XCTAssertEqual(read(copy.appendingPathComponent("scripts/runs/a.json")), "{}")
         XCTAssertEqual(read(copy.appendingPathComponent("clean-up/older.jsonl")), "{\"n\":0}\n")
@@ -284,8 +284,8 @@ final class TrainingFolderTests: XCTestCase {
         XCTAssertFalse(exists(t.scripts.appendingPathComponent("runs.jsonl")))
         // The same day again.
         let again = try t.export(to: place, runsLines: "", day: day)
-        XCTAssertEqual(again.lastPathComponent, "free-the-cam-training-2027-01-15 2")
-        XCTAssertEqual(try t.export(to: place, runsLines: "", day: day).lastPathComponent, "free-the-cam-training-2027-01-15 3")
+        XCTAssertEqual(again.lastPathComponent, "opencam-training-2027-01-15 2")
+        XCTAssertEqual(try t.export(to: place, runsLines: "", day: day).lastPathComponent, "opencam-training-2027-01-15 3")
     }
 
     func testExportWithNothingKeptStillMakesAFolder() throws {
@@ -302,7 +302,7 @@ final class TrainingFolderTests: XCTestCase {
         let file = dir.appendingPathComponent("a file")
         try write("x", file)
         XCTAssertThrowsError(try t.export(to: file, runsLines: ""))
-        XCTAssertEqual(names(dir).filter { $0.hasPrefix("free-the-cam") }, [])
+        XCTAssertEqual(names(dir).filter { $0.hasPrefix("opencam") }, [])
     }
 
     // MARK: Clear

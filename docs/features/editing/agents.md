@@ -4,7 +4,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 
 ## Rules
 
-- `free-the-cam-mcp` is inside the app. It speaks MCP over standard input and output, opens no port, and ends with the program that started it.
+- `opencam-mcp` is inside the app. It speaks MCP over standard input and output, opens no port, and ends with the program that started it.
 - Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars`, `rename_take`, `get_notes`, `add_note`, `get_color`, `set_color`, `get_layers`, `set_layers`, `start_recording`, `pause_recording`, `resume_recording`, `stop_recording`, `recording_status`, `import_video` and `attach_camera_file`, for [ideas](../ideas.md) `list_ideas`, `get_idea`, `add_idea` and `update_idea`, and for [jobs](../jobs.md) `start_job`, `log_step`, `may_spend`, `ask_person`, `finish_job`, `list_jobs` and `get_job`. `search_footage` looks through the person's own clips. A job the app runs also has `make_clip`. It never gives out or changes video or sound.
 - `list_takes` also gives where each take's video is, its exports folder, and what is in it. It says where files are, never what is in them. Its instructions tell Claude to put a finished edit in that folder as `<take>_<kind>_vN`, counting up, and never to replace one. The person finds it under Exports in the take's menu.
 - It never changes a take. It leaves a note in `~/Library/Application Support/Free the Cam/Agents`, and the app takes it in within a few seconds, whether the take is open or not. While recording, or when the app is closed, notes wait. After a week, a note for a take that can't be found is thrown away.
@@ -18,7 +18,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 - It doesn't record while something else is being exported, imported or asked about. It doesn't ask macOS for permission on its own.
 - `import_video` copies one video into a project that exists, and the original stays. It doesn't open the editor.
 - `attach_camera_file` lines a file up by sound and gives each part between pauses as `sure`, `check` or `none`. The sheet stays open for the person to confirm. It is confirmed by itself only with Let agents edit directly on, and every part `sure`.
-- Connect adds one entry to a program's settings, only when it's clicked. For the Claude app, the file is copied first and everything else in it stays. If it can't be read, it isn't touched. Claude Code changes its own file.
+- Connect adds one entry to a program's settings, only when it's clicked. For the Claude app, the file is copied first and everything else in it stays. If it can't be read, it isn't touched. Claude Code changes its own file. A connection made before 1.72, called `free-the-cam`, is moved to `opencam` the first time the app opens. One the person never made is left alone.
 - A program can point at transcript lines or words instead of times. Lines keep their numbers when something is cut.
 - What was recorded into a take in place of something else isn't in the transcript it gets.
 - `get_color` shows the color of both cameras, the looks and the LUTs there are, and only looks. `set_color` changes one camera's color, and only what it is given. It needs Let agents edit directly, like every other edit, and the person can undo it. Color is never in the recording.
@@ -58,6 +58,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 | 2026-12-15 | What a session of the person's own made from a take left no trace in the app. | The tools for jobs. |
 | 2026-12-15 | An agent could cut a take but not lay anything over it. | `get_layers` and `set_layers`, under the same switch and left as the same kind of note. |
 | 2026-12-15 | To use the person's own clips, Claude had to be given paths. | `search_footage`, which gives ids. |
+| 2026-12-16 | The app's file and its program for Claude got new names, which would break every connection already made. | The app moves them by itself. |
 
 ## Code
 

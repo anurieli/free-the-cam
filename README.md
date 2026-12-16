@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="112" alt="The OpenCam icon: a glass camera on a blue to orange sky">
+
 # OpenCam
 
 ![OpenCam](docs/images/film-title.jpg)
@@ -165,9 +167,9 @@ Marks are notes for your edit. Marks and edits never change your recording.
 
 ## Install
 
-OpenCam used to be called Free the Cam. The app, and the pictures above, still show the old name until the next versions.
+OpenCam used to be called Free the Cam. Some pictures above still show the old name.
 
-1. Download the zip from the [latest release](https://github.com/anurieli/opencam/releases/latest) and open it.
+1. Download the zip from the [latest release](https://github.com/theopencam/opencam/releases/latest) and open it.
 2. Drag the app into your Applications folder.
 3. Open it. macOS says it can't check the app, because it isn't signed with a paid Apple account. Click Done.
 4. Open System Settings, then Privacy & Security. Scroll down and click Open Anyway. You only do this once for each version.
@@ -179,10 +181,10 @@ Say yes when macOS asks for the camera and mic.
 This gets you the newest version. The download is often older, so some of what's on this page may not be in it yet. You need Xcode.
 
 ```bash
-git clone https://github.com/anurieli/opencam.git
+git clone https://github.com/theopencam/opencam.git
 cd opencam
 scripts/bundle.sh
-open ~/Applications/"Free the Cam.app"
+open ~/Applications/"OpenCam.app"
 ```
 
 macOS may ask for the camera and mic again after you rebuild.

@@ -382,7 +382,7 @@ extension AppModel {
 
 /// What to tell an agent that is going to edit a take.
 enum Handoff {
-    static let format = "https://github.com/anurieli/free-the-cam/blob/main/docs/FORMAT.md"
+    static let format = "https://github.com/theopencam/opencam/blob/main/docs/FORMAT.md"
 
     /// The newest raw package, if the take wasn't changed since.
     static func latest(_ name: String, in place: URL, after document: URL, transcript: Bool) -> URL? {
@@ -454,7 +454,7 @@ enum Handoff {
             lines.append("And the lessons from earlier rounds, which win over anything else: \(training.overlayLessons.path)")
         }
         let place = folder.deletingLastPathComponent().path
-        lines.append("Save the result in a new folder in \(place) named \(name)_overlays_vN, the next number up, never replacing one: the finished video as an .mp4, and the caption for posting as caption.md. It then shows in the take's Exports in Free the Cam.")
+        lines.append("Save the result in a new folder in \(place) named \(name)_overlays_vN, the next number up, never replacing one: the finished video as an .mp4, and the caption for posting as caption.md. It then shows in the take's Exports in OpenCam.")
         lines.append("When I give you notes on it, add each one to the top of the lessons file as a dated line, so I never have to say it twice.")
         return lines
     }

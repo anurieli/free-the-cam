@@ -372,10 +372,16 @@ final class AgentTests: XCTestCase {
         try AgentClient.rewrite(file, program: "/A b/mcp")
         XCTAssertEqual(AgentClient.connected(try Data(contentsOf: file)), "/A b/mcp")
         XCTAssertEqual(try fm.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int, 0o600)
-        let copies = try fm.contentsOfDirectory(at: notes, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.contains("before-free-the-cam") }
+        let copies = try fm.contentsOfDirectory(at: notes, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.contains("before-opencam") }
         XCTAssertEqual(try copies.map { try Data(contentsOf: $0) }, [was])
         try AgentClient.rewrite(file, program: nil)
         XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary, try JSONSerialization.jsonObject(with: was) as? NSDictionary)
+        // One from before the app's new name gives way to the new one.
+        try Data(#"{"mcpServers":{"x":{"command":"y"},"free-the-cam":{"command":"/old"}}}"#.utf8).write(to: file)
+        XCTAssertNil(AgentClient.connected(try Data(contentsOf: file)))
+        XCTAssertEqual(AgentClient.connected(try Data(contentsOf: file), as: AgentClient.oldEntry), "/old")
+        try AgentClient.rewrite(file, program: "/new")
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary, ["mcpServers": ["x": ["command": "y"], "opencam": ["command": "/new", "args": [String]()] as [String: Any]]] as NSDictionary)
         // There is none yet.
         let new = notes.appendingPathComponent("new.json")
         try AgentClient.rewrite(new, program: "/m")

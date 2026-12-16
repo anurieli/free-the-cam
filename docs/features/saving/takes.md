@@ -13,7 +13,7 @@ Find, name, sort and trash what you recorded.
 - Trash means the macOS Trash. Put it back works.
 - Trashing a take takes everything the app made for it: video, sound, screens, parts, exports, edits and saved transcripts. A part another take plays stays.
 - The message says how much space emptying the Trash frees. If Footage has a copy on this Mac, it says so and shows it in Finder.
-- If Footage has copies of takes that are being deleted, the person picks: only from Free the Cam, which is the default, or everywhere. The question lists what goes and how much space it takes, with a warning in red.
+- If Footage has copies of takes that are being deleted, the person picks: only from OpenCam, which is the default, or everywhere. The question lists what goes and how much space it takes, with a warning in red.
 - Everywhere runs Footage's own `footage trash`, which checks that each copy is byte for byte the same, and moves it to the Trash. Footage's copies go first. If one can't, nothing is deleted. Put it back brings back both.
 - Nothing on a camera's card is touched. Only the person's click does this, never an agent. A Footage that can't do it isn't asked, and then this isn't offered.
 - Takes are cards in the Cutting room: the picture fills the card, the length is in a corner, and the version of the finished video (v2) in another once there is one. Nothing else lies on the picture until the mouse is on it.

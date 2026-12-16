@@ -197,7 +197,7 @@ final class JobEngineTests: XCTestCase {
         engine.quit()
         XCTAssertEqual(JobSandbox.processes(one), [])
         XCTAssertEqual(job(one).state, .stopped)
-        XCTAssertTrue(job(one).doing!.hasPrefix("Free the Cam was closed"))
+        XCTAssertTrue(job(one).doing!.hasPrefix("OpenCam was closed"))
         XCTAssertEqual(job(two).state, .waiting, "what waited still does")
         engine = make()
         engine.recover()
@@ -415,7 +415,7 @@ final class JobEngineTests: XCTestCase {
     if ($told =~ /LOGIN/) { out({type=>'result', subtype=>'success', is_error=>JSON::PP::true, total_cost_usd=>0, result=>'Invalid API key · Please run /login'}); exit 1 }
     # The app's tools, over the same line as the real one.
     my $c = decode_json(do { open(my $f, '<', $a{'--mcp-config'}) or die; local $/; <$f> });
-    my ($nc, @nc) = ($c->{mcpServers}{'free-the-cam'}{command}, @{$c->{mcpServers}{'free-the-cam'}{args}});
+    my ($nc, @nc) = ($c->{mcpServers}{'opencam'}{command}, @{$c->{mcpServers}{'opencam'}{args}});
     socketpair(my $me, my $it, AF_UNIX, SOCK_STREAM, PF_UNSPEC) or die;
     if (!fork) { close $me; open(STDIN, '<&', $it); open(STDOUT, '>&', $it); exec $nc, @nc; exit 1 }
     close $it; $me->autoflush(1);

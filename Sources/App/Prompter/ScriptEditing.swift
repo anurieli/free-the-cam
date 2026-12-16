@@ -199,7 +199,7 @@ struct PrompterHeader: View {
             .focusable(false)
             .disabled(!voice.isAvailable)
             .howTo("Follow Voice", voice.isAvailable ? HelpCatalog.voiceTip
-                  : "To use Follow Voice, allow Free the Cam under Speech Recognition in System Settings.")
+                  : "To use Follow Voice, allow OpenCam under Speech Recognition in System Settings.")
     }
 
     @ViewBuilder private func name(_ shown: String) -> some View {

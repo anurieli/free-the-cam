@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Free the Cam</string>
+	<string>OpenCam</string>
 	<key>CFBundleExecutable</key>
 	<string>Recorder</string>
 	<key>CFBundleIconFile</key>
@@ -22,13 +22,13 @@
 	<key>CFBundleIdentifier</key>
 	<string>local.recorder</string>
 	<key>CFBundleName</key>
-	<string>Free the Cam</string>
+	<string>OpenCam</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.71</string>
+	<string>1.72</string>
 	<key>CFBundleVersion</key>
-	<string>83</string>
+	<string>84</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSAppTransportSecurity</key>
@@ -37,16 +37,16 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Free the Cam shows and records your camera.</string>
+	<string>OpenCam shows and records your camera.</string>
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Free the Cam records your mic.</string>
+	<string>OpenCam records your mic.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Free the Cam listens on this Mac so the teleprompter can follow you.</string>
+	<string>OpenCam listens on this Mac so the teleprompter can follow you.</string>
 </dict>
 </plist>

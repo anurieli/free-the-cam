@@ -111,7 +111,7 @@ final class IdeaToolsTests: XCTestCase {
 
     /// Two copies of the real MCP program, and this one, all changing and adding at once. Everything each of them did is there after.
     func testTwoProgramsAtOnce() throws {
-        let program = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("free-the-cam-mcp")
+        let program = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("opencam-mcp")
         try XCTSkipUnless(fm.isExecutableFile(atPath: program.path), "No MCP program beside the tests")
         try Data("---\ntitle: Shared\nmine: stays\n---\n\nBefore.\n".utf8).write(to: at("new/shared.md"))
         let id = try store.update("file:idea/shared.md", .init()).id, each = 25

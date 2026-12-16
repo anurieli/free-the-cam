@@ -2,6 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.72 (2026-12-16)
+
+- Free the Cam is now OpenCam: the app, its window, menus, help and docs (ARI-652).
+- A new icon: a glass camera on a blue to orange sky.
+- An update renames the app's file by itself, once. Takes, settings, keys, expansions and everything else the app saved stay where they were, so their folder in Application Support still has the old name.
+- Claude Code and the Claude app, if you connected them, are moved to the new name the first time it opens. Start a new Claude session after that.
+- The program for Claude is now `opencam-mcp`, and its tools start with `mcp__opencam__`.
+- The code is at github.com/theopencam/opencam. The old links still work.
+
 ## 1.71 (2026-12-16)
 
 - Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. Each gets a row in the sidebar once there is something to show. The app opens at Home if Home had something last time, else at Record as before. Home also has the Library's new clips and your jobs: what is being worked on, what has a question, and what is ready to look at.

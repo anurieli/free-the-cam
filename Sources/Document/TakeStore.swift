@@ -96,7 +96,7 @@ package struct TakeDocument: Codable, Equatable {
 
 package struct NewerFile: LocalizedError {
     package init() {}
-    package var errorDescription: String? { "This was saved by a newer version of Free the Cam." }
+    package var errorDescription: String? { "This was saved by a newer version of OpenCam." }
 }
 
 /// Reads and writes take documents. Any thread.

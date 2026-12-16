@@ -97,7 +97,7 @@ final class AppModel: ObservableObject {
     func copyCameraReport() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("Free the Cam \(version)\n\(engine.report)", forType: .string)
+        NSPasteboard.general.setString("OpenCam \(version)\n\(engine.report)", forType: .string)
         show("Camera details copied")
     }
     let scripts = ScriptLibrary()

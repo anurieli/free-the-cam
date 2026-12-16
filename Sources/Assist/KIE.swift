@@ -366,6 +366,6 @@ package enum KIEKey {
         let data = Data(clean.utf8)
         let changed = SecItemUpdate(what as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         guard changed == errSecItemNotFound else { return changed == errSecSuccess }
-        return SecItemAdd(what.merging([kSecValueData as String: data, kSecAttrLabel as String: "Free the Cam, KIE"]) { $1 } as CFDictionary, nil) == errSecSuccess
+        return SecItemAdd(what.merging([kSecValueData as String: data, kSecAttrLabel as String: "OpenCam, KIE"]) { $1 } as CFDictionary, nil) == errSecSuccess
     }
 }

@@ -11,7 +11,7 @@ struct FootageAssets: LayerAssets {
     let library: @MainActor @Sendable () -> LibraryModel?
 
     func clip(_ id: String, original: Bool) async -> LayerSource {
-        await library()?.source(id, original: original) ?? .missing("Open Free the Cam again to find it.")
+        await library()?.source(id, original: original) ?? .missing("Open OpenCam again to find it.")
     }
 }
 

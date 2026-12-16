@@ -30,7 +30,7 @@ extension AppModel {
         case .attach: return await attach(r, mayCut)
         case .start, .pause, .resume, .stop:
             // Checked by the program that asks too. This is the one that counts.
-            guard mayRecord else { return .no("Recording is off for agents. Only the person can turn on Let agents start recordings, in Free the Cam's AI settings.") }
+            guard mayRecord else { return .no("Recording is off for agents. Only the person can turn on Let agents start recordings, in OpenCam's AI settings.") }
         }
         switch r.what {
         case .start: return await start(r)
@@ -49,7 +49,7 @@ extension AppModel {
 
     private func status(_ mayRecord: Bool, _ message: String? = nil) -> AgentAnswer {
         let name = asked != nil ? "countdown" : warming ? "starting" : state == .recording ? "recording" : state == .paused ? "paused" : state == .finishing || placing || liveMovie != nil ? "saving" : "idle"
-        var out = AgentAnswer(message ?? (name == "idle" ? "Free the Cam is open. Nothing is being recorded." : "Free the Cam is open."))
+        var out = AgentAnswer(message ?? (name == "idle" ? "OpenCam is open. Nothing is being recorded." : "OpenCam is open."))
         out.state = name
         if isTaking { out.seconds = (engine.currentTime * 10).rounded() / 10 }
         if let movie = over?.take.movie ?? liveMovie { out.take = AgentLibrary.id(movie) }
@@ -74,10 +74,10 @@ extension AppModel {
     }
 
     private func start(_ r: AgentRequest) async -> AgentAnswer {
-        guard state == .idle, liveMovie == nil, asked == nil, over == nil, !warming, !placing else { return .no("Free the Cam is already recording, or still saving.") }
-        guard prepared, cameraAllowed, micAllowed else { return .no("Free the Cam isn't allowed to use the camera and the microphone yet. The person can allow it in System Settings.") }
-        guard let window, window.attachedSheet == nil, NSApp.modalWindow == nil, lineUp == nil, prompter.draft == nil else { return .no("The person is in the middle of something in Free the Cam. Nothing was recorded.") }
-        guard !exporting, importing?.running != true else { return .no("Free the Cam is exporting or importing. Try again when it's done.") }
+        guard state == .idle, liveMovie == nil, asked == nil, over == nil, !warming, !placing else { return .no("OpenCam is already recording, or still saving.") }
+        guard prepared, cameraAllowed, micAllowed else { return .no("OpenCam isn't allowed to use the camera and the microphone yet. The person can allow it in System Settings.") }
+        guard let window, window.attachedSheet == nil, NSApp.modalWindow == nil, lineUp == nil, prompter.draft == nil else { return .no("The person is in the middle of something in OpenCam. Nothing was recorded.") }
+        guard !exporting, importing?.running != true else { return .no("OpenCam is exporting or importing. Try again when it's done.") }
         let wanted: String?
         do { wanted = try project(r.project) } catch { return .no(error.localizedDescription) }
 
@@ -99,7 +99,7 @@ extension AppModel {
             restCamera()
             return .no(why)
         }
-        let cancelled = "The person cancelled it. Nothing was recorded.", unseen = "Free the Cam's window can't be seen, so nothing was recorded. Ask the person to open it."
+        let cancelled = "The person cancelled it. Nothing was recorded.", unseen = "OpenCam's window can't be seen, so nothing was recorded. Ask the person to open it."
         for _ in 0..<20 where !isSeen && asked?.id == mine.id { try? await Task.sleep(for: .milliseconds(100)) }
         guard isSeen else { return undo(unseen) }
         guard asked?.id == mine.id else { return undo(cancelled) }
@@ -158,13 +158,13 @@ extension AppModel {
 
     private func video(_ path: String?) throws -> URL {
         let url = URL(fileURLWithPath: path ?? "").resolvingSymlinksInPath()
-        guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { throw TakeLibrary.Problem("There is no file at \(path ?? ""), or Free the Cam may not open it.") }
-        guard Importer.isVideo(url) else { throw TakeLibrary.Problem("Free the Cam opens MOV, MP4 and M4V.") }
+        guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { throw TakeLibrary.Problem("There is no file at \(path ?? ""), or OpenCam may not open it.") }
+        guard Importer.isVideo(url) else { throw TakeLibrary.Problem("OpenCam opens MOV, MP4 and M4V.") }
         return url
     }
 
     private func bring(_ r: AgentRequest) async -> AgentAnswer {
-        guard state == .idle, liveMovie == nil, asked == nil, !warming else { return .no("Free the Cam is recording. Import it when that's done.") }
+        guard state == .idle, liveMovie == nil, asked == nil, !warming else { return .no("OpenCam is recording. Import it when that's done.") }
         do {
             let url = try video(r.path), project = try project(r.project)
             showTakes = true
@@ -177,8 +177,8 @@ extension AppModel {
     }
 
     private func attach(_ r: AgentRequest, _ mayCut: Bool) async -> AgentAnswer {
-        guard state == .idle, liveMovie == nil, asked == nil, over == nil, !warming else { return .no("Free the Cam is recording. Attach it when that's done.") }
-        guard lineUp == nil, window?.attachedSheet == nil, NSApp.modalWindow == nil else { return .no("The person is in the middle of something in Free the Cam. Try again later.") }
+        guard state == .idle, liveMovie == nil, asked == nil, over == nil, !warming else { return .no("OpenCam is recording. Attach it when that's done.") }
+        guard lineUp == nil, window?.attachedSheet == nil, NSApp.modalWindow == nil else { return .no("The person is in the middle of something in OpenCam. Try again later.") }
         do {
             let url = try video(r.path), root = library.root
             func find(_ all: [TakeItem]) -> TakeItem? { all.first { AgentLibrary.id($0.movie) == r.take } }
@@ -196,7 +196,7 @@ extension AppModel {
                 lineUp = nil
                 return .no(why)
             }
-            var out = AgentAnswer("Lined up. The person has to check it in Free the Cam and click Use This Picture. Nothing is changed yet.")
+            var out = AgentAnswer("Lined up. The person has to check it in OpenCam and click Use This Picture. Nothing is changed yet.")
             out.take = r.take
             out.applied = false
             out.pieces = Self.pieces(line.parts)

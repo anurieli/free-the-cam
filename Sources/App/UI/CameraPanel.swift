@@ -141,7 +141,7 @@ struct CameraPanel: View {
     }
 
     @ViewBuilder private var reference: some View {
-        Text("Free the Cam records your mic, marks and script. Add the camera's file later.")
+        Text("OpenCam records your mic, marks and script. Add the camera's file later.")
             .font(.system(size: 13)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         row("Reference picture", [("", "Off")] + model.cameras.map { ($0.id, $0.name) }, model.cameraID ?? "") { model.selectReference($0) }
         if model.cameraID != nil {
