@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="112" alt="The OpenCam icon: a glass camera on a blue to orange sky">
+
 # OpenCam
 
 ![OpenCam](docs/images/film-title.jpg)
