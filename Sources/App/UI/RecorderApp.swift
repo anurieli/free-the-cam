@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
         Training.migrate()
+        Task { await AgentClient.moveOver(to: AgentSettings.program) }
     }
 
     /// Footage opens the Library when a camera's card is plugged in.

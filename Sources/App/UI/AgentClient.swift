@@ -6,6 +6,8 @@ enum AgentClient: String, CaseIterable {
     case code, app
 
     static let entry = "opencam"
+    /// Its name until 1.70.
+    static let oldEntry = "free-the-cam"
 
     var label: String { self == .code ? "Claude Code" : "Claude app" }
 
@@ -18,12 +20,19 @@ enum AgentClient: String, CaseIterable {
     var isInstalled: Bool { self == .code ? ClaudeCode.program != nil : FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path) }
 
     /// The program it starts now. nil: it isn't connected.
-    static func connected(_ data: Data) -> String? {
+    static func connected(_ data: Data, as entry: String = entry) -> String? {
         let all = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         return ((all?["mcpServers"] as? [String: Any])?[entry] as? [String: Any])?["command"] as? String
     }
 
-    var connected: String? { (try? Data(contentsOf: file)).flatMap(Self.connected) }
+    var connected: String? { (try? Data(contentsOf: file)).flatMap { Self.connected($0) } }
+    private var connectedBefore: String? { (try? Data(contentsOf: file)).flatMap { Self.connected($0, as: Self.oldEntry) } }
+
+    /// A program connected under the old name starts this app's again, under the new one. One the person never connected is left alone.
+    static func moveOver(to program: String) async {
+        guard FileManager.default.isExecutableFile(atPath: program) else { return }
+        for client in allCases where client.connectedBefore != nil { try? await client.set(program) }
+    }
 
     /// The settings with our entry, or without it. Everything else stays.
     static func changed(_ data: Data?, program: String?) throws -> Data {
@@ -34,6 +43,7 @@ enum AgentClient: String, CaseIterable {
         }
         if let old = all["mcpServers"], !(old is [String: Any]) { throw Trouble("Claude's settings file isn't what was expected, so nothing was changed.") }
         var servers = all["mcpServers"] as? [String: Any] ?? [:]
+        servers[oldEntry] = nil
         servers[entry] = program.map { ["command": $0, "args": [String]()] as [String: Any] }
         all["mcpServers"] = servers
         return try JSONSerialization.data(withJSONObject: all, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
@@ -57,7 +67,9 @@ enum AgentClient: String, CaseIterable {
         case .code:
             // It changes its own file, which it may be using right now.
             guard let claude = ClaudeCode.program else { throw Trouble("Claude Code isn't on this Mac.") }
-            if connected != nil { _ = try await ClaudeCode.output(of: claude, ["mcp", "remove", "--scope", "user", Self.entry], limit: 30) }
+            for (name, there) in [(Self.entry, connected), (Self.oldEntry, connectedBefore)] where there != nil {
+                _ = try await ClaudeCode.output(of: claude, ["mcp", "remove", "--scope", "user", name], limit: 30)
+            }
             if let program { _ = try await ClaudeCode.output(of: claude, ["mcp", "add", "--scope", "user", Self.entry, "--", program], limit: 30) }
         }
         guard connected == program else { throw Trouble("\(label) didn't take the change. Try again.") }

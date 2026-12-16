@@ -13,7 +13,7 @@ iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIco
 # The sheet with the laptop, the mug and the bookshelf every room is made with.
 cp -R Resources/Room "$APP/Contents/Resources/Room"
 codesign --force --deep -s "${SIGN_IDENTITY:--}" "$APP"
-if pgrep -f "$HOME/Applications/(OpenCam|Recorder).app/Contents/MacOS/Recorder" >/dev/null; then
+if pgrep -f "$HOME/Applications/(OpenCam|Free the Cam|Recorder).app/Contents/MacOS/Recorder" >/dev/null; then
   echo "OpenCam is open. Quit it first, then run this again. (Built in $APP)" >&2
   exit 1
 fi
@@ -21,4 +21,7 @@ DEST="${INSTALL_DIR:-$HOME/Applications}/OpenCam.app"
 mkdir -p "$(dirname "$DEST")"
 rm -rf "$DEST"
 ditto "$APP" "$DEST"
+# The app was Free the Cam until 1.70. Its old copy goes to the Trash, so there is only one.
+OLD="$(dirname "$DEST")/Free the Cam.app"
+if [ -d "$OLD" ]; then mv "$OLD" "$HOME/.Trash/Free the Cam $(date +%Y%m%d-%H%M%S).app"; fi
 echo "Installed $DEST"

@@ -42,6 +42,19 @@ final class UpdaterTests: XCTestCase {
         XCTAssertTrue(Updater.isWhole(app), "It's put back")
     }
 
+    func testNewName() throws {
+        let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: dir) }
+        let old = dir.appendingPathComponent("Free the Cam.app"), new = dir.appendingPathComponent("OpenCam.app")
+        try fm.createDirectory(at: old, withIntermediateDirectories: true)
+        XCTAssertEqual(Updater.renamed(old)?.lastPathComponent, "OpenCam.app")
+        XCTAssertTrue(fm.fileExists(atPath: new.path) && !fm.fileExists(atPath: old.path))
+        XCTAssertNil(Updater.renamed(new), "It has its name")
+        try fm.createDirectory(at: old, withIntermediateDirectories: true)
+        XCTAssertNil(Updater.renamed(old), "Never over another copy")
+        XCTAssertTrue(fm.fileExists(atPath: old.path))
+    }
+
     /// Only a picture for reference is given up on.
     func testReference() {
         XCTAssertTrue(CaptureEngine.givesUp(ownCard: true, isOn: true, waiting: true, silent: 4))

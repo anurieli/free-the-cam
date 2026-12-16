@@ -5,6 +5,8 @@ if CommandLine.arguments.contains("--selftest") {
     SelfTest.run(CommandLine.arguments)
 } else if CommandLine.arguments.contains("--room-check") {
     RoomCheck.run(CommandLine.arguments)
+} else if Updater.takesNewName() {
+    // It opens again under its new name.
 } else {
     RecorderApp.main()
 }
