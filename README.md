@@ -1,6 +1,6 @@
-# Free the Cam
+# OpenCam
 
-![Free the Cam](docs/images/film-title.jpg)
+![OpenCam](docs/images/film-title.jpg)
 
 **Cut the bad parts while you record, not after.**
 
@@ -10,7 +10,7 @@ You sit down to film a two minute video. You flub a line, say it again, lose you
 
 So you open an editor and watch all of it again, just to find the mistakes you already knew about when you made them. That's most of the work in editing a talking video. It isn't creative. It's taking things out.
 
-Free the Cam takes them out as you go. Flub a sentence, press `X`, say it again, keep talking. When you stop, the bad ones are already cut. One click finds the pauses, the ums and the lines you said twice.
+OpenCam takes them out as you go. Flub a sentence, press `X`, say it again, keep talking. When you stop, the bad ones are already cut. One click finds the pauses, the ums and the lines you said twice.
 
 Why on earth do we have to spend so much money to record ourselves? You have an iPhone and a mic. The basics of getting a good video out should be free. So this is a free recording studio for your Mac, with no subscription, and your recordings are saved on your own computer.
 
@@ -162,8 +162,10 @@ Marks are notes for your edit. Marks and edits never change your recording.
 
 ## Install
 
-1. Download the zip from the [latest release](https://github.com/anurieli/free-the-cam/releases/latest) and open it.
-2. Drag Free the Cam into your Applications folder.
+OpenCam used to be called Free the Cam. The app, and the pictures above, still show the old name until the next versions.
+
+1. Download the zip from the [latest release](https://github.com/anurieli/opencam/releases/latest) and open it.
+2. Drag the app into your Applications folder.
 3. Open it. macOS says it can't check the app, because it isn't signed with a paid Apple account. Click Done.
 4. Open System Settings, then Privacy & Security. Scroll down and click Open Anyway. You only do this once for each version.
 
@@ -174,8 +176,8 @@ Say yes when macOS asks for the camera and mic.
 This gets you the newest version. The download is often older, so some of what's on this page may not be in it yet. You need Xcode.
 
 ```bash
-git clone https://github.com/anurieli/free-the-cam.git
-cd free-the-cam
+git clone https://github.com/anurieli/opencam.git
+cd opencam
 scripts/bundle.sh
 open ~/Applications/"Free the Cam.app"
 ```
