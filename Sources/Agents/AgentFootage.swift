@@ -26,6 +26,32 @@ extension AgentServer {
         "annotations": ["readOnlyHint": false, "destructiveHint": false, "openWorldHint": true],
     ]
 
+    static let showClips: [String: Any] = [
+        "name": "show_clips",
+        "description": "Shows the person clips from their footage or takes of theirs, as pictures they can click. Call it when you found some for them, with the best first. It changes nothing.",
+        "inputSchema": ["type": "object", "properties": [
+            "clips": ["type": "array", "description": "At most 30.", "items": ["type": "object", "properties": [
+                "id": ["type": "string", "description": "A clip's id from search_footage, or a take's from list_takes."],
+                "start": ["type": "number", "description": "The moment that matters, in seconds from the clip's own beginning. Leave it out if it's all of it."],
+                "note": ["type": "string", "description": "Why this one, in at most ten plain words."],
+            ] as [String: Any], "required": ["id"]] as [String: Any]] as [String: Any],
+        ] as [String: Any], "required": ["clips"]] as [String: Any],
+        "annotations": ["readOnlyHint": true, "destructiveHint": false, "openWorldHint": false],
+    ]
+
+    func showClips(_ given: [String: Any]) throws -> String {
+        guard let all = given["clips"] as? [[String: Any]], !all.isEmpty else { throw Wrong(text: "clips is a list, each with an id from search_footage or list_takes.") }
+        let shown = try all.prefix(30).map { c -> Job.Shown in
+            guard let id = (c["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty, id.count <= 1000 else { throw Wrong(text: "Each clip needs its id, from search_footage or list_takes.") }
+            let start = (c["start"] as? NSNumber)?.doubleValue, note = (c["note"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return .init(id: id, start: start.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }, note: note.isEmpty ? nil : String(Secrets.strip(note).prefix(200)))
+        }
+        if let answering { answering(shown) } else if let desk, desk.mine != nil {
+            do { try desk.show(shown) } catch let t as JobTrouble { throw Wrong(text: t.text) }
+        } else { throw Wrong(text: "Only a job that OpenCam runs can show clips.") }
+        return "The person sees \(shown.count == 1 ? "it" : "them") now."
+    }
+
     func searchFootage(_ given: [String: Any]) async throws -> String {
         guard let footage else { throw Wrong(text: "There is no footage library here.") }
         let query = (given["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), section = (given["section"] as? String).flatMap { $0.isEmpty ? nil : $0 }

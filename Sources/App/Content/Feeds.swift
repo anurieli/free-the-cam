@@ -30,6 +30,15 @@ import Jobs
     func start(_ ask: JobAsk) throws
 }
 
+/// Answers questions while the person waits.
+@MainActor protocol QuickAnswerer: AnyObject {
+    /// Why it can't now. It needs Claude Code, and not the switch for background work: the person is there and asked.
+    var answerBlock: JobEngine.Block? { get }
+    /// One at a time: a new one stops the one before.
+    func ask(_ question: String, _ heard: @escaping @MainActor (QuickAsk.Event) -> Void)
+    func stopAnswer()
+}
+
 /// Where footage is.
 @MainActor protocol LibraryFeed: AnyObject {
     var changed: AnyPublisher<Void, Never> { get }
@@ -37,9 +46,14 @@ import Jobs
     /// What was filmed last, newest first, and since when.
     var newest: [HomeClip] { get }
     var since: Date? { get }
-    /// nil: it isn't in the library any more.
+    /// A clip by its id, or a take by its id. nil: it isn't there any more.
     func clip(_ id: String) -> HomeClip?
-    func open(_ id: String)
+    /// `at`: the moment to show, in seconds.
+    func open(_ id: String, at: Double?)
+}
+
+extension LibraryFeed {
+    func open(_ id: String) { open(id, at: nil) }
 }
 
 /// What the person asks Claude to do.
@@ -49,6 +63,39 @@ struct JobAsk: Equatable {
     var skill: Skill?
     var idea: Idea?
     var style: Style?
+    /// What the person put in the box.
+    var attached: [Attachment] = []
+
+    /// A question with nothing to work on. It gets an answer on the spot, not a job.
+    var isQuick: Bool { skill == nil && idea == nil && style == nil && attached.isEmpty && Home.isQuestion(sentence) }
+}
+
+/// A take, a clip or a file for Claude to work with. Pointed to, never copied.
+struct Attachment: Identifiable, Equatable {
+    enum Kind: Equatable {
+        /// Its recording.
+        case take(URL)
+        /// Its id in the Library.
+        case clip(String)
+        case file(URL)
+    }
+    var kind: Kind
+    var title: String
+
+    var id: String {
+        switch kind {
+        case let .take(movie): "take " + movie.path
+        case let .clip(id): "clip " + id
+        case let .file(url): "file " + url.path
+        }
+    }
+    var icon: String {
+        switch kind {
+        case .take: "video"
+        case .clip: "film"
+        case .file: "doc"
+        }
+    }
 }
 
 struct HomeJob: Identifiable, Equatable {
@@ -86,4 +133,6 @@ struct HomeClip: Identifiable, Equatable {
     var seconds: Double?
     /// A picture or a video.
     var picture: URL?
+    /// Its recording, when it's a take.
+    var take: URL?
 }

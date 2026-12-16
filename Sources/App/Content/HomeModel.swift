@@ -23,6 +23,20 @@ enum Home {
         return nil
     }
 
+    /// Whether this asks for an answer, and not for something to be made. "Find the best clips and make a short" is a job.
+    static func isQuestion(_ text: String) -> Bool {
+        var words = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+        if words.first == "please" { words.removeFirst() }
+        guard let first = words.first, words.count > 1 || text.contains("?") else { return false }
+        let two = words.prefix(2).joined(separator: " ")
+        if !["how about", "what about", "what if"].contains(two) {
+            if ["what", "what's", "which", "where", "where's", "when", "who", "why", "how"].contains(first) { return true }
+            if ["do i", "did i", "have i", "am i", "is there", "are there"].contains(two) { return true }
+        }
+        let making: Set = ["make", "cut", "edit", "create", "turn", "export", "render", "write", "draft", "add", "put", "build", "trim", "shorten", "caption", "generate", "design", "clean", "remove"]
+        return (["find", "list", "show"].contains(first) || text.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")) && making.isDisjoint(with: words)
+    }
+
     static func uncutToday(_ takes: [TakeItem], now: Date, calendar: Calendar = .current) -> Int {
         takes.filter { $0.partOf == nil && $0.cuts == 0 && calendar.isDate($0.date, inSameDayAs: now) }.count
     }

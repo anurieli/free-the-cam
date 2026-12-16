@@ -41,7 +41,7 @@ package final class JobEngine: @unchecked Sendable {
         package var text: String {
             switch self {
             case .off: "Turn on Let Claude work in the background to start jobs from here."
-            case .noClaude: "Jobs need Claude Code on this Mac. Install it and sign in, then try again."
+            case .noClaude: "This needs Claude Code on this Mac. Install it and sign in, then try again."
             }
         }
     }
@@ -363,9 +363,9 @@ package final class JobEngine: @unchecked Sendable {
                 said = "Waiting for you"
             default:
                 if let problem = problem ?? (finished ? nil : end?.wrong ?? (end?.heard == true ? nil : "Claude Code ended without an answer.")) {
-                    job.over(.failed, doing: Self.plain(problem))
+                    job.over(.failed, doing: ClaudeRun.plain(problem))
                     job.next = heard ? .init(.carryOn) : job.next
-                    said = Self.plain(problem)
+                    said = ClaudeRun.plain(problem)
                 } else {
                     job.over(.toReview, doing: nil)
                     job.next = nil
@@ -374,12 +374,6 @@ package final class JobEngine: @unchecked Sendable {
             }
         }
         try? JobLog.add(.init(.state, said), to: found.log)
-    }
-
-    private static func plain(_ text: String) -> String {
-        let l = text.lowercased()
-        if l.contains("/login") || l.contains("authenticat") || l.contains("oauth") || l.contains("invalid api key") { return "Claude Code isn't signed in. Open Terminal, type claude, and sign in. Then click Continue." }
-        return JobStep.clipped(text, 300)
     }
 
     /// What the job may read: its takes' media folder and exports in a project, its clips, the skill and the ones beside it. Without a skill, all of the person's.
@@ -450,22 +444,12 @@ package final class JobEngine: @unchecked Sendable {
 
         """
         try Data(shell.utf8).write(to: app.appendingPathComponent(".zshenv"), options: .atomic)
-        let config = ["mcpServers": ["opencam": ["command": "/usr/bin/nc", "args": ["-U", phone.socket.path]] as [String: Any]]]
-        try JSONSerialization.data(withJSONObject: config, options: .sortedKeys).write(to: app.appendingPathComponent("mcp.json"), options: .atomic)
+        try ClaudeRun.config(phone.socket).write(to: app.appendingPathComponent("mcp.json"), options: .atomic)
         let prompt = JobPrompt.text(job, folder: folder, lessons: job.skill.map { setup.lessons($0.name) } ?? [], ports: ports, skills: job.skill == nil ? setup.skills() : [], config: setup.config())
         try Data(prompt.utf8).write(to: app.appendingPathComponent("prompt.txt"), options: .atomic)
 
-        var environment = [
-            "HOME": setup.home.path, "USER": NSUserName(), "LOGNAME": NSUserName(), "SHELL": "/bin/zsh", "LANG": "en_US.UTF-8", "TERM": "dumb",
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin", "TMPDIR": folder.path + "/.tmp", "CLAUDE_CODE_TMPDIR": folder.path + "/.tmp", "ZDOTDIR": app.path,
-            // Its own place for what it keeps, so nothing of the person's setup is read. Empty: still signed in as they are.
-            "CLAUDE_CONFIG_DIR": folder.path + "/.session", "CLAUDE_SECURESTORAGE_CONFIG_DIR": "",
-            "HTTPS_PROXY": "http://127.0.0.1:\(port)", "NO_PROXY": "127.0.0.1,localhost",
-            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1",
-            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_CRON": "1",
-            // A render may wait for a recording to end.
-            "BASH_DEFAULT_TIMEOUT_MS": "14400000", "BASH_MAX_TIMEOUT_MS": "14400000", "MCP_TOOL_TIMEOUT": "600000",
-        ]
+        var environment = ClaudeRun.environment(folder, home: setup.home, port: port)
+        environment["ZDOTDIR"] = app.path
         if let more = setup.instead?.environment { environment.merge(more) { $1 } }
 
         var ends: [Int32] = [0, 0]
@@ -490,7 +474,7 @@ package final class JobEngine: @unchecked Sendable {
         }
         close(ends[1])
 
-        var stream = ClaudeStream(folder: folder, skill: job.skill), end = End(), left = Data(), buffer = [UInt8](repeating: 0, count: 65_536)
+        var stream = ClaudeStream(folder: folder, skill: job.skill), end = End()
         func line(_ l: Data) throws {
             guard !l.isEmpty else { return }
             try JobLines.add(Secrets.strip(line: l), to: found.raw)
@@ -500,24 +484,13 @@ package final class JobEngine: @unchecked Sendable {
                 case let .step(step):
                     try JobLog.add(step, to: found.log)
                     if step.open == true || step.kind == .said { try JobStore.change(folder) { if $0.state == .working { $0.doing = JobStep.clipped(step.title) } } }
+                case .words: break
                 case let .end(text, wrong, dollars, _): end = End(text: text, wrong: wrong, dollars: end.dollars + dollars, heard: true)
                 }
             }
             changed(run.id)
         }
-        while true {
-            let n = read(ends[0], &buffer, buffer.count)
-            if n < 0, errno == EINTR { continue }
-            guard n > 0 else { break }
-            left.append(contentsOf: buffer[0..<n])
-            while let cut = left.firstIndex(of: 10) {
-                try line(Data(left[left.startIndex..<cut]))
-                left = Data(left[left.index(after: cut)...])
-            }
-            // Something is wrong with it, and it would fill the memory.
-            guard left.count < 100_000_000 else { throw JobTrouble("Claude Code said something that couldn't be read.") }
-        }
-        if !left.isEmpty { try line(left) }
+        try ClaudeRun.lines(ends[0], line)
         process.wait(10)
         for step in stream.rest() { try JobLog.add(step, to: found.log) }
         if !end.heard, let data = try? Data(contentsOf: app.appendingPathComponent("errors.txt")), !data.isEmpty { end.wrong = Secrets.strip(String(decoding: data.prefix(2000), as: UTF8.self)) }

@@ -7,7 +7,11 @@ import XCTest
 
 /// Pictures of Home, Ideas, Skills and Styles with made-up content, when RECORDER_SHOTS names a folder.
 @MainActor final class ContentShots: XCTestCase {
-    private final class Feeds: JobsFeed, AskStarter, LibraryFeed {
+    private final class Feeds: JobsFeed, AskStarter, LibraryFeed, QuickAnswerer {
+        let answerBlock: JobEngine.Block? = nil
+        var heard: ((QuickAsk.Event) -> Void)?
+        func ask(_ question: String, _ heard: @escaping @MainActor (QuickAsk.Event) -> Void) { self.heard = heard }
+        func stopAnswer() {}
         let changed = PassthroughSubject<Void, Never>().eraseToAnyPublisher()
         let now: Date, isRead = true
         init(_ now: Date) { self.now = now }
@@ -27,6 +31,7 @@ import XCTest
         func last(skill: String) -> [PastJob] { skill == "add-captions" ? [.init(id: "5", title: "Coffee short", date: now - 86_400)] : [] }
         func stop(_ id: String) {}
         func open(_ id: String) {}
+        func open(_ id: String, at: Double?) {}
         var block: JobEngine.Block?
         func start(_ ask: JobAsk) throws {}
         var newest: [HomeClip] { (0..<6).map { .init(id: "\($0)", title: ["Pouring water", "Beans close up", "The street", "Kitchen", "Hands", "Steam"][$0], seconds: Double(8 + $0 * 7), picture: Self.picture(Double($0) / 7)) } }
@@ -88,6 +93,19 @@ import XCTest
             try await shot(SkillsView(content: content, actions: a), size, "skills" + n, side: side)
             try await shot(StylesView(content: content, actions: a), size, "styles" + n, side: side)
         }
+        content.answerer = feeds
+        let attached: [Attachment] = [.init(kind: .take(root.appendingPathComponent("REC_1.mov")), title: "The wrong first camera"), .init(kind: .clip("0"), title: "Pouring water"), .init(kind: .file(root), title: "brief.pdf")]
+        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(HomeView(content: content, library: library, actions: a, name: "Sam", attached: attached), size, "home-attached" + n, side: side) }
+        XCTAssertTrue(content.send(.init(sentence: "Find every clip where I talk about coffee")))
+        feeds.heard?(.step("Searched your footage for \u{201C}coffee\u{201D}"))
+        try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), big, "home-looking")
+        feeds.heard?(.step("Looked at your takes"))
+        feeds.heard?(.step("Read the transcript of REC_20261201_090000"))
+        feeds.heard?(.shown([.init(id: "0", start: 3, note: "You pour and say the water matters most"), .init(id: "1", start: 11, note: "Beans up close while you name the roast"), .init(id: "4", start: 2, note: "Grinding by hand"), .init(id: "5", note: "Steam over the cup")]))
+        feeds.heard?(.words("You talk about coffee in **four clips**. The best one is Pouring water, where you say the water matters more than the beans."))
+        feeds.heard?(.end(wrong: nil))
+        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), size, "home-answer" + n, side: side) }
+        content.closeAnswer()
         // Words that can't be saved, because the folder went away.
         let folder = root.appendingPathComponent("new"), away = root.appendingPathComponent("away")
         content.open = first.id

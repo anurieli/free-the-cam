@@ -25,6 +25,9 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Say what needs you, with real numbers, and hide what is empty | Home | Words and which rooms show tested, screens built |
 | Show what is being worked on, what is ready to look at and what was filmed in the last month | Home | Built, tests written, not run yet |
 | Start a job with a sentence, a skill, a style or an idea, and say why when it can't | The box on Home, Use it, Use this style, Start an edit | Built, tests written, not run yet. Never with the real Claude |
+| Give Claude a take, a clip or a file to work with | Attach, under the box on Home, or drag it onto the box | What a job gets tested. The menu and dragging built, not tried by hand |
+| Answer a question about your takes, footage and ideas, without a job, and only by looking | The box on Home, with a question | Which words are a question, the list of tools and the sandbox tested with a made-up Claude. Once with the real one, with made-up footage |
+| Show the clips and takes Claude found as pictures, and open one at its moment | Under an answer on Home, and on a job's page | What is kept tested, the tiles built |
 | Let Claude read and add ideas, and change them if you allow it | `list_ideas`, `get_idea`, `add_idea`, `update_idea` | Tested without an AI program |
 
 ## Record
@@ -627,7 +630,7 @@ Widen your take with a bigger scene made by AI. Only the area around your frame 
 Claude makes something from your takes in the background, and you can see everything it does.
 
 - **Let Claude work in the background**: In Settings, AI, Overlays. It's off until you turn it on, and needs Claude Code on this Mac. A job can read the takes you give it, search your footage by title, tags and what was said, and save only in its own folder. It can't change a recording, post, or send for you. What it reads and finds goes to Anthropic.
-- **Jobs**: On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu.
+- **Jobs**: On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Clips a job found are on its page, and a click opens one. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu.
 - **Answer a question**: A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile.
 - **A job's page**: Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost.
 - **Change what a job made**: Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Your words are kept as a lesson for that skill, so you don't say them twice.
@@ -686,6 +689,8 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 - **How the studio is laid out**: It follows ICM, the Interpretable Context Methodology by Jake Van Clief and David McDermott: folders with numbers are the steps, and a short CONTEXT.md in each says what to read, what to do and what to leave there. So Claude, or any AI you open the folder with, knows where it is. In ICM each step hands on files. Here the whole idea moves to the next folder.
 - **Logs of every job**: When a job ends, the studio's logs folder gets a page with what you asked, each step, the files and the cost. Passwords and keys that can be recognized are taken out. The page is written again if the job goes on.
 - **Home**: What needs you, what is being worked on, what was filmed in the last month and which ideas wait. Click anything to open it. A part with nothing in it isn't shown.
+- **Ask a question on Home**: Type a question in the box, like What have I not used yet? or Find every clip where I talk about coffee. Claude looks in your takes, your footage and your ideas, and answers right there. It can only look. Click a clip it found to open it at that moment. Make it a job gives it more time. It needs Claude Code, and works with jobs off.
+- **Attach a take, clip or file**: Click Attach under the box: your latest take, other recent takes, new clips, or a file. Or drag one onto the box. A job with a take goes in that take's project. It can edit that take, and what it makes goes in the take's exports.
 - **Start a job from Home**: Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.
 - **Ideas**: Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back.
 - **Write down an idea**: Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas.
@@ -784,6 +789,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.75**: The box on Home does more. Attach a take, a clip or a file, and Claude works on it. Ask a question and the answer is right there, with the clips it found as pictures.
 - **Version 1.74**: One studio folder: OpenCam makes the folders for your ideas, skills and styles, and you pick where. Each has a short guide for Claude, and every job leaves a page with its steps and cost in logs.
 - **Version 1.73**: Footage, which copies your camera's card and fills the Library, now comes with OpenCam's code, free for everyone. If you don't have it, Settings, AI, Footage has a link to get it.
 - **Version 1.72**: Free the Cam is now OpenCam, with a new icon. Your takes and settings are where they were. If Claude was connected, start a new Claude session.

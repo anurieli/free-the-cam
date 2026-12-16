@@ -19,6 +19,7 @@ package enum JobStory {
         out.append("- Full log: \(f.log.path)")
         if let summary = (try? String(contentsOf: f.summary, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines), !summary.isEmpty { out += ["", "## What came of it", "", summary] }
         if !job.results.isEmpty { out += ["", "## Made", ""] + job.results.map { "- Version \($0.version): \(f.place(of: $0).path)" + ($0.note.map { ". Asked for: \(short($0))" } ?? "") } }
+        if let shown = job.shown, !shown.isEmpty { out += ["", "## Found", ""] + shown.map { "- \(line($0.id))" + ($0.start.map { " at \(Int($0)) s" } ?? "") + ($0.note.map { ": \(short($0))" } ?? "") } }
         if !steps.isEmpty { out += ["", "## Steps", ""] }
         for (n, s) in steps.enumerated() {
             var about = [s.at.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "en_GB")))]

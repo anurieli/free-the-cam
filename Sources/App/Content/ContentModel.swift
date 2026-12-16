@@ -48,10 +48,14 @@ enum ContentRoom: String, CaseIterable, Identifiable {
 
     weak var jobs: JobsFeed? { didSet { listen() } }
     weak var starter: AskStarter? { didSet { objectWillChange.send() } }
+    weak var answerer: QuickAnswerer? { didSet { objectWillChange.send() } }
     weak var library: LibraryFeed? { didSet { listen() } }
 
-    /// Something was to start and couldn't.
+    /// The last question and its answer. It stays until it's closed, or something else is asked.
+    @Published private(set) var answer: QuickAnswer?
+    /// Something was to start, or a question to be answered, and couldn't.
     @Published private var wanted = false
+    @Published private var asking = false
     private var asked: (ask: JobAsk, at: Date)?
     let defaults: UserDefaults
     private var feeds: Set<AnyCancellable> = [], settings: AnyCancellable?, saved: AnyCancellable?, quits: AnyCancellable?
@@ -141,13 +145,50 @@ enum ContentRoom: String, CaseIterable, Identifiable {
     // MARK: Jobs
 
     /// Why the last job didn't start, as long as that is still so.
-    var blocked: JobEngine.Block? { wanted ? starter?.block : nil }
-    func dropBlocked() { wanted = false }
+    var blocked: JobEngine.Block? { asking ? answerer?.answerBlock : wanted ? starter?.block : nil }
+    func dropBlocked() { (wanted, asking) = (false, false) }
+
+    /// What was typed in Home's box: a question is answered, anything else is a job. false: the room says why not, and the words stay.
+    func send(_ ask: JobAsk) -> Bool {
+        guard ask.isQuick, answerer != nil else {
+            guard start(ask) else { return false }
+            closeAnswer()
+            return true
+        }
+        return self.ask(ask.sentence)
+    }
+
+    func ask(_ question: String) -> Bool {
+        guard let answerer else { return false }
+        (wanted, asking) = (false, answerer.answerBlock != nil)
+        guard !asking else { return false }
+        problem = nil
+        let new = QuickAnswer(question: question)
+        answer = new
+        answerer.ask(question) { [weak self] event in
+            // Something else was asked since.
+            guard self?.answer?.id == new.id else { return }
+            self?.answer?.hear(event)
+        }
+        return true
+    }
+
+    func closeAnswer() {
+        guard let was = answer else { return }
+        answer = nil
+        if !was.isDone { answerer?.stopAnswer() }
+    }
+
+    /// The same question, with the time a job has.
+    func makeAnswerAJob() {
+        guard let answer, start(.init(sentence: answer.question)) else { return }
+        closeAnswer()
+    }
 
     /// false: it didn't start, and the room says why.
     @discardableResult func start(_ ask: JobAsk, now: Date = Date()) -> Bool {
         guard let starter else { return false }
-        wanted = starter.block != nil
+        (wanted, asking) = (starter.block != nil, false)
         guard !wanted else { return false }
         // The second half of a double click.
         if let asked, asked.ask == ask, now.timeIntervalSince(asked.at) < 2 { return false }
@@ -235,6 +276,27 @@ enum ContentRoom: String, CaseIterable, Identifiable {
                 return idea.hasScript ? idea : try store.update(id, .init(script: text, seen: idea.version))
             }
             if let new, recording?.id == id { recording = (new.id, name) }
+        }
+    }
+}
+
+/// A question on Home, and what Claude says to it.
+struct QuickAnswer: Identifiable, Equatable {
+    let id = UUID()
+    let question: String
+    var words = ""
+    /// What it looked at, in order, each once.
+    var steps: [String] = []
+    var shown: [Job.Shown] = []
+    var isDone = false
+    var problem: String?
+
+    mutating func hear(_ event: QuickAsk.Event) {
+        switch event {
+        case let .step(s): if !steps.contains(s) { steps.append(s) }
+        case let .words(w): words = w
+        case let .shown(s): shown = Job.Shown.joined(shown, s, most: 30)
+        case let .end(wrong): (isDone, problem) = (true, wrong)
         }
     }
 }

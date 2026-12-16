@@ -1,3 +1,4 @@
+import Agents
 import AVFoundation
 import Combine
 import Foundation
@@ -111,15 +112,30 @@ import Jobs
     var block: JobEngine.Block? { jobs.block }
 
     func start(_ ask: JobAsk) throws {
-        var more: [Job.Input] = []
+        var more: [Job.Input] = [], takes = (ask.idea?.linked[.takes] ?? []).compactMap(take)
+        for a in ask.attached {
+            switch a.kind {
+            case let .take(movie):
+                guard FileManager.default.fileExists(atPath: movie.path) else { throw JobTrouble("\(a.title) isn't there any more. Take it off, or pick another.") }
+                if !takes.contains(movie) { takes.append(movie) }
+            case let .clip(id):
+                guard let c = clip(id) else { throw JobTrouble("\(a.title) isn't in your Library any more. Take it off, or pick another.") }
+                guard let file = c.plays else { throw JobTrouble("\(a.title) is on a drive that isn't plugged in\(c.drive.map { ": \($0)" } ?? "").") }
+                more.append(.init(kind: .clip, id: c.id, path: file.path, title: c.label))
+            case let .file(url):
+                guard FileManager.default.fileExists(atPath: url.path) else { throw JobTrouble("\(a.title) isn't there any more. Take it off, or pick another.") }
+                more.append(.init(kind: .file, path: url.path, title: a.title))
+            }
+        }
+        let has = Set(more.compactMap(\.id))
         if let idea = ask.idea {
             more.append(.init(kind: .idea, id: idea.id, path: idea.file.path, title: idea.title))
             // A script can be in a file beside it.
             if let folder = idea.folder { more += idea.scriptFiles.map { .init(kind: .file, path: folder.appendingPathComponent($0).path, title: $0) } }
-            more += (idea.linked[.clips] ?? []).compactMap(clip).compactMap { c in c.plays.map { .init(kind: .clip, id: c.id, path: $0.path, title: c.label) } }
+            more += (idea.linked[.clips] ?? []).filter { !has.contains($0) }.compactMap(clip).compactMap { c in c.plays.map { .init(kind: .clip, id: c.id, path: $0.path, title: c.label) } }
         }
         if let style = ask.style { more.append(.init(kind: .file, path: style.file.path, title: style.name)) }
-        try jobs.start(ask.sentence, takes: (ask.idea?.linked[.takes] ?? []).compactMap(take), more: more,
+        try jobs.start(ask.sentence, takes: takes, more: more,
                        skill: ask.skill.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) })
     }
 }
@@ -129,14 +145,14 @@ import Jobs
     /// Filmed longer ago than this isn't new.
     static let days = 30.0
 
-    private let library: LibraryModel, now: () -> Date, show: (String) -> Void
+    private let library: LibraryModel, now: () -> Date, take: (String) -> TakeItem?, show: (String, Double?) -> Void
     private let different = PassthroughSubject<Void, Never>()
     private var watching: [AnyCancellable] = [], all: [HomeClip] = []
     private(set) var since: Date?
 
-    /// `show` opens a clip in the Library.
-    init(_ library: LibraryModel, now: @escaping () -> Date = Date.init, show: @escaping (String) -> Void) {
-        (self.library, self.now, self.show) = (library, now, show)
+    /// `take` finds one by its id, `show` opens a clip or a take.
+    init(_ library: LibraryModel, now: @escaping () -> Date = Date.init, take: @escaping (String) -> TakeItem? = { _ in nil }, show: @escaping (String, Double?) -> Void) {
+        (self.library, self.now, self.take, self.show) = (library, now, take, show)
         watching = [library.$list.sink { [weak self] list in
             self?.look(list)
             self?.different.send()
@@ -147,8 +163,8 @@ import Jobs
     var isRead: Bool { library.state == .ready || library.state == .alone }
     var newest: [HomeClip] { all }
 
-    func clip(_ id: String) -> HomeClip? { library.clip(id).map(Self.home) }
-    func open(_ id: String) { show(id) }
+    func clip(_ id: String) -> HomeClip? { library.clip(id).map(Self.home) ?? take(id).map(HomeClip.init) }
+    func open(_ id: String, at: Double?) { show(id, at) }
 
     /// Takes are left out: they are in the Cutting room, and have their own line on Home.
     private func look(_ list: LibraryList) {
@@ -158,7 +174,11 @@ import Jobs
         since = new.last?.filmed
     }
 
-    private static func home(_ c: LibraryClip) -> HomeClip { .init(id: c.id, title: c.label, seconds: c.length > 0 ? c.length : nil, picture: c.picture) }
+    private static func home(_ c: LibraryClip) -> HomeClip { .init(id: c.id, title: c.label, seconds: c.length > 0 ? c.length : nil, picture: c.picture ?? c.plays, take: c.isTake ? c.file : nil) }
+}
+
+extension HomeClip {
+    init(_ t: TakeItem) { self.init(id: AgentLibrary.id(t.movie), title: t.title, seconds: t.length > 0 ? t.length : nil, picture: t.movie, take: t.movie) }
 }
 
 extension AppModel {
@@ -166,13 +186,22 @@ extension AppModel {
     func joinContent() {
         let feed = HomeJobs(jobs) { [weak self] in self?.openJob($0) }
         let starter = HomeStarter(jobs, take: { [weak self] name in self?.library.takes.first { $0.name == name }?.movie }, clip: { [weak self] in self?.footageRoom.clip($0) })
-        let clips = HomeLibrary(footageRoom) { [weak self] in self?.openClip($0) }
+        let clips = HomeLibrary(footageRoom, take: { [weak self] in self?.take(id: $0) }) { [weak self] in self?.openClip($0, at: $1) }
         contentFeeds = [feed, starter, clips]
-        (content.jobs, content.starter, content.library) = (feed, starter, clips)
+        (content.jobs, content.starter, content.library, content.answerer) = (feed, starter, clips, jobs)
     }
 
-    func openClip(_ id: String) {
+    /// A take by the id AI programs know it by.
+    func take(id: String) -> TakeItem? { library.takes.first { AgentLibrary.id($0.movie) == id } }
+
+    /// A clip in the Library, or a take in the Cutting room.
+    func openClip(_ id: String, at time: Double? = nil) {
+        if footageRoom.clip(id) == nil, let take = take(id: id) {
+            openEditor(take)
+            if let time, let edit, edit.take.id == take.id { edit.seek(source: time) }
+            return
+        }
         go(.all)
-        if room == .all, edit == nil { footageRoom.openClip(id) }
+        if room == .all, edit == nil { footageRoom.openClip(id, at: time) }
     }
 }

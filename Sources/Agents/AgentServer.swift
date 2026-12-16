@@ -22,12 +22,15 @@ package final class AgentServer {
     let footage: FootageSearching?
     /// Only for jobs the app runs. nil: it isn't shown.
     let clips: ClipMaker?
+    /// Set for a quick answer: it may use only `QuickAsk.tools`, and what it shows goes here.
+    let answering: QuickAsk.Show?
     private let ideas: () -> IdeaStore?
     private(set) var client = "An AI"
 
     /// `patience`: seconds to wait for the app to pick a note up.
     package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil,
-                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil) {
+                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, answering: QuickAsk.Show? = nil) {
+        self.answering = answering
         desks = desk
         self.footage = footage
         self.clips = clips
@@ -146,10 +149,12 @@ package final class AgentServer {
     }
 
     private func call(_ name: String, _ given: [String: Any]) async throws -> String {
+        if answering != nil, !QuickAsk.tools.contains(name) { throw Wrong(text: "A quick answer can only look. They can click Make it a job.") }
         if let done = try jobs(name, given) { return done }
         switch name {
         case "search_footage": return try await searchFootage(given)
         case "make_clip": return try await makeClip(given)
+        case "show_clips": return try showClips(given)
         case "list_projects": return text(["projects": library().projects()], pretty: true)
         case "list_takes":
             let format = ISO8601DateFormatter(), all = library(), wanted = given["project"] as? String

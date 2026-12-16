@@ -30,7 +30,7 @@ These run on the company's servers. You pick them in Settings, AI.
 
 | AI | What it does | What is sent | How to get it |
 |---|---|---|---|
-| Claude, through [Claude Code](https://code.claude.com/docs/en/setup) and your Claude plan | Titles, descriptions and sections for your footage, with Claude Sonnet unless you pick another. Clean up, fillers and repeats, scripts, overlays and jobs | Words. For a clip in your footage, also four still pictures. Never the video, except that a job may look at pictures from your take | `scripts/setup-ai.sh`, then `claude auth login` |
+| Claude, through [Claude Code](https://code.claude.com/docs/en/setup) and your Claude plan | Titles, descriptions and sections for your footage, with Claude Sonnet unless you pick another. Clean up, fillers and repeats, scripts, overlays and jobs. Answers to questions on Home, with Claude Sonnet | Words. For a clip in your footage, also four still pictures. Never the video, except that a job may look at pictures from your take | `scripts/setup-ai.sh`, then `claude auth login` |
 | ChatGPT, through [Codex](https://github.com/openai/codex) and your ChatGPT plan | Clean up, fillers and repeats, scripts | Words | Install Codex and sign in |
 | Claude, with an API key | Clean up, fillers and repeats, scripts | Words | Put the key in Settings, AI. Anthropic charges for each use |
 | GPT Image 2.6 or Nano Banana 3, through [KIE](https://kie.ai) | Paints the room in Frame expansion | A still picture from your take | Put a KIE key in Settings, AI. A room costs about 25 to 50 cents |

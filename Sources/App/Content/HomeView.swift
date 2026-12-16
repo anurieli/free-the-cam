@@ -10,7 +10,7 @@ struct HomeView: View {
     /// For pictures of the screen.
     var now: Date?
     @State private var ask = ""
-    @State private var skill: Skill?
+    @State var attached: [Attachment] = []
     @Environment(\.fit) private var fit
 
     var body: some View {
@@ -39,43 +39,14 @@ struct HomeView: View {
             Text(Home.greeting(now, name: name)).font(.system(size: size, weight: .light)).tracking(-0.025 * size).lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader).padding(.top, 10)
             if let line { Text(line).font(.system(size: 15.5, weight: .medium)).padding(.top, 6) }
-            if content.starter != nil { box.padding(.top, 22); tries.padding(.top, 12) }
+            if content.starter != nil {
+                HomeBox(content: content, library: library, ask: $ask, now: now, attached: $attached).padding(.top, 22)
+                if let answer = content.answer { AnswerCard(content: content, answer: answer).padding(.top, Kit.gap) } else { tries.padding(.top, 12) }
+            }
         }
     }
 
     // MARK: Asking
-
-    private var box: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            TextField("", text: $ask, prompt: Text("What should Claude make?").foregroundStyle(Kit.quiet), axis: .vertical)
-                .textFieldStyle(.plain).font(.system(size: 18)).lineLimit(1...4).onSubmit(send).accessibilityLabel("What should Claude make?")
-            HStack(spacing: 8) {
-                if !content.skills.isEmpty {
-                    PillMenu {
-                        Button("Claude picks the skill") { skill = nil }
-                        Divider()
-                        ForEach(content.skills) { s in Button(s.name) { skill = s } }
-                    } face: { Text(skill?.name ?? "Claude picks the skill") }
-                        .fixedSize().help("The skill Claude works with.")
-                }
-                Spacer(minLength: 0)
-                Button(action: send) {
-                    Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(Color(hex: 0x1a5d86)).frame(width: 32, height: 32).background(.white.opacity(0.9), in: Circle())
-                }
-                .buttonStyle(.plain).disabled(words.isEmpty).opacity(words.isEmpty ? 0.5 : 1).help("Starts a job with this.").accessibilityLabel("Start")
-            }
-        }
-        .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 14)
-        .frame(maxWidth: 720).glass()
-    }
-
-    private var words: String { ask.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    private func send() {
-        guard !words.isEmpty, content.start(.init(sentence: words, skill: skill)) else { return }
-        ask = ""
-        skill = nil
-    }
 
     private var tries: some View {
         Flow(spacing: 8, line: 8) {
@@ -187,7 +158,7 @@ private struct NewStrip: View {
                                 Text(clip.title).font(.system(size: 11.5)).lineLimit(1)
                             }
                         }
-                        .buttonStyle(.plain).help(clip.title)
+                        .buttonStyle(.plain).help(clip.title).onDrag { HomeDrag.item(clip.id) }
                     }
                 }
             }

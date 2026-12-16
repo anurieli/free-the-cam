@@ -78,6 +78,12 @@ package struct JobDesk {
         return "That is more than this job may spend, so the person is asked. End your turn now. Their answer comes as your next message."
     }
 
+    /// Puts what it found on the job's page. Only for a job the app runs.
+    package func show(_ clips: [Job.Shown]) throws {
+        let found = try open(nil)
+        try JobStore.change(found.folder) { $0.shown = Job.Shown.joined($0.shown ?? [], clips) }
+    }
+
     package func maySpend(_ id: String?, _ dollars: Double, on tool: String, why: String?) throws -> String {
         let found = try open(id)
         guard dollars.isFinite, dollars >= 0, dollars < 100_000 else { throw JobTrouble("Say how many dollars it will cost at most.") }

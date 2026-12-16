@@ -172,7 +172,7 @@ import XCTest
         let library = LibraryModel(find: { FakeFootage.made() }, old: { [] }), content = ContentModel(defaults: defaults)
         func at(_ day: String) -> Date { ISO8601DateFormatter().date(from: day + "T12:00:00Z")! }
         var opened: [String] = []
-        let feed = HomeLibrary(library, now: { at("2026-03-10") }) { opened.append($0) }
+        let feed = HomeLibrary(library, now: { at("2026-03-10") }) { id, _ in opened.append(id) }
         content.library = feed
         XCTAssertEqual(feed.newest, [])
         XCTAssertFalse(content.shows(.home))
@@ -191,7 +191,7 @@ import XCTest
         feed.open("b")
         XCTAssertEqual(opened, ["b"])
 
-        let later = HomeLibrary(library, now: { at("2026-06-01") }) { _ in }
+        let later = HomeLibrary(library, now: { at("2026-06-01") }) { _, _ in }
         XCTAssertEqual(later.newest, [])
         XCTAssertNil(later.since)
     }
@@ -201,7 +201,7 @@ import XCTest
         let library = LibraryModel(find: { nil }, old: { [] })
         library.reload()
         await library.settle()
-        XCTAssertEqual(HomeLibrary(library) { _ in }.newest, [])
+        XCTAssertEqual(HomeLibrary(library) { _, _ in }.newest, [])
     }
 
     // MARK: The app

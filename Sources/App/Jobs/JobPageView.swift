@@ -176,8 +176,12 @@ struct JobPageView: View {
         VStack(alignment: .leading, spacing: 8) {
             heading("Summary")
             if page.summary.isEmpty, page.couldNot.isEmpty { Text(job.state.isOver ? "Claude left no summary." : "Claude writes it at the end.").font(.system(size: 13.5)).foregroundStyle(.quiet) }
-            if !page.summary.isEmpty { words(page.summary) }
+            if !page.summary.isEmpty { MarkedWords(page.summary) }
             if !page.couldNot.isEmpty { (Text("Could not do: ").foregroundStyle(Kit.amber) + Text(Self.marked(page.couldNot))).font(.system(size: 13.5)).lineSpacing(3).textSelection(.enabled) }
+            if let shown = job.shown, !shown.isEmpty {
+                heading("Clips it found", "\(shown.count)").padding(.top, 10)
+                JobFound(model: model, shown: shown, footage: model.footageRoom)
+            }
             heading("Files", page.files.isEmpty ? nil : "\(page.files.count), \(JobRow.size(page.bytes))").padding(.top, 10).help("Everything in the job's folder. The size is the whole folder, with the log.")
             if page.files.isEmpty { Text("None yet. Finished videos go to the take's exports.").font(.kit(.small)).foregroundStyle(.quiet) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 7) {
@@ -238,16 +242,32 @@ struct JobPageView: View {
         for run in out.runs where run.link != nil { out[run.range].link = nil }
         return out
     }
+}
 
-    private func words(_ text: String) -> some View {
+/// What Claude wrote, with its headings, points and bold. Never a link.
+struct MarkedWords: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.enumerated()), id: \.offset) { _, l in
                 let isHeading = l.hasPrefix("#"), isPoint = l.hasPrefix("- ") || l.hasPrefix("* ")
                 let plain = isHeading ? l.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces) : isPoint ? "\u{2022} " + l.dropFirst(2) : l
-                Text(Self.marked(plain)).font(.system(size: 13.5, weight: isHeading ? .semibold : .regular)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                Text(JobPageView.marked(plain)).font(.system(size: 13.5, weight: isHeading ? .semibold : .regular)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             }
         }
         .textSelection(.enabled)
+    }
+}
+
+/// Clips a job found. They show up when the Library was read.
+private struct JobFound: View {
+    let model: AppModel, shown: [Job.Shown]
+    @ObservedObject var footage: LibraryModel
+
+    var body: some View {
+        if footage.state == .ready || footage.state == .alone || !footage.clips.isEmpty, let feed = model.content.library { FoundClips(shown: shown, clip: feed.clip, open: feed.open(_:at:), width: 124) }
     }
 }
 
@@ -294,7 +314,7 @@ private struct StepRow: View {
         if step.kind == .tool, step.source == .reported, step.dollars != nil { return (step.got.map { Self.line($0) + ". " } ?? "") + "Reported by the skill" }
         if step.source == .reported { return step.got.map(Self.line) }
         if let from = step.from { return "From \(from)" }
-        if step.kind == .search, let got = step.got { return Self.line(got) }
+        if step.kind == .search, let got = step.got, !got.hasPrefix("{") { return Self.line(got) }
         return nil
     }
 

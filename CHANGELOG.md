@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.75 (2026-12-16)
+
+- The box on Home takes a take, a clip or a file. Pick one under Attach, or drag it in. A job with a take works in that take's project, may edit that take, and its video goes in the take's exports (ARI-689).
+- A question gets its answer right under the box, as it is written, with what Claude looked at. Claude can only look: it can't run programs, change files or go on the web. It doesn't need jobs to be on. Make it a job gives the same question more time.
+- Clips and takes that Claude finds are shown as pictures with the moment and why, in an answer and on a job's page. A click opens one there.
+- Jobs say in plain words when they search your footage, lay layers, ask for a clip or look at ideas.
+- A job that was only asked something answers in its summary, and doesn't make a file for it.
+
 ## 1.74 (2026-12-16)
 
 - One studio folder. OpenCam makes the folders for ideas, skills, styles and logs, and asks once where they should go, when it first opens. Also in Settings, Content (ARI-680).
