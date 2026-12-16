@@ -716,7 +716,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 
 #### Library
 
-Everything you filmed, in one place. Most of it comes from Footage, the free tool that copies and describes what is on your camera's card. Without Footage, the Library has your own takes and finished videos.
+Everything you filmed, in one place. Most of it comes from Footage, the free part of OpenCam that copies and describes what is on your camera's card. Settings, AI, Footage has a link to get it. Without Footage, the Library has your own takes and finished videos.
 
 - **The Library** (`Cmd L`): Every clip you have, with its section, its length and how many videos it is in. Click one to play it. Click All footage on the left, or choose Library in the File menu.
 - **Search your footage**: Type words from a title, a tag, or anything said in a clip. A clip where the words were said opens at that moment.
@@ -778,6 +778,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.73**: Footage, which copies your camera's card and fills the Library, now comes with OpenCam's code, free for everyone. If you don't have it, Settings, AI, Footage has a link to get it.
 - **Version 1.72**: Free the Cam is now OpenCam, with a new icon. Your takes and settings are where they were. If Claude was connected, start a new Claude session.
 - **Version 1.71**: Home, Ideas, Skills and Styles, on the left once you pick their folders in Settings, Content. Write an idea down, see what is being made, and ask Claude to start an edit.
 - **Version 1.70**: B-roll while you edit: open your library beside the words, and drag a clip onto a sentence to cover it. Nothing fits? Have one made, with the cost shown first. Make Overlays can now work in the background, and lays each piece on your take.

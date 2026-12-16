@@ -132,6 +132,8 @@ Glass is not a live blur. `WallpaperMaker` makes each wallpaper's blurred copy o
 
 ### 14. The Library asks Footage, and a click is a value
 
+Footage is in this repository too, in `Footage/`: a Python tool that works without the app. It is installed by itself with `scripts/setup-ai.sh`, not put inside the app, because it also runs when the app is closed.
+
 `FootageRoom` in `Interop` sends every question and change through `footage` and its JSON, behind `FootageAsking`. Each answer is read field by field, so an older or newer Footage leaves gaps, not an empty room. Moving and deleting take a `PersonConfirmed`, which only the question card makes when its button is clicked. A test reads the code to keep it so. The command writes to a file, not a pipe, because an import it starts goes on after it and would hold a pipe open. Footage opens the app with `freethecam://library?plugged=<card>`, and nothing else can be asked through that link.
 
 *Instead of:* reading Footage's database, which broke when Footage changed, or its page's server, which needs its token.

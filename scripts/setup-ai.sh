@@ -1,5 +1,5 @@
 #!/bin/bash
-# Gets the AI tools OpenCam can use, and says what each one is. docs/AI.md has the whole list.
+# Gets Footage and the AI tools OpenCam can use, and says what each one is. docs/AI.md has the whole list.
 #   scripts/setup-ai.sh          shows what is missing, then asks before it gets anything
 #   scripts/setup-ai.sh --check  only shows
 #   scripts/setup-ai.sh --yes    doesn't ask
@@ -40,6 +40,13 @@ has_model() {
   "$p" -c "from faster_whisper import download_model; download_model('$MODEL', local_files_only=True)" >/dev/null 2>&1
 }
 
+# Footage is beside this script in the repository. Run from anywhere else, it comes from GitHub.
+HERE=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
+FOOTAGE="git+https://github.com/theopencam/opencam#subdirectory=Footage"
+[ -f "$HERE/../Footage/pyproject.toml" ] && FOOTAGE="$HERE/../Footage"
+CONFIG="$HOME/.footage/config.toml"
+AGENT="$HOME/Library/LaunchAgents/local.footage.auto.plist"
+
 signed_in() { claude auth status >/dev/null 2>&1; }
 
 MISSING=()
@@ -49,10 +56,11 @@ line() { # name, 0 if it is here, what it is for, what it downloads
 }
 check() { if "$@" >/dev/null; then echo 0; else echo 1; fi; }
 
-echo "The AI tools OpenCam can use on this Mac:"
+echo "What OpenCam can use on this Mac:"
 echo
+line "Footage" "$(check has footage)" "copies your camera's card and fills the Library" "small, from this project"
 line "ffmpeg" "$(check has ffmpeg)" "takes the still pictures out of a clip" "from Homebrew"
-line "uv" "$(check has uv)" "gets Python for Whisper" "from Homebrew"
+line "uv" "$(check has uv)" "gets Python for Footage and Whisper" "from Homebrew"
 line "faster-whisper" "$(check whisper_python)" "runs Whisper on your Mac" "about 190 MB"
 line "Whisper $MODEL" "$(check has_model)" "writes down what is said in your footage" "about 480 MB"
 line "Claude Code" "$(check has claude)" "Claude, with your own plan: titles, clean up, scripts" "from Homebrew"
@@ -72,6 +80,7 @@ if [ ${#MISSING[@]} -gt 0 ]; then
   fi
   has ffmpeg || brew install ffmpeg
   has uv || brew install uv
+  has footage || uv tool install --quiet --python 3.12 "$FOOTAGE"
   if ! whisper_python >/dev/null; then
     uv venv --quiet --clear --python 3.12 "$WHISPER"
     uv pip install --quiet --python "$WHISPER/bin/python" "${PACKAGES[@]}"
@@ -82,6 +91,32 @@ if [ ${#MISSING[@]} -gt 0 ]; then
     has_model || { echo "Whisper didn't download. Run this again." >&2; exit 1; }
   fi
   has claude || brew install --cask claude-code
+  echo
+fi
+
+# Both are asked on their own. --yes leaves them alone, because one is a name only you know and the
+# other keeps running.
+if has footage && [ "$CHECK" = 0 ]; then
+  if [ "$ASK" = 1 ] && [ ! -e "$CONFIG" ]; then
+    echo "Footage keeps your clips on a drive. What is it called in Finder?"
+    read -r -p "Press Return for \"Footage Library\": " drive </dev/tty || drive=
+    case "$drive" in
+      "") ;;
+      *[\"\\]*) echo "That name has a character that can't go here. Set it in $CONFIG." ;;
+      *) mkdir -p "$(dirname "$CONFIG")"; printf 'library_volume_name = "%s"\n' "$drive" >"$CONFIG" ;;
+    esac
+  fi
+  if [ ! -e "$AGENT" ]; then
+    answer=n
+    if [ "$ASK" = 1 ]; then
+      echo "Footage can open the Library when you plug in a camera's card. Nothing is copied until you choose."
+      read -r -p "Turn that on? [y/N] " answer </dev/tty || answer=n
+    fi
+    case "$answer" in
+      [yY]*) footage agent on ;;
+      *) echo "To open the Library when a card is plugged in: footage agent on" ;;
+    esac
+  fi
   echo
 fi
 

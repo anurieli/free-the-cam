@@ -2,6 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.73 (2026-12-16)
+
+- Footage is part of OpenCam. The tool that copies your camera's card, checks every copy and describes your clips is in `Footage/`, under the same license (ARI-657).
+- `scripts/setup-ai.sh` installs Footage too. It asks what your drive is called, and if the Library should open when a card is plugged in. It also works for people who only downloaded the app.
+- If Footage isn't on the Mac, Settings, AI, Footage links to how to get it.
+- Footage leaves the camera's card alone unless you say otherwise: `clear_cards = true` in `~/.footage/config.toml` deletes a clip from the card once its copy on the drive checks out. Before, it always did.
+- Footage can move files to the Trash on macOS 14, through Finder.
+- The downloaded app has the room pictures, so Frame expansion works in it (ARI-510).
+
 ## 1.72 (2026-12-16)
 
 - Free the Cam is now OpenCam: the app, its window, menus, help and docs (ARI-652).

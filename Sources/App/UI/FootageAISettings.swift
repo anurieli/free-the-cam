@@ -122,7 +122,9 @@ private struct FootageAITrouble: View {
     var body: some View {
         switch footage.trouble {
         case nil: if footage.now == nil { ProgressView().controlSize(.small) }
-        case .absent: fine("Footage isn't on this Mac. It is the free tool that copies and describes what your cameras film.")
+        case .absent:
+            fine("Footage isn't on this Mac. It is the free part of OpenCam that copies and describes what your cameras film.")
+            Link("How to Get Footage", destination: URL(string: "https://github.com/theopencam/opencam/blob/main/Footage/README.md")!).font(.callout)
         case .old: fine("Update Footage to set this here.")
         case let why?:
             HStack(alignment: .firstTextBaseline) {

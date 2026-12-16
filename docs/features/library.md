@@ -45,6 +45,8 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 | 2026-12-15 | Used in was always empty, so Not used yet showed everything. | The editor tells Footage, with `footage used`. |
 | 2026-12-15 | Ariel: "make it so I can edit the title, the text of the description". They could be edited, but were plain text with no sign of it. | Each is a box with its name above it, and Edit Title and Description is in the right-click menu (ARI-653). |
 | 2026-12-15 | New instructions only counted for new clips, so there was no way to try them. | Describe Again with Claude, for a clip or several (ARI-653). |
+| 2026-12-16 | Ariel: "The whole point is that they have access to footage". The app was public and Footage was not, so nobody else had a Library of their camera's clips. | Footage is in this repository, in `Footage/`, and the setup script installs it. When it is missing, Settings, AI, Footage links to how to get it. |
+| 2026-12-16 | Footage always deleted a clip from the card once its copy checked out. That suits someone who asked for it, not someone trying it for the first time. | `clear_cards` in Footage's settings, off at first. |
 
 ## Code
 
