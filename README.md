@@ -76,6 +76,7 @@ Your recording is never changed. Every cut can come back.
 - **Raw package.** Everything you recorded with your cuts in place, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
 - **Notes.** Write on the picture what should go there. Your editor gets a shot list, and the notes never show in the video.
 - **Overlays.** Claude follows your notes and puts the captions, logos, graphics and sound effects on top of your cut.
+- **Layers.** What Claude puts over your take stays in pieces. Click one to move, trim, change or delete it, or take back everything Claude added.
 
 ### Use the AI you already have
 

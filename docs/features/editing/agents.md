@@ -5,7 +5,7 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 ## Rules
 
 - `free-the-cam-mcp` is inside the app. It speaks MCP over standard input and output, opens no port, and ends with the program that started it.
-- Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars`, `rename_take`, `get_notes`, `add_note`, `get_color`, `set_color`, `start_recording`, `pause_recording`, `resume_recording`, `stop_recording`, `recording_status`, `import_video` and `attach_camera_file`, and for [jobs](../jobs.md) `start_job`, `log_step`, `may_spend`, `ask_person`, `finish_job`, `list_jobs` and `get_job`. It never gives out or changes video or sound.
+- Its tools are `list_projects`, `list_takes`, `get_transcript`, `suggest_cuts`, `apply_cuts`, `restore`, `add_stars`, `rename_take`, `get_notes`, `add_note`, `get_color`, `set_color`, `get_layers`, `set_layers`, `start_recording`, `pause_recording`, `resume_recording`, `stop_recording`, `recording_status`, `import_video` and `attach_camera_file`, and for [jobs](../jobs.md) `start_job`, `log_step`, `may_spend`, `ask_person`, `finish_job`, `list_jobs` and `get_job`. It never gives out or changes video or sound.
 - `list_takes` also gives where each take's video is, its exports folder, and what is in it. It says where files are, never what is in them. Its instructions tell Claude to put a finished edit in that folder as `<take>_<kind>_vN`, counting up, and never to replace one. The person finds it under Exports in the take's menu.
 - It never changes a take. It leaves a note in `~/Library/Application Support/Free the Cam/Agents`, and the app takes it in within a few seconds, whether the take is open or not. While recording, or when the app is closed, notes wait. After a week, a note for a take that can't be found is thrown away.
 - Suggestions are dashed and not cut yet, and say who they are from. One Undo takes back one note.
@@ -22,6 +22,8 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 - A program can point at transcript lines or words instead of times. Lines keep their numbers when something is cut.
 - What was recorded into a take in place of something else isn't in the transcript it gets.
 - `get_color` shows the color of both cameras, the looks and the LUTs there are, and only looks. `set_color` changes one camera's color, and only what it is given. It needs Let agents edit directly, like every other edit, and the person can undo it. Color is never in the recording.
+- `get_layers` lists the [layers](layers.md) on a take, and only looks. `set_layers` gives everything one job wants laid over a take: it takes the place of what that job gave before, and an empty list takes it all away. What the person or another job added is never touched, and cuts stay. It needs Let agents edit directly, and one Undo takes it back.
+- A layer's file is a name inside that job's own `assets` folder. A full path, `..`, or a link anywhere on the way is refused, and so is a file that isn't there. One wrong layer refuses the whole list, with its number and the reason. The app checks the files again when it opens them.
 
 - `start_job` writes down that the program is making something for the person, so it shows up in Jobs. It starts nothing by itself, and works only with Let Claude work in the background on. `log_step` adds a step, `may_spend` asks before a paid tool, `ask_person` asks a question, `finish_job` ends it with a summary. If the person presses Stop, the program is told at its next call.
 - Inside a job of the app, only the tools named in one list are there. The ones that record, import or start another job are not, a new tool is missing until it is put on the list, and whatever changes a take works only on the job's own.
@@ -51,7 +53,8 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 | 2026-12-13 | Connecting Claude for editing sat next to connecting Claude for Clean up. | Claude edit has its own page. Connections is only for the AIs the app asks. |
 | 2026-12-13 | The Claude edit page was named for something the app does everywhere. | The page is Overlays: the connection, the switches, and the instructions and lessons Claude reads. |
 | 2026-12-15 | What a session of the person's own made from a take left no trace in the app. | The tools for jobs. |
+| 2026-12-15 | An agent could cut a take but not lay anything over it. | `get_layers` and `set_layers`, under the same switch and left as the same kind of note. |
 
 ## Code
 
-`AgentServer` in `Agents` has the tools, `AgentLibrary` reads the takes, `AgentNote` is a note, and `AgentRequest` is a request. `AgentRequests.swift` in the app does what's asked, and has the countdown. `AppModel.takeNotes` takes notes in. `AgentClient.swift` connects, and `AgentSettings.swift` is the part in Settings.
+`AgentServer` in `Agents` has the tools, `AgentLibrary` reads the takes, `AgentNote` is a note, `AgentLayers.swift` reads layers, and `AgentRequest` is a request. `AgentRequests.swift` in the app does what's asked, and has the countdown. `AppModel.takeNotes` takes notes in. `AgentClient.swift` connects, and `AgentSettings.swift` is the part in Settings.

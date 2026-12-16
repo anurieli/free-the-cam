@@ -220,8 +220,8 @@ final class AppModel: ObservableObject {
     @Published var helpOnOpen = UserDefaults.standard.object(forKey: "helpOnOpen") as? Bool ?? true {
         didSet { UserDefaults.standard.set(helpOnOpen, forKey: "helpOnOpen") }
     }
-    var jobTicks = 0
     /// The room on screen. A take open in the editor is always in the Cutting room.
+    var jobTicks = 0
     @Published var room = AppRoom.record {
         // However a room is left, by a take, the editor or the sidebar, the Library stops playing.
         didSet { if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() } }
@@ -1322,7 +1322,8 @@ final class AppModel: ObservableObject {
             }
             return
         }
-        guard let media = edit.media else { return }
+        guard edit.hasOriginals else { return edit.openOriginals { [weak self] in self?.export(kind) } }
+        guard let media = edit.takeOriginals() else { return }
         edit.pause()
         edit.endGeneral()
         do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {

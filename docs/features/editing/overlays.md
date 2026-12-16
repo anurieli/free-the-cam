@@ -15,6 +15,8 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 - The app makes the two files when they are missing and never writes over them. Clear in Training data moves them to the Trash with the rest; the instructions come back as the starting text.
 - Settings, AI, Overlays has the Claude connection (Connect and Disconnect, and the two switches for agents) and How Claude makes them, with Open for each file.
 
+- Overlays is how a job starts. What a job leaves can also be [layers](layers.md), which the person changes by hand in the editor. A finished video Claude made still shows under Exports and in this tab, as before.
+
 ## How to
 
 1. Edit the take: cuts, color, sound.
@@ -30,6 +32,7 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-13 | "Edit with Claude" sounded like all of editing, which also means cutting, cleaning up, masking, color and sound. Starting it was hidden in the Export menu, apart from the notes it acts on, and nothing kept the person's notes on a result for the next video. | Named Overlays. Its own tab with the notes, the button and the results. Settings, AI, Overlays has the person's instructions and the lessons Claude adds, both in the Training folder. |
+| 2026-12-15 | What Claude made was one finished video, so a small change meant another round. | The tab is the way to start a job. Claude can lay what it makes over the take as [layers](layers.md), each changed or deleted on its own. Finished videos still show in Exports. |
 
 ## Code
 

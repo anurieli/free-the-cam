@@ -71,7 +71,7 @@ package final class AgentServer {
     static let instructions = """
     Free the Cam is a recording app on this Mac. Its takes are videos of someone talking. Read a take's transcript with get_transcript, then cut with apply_cuts, or put it forward with suggest_cuts if the person wants to decide, or if cutting is turned off. \
     What you cut is listed in the app with your reasons, and the person can undo it. For fillers, ask for words and point at them with first_word and last_word. Judge each by what's around it. Times are seconds in the recording. Recordings are never changed. \
-    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them. \
+    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Captions, zooms, B-roll, pictures, graphics and sounds go on a take with set_layers, so the person can change each one. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them. \
     list_takes gives each take's video, and its exports folder with what is already in it. A finished edit you make from a take goes in that folder as one new folder named `<take>_<kind>_vN`, like `REC_20261212_121318_reel_v1`, optionally followed by ` - ` and the take's title. Count N up from the highest there for that kind, and never replace or change one that is there. Put the videos in it, and the post's caption in a Markdown file with caption in its name. The person sees it under Exports on the take.
     """
 
@@ -117,6 +117,9 @@ package final class AgentServer {
                   "lut": about(string, "A LUT's file name from get_color, or an empty string for none."), "intensity": about(number, "How much of the look and LUT, 0 to 1."),
                   "exposure": about(number, "-1 to 1."), "contrast": about(number, "-1 to 1."), "highlights": about(number, "-1 to 1."), "shadows": about(number, "-1 to 1."),
                   "warmth": about(number, "-1 cooler to 1 warmer."), "tint": about(number, "-1 greener to 1 more magenta."), "saturation": about(number, "-1 to 1.")], ["take"], reads: false),
+            tool("get_layers", "What is laid over a take: zooms, captions, B-roll, pictures, graphics and sounds, each with when, where, its file and by, the job that added it or you for the person.", ["take": take], ["take"]),
+            tool("set_layers", "Lays zooms, captions, B-roll, pictures, graphics and sounds over a take, each one a layer the person can move, trim or delete. It replaces everything this job laid over the take before, and nothing else. To change one, read get_layers first, so what the person changed stays. The person can undo it. Doesn't work if they turned off Let agents edit directly in Free the Cam's Settings. " + LayerReader.about,
+                 ["take": take, "job": about(string, "The job's id. Its files are in the project's jobs/<job>/assets folder."), "layers": ["type": "array", "items": ["type": "object"]] as [String: Any]], ["take", "job", "layers"], reads: false),
             tool("start_recording", "Starts a recording in Free the Cam, when the person asks for it. The app comes to the front and counts 3, 2, 1, and they can cancel. Works only while the app is open and they turned on Let agents start recordings.",
                  ["project": about(string, "Which project it goes in, from list_projects. The one that's open if left out."), "title": about(string, "The take's name."),
                   "camera_mode": ["type": "string", "enum": ["app", "own_card"], "description": "app: Free the Cam records the camera's picture. own_card: the camera records to its own card, and Free the Cam records the sound and a small picture. The person then has to press record on the camera too. As it's set if left out."] as [String: Any]], reads: false),
@@ -148,12 +151,20 @@ package final class AgentServer {
         case "suggest_cuts": return try await leave(given, apply: false)
         case "get_notes": return try notes(given)
         case "get_color": return try color(given)
-        case "apply_cuts", "restore", "add_stars", "rename_take", "add_note", "set_color":
+        case "get_layers":
+            let (_, take) = try find(given)
+            return text(try LayerReader.list(take.timeline, length: take.length).merging(["take": take.id]) { $1 }, pretty: true)
+        case "set_layers", "apply_cuts", "restore", "add_stars", "rename_take", "add_note", "set_color":
             guard mayCut() else { throw Wrong(text: "Editing without asking is off. The person can turn on Let agents edit directly in Free the Cam's Settings. Use suggest_cuts instead.") }
             if name == "apply_cuts" { return try await leave(given, apply: true) }
             let (all, take) = try find(given)
             var note = AgentNote(take: take.id, from: client, apply: true)
             switch name {
+            case "set_layers":
+                // A job in the app only ever speaks for itself, or it could take another one's layers away.
+                let job = desk?.mine?.lastPathComponent ?? given["job"] as? String ?? ""
+                guard AgentNote.LayerChange.isJob(job) else { throw Wrong(text: "job is the job's id: letters, numbers, - and _.") }
+                do { note.layers = .init(job: job, layers: try LayerReader.layers(given["layers"], job: job, length: take.length, near: take.movie)) } catch let e as LayerReader.Wrong { throw Wrong(text: e.text) }
             case "restore": note.keep = try await ranges(given["parts"], all, take)
             case "add_note": note.notes = [try newNote(given, length: take.length)]
             case "set_color": note.color = try newColor(given, take.timeline)
