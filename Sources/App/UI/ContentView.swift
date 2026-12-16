@@ -91,6 +91,7 @@ struct MainView: View {
         .background {
             ImportSheets(model: model)
             GenerateScriptSheets(model: model)
+            StudioSheets(model: model)
         }
     }
 

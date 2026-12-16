@@ -4,7 +4,11 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 
 ## Rules
 
-- All of it comes from the person's own files, in folders they pick in Settings, Content. There is no default folder. Without its folder a room isn't there, and Skills and Styles also need something in them. Home is there while an idea is waiting, or there is a job, a video to review or a new clip. Takes alone don't make a Home: they are in the Cutting room.
+- All of it comes from the person's own files, in the studio folder or in folders they pick one by one in Settings, Content. Nothing is made before they say so. Without its folder a room isn't there, and Skills and Styles also need something in them. Home is there while an idea is waiting, or there is a job, a video to review or a new clip. Takes alone don't make a Home: they are in the Cutting room.
+- The studio folder is asked for once, when the app first opens, before the tour. Not now leaves everything as it was. Someone who picked folders before isn't asked.
+- The question shows every folder and file it will make before anything is made. A folder with stages in it is used as it is: nothing in it is replaced, moved or made twice.
+- Every step has a short guide, laid out the ICM way: what to read, what to do, what to leave there, and where the person looks first. [The layout](../FORMAT.md#the-studio-folder).
+- A job that ended has a page in `logs`, without passwords. The app never writes over a page that isn't its own.
 - The app opens at Home if Home had something the last time, else at Record, as it always did. It never jumps to Home by itself. When the room you are in loses its folder, you are back at Record, unless something you wrote in an idea isn't saved yet: then you stay.
 - Nothing is made up. Every number on Home is counted from something that is there. A part with nothing in it isn't shown, and a button that needs something that isn't there isn't either.
 - Working now has every job that isn't over, with the ones that have a question first, and stops or opens one. To review has the last version of each finished job, with its length and the first sentence of what Claude wrote. New in the library has the last six clips filmed in the past 30 days, and the day the oldest of them was filmed. Footage doesn't say when a clip came in, so one that was filmed earlier and copied today isn't there.
@@ -28,7 +32,7 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 
 ## How to
 
-1. Open Settings, Content, and pick a folder for new ideas. In progress, Published, Skills and Styles are optional.
+1. Pick a place for your studio when the app asks, or in Settings, Content, Set up. Ideas is in the sidebar right away.
 2. Click New idea and give it a title. Write the thought.
 3. Click Write a script, or write it yourself.
 4. Click Record it.
@@ -48,7 +52,9 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 | 2026-12-15 | A program could replace where an idea came from without having read it, also when it was a list. | It needs the version, like the other words. What the app can't read it doesn't write over. |
 | 2026-12-15 | Home had places for jobs and clips, and nothing in them. | They come from the Jobs room and the Library, with no list of their own, and a click opens the same page as there. |
 | 2026-12-15 | The box says Claude picks the skill, and a job without a skill could not see any. | It is given the list. |
+| 2026-12-16 | Five folders had to be made and picked one by one before any of these rooms showed up (ARI-680). | One studio folder the app makes. The person only picks the place. |
+| 2026-12-16 | The stages and plain files were close to ICM, but nothing told an AI where it was, and what jobs did was spread over the recording projects. | A guide in each step, and a page for every job in one `logs` folder. |
 
 ## Code
 
-`IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `IdeaDraft` the words being written, kept by `ContentModel` so they outlive the room, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter` and `content.library`. `HomeFeeds.swift` makes them from `JobCenter` and `LibraryModel`, and `AppModel.contentFeeds` keeps them, because `ContentModel` only holds them weakly.
+`Studio` in `Ideas` looks at a place and makes what is missing, `StudioSheet` asks, and `JobStory` in `Jobs` writes a job's page, started by `JobCenter`. `IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `IdeaDraft` the words being written, kept by `ContentModel` so they outlive the room, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter` and `content.library`. `HomeFeeds.swift` makes them from `JobCenter` and `LibraryModel`, and `AppModel.contentFeeds` keeps them, because `ContentModel` only holds them weakly.

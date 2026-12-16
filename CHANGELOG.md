@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.74 (2026-12-16)
+
+- One studio folder. OpenCam makes the folders for ideas, skills, styles and logs, and asks once where they should go, when it first opens. Also in Settings, Content (ARI-680).
+- A folder that has these stages already is used as it is. The question lists what will be added before anything is made, and nothing is ever replaced.
+- The layout follows ICM, the Interpretable Context Methodology: each step has a short CONTEXT.md that says what to read, what to do and what to leave there, so any AI program can work in the folder. How to explains it.
+- Every job that ends leaves a page in the studio's `logs`: what was asked, each step, the files, the cost and what came out, without passwords and keys.
+- Jobs read `_config`, where you write how you sound and your rules.
+
 ## 1.73 (2026-12-16)
 
 - Footage is part of OpenCam. The tool that copies your camera's card, checks every copy and describes your clips is in `Footage/`, under the same license (ARI-657).

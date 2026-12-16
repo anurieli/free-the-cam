@@ -49,6 +49,9 @@ final class JobCenter: ObservableObject, JobStarter {
     private let footage: FootageSearching?
     private var reading = false, readAgain = false
     private var wasRecording = false
+    private var logged: (folder: URL?, jobs: [String: Job]) = (nil, [:])
+    /// For tests: the logs being written.
+    private(set) var logging: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard, claude: @escaping @Sendable () -> URL? = { ClaudeCode.program }, clips: ClipMaker = .kie(), footage: FootageSearching? = JobCenter.library) {
         self.defaults = defaults
@@ -74,6 +77,10 @@ final class JobCenter: ObservableObject, JobStarter {
         setup.atOnce = { Self.atOnce(defaults.now) }
         setup.model = { ClaudeCode.model }
         setup.skills = { ContentFolders.folder(ContentFolders.skills, defaults.now).map(KnowHow.skills)?.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) } ?? [] }
+        setup.config = {
+            let url = Studio.folder(defaults.now)?.appendingPathComponent(Studio.config, isDirectory: true)
+            return url.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+        }
         setup.lessons = { training.jobLessons($0) }
         setup.learn = { training.addJobLesson($1, skill: $0) }
         let engine = JobEngine(store: JobStore(root: root), setup: setup)
@@ -105,6 +112,7 @@ final class JobCenter: ObservableObject, JobStarter {
             let found = await Task.detached(priority: .utility) { store.all() }.value
             if self.engine === engine, all != found { all = found }
             if !isRead { isRead = true }
+            keepLogs(found)
             if let page, self.engine === engine {
                 if let now = found.first(where: { $0.id == page.id }) { await page.read(now) } else { self.page = nil }
             }
@@ -112,6 +120,20 @@ final class JobCenter: ObservableObject, JobStarter {
             try? await Task.sleep(for: .milliseconds(120))
             reading = false
             if readAgain { readAgain = false; refresh() }
+        }
+    }
+
+    /// Every job that ended has a page to read in the studio. Looked at again only when something about it changed.
+    private func keepLogs(_ found: [JobStore.Found]) {
+        guard let logs = Studio.folder(defaults)?.appendingPathComponent(Studio.logs, isDirectory: true) else { return }
+        if logged.folder != logs { logged = (logs, [:]) }
+        let new = found.filter { $0.job.state.isOver && logged.jobs[$0.id] != $0.job }
+        guard !new.isEmpty else { return }
+        for f in new { logged.jobs[f.id] = f.job }
+        logging = Task.detached(priority: .utility) { [before = logging] in
+            await before?.value
+            // The folder may be on a disk that isn't there. The next time the app opens they are all looked at again.
+            for f in new { _ = try? JobStory.write(f, in: logs) }
         }
     }
 

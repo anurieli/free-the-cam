@@ -203,11 +203,33 @@ Not in a take. A generated script is an ordinary Markdown file in the scripts fo
 
 What was each generated script made from is one key, `generatedScripts`, in the app's settings: for each generated script, by its path, its type, style, audience (absent when none), length, what it was about (the first 20,000 characters), the reel's words when a style was copied (the first 20,000 characters) its links, and the id of its record in `scripts/runs/` (the generation log) when one was written. It is app state, not feedback: it only links a script file to its record. The newest 100 are kept. It is what Good and Bad, Generate Again and Save This Style read. New in 1.40.
 
+## The studio folder
+
+One folder, where the person picked, with what isn't a recording. The app's setting `studioFolder` has its path. The layout follows [ICM, the Interpretable Context Methodology](https://arxiv.org/abs/2603.16021) by Jake Van Clief and David McDermott: numbered folders are the steps, and plain Markdown files say what to do in each.
+
+```
+OpenCam/
+  AGENTS.md           where am I. CLAUDE.md only points to it
+  CONTEXT.md          where do I go
+  00-ideas/           each stage has a CONTEXT.md: inputs, process, outputs, checkpoint
+  01-in-progress/
+  02-published/
+  _config/            voice.md and rules.md: how the person sounds, and what always holds
+  skills/ styles/     each in a folder of its own, with a SKILL.md or a STYLE.md
+  logs/               <job id>.md, one page for each job that ended
+```
+
+- Different from ICM: its steps hand files on through `output/` folders. Here the idea itself moves, whole, to the next stage.
+- A folder with two of the three stages in it is a studio already, also with the names `ideas`, `in-progress` and `published`, or numbered from 01. It is used as it is. Only missing stages, `logs/` and missing guides are added, and neither `AGENTS.md` nor `CLAUDE.md` if one of them is there. Nothing is replaced.
+- Any other folder gets a new one in it, named `OpenCam`.
+- A page in `logs/` starts with `made_by: OpenCam`, the job's id, its state and the date. It has the request, the skill, what it worked from, the time, the money, the summary, what was made and every step. Passwords and keys that can be recognized are taken out. The app writes it again when the job changes, and never over a file that doesn't start like that. The job's own `log.jsonl` stays the truth.
+- The app never makes `logs/` when writing a page, so a disk that isn't plugged in gets no folder in its place. Missing pages are written the next time the app opens.
+
 ## An idea
 
 An idea is one Markdown file with fields at its top, in a folder the person picked. `ftc_schema` is `freethecam.idea/1`. OpenCam and its MCP program read and write it with the same code, `Sources/Ideas`.
 
-**Where.** There is a folder for each stage, picked in Settings: ideas, in progress, published. The stage is the folder the idea is in, and nothing in the file says it. An idea is either `<name>.md`, or a folder `<name>/` with an `index.md` and whatever else belongs to it, which moves along whole. A loose file that has a `type` counts only if it is `idea`. A folder whose `index.md` has the `type` `index` or `reference` doesn't count, nor does a folder without one. `README.md`, `AGENTS.md`, `CLAUDE.md`, a loose `index.md`, hidden files and links never do. A link inside the folders is never followed.
+**Where.** There is a folder for each stage, picked in Settings: ideas, in progress, published. The stage is the folder the idea is in, and nothing in the file says it. An idea is either `<name>.md`, or a folder `<name>/` with an `index.md` and whatever else belongs to it, which moves along whole. A loose file that has a `type` counts only if it is `idea`. A folder whose `index.md` has the `type` `index` or `reference` doesn't count, nor does a folder without one. `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, a loose `index.md`, hidden files and links never do. A link inside the folders is never followed.
 
 | Field | What it is |
 |---|---|
