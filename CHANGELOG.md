@@ -9,7 +9,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - If Footage isn't on the Mac, Settings, AI, Footage links to how to get it.
 - Footage leaves the camera's card alone unless you say otherwise: `clear_cards = true` in `~/.footage/config.toml` deletes a clip from the card once its copy on the drive checks out. Before, it always did.
 - Footage can move files to the Trash on macOS 14, through Finder.
-- The downloaded app has the room pictures, so Frame expansion works in it (ARI-510).
+- The downloaded app has the room pictures, so Frame expansion works in it. It no longer has the folder names of the Mac it was built on (ARI-510).
 
 ## 1.72 (2026-12-16)
 
