@@ -13,6 +13,7 @@ cp "$BUILD/b/release/opencam-mcp" "$APP/Contents/MacOS/opencam-mcp"
 strip -S -x "$APP/Contents/MacOS/"*
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIcon.iconset
+cp -R Resources/Room "$APP/Contents/Resources/Room"
 cp LICENSE "$APP/Contents/Resources/"
 mkdir "$APP/Contents/Resources/Licenses"
 cp -R "$BUILD/b/checkouts/FluidAudio/LICENSE" "$BUILD/b/checkouts/FluidAudio/ThirdPartyLicenses" "$APP/Contents/Resources/Licenses/"

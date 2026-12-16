@@ -56,7 +56,7 @@ Your recording is never changed. Every cut can come back.
 
 ### Find anything you filmed
 
-- **The Library.** Everything you filmed is there to play and search by what was said, even with the drive unplugged. It uses Footage, a separate tool that copies and describes what's on your camera's card. Without it, you see your takes and finished videos.
+- **The Library.** Everything you filmed is there to play and search by what was said, even with the drive unplugged. The camera part is done by [Footage](Footage/README.md), which is in this repository. It copies what's on your card and describes it. Without it, you see your takes and finished videos.
 - **Plug in a card.** The Library opens and shows what is being copied. Never during a take.
 
 ### Make it look and sound good
@@ -167,7 +167,7 @@ Marks are notes for your edit. Marks and edits never change your recording.
 
 ## Install
 
-OpenCam used to be called Free the Cam. The app in the latest release still has the old name.
+OpenCam used to be called Free the Cam.
 
 1. Download the zip from the [latest release](https://github.com/theopencam/opencam/releases/latest) and open it.
 2. Drag the app into your Applications folder.
@@ -189,12 +189,18 @@ open ~/Applications/"OpenCam.app"
 
 macOS may ask for the camera and mic again after you rebuild.
 
-### Get the AI tools
+### Get Footage and the AI tools
 
-You can record and cut without any of this. For the AI parts, run this from the folder you cloned. It shows what's missing and how big it is, and asks before it downloads anything.
+You can record and cut without any of this. To bring in your camera's card, and for the AI parts, run this from the folder you cloned. It shows what's missing and how big it is, and asks before it downloads anything.
 
 ```bash
 scripts/setup-ai.sh
+```
+
+Only downloaded the app? Run this instead:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/theopencam/opencam/main/scripts/setup-ai.sh)
 ```
 
 Then sign in to Claude with `claude auth login`. [What each one is for](docs/AI.md).
@@ -219,6 +225,7 @@ Found a bug? Open an issue. Fixed it? Send a pull request. `swift test` runs the
 - [Every feature, one line each](docs/FEATURES.md)
 - [Everything it can do](docs/CAPABILITIES.md)
 - [The AI it uses](docs/AI.md)
+- [Footage, the part that reads camera cards](Footage/README.md)
 - [What changed](CHANGELOG.md)
 
 ## Thanks

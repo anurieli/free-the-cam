@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footage review</title>
+<style>
+:root{--bg:#f7f6f3;--card:#fff;--soft:#efede8;--text:#1f1e1b;--muted:#6b6963;--line:rgba(0,0,0,.1);
+--accent:#2563c9;--accent-bg:#e6effb;--accent-text:#0c447c;
+--lib:#2f6d12;--lib-bg:#eaf3de;--arc:#534ab7;--arc-bg:#eeedfe;--del:#a32d2d;--del-bg:#fcebeb;
+--warn:#854f0b;--warn-bg:#faeeda;--r:8px}
+@media (prefers-color-scheme:dark){:root{--bg:#161614;--card:#1f1f1c;--soft:#2a2a26;--text:#ecebe6;--muted:#a3a19a;
+--line:rgba(255,255,255,.12);--accent:#5b9be8;--accent-bg:#14304f;--accent-text:#b5d4f4;
+--lib:#97c459;--lib-bg:#1f3310;--arc:#afa9ec;--arc-bg:#26215c;--del:#f09595;--del-bg:#3d1616;
+--warn:#efb35a;--warn-bg:#3a2a0e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:24px 16px 130px}
+h1{font-size:22px;font-weight:600;margin:0}
+h2{font-size:15px;font-weight:600;margin:28px 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sub{color:var(--muted);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.chip.ok{background:var(--lib-bg);color:var(--lib)}.chip.bad{background:var(--del-bg);color:var(--del)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}
+.metric{background:var(--soft);border-radius:var(--r);padding:12px 14px}
+.metric b{display:block;font-size:21px;font-weight:600}
+.metric span{font-size:13px;color:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.group{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0 10px;overflow:hidden}
+.ghead{display:flex;align-items:center;gap:12px;padding:12px 14px;flex-wrap:wrap;background:var(--soft)}
+.ghead .t{flex:1;min-width:180px}
+.ghead .t div:first-child{font-weight:600}
+.row{border-top:1px solid var(--line);border-left:4px solid transparent}
+.row.a-import,.row.a-file{border-left-color:var(--lib)}
+.row.a-archive{border-left-color:var(--arc)}
+.row.a-trash{border-left-color:var(--del);background:color-mix(in srgb,var(--del-bg) 55%,transparent)}
+.row.a-never{opacity:.6}
+.rmain{display:flex;align-items:center;gap:12px;padding:8px 14px 8px 10px;flex-wrap:wrap}
+.open{display:flex;align-items:center;gap:12px;flex:1;min-width:200px;background:none;border:0;padding:0;
+  color:inherit;font:inherit;text-align:left;cursor:pointer}
+.open:hover .name{text-decoration:underline}
+.open .name{font-size:14px;word-break:break-all}
+.thumb{width:84px;height:48px;border-radius:6px;background:var(--soft);object-fit:cover;flex-shrink:0}
+.chev{color:var(--muted);font-size:12px;flex-shrink:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;flex-shrink:0;background:var(--card)}
+.seg button{border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;padding:6px 12px;cursor:pointer;min-width:62px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{background:var(--soft)}
+.seg button.on.o-import,.seg button.on.o-file{background:var(--lib-bg);color:var(--lib);font-weight:600}
+.seg button.on.o-archive{background:var(--arc-bg);color:var(--arc);font-weight:600}
+.seg button.on.o-trash{background:var(--del-bg);color:var(--del);font-weight:600}
+.seg button.on.o-skip{background:var(--soft);color:var(--text);font-weight:600}
+.seg.mixed button.on{background:transparent;color:var(--text);font-weight:400}
+.details{display:none;padding:4px 14px 16px 14px;gap:16px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.row.expanded .details{display:grid}
+.details video{width:100%;max-height:340px;background:#000;border-radius:var(--r)}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:13px;align-content:start;margin:0}
+.facts dt{color:var(--muted)}.facts dd{margin:0;word-break:break-all}
+.summary{background:var(--soft);border-radius:var(--r);padding:10px 12px;margin-bottom:10px;font-size:14px}
+.summary b{display:block;font-size:14px;margin-bottom:2px}
+.topics{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.topic{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--accent-bg);color:var(--accent-text)}
+.transcript{grid-column:1/-1;max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);padding:6px 0;font-size:14px}
+.transcript button{display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:4px 12px;cursor:pointer;line-height:1.45}
+.transcript button:hover{background:var(--soft)}
+.transcript .ts{color:var(--muted);font-variant-numeric:tabular-nums;flex-shrink:0;font-size:12px;padding-top:2px}
+.rtitle{font-size:13px;color:var(--text);margin-top:1px}
+.linkbtn{border:0;background:none;color:var(--accent);font:inherit;font-size:13px;padding:8px 0;cursor:pointer;text-align:left}
+.more{border:0;background:none;color:var(--accent);font:inherit;font-size:13px;padding:8px 14px;cursor:pointer}
+.toggle{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer}
+.toggle:first-child{border-top:0}
+.toggle input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line)}
+.bar .in{max-width:920px;margin:0 auto;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.bar .msg{flex:1;min-width:200px;font-size:13px;color:var(--muted)}
+.saved{font-size:12px;color:var(--lib);opacity:0;transition:opacity .3s}
+.saved.show{opacity:1}
+.btn{font:inherit;font-size:14px;border-radius:var(--r);padding:8px 16px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.danger{background:var(--del);border-color:var(--del);color:#fff;font-weight:600}
+.progress{height:8px;background:var(--soft);border-radius:999px;overflow:hidden;margin:10px 0}
+.progress div{height:100%;background:var(--accent);width:0;transition:width .3s}
+.status{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted);flex-shrink:0}
+.status.ok{background:var(--lib-bg);color:var(--lib)}.status.bad{background:var(--del-bg);color:var(--del)}
+.status.warn{background:var(--warn-bg);color:var(--warn)}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:var(--r);padding:10px 14px;font-size:14px;margin-top:14px}
+.empty{color:var(--muted);font-size:14px;padding:12px 0}
+@media (max-width:640px){.rmain .seg,.ghead .seg{width:100%}.seg button{flex:1;min-width:0;padding:8px 4px}
+  .details{grid-template-columns:1fr}.bar .in{justify-content:center}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Footage review</h1>
+  <div class="sub" id="sub">Loading the plan…</div>
+  <div class="chips" id="chips"></div>
+  <div class="metrics" id="metrics"></div>
+  <div class="legend">
+    <span><i style="background:var(--lib)"></i>Library: copied to the Footage Library</span>
+    <span><i style="background:var(--arc)"></i>Archive: copied to the Archive volume</span>
+    <span><i style="background:var(--del)"></i>Delete: to the Trash (card files are erased)</span>
+    <span><i style="background:var(--soft);border:1px solid var(--line)"></i>Leave: untouched</span>
+  </div>
+  <div class="sub" style="margin-top:6px">Click any clip to play it and see its details.</div>
+  <div id="note"></div>
+  <div id="run"></div>
+  <div id="groups"></div>
+  <div id="clear"></div>
+</main>
+<div class="bar"><div class="in">
+  <div class="msg" id="msg"></div>
+  <span class="saved" id="saved">Saved</span>
+  <div id="actions"></div>
+</div></div>
+<script>
+const TOKEN = new URLSearchParams(location.search).get("t");
+const LABELS = {import:"Library", file:"Library", archive:"Archive", trash:"Delete", skip:"Leave", never:"Hidden"};
+const ORDER = ["incoming","unfiled","other","junk","project","duplicate"];
+const HINTS = {
+  incoming:"Camera footage found on the card or the Mac.",
+  unfiled:"Clips already on the library drive that aren't in the library folders yet. Library is a move on the same drive.",
+  project:"Raw copies, renders and exports your editing projects use. Copying one never removes it from the project.",
+  other:"Videos that don't look like camera footage: downloads, screen recordings, exports.",
+  junk:"Under 4 seconds long.",
+  duplicate:"Exact copies of clips already kept (or kept in this run). Delete removes the extra copy only after the kept one is re-checked."
+};
+let S = null, confirming = false, openGroups = new Set(), openRows = new Set(), saveTimer = null;
+let idxOf = new Map(), rowEls = new Map(), groupEls = new Map();
+
+const gb = b => (b/1e9).toFixed(b >= 1e11 ? 0 : 1) + " GB";
+const dur = s => s == null ? "" : s >= 60 ? `${Math.floor(s/60)}m ${String(Math.round(s%60)).padStart(2,"0")}s` : `${s.toFixed(1)} s`;
+const day = iso => new Date(iso).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+const when = iso => new Date(iso).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
+function el(tag, attrs={}, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+}
+async function api(path, body){
+  const r = await fetch(path, {method: body ? "POST" : "GET",
+    headers: {"X-Footage-Token": TOKEN, "Content-Type": "application/json"},
+    body: body ? JSON.stringify(body) : undefined});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+function decisions(){
+  const actions = {}; for (const i of S.plan.items) actions[i.path] = i.action;
+  return {actions, settings: S.plan.settings};
+}
+function flashSaved(){ const s = document.getElementById("saved"); s.classList.add("show"); setTimeout(()=>s.classList.remove("show"), 1200); }
+function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(async () => {
+  try { const d = await api("/api/decisions", decisions()); S.summary = d.summary; renderTop(); flashSaved(); }
+  catch(e){ showError(e); } }, 250); }
+function locked(){ return S.plan.status !== "draft"; }
+
+function clears(i){
+  const s = S.plan.settings, a = i.action;
+  if (!["import","archive","trash"].includes(a)) return false;
+  if (i.kind === "camera") return !!s.clear_cards[i.source];
+  if (a === "trash") return true;
+  if (i.category === "project") return false;
+  if (i.kind === "drive") return a === "archive";
+  return !!s.trash_imported_mac_files;
+}
+function seg(options, current, onPick, mixed){
+  const s = el("div", {class: "seg" + (mixed ? " mixed" : ""), role: "group"});
+  for (const o of options.filter(o => o !== "never")) s.append(el("button", {
+    class: `o-${o}` + (o === current ? " on" : ""), type: "button", "data-o": o,
+    "aria-pressed": String(o === current), onclick: (ev) => { ev.stopPropagation(); onPick(o); }}, LABELS[o] || o));
+  return s;
+}
+function paintSeg(segEl, current, mixed){
+  segEl.classList.toggle("mixed", !!mixed);
+  for (const b of segEl.querySelectorAll("button")) {
+    const on = b.dataset.o === current; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+  }
+}
+function setAction(items, o){
+  for (const i of items) { i.action = o; paintRow(i); }
+  for (const g of groupEls.values()) paintGroup(g);
+  save(); renderTop(); renderClear(); renderBar();
+}
+function paintRow(i){
+  const r = rowEls.get(i.path); if (!r) return;
+  r.row.className = `row a-${i.action}` + (openRows.has(i.path) ? " expanded" : "");
+  if (r.seg) paintSeg(r.seg, i.action);
+  if (r.goes) r.goes.textContent = goesTo(i);
+  if (r.hide) r.hide.textContent = i.action === "never" ? "Show in future scans again" : "Hide from future scans";
+}
+function paintGroup(g){
+  const acts = new Set(g.items.map(i => i.action));
+  if (g.seg) paintSeg(g.seg, acts.size === 1 ? g.items[0].action : null, acts.size > 1);
+}
+function groupTitle(items){
+  const i = items[0];
+  if (i.category === "incoming" || i.category === "junk") return `${i.source} · ${day(i.captured_at)} · ${i.device}`;
+  if (i.category === "unfiled") return `${i.path.split("/").slice(-2,-1)[0]} folder on the library drive`;
+  if (i.category === "project") return i.project.split("/").slice(-1)[0];
+  return i.source;
+}
+function goesTo(i){
+  if (i.action === "import" || i.action === "file") return `Library: ${i.dest}`;
+  if (i.action === "archive") return `Archive: ${i.dest}`;
+  if (i.action === "trash") return i.kind !== "camera" ? "Moved to the Trash" : clears(i) ? "Erased from the card" : "Stays on the card, because erasing is off below";
+  if (i.action === "never") return "Left where it is, hidden from future scans";
+  return "Left where it is";
+}
+
+function renderTop(){
+  const p = S.plan, sm = S.summary, d = S.drive;
+  document.getElementById("sub").textContent =
+    `Scanned ${when(p.created_at)} · ${p.items.length} clips found` +
+    (p.hidden_tombstoned ? ` · ${p.hidden_tombstoned} hidden` : "");
+  const chips = document.getElementById("chips"); chips.replaceChildren();
+  chips.append(el("span", {class: "chip " + (d.mounted ? "ok" : "bad")},
+    d.mounted ? `${d.name}: ${gb(d.free)} free` : `${d.name} not plugged in`));
+  if (d.archive) chips.append(el("span", {class: "chip " + (d.archive.mounted ? "ok" : "bad")},
+    d.archive.mounted ? `${d.archive.name}: ${gb(d.archive.free)} free` : `${d.archive.name} not plugged in`));
+  for (const c of Object.keys(p.settings.clear_cards)) chips.append(el("span", {class: "chip ok"}, `Card: ${c}`));
+  document.getElementById("metrics").replaceChildren(
+    el("div",{class:"metric"}, el("span",{},"To the library"), el("b",{}, gb(sm.copy_bytes + sm.file_bytes))),
+    el("div",{class:"metric"}, el("span",{},"To the archive"), el("b",{}, gb(sm.archive_bytes))),
+    el("div",{class:"metric"}, el("span",{},"Freed from sources"), el("b",{}, gb(sm.freed_bytes))));
+  const note = document.getElementById("note"); note.replaceChildren();
+  if (!d.mounted) note.append(el("div",{class:"note"},"Plug in the library drive before approving. Nothing can run without it."));
+  if (sm.archive_bytes && d.archive && d.archive.free != null && sm.archive_bytes * 1.02 + 1e9 > d.archive.free)
+    note.append(el("div",{class:"note"},`The archive choices add up to ${gb(sm.archive_bytes)} but ${d.archive.name} has ${gb(d.archive.free)} free.`));
+  if ((p.unreadable || []).length) note.append(el("div",{class:"note"},
+    `${p.unreadable.length} file(s) couldn't be read and were left alone: ` +
+    p.unreadable.map(u => u.path.split("/").pop()).join(", ") + ". Try another card reader, then scan again."));
+  if (p.status === "failed" && p.error) note.append(el("div",{class:"note"}, p.error));
+  renderBar();
+}
+
+function renderGroups(){
+  const root = document.getElementById("groups"); root.replaceChildren();
+  rowEls = new Map(); groupEls = new Map(); idxOf = new Map();
+  S.plan.items.forEach((i, n) => idxOf.set(i.path, n));
+  const byCat = {};
+  for (const i of S.plan.items) ((byCat[i.category] ??= {})[i.group] ??= []).push(i);
+  if (!S.plan.items.length) root.append(el("p",{class:"empty"},"Nothing new found. Everything is already kept."));
+  for (const cat of ORDER) {
+    const groups = byCat[cat]; if (!groups) continue;
+    const all = Object.values(groups).flat();
+    root.append(el("h2",{}, S.plan.group_titles[cat], el("span",{class:"sub"}, `${all.length} clips · ${gb(all.reduce((a,i)=>a+i.size,0))}`)));
+    root.append(el("div",{class:"sub"}, HINTS[cat]));
+    for (const [key, items] of Object.entries(groups)) {
+      const acts = new Set(items.map(i => i.action));
+      const g = el("div",{class:"group"});
+      const head = el("div",{class:"ghead"},
+        el("div",{class:"t"}, el("div",{}, groupTitle(items)),
+          el("div",{class:"sub"}, `${items.length} clip${items.length>1?"s":""} · ${gb(items.reduce((a,i)=>a+i.size,0))} · set all`)));
+      let gseg = null;
+      if (!locked()) { gseg = seg(items[0].options, acts.size === 1 ? items[0].action : null, o => setAction(items, o), acts.size > 1); head.append(gseg); }
+      groupEls.set(key, {seg: gseg, items});
+      g.append(head);
+      const show = openGroups.has(key) ? items : items.slice(0, 8);
+      for (const i of show) g.append(clipRow(i));
+      if (items.length > 8) g.append(el("button",{class:"more",type:"button",onclick:()=>{
+        openGroups.has(key) ? openGroups.delete(key) : openGroups.add(key); renderGroups(); }},
+        openGroups.has(key) ? "Show fewer" : `Show all ${items.length}`));
+      root.append(g);
+    }
+  }
+}
+function clipRow(i){
+  const name = i.path.split("/").pop();
+  const img = el("img",{class:"thumb",alt:"",loading:"lazy",src:`/thumb/${i.id}.jpg?t=${TOKEN}`});
+  img.onerror = () => img.replaceWith(el("div",{class:"thumb"}));
+  const meta = [dur(i.duration), gb(i.size), i.width ? `${i.width}×${i.height}` : null].filter(Boolean).join(" · ");
+  const row = el("div",{class:`row a-${i.action}` + (openRows.has(i.path) ? " expanded" : "")});
+  const chev = el("span",{class:"chev","aria-hidden":"true"}, openRows.has(i.path) ? "▾" : "▸");
+  const n = (S.notes || {})[i.id];
+  const open = el("button",{class:"open",type:"button","aria-expanded":String(openRows.has(i.path))},
+    chev, img, el("div",{}, el("div",{class:"name"}, name),
+      n && n.title ? el("div",{class:"rtitle"}, n.title) : null,
+      el("div",{class:"sub"}, meta + (n && n.speech === false ? " · no speech" : ""))));
+  open.addEventListener("click", () => toggleRow(i, row, open, chev));
+  const main = el("div",{class:"rmain"}, open);
+  const res = S.plan.results[i.path];
+  let rseg = null;
+  if (res) main.append(statusPill(res));
+  else if (!locked()) { rseg = seg(i.options, i.action, o => setAction([i], o)); main.append(rseg); }
+  else main.append(el("span",{class:"status"}, LABELS[i.action] || i.action));
+  const details = el("div",{class:"details"});
+  row.append(main, details);
+  rowEls.set(i.path, {row, seg: rseg, details, goes: null, hide: null});
+  if (openRows.has(i.path)) fillDetails(i, details);
+  return row;
+}
+function toggleRow(i, row, btn, chev){
+  const r = rowEls.get(i.path);
+  if (openRows.has(i.path)) {
+    openRows.delete(i.path); row.classList.remove("expanded");
+    const v = r.details.querySelector("video"); if (v) v.pause();
+  } else {
+    openRows.add(i.path); row.classList.add("expanded");
+    if (!r.details.childNodes.length) fillDetails(i, r.details);
+  }
+  btn.setAttribute("aria-expanded", String(openRows.has(i.path)));
+  chev.textContent = openRows.has(i.path) ? "▾" : "▸";
+}
+function fillDetails(i, box){
+  const r = rowEls.get(i.path);
+  const video = el("video",{controls:"",preload:"metadata",playsinline:"",src:`/media/${idxOf.get(i.path)}?t=${TOKEN}`});
+  const goes = el("dd",{}, goesTo(i));
+  const facts = el("dl",{class:"facts"},
+    el("dt",{},"Shot"), el("dd",{}, when(i.captured_at)),
+    el("dt",{},"Length"), el("dd",{}, dur(i.duration) || "unknown"),
+    el("dt",{},"Picture"), el("dd",{}, i.width ? `${i.width}×${i.height}${i.fps ? ` · ${i.fps} fps` : ""}${i.codec ? ` · ${i.codec}` : ""}` : "unknown"),
+    el("dt",{},"Size"), el("dd",{}, gb(i.size)),
+    el("dt",{},"Camera"), el("dd",{}, i.device),
+    el("dt",{},"Where it is"), el("dd",{}, i.path),
+    el("dt",{},"Goes to"), goes,
+    i.duplicate_of ? el("dt",{},"Copy of") : null, i.duplicate_of ? el("dd",{}, i.duplicate_of) : null,
+    i.project ? el("dt",{},"Project") : null, i.project ? el("dd",{}, i.project) : null);
+  const n = (S.notes || {})[i.id] || {};
+  const sum = el("div",{class:"summary"});
+  if (n.summary || n.title) {
+    sum.append(el("b",{}, n.title || ""), el("div",{}, n.summary || ""));
+    const tags = [...(n.topics||[]), ...(n.people||[]).map(p=>"with " + p), ...(n.places||[])];
+    if (tags.length) sum.append(el("div",{class:"topics"}, tags.map(t => el("span",{class:"topic"}, t))));
+  } else sum.append(el("div",{class:"sub"}, n.has_transcript ? "Transcribed. Summary on its way." : "Not transcribed yet."));
+  const side = el("div",{}, sum, facts);
+  let hide = null;
+  if (!locked() && i.options.includes("never")) {
+    hide = el("button",{class:"linkbtn",type:"button"}, i.action === "never" ? "Show in future scans again" : "Hide from future scans");
+    hide.addEventListener("click", () => setAction([i], i.action === "never" ? "skip" : "never"));
+    side.append(hide);
+  }
+  box.replaceChildren(video, side);
+  r.goes = goes; r.hide = hide;
+  if (n.has_transcript) loadTranscript(i, box, video);
+}
+const clock = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+async function loadTranscript(i, box, video){
+  try {
+    const t = await api(`/api/transcript/${i.id}`);
+    const wrap = el("div",{class:"transcript","aria-label":"Transcript"});
+    if (!t.segments || !t.segments.length) wrap.append(el("div",{class:"sub",style:"padding:4px 12px"},"No speech in this clip."));
+    for (const sg of t.segments || []) {
+      const b = el("button",{type:"button",title:"Jump the video here"}, el("span",{class:"ts"}, clock(sg.start)), el("span",{}, sg.text));
+      b.addEventListener("click", () => { video.currentTime = sg.start; video.play(); });
+      wrap.append(b);
+    }
+    box.append(wrap);
+  } catch(e) { /* transcript missing: the summary box already says so */ }
+}
+function statusPill(res){
+  const ok = ["verified","archived","verified+cleared","archived+cleared","verified+trashed","archived+trashed","filed","trashed","deleted"].includes(res.status);
+  const bad = ["failed","clear-failed"].includes(res.status);
+  const text = {verified:"In the library, checked", archived:"In the archive, checked",
+    "verified+cleared":"In the library, erased from card", "archived+cleared":"In the archive, erased from card",
+    "verified+trashed":"In the library, original in Trash", "archived+trashed":"In the archive, original in Trash",
+    filed:"Filed in the library", trashed:"In the Trash", deleted:"Erased from card",
+    never:"Hidden from future scans", kept:"Kept", failed:"Failed", "clear-failed":"Copied, original not removed"}[res.status] || res.status;
+  return el("span",{class:"status " + (ok ? "ok" : bad ? "bad" : "warn"), title: res.detail || ""}, text);
+}
+function renderClear(){
+  const root = document.getElementById("clear"); root.replaceChildren();
+  const s = S.plan.settings, cards = Object.keys(s.clear_cards);
+  const hasMac = S.plan.items.some(i => i.kind === "mac");
+  if (!cards.length && !hasMac) return;
+  root.append(el("h2",{},"Removing originals"),
+    el("div",{class:"sub"},"Happens last, and only for clips whose copy checked out."));
+  const box = el("div",{class:"group"});
+  for (const c of cards) {
+    const n = S.plan.items.filter(i => i.source === c && ["import","archive","trash"].includes(i.action)).length;
+    const cb = el("input",{type:"checkbox",id:"card-"+c});
+    cb.checked = s.clear_cards[c]; cb.disabled = locked();
+    cb.addEventListener("change", () => { s.clear_cards[c] = cb.checked; S.plan.items.forEach(paintRow); save(); renderTop(); renderClear(); });
+    box.append(el("label",{class:"toggle",for:"card-"+c}, cb, el("div",{},
+      el("div",{}, `Erase ${n} clip${n===1?"":"s"} from the ${c} card`),
+      el("div",{class:"sub"},"Gone from the card for good, with their .WAV and .LRF files. If anything from this card fails, the whole card is left alone."))));
+  }
+  if (hasMac) {
+    const cb = el("input",{type:"checkbox",id:"mac-trash"});
+    cb.checked = s.trash_imported_mac_files; cb.disabled = locked();
+    cb.addEventListener("change", () => { s.trash_imported_mac_files = cb.checked; save(); renderTop(); });
+    box.append(el("label",{class:"toggle",for:"mac-trash"}, cb, el("div",{},
+      el("div",{},"Move Mac originals to the Trash once copied"),
+      el("div",{class:"sub"},"Editing-project files are never moved. Everything stays in the Trash until you empty it."))));
+  }
+  root.append(box);
+}
+function renderRun(){
+  const root = document.getElementById("run"); root.replaceChildren();
+  const st = S.plan.status; if (st === "draft") return;
+  const pr = S.progress, pct = pr.bytes_total ? Math.round(100 * pr.bytes_done / pr.bytes_total) : (st === "done" ? 100 : 0);
+  const results = Object.values(S.plan.results || {});
+  const count = k => results.filter(r => k.some(x => r.status.startsWith(x))).length;
+  const head = st === "done" ? "Done" : st === "failed" ? "Stopped" : `Working… ${pct}%`;
+  root.append(el("h2",{}, head), el("div",{class:"progress"}, el("div",{style:`width:${pct}%`})), el("div",{class:"sub"},
+    `${count(["verified"])} in the library · ${count(["archived"])} in the archive · ${count(["filed"])} filed · ` +
+    `${count(["trashed","deleted"])} deleted · ${count(["failed","clear-failed"])} problems` +
+    (pr.current && st === "running" ? ` · now: ${pr.current.split("/").pop()}` : "")));
+}
+function renderBar(){
+  const msg = document.getElementById("msg"), act = document.getElementById("actions");
+  act.replaceChildren();
+  const st = S.plan.status;
+  if (st !== "draft") { msg.textContent = st === "done" ? "Finished. You can close this page." :
+    st === "failed" ? "Stopped before finishing. Nothing unverified was removed." : "Copying and checking. Keep the drives plugged in."; return; }
+  const items = S.plan.items;
+  const erase = items.filter(i => i.kind === "camera" && clears(i)).length;
+  const trash = items.filter(i => i.kind !== "camera" && clears(i)).length;
+  if (!confirming) {
+    msg.textContent = "Nothing happens until you approve. Every removal waits for a checked copy.";
+    const b = el("button",{class:"btn primary",type:"button"}, "Approve plan");
+    b.addEventListener("click", () => { if (!S.drive.mounted) return showError(new Error("Plug in the library drive first.")); confirming = true; renderBar(); });
+    act.append(b);
+  } else {
+    msg.textContent = `This erases ${erase} clip${erase===1?"":"s"} from the card and moves ${trash} file${trash===1?"":"s"} to the Trash. Anything being copied is only removed after its copy checks out.`;
+    const back = el("button",{class:"btn",type:"button"}, "Back");
+    back.addEventListener("click", () => { confirming = false; renderBar(); });
+    const go = el("button",{class:"btn danger",type:"button"}, "Run it");
+    go.addEventListener("click", approve);
+    act.append(back, " ", go);
+  }
+}
+function showError(e){ document.getElementById("msg").textContent = e.message; }
+async function approve(){
+  try { S = await api("/api/approve", decisions()); confirming = false; render(); poll(); }
+  catch(e){ showError(e); }
+}
+async function poll(){
+  try { S = await api("/api/state"); render(); } catch(e){ showError(e); }
+  if (["approved","running"].includes(S.plan.status)) setTimeout(poll, 1500);
+}
+function render(){ renderTop(); renderRun(); renderGroups(); renderClear(); }
+poll();
+</script>
+</body>
+</html>

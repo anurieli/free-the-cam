@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footage library</title>
+<style>
+:root{--bg:#f7f6f3;--card:#fff;--soft:#efede8;--text:#1f1e1b;--muted:#6b6963;--line:rgba(0,0,0,.1);
+--accent:#2563c9;--accent-bg:#e6effb;--accent-text:#0c447c;--lib:#2f6d12;--lib-bg:#eaf3de;
+--arc:#534ab7;--arc-bg:#eeedfe;--del:#a32d2d;--del-bg:#fcebeb;--warn:#854f0b;--warn-bg:#faeeda;
+--mark:#fbe7a1;--r:8px}
+@media (prefers-color-scheme:dark){:root{--bg:#161614;--card:#1f1f1c;--soft:#2a2a26;--text:#ecebe6;--muted:#a3a19a;
+--line:rgba(255,255,255,.12);--accent:#5b9be8;--accent-bg:#14304f;--accent-text:#b5d4f4;--lib:#97c459;--lib-bg:#1f3310;
+--arc:#afa9ec;--arc-bg:#26215c;--del:#f09595;--del-bg:#3d1616;--warn:#efb35a;--warn-bg:#3a2a0e;--mark:#5c4a12}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:24px;font-weight:650;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.chip.ok{background:var(--lib-bg);color:var(--lib)}.chip.off{background:var(--warn-bg);color:var(--warn)}
+.tools{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 10px;margin-top:10px;border-bottom:1px solid var(--line)}
+.search{width:100%;font:inherit;font-size:16px;padding:11px 14px 11px 38px;border:1px solid var(--line);border-radius:10px;
+  background:var(--card) no-repeat 13px 50%/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");color:var(--text)}
+.search:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--card)}
+.seg button{border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;padding:6px 11px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{background:var(--soft)}
+.seg button.on{background:var(--accent-bg);color:var(--accent-text);font-weight:600}
+select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--text)}
+label.tog{display:inline-flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+label.tog input{accent-color:var(--accent);width:16px;height:16px}
+.count{font-size:13px;color:var(--muted);margin-left:auto}
+.shelves{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.shelf{font:inherit;font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+.shelf:hover{background:var(--soft)}
+.shelf b{font-weight:500;color:var(--muted);margin-left:4px;font-size:12px}
+.shelf.on{background:var(--accent);border-color:var(--accent);color:#fff}.shelf.on b{color:rgba(255,255,255,.8)}
+.secs{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.sec{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.tag.s{background:var(--warn-bg);color:var(--warn)}
+h2{font-size:14px;font-weight:600;color:var(--muted);margin:26px 0 10px;text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;
+  text-align:left;padding:0;font:inherit;color:inherit;display:flex;flex-direction:column;transition:transform .12s,box-shadow .12s}
+.card:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pic{position:relative;aspect-ratio:16/9;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.7);color:#fff;font-size:11px;padding:1px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
+.where{position:absolute;left:6px;top:6px;font-size:11px;padding:1px 7px;border-radius:4px;font-weight:600}
+.w-archive{background:var(--arc-bg);color:var(--arc)}.w-mac,.w-card,.w-recorder{background:var(--warn-bg);color:var(--warn)}
+.body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:3px;flex:1}
+.title{font-weight:600;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.title.file{font-weight:500;word-break:break-all}
+.meta{font-size:12px;color:var(--muted)}
+.blurb{font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hit{font-size:12.5px;background:var(--soft);border-radius:6px;padding:5px 8px;margin-top:4px}
+mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 1px}
+.empty{color:var(--muted);padding:40px 0;text-align:center}
+dialog{border:0;padding:0;border-radius:14px;width:min(980px,96vw);max-height:92vh;background:var(--card);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dlg{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);max-height:92vh}
+.left{background:#000;display:flex;align-items:center;justify-content:center;min-height:260px}
+.left video{width:100%;max-height:92vh;display:block}
+.noplay{color:#bbb;font-size:14px;padding:30px;text-align:center;line-height:1.6}
+.noplay img{max-width:100%;border-radius:6px;opacity:.5;margin-bottom:12px}
+.right{padding:18px 18px 14px;overflow:auto;max-height:92vh;display:flex;flex-direction:column;gap:12px}
+.right h3{margin:0;font-size:18px;line-height:1.3;padding-right:28px}
+.x{position:absolute;right:10px;top:8px;border:0;background:var(--soft);color:var(--text);width:30px;height:30px;border-radius:50%;font-size:18px;cursor:pointer;line-height:1}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--accent-bg);color:var(--accent-text);border:0;font:inherit;font-size:12px;cursor:pointer}
+.tag.p{background:var(--lib-bg);color:var(--lib)}.tag.pl{background:var(--arc-bg);color:var(--arc)}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;font-size:13px;margin:0}
+.facts dt{color:var(--muted)}.facts dd{margin:0;word-break:break-all}
+.copy{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;padding:0 0 0 6px}
+.tr{position:relative;border:1px solid var(--line);border-radius:var(--r);max-height:300px;overflow:auto;padding:4px 0;font-size:14px}
+.lbl{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.drivebar{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:16px}
+.drive{text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.drive:hover{background:var(--soft)}
+.drive.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-bg)}
+.drive.out{opacity:.6}
+.dn{font-weight:600;font-size:14.5px;display:flex;align-items:center;gap:7px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.45;flex-shrink:0}
+.dot.in{background:var(--lib);opacity:1;box-shadow:0 0 0 3px var(--lib-bg)}
+.dk{font-size:12px;color:var(--muted)}
+.dm{font-size:12.5px;color:var(--muted)}
+.meter{height:5px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:6px}
+.meter div{height:100%;background:var(--accent)}
+.banner{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--accent-bg);color:var(--accent-text);font-size:14px;margin-top:14px}
+.banner.done{background:var(--lib-bg);color:var(--lib)}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;flex-shrink:0}
+@keyframes sp{to{transform:rotate(360deg)}}
+.cardhead{margin-top:22px}
+.cardhead h2{margin:0 0 2px;text-transform:none;letter-spacing:0;font-size:19px;color:var(--text)}
+.warnbox{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:12px 14px;font-size:14px;margin-top:14px;line-height:1.55}
+.files{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:16px}
+.file{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;color:inherit;text-align:left}
+.file:first-child{border-top:0}
+button.file{cursor:pointer}button.file:hover{background:var(--soft)}
+.file img,.file .ph{width:96px;height:54px;border-radius:6px;object-fit:cover;background:var(--soft);flex-shrink:0}
+.fi{flex:1;min-width:0}.fn{font-size:14px;overflow-wrap:anywhere}
+.pill{font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.safe{background:var(--lib-bg);color:var(--lib)}.pill.waiting{background:var(--warn-bg);color:var(--warn)}.pill.new,.pill.deleted{background:var(--soft);color:var(--muted)}.pill.ask,.pill.queued,.pill.kept{background:var(--accent-bg);color:var(--accent-text)}
+.card{position:relative}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.pick{position:absolute;left:6px;top:6px;z-index:2;width:22px;height:22px;border-radius:6px;border:2px solid #fff;background:rgba(0,0,0,.35);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;opacity:0;transition:opacity .1s}
+.card:hover .pick,.card.sel .pick,body.picking .pick{opacity:1}
+.card.sel .pick{background:var(--accent);border-color:var(--accent)}
+.where{left:auto;right:6px}
+.st{position:absolute;left:6px;bottom:6px;font-size:11px;padding:1px 7px;border-radius:4px;font-weight:600}
+.st-edit{background:#c2410c;color:#fff}.st-later{background:#2563c9;color:#fff}.st-storage{background:#57534e;color:#fff}
+.idea{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--lib-bg);color:var(--lib)}
+.utag{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--accent-bg);color:var(--accent-text)}
+.selbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:min(1100px,96vw)}
+.selbar b{font-size:14px;margin-right:4px}
+.btn{font:inherit;font-size:13px;padding:6px 11px;border-radius:var(--r);border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--soft)}.btn:disabled{opacity:.5;cursor:default}
+.btn.danger{color:var(--del);border-color:var(--del)}.btn.danger:hover{background:var(--del-bg)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.dangerfill{background:var(--del);border-color:var(--del);color:#fff}
+.selbar select,#fidea{max-width:230px}
+input.txt{font:inherit;font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--text);width:150px}
+#confirm{width:min(560px,94vw);padding:20px 22px}
+#confirm h3{margin:0 0 8px;font-size:18px}
+#confirm ul{margin:10px 0;padding-left:18px;max-height:240px;overflow:auto;font-size:14px}
+#confirm .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.err{color:var(--del);font-size:13px}
+dialog#dlg{width:min(1360px,98vw)}
+dialog#pdlg{width:auto;max-width:98vw}
+.dlg{grid-template-columns:minmax(0,1.75fr) minmax(340px,1fr)}
+.left{flex-direction:column}
+.left video{max-height:80vh}
+.edtitle{box-sizing:border-box;font:inherit;font-size:19px;font-weight:650;line-height:1.3;border:1px solid transparent;border-radius:6px;padding:3px 6px;margin:-4px -7px;background:none;color:inherit;width:calc(100% - 30px)}
+.edsum{font:inherit;font-size:14px;line-height:1.5;border:1px solid transparent;border-radius:6px;padding:4px 6px;margin:-5px -7px;background:none;color:inherit;resize:vertical;min-height:60px;width:calc(100% + 14px)}
+.edtitle:hover,.edsum:hover{border-color:var(--line)}.edtitle:focus,.edsum:focus{border-color:var(--accent);outline:none;background:var(--card)}
+.saved{font-size:12px;color:var(--lib);margin-left:6px;opacity:0;transition:opacity .3s}.saved.on{opacity:1}
+.edrow{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px 10px;align-items:center;font-size:13px}
+.edrow>span{color:var(--muted)}
+.edrow select{width:100%}
+.tagedit{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.tagedit .utag{font-size:12px;padding:2px 4px 2px 9px;display:inline-flex;gap:3px;align-items:center}
+.tagedit .utag button{border:0;background:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 3px}
+.tagedit input{width:110px;padding:3px 7px;font-size:12.5px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.tr{max-height:42vh}
+.tr .ln{display:flex;align-items:flex-start;gap:10px;padding:3px 12px;line-height:1.45;cursor:text}
+.tr .ln:hover{background:var(--soft)}.tr .ln.now{background:var(--accent-bg)}
+.tr .ts{width:auto;display:inline-block;border:0;background:none;font:inherit;cursor:pointer;color:var(--muted);font-size:12px;padding:2px 0 0;font-variant-numeric:tabular-nums;flex-shrink:0}
+.tr .ts:hover{color:var(--accent)}
+.tr .tx{flex:1;outline:none;border-radius:4px;padding:0 3px}
+.tr .tx:focus{background:var(--card);box-shadow:0 0 0 1px var(--accent)}
+.tr .tx.edited{text-decoration:underline dotted var(--muted)}
+.keys{font-size:11.5px;color:var(--muted)}
+details.more summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.ph{position:relative;aspect-ratio:4/3;border:0;padding:0;border-radius:8px;overflow:hidden;background:var(--soft);cursor:pointer}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .where{font-size:10px}
+.ph .pick{left:auto;right:6px}
+.ph:hover .pick,.ph.sel .pick,body.ppicking .ph .pick{opacity:1}
+.ph.sel{outline:3px solid var(--accent);outline-offset:-3px}
+.ph.sel .pick{background:var(--accent);border-color:var(--accent)}
+.pacts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 4px}
+.ph:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pview{display:flex;flex-direction:column;gap:10px;padding:14px;max-width:min(1400px,96vw)}
+.pview img{max-width:100%;max-height:78vh;object-fit:contain;border-radius:6px;background:#000;display:block;margin:0 auto}
+.pbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pbar .sp{margin-left:auto}
+.pbtn{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--text);cursor:pointer;text-decoration:none}
+.pbtn:hover{background:var(--soft)}
+#takes{width:min(1180px,97vw);height:min(860px,94vh);max-height:94vh;overflow:hidden}
+.tk{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%}
+.tkhead{padding:16px 52px 12px 20px;border-bottom:1px solid var(--line)}
+.tkhead h3{margin:0;font-size:19px}
+.tkmain{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,1fr);min-height:0}
+.tkplay{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;background:#000}
+.tkplay video{width:100%;height:100%;object-fit:contain;display:block;min-height:0}
+.tkbtns{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line)}
+.tkbtns .btn{font-size:14px;padding:8px 16px}
+.btn.keep.on{background:var(--lib);border-color:var(--lib);color:var(--card)}
+.btn.danger.on{background:var(--del);border-color:var(--del);color:var(--card)}
+.tklist{overflow:auto;min-height:0}
+.tkrow{display:flex;align-items:center;gap:11px;width:100%;padding:8px 14px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.tkrow:hover{background:var(--soft)}.tkrow.on{background:var(--accent-bg)}
+.tkrow img{width:44px;height:60px;border-radius:5px;object-fit:cover;background:var(--soft);flex-shrink:0}
+.tkrow.drop img{opacity:.35}.tkrow.drop .fn{text-decoration:line-through;color:var(--muted)}
+.pill.mkeep{background:var(--lib-bg);color:var(--lib)}.pill.mdrop{background:var(--del-bg);color:var(--del)}
+.tkfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--line)}
+.tkfoot .sub{margin-right:auto}
+@media (max-width:760px){.tkmain{grid-template-columns:1fr;grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}.tkbtns{border-right:0}.dlg{grid-template-columns:1fr}.right{max-height:none}.count{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Footage</h1>
+      <div class="sub" id="totals">Loading…</div>
+    </div>
+  </div>
+  <div id="gone" class="warnbox" hidden>The footage page stopped (it does after an idle hour, or when it updates). Open <b>Footage</b> from the Dock to start it again; this tab reconnects by itself once it's back.</div>
+  <div id="banner"></div>
+  <div class="drivebar" id="drivebar" role="group" aria-label="Drives"></div>
+  <div class="tools" id="tools">
+    <input class="search" id="q" type="search" placeholder="Search what was said, titles, topics, people, places…" autocomplete="off" autofocus>
+    <div class="filters">
+      <select id="where" aria-label="Where">
+        <option value="">Everywhere</option><option value="library">On the library drive</option><option value="archive">In the archive</option><option value="left">Not on the library drive yet</option>
+      </select>
+      <select id="cam" aria-label="Camera"><option value="">All cameras</option></select>
+      <select id="fstatus" aria-label="Status">
+        <option value="">Any status</option><option value="edit">Need to edit</option><option value="later">For later</option><option value="storage">For storage</option><option value="none">No status</option>
+      </select>
+      <select id="fidea" aria-label="Idea"><option value="">Any idea</option></select>
+      <select id="ftag" aria-label="Tag"><option value="">Any tag</option></select>
+      <select id="sort" aria-label="Sort">
+        <option value="new">Newest first</option><option value="old">Oldest first</option><option value="long">Longest first</option>
+      </select>
+      <label class="tog"><input type="checkbox" id="speech"> Has talking</label>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="shelves" id="shelves" role="group" aria-label="Sections"></div>
+  </div>
+  <div id="list"></div>
+  <div id="cardview" hidden></div>
+</main>
+<dialog id="dlg" aria-label="Clip"></dialog>
+<dialog id="pdlg" aria-label="Photo"></dialog>
+<dialog id="takes" aria-label="Choose takes"></dialog>
+<dialog id="confirm" aria-label="Confirm"></dialog>
+<div id="selbar" class="selbar" hidden></div>
+<datalist id="alltags"></datalist>
+<script>
+const TOKEN = new URLSearchParams(location.search).get("t");
+let CAMS = {};  // device slug -> {label, card}, from the config on this machine
+const WHERE = {library:"Library", archive:"Archive", mac:"On the Mac", card:"On the card", recorder:"Take on this Mac"};
+let view = "all", status = {}, sig = "";
+let clips = [], drives = [], shelves = [], filt = {q:"", where:"", cam:"", sort:"new", speech:false, shelf:"", status:"", idea:"", tag:""};
+let PHOTOS = [], pAt = -1, pSel = new Set(), pLast = null;
+let IDEAS = [], sel = new Set(), lastPick = null;
+const STATUS = {edit:"Need to edit", later:"For later", storage:"For storage"};
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) n.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) n.append(k instanceof Node ? k : document.createTextNode(k));
+  return n;
+}
+const url = p => `${p}${p.includes("?") ? "&" : "?"}t=${encodeURIComponent(TOKEN)}`;
+const api = async p => { const r = await fetch(url(p)); if (!r.ok) throw new Error(r.status); return r.json(); };
+// changes: token in a header (never the URL) and a JSON body, which the server insists on
+async function post(p, body) {
+  const r = await fetch(p, {method:"POST", headers:{"Content-Type":"application/json", "X-Footage-Token":TOKEN}, body:JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `The page couldn't save that (${r.status}).`);
+  return d;
+}
+const ideaTitle = slug => (IDEAS.find(i => i.slug === slug) || {}).title || slug;
+const allTags = () => [...new Set(clips.flatMap(c => c.tags || []))].sort((a, b) => a.localeCompare(b));
+const hasTag = (c, t) => (c.tags || []).some(x => x.toLowerCase() === t.toLowerCase());
+const cam = d => (CAMS[(d||"").toLowerCase()]||{}).label || d || "Other";
+const dur = s => { if (!s) return ""; s = Math.round(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return h ? `${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}` : `${m}:${String(x).padStart(2,"0")}`; };
+const gb = b => b >= 1e12 ? `${(b/1e12).toFixed(2)} TB` : b >= 1e9 ? `${(b/1e9).toFixed(1)} GB` : `${Math.round((b||0)/1e6)} MB`;
+const date = s => s ? new Date(s).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}) : "No date";
+const month = s => s ? new Date(s).toLocaleDateString(undefined,{month:"long",year:"numeric"}) : "No date";
+const isLeft = c => c.where === "mac" || (c.where === "card" && !c.location);
+const isTake = c => c.where === "recorder";  // its recording app keeps it: filed as a copy, never moved or deleted here
+const offLib = c => c.where === "mac" || c.where === "card" || isTake(c);
+const whereText = c => c.location && c.location.startsWith("card:") ? `On ${(CAMS[c.location.slice(5).toLowerCase()]||{}).card || c.location.slice(5)}` : WHERE[c.where];
+// Camera file names (DJI_2026...) say nothing; untitled clips get "Osmo clip, 1:22 PM" instead.
+const CAMNAME = /^(DJI|GOPR|GX|GH|IMG|MVI|VID|PXL|C\d{4})[_-]?\d/i;
+const label = c => c.title || (CAMNAME.test(c.name) && c.captured_at
+  ? `${cam(c.device)} clip, ${new Date(c.captured_at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}`
+  : c.name.replace(/\.[^.]+$/, ""));
+const words = () => filt.q.toLowerCase().split(/\s+/).filter(Boolean);
+const hay = c => [label(c), c.summary, c.shot, c.name, cam(c.device), STATUS[c.status], c.idea && ideaTitle(c.idea), ...(c.tags||[]), ...(c.sections||[]), ...(c.topics||[]), ...(c.people||[]), ...(c.places||[]), c.text]
+  .filter(Boolean).join(" ").toLowerCase();
+
+function highlight(text, ws) {
+  if (!ws.length || !text) return [text || ""];
+  const re = new RegExp(`(${ws.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+  return text.split(re).map((part, i) => i % 2 ? el("mark", {}, part) : part);
+}
+function snippet(text, ws) {
+  if (!ws.length || !text) return null;
+  const low = text.toLowerCase(), at = Math.min(...ws.map(w => { const i = low.indexOf(w); return i < 0 ? Infinity : i; }));
+  if (!isFinite(at)) return null;
+  const a = Math.max(0, at - 60), b = Math.min(text.length, at + 110);
+  return (a ? "…" : "") + text.slice(a, b) + (b < text.length ? "…" : "");
+}
+
+function visible() {
+  const ws = words();
+  let out = clips.filter(c =>
+    (!filt.where || (filt.where === "left" ? offLib(c) : c.where === filt.where)) &&
+    (!filt.cam || cam(c.device) === filt.cam) &&
+    (!filt.speech || c.speech) &&
+    (!filt.shelf || (c.sections||[]).includes(filt.shelf)) &&
+    (!filt.status || (c.status || "none") === filt.status) &&
+    (!filt.idea || (c.idea || "none") === filt.idea) &&
+    (!filt.tag || hasTag(c, filt.tag)) &&
+    (!ws.length || ws.every(w => hay(c).includes(w))));
+  if (filt.sort === "old") out = out.slice().reverse();
+  if (filt.sort === "long") out = out.slice().sort((a, b) => (b.duration||0) - (a.duration||0));
+  return out;
+}
+
+function card(c) {
+  const ws = words(), title = label(c);
+  const hitText = ws.length && !ws.every(w => [c.title, c.summary].join(" ").toLowerCase().includes(w)) ? snippet(c.text, ws) : null;
+  const pic = el("div", {class:"pic"},
+    c.thumb ? el("img", {src:url(`/thumb/${c.id}`), alt:"", loading:"lazy"}) : (c.available ? "Making thumbnail…" : "No preview"),
+    c.where !== "library" ? el("span", {class:`where w-${c.where}`}, whereText(c)) : null,
+    c.status ? el("span", {class:`st st-${c.status}`}, STATUS[c.status]) : null,
+    c.duration ? el("span", {class:"dur"}, dur(c.duration)) : null,
+    el("span", {class:"pick", role:"checkbox", "aria-checked":String(sel.has(c.id)), "aria-label":"Select", title:"Select (shift-click a card to select a range)",
+      onclick:e => { e.stopPropagation(); togglePick(c, e.shiftKey); }}, sel.has(c.id) ? "✓" : ""));
+  const blurb = c.summary || (c.no_audio ? "No sound recorded." : c.has_transcript && !c.speech ? "No talking." : c.has_transcript ? "" : "Not transcribed yet.");
+  const chips = [...(c.idea ? [el("span", {class:"idea", title:"Idea"}, ideaTitle(c.idea))] : []),
+    ...(c.tags||[]).map(t => el("span", {class:"utag"}, t)), ...(c.sections||[]).map(s => el("span", {class:"sec"}, s))];
+  return el("div", {class:"card" + (sel.has(c.id) ? " sel" : ""), role:"button", tabindex:"0", "data-id":c.id,
+      onclick:e => { if (e.shiftKey || e.metaKey || e.ctrlKey || sel.size) togglePick(c, e.shiftKey); else open(c); },
+      onkeydown:e => { if (e.key === "Enter") open(c); if (e.key === " ") { e.preventDefault(); togglePick(c, e.shiftKey); } }}, pic,
+    el("div", {class:"body"},
+      el("div", {class:"title"}, ...highlight(title, ws)),
+      el("div", {class:"meta"}, `${date(c.captured_at)} · ${cam(c.device)}`),
+      chips.length ? el("div", {class:"secs"}, chips) : null,
+      blurb ? el("div", {class:"blurb"}, ...highlight(blurb, ws)) : null,
+      hitText ? el("div", {class:"hit"}, "“", ...highlight(hitText, ws), "”") : null));
+}
+
+function render() {
+  if (view === "photos") return renderPhotos();
+  const onCard = view.startsWith("card:");
+  document.getElementById("tools").hidden = onCard;
+  document.getElementById("list").hidden = onCard;
+  document.getElementById("cardview").hidden = !onCard;
+  drawDrives();
+  if (onCard) return renderCard(drives.find(d => (d.role === "card" || d.role === "drive") && d.name === view.slice(5)));
+  const list = document.getElementById("list"), vis = visible();
+  list.replaceChildren(); drawSelbar();
+  document.getElementById("count").textContent = vis.length === clips.length ? `${clips.length} clips` : `${vis.length} of ${clips.length} clips`;
+  if (!vis.length) { list.append(el("div", {class:"empty"}, clips.length ? "Nothing matches. Try fewer words." : "No clips yet.")); return; }
+  if (filt.sort === "long") { list.append(el("div", {class:"grid", style:"margin-top:16px"}, vis.map(card))); return; }
+  let cur = null, grid = null;
+  for (const c of vis) {
+    const m = month(c.captured_at);
+    if (m !== cur) { cur = m; list.append(el("h2", {}, m)); grid = el("div", {class:"grid"}); list.append(grid); }
+    grid.append(card(c));
+  }
+}
+
+const KIND = {library:"Footage library", archive:"Archive", card:"Camera card", drive:"External drive"};
+const driveName = d => d.role === "card" ? ((CAMS[d.name.toLowerCase()]||{}).card || d.name) : d.name;
+function driveTile(d) {
+  const v = d.role === "card" || d.role === "drive" ? `card:${d.name}` : d.role;
+  let meta;
+  if (d.role === "drive") meta = `${d.files.length}${d.files.length >= 500 ? "+" : ""} video${d.files.length > 1 ? "s" : ""} not in the library · ${gb(d.free)} free`;
+  else if (d.role === "card") meta = d.mounted
+    ? `${d.files.length ? `${d.files.length} video${d.files.length > 1 ? "s" : ""} on it` : "No videos on it"}${d.photos && (d.photos.safe + d.photos.waiting + d.photos.new) ? ` · ${d.photos.safe + d.photos.waiting + d.photos.new} photos` : ""} · ${gb(d.free)} free`
+    : `Unplugged${d.last_seen ? ` · last seen ${date(d.last_seen)}` : ""}`;
+  else meta = `${d.clips} clips · ${d.mounted ? `${gb(d.free)} free` : "unplugged"}`;
+  return el("button", {class:"drive" + (view === v ? " on" : "") + (d.mounted ? "" : " out"), onclick:() => pickView(v)},
+    el("div", {class:"dn"}, el("span", {class:"dot" + (d.mounted ? " in" : ""), title:d.mounted ? "Plugged in" : "Unplugged"}), driveName(d)),
+    el("div", {class:"dk"}, `${d.role === "card" ? d.name : KIND[d.role]} · ${d.mounted ? "plugged in" : "not plugged in"}`),
+    el("div", {class:"dm"}, meta),
+    d.mounted && d.total ? el("div", {class:"meter", title:`${gb(d.used)} used of ${gb(d.total)}`}, el("div", {style:`width:${Math.round(100*d.used/d.total)}%`})) : null);
+}
+function drawDrives() {
+  const secs = clips.reduce((s, c) => s + (c.duration||0), 0);
+  const home = el("button", {class:"drive" + (view === "all" ? " on" : ""), onclick:() => pickView("all")},
+    el("div", {class:"dn"}, "Everything"), el("div", {class:"dk"}, "Home: every clip, wherever it lives"),
+    el("div", {class:"dm"}, `${clips.length} clips · ${(secs/3600).toFixed(1)} hours`));
+  const waitingP = PHOTOS.filter(p => p.where === "mac").length;
+  const ptile = el("button", {class:"drive" + (view === "photos" ? " on" : ""), onclick:() => pickView("photos")},
+    el("div", {class:"dn"}, "Photos"), el("div", {class:"dk"}, "Stills from your cameras"),
+    el("div", {class:"dm"}, `${PHOTOS.length} photo${PHOTOS.length === 1 ? "" : "s"}${waitingP ? ` · ${waitingP} on the Mac, waiting for the drive` : ""}`));
+  document.getElementById("drivebar").replaceChildren(home, ptile, ...drives.map(driveTile));
+}
+function pickView(v) {
+  view = v; filt.where = v === "library" || v === "archive" ? v : "";
+  document.getElementById("where").value = filt.where;
+  render(); window.scrollTo({top:0});
+}
+function renderPhotos() {
+  document.getElementById("tools").hidden = true;
+  document.getElementById("list").hidden = true;
+  const box = document.getElementById("cardview"); box.hidden = false;
+  drawDrives(); drawSelbar();
+  const have = new Set(PHOTOS.map(p => p.id)); for (const id of [...pSel]) if (!have.has(id)) pSel.delete(id);
+  const parts = [el("div", {class:"cardhead"}, el("h2", {}, "Photos"),
+    el("div", {class:"sub"}, "Copied off the card when it's plugged in, filed on the library drive in each day's Photos folder" + (CLEARS ? ", then cleared from the card once the copy checks out" : "") + ". Tick the corner of a photo to pick it (shift-click picks a range), then save the picks to your Downloads or delete them."))];
+  if (!PHOTOS.length) parts.push(el("div", {class:"empty"}, "No photos yet. Plug in the camera card and they show up here."));
+  else parts.push(el("div", {class:"pacts"},
+    el("button", {class:"pbtn", onclick:() => { PHOTOS.forEach(p => pSel.add(p.id)); renderPhotos(); }}, `Pick all ${PHOTOS.length}`),
+    pSel.size ? el("button", {class:"pbtn", onclick:() => { pSel.clear(); renderPhotos(); }}, "Clear picks") : null));
+  let cur = null, grid = null;
+  PHOTOS.forEach((p, i) => {
+    const d = date(p.captured_at);
+    if (d !== cur) {
+      cur = d; grid = el("div", {class:"pgrid"});
+      const day = PHOTOS.filter(x => date(x.captured_at) === d);
+      parts.push(el("h2", {}, d, " ", el("button", {class:"pbtn", style:"font-size:11px;padding:2px 8px;text-transform:none;letter-spacing:0",
+        onclick:() => { day.forEach(x => pSel.add(x.id)); renderPhotos(); }}, "Pick this day")), grid);
+    }
+    grid.append(el("div", {class:"ph" + (pSel.has(p.id) ? " sel" : ""), title:p.name, tabindex:"0", role:"button",
+        onclick:e => (pSel.size || e.shiftKey) ? pickPhoto(i, e.shiftKey) : openPhoto(i),
+        onkeydown:e => { if (e.key === "Enter") openPhoto(i); }},
+      el("img", {src:url(`/photo/thumb/${p.id}`), alt:p.name, loading:"lazy"}),
+      el("span", {class:"pick", role:"checkbox", "aria-checked":String(pSel.has(p.id)), "aria-label":`Pick ${p.name}`,
+        onclick:e => { e.stopPropagation(); pickPhoto(i, e.shiftKey); }}, pSel.has(p.id) ? "✓" : ""),
+      p.where === "mac" ? el("span", {class:"where w-mac"}, "On the Mac") : null));
+  });
+  box.replaceChildren(...parts);
+  drawPhotoBar();
+}
+function pickPhoto(i, range) {
+  const id = PHOTOS[i].id;
+  if (range && pLast != null) { const [a, b] = [Math.min(pLast, i), Math.max(pLast, i)]; for (let k = a; k <= b; k++) pSel.add(PHOTOS[k].id); }
+  else if (pSel.has(id)) pSel.delete(id); else pSel.add(id);
+  pLast = i; renderPhotos();
+}
+function drawPhotoBar() {
+  const bar = document.getElementById("selbar"), ps = PHOTOS.filter(p => pSel.has(p.id));
+  document.body.classList.toggle("ppicking", ps.length > 0);
+  if (view !== "photos" || !ps.length) { if (view === "photos") { bar.hidden = true; bar.replaceChildren(); } return; }
+  bar.hidden = false;
+  bar.replaceChildren(el("b", {}, `${ps.length} photo${ps.length > 1 ? "s" : ""} picked`),
+    el("button", {class:"btn", onclick:() => savePhotos(ps)}, "Save to Downloads…"),
+    el("button", {class:"btn del", onclick:() => deletePhotos(ps)}, "Delete…"),
+    el("button", {class:"btn", onclick:() => { pSel.clear(); renderPhotos(); }}, "Clear"));
+}
+function photoAsk(title, lines, ps, extra, button, cls, run) {
+  const dlg = document.getElementById("confirm"), err = el("div", {class:"err"});
+  const go = el("button", {class:`btn ${cls}`, onclick:async () => {
+    go.disabled = true; go.textContent = "Working…"; err.textContent = "";
+    try { await run(); dlg.close(); } catch (e) { err.textContent = e.message; go.disabled = false; go.textContent = button; }
+  }}, button);
+  const size = ps.reduce((s, p) => s + (p.size||0), 0);
+  dlg.replaceChildren(el("h3", {}, title), ...lines.map(l => el("div", {class:"sub"}, l)), extra || "",
+    el("div", {}, el("b", {}, `${ps.length} photo${ps.length > 1 ? "s" : ""}, ${gb(size)} in all`)), err,
+    el("div", {class:"row"}, el("button", {class:"btn", onclick:() => dlg.close()}, "Cancel"), go));
+  dlg.showModal(); go.focus();
+}
+function savePhotos(ps) {
+  const first = ps[ps.length - 1];
+  const name = el("input", {class:"txt", value:`${cam(first.device)} photos ${(first.captured_at||"").slice(0,10)}`.trim(), "aria-label":"Folder name", style:"width:100%;margin:8px 0"});
+  const off = ps.filter(p => !p.available).length;
+  photoAsk("Save to Downloads", [
+      "Copies the full-size originals into a folder in your Downloads. Each copy is checked against the original. Nothing here changes.",
+      off ? `${off} of them are filed on the library drive, so plug it in first.` : ""].filter(Boolean),
+    ps, el("label", {class:"sub"}, "Folder in Downloads", name), "Save", "", async () => {
+      const r = await post("/api/photos/save", {ids:ps.map(p => p.id), folder:name.value});
+      photoDone(`Saved ${r.saved.length} photo${r.saved.length > 1 ? "s" : ""} to ${r.folder.replace(/^\/Users\/[^/]+/, "~")}.`, false);
+    });
+}
+function deletePhotos(ps) {
+  photoAsk(`Delete ${ps.length > 1 ? `${ps.length} photos` : ps[0].name}?`, [
+      "Removes each photo from everywhere footage keeps it: the Mac, the library drive and the camera card if it's plugged in. Everything goes to the Trash, so it can still come back until the Trash is emptied. They won't be imported again.",
+      "Copies you saved to Downloads or elsewhere are not touched."],
+    ps, null, "Delete", "del", async () => {
+      const r = await post("/api/photos/delete", {ids:ps.map(p => p.id), confirmed:true});
+      photoDone(`Deleted ${r.done.length} photo${r.done.length > 1 ? "s" : ""}. They're in the Trash.`, true);
+    });
+}
+async function photoDone(msg, clear) {
+  const d = document.getElementById("pdlg"); if (d.open && clear) d.close();
+  if (clear) pSel.clear();
+  await load(true);
+  const b = document.getElementById("banner"); b.replaceChildren(el("div", {class:"banner done"}, msg)); setTimeout(drawBanner, 10000);
+}
+function openPhoto(i) {
+  pAt = (i + PHOTOS.length) % PHOTOS.length;
+  const p = PHOTOS[pAt], dlg = document.getElementById("pdlg");
+  const when = p.captured_at ? new Date(p.captured_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}) : "";
+  const where = p.where === "library" ? `On the library drive: ${p.rel_path}` : "On the Mac, filed on the library drive next time it's plugged in";
+  dlg.replaceChildren(el("div", {class:"pview"},
+    el("img", {src:url(`/photo/view/${p.id}`), alt:p.name}),
+    el("div", {class:"pbar"},
+      el("button", {class:"pbtn", onclick:() => openPhoto(pAt - 1), "aria-label":"Previous photo"}, "←"),
+      el("button", {class:"pbtn", onclick:() => openPhoto(pAt + 1), "aria-label":"Next photo"}, "→"),
+      el("div", {}, el("b", {}, p.name), el("div", {class:"sub"}, `${when} · ${cam(p.device)} · ${gb(p.size)} · ${where}`)),
+      el("span", {class:"sp"}),
+      el("button", {class:"pbtn", onclick:() => savePhotos([p])}, "Save to Downloads…"),
+      el("button", {class:"pbtn", style:"color:var(--del)", onclick:() => deletePhotos([p])}, "Delete…"),
+      el("button", {class:"pbtn", onclick:() => dlg.close()}, "Close"))));
+  if (!dlg.open) dlg.showModal();
+}
+document.addEventListener("keydown", e => {
+  if (!document.getElementById("pdlg").open || document.getElementById("confirm").open) return;
+  if (e.key === "ArrowLeft") openPhoto(pAt - 1); else if (e.key === "ArrowRight") openPhoto(pAt + 1);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && view === "photos" && pSel.size && !document.querySelector("dialog[open]")) { pSel.clear(); renderPhotos(); } });
+const PILL = {kept:"Kept on this card (you moved it here)", safe:"Safe on the library drive", waiting:"Copied to the Mac, waiting for the library drive", new:"Not imported yet",
+  ask:"Waiting for you to choose", queued:"Kept, importing next", deleted:"Deleted before, won't import"};
+let ASK = false, CLEARS = false;
+function renderCard(d) {
+  const box = document.getElementById("cardview");
+  if (!d) { box.replaceChildren(el("div", {class:"empty"}, "That card isn't known.")); return; }
+  const head = el("div", {class:"cardhead"}, el("h2", {}, driveName(d)),
+    el("div", {class:"sub"}, d.mounted ? `${d.name} · ${gb(d.used)} used of ${gb(d.total)} · ${gb(d.free)} free`
+      : `Not plugged in${d.last_seen ? `. Last seen ${new Date(d.last_seen).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}` : ""}. Plug it in to import it.`));
+  const parts = [head];
+  if (d.mounted && d.hidden > 5e8) parts.push(el("div", {class:"warnbox"},
+    el("b", {}, `About ${gb(d.hidden)} is sitting in this card's Trash. `),
+    "Those are files deleted in Finder that were never erased, so the card still counts them. With the card plugged in, open the Trash in your Dock: ",
+    el("b", {}, "Put Back"), ASK ? " anything you want kept (you get asked about it again here), or " : " anything you want kept (it gets imported on its own), or ", el("b", {}, "Empty Trash"), " to get the space back."));
+  if (d.role === "drive") {
+    parts.push(el("div", {class:"warnbox"}, "This drive isn't the library, the archive or a camera card, so nothing is imported from it on its own. ",
+      "These videos are on it and not in the library (looked for a few folders deep). To bring them in, run ", el("b", {}, "footage scan"), " and pick them on the review page."));
+    parts.push(el("div", {class:"files"}, d.files.map(f => el("div", {class:"file"}, el("div", {class:"ph"}),
+      el("div", {class:"fi"}, el("div", {class:"fn"}, f.name), el("div", {class:"dm"}, `${f.folder === "." ? "" : f.folder + " · "}${date(f.captured_at)} · ${gb(f.size)}`)),
+      el("span", {class:"pill new"}, "Not in the library")))));
+  } else if (d.mounted) {
+    const open2 = d.files.filter(choosable);
+    if (open2.length) parts.push(el("div", {class:"pacts"}, el("button", {class:"btn primary", onclick:() => openTakes(d, open2)},
+      `Go through ${open2.length === 1 ? "the take" : `the ${open2.length} takes`}`),
+      el("span", {class:"sub"}, "Play each one from the card, then keep it or delete it.")));
+    if (!d.files.length) parts.push(el("div", {class:"empty"}, "No videos on this card."));
+    else parts.push(el("div", {class:"files"}, d.files.map(f => {
+      const c = f.id && clips.find(x => x.id === f.id);
+      const pic = el("img", {src:url(c && c.thumb ? `/thumb/${c.id}` : `/card/thumb/${f.key}`), alt:"", loading:"lazy"});
+      const st = f.status === "new" && ASK ? "ask" : f.status, title = c ? label(c) : f.title;
+      const kids = [pic, el("div", {class:"fi"}, el("div", {class:"fn"}, title || f.name),
+        el("div", {class:"dm"}, [date(f.captured_at), dur(f.duration), gb(f.size), title && f.name].filter(Boolean).join(" · "))),
+        el("span", {class:`pill ${st}`}, status.running && (st === "new" || st === "queued") ? "Importing…" : PILL[st])];
+      if (choosable(f)) return el("button", {class:"file", onclick:() => openTakes(d, open2, f.key)}, ...kids);
+      return c ? el("button", {class:"file", onclick:() => open(c)}, ...kids) : el("div", {class:"file"}, ...kids);
+    })));
+  }
+  box.replaceChildren(...parts);
+}
+
+// --- takes on a card: play each one, keep it or delete it, before anything is copied -----------
+const choosable = f => ["new", "queued", "waiting"].includes(f.status);
+const toChoose = d => ASK && d.role === "card" && d.mounted ? d.files.filter(f => f.status === "new") : [];
+let tk = null, asked = {};  // asked: card name -> the takes already popped up, so "Not now" sticks
+function maybeAsk() {
+  for (const d of drives.filter(d => d.role === "card")) {
+    const fs = toChoose(d), key = fs.map(f => f.key).join();
+    if (!d.mounted) { delete asked[d.name]; continue; }
+    if (!fs.length || asked[d.name] === key || document.querySelector("dialog[open]")) continue;
+    openTakes(d, fs); return;
+  }
+}
+function openTakes(d, files, at) {
+  asked[d.name] = toChoose(d).map(f => f.key).join();
+  tk = {d, files, mark:{}, full:false, at:Math.max(0, files.findIndex(f => f.key === at))};
+  for (const f of files) if (f.status === "queued") tk.mark[f.key] = "keep";
+  const dlg = document.getElementById("takes");
+  dlg.replaceChildren(el("div", {class:"tk"},
+    el("div", {class:"tkhead"}, el("h3", {}, `${files.length} take${files.length > 1 ? "s" : ""} on ${driveName(d)}`),
+      el("div", {class:"sub"}, files.some(f => f.status === "new") ? "Playing from the card. New takes aren't copied until you keep them." : "Already copied to the Mac. Deleting a take removes both copies.")),
+    el("div", {class:"tkmain"}, el("div", {class:"tkplay"}, el("video", {id:"tkvideo", controls:true, playsinline:true, preload:"auto"}), el("div", {class:"tkbtns", id:"tkbtns"})),
+      el("div", {class:"tklist", id:"tklist"})),
+    el("div", {class:"tkfoot", id:"tkfoot"})),
+    el("button", {class:"x", "aria-label":"Close", onclick:() => dlg.close()}, "×"));
+  if (!dlg.open) dlg.showModal();
+  showTake(tk.at, false);
+}
+function showTake(i, play = true) {
+  if (i < 0 || i >= tk.files.length) return;
+  tk.at = i;
+  const f = tk.files[i], v = document.getElementById("tkvideo");
+  v.poster = url(`/card/thumb/${f.key}`); v.src = url(`/card/${tk.full ? "full" : "play"}/${f.key}`);
+  if (play) v.play().catch(() => {});
+  drawTakes();
+  document.querySelector("#tklist .on").scrollIntoView({block:"nearest"});
+}
+function markTake(m) {
+  const f = tk.files[tk.at];
+  if (tk.mark[f.key] === m) { delete tk.mark[f.key]; return drawTakes(); }
+  tk.mark[f.key] = m;
+  const n = tk.files.length, order = [...Array(n - 1)].map((_, k) => (tk.at + 1 + k) % n);
+  const next = order.find(i => !tk.mark[tk.files[i].key]);
+  if (next == null) drawTakes(); else showTake(next);
+}
+function drawTakes() {
+  const f = tk.files[tk.at], m = tk.mark[f.key];
+  document.getElementById("tkbtns").replaceChildren(
+    el("button", {class:"btn keep" + (m === "keep" ? " on" : ""), "aria-pressed":String(m === "keep"), onclick:() => markTake("keep")}, "Keep"),
+    el("button", {class:"btn danger" + (m === "drop" ? " on" : ""), "aria-pressed":String(m === "drop"), onclick:() => markTake("drop")}, "Delete"),
+    el("label", {class:"tog", style:"margin-left:auto", title:"Off plays the camera's small preview, which starts faster"},
+      el("input", {type:"checkbox", ...(tk.full ? {checked:true} : {}), onchange:e => { tk.full = e.target.checked; showTake(tk.at); }}), " Full quality"));
+  document.getElementById("tklist").replaceChildren(...tk.files.map((x, i) => {
+    const k = tk.mark[x.key];
+    return el("button", {class:"tkrow" + (i === tk.at ? " on" : "") + (k === "drop" ? " drop" : ""), "aria-current":String(i === tk.at), onclick:() => showTake(i)},
+      el("img", {src:url(`/card/thumb/${x.key}`), alt:""}),
+      el("div", {class:"fi"}, el("div", {class:"fn"}, takeName(x)),
+        el("div", {class:"dm"}, [date(x.captured_at), dur(x.duration), gb(x.size)].filter(Boolean).join(" · "))),
+      k ? el("span", {class:`pill m${k}`}, k === "keep" ? "Keep" : "Delete") : x.status === "waiting" ? el("span", {class:"pill waiting"}, "On the Mac") : null);
+  }));
+  const keep = tk.files.filter(x => tk.mark[x.key] === "keep"), drop = tk.files.filter(x => tk.mark[x.key] === "drop");
+  const left = tk.files.length - keep.length - drop.length, bring = keep.filter(x => x.status !== "waiting");
+  const says = [bring.length && `Import ${bring.length}`, drop.length && `${bring.length ? "delete" : "Delete"} ${drop.length}`].filter(Boolean).join(" and ");
+  document.getElementById("tkfoot").replaceChildren(
+    el("div", {class:"sub"}, left ? `${left} not chosen: ${left > 1 ? "they stay where they are" : "it stays where it is"}. ` : "", el("span", {class:"keys"}, "K keep · D delete · ↑ ↓ other takes · space play")),
+    left ? el("button", {class:"btn", onclick:() => { tk.files.forEach(x => { tk.mark[x.key] ??= "keep"; }); drawTakes(); }}, drop.length || keep.length ? "Keep the rest" : "Keep all") : null,
+    el("button", {class:"btn", onclick:() => document.getElementById("takes").close()}, "Not now"),
+    el("button", {class:"btn primary", disabled:!says, onclick:() => applyTakes(bring, drop, says)}, says || "Choose first"));
+}
+const takeName = x => label({...x, device:tk.d.name});
+async function applyTakes(keep, drop, says) {
+  document.getElementById("tkvideo").pause();
+  const run = async () => {
+    const r = await post("/api/card/decide", {keep:keep.map(x => x.key), delete:drop.map(x => x.key), confirmed:drop.length > 0});
+    // the takes left unchosen were left on purpose: ask again next plug-in, not right now
+    const did = new Set([...keep, ...drop].map(x => x.key));
+    asked[tk.d.name] = toChoose(tk.d).map(f => f.key).filter(k => !did.has(k)).join();
+    document.getElementById("takes").close();
+    await done([r.deleted.length && `Moved ${r.deleted.length} take${r.deleted.length > 1 ? "s" : ""} to the Trash.`, r.kept && `Importing ${r.kept}.`].filter(Boolean).join(" "));
+    if (r.failed.length) alert(`Couldn't fully delete ${r.failed.map(x => `${x.name} (${x.error})`).join(", ")}.`);
+  };
+  if (!drop.length) { try { await run(); } catch (e) { alert(e.message); } return; }
+  const only = drop.filter(x => x.status !== "waiting").length, mac = drop.length - only;
+  ask(`Delete ${drop.length} take${drop.length > 1 ? "s" : ""}?`, drop.map(x => ({...x, device:tk.d.name})), [
+    only ? `${only === 1 ? "One was" : `${only} were`} never copied, so the card has the only copy.` : "",
+    mac ? `${mac === 1 ? "One is" : `${mac} are`} also on the Mac. That copy goes too.` : "",
+    "Everything goes to the Trash, so you can put it back until you empty it. The card gets its space back once the Trash is emptied.",
+    keep.length ? `The ${keep.length === 1 ? "one" : keep.length} you kept ${keep.length === 1 ? "starts" : "start"} importing right after.` : ""].filter(Boolean), says, "dangerfill", run);
+}
+document.getElementById("takes").addEventListener("close", e => { if (e.target.open) return;  // reopened already
+  e.target.replaceChildren(); tk = null; });
+document.addEventListener("keydown", e => {
+  if (!tk || document.getElementById("confirm").open || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase(), v = document.getElementById("tkvideo");
+  const act = {k:() => markTake("keep"), d:() => markTake("drop"), arrowdown:() => showTake(tk.at + 1), arrowup:() => showTake(tk.at - 1), " ":() => v.paused ? v.play() : v.pause()}[k];
+  if (act) { e.preventDefault(); e.stopPropagation(); act(); }
+}, true);
+
+function drawBanner() {
+  const b = document.getElementById("banner");
+  const age = status.updated ? (Date.now() - new Date(status.updated)) / 60000 : Infinity;
+  if (status.running && age < 30) b.replaceChildren(el("div", {class:"banner"}, el("span", {class:"spin"}), `Importing: ${status.last || "working"}`));
+  else if (drives.some(d => toChoose(d).length)) {
+    const d = drives.find(d => toChoose(d).length), fs = toChoose(d);
+    b.replaceChildren(el("div", {class:"banner"}, `${fs.length} new take${fs.length > 1 ? "s" : ""} on ${driveName(d)}. Nothing is copied until you choose.`,
+      el("button", {class:"btn primary", style:"margin-left:auto", onclick:() => openTakes(d, fs)}, "Choose")));
+  }
+  else if (age < 15 && (status.done||[]).length) b.replaceChildren(el("div", {class:"banner done"},
+    `Import finished at ${new Date(status.updated).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}. ${status.done.join(" ")}`));
+  else {
+    const unsorted = clips.filter(c => !c.status && !isLeft(c)).length;
+    b.replaceChildren(unsorted && !(filt.status === "none") ? el("div", {class:"banner"},
+      `${unsorted} clip${unsorted > 1 ? "s have" : " has"} no status yet. Decide what each one is for: keep it, move it, tag it or delete it.`,
+      el("button", {class:"btn primary", style:"margin-left:auto", onclick:sortNew}, "Sort them")) : "");
+  }
+}
+function sortNew() {
+  filt.status = "none"; filt.sort = "old"; document.getElementById("fstatus").value = "none"; document.getElementById("sort").value = "old";
+  pickView("all"); drawBanner();
+}
+async function poll() {
+  try {
+    const s = await api("/api/status");
+    status = s.status || {};
+    const next = JSON.stringify(s.mounted) + "|" + !!status.running + "|" + (status.updated || "");
+    if (sig && next !== sig) await load(true);  // a drive came or went, or an import started or ended
+    sig = next; drawBanner(); maybeAsk();
+    if (view.startsWith("card:") && status.running) render();
+    document.getElementById("gone").hidden = true;
+  } catch (e) { document.getElementById("gone").hidden = false; }
+}
+function drawShelves() {
+  const box = document.getElementById("shelves");
+  const count = s => clips.filter(c => (c.sections||[]).includes(s)).length;
+  box.replaceChildren(el("button", {class:"shelf" + (filt.shelf ? "" : " on"), onclick:() => pickShelf("")}, "Everything"),
+    ...shelves.filter(count).map(s => el("button", {class:"shelf" + (filt.shelf === s ? " on" : ""), onclick:() => pickShelf(s)}, s, el("b", {}, count(s)))));
+}
+function pickShelf(s) { const d = document.getElementById("dlg"); if (d.open) d.close(); filt.shelf = filt.shelf === s ? "" : s; drawShelves(); render(); window.scrollTo({top:0}); }
+function header() {
+  const secs = clips.reduce((s, c) => s + (c.duration||0), 0), bytes = clips.reduce((s, c) => s + (c.size||0), 0);
+  const said = clips.filter(c => c.speech).length, left = clips.filter(offLib).length;
+  document.getElementById("totals").textContent =
+    `${clips.length} clips · ${(secs/3600).toFixed(1)} hours · ${gb(bytes)} · ${said} with talking` + (left ? ` · ${left} not on the library drive yet` : "");
+  const fi = document.getElementById("fidea");
+  fi.replaceChildren(el("option", {value:""}, "Any idea"), el("option", {value:"none"}, "No idea linked"),
+    ...[...new Set([...IDEAS.map(i => i.slug), ...clips.map(c => c.idea).filter(Boolean)])].map(sl => el("option", {value:sl}, ideaTitle(sl))));
+  fi.value = filt.idea;
+  const ft = document.getElementById("ftag"), tags = allTags();
+  ft.replaceChildren(el("option", {value:""}, "Any tag"), ...tags.map(t => el("option", {value:t}, `${t} (${clips.filter(c => hasTag(c, t)).length})`)));
+  ft.value = tags.includes(filt.tag) ? filt.tag : (filt.tag = "");
+  document.getElementById("alltags").replaceChildren(...tags.map(t => el("option", {value:t})));
+  const sel = document.getElementById("cam"), have = [...new Set(clips.map(c => cam(c.device)))].sort();
+  sel.replaceChildren(el("option", {value:""}, "All cameras"), ...have.map(n => el("option", {value:n}, n)));
+  sel.value = have.includes(filt.cam) ? filt.cam : "";
+}
+
+// --- picking several clips, and what can be done to them --------------------------------------
+function togglePick(c, range) {
+  const vis = visible();
+  if (range && lastPick) {
+    const i = vis.findIndex(x => x.id === lastPick), j = vis.findIndex(x => x.id === c.id);
+    if (i >= 0 && j >= 0) { for (const x of vis.slice(Math.min(i, j), Math.max(i, j) + 1)) sel.add(x.id); }
+  } else if (sel.has(c.id)) sel.delete(c.id); else sel.add(c.id);
+  lastPick = c.id; render();
+}
+const picked = () => clips.filter(c => sel.has(c.id));
+function clearPick() { sel.clear(); lastPick = null; render(); }
+function drawSelbar() {
+  const bar = document.getElementById("selbar"), cs = picked();
+  document.body.classList.toggle("picking", cs.length > 0);
+  if (!cs.length) { bar.hidden = true; bar.replaceChildren(); return; }
+  const size = cs.reduce((s, c) => s + (c.size||0), 0);
+  const tagIn = el("input", {class:"txt", list:"alltags", placeholder:"Add a tag…", "aria-label":"Add a tag",
+    onkeydown:e => { if (e.key === "Enter" && e.target.value.trim()) { meta(cs, {add_tags:[e.target.value.trim()]}); } }});
+  const theirTags = [...new Set(cs.flatMap(c => c.tags||[]))];
+  const rm = theirTags.length ? el("select", {"aria-label":"Remove a tag", onchange:e => e.target.value && meta(cs, {remove_tags:[e.target.value]})},
+    el("option", {value:""}, "Remove tag…"), ...theirTags.map(t => el("option", {value:t}, t))) : null;
+  const st = el("select", {"aria-label":"Set status", onchange:e => e.target.value && meta(cs, {set:{status:e.target.value === "none" ? "" : e.target.value}})},
+    el("option", {value:""}, "Set status…"), ...Object.entries(STATUS).map(([k, v]) => el("option", {value:k}, v)), el("option", {value:"none"}, "No status"));
+  const id = el("select", {"aria-label":"Link to idea", onchange:e => e.target.value && meta(cs, {set:{idea:e.target.value === "none" ? "" : e.target.value}})},
+    el("option", {value:""}, "Link to idea…"), ...IDEAS.map(i => el("option", {value:i.slug}, i.title)), el("option", {value:"none"}, "No idea"));
+  bar.replaceChildren(el("div", {style:"display:contents"}, el("b", {}, `${cs.length} selected · ${gb(size)}`), tagIn, rm, st, id,
+    moveMenu(cs),
+    el("button", {class:"btn danger", onclick:() => confirmDelete(cs)}, "Delete…"),
+    el("button", {class:"btn", onclick:clearPick}, "Clear")));
+  bar.hidden = false;
+}
+async function meta(cs, body) {
+  try {
+    const d = await post("/api/clips/meta", {ids:cs.map(c => c.id), ...body});
+    for (const c of cs) applyNote(c, d.notes[c.id]);
+    header(); render();
+    return true;
+  } catch (e) { alert(e.message); return false; }
+}
+function applyNote(c, n) {
+  for (const k of ["title", "summary", "tags", "status", "idea"]) { if (n && k in n) c[k] = n[k]; else delete c[k]; }
+}
+
+// --- confirm before anything leaves a drive ----------------------------------------------------
+function driveOf(c) {
+  const loc = locOf(c);
+  if (loc.startsWith("card:")) return drives.find(d => d.role === "card" && d.name === loc.slice(5));
+  return drives.find(d => d.role === (loc === "archive" ? "archive" : "library"));
+}
+function ask(title, cs, lines, button, cls, run) {
+  const dlg = document.getElementById("confirm"), size = cs.reduce((s, c) => s + (c.size||0), 0);
+  const err = el("div", {class:"err"});
+  const go = el("button", {class:`btn ${cls}`, onclick:async () => {
+    go.disabled = true; go.textContent = "Working…"; err.textContent = "";
+    try { await run(); dlg.close(); } catch (e) { err.textContent = e.message; go.disabled = false; go.textContent = button; }
+  }}, button);
+  dlg.replaceChildren(el("h3", {}, title), ...lines.map(l => el("div", {class:"sub"}, l)),
+    el("ul", {}, cs.map(c => el("li", {}, `${label(c)} (${dur(c.duration) || "?"}, ${gb(c.size)})`))),
+    el("div", {}, el("b", {}, `${cs.length} clip${cs.length > 1 ? "s" : ""}, ${gb(size)} in all`)), err,
+    el("div", {class:"row"}, el("button", {class:"btn", onclick:() => dlg.close()}, "Cancel"), go));
+  dlg.showModal(); go.focus();
+}
+function confirmDelete(cs) {
+  if (cs.some(isTake)) { alert("A take belongs to the app that recorded it, so delete it there. Nothing was deleted."); return; }
+  const off = [...new Set(cs.filter(c => !isLeft(c) && !(driveOf(c) || {}).mounted).map(c => (driveOf(c) || {}).name || "the drive"))];
+  if (off.length) { alert(`${off.join(" and ")} ${off.length > 1 ? "are" : "is"} not plugged in. Plug it in to delete these clips. Nothing was deleted.`); return; }
+  ask("Delete from everywhere?", cs, ["Each clip is removed from wherever it is: its drive, a copy still on a plugged-in card, and a copy waiting on the Mac. Everything goes to the macOS Trash with its audio (.WAV), previews and notes, so you can put it back until you empty the Trash. It won't be imported again."],
+    "Move to Trash", "dangerfill", async () => {
+      const d = await post("/api/clips/delete", {ids:cs.map(c => c.id), confirmed:true});
+      done(d.done.length ? `Moved ${d.done.length} clip${d.done.length > 1 ? "s" : ""} to the Trash.` : "");
+    });
+}
+// Places a clip can live: the library drive, the archive drive, or a plugged-in camera card.
+const locOf = c => c.location || (isLeft(c) ? "loose" : c.where);
+function places() {
+  const lib = drives.find(d => d.role === "library") || {}, arc = drives.find(d => d.role === "archive") || {};
+  return [{to:"library", name:lib.name || "Library drive", mounted:!!lib.mounted},
+    {to:"archive", name:arc.name || "Archive drive", mounted:!!arc.mounted},
+    ...drives.filter(d => d.role === "card" && d.mounted).map(d => ({to:`card:${d.name}`, name:driveName(d), mounted:true}))];
+}
+const placeName = loc => (places().find(p => p.to === loc) || {}).name || (loc.startsWith("card:") ? loc.slice(5) : loc);
+function moveMenu(cs) {
+  const filed = cs.filter(c => locOf(c) !== "loose");
+  if (!filed.length) return null;
+  const opts = places().filter(p => filed.some(c => locOf(c) !== p.to));
+  return el("select", {"aria-label":"Move to", onchange:e => { const to = e.target.value; e.target.value = ""; if (to) confirmMove(cs, to); }},
+    el("option", {value:""}, "Move to…"),
+    ...opts.map(p => el("option", {value:p.to, disabled:!p.mounted}, p.mounted ? p.name : `${p.name} (not plugged in)`)));
+}
+function confirmMove(cs, to) {
+  const moving = cs.filter(c => locOf(c) !== "loose" && locOf(c) !== to);
+  if (!moving.length) return;
+  const takes = moving.filter(isTake).length;
+  if (takes && to.startsWith("card:")) { alert("A take is filed on the library or archive drive, not on a card."); return; }
+  const need = [to, ...moving.filter(c => !isTake(c)).map(locOf)];
+  const off = [...new Set(need.filter(l => !(places().find(p => p.to === l) || {}).mounted).map(placeName))];
+  if (off.length) { alert(`${off.join(" and ")} ${off.length > 1 ? "are" : "is"} not plugged in. Nothing was moved.`); return; }
+  const dest = placeName(to);
+  const extra = to.startsWith("card:") ? " A clip you move onto a card stays there: the card is never cleared of it." : "";
+  ask(`Move to ${dest}?`, moving, [`Each clip is copied to ${dest} with its audio, read back and checked against its fingerprint. ${takes === moving.length ? "The take stays where it is." : `Only then does the old copy go to the Trash.${takes ? " Takes stay where they are." : ""}`} Big clips take a while.${extra}`],
+    `Move ${moving.length} clip${moving.length > 1 ? "s" : ""}`, "primary", async () => {
+      const d = await post("/api/clips/move", {ids:moving.map(c => c.id), to, confirmed:true});
+      const bad = d.done.filter(x => !x.ok);
+      if (bad.length) throw new Error(`Moved ${d.done.length - bad.length}; kept ${bad.length} where they were: ${bad.map(x => `${x.name}: ${x.error}`).join("; ")}`);
+      done(`Moved ${d.done.length} clip${d.done.length > 1 ? "s" : ""} to ${dest}.`);
+    });
+}
+async function done(msg) {
+  const dlg = document.getElementById("dlg"); if (dlg.open) dlg.close();
+  sel.clear(); await load(true);
+  if (msg) { const b = document.getElementById("banner"); b.replaceChildren(el("div", {class:"banner done"}, msg)); setTimeout(drawBanner, 8000); }
+}
+
+// --- one clip, large, everything editable ------------------------------------------------------
+let current = null;
+function flash(node) { node.classList.add("on"); setTimeout(() => node.classList.remove("on"), 1400); }
+async function open(c) {
+  current = c;
+  const dlg = document.getElementById("dlg"), ws = words();
+  const drive = driveOf(c);
+  const video = c.available ? el("video", {src:url(`/media/${c.id}`), poster:c.thumb ? url(`/thumb/${c.id}`) : null, controls:true, preload:"metadata", playsinline:true}) : null;
+  const left = el("div", {class:"left"}, video || el("div", {class:"noplay"},
+    c.thumb ? el("img", {src:url(`/thumb/${c.id}`), alt:""}) : null, el("br"),
+    isLeft(c) ? "This file has moved or its drive is unplugged." : `Plug in ${drive ? drive.name : "the library drive"} to play this clip. You can still edit everything here.`));
+  const savedMark = el("span", {class:"saved"}, "Saved");
+  const save = async body => { if (await meta([c], body)) { flash(savedMark); } };
+  const title = el("input", {class:"edtitle", value:c.title || label(c), "aria-label":"Title",
+    onkeydown:e => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { e.target.value = c.title || label(c); } },
+    onblur:e => { const v = e.target.value.trim(); if (v && v !== (c.title || label(c))) save({set:{title:v}}); }});
+  const summary = el("textarea", {class:"edsum", rows:"3", placeholder:"Add a summary…", "aria-label":"Summary",
+    onblur:e => { const v = e.target.value.trim(); if (v !== (c.summary || "")) save({set:{summary:v}}); }}, c.summary || "");
+  const status = el("select", {"aria-label":"Status", onchange:e => save({set:{status:e.target.value}})},
+    el("option", {value:""}, "No status"), ...Object.entries(STATUS).map(([k, v]) => el("option", {value:k}, v)));
+  status.value = c.status || "";
+  const idea = el("select", {"aria-label":"Idea", onchange:e => save({set:{idea:e.target.value}})},
+    el("option", {value:""}, "No idea linked"), ...IDEAS.map(i => el("option", {value:i.slug}, i.title)),
+    c.idea && !IDEAS.some(i => i.slug === c.idea) ? el("option", {value:c.idea}, c.idea) : null);
+  idea.value = c.idea || "";
+  const tagBox = el("div", {class:"tagedit"});
+  const drawTags = () => tagBox.replaceChildren(...(c.tags||[]).map(t => el("span", {class:"utag"}, t,
+      el("button", {"aria-label":`Remove ${t}`, onclick:async () => { await save({remove_tags:[t]}); drawTags(); }}, "×"))),
+    el("input", {class:"txt", list:"alltags", placeholder:"Add tag…", "aria-label":"Add a tag",
+      onkeydown:async e => { if (e.key === "Enter" && e.target.value.trim()) { await save({add_tags:[e.target.value.trim()]}); drawTags(); tagBox.querySelector("input").focus(); } }}));
+  drawTags();
+  const auto = el("div", {class:"tags"},
+    (c.sections||[]).map(t => el("button", {class:"tag s", onclick:() => pickShelf(t)}, t)),
+    (c.topics||[]).map(t => el("button", {class:"tag", onclick:() => searchFor(t)}, t)),
+    (c.people||[]).map(t => el("button", {class:"tag p", onclick:() => searchFor(t)}, t)),
+    (c.places||[]).map(t => el("button", {class:"tag pl", onclick:() => searchFor(t)}, t)));
+  const loc = c.rel_path ? `${whereText(c)} › ${c.rel_path}` : whereText(c);
+  const facts = el("dl", {class:"facts"},
+    el("dt", {}, "Date"), el("dd", {}, c.captured_at ? new Date(c.captured_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}) : "Unknown"),
+    el("dt", {}, "Length"), el("dd", {}, dur(c.duration) || "Unknown"),
+    el("dt", {}, "Camera"), el("dd", {}, cam(c.device)),
+    el("dt", {}, "Size"), el("dd", {}, gb(c.size)),
+    el("dt", {}, "File"), el("dd", {}, c.name),
+    el("dt", {}, "Where"), el("dd", {}, loc, el("button", {class:"copy", onclick:e => { navigator.clipboard.writeText(loc); e.target.textContent = "copied"; }}, "copy")),
+    c.original ? el("dt", {}, "Came from") : null, c.original ? el("dd", {}, c.original) : null);
+  const acts = el("div", {class:"acts"},
+    moveMenu([c]),
+    el("button", {class:"btn danger", onclick:() => confirmDelete([c])}, "Delete…"));
+  const tr = el("div", {});
+  const right = el("div", {class:"right"},
+    el("div", {}, title, savedMark), summary,
+    c.shot ? el("div", {class:"sub"}, c.shot) : null,
+    el("div", {class:"edrow"}, el("span", {}, "Status"), status, el("span", {}, "Idea"), idea, el("span", {}, "Tags"), tagBox),
+    auto.children.length ? auto : null, tr,
+    el("details", {class:"more"}, el("summary", {}, "File details"), facts), acts,
+    el("div", {class:"keys"}, "← → other clips · Esc close · Delete to delete · click a line to jump there, click its words to fix them"));
+  dlg.replaceChildren(el("div", {class:"dlg"}, left, right), el("button", {class:"x", "aria-label":"Close", onclick:() => dlg.close()}, "×"));
+  if (!dlg.open) dlg.showModal();
+  if (!c.has_transcript) { tr.append(el("div", {class:"sub"}, c.no_audio ? "No sound was recorded, so there is nothing to transcribe." : "Not transcribed yet.")); return; }
+  try {
+    const t = await api(`/transcript/${c.id}`), segs = t.segments || [];
+    if (current !== c) return;
+    if (!segs.length) { tr.append(el("div", {class:"sub"}, "No talking in this clip.")); return; }
+    const seek = s => { if (video) { video.currentTime = s.start + 0.01; } };
+    const box = el("div", {class:"tr", "aria-label":"Transcript"}, segs.map((s, i) => {
+      const tx = el("span", {class:"tx", contenteditable:"plaintext-only", spellcheck:"true", "data-i":i,
+        onfocus:() => seek(s),
+        onkeydown:e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } if (e.key === "Escape") { e.stopPropagation(); e.target.textContent = s.text.trim(); e.target.blur(); } },
+        onblur:async e => {
+          const v = e.target.textContent.replace(/\s+/g, " ").trim();
+          if (!v || v === s.text.trim()) { e.target.textContent = s.text.trim(); return; }
+          try { await post("/api/transcript", {id:c.id, lines:{[i]:v}}); s.text = v; e.target.classList.add("edited"); flash(savedMark); }
+          catch (err) { alert(err.message); e.target.textContent = s.text.trim(); }
+        }}, ...highlight(s.text.trim(), ws));
+      return el("div", {class:"ln", "data-s":s.start, onclick:e => { if (e.target === e.currentTarget) seek(s); }},
+        el("button", {class:"ts", title:"Play from here", onclick:() => { seek(s); if (video) video.play(); }}, dur(s.start) || "0:00"), tx);
+    }));
+    tr.append(el("div", {class:"lbl"}, "What was said"), box);
+    const first = ws.length && [...box.children].find(b => ws.some(w => b.textContent.toLowerCase().includes(w)));
+    if (first) box.scrollTop = first.offsetTop - 60;  // scroll the box, not the panel
+    if (video) { let was = null; video.addEventListener("timeupdate", () => {
+      let now = null; for (const b of box.children) { if (+b.dataset.s <= video.currentTime) now = b; }
+      if (now === was) return;
+      if (was) was.classList.remove("now");
+      if (now) { now.classList.add("now"); if (!box.contains(document.activeElement)) box.scrollTop = now.offsetTop - box.clientHeight / 3; }
+      was = now;
+    }); }
+  } catch (e) { tr.append(el("div", {class:"sub"}, "Couldn't load the transcript.")); }
+}
+function step(by) {
+  if (!current) return;
+  const vis = visible(), i = vis.findIndex(x => x.id === current.id);
+  const next = vis[i + by]; if (next) { document.querySelectorAll("#dlg video").forEach(v => v.pause()); open(next); }
+}
+document.getElementById("dlg").addEventListener("keydown", e => {
+  const t = e.target, typing = t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
+  if (typing || !current) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); confirmDelete([current]); }
+});
+function searchFor(t) { document.getElementById("dlg").close(); const q = document.getElementById("q"); q.value = t; filt.q = t; render(); q.focus(); }
+
+document.getElementById("dlg").addEventListener("close", e => { e.target.querySelectorAll("video").forEach(v => v.pause()); current = null; });
+document.getElementById("dlg").addEventListener("click", e => { if (e.target.id === "dlg") e.target.close(); });
+document.getElementById("q").addEventListener("input", e => { filt.q = e.target.value.trim(); render(); });
+document.getElementById("cam").addEventListener("change", e => { filt.cam = e.target.value; render(); });
+document.getElementById("sort").addEventListener("change", e => { filt.sort = e.target.value; render(); });
+document.getElementById("speech").addEventListener("change", e => { filt.speech = e.target.checked; render(); });
+document.getElementById("where").addEventListener("change", e => { filt.where = e.target.value; view = ["library", "archive"].includes(filt.where) ? filt.where : "all"; render(); });
+document.getElementById("fstatus").addEventListener("change", e => { filt.status = e.target.value; render(); });
+document.getElementById("fidea").addEventListener("change", e => { filt.idea = e.target.value; render(); });
+document.getElementById("ftag").addEventListener("change", e => { filt.tag = e.target.value; render(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && sel.size && !document.querySelector("dialog[open]")) clearPick(); });
+document.addEventListener("keydown", e => { if (e.key === "/" && document.activeElement.id !== "q") { e.preventDefault(); document.getElementById("q").focus(); } });
+
+async function load(fresh) {
+  try {
+    const d = await api("/api/library" + (fresh ? "?fresh=1" : ""));
+    const missing = clips.filter(c => !c.thumb && c.available).length;
+    if (!IDEAS.length) IDEAS = (await api("/api/ideas").catch(() => ({}))).ideas || [];
+    clips = d.clips; drives = d.drives; PHOTOS = d.photos || [];
+    const have = new Set(clips.map(c => c.id)); for (const id of [...sel]) if (!have.has(id)) sel.delete(id); shelves = d.sections || []; CAMS = d.cameras || {}; status = d.status || status; ASK = !!d.ask; CLEARS = !!d.clears;
+    header(); drawShelves(); render(); drawBanner(); maybeAsk();
+    return missing;
+  } catch (e) { document.getElementById("totals").textContent = "Couldn't load. Ask Claude to reopen the library."; }
+}
+setInterval(poll, 4000);
+(async () => { await load(false); poll(); for (let i = 0; i < 8 && clips.some(c => !c.thumb && c.available); i++) { await new Promise(r => setTimeout(r, 4000)); await load(true); } })();
+</script>
+</body>
+</html>

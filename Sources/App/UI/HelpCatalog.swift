@@ -338,7 +338,7 @@ enum HelpCatalog {
             .init(name: "Unsorted", text: "Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc."),
             .init(name: "The exports folder", text: "Finished videos and raw packages go here, inside each project. A new export never replaces an older one."),
         ]),
-        .init(title: "Library", group: "Saving", note: "Everything you filmed, in one place. Most of it comes from Footage, the free tool that copies and describes what is on your camera's card. Without Footage, the Library has your own takes and finished videos.", entries: [
+        .init(title: "Library", group: "Saving", note: "Everything you filmed, in one place. Most of it comes from Footage, the free part of OpenCam that copies and describes what is on your camera's card. Settings, AI, Footage has a link to get it. Without Footage, the Library has your own takes and finished videos.", entries: [
             .init(name: "The Library", keys: ["Cmd L"], text: "Every clip you have, with its section, its length and how many videos it is in. Click one to play it. Click All footage on the left, or choose Library in the File menu."),
             .init(name: "Search your footage", text: "Type words from a title, a tag, or anything said in a clip. A clip where the words were said opens at that moment."),
             .init(name: "Filter your footage", text: "Click a section to see only those clips. Filter has more: where a clip is, its camera, status, idea and tag, and only clips with talking."),
@@ -382,6 +382,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.73", text: "Footage, which copies your camera's card and fills the Library, now comes with OpenCam's code, free for everyone. If you don't have it, Settings, AI, Footage has a link to get it."),
             .init(name: "Version 1.72", text: "Free the Cam is now OpenCam, with a new icon. Your takes and settings are where they were. If Claude was connected, start a new Claude session."),
             .init(name: "Version 1.71", text: "Home, Ideas, Skills and Styles, on the left once you pick their folders in Settings, Content. Write an idea down, see what is being made, and ask Claude to start an edit."),
             .init(name: "Version 1.70", text: "B-roll while you edit: open your library beside the words, and drag a clip onto a sentence to cover it. Nothing fits? Have one made, with the cost shown first. Make Overlays can now work in the background, and lays each piece on your take."),

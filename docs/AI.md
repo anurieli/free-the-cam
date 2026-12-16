@@ -8,7 +8,7 @@ Every AI the app can use, what it does, where it runs and how to get it. You can
 scripts/setup-ai.sh
 ```
 
-It shows what is already on your Mac and what is missing, and how big it is. It gets nothing until you say yes. `--check` only shows. Run it again whenever you like: what is there is left alone. Missing programs come from [Homebrew](https://brew.sh), so get that first.
+The same script gets [Footage](../Footage/README.md), which copies your camera's card and fills the Library. It shows what is already on your Mac and what is missing, and how big it is. It gets nothing until you say yes. `--check` only shows. Run it again whenever you like: what is there is left alone. Missing programs come from [Homebrew](https://brew.sh), so get that first.
 
 Signing in to Claude is the one thing it can't do for you: `claude auth login`.
 
@@ -38,7 +38,7 @@ These run on the company's servers. You pick them in Settings, AI.
 
 ## Footage
 
-Copying your camera's card, Whisper and the descriptions are done by Footage, a separate tool that the Library talks to. It isn't public yet. Without it, the Library shows your takes and finished videos, and you need neither Whisper nor ffmpeg.
+[Footage](../Footage/README.md) copies your camera's card, and runs Whisper and the descriptions. It's in this repository, and `scripts/setup-ai.sh` installs it. Without it, the Library shows your takes and finished videos, and you need neither Whisper nor ffmpeg.
 
 ## Who decides what runs
 
