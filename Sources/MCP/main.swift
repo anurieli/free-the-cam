@@ -2,6 +2,7 @@ import Agents
 import Document
 import Foundation
 import Ideas
+import Interop
 import Jobs
 
 // Started by an AI program on this Mac. Reads a message per line, and answers on a line. It ends when that program does.
@@ -20,7 +21,7 @@ let notes = ProcessInfo.processInfo.environment["FREE_THE_CAM_NOTES"].map { URL(
 let testIdeas = ProcessInfo.processInfo.environment["FREE_THE_CAM_IDEAS"].map { IdeaStore(folders: Dictionary(uniqueKeysWithValues: zip(Idea.Stage.allCases, $0.split(separator: ":").map { URL(fileURLWithPath: String($0)) }))) }
 let server = AgentServer(library: { AgentLibrary(root: root()) }, folder: notes, mayCut: { settings.object(forKey: "agentsCanCut") as? Bool ?? true }, mayRecord: { settings.bool(forKey: "agentsCanRecord") }, kit: { NoteKit.load(settings) },
                          desk: { JobDesk(store: JobStore(root: root()), isOn: { settings.bool(forKey: "agentsCanWork") }) },
-                         ideas: { testIdeas ?? ContentFolders.ideas(settings) })
+                         ideas: { testIdeas ?? ContentFolders.ideas(settings) }, footage: FootageRoom.searching)
 while let line = readLine() {
     guard !line.allSatisfy(\.isWhitespace) else { continue }
     if let answer = await server.answer(line) { print(answer) }

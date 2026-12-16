@@ -162,9 +162,13 @@ package final class JobEngine: @unchecked Sendable {
         var limit = 0.0
         try again(id, from: [.needsYou], { job in
             guard let asked = job.question?.limit, yes else { return .init(.answer, "No, don't spend more. Go on without it, and say in the summary what is missing.") }
+            if job.question?.unpriced == true {
+                job.money.unpriced = (job.money.unpriced ?? 0) + 1
+                return .init(.answer, "Yes, you may make that one clip, also without knowing its price. Call make_clip again.")
+            }
             limit = (asked * 100).rounded(.up) / 100
             job.money.limit = max(job.money.limit, limit)
-            return .init(.answer, "Yes. This job may spend \(JobDesk.money(job.money.limit)) on paid tools in all. Ask with may_spend again before you use it.")
+            return .init(.answer, "Yes. This job may spend \(JobDesk.money(job.money.limit)) on paid tools in all. Ask with may_spend again before you use it, or call make_clip again if it was about that.")
         }, log: .init(.answer, yes ? "You allowed more for paid tools" : "You said no to more money"))
     }
 

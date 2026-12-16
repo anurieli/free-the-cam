@@ -177,7 +177,7 @@ final class LayerRenderTests: XCTestCase {
 
     private struct Library: LayerAssets {
         var small: URL?, original: URL?
-        func clip(_ id: String, original real: Bool) async -> LibraryClip {
+        func clip(_ id: String, original real: Bool) async -> LayerSource {
             if real { return original.map { .file($0, small: false) } ?? .missing("Plug in the drive called Trips.") }
             return small.map { .file($0, small: true) } ?? .missing("Plug in the drive called Trips.")
         }

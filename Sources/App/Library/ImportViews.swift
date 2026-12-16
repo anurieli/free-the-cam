@@ -30,6 +30,8 @@ struct PictureMenu: View {
     var shape = true
 
     var body: some View {
+        // On the picture only, like Fix Stretched Picture: a take without a transcript has no words to drop a clip on.
+        if shape { Button("Cover with B-roll...") { edit.inspector = .footage }.help(HelpCatalog.tip("Cover with B-roll")) }
         Toggle("Flip Picture", isOn: Binding(get: { edit.timeline.flipped == true }, set: { _ in edit.flip() })).help(HelpCatalog.tip("Flip the picture"))
         Button("Replace Picture with Camera File...") { model.startLineUp(edit.take) }.help(HelpCatalog.tip("Replace the picture"))
         Button("Add Second Camera...") { model.startLineUp(edit.take, second: true) }.help(HelpCatalog.tip("Second camera"))

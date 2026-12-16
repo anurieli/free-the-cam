@@ -11,6 +11,8 @@ final class Laying {
     /// The real files, opened for one export.
     fileprivate var originals: [String: LayerMedia]?
     fileprivate var shown = Date.distantPast, next: Task<Void, Never>?
+    /// The clip that is being dragged from the library.
+    var carried: Cover?
 }
 
 extension EditorModel {

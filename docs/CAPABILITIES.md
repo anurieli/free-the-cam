@@ -250,7 +250,11 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Take back everything one job added | Items, or the panel, Take back all | Tested |
 | Say which layer's file is missing, and stop an export | By itself | Tested, also when only a small copy is there |
 | Layers survive a save by an older version of the app | By itself | Tested with the key taken out, as an older version does |
-| B-roll from the footage library | Comes with the library panel | Tested with a made-up library only. Not connected yet |
+| Cover a sentence with a clip from your library, and swap it | B-roll, above the words. Drag a clip onto a sentence, or click Cover | Written, with tests that haven't run yet |
+| Used in, on a clip, follows the takes it lies over | By itself. Needs a Footage with `footage used` | Footage's side tested. The app's side written, with tests that haven't run yet |
+| Have a clip made with AI, after its likely cost is shown, and make another | B-roll, Nothing fits? Make one | The job's tool tested against a made-up KIE. No real clip was ever made. The panel is written, not built yet |
+| Claude searches your own footage | `search_footage` | Tested with made-up clips. Not run from Claude itself |
+| Overlays made in the background, as layers | Make Overlays, with Let Claude work in the background on | What the job is asked has a test that hasn't run yet. Never tried with Claude |
 | Claude reads and sets a take's layers | `get_layers`, `set_layers` | Tested, also that paths, links and other jobs' files are refused. Not run from Claude itself |
 | Write notes about editing the whole video, one for each take, with a template for new videos | Right-click Note, then Notes for the Whole Video | Saving, template and own copy, one undo step, nothing lost on close and the exports tested. The page is built |
 | Change what the tags are called and mean, add, delete, reorder, reset, and edit the template | Right-click Note, then Notes Settings, or Settings, Notes | Tag rules, saved settings and the exports tested. The tab is built |
@@ -520,6 +524,8 @@ Everything that is laid over your take: zooms, captions, B-roll, pictures, graph
 - **Place a layer on the picture**: Pause where it shows. Drag it to move it, or drag a corner to make it larger or smaller. With a zoom selected, drag the picture to choose what it's on. One that covers the whole picture is selected in the words or under the timeline.
 - **Change a caption**: Select it, fix its words, pick a style or drag Size. The app then writes the new words itself, without the animation Claude made. Ask Claude to make it again if you want that back.
 - **Change a graphic**: You can move, resize, trim or delete it. What's inside was made by Claude: to change that, ask Claude, which makes this one clip again.
+- **Cover with B-roll**: Click B-roll above the words. Your library opens beside them. Drag a clip onto a sentence, or click Cover: it lies over the sentence at the playhead, or the words you selected. Your voice goes on underneath. Select B-roll and click Swap Clip to put another one in its place. Nothing is copied: the video points at the clip in your library.
+- **Make a clip with AI**: Under B-roll, click Nothing fits? Make one, and say what it should show. You see what it's likely to cost before you click. Claude makes it in Jobs, with your KIE key, and lays it over the same words. It's marked Made by AI, and stays in your Library to use again. Make Another makes a new one in its place. It needs Let Claude work in the background.
 - **Take back what Claude added**: In Items, or in the panel beside the words, layers are listed by who added them. Take back all removes everything that job added in one step. Your cuts and what you added stay, and Undo brings it all back.
 - **A layer's file is missing**: It shows as Missing on the picture, with a warning under the timeline. Select it to read why, such as which drive to connect, then click Look again. Export stops until it's there or you delete it, and never puts a small copy in your video.
 
@@ -615,7 +621,7 @@ Widen your take with a bigger scene made by AI. Only the area around your frame 
 
 Claude makes something from your takes in the background, and you can see everything it does.
 
-- **Let Claude work in the background**: In Settings, AI, Overlays. It's off until you turn it on, and needs Claude Code on this Mac. A job can read the takes you give it and save only in its own folder. It can't change a recording, post, or send for you. What it reads goes to Anthropic.
+- **Let Claude work in the background**: In Settings, AI, Overlays. It's off until you turn it on, and needs Claude Code on this Mac. A job can read the takes you give it, search your footage by title, tags and what was said, and save only in its own folder. It can't change a recording, post, or send for you. What it reads and finds goes to Anthropic.
 - **Jobs**: On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu.
 - **Answer a question**: A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile.
 - **A job's page**: Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost.
@@ -658,7 +664,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Let agents start recordings**: In Settings, AI, Overlays. It's off until you turn it on. On, you can ask Claude to record while Free the Cam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
 - **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
 - **Cuts by Claude**: What Claude cut by itself says Claude, and why. Click Don't cut to keep one, or Undo Claude's cuts to keep all of them.
-- **Overlays**: The last stage of editing, once your cuts, color and sound are done: Claude adds captions, logos, graphics, b-roll and sound effects on top, as your notes ask. Open the Overlays tab at the right of the editor (it shows once you write a note, or right-click Note), then Make Overlays with Claude. It saves your finished video in a new folder in the exports folder, with your notes, what is said and a picture at each note, and copies a message to paste to Claude. Claude reads your instructions and lessons first, and saves what it makes as Overlays in the take's Exports, with a caption to copy. It uses the folder it made before if you haven't changed the take.
+- **Overlays**: The last stage of editing, once your cuts, color and sound are done: Claude adds captions, logos, graphics, b-roll and sound effects on top, as your notes ask. Open the Overlays tab at the right of the editor (it shows once you write a note, or right-click Note), then Make Overlays. With Let Claude work in the background on, Claude does it here, and each overlay lands on the take as a layer you can move, change or take back. With it off, the button says Make Overlays with Claude. It saves your finished video in a new folder in the exports folder, with your notes, what is said and a picture at each note, and copies a message to paste to Claude. Claude reads your instructions and lessons first, and saves what it makes as Overlays in the take's Exports, with a caption to copy. It uses the folder it made before if you haven't changed the take.
 - **Overlay instructions**: In Settings, AI, Overlays. A file of how you want overlays made, for example short captions and nothing over your face. Claude reads it before every round. The app makes it once and never writes over it.
 - **Overlay lessons**: In Settings, AI, Overlays. Every note you give Claude on an overlays result, one dated line each, newest first. Claude adds them and reads them first, so you never say the same thing twice. It is in your Training data.
 - **Copy raw files for Claude**: For when you want Claude to edit from the original files. It copies a message that says where the take, the raw files, your cuts and the transcript are. If there's no up to date raw package, it makes one first.
@@ -714,8 +720,8 @@ Everything you filmed, in one place. Most of it comes from Footage, the free too
 - **Play a clip** (`Space`): Click a clip to play it. Click a line of what was said to jump there, and right-click one to correct it. The left and right arrows go to the next clip. If its drive isn't plugged in, the small preview on this Mac plays.
 - **Edit a clip**: On a clip's page, click its title or summary to change it. Status, idea, sections and tags are there too. To change several clips, Cmd-click them and click Change. Return saves.
 - **Move or delete a clip**: Right-click a clip and choose Move to, or Delete. You're asked first. A moved clip is copied and checked before the old copy goes to the Trash. A deleted one goes to the Trash from everywhere. Their drives must be plugged in. Takes are deleted in your list of takes.
-- **B-roll room**: Only your clips in the B-roll section. Give a clip that section on its page.
-- **Not used yet**: In B-roll. Shows only clips that are in none of your videos.
+- **B-roll room**: Your clips in the B-roll section, and the ones Claude made for you with AI, marked Made by AI. Give a clip that section on its page.
+- **Not used yet**: Shows only clips that are in none of your videos. When you lay a clip over a take, that take is added to its Used in, and taken off when the last one goes.
 - **Finished videos**: Every video exported from your takes, newest first. Play it, copy its caption, or show it in Finder.
 - **Photos**: Photos from your cameras, by day. Click one to see it large. Select some to save the originals to Downloads, or to delete them.
 - **Drives and cards**: At the bottom left: your library drive, and if everything still plays without it. Click it for every drive and card, and how much is free.
@@ -767,8 +773,11 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Next version**: The Library, on the left: everything you filmed, B-roll, finished videos and photos. Search for anything you said and it plays from there. Plugging in a camera's card opens it.
-- **Next version**: Jobs: Claude can make things from your takes in the background. Follow every step, answer its questions, see what it cost and ask for changes. Turn on Let Claude work in the background in Settings, AI, Overlays.
+- **Version 1.70**: Home, Ideas, Skills and Styles, on the left once you pick their folders in Settings, Content. Write an idea down, see what is being made, and ask Claude to start an edit.
+- **Version 1.69**: B-roll while you edit: open your library beside the words, and drag a clip onto a sentence to cover it. Nothing fits? Have one made, with the cost shown first. Make Overlays can now work in the background, and lays each piece on your take.
+- **Version 1.68**: Layers: what Claude puts over your take stays in pieces. Click a caption, zoom, picture, graphic or sound to move, trim, change or delete it, or take back everything Claude added.
+- **Version 1.67**: Jobs: Claude can make things from your takes in the background. Follow every step, answer its questions, see what it cost and ask for changes. Turn on Let Claude work in the background in Settings, AI, Overlays.
+- **Version 1.66**: The Library, on the left: everything you filmed, B-roll, finished videos and photos. Search for anything you said and it plays from there. Plugging in a camera's card opens it.
 - **Version 1.65**: A new look. Record and the Cutting room are on the left, every take is a card in the Cutting room, and the words are beside the picture while you edit. Pick a wallpaper in Settings, Look.
 - **Version 1.62**: Frame expansion works on vertical takes. Pick Frame: vertical, then Expand the Frame: the video stays vertical, with the scene made above and below your camera. It costs about 25 cents, like any expansion.
 - **Version 1.60**: Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video.

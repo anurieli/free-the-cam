@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## Next: ARI-636
+## 1.70 (2026-12-15)
 
 - Home, Ideas, Skills and Styles: four new rooms, read from folders you pick in Settings, Content. Each gets a row in the sidebar once there is something to show. The app opens at Home if Home had something last time, else at Record as before. Home also has the Library's new clips and your jobs: what is being worked on, what has a question, and what is ready to look at.
 - What you type in Home's box starts a job. So do Use it on a skill, Use this style, and Start an edit on an idea, which gives Claude the idea with its takes and clips. If jobs are off, the app says so there, with Open Settings, and keeps your words.
@@ -14,21 +14,15 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Claude can list, read and add ideas. Changing or moving one needs Let agents edit directly.
 - A script that has no file yet can be edited in the script panel without losing its words.
 
-## Next: ARI-634
+## 1.69 (2026-12-15)
 
-- The Library: everything you filmed, in the app. All footage, B-roll, Finished videos and Photos, on the left, or with `Cmd+L`. Play a clip, read what was said, search for a word and land where it was said, change titles, sections, tags, status and idea, and move, archive or delete with a question first. Needs a Footage with `footage edit`, `move`, `delete`, `photos` and `drives`. Without Footage it has your takes and finished videos.
-- With the drives unplugged, clips play from Footage's previews on this Mac.
-- Plugging in a camera's card opens the Library and says what is being copied, where it used to open a page in the browser. Never during a take: it waits. The app now answers to `freethecam://library`.
+- B-roll while you edit. B-roll, above the words, opens your library beside them. Drag a clip onto a sentence, or click Cover, and it lies over it while you keep talking. Swap it, trim it, undo it. The take holds the clip's id, never a copy or a path. An export names the drive to plug in before it starts.
+- Used in: a clip says which takes it lies over, and Not used yet is right. Needs a Footage with `footage used`. With an older one, covering works and Used in stays as it was.
+- Nothing fits? Make one: say what a clip should show, see its likely cost, and a job makes it with Kling 3.0 from KIE and your own key, then lays it over the same words. Marked Made by AI, kept in the Library to use again, with Make Another.
+- For Claude: `search_footage` finds your own clips, without saying where the files are, and is meant to come first. Inside a job, `make_clip` asks the app for a clip. The app checks the job's limit before anything is bought.
+- Make Overlays starts a job when Let Claude work in the background is on, and lays each piece on the take. Off, it copies a message for Claude, as before. Who added a layer links to its job.
 
-## Next: ARI-642
-
-- Jobs. Claude can make something from your takes in the background, and a new room shows all of it: what is working, what needs you, every step, every file and what it cost. Say what to change and it makes a new version. Off until you turn on Let Claude work in the background, in Settings, AI, Overlays. It needs Claude Code.
-- A job runs inside macOS's sandbox. It writes only in its own folder, can't change a recording, reaches only Claude's service and a few places for icons and fonts, and can't read passwords. If the sandbox can't be made, the job doesn't start.
-- Two jobs at once, one render at a time, and no render while you record.
-- AI programs get `start_job`, `log_step`, `may_spend`, `ask_person`, `finish_job`, `list_jobs` and `get_job`, so what a session of your own makes shows up in Jobs too.
-- What you ask to change in a job is kept as a lesson for its skill, in the Training folder, `jobs/`.
-
-## Next: ARI-643
+## 1.68 (2026-12-15)
 
 - Layers: zooms, captions, B-roll, pictures, graphics and sounds over a take, each its own piece. They are chips in the words, rows under the timeline and outlines on the picture. Click one to move, trim, resize, change or delete it.
 - Take back all, in Items and in the panel, removes everything one job added in one step.
@@ -37,6 +31,20 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - An export stops, and says which layer and what to do, when a layer's file is missing. It never uses a small preview copy.
 - `timeline.layers` is in the take's document, with a copy in `<take>.layers.json` because older versions drop it.
 - B-roll from the footage library shows as missing until the library panel is in (ARI-635).
+
+## 1.67 (2026-12-15)
+
+- Jobs. Claude can make something from your takes in the background, and a new room shows all of it: what is working, what needs you, every step, every file and what it cost. Say what to change and it makes a new version. Off until you turn on Let Claude work in the background, in Settings, AI, Overlays. It needs Claude Code.
+- A job runs inside macOS's sandbox. It writes only in its own folder, can't change a recording, reaches only Claude's service and a few places for icons and fonts, and can't read passwords. If the sandbox can't be made, the job doesn't start.
+- Two jobs at once, one render at a time, and no render while you record.
+- AI programs get `start_job`, `log_step`, `may_spend`, `ask_person`, `finish_job`, `list_jobs` and `get_job`, so what a session of your own makes shows up in Jobs too.
+- What you ask to change in a job is kept as a lesson for its skill, in the Training folder, `jobs/`.
+
+## 1.66 (2026-12-15)
+
+- The Library: everything you filmed, in the app. All footage, B-roll, Finished videos and Photos, on the left, or with `Cmd+L`. Play a clip, read what was said, search for a word and land where it was said, change titles, sections, tags, status and idea, and move, archive or delete with a question first. Needs a Footage with `footage edit`, `move`, `delete`, `photos` and `drives`. Without Footage it has your takes and finished videos.
+- With the drives unplugged, clips play from Footage's previews on this Mac.
+- Plugging in a camera's card opens the Library and says what is being copied, where it used to open a page in the browser. Never during a take: it waits. The app now answers to `freethecam://library`.
 
 ## 1.65 (2026-12-15)
 

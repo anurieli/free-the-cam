@@ -45,12 +45,15 @@ package struct Job: Codable, Equatable, Identifiable {
         package var file = false
         /// It's about money: what the limit would have to be.
         package var limit: Double?
+        /// It's about one clip whose price isn't known.
+        package var unpriced: Bool?
         package var asked = Date()
-        package init(text: String, options: [String] = [], file: Bool = false, limit: Double? = nil) {
+        package init(text: String, options: [String] = [], file: Bool = false, limit: Double? = nil, unpriced: Bool? = nil) {
             self.text = text
             self.options = options
             self.file = file
             self.limit = limit
+            self.unpriced = unpriced
         }
     }
 
@@ -66,6 +69,27 @@ package struct Job: Codable, Equatable, Identifiable {
             self.version = version
             self.path = path
             self.note = note
+        }
+    }
+
+    /// A video clip the app had made by AI for this job. `file` is in the job's `assets` folder.
+    package struct Clip: Codable, Equatable, Sendable {
+        package var file: String
+        package var prompt: String
+        package var seconds: Int
+        package var shape: String
+        /// What made it, like Kling 3.0 from KIE.
+        package var tool: String
+        /// What it did cost, or the known price if that wasn't said. nil: neither is known.
+        package var dollars: Double?
+        package var made = Date()
+        package init(file: String, prompt: String, seconds: Int, shape: String, tool: String, dollars: Double?) {
+            self.file = file
+            self.prompt = prompt
+            self.seconds = seconds
+            self.shape = shape
+            self.tool = tool
+            self.dollars = dollars
         }
     }
 
@@ -86,6 +110,8 @@ package struct Job: Codable, Equatable, Identifiable {
         package var promised: [String: Double] = [:]
         /// The most that paid tools may cost without asking.
         package var limit = 5.0
+        /// Clips the person said yes to without a price, and that aren't made yet.
+        package var unpriced: Int?
         package init() {}
         package var total: Double { claude + paid }
     }
@@ -147,13 +173,15 @@ package struct Job: Codable, Equatable, Identifiable {
     package var progress: Double?
     package var results: [Result] = []
     package var changes: [Change] = []
+    /// Only the app writes these, so a clip made by AI is never mistaken for footage.
+    package var clips: [Clip]?
     package var next: Next? = .init(.start)
     /// Claude Code's own name for the conversation, to go on with it.
     package var session: String?
     package var owner: Owner?
 
     package enum CodingKeys: String, CodingKey {
-        case schema, id, sentence, skill, inputs, group, state, by, outside, created = "created_at", queued = "queued_at", started = "started_at", ended = "ended_at", worked, money, question, doing, progress, results, changes, next, session, owner
+        case schema, id, sentence, skill, inputs, group, state, by, outside, created = "created_at", queued = "queued_at", started = "started_at", ended = "ended_at", worked, money, question, doing, progress, results, changes, clips, next, session, owner
     }
 
     package init(sentence: String, skill: Skill? = nil, inputs: [Input] = [], group: String? = nil, by: String = "You", outside: Bool = false, now: Date = Date()) {

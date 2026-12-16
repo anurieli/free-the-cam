@@ -18,12 +18,19 @@ package final class AgentServer {
     private let desks: () -> JobDesk?
     var desk: JobDesk? { desks() }
     let onlyTakes: Set<String>?
+    /// The person's own footage. nil: it isn't shown.
+    let footage: FootageSearching?
+    /// Only for jobs the app runs. nil: it isn't shown.
+    let clips: ClipMaker?
     private let ideas: () -> IdeaStore?
     private(set) var client = "An AI"
 
     /// `patience`: seconds to wait for the app to pick a note up.
-    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil, ideas: @escaping () -> IdeaStore? = { nil }) {
+    package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil,
+                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil) {
         desks = desk
+        self.footage = footage
+        self.clips = clips
         self.onlyTakes = onlyTakes
         self.kit = kit
         self.ideas = ideas
@@ -74,7 +81,7 @@ package final class AgentServer {
     static let instructions = """
     Free the Cam is a recording app on this Mac. Its takes are videos of someone talking. Read a take's transcript with get_transcript, then cut with apply_cuts, or put it forward with suggest_cuts if the person wants to decide, or if cutting is turned off. \
     What you cut is listed in the app with your reasons, and the person can undo it. For fillers, ask for words and point at them with first_word and last_word. Judge each by what's around it. Times are seconds in the recording. Recordings are never changed. \
-    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Captions, zooms, B-roll, pictures, graphics and sounds go on a take with set_layers, so the person can change each one. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them. \
+    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Captions, zooms, B-roll, pictures, graphics and sounds go on a take with set_layers, so the person can change each one. For B-roll, search the person's own footage first with search_footage, if it is there, then lay it with set_layers. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in Free the Cam's AI settings. That switch is theirs: never turn it on for them. \
     list_takes gives each take's video, and its exports folder with what is already in it. A finished edit you make from a take goes in that folder as one new folder named `<take>_<kind>_vN`, like `REC_20261212_121318_reel_v1`, optionally followed by ` - ` and the take's title. Count N up from the highest there for that kind, and never replace or change one that is there. Put the videos in it, and the post's caption in a Markdown file with caption in its name. The person sees it under Exports on the take.
     """
 
@@ -123,6 +130,7 @@ package final class AgentServer {
             tool("get_layers", "What is laid over a take: zooms, captions, B-roll, pictures, graphics and sounds, each with when, where, its file and by, the job that added it or you for the person.", ["take": take], ["take"]),
             tool("set_layers", "Lays zooms, captions, B-roll, pictures, graphics and sounds over a take, each one a layer the person can move, trim or delete. It replaces everything this job laid over the take before, and nothing else. To change one, read get_layers first, so what the person changed stays. The person can undo it. Doesn't work if they turned off Let agents edit directly in Free the Cam's Settings. " + LayerReader.about,
                  ["take": take, "job": about(string, "The job's id. Its files are in the project's jobs/<job>/assets folder."), "layers": ["type": "array", "items": ["type": "object"]] as [String: Any]], ["take", "job", "layers"], reads: false),
+            searchFootage,
             tool("start_recording", "Starts a recording in Free the Cam, when the person asks for it. The app comes to the front and counts 3, 2, 1, and they can cancel. Works only while the app is open and they turned on Let agents start recordings.",
                  ["project": about(string, "Which project it goes in, from list_projects. The one that's open if left out."), "title": about(string, "The take's name."),
                   "camera_mode": ["type": "string", "enum": ["app", "own_card"], "description": "app: Free the Cam records the camera's picture. own_card: the camera records to its own card, and Free the Cam records the sound and a small picture. The person then has to press record on the camera too. As it's set if left out."] as [String: Any]], reads: false),
@@ -140,6 +148,8 @@ package final class AgentServer {
     private func call(_ name: String, _ given: [String: Any]) async throws -> String {
         if let done = try jobs(name, given) { return done }
         switch name {
+        case "search_footage": return try await searchFootage(given)
+        case "make_clip": return try await makeClip(given)
         case "list_projects": return text(["projects": library().projects()], pretty: true)
         case "list_takes":
             let format = ISO8601DateFormatter(), all = library(), wanted = given["project"] as? String

@@ -171,6 +171,8 @@ final class AppModel: ObservableObject {
     /// The Library's rooms.
     /// A test never asks the Footage on this Mac.
     var footageRoom = NSClassFromString("XCTestCase") == nil ? LibraryModel() : LibraryModel(find: { nil }, old: { [] })
+    /// Clips made by AI, and the videos that clips are in. See AppModel+Covers.
+    var coverWatch: AnyCancellable?, usesWatch: AnyCancellable?
     /// Footage keeps a list of the takes, where they are. Nothing is copied.
     @Published var listInFootage = UserDefaults.standard.object(forKey: "listInFootage") as? Bool ?? true {
         didSet {
@@ -443,6 +445,7 @@ final class AppModel: ObservableObject {
         library.reload()
         jobs.use(library.root)
         footageRoom.follow { [weak self] in self?.isRecordingNow ?? true }
+        followCovers()
         finishCutShort()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -487,14 +490,14 @@ final class AppModel: ObservableObject {
 
     private func takeNotes() {
         guard active == nil else { return }
-        let said = Self.takeNotes(in: AgentNote.folder, for: library.takes, open: edit, mayCut: UserDefaults.standard.object(forKey: "agentsCanCut") as? Bool ?? true)
+        let said = Self.takeNotes(in: AgentNote.folder, for: library.takes, open: edit, mayCut: UserDefaults.standard.object(forKey: "agentsCanCut") as? Bool ?? true) { [footageRoom] take, t in footageRoom.uses(take.name, title: take.title, t.libraryClips) }
         guard let last = said.last else { return }
         library.reload()
         say(last)
     }
 
     /// Only here, and never by the program that left it, is a take changed. Returns what to tell the person.
-    static func takeNotes(in folder: URL, for takes: [TakeItem], open: EditorModel?, mayCut: Bool) -> [String] {
+    static func takeNotes(in folder: URL, for takes: [TakeItem], open: EditorModel?, mayCut: Bool, changed: (TakeItem, Timeline) -> Void = { _, _ in }) -> [String] {
         var said: [String] = []
         for (url, note) in AgentNote.waiting(in: folder) {
             guard let note else { try? FileManager.default.removeItem(at: url); continue }
@@ -525,6 +528,7 @@ final class AppModel: ObservableObject {
                         edit.step(note.step(cut: cut))
                         edit.timeline = new
                         try edit.save(for: take.movie)
+                        changed(take, new)
                     }
                 } catch { continue }
             }
@@ -1210,10 +1214,13 @@ final class AppModel: ObservableObject {
         new.onSaved = { [weak self] in self?.library.reload() }
         new.onSay = { [weak self] in self?.say($0) }
         edit = new
+        followUses(of: new)
     }
 
     func closeEditor() {
         tour.cancel()
+        if let edit { tellUses(of: edit) }
+        usesWatch = nil
         edit?.close()
         edit = nil
     }
@@ -1496,6 +1503,8 @@ final class AppModel: ObservableObject {
         // What was already copied or sent stays there.
         let copied = takes.contains { takeStatus[$0.name] == .saved && takeAfter[$0.name] == .copy }
         let what = takes.count == 1 ? "\(takes[0].title) is" : "\(takes.count) takes are"
+        // A take that isn't there uses no clips. Put back and opened again, it does.
+        for take in all { footageRoom.uses(take.name, title: take.title, []) }
         throwOut(all.map(\.movie), "\(what) in the Trash\(receipt == nil ? "" : ", with Footage's copy").\(copied ? " The copy in your other folder stays." : "")", receipt: receipt)
         return true
     }

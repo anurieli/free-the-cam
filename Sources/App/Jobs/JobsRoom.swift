@@ -128,7 +128,7 @@ private struct JobRowView: View {
         HStack(alignment: .center, spacing: 18 * max(fit, 0.6)) {
             pictures
             VStack(alignment: .leading, spacing: 5) {
-                Text(row.jobs[0].job.sentence).font(.system(size: 15.5, weight: .medium)).lineLimit(2)
+                Text(JobRow.short(row.jobs[0].job.sentence, 200)).font(.system(size: 15.5, weight: .medium)).lineLimit(2)
                 Text(row.now).font(.system(size: 12.5)).foregroundStyle(.quiet).lineLimit(job.state == .needsYou ? 4 : 2)
                 if let q = job.question, job.state == .needsYou { AnswerButtons(jobs: jobs, id: job.id, question: q).padding(.top, 3) }
             }

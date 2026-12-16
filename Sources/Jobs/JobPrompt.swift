@@ -54,7 +54,7 @@ package enum JobPrompt {
             s.folder.map { "\nRead \($0)/SKILL.md first and follow it. Where it says to put files somewhere else, to ask in chat, to open something, to move or archive footage, or to post, do what is said here instead.\n" } ?? "\nThey picked the skill \(s.name).\n"
         } ?? "")\(pick(skills))\(lessons.isEmpty ? "" : "\nWhat they said about earlier work like this. Follow it:\n" + lessons.map { "- " + $0 }.joined(separator: "\n") + "\n")
         Where things go:
-        - Your folder is \(folder.path). It's the only place you can write. Work in work/, and put what you fetch or make on the way in assets/.
+        - Your job's id is \(job.id), and your folder is \(folder.path). It's the only place you can write. Work in work/, and put what you fetch or make on the way in assets/.
         - Put only what is finished in result/: the videos, and a caption in a file with caption in its name. The app moves it to the take's exports when you are done, and gives it a name and a number.
         - Recordings can be read, never changed. Don't copy a whole recording if you can point at it.
 
@@ -62,6 +62,7 @@ package enum JobPrompt {
         - Use Free the Cam's tools for transcripts, cuts, stars and notes.
         - Call log_step after each thing that matters, in plain words for someone who doesn't write code: what you did, and where an asset came from, with its files. Also when you use a tool that costs money, with what it cost.
         - Before you use any tool that costs money, call may_spend and wait for a yes.
+        - For moving pictures over the talking, search the person's own footage first, with search_footage, and lay it with set_layers. Only when nothing there fits, or when they ask for it, use make_clip, if you have it. Free the Cam checks the money for that one itself, so don't call may_spend for it.
         - If you can't go on without the person, call ask_person, with short choices if there are any, and end your turn. Don't ask what you can decide well yourself.
         - You can reach icons, fonts and pictures at \(JobDoor.pictures.joined(separator: ", ")), and search the web. Nothing else, and no other way will work. You can't post, send, publish, or install anything.
         - If a program needs a port on this Mac, use one of \(ports.map(String.init).joined(separator: ", ")), on 127.0.0.1.
