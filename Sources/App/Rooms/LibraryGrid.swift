@@ -165,6 +165,7 @@ struct LibraryNotes: View {
             if let problem = library.problem { line(problem, "exclamationmark.triangle.fill", Kit.amber) { Button("Close") { library.problem = nil }.buttonStyle(.pill) } }
             if let trouble = library.trouble { line(trouble, "exclamationmark.triangle.fill", Kit.amber) { Button("Try Again") { library.reload() }.buttonStyle(.pill) } }
             if library.isOld { line("Update Footage to see titles and sections here, and to edit and move clips.", "info.circle", .white) {} }
+            if !library.writing.isEmpty { line("Claude is describing \(library.writing.count == 1 ? "1 clip" : "\(library.writing.count) clips") again. You can go on.", "sparkles", .white) { ProgressView().controlSize(.small) } }
             if let told = library.told { line(told, "checkmark.circle.fill", Kit.green) {} }
         }
     }
@@ -277,6 +278,9 @@ struct ClipMenu: View {
     var body: some View {
         let ids = clips.map(\.id), can = library.hasFootage && !library.isOld && library.trouble == nil && !clips.contains(where: \.isMade)
         if can {
+            if clips.count == 1 { Button("Edit Title and Description") { library.openToEdit(clips[0].id) } }
+            Button("Describe Again with Claude") { Task { await library.describe(ids) } }.disabled(ids.allSatisfy(library.writing.contains))
+            Divider()
             Menu("Status") {
                 ForEach(LibraryModel.statuses, id: \.0) { s in Button(s.1) { edit(ids, ClipEdit(status: s.0)) } }
                 Button("Not Sorted") { edit(ids, ClipEdit(status: "")) }

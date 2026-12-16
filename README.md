@@ -84,7 +84,8 @@ Your recording is never changed. Every cut can come back.
 - **Your plan or a free one.** Use the Claude or ChatGPT plan you already pay for, or a free model on your Mac.
 - **Claude can do the editing.** Connect it, and it can read your takes and cut them. You see what it cut and why, and one button undoes it all.
 - **Claude can work in the background.** Turn it on, and Claude makes things from your takes while you do something else. Jobs shows every step, every file and what it cost. It can't change a recording, post, or send for you. It needs Claude Code.
-- **You know what is sent.** Transcripts are made on your Mac. Clean up sends only words to the AI you picked, never the video. Frame expansion sends a still from your take to KIE.
+- **You know what is sent.** Transcripts are made on your Mac. Clean up sends only words to the AI you picked, never the video. Describing footage sends its words and four stills to Claude. Frame expansion sends a still from your take to KIE.
+- **You know what it uses.** Bark and Whisper listen, Claude Sonnet describes your footage, and you pick the rest. [Every AI, what it's for and how to get it](docs/AI.md).
 
 ![Pick a wallpaper in Settings. It's never in your video.](docs/images/look.png)
 
@@ -186,6 +187,16 @@ open ~/Applications/"Free the Cam.app"
 
 macOS may ask for the camera and mic again after you rebuild.
 
+### Get the AI tools
+
+You can record and cut without any of this. For the AI parts, run this from the folder you cloned. It shows what's missing and how big it is, and asks before it downloads anything.
+
+```bash
+scripts/setup-ai.sh
+```
+
+Then sign in to Claude with `claude auth login`. [What each one is for](docs/AI.md).
+
 ## Where your videos go
 
 `~/Recordings/Recorder/`, one folder for each project ([what's in it](docs/FORMAT.md)). Each take is a video, a separate WAV of your mic, and a small file with your marks and edits.
@@ -205,12 +216,14 @@ Found a bug? Open an issue. Fixed it? Send a pull request. `swift test` runs the
 - [What gets saved on your Mac](docs/FORMAT.md)
 - [Every feature, one line each](docs/FEATURES.md)
 - [Everything it can do](docs/CAPABILITIES.md)
+- [The AI it uses](docs/AI.md)
 - [What changed](CHANGELOG.md)
 
 ## Thanks
 
 - [Underdog Bark 3.0](https://huggingface.co/FluidInference/bark-3.0-coreml) by Conway Research makes the transcripts. It's a model the app downloads, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - [FluidAudio](https://github.com/FluidInference/FluidAudio) runs it on your Mac (Apache 2.0).
+- [Whisper](https://github.com/openai/whisper) by OpenAI and [faster-whisper](https://github.com/SYSTRAN/faster-whisper) by SYSTRAN write down what's said in your footage (MIT).
 
 ## License
 
