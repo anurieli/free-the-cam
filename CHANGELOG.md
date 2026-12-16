@@ -11,6 +11,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Settings, Look has the wallpaper: Dusk, Dune, Night, or a picture of yours. Free the Cam keeps its own copy of your picture.
 - Words on glass can be read over any wallpaper, also a white photo. Reduce Transparency, Increase Contrast and Reduce Motion in System Settings are followed.
 - The README starts with the problem the app solves, says what each feature gets you in one line, and has pictures of the new look and from the launch film (ARI-648).
+- Free the Cam is now called OpenCam. The README and the GitHub address are changed, and old links still work. The app itself still says Free the Cam, and changes in a later version.
 
 ## 1.64 (2026-12-15)
 
