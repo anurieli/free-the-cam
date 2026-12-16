@@ -72,7 +72,7 @@ struct Sidebar: View {
             DriveBox(model: model, library: footage, small: small).padding(.bottom, 8)
             if !small { LastTake(model: model, library: library).padding(.bottom, 8) }
             row("How to", "questionmark.circle", on: false) { model.showHelp.toggle() }
-                .help("How to use Free the Cam. Or press ? with the mouse on something.")
+                .help("How to use OpenCam. Or press ? with the mouse on something.")
             row("Settings", "gearshape", on: false) {
                 NSApp.activate(ignoringOtherApps: true)
                 openSettings()
@@ -105,14 +105,14 @@ struct Sidebar: View {
         return HStack(spacing: 9) {
             Image(systemName: "video").font(.system(size: 17, weight: .medium)).frame(width: 22)
             if !small {
-                Text("Free the Cam").font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                Text("OpenCam").font(.system(size: 17, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 Text(version).font(.system(size: 11)).monospacedDigit().foregroundStyle(.quiet)
             }
         }
         .padding(.horizontal, small ? 0 : 10)
-        .help("Free the Cam \(version)")
-        .accessibilityElement(children: .ignore).accessibilityLabel("Free the Cam \(version)")
+        .help("OpenCam \(version)")
+        .accessibilityElement(children: .ignore).accessibilityLabel("OpenCam \(version)")
     }
 
     private func row(_ title: String, _ icon: String, on: Bool, count: Int? = nil, _ go: @escaping () -> Void) -> some View {

@@ -37,7 +37,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 |---|---|---|
 | 2026-12-15 | Clips were in Footage's page in a browser, and takes in the app. | The Library, with the same clips, changes and questions as the page (ARI-634). |
 | 2026-12-15 | What was said beside the details made the page wider than a small window. | It sits under the picture. |
-| 2026-12-15 | Plugging in a card opened the browser. | Footage opens `freethecam://library?plugged=<card>`. Without Free the Cam, the old page still opens. |
+| 2026-12-15 | Plugging in a card opened the browser. | Footage opens `freethecam://library?plugged=<card>`. Without OpenCam, the old page still opens. |
 | 2026-12-15 | The Library had its own list of rooms over the window, opened with a film button. The new look has a sidebar for that. | Its rooms are rows in the sidebar, with the drive line at the bottom. The film button and the second list are gone. |
 | 2026-12-15 | Used in was always empty, so Not used yet showed everything. | The editor tells Footage, with `footage used`. |
 

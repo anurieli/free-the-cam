@@ -1,6 +1,6 @@
 # Architecture
 
-How Free the Cam is built, and why. The file format is in [FORMAT.md](FORMAT.md). How each feature must behave, why, and where its code is: [features](features/README.md).
+How OpenCam is built, and why. The file format is in [FORMAT.md](FORMAT.md). How each feature must behave, why, and where its code is: [features](features/README.md).
 
 ## The parts
 
@@ -18,7 +18,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Ideas` | The person's ideas, skills and styles, which are Markdown files in folders they picked. The only code that reads or writes an idea | Nothing |
 | `Jobs` | Work Claude does in the background: the job's folder and log, the sandbox around it, its two ways out, the queue, the runs, and whose turn it is to render | `Document`, and `JobsC`, three calls to macOS that Swift can't make |
 | `Agents` | What an AI program on this Mac may read, the notes it leaves, the ideas it adds, and the tools for jobs | `Document`, `Editing`, `Ideas`, `Jobs`, `Render`, `Transcription` |
-| `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents`, `Document`, `Ideas`, `Interop`, `Jobs` |
+| `MCP` | `opencam-mcp`, the program an AI program starts. It is inside the app | `Agents`, `Document`, `Ideas`, `Interop`, `Jobs` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
 
 The Training folder is in `Document` because both `Assist` (scripts, ratings, Clean up decisions) and `Render` (room feedback) write in it and cannot see each other. One home, grouped by feature, so the whole of what the AI learned can be taken, understood and cleared in one place.

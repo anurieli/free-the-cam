@@ -1,6 +1,6 @@
 # Features
 
-Every feature of Free the Cam, one line each, grouped by area. This is the tracked list: a new or changed feature updates its line here and its **How to** in the same commit.
+Every feature of OpenCam, one line each, grouped by area. This is the tracked list: a new or changed feature updates its line here and its **How to** in the same commit.
 
 **Status.** *Built* means the code is in and automated tests cover it. *Built, checked by hand* means [CAPABILITIES.md](CAPABILITIES.md) records that it was also tried for real. Line by line, with what is not checked yet: [CAPABILITIES.md](CAPABILITIES.md). What changed, by version: [CHANGELOG.md](../CHANGELOG.md). Where the app saves things: [FORMAT.md](FORMAT.md).
 

@@ -67,7 +67,7 @@ package extension JobDesk {
 
     /// Checks the limit, makes the clip, puts it in the job's `assets` folder and writes all of it in the log. Returns what to tell the job.
     func makeClip(_ request: ClipMaker.Request, with maker: ClipMaker) async throws -> String {
-        guard mine != nil else { throw JobTrouble("Only a job that Free the Cam runs can make clips.") }
+        guard mine != nil else { throw JobTrouble("Only a job that OpenCam runs can make clips.") }
         let found = try open(nil)
         var r = request
         r.prompt = r.prompt.trimmingCharacters(in: .whitespacesAndNewlines)

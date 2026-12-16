@@ -110,7 +110,7 @@ final class EditTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: dir.appendingPathComponent("oops").path))
         XCTAssertNil(AfterTake.nothing.words(movie: movie, wav: nil, take: nil, project: nil, folder: nil, command: "", footage: nil))
         XCTAssertNil(AfterTake.footage.words(movie: movie, wav: nil, take: nil, project: nil, folder: nil, command: "", footage: nil))
-        XCTAssertEqual(TakeLibrary.root(in: to).lastPathComponent, "Free the Cam")
+        XCTAssertEqual(TakeLibrary.root(in: to).lastPathComponent, "OpenCam")
         XCTAssertEqual(TakeLibrary.root(in: dir.appendingPathComponent("new")).lastPathComponent, "new")
     }
 

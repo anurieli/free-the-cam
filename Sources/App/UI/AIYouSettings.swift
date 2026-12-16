@@ -13,7 +13,7 @@ struct AboutYouView: View {
                     .onChange(of: about) { _, new in if new.count > AIGuide.aboutLimit { about = String(new.prefix(AIGuide.aboutLimit)) } }
                     .accessibilityLabel("About you")
                 if about.isEmpty {
-                    Text("For example: I say \u{201C}basically\u{201D} on purpose, never cut my jokes, and Free the Cam is spelled like that.")
+                    Text("For example: I say \u{201C}basically\u{201D} on purpose, never cut my jokes, and OpenCam is spelled like that.")
                         .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).padding(9).allowsHitTesting(false)
                 }
             }

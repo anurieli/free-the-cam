@@ -151,6 +151,6 @@ package enum ClaudeKey {
         SecItemDelete(what as CFDictionary)
         let clean = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return true }
-        return SecItemAdd(what.merging([kSecValueData as String: Data(clean.utf8), kSecAttrLabel as String: "Free the Cam, Claude"]) { $1 } as CFDictionary, nil) == errSecSuccess
+        return SecItemAdd(what.merging([kSecValueData as String: Data(clean.utf8), kSecAttrLabel as String: "OpenCam, Claude"]) { $1 } as CFDictionary, nil) == errSecSuccess
     }
 }

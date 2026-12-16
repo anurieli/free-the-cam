@@ -269,7 +269,7 @@ struct PreviewArea: View {
             message("Starting the camera...")
         } else if !model.cameraAllowed {
             VStack(spacing: 16) {
-                message("Free the Cam is not allowed to use the camera")
+                message("OpenCam is not allowed to use the camera")
                 SettingsButton(pane: "Privacy_Camera")
             }
         } else if model.cameras.isEmpty {
@@ -296,7 +296,7 @@ struct SettingsButton: View {
             }
         }
         .focusable(false)
-        .help("Turn on Free the Cam there, then open the app again.")
+        .help("Turn on OpenCam there, then open the app again.")
     }
 }
 

@@ -365,7 +365,7 @@ package enum GradeTools {
     /// The grade as .cube text, for another program. Written with the look's own colors.
     package static func cubeText(_ g: Grade) -> String {
         let n = points, data = cube(g)
-        var out = "TITLE \"Free the Cam\"\n"
+        var out = "TITLE \"OpenCam\"\n"
         if let look = g.look { out += palette(look.swatches) }
         out += "LUT_3D_SIZE \(n)\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n"
         data?.withUnsafeBytes { raw in

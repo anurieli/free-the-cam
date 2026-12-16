@@ -28,7 +28,7 @@ macOS holds these, not the words Claude is given. Claude reads transcripts and w
 |---|---|
 | It writes only in the job's own folder | The whole tree of programs runs in macOS's sandbox (`sandbox-exec`), which starts from nothing allowed. Before each round the app tries to write outside, and if that works, or the sandbox can't be made, the job doesn't start. The app itself moves what is finished into the take's exports, so Claude can't write there either |
 | Recordings are only read | The take's folder in its project can be read and not written, also through a link, a second name or a renamed folder. For an older take in an ordinary folder, like Desktop, only its own files and exports can be read, never what lies beside them |
-| Nothing is posted, sent or published | Claude gets only Free the Cam's tools, and none of the person's settings, hooks, plugins or connectors. Two small doors in the app are the only way out: Claude's own service, for Claude Code alone, and a short list of places for icons, fonts and pictures |
+| Nothing is posted, sent or published | Claude gets only OpenCam's tools, and none of the person's settings, hooks, plugins or connectors. Two small doors in the app are the only way out: Claude's own service, for Claude Code alone, and a short list of places for icons, fonts and pictures |
 | Passwords and keys stay shut | Keychain, ssh, GitHub, cloud settings and `.env` can't be read. Claude Code alone may ask the keychain, to sign in. Keys that show up in a log are taken out before it's written |
 | Paid tools up to $5 a job | A job asks with `may_spend`. Over the limit it waits for the person. A clip is made by the app itself (`make_clip`), which checks the limit against the known price before it asks KIE. If the price isn't known, the person is always asked |
 
@@ -37,7 +37,7 @@ What stays possible:
 - What Claude reads goes to Anthropic, also what it finds in your footage: titles, tags and the words that were said, never a path. So do the words of a web search.
 - A web address can carry words. A job that was tricked could put some in the address of an icon, for the picture places only.
 - Names and sizes of files anywhere on the Mac can be seen, not what is in them. Programs in `/Applications`, `/usr` and `/opt` can be read and run.
-- Free the Cam's tools let a job list all takes and read their transcripts and notes, not only its own. It can change only its own. The same goes for [ideas](ideas.md): it can read all of them, and can't add or change one.
+- OpenCam's tools let a job list all takes and read their transcripts and notes, not only its own. It can change only its own. The same goes for [ideas](ideas.md): it can read all of them, and can't add or change one.
 - A job can read its skill's folder and, if that lies in a folder called `skills`, the skills beside it. A job without a skill can read the folders of all skills in the folder picked in Settings, Content, because Claude picks one.
 - The $5 depends on the skill being honest about its costs. What holds it today is that the paid tools can't be reached from a background job and their keys can't be read. The one paid thing it can ask for, a clip, is bought by the app, and not on the job's word.
 - Cuts a job makes go through the app like any agent's: only on its own takes, only with Let agents edit directly on, and Undo takes them back.

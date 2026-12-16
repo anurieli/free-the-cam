@@ -131,7 +131,7 @@ package struct TrainingFolder: Sendable {
     }
 
     package static let readmeText = """
-    # Free the Cam training data
+    # OpenCam training data
 
     Everything the app's AI features learn from you is kept in this one folder, grouped by feature. It stays on this Mac and is never sent anywhere by the app. It is yours: read it, copy it, move it. Settings, AI, Learning, under Training data can show it in Finder, export a copy of it, or clear it. The app rewrites this README when a new version changes it, so keep your own notes elsewhere.
 
@@ -321,15 +321,15 @@ package struct TrainingFolder: Sendable {
 
     // MARK: Export and clear
 
-    /// `free-the-cam-training-yyyy-MM-dd`
+    /// `opencam-training-yyyy-MM-dd`
     package static func exportName(_ day: Date) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd"
-        return "free-the-cam-training-\(format.string(from: day))"
+        return "opencam-training-\(format.string(from: day))"
     }
 
-    /// Copies the whole folder into `parent` as `free-the-cam-training-yyyy-MM-dd`, or with " 2", " 3" when that is taken, and puts `runsLines`
+    /// Copies the whole folder into `parent` as `opencam-training-yyyy-MM-dd`, or with " 2", " 3" when that is taken, and puts `runsLines`
     /// (one script run on each line) in it as `scripts/runs.jsonl`. This folder is only read. A failed export leaves no half folder.
     @discardableResult
     package func export(to parent: URL, runsLines: String, day: Date = Date()) throws -> URL {

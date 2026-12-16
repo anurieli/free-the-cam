@@ -176,10 +176,10 @@ final class AIGuideTests: XCTestCase {
     }
 
     func testSpellingsAreMentionedAsCorrect() async throws {
-        let g = guide(["Free the Cam", "Claude", "claude", "  ", "a <b> c"])
+        let g = guide(["OpenCam", "Claude", "claude", "  ", "a <b> c"])
         let said = try await ask(g)
         for (action, text) in said {
-            XCTAssertTrue(text.contains("spelled the way the person wants them: Free the Cam, Claude, a (b) c."), action.title)
+            XCTAssertTrue(text.contains("spelled the way the person wants them: OpenCam, Claude, a (b) c."), action.title)
         }
         let plain = try await ask(guide())
         XCTAssertFalse(plain[.fillers]!.contains("spelled the way"))
@@ -351,13 +351,13 @@ final class AIGuideTests: XCTestCase {
         let log = learning(), store = WordsList(defaults: defaults, learning: log)
         store.add()
         let id = store.list.last!.id
-        store.setWord(id, "Free the Cam")
+        store.setWord(id, "OpenCam")
         XCTAssertEqual(log.all(), [], "nothing to correct yet")
         store.setAlsoHeard(id, "free to cam")
         store.setAlsoHeard(id, "free to cam, freedom")
         XCTAssertEqual(log.all().count, 1, "one line for the word, as it is now")
         XCTAssertEqual(log.all()[0].choice, .word)
-        XCTAssertEqual(log.all()[0].words, "Free the Cam")
+        XCTAssertEqual(log.all()[0].words, "OpenCam")
         XCTAssertEqual(log.all()[0].other, "free to cam, freedom")
         XCTAssertEqual(log.count(for: .cleanUp), 0, "it is not about an action")
         store.remove(id)

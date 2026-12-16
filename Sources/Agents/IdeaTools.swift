@@ -27,7 +27,7 @@ enum IdeaTools {
             tool("add_idea", "Keeps a new idea for a video, as a file in the person's ideas folder. It shows up in the app with your name.",
                  ["title": words("A short title."), "thought": words("The thought itself, in the person's words where you have them. Markdown."), "source": words("Where it came from: a few words, or a web address."),
                   "links": many("Web addresses that belong to it."), "script": words("A script, only if the person has one.")], ["title"], reads: false),
-            tool("update_idea", "Changes an idea: its words, its stage, or what is linked to it. Only what you give changes. Doesn't work if the person turned off Let agents edit directly in Free the Cam's Settings.",
+            tool("update_idea", "Changes an idea: its words, its stage, or what is linked to it. Only what you give changes. Doesn't work if the person turned off Let agents edit directly in OpenCam's Settings.",
                  ["id": id, "version": words("The version from get_idea. Needed to change words that are there already: the title, the thought, the script or the source."), "title": words("Another title."), "thought": words("All of the thought, in place of what is there, without the title."),
                   "script": words("All of the script, in place of what is there."), "source": words("Where it came from, in place of what is there."), "stage": stage.merging(["description": "Moves its file to that stage's folder."]) { $1 },
                   "add_takes": many("Ids of takes to link, from list_takes."), "remove_takes": many("Ids of takes to unlink. The takes stay."),
@@ -38,7 +38,7 @@ enum IdeaTools {
 
     /// `takes`: the ids there are. An idea keeps only a take's own name, which stays when the take goes to another project.
     static func call(_ name: String, _ given: [String: Any], _ store: IdeaStore?, from client: String, mayChange: Bool, takes: () -> [String]) throws -> [String: Any] {
-        guard let store else { throw Wrong(text: "The person hasn't picked a folder for ideas yet. They can, in Free the Cam's Settings, under Content.") }
+        guard let store else { throw Wrong(text: "The person hasn't picked a folder for ideas yet. They can, in OpenCam's Settings, under Content.") }
         func words(_ key: String, most: Int = 200_000) throws -> String? {
             guard let x = given[key], !(x is NSNull) else { return nil }
             guard let s = x as? String else { throw Wrong(text: "\(key) is text.") }
@@ -79,7 +79,7 @@ enum IdeaTools {
             guard let title = try words("title", most: 200) else { throw Wrong(text: "Give a title.") }
             return whole(try store.add(title: title, thought: try words("thought") ?? "", script: try words("script") ?? "", source: try words("source", most: 2000), by: client, linked: [.links: try web("links")]), takes)
         case "update_idea":
-            guard mayChange else { throw Wrong(text: "Changing ideas is off. The person can turn on Let agents edit directly in Free the Cam's Settings. You can still add one with add_idea.") }
+            guard mayChange else { throw Wrong(text: "Changing ideas is off. The person can turn on Let agents edit directly in OpenCam's Settings. You can still add one with add_idea.") }
             func take(_ id: String) -> String { (id as NSString).lastPathComponent }
             let c = Idea.Change(title: try words("title", most: 200), thought: try words("thought"), script: try words("script"), source: try words("source", most: 2000), stage: try stage(),
                                 add: [.takes: try many("add_takes").map(take), .clips: try many("add_clips"), .links: try web("add_links")],

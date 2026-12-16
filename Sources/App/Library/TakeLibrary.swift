@@ -70,9 +70,9 @@ final class TakeLibrary: ObservableObject {
 
     /// Where takes go when `chosen` is picked. A folder with other things in it gets a folder of ours inside,
     /// so nothing else in it is mistaken for a take.
-    nonisolated static func root(in chosen: URL, names: Set<String> = ["Free the Cam", "Recorder"]) -> URL {
+    nonisolated static func root(in chosen: URL, names: Set<String> = ["OpenCam", "Free the Cam", "Recorder"]) -> URL {
         let inside = (try? FileManager.default.contentsOfDirectory(at: chosen, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
-        return names.contains(chosen.lastPathComponent) || inside.isEmpty ? chosen : chosen.appendingPathComponent("Free the Cam")
+        return names.contains(chosen.lastPathComponent) || inside.isEmpty ? chosen : chosen.appendingPathComponent("OpenCam")
     }
 
     func use(_ new: URL) {

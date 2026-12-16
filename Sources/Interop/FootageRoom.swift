@@ -91,7 +91,7 @@ package struct LibraryClip: Identifiable, Equatable, Sendable {
     /// Footage's one name for the file, everywhere. A take that Footage doesn't list has its path here.
     package var id: String
     package var name = ""
-    /// Free the Cam's name for it, when it is a take.
+    /// OpenCam's name for it, when it is a take.
     package var take: String?
     /// "inbox", "library", "archive", "recorder", "card" or "mac".
     package var place = ""
@@ -262,7 +262,7 @@ package struct ClipResult: Equatable, Decodable, Sendable {
     }
 }
 
-/// Everything the Library asks of Footage, all through its command. Free the Cam never opens Footage's own files.
+/// Everything the Library asks of Footage, all through its command. OpenCam never opens Footage's own files.
 package struct FootageRoom: Sendable {
     private let tool: FootageAsking
     /// How long to wait. A move of big clips takes as long as it takes.

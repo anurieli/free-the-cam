@@ -17,7 +17,7 @@ extension AgentServer {
 
     static let makeClip: [String: Any] = [
         "name": "make_clip",
-        "description": "Makes one short video clip with AI, without sound, for this job. It costs real money: Free the Cam checks this job's limit first and asks the person if it's over it. Use it only when search_footage has nothing that fits, or when the person asked for a made clip. It takes a few minutes. The clip is put in this job's assets folder and marked Made by AI. Don't call may_spend or log its cost yourself.",
+        "description": "Makes one short video clip with AI, without sound, for this job. It costs real money: OpenCam checks this job's limit first and asks the person if it's over it. Use it only when search_footage has nothing that fits, or when the person asked for a made clip. It takes a few minutes. The clip is put in this job's assets folder and marked Made by AI. Don't call may_spend or log its cost yourself.",
         "inputSchema": ["type": "object", "properties": [
             "prompt": ["type": "string", "description": "What the clip shows, in a few plain sentences: what is in it, how it moves, the light."],
             "seconds": ["type": "integer", "description": "How long, 3 to 15. No longer than you need: it costs by the second."],
@@ -41,7 +41,7 @@ extension AgentServer {
     }
 
     func makeClip(_ given: [String: Any]) async throws -> String {
-        guard let desk, let clips else { throw Wrong(text: "Only a job that Free the Cam runs can make clips.") }
+        guard let desk, let clips else { throw Wrong(text: "Only a job that OpenCam runs can make clips.") }
         guard let seconds = given["seconds"] as? NSNumber, seconds.doubleValue == seconds.doubleValue.rounded(), abs(seconds.doubleValue) < 1000 else { throw Wrong(text: "seconds is a whole number.") }
         do { return try await desk.makeClip(.init(prompt: given["prompt"] as? String ?? "", seconds: seconds.intValue, shape: given["shape"] as? String ?? ""), with: clips) } catch let t as JobTrouble { throw Wrong(text: t.text) }
     }

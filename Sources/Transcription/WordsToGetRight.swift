@@ -49,7 +49,7 @@ package enum WordsToGetRight {
         [
             .init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!, word: "Claude", alsoHeard: "cloth, clod", typed: false),
             .init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!, word: "phishing", alsoHeard: "fishing", typed: false),
-            .init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000003")!, word: "Free the Cam", alsoHeard: "", typed: false),
+            .init(id: UUID(uuidString: "00000000-0000-4000-8000-000000000003")!, word: "OpenCam", alsoHeard: "", typed: false),
         ]
     }
 

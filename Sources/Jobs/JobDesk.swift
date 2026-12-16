@@ -21,7 +21,7 @@ package struct JobDesk {
         self.signal = signal
     }
 
-    package static let off = "Background jobs are off. Only the person can turn on Let Claude work in the background, in Free the Cam's AI settings."
+    package static let off = "Background jobs are off. Only the person can turn on Let Claude work in the background, in OpenCam's AI settings."
 
     package func find(_ id: String?) throws -> JobStore.Found {
         if let mine {
@@ -37,7 +37,7 @@ package struct JobDesk {
         let found = try find(id)
         if mine == nil {
             guard isOn() else { throw JobTrouble(Self.off) }
-            guard found.job.outside else { throw JobTrouble("Free the Cam runs this job itself.") }
+            guard found.job.outside else { throw JobTrouble("OpenCam runs this job itself.") }
         }
         switch found.job.state {
         case .working: return found
@@ -97,7 +97,7 @@ package struct JobDesk {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw JobTrouble("Say what you want to ask.") }
         try ask(open(id), .init(text: String(text.prefix(1000)), options: options.prefix(4).map { String($0.prefix(60)) }, file: file))
-        return mine == nil ? "The person is asked in Free the Cam. get_job says when there is an answer." : "The person is asked. End your turn now. Their answer comes as your next message."
+        return mine == nil ? "The person is asked in OpenCam. get_job says when there is an answer." : "The person is asked. End your turn now. Their answer comes as your next message."
     }
 
     func ask(_ found: JobStore.Found, _ q: Job.Question) throws {
@@ -129,7 +129,7 @@ package struct JobDesk {
             job.over(.toReview, doing: nil)
         }
         try JobLog.add(.init(.state, "Finished"), to: found.log)
-        return "Finished. The person sees it in Free the Cam under Jobs."
+        return "Finished. The person sees it in OpenCam under Jobs."
     }
 
     static func write(summary: String, couldNot: String?, to found: JobStore.Found) throws {

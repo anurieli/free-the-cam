@@ -469,7 +469,7 @@ package struct RawPackage {
 
     func readme(roomCopied: [String] = [], roomFailed: [String] = []) -> String {
         var lines = ["\(title)", "", "This is not the finished video. It is everything recorded for it, uncut, for editing in another program. The cuts are in separate files.",
-                     "For the finished video, click Export in Free the Cam and choose Video for posting.", ""]
+                     "For the finished video, click Export in OpenCam and choose Video for posting.", ""]
         if videos.contains(where: { filling($0.file) != nil }) {
             lines += ["The video's frame is \(Int(size.width))x\(Int(size.height)). The camera files are whole, as the camera recorded them, so on their own they have another shape or size. edit.fcpxml and edit-premiere.xml fill the frame with them. With edit.edl, do that yourself.", ""]
         }

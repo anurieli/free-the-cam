@@ -77,7 +77,7 @@ struct EverywhereSheet: View {
             Text(what.question).font(.system(size: 15, weight: .bold)).fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("In Free the Cam").font(.system(size: 12, weight: .semibold))
+                    Text("In OpenCam").font(.system(size: 12, weight: .semibold))
                     ForEach(what.takes) { line($0.title, $0.bytes, nil) }
                     Text("In Footage").font(.system(size: 12, weight: .semibold)).padding(.top, 6)
                     ForEach(what.copies, id: \.path) { line($0.name, $0.size, $0.drive ?? "this Mac") }
@@ -85,7 +85,7 @@ struct EverywhereSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true)
-            Text("Only from Free the Cam: \(sizeText(what.bytes)), and Footage keeps its \(what.copies.count == 1 ? "copy" : "copies").\nEverywhere: \(sizeText(what.bytes + what.copies.reduce(0) { $0 + $1.size })). Both go to the Trash, with edits and exports, and you can put them back.")
+            Text("Only from OpenCam: \(sizeText(what.bytes)), and Footage keeps its \(what.copies.count == 1 ? "copy" : "copies").\nEverywhere: \(sizeText(what.bytes + what.copies.reduce(0) { $0 + $1.size })). Both go to the Trash, with edits and exports, and you can put them back.")
                 .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             Text(away.isEmpty ? "Deleting everywhere may leave no full-quality copy. Once you empty the Trash, it's gone." : "To delete everywhere, plug in \(away.formatted(.list(type: .and))) first.")
                 .font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.warn).fixedSize(horizontal: false, vertical: true)
@@ -97,7 +97,7 @@ struct EverywhereSheet: View {
                     model.trashEverywhere(what.takes)
                 }
                 .tint(.red).disabled(!away.isEmpty).howTo("Delete everywhere")
-                Button("Only from Free the Cam") {
+                Button("Only from OpenCam") {
                     model.trashing = nil
                     model.trash(what.takes)
                 }

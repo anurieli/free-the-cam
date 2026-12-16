@@ -20,7 +20,7 @@ final class UpdaterTests: XCTestCase {
             p.waitUntilExit()
             XCTAssertEqual(p.terminationStatus, 0)
         }
-        let app = dir.appendingPathComponent("Apps/Free the Cam.app"), folder = dir.appendingPathComponent("Update"), new = Updater.staged(folder)
+        let app = dir.appendingPathComponent("Apps/OpenCam.app"), folder = dir.appendingPathComponent("Update"), new = Updater.staged(folder)
         try make(app, "1.9")
         XCTAssertNil(Updater.update(in: folder, for: app), "Nothing there")
         for (version, id) in [("1.9", "x.y"), ("1.8", "x.y"), ("1.10", "other")] {

@@ -49,7 +49,7 @@ final class Updater: ObservableObject {
 
     // MARK: The work
 
-    nonisolated static func staged(_ folder: URL) -> URL { folder.appendingPathComponent("Free the Cam.app") }
+    nonisolated static func staged(_ folder: URL) -> URL { folder.appendingPathComponent("OpenCam.app") }
 
     private nonisolated static func info(_ app: URL) -> (id: String, version: String)? {
         guard let all = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")), let id = all["CFBundleIdentifier"] as? String, let v = all["CFBundleShortVersionString"] as? String else { return nil }
@@ -93,7 +93,7 @@ struct UpdateNotice: View {
 
     var body: some View {
         if let version = updater.ready, model.state == .idle {
-            NoticeRow(message: "Free the Cam \(version) is ready.", kind: .plain, extra: Button("Restart now") { updater.restartNow() }.focusable(false).howTo("Restart now"))
+            NoticeRow(message: "OpenCam \(version) is ready.", kind: .plain, extra: Button("Restart now") { updater.restartNow() }.focusable(false).howTo("Restart now"))
         }
     }
 }

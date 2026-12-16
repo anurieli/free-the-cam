@@ -60,7 +60,7 @@ final class RoomMaker: ObservableObject {
     nonisolated static let noKey = "Add your KIE key in Settings, AI."
     nonisolated static let offLine = "The expansion came back out of line with the frame. Try again."
 
-    nonisolated static let noThings = "The pictures of your standard room are missing from the app. Install Free the Cam again."
+    nonisolated static let noThings = "The pictures of your standard room are missing from the app. Install OpenCam again."
 
     /// Two calls at once, each made once more if its answer doesn't line up with the frame. Ends `.picking` with one or two choices, the one that kept the frame best first, or `.failed` with the first call's problem.
     /// `sent` is the copy of `frame` that goes to KIE, with the take's blurs on it (the frame itself when nil): the canvas is made from it and the answer lined up with it.

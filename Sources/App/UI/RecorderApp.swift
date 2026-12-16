@@ -10,7 +10,7 @@ struct RecorderApp: App {
     private let model = AppModel.shared
 
     var body: some Scene {
-        Window("Free the Cam \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")", id: "main") {
+        Window("OpenCam \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")", id: "main") {
             ContentView(model: model, prompter: model.prompter)
                 .preferredColorScheme(.dark)
                 .frame(minWidth: Fit.smallest.width, minHeight: Fit.smallest.height)
@@ -35,7 +35,7 @@ struct RecorderApp: App {
             }
             CommandMenu("Timeline") { TimelineMenu(model: model) }
             CommandGroup(replacing: .help) {
-                Button("How to Use Free the Cam") { model.showHelp = true }.help("Or press ?")
+                Button("How to Use OpenCam") { model.showHelp = true }.help("Or press ?")
                 Button("Show Tour") { model.showTour() }.help("A short walk around the window.")
                 Button("Show Notes Tour") { model.runTour(.notes) }.help("A short walk through notes. Needs a take open.")
                 Button("Copy Camera Details") { model.copyCameraReport() }

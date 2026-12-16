@@ -1,4 +1,4 @@
-# What Free the Cam can do
+# What OpenCam can do
 
 The one list of what the app does today. Updated with every change. Last updated 2026-12-12.
 
@@ -371,7 +371,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Continue recording after a pause** (`Return`): While a new take is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
 - **Play back while paused** (`Space`): While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
 - **Stop** (`Cmd .`): Ends the take and saves it.
-- **If something goes wrong**: Your take is saved while you record. If the app or your Mac stops, open Free the Cam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
+- **If something goes wrong**: Your take is saved while you record. If the app or your Mac stops, open OpenCam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
@@ -383,7 +383,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
 - **Zoom the picture**: In Picture, the Zoom slider zooms in on the middle of your camera's picture, from 1x (all of it) up to 4x. The buttons jump to 1x, 1.5x, 2x or 3x, and the one you are on is filled in. With an iPhone that has two lenses there is also 0.5x, its wider lens. Choose it here, as the phone's own screen has no lens choice. The lens can't change during a take. Each time the camera starts, or comes back after a pause on the phone, the app tells the iPhone its lens again, so the picture switches once for a moment. If it still doesn't match the filled-in button, click that button. When you are zoomed in, two more sliders move left and right and up and down. Zoom is kept for each camera. Your recording always keeps the whole picture: only the finished video is zoomed, so you can change it later in the editor. A big zoom looks softer, because it is a smaller part of the picture. Zoom works with any camera.
 - **Camera look**: In Picture, when your camera can do it. Wider view turns on Center Stage, which uses an iPhone's wide lens and keeps you in the picture. It is also in Control Center. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app change a camera's zoom or focus, so zoom is done on the picture.
-- **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. Free the Cam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
+- **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. OpenCam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: expanded widens your frame with a bigger scene made by AI.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The Audio bar under the picture is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
@@ -437,7 +437,7 @@ Record your screen while you talk. There are two ways to show it, and you can sw
 4. Press R to record. You can switch any time while recording.
 5. Stop. You and your screen are saved as two videos.
 To change when it shows, open the take and use the Screen row of the timeline.
-- **Add screen**: Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show Free the Cam too. The box takes the window's shape. The size it's recorded at is at the right.
+- **Add screen**: Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right.
 - **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle.
 - **Me over screen** (`3`): Your screen fills the picture, and you move down to the bottom.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
@@ -466,7 +466,7 @@ Open a take to edit it. Edits save themselves, and your recording is never chang
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Remove noise**: The switch beside the timeline. Takes out rumble and room noise and evens out your voice. Sound, beside Color, needs it on. Turn it off to compare.
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
-- **Switch cameras** (`1`, `2`): With a second camera added, an Angle lane shows which one plays. Click a part of the timeline and press 1 or 2 to choose its camera. With nothing selected, 1 or 2 switches from the playhead until the next switch. Your voice always stays the mic Free the Cam recorded.
+- **Switch cameras** (`1`, `2`): With a second camera added, an Angle lane shows which one plays. Click a part of the timeline and press 1 or 2 to choose its camera. With nothing selected, 1 or 2 switches from the playhead until the next switch. Your voice always stays the mic OpenCam recorded.
 - **Back to recording** (`R`): Goes back to the camera. Press it again to start a new take.
 
 #### Add and move parts
@@ -626,7 +626,7 @@ Claude makes something from your takes in the background, and you can see everyt
 - **Answer a question**: A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile.
 - **A job's page**: Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost.
 - **Change what a job made**: Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Your words are kept as a lesson for that skill, so you don't say them twice.
-- **Stop a job**: Click the red button. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting Free the Cam stops jobs too.
+- **Stop a job**: Click the red button. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting OpenCam stops jobs too.
 - **What a job costs**: Claude's part is measured. With a plan you don't pay it. Paid tools are listed as the skill reported them, and a job asks you before they go over $5.
 
 ### AI
@@ -658,10 +658,10 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Training data**: In Settings, AI, Learning, under Training data. One folder on this Mac holds everything the AI features learn from you, a folder for each: the scripts it wrote with how you rated them, what you decided about Clean up, and what you said is off with a room. A README in it says what every file is. Show in Finder opens it. Export... copies the whole folder to a place you pick, with the script runs as one .jsonl file. Clear... moves it all to the Trash after you confirm, and the app carries on with none of it. It is never sent anywhere by the app.
 - **Pick who listens**: For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac.
 - **Connect Claude**: In Settings, AI, Overlays, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out.
-- **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in Free the Cam and cut the fillers”. The transcript goes to Claude. Your video and sound don't.
-- **Check what Claude suggests**: It shows up by itself in Items, with a dashed edge and a reason. Nothing is cut until you click Cut. If Free the Cam is closed, the suggestions wait until you open it.
+- **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in OpenCam and cut the fillers”. The transcript goes to Claude. Your video and sound don't.
+- **Check what Claude suggests**: It shows up by itself in Items, with a dashed edge and a reason. Nothing is cut until you click Cut. If OpenCam is closed, the suggestions wait until you open it.
 - **Let agents edit directly**: In Settings, AI, Overlays. On, Claude can cut, and add layers such as captions and zooms, by itself when you ask. All of it is in Items, and Undo takes it back. Off, it can only suggest.
-- **Let agents start recordings**: In Settings, AI, Overlays. It's off until you turn it on. On, you can ask Claude to record while Free the Cam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
+- **Let agents start recordings**: In Settings, AI, Overlays. It's off until you turn it on. On, you can ask Claude to record while OpenCam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
 - **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
 - **Cuts by Claude**: What Claude cut by itself says Claude, and why. Click Don't cut to keep one, or Undo Claude's cuts to keep all of them.
 - **Overlays**: The last stage of editing, once your cuts, color and sound are done: Claude adds captions, logos, graphics, b-roll and sound effects on top, as your notes ask. Open the Overlays tab at the right of the editor (it shows once you write a note, or right-click Note), then Make Overlays. With Let Claude work in the background on, Claude does it here, and each overlay lands on the take as a layer you can move, change or take back. With it off, the button says Make Overlays with Claude. It saves your finished video in a new folder in the exports folder, with your notes, what is said and a picture at each note, and copies a message to paste to Claude. Claude reads your instructions and lessons first, and saves what it makes as Overlays in the take's Exports, with a caption to copy. It uses the folder it made before if you haven't changed the take.
@@ -696,7 +696,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 - **Take menu**: Right-click a take, or click its three dots. Show it in Finder, see its exports, save the finished video to a folder, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
 - **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
 - **Trash a take** (`Delete`): Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere.
-- **Delete everywhere**: If Footage has copies of what you delete, you can pick Only from Free the Cam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, on its drive or this Mac. You see what goes, and Put it back brings back both. Nothing on a camera's card is touched.
+- **Delete everywhere**: If Footage has copies of what you delete, you can pick Only from OpenCam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, on its drive or this Mac. You see what goes, and Put it back brings back both. Nothing on a camera's card is touched.
 - **Exports**: In a take's menu, when it has some. Everything exported from the take, newest first: videos, raw packages, folders for Claude, and finished edits Claude made, like a reel. Click one to play it. Copy Caption, right under it, copies its caption for posting. Show in Finder opens the folder. They move and go to the Trash with the take.
 - **Save To**: In a take's menu. Saves the finished video, with your cuts, into one of your go-to folders in one click. Other Folder... picks any folder, and it joins the list, last used first. The recording itself is always saved on its own. This makes the finished video.
 - **Takes in Footage**: If you have Footage, it lists your takes where they are, so you can search them with your other clips. Nothing is copied. Footage writes down the words on this Mac, then sends them and four pictures to Claude for a summary. Turn List takes in Footage off in Settings to stop that. Copy every take to Footage, also there, keeps a second copy.
@@ -725,7 +725,7 @@ Everything you filmed, in one place. Most of it comes from Footage, the free too
 - **Finished videos**: Every video exported from your takes, newest first. Play it, copy its caption, or show it in Finder.
 - **Photos**: Photos from your cameras, by day. Click one to see it large. Select some to save the originals to Downloads, or to delete them.
 - **Drives and cards**: At the bottom left: your library drive, and if everything still plays without it. Click it for every drive and card, and how much is free.
-- **Plug in a camera's card**: Free the Cam opens on the Library and says how many new clips there are and what is being copied. While you record, nothing changes: it waits until your take is done. This needs Footage, with its automatic import on.
+- **Plug in a camera's card**: OpenCam opens on the Library and says how many new clips there are and what is being copied. While you record, nothing changes: it waits until your take is done. This needs Footage, with its automatic import on.
 - **Choose what to keep from a card** (`K`, `D`): If Footage is set to ask, the card's takes show when you plug it in. Keep or delete each one, or press K or D. Nothing happens until you click the button at the bottom, and you're asked before anything is deleted.
 
 #### Import
@@ -742,7 +742,7 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 - **Import from Footage**: If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one.
 - **Camera records to its own card**: In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture.
 - **Reference picture**: What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound.
-- **Attach the camera file**: Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When Free the Cam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture.
+- **Attach the camera file**: Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When OpenCam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture.
 - **Replace the picture**: Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, part by part if you paused. Your cuts stay, and Undo brings the old picture back.
 - **Second camera while recording**: Click Picture and choose a Second camera, a different camera from the first. It films at the same time with no sound, and is added to the take as camera 2. A small live picture of it shows in the corner while you record, and is not recorded. If it fails, your take goes on and what it filmed is kept. It isn't used when your camera records to its own card. Press 1 or 2 in the editor to switch.
 - **Second camera**: Filmed with two cameras? Right-click the take or the Picture row and choose Add Second Camera, then pick the other camera's video. It's lined up by sound and nothing changes yet. Remove Second Camera in the same menu takes it away, and Undo brings it back.
@@ -766,7 +766,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 - **Video codec**: How the video is saved. HEVC is right for nearly everyone: at 4K a minute is about 190 MB, and it looks the same for talking to camera. HEVC, most detail is about 450 MB a minute. ProRes is 2 GB a minute or more.
 - **Ask before Record over and Insert**: On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same.
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
-- **Restart now**: Shows up when a newer Free the Cam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.
+- **Restart now**: Shows up when a newer OpenCam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.
 - **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.
 
 #### What's new
@@ -780,7 +780,7 @@ The last few versions. The full list is in the changelog on GitHub.
 - **Version 1.66**: The Library, on the left: everything you filmed, B-roll, finished videos and photos. Search for anything you said and it plays from there. Plugging in a camera's card opens it.
 - **Version 1.65**: A new look. Record and the Cutting room are on the left, every take is a card in the Cutting room, and the words are beside the picture while you edit. Pick a wallpaper in Settings, Look.
 - **Version 1.62**: Frame expansion works on vertical takes. Pick Frame: vertical, then Expand the Frame: the video stays vertical, with the scene made above and below your camera. It costs about 25 cents, like any expansion.
-- **Version 1.60**: Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video.
+- **Version 1.60**: Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open OpenCam again and the take is in the list. If the camera freezes, your voice is still in the video.
 - **Version 1.53**: Overlays: the last stage of editing has its own name and its own tab. Write notes, then Make Overlays with Claude. Claude reads your instructions and lessons first, and what it makes shows in the take's Exports.
 - **Version 1.51**: The AI settings have a list on the left. Connections is the one place to connect Claude, ChatGPT, Ollama and KIE, and shows what is connected. Clean up, Fillers and repeats, and Scripts each pick their own AI and model, with their instructions on the same page. Learning has a switch for edits and one for scripts. Every gear opens its own page.
 - **Version 1.50**: Training data. Everything the AI learns from you, the scripts and your ratings, your Clean up decisions and your room feedback, is now in one folder on this Mac, a folder for each feature. Settings, AI, Training data shows it, exports a copy, or clears it. What you had before is moved in by itself.
@@ -804,14 +804,14 @@ The last few versions. The full list is in the changelog on GitHub.
 ## Where a take goes
 
 1. **The Mac, while recording:** `~/Recordings/Recorder/<project>.ftc/`, or `Inbox.ftc` with no project. You can pick another folder in Settings. The videos and sound are in `media`, edits in `takes`, and finished videos in `exports`. See [FORMAT.md](FORMAT.md). Takes made before this stay in the folders they were in.
-2. **After Stop:** by default the take stays in step 1 and the list says "Saved on this Mac". Settings can copy it to another folder, run a command, or copy it to Footage. Steps 3 to 5 are only for Footage. With Footage installed, Free the Cam runs `footage takes <recordings folder>`, and Footage lists the take where it is, with no copy. With Copy every take to Footage on, it also runs `footage ingest`: Footage copies the movie and WAV to `~/.footage/inbox/` and checks that the movie copy matches the original.
+2. **After Stop:** by default the take stays in step 1 and the list says "Saved on this Mac". Settings can copy it to another folder, run a command, or copy it to Footage. Steps 3 to 5 are only for Footage. With Footage installed, OpenCam runs `footage takes <recordings folder>`, and Footage lists the take where it is, with no copy. With Copy every take to Footage on, it also runs `footage ingest`: Footage copies the movie and WAV to `~/.footage/inbox/` and checks that the movie copy matches the original.
 3. **Transcript and description:** Footage transcribes the take on the Mac. It then sends the transcript and a few frames to Claude for a title, summary and tags.
 4. **The library drive:** only for a take that was copied to Footage, or that you file from its page (the take itself stays). Footage files it on the library drive, by date and camera, and checks the copy before removing its own inbox copy. If the drive is unplugged, the take waits in the inbox until it is plugged in.
 5. **Footage library page:** the take can be searched there like any other clip.
 
 Good to know:
 
-- Free the Cam and Footage ingest never delete the originals in `~/Recordings/Recorder/` by themselves. They stay until you remove them or put them in the Trash, so they use Mac space.
+- OpenCam and Footage ingest never delete the originals in `~/Recordings/Recorder/` by themselves. They stay until you remove them or put them in the Trash, so they use Mac space.
 - There is no built-in cloud backup, but After each take can copy to a synced folder. Video is not in GitHub.
 - If the hand-off fails, the take stays in step 1 and the Takes list shows why. Logs: `~/Library/Logs/Recorder/`.
 - The cut marks are stored with the clip in Footage, but the library page does not show them yet.

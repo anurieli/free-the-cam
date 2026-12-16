@@ -258,7 +258,7 @@ extension EditorModel {
     }
 
     private func mine(_ name: String) throws {
-        guard !Sound.builtIn.contains(where: { $0.name == name }) else { throw RecorderError("The sounds that come with Free the Cam can't be changed.") }
+        guard !Sound.builtIn.contains(where: { $0.name == name }) else { throw RecorderError("The sounds that come with OpenCam can't be changed.") }
     }
 
     /// Renames a preset of the person's own. The open take's sound follows the new name when it had the old one, as one undo step,

@@ -22,7 +22,7 @@ package struct ClaudeStream {
 
     /// Tools that write their own steps, with more to say.
     static let own: Set<String> = ["log_step", "may_spend", "ask_person", "finish_job"]
-    package static let server = "mcp__free-the-cam__"
+    package static let server = "mcp__opencam__"
 
     package mutating func read(_ line: Data, now: Date = Date()) -> [Event] {
         guard let all = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let type = all["type"] as? String else { return [] }

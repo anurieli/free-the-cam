@@ -14,13 +14,13 @@ struct LookSettings: View {
             }
             HStack(spacing: 10) {
                 Button(look.hasOwn ? "Choose another picture..." : "Use your own picture...") { look.choose() }
-                    .buttonStyle(.pill).help("Any photo or picture on this Mac. Free the Cam keeps its own copy, and yours is never changed.")
+                    .buttonStyle(.pill).help("Any photo or picture on this Mac. OpenCam keeps its own copy, and yours is never changed.")
                 if let problem = look.problem { Text(problem).font(.kit(.small)).foregroundStyle(Kit.amber) }
             }
             Text("It's only behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it. Panels get darker by themselves over a bright picture, so words stay easy to read.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             KitLine()
-            Text("Free the Cam follows Reduce Transparency, Increase Contrast and Reduce Motion in System Settings, Accessibility.")
+            Text("OpenCam follows Reduce Transparency, Increase Contrast and Reduce Motion in System Settings, Accessibility.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             Button("How the wallpaper works") { AppModel.shared.openHowTo("Wallpaper") }.buttonStyle(.kitLink)
         }

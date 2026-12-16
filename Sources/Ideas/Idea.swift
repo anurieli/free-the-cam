@@ -88,15 +88,15 @@ package struct Idea: Identifiable, Equatable, Sendable {
 
         package var errorDescription: String? {
             switch self {
-            case .noFolder(let s): return "No folder is set for \(s.name). Pick one in Free the Cam's Settings, under Content."
+            case .noFolder(let s): return "No folder is set for \(s.name). Pick one in OpenCam's Settings, under Content."
             case .folderGone(let s): return "The folder for \(s.name) can't be opened. Is its disk plugged in?"
             case .none(let id): return "There is no idea \(id)."
             case .double(let id): return "Two files have the id \(id), so it isn't clear which one is meant. One is a copy: take its ftc_id line out."
             case .changed: return "The idea's words changed since you read them. Read it again, then make your change to what is there now. Nothing was saved."
             case .needsVersion: return "Words are there already. Read the idea first, and give the version it had. Nothing was saved."
-            case .odd(let field): return "The \(field) in this file is written as a list or as fields of its own, so Free the Cam can't change it without losing some of it. Nothing was saved."
-            case .newer: return "This idea was saved by a newer version of Free the Cam."
-            case .foreign: return "The fields at the top of this file are written in a way Free the Cam can't add to. Nothing was saved."
+            case .odd(let field): return "The \(field) in this file is written as a list or as fields of its own, so OpenCam can't change it without losing some of it. Nothing was saved."
+            case .newer: return "This idea was saved by a newer version of OpenCam."
+            case .foreign: return "The fields at the top of this file are written in a way OpenCam can't add to. Nothing was saved."
             case .readOnly: return "This file is locked, so it can't be changed."
             case .busy: return "Something else is saving ideas. Try again."
             case .noLocks: return "The disk the ideas are on can't keep two programs apart, so nothing was saved. Use a folder on this Mac."

@@ -10,7 +10,7 @@ struct AgentSettings: View {
     @Environment(\.stubbed) private var stubbed
 
     /// The program it starts. It comes inside the app.
-    static var program: String { Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/free-the-cam-mcp").path }
+    static var program: String { Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/opencam-mcp").path }
 
     var body: some View {
         ForEach(AgentClient.allCases, id: \.self) { client in
@@ -20,7 +20,7 @@ struct AgentSettings: View {
                         Text("Not on this Mac").foregroundStyle(.quiet)
                     } else if stubbed != nil || connected[client] == Self.program {
                         Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(Kit.green)
-                        Button("Disconnect") { set(client, nil) }.help("Takes Free the Cam out of \(client.label)'s settings.").accessibilityLabel("Disconnect \(client.label)")
+                        Button("Disconnect") { set(client, nil) }.help("Takes OpenCam out of \(client.label)'s settings.").accessibilityLabel("Disconnect \(client.label)")
                     } else {
                         Button(connected[client] == nil ? "Connect" : "Connect again") { set(client, Self.program) }.help(HelpCatalog.tip("Connect Claude")).accessibilityLabel("Connect \(client.label)")
                     }

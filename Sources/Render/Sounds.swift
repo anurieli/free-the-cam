@@ -96,7 +96,7 @@ package enum Sounds {
     /// A preset from a recording of a voice the person likes: its tone and how even it is. Only its first `longest` seconds are read.
     package static func fromRecording(_ url: URL) throws -> Sound {
         let rate = 48000.0
-        let unreadable = RecorderError("That file has no sound Free the Cam can read.")
+        let unreadable = RecorderError("That file has no sound OpenCam can read.")
         guard let x = try? VoiceTone.read(url, rate: rate, seconds: longest), !x.isEmpty else { throw unreadable }
         let speech = VoiceTone.speechSeconds(x, rate: rate), whole = Double(x.count) / rate
         guard speech >= 30, speech >= whole * 0.4 else {

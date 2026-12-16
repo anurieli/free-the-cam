@@ -5,7 +5,7 @@ import Foundation
 enum AgentClient: String, CaseIterable {
     case code, app
 
-    static let entry = "free-the-cam"
+    static let entry = "opencam"
 
     var label: String { self == .code ? "Claude Code" : "Claude app" }
 
@@ -45,7 +45,7 @@ enum AgentClient: String, CaseIterable {
         let new = try changed(old, program: program)
         let rights = (try? fm.attributesOfItem(atPath: file.path)[.posixPermissions]) ?? 0o600
         if old != nil {
-            try fm.copyItem(at: file, to: file.deletingLastPathComponent().appendingPathComponent(file.deletingPathExtension().lastPathComponent + ".before-free-the-cam-\(Int(now.timeIntervalSince1970 * 1000)).json"))
+            try fm.copyItem(at: file, to: file.deletingLastPathComponent().appendingPathComponent(file.deletingPathExtension().lastPathComponent + ".before-opencam-\(Int(now.timeIntervalSince1970 * 1000)).json"))
         }
         try new.write(to: file, options: .atomic)
         try fm.setAttributes([.posixPermissions: rights], ofItemAtPath: file.path)
