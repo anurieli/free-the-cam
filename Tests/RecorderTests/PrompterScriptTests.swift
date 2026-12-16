@@ -9,7 +9,7 @@ import XCTest
 @testable import Transcription
 
 /// Takes a click in a window that is not in front.
-private final class FirstMouse<Content: View>: NSHostingView<Content> {
+final class FirstMouse<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 

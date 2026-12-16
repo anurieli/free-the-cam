@@ -8,7 +8,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | How it must behave, and why | These pages |
 | How the code works | [ARCHITECTURE.md](../ARCHITECTURE.md) |
 
-**Recording:** [Basic controls](recording/basics.md) · [Camera records to its own card](recording/own-card.md) · [Screen sharing](recording/screen-sharing.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md)
+**Recording:** [Basic controls](recording/basics.md) · [Camera records to its own card](recording/own-card.md) · [Screen sharing](recording/screen-sharing.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md) · [Notes while you record](recording/notes.md)
 
 **Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Two camera angles](editing/angles.md) · [Fix Stretched Picture](editing/fix-stretched-picture.md) · [Items](editing/items.md) · [AI instructions and learning](editing/ai-instructions.md) · [Transcript](editing/transcript.md) · [Frame expansion](editing/rooms.md) · [Blur](editing/blur.md) · [Notes](editing/notes.md) · [Color](editing/color.md) · [Sound](editing/sound.md) · [Script](editing/script.md) · [Overlays](editing/overlays.md) · [Layers](editing/layers.md) · [Agents](editing/agents.md)
 
@@ -35,6 +35,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Screen sharing | Files, layouts and export | Capturing a live screen, the Screen row with a mouse |
 | Reading a script, Follow Voice | Finding your place | Real speech |
 | Marking mistakes | All marks, words from a recording | Words from a live mic, dragging marks with a mouse |
+| Notes while you record | Typing, keys and clicks in the card, saving, after a crash, into a take | A real take with a camera |
 | Two camera angles | Adding by sound, switching a part or from the playhead, export, raw package, undo, save | Switching with a mouse, a moved part with its own cameras |
 | Color | Palettes, per camera, per part, undo, save, the held key, no new player while it plays | How it looks with the real color engine, dragging by hand |
 | Sound | Picking, strength, undo, save, rename, delete, use for new takes, the raw package, the cache | How it sounds by ear, the held key by hand |

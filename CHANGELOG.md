@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.77 (2026-12-16)
+
+- Double-click the picture while you record to write a note right there. Recording goes on, the recording keys wait while you type, and the note is in the take when you open it. It also works while the take is paused, and the notes are kept if the app stops in the middle of a take (ARI-706).
+- End now ends a note at that moment of the take. It is on the card while you type, and on the small label the note leaves on the picture.
+- In the editor, End here is on the note's card, beside where it goes. It is dimmed until the playhead is past the note's start.
+- Shift Enter starts a new line in a note, as How to always said. It was keeping the note instead.
+
 ## 1.75 (2026-12-16)
 
 - The box on Home takes a take, a clip or a file. Pick one under Attach, or drag it in. A job with a take works in that take's project, may edit that take, and its video goes in the take's exports (ARI-689).
