@@ -3,17 +3,27 @@ import SwiftUI
 /// A place in the app, with a row in the sidebar. Only rooms that work have one: nothing says "coming soon".
 /// A new room is a case here, its words and icon below, and a view in `MainView`.
 enum AppRoom: String, CaseIterable, Identifiable {
-    case record, cutting, all, broll, finished, photos
+    case record, cutting, jobs, all, broll, finished, photos
 
     var id: String { rawValue }
     /// The rooms of the Library.
     var place: LibraryPlace? { LibraryPlace(rawValue: rawValue) }
-    var label: String { place?.label ?? (self == .record ? "Record" : "Cutting room") }
-    var icon: String { place?.icon ?? (self == .record ? "record.circle" : "scissors") }
+    var label: String { place?.label ?? own.label }
+    var icon: String { place?.icon ?? own.icon }
+    /// The Library's rooms have their own.
+    private var own: (label: String, icon: String) {
+        switch self {
+        case .record: return ("Record", "record.circle")
+        case .cutting: return ("Cutting room", "scissors")
+        case .jobs: return ("Jobs", "list.bullet.indent")
+        case .all, .broll, .finished, .photos: return (rawValue, "film")
+        }
+    }
     var help: (entry: String, text: String) {
         switch self {
         case .record: return ("1. Record", "Your camera, your script and the record button.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
+        case .jobs: return ("Jobs", "What Claude is making for you, and what it made.")
         case .all: return ("The Library", "Everything you filmed. Click a clip to play it.")
         case .broll: return ("B-roll room", "Your B-roll clips, and which ones you haven't used.")
         case .finished: return ("Finished videos", "What you exported from your takes.")
@@ -27,6 +37,7 @@ struct Sidebar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
     @ObservedObject var footage: LibraryModel
+    @ObservedObject var jobs: JobCenter
     /// Only icons.
     let small: Bool
     @Environment(\.openSettings) private var openSettings
@@ -67,7 +78,12 @@ struct Sidebar: View {
     }
 
     private func count(_ room: AppRoom) -> Int? {
-        room == .cutting ? library.takes.filter { $0.partOf == nil }.count : room.place.map(footage.count)
+        switch room {
+        case .record: return nil
+        case .cutting: return library.takes.filter { $0.partOf == nil }.count
+        case .jobs: return jobs.active
+        case .all, .broll, .finished, .photos: return room.place.map(footage.count)
+        }
     }
 
     @ViewBuilder private func heading(_ title: String) -> some View {

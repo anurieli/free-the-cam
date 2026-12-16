@@ -81,6 +81,7 @@ Your recording is never changed. Every cut can come back.
 
 - **Your plan or a free one.** Use the Claude or ChatGPT plan you already pay for, or a free model on your Mac.
 - **Claude can do the editing.** Connect it, and it can read your takes and cut them. You see what it cut and why, and one button undoes it all.
+- **Claude can work in the background.** Turn it on, and Claude makes things from your takes while you do something else. Jobs shows every step, every file and what it cost. It can't change a recording, post, or send for you. It needs Claude Code.
 - **You know what is sent.** Transcripts are made on your Mac. Clean up sends only words to the AI you picked, never the video. Frame expansion sends a still from your take to KIE.
 
 ![Pick a wallpaper in Settings. It's never in your video.](docs/images/look.png)
