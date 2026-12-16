@@ -37,10 +37,12 @@ final class CoverTests: XCTestCase {
 
     func testAShortClipCoversWhatItCanAndAMomentNearTheEndStartsEarlier() throws {
         var t = Timeline()
-        let short = try XCTUnwrap(t.layer(t.cover(clip(1.5), over: .init(start: 1, end: 3))))
+        var id = t.cover(clip(1.5), over: .init(start: 1, end: 3))
+        let short = try XCTUnwrap(t.layer(id))
         XCTAssertEqual(short.end, 2.5)
         t = Timeline()
-        let late = try XCTUnwrap(t.layer(t.cover(clip(10, from: 9.5), over: .init(start: 1, end: 3))))
+        id = t.cover(clip(10, from: 9.5), over: .init(start: 1, end: 3))
+        let late = try XCTUnwrap(t.layer(id))
         XCTAssertEqual([late.from, late.end], [8, 3])
     }
 
