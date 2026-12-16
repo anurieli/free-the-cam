@@ -56,6 +56,20 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Continue recording](features/editing/add-to-a-take.md) | Carries on from the end, as one video, after a countdown | Built |
 | [Countdown and asking first](features/editing/add-to-a-take.md) | A 3, 2, 1 countdown that replays the last 2 seconds. Record over and Insert ask first, and you can turn that off in Settings | Built |
 
+## Library
+
+| Feature | What it does | Status |
+|---|---|---|
+| [All footage](features/library.md) | Every clip Footage has, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
+| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac when the drive is out | Built, tested |
+| [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
+| [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash | Built, tested |
+| [B-roll](features/library.md) | Only B-roll, and what isn't used yet. Nothing writes where a clip is used yet | Built |
+| [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
+| [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
+| [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep | Built, tested |
+| [A card opens the app](features/library.md) | Plug in a camera's card and the Library shows what is copied. Waits while you record | Built, not tried with a real card |
+
 ## Importing
 
 | Feature | What it does | Status |
@@ -194,6 +208,6 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
-| [Rooms](features/window.md) | A sidebar with Record and the Cutting room, the last take, How to and Settings. Only icons in a small window | Built |
+| [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, your drive, the last take, How to and Settings. Only icons in a small window | Built |
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |
