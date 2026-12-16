@@ -1,0 +1,71 @@
+# Jobs
+
+The person asks for something in a sentence, and Claude makes it in the background. A job shows everything it did, every file and what it cost, and it can be stopped at any moment.
+
+## Rules
+
+- Off until the person turns on **Let Claude work in the background**, in Settings, AI, Overlays. Off, nothing can start one: not the app, and not an AI program over MCP. Turning it off stops what is working, and it can be continued later.
+- A job can't start without Claude Code on this Mac. There is no error: the place to start one says what to turn on or connect.
+- Two work at once, and the rest wait for their turn. Settings has 1 to 4. Only one renders at a time, and none renders while a take is being recorded.
+- Jobs are in their own room, across all projects. What needs the person is on top, then what works, then the rest by day. Search looks in what was asked, the changes, the skill and the takes' names. Filters: state, skill, take.
+- Several jobs from one sentence are one row. It shows the one that needs the person first, and a click shows the rest. Stop on that row stops the ones that aren't done.
+- A question is answered right in the row, with a file, a short answer or typed words. Other jobs go on meanwhile.
+- A job's page shows the video and every version, the steps as plain sentences, the summary and what it couldn't do, the files, and the cost. A step opens to show what went in and what came out. The steps grow while it works.
+- Claude's cost is measured. Paid tools are shown apart, as the skill reported them, against the limit. With a plan, Claude's part isn't paid, and the page says so.
+- Saying what to change on the page makes a new version of the same job. The words are also kept as a lesson for that skill, in the [Training folder](saving/training-data.md), so the next job reads them first.
+- A finished video goes in the take's exports as `<take>_<kind>_vN`, like every edit. The old version stays.
+- Nothing is thrown away by itself. A stopped job keeps its files and its log. Move to Trash takes the job's folder, only on a click, and leaves finished videos in the exports.
+- Quitting stops the jobs that work and marks them stopped, with Continue. After a crash the next start does the same, and ends what Claude still had running. A job that waited goes on by itself.
+- A session of the person's own can start a job with `start_job`. It shows up here as outside. The app starts nothing for it and can't hold it to the limits below, because it runs with the person's own settings. Stop only tells it to stop.
+- Tiles show a file in Finder. Something a job fetched is never opened by a click, and a program or a web page can't be opened from here at all. Links in a summary are plain words.
+- A take whose job is working can't be moved or trashed, and neither can its project.
+
+## The limits
+
+macOS holds these, not the words Claude is given. Claude reads transcripts and web pages, so it is treated as if any of them could tell it to do harm.
+
+| Limit | How it is held |
+|---|---|
+| It writes only in the job's own folder | The whole tree of programs runs in macOS's sandbox (`sandbox-exec`), which starts from nothing allowed. Before each round the app tries to write outside, and if that works, or the sandbox can't be made, the job doesn't start. The app itself moves what is finished into the take's exports, so Claude can't write there either |
+| Recordings are only read | The take's folder in its project can be read and not written, also through a link, a second name or a renamed folder. For an older take in an ordinary folder, like Desktop, only its own files and exports can be read, never what lies beside them |
+| Nothing is posted, sent or published | Claude gets only Free the Cam's tools, and none of the person's settings, hooks, plugins or connectors. Two small doors in the app are the only way out: Claude's own service, for Claude Code alone, and a short list of places for icons, fonts and pictures |
+| Passwords and keys stay shut | Keychain, ssh, GitHub, cloud settings and `.env` can't be read. Claude Code alone may ask the keychain, to sign in. Keys that show up in a log are taken out before it's written |
+| Paid tools up to $5 a job | A job asks with `may_spend`. Over the limit it waits for the person |
+
+What stays possible:
+
+- What Claude reads goes to Anthropic, and so do the words of a web search.
+- A web address can carry words. A job that was tricked could put some in the address of an icon, for the picture places only.
+- Names and sizes of files anywhere on the Mac can be seen, not what is in them. Programs in `/Applications`, `/usr` and `/opt` can be read and run.
+- Free the Cam's tools let a job list all takes and read their transcripts and notes, not only its own. It can change only its own.
+- The $5 depends on the skill being honest about its costs. What holds it today is that the paid tools can't be reached from a background job and their keys can't be read.
+- Cuts a job makes go through the app like any agent's: only on its own takes, only with Let agents edit directly on, and Undo takes them back.
+
+## How to
+
+1. Open Settings, then AI, then Overlays, and turn on Let Claude work in the background.
+2. Open Jobs, on the left, to see what Claude is doing.
+3. If one needs you, answer it in its row.
+4. Click a job to play what it made and see every step. Say what to change at the bottom.
+5. Click Looks good when you're happy with it.
+
+## Not there yet
+
+- Skills that save in folders of their own, or need a paid tool, can't finish inside these walls.
+- A render with a browser was not proven. ffmpeg was, without the Mac's video chip.
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-15 | Claude worked in a Terminal window, and nobody could see what it did, what it fetched or what it cost. | Jobs, each a folder with its whole story. |
+| 2026-12-15 | A prompt that says "don't touch the recordings" is a wish. | The sandbox, for every program a job starts. No sandbox, no job. |
+| 2026-12-15 | Claude Code's own sandbox covers what it runs, not Claude Code itself. | macOS's, around all of it. |
+| 2026-12-15 | In the sandbox Claude Code couldn't sign in. | It alone may start the one program that reads its sign-in. What it runs can start neither. |
+| 2026-12-15 | A list of tools a job may not use leaves every new tool open. | A list of the ones it may use. A test fails until a new tool is on one side. |
+| 2026-12-15 | An older take on the Desktop gave its job the whole Desktop to read. | Only that take's own files. |
+| 2026-12-15 | Small words were hard to read over the bright part of the wallpaper. | Rows and columns have a darker glass. |
+
+## Code
+
+`Jobs` has the folder and its log (`JobStore`, `JobLog`), the walls (`JobSandbox`), the ways out (`JobDoors`), the queue and the runs (`JobEngine`), whose turn it is to render (`RenderTurn`), and what Claude's tools do to a job (`JobDesk`). `AgentServer+Jobs.swift` has the tools. In the app, `Sources/App/Jobs`: `JobCenter` is the list and starts jobs (`JobStarter` is what another screen calls), `JobPage` is one job, `JobsRoom` and `JobPageView` draw them. Files: [FORMAT.md](../FORMAT.md), A job.

@@ -15,8 +15,9 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room, kept in the Training folder) | `Document` |
 | `Interop` | Files for other editing programs, and what happens after a take | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, writes the person's Clean up decisions in the Training folder, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote and their ratings, in the Training folder, and reads the scripts the person trained on back into the next prompt, on this Mac. Also the KIE client that makes rooms, and the words it is told. `AIRoute` decides which AI each feature uses | `Document`, `Editing` |
-| `Agents` | What an AI program on this Mac may read, and the notes it leaves | `Document`, `Editing`, `Render`, `Transcription` |
-| `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents` |
+| `Agents` | What an AI program on this Mac may read, the notes it leaves, and the tools for jobs | `Document`, `Editing`, `Render`, `Transcription`, `Jobs` |
+| `Jobs` | Work Claude does in the background: the job's folder and log, the sandbox around it, its two ways out, the queue, the runs, and whose turn it is to render | `Document`, and `JobsC`, three calls to macOS that Swift can't make |
+| `MCP` | `free-the-cam-mcp`, the program an AI program starts. It is inside the app | `Agents`, `Jobs` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
 
 The Training folder is in `Document` because both `Assist` (scripts, ratings, Clean up decisions) and `Render` (room feedback) write in it and cannot see each other. One home, grouped by feature, so the whole of what the AI learned can be taken, understood and cleared in one place.
@@ -31,7 +32,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 4. `TakeSession` collects the pauses, mutes, marks and script lines. It has no clock: it is told the time, so tests can run it without a camera.
 5. When it's done, `AppModel` saves the take's document, and what comes after a take (a copy, or a command) runs in the background. Nobody waits for it to record again.
 
-`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record or Cutting room). The recorder stays in the window behind the other rooms, so its camera layer is never made again, and the camera rests while another room is open. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
+`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms, so its camera layer is never made again, and the camera rests while another room is open. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
 
 ## From an edit to a video
 
@@ -127,3 +128,15 @@ Clean up, Fillers and repeats, and Scripts each ask `AIRoute.resolve` which AI t
 Glass is not a live blur. `WallpaperMaker` makes each wallpaper's blurred copy once, held under a brightness that white words can always be read on, and each panel shows its own part of it. So it costs nothing while the camera records, and a white photo behind the window is as readable as a night sky. For a panel to find its part, the window sets `\.windowSize` and the `WindowSpace.name` coordinate space. Without them, as in a sheet, or with Reduce Transparency on, glass is a solid color.
 
 *Instead of:* macOS's own materials, which blur what is behind them on every frame, change with the system's version, and can't promise the words on them are readable.
+
+### 14. The Library asks Footage, and a click is a value
+
+`FootageRoom` in `Interop` sends every question and change through `footage` and its JSON, behind `FootageAsking`. Each answer is read field by field, so an older or newer Footage leaves gaps, not an empty room. Moving and deleting take a `PersonConfirmed`, which only the question card makes when its button is clicked. A test reads the code to keep it so. The command writes to a file, not a pipe, because an import it starts goes on after it and would hold a pipe open. Footage opens the app with `freethecam://library?plugged=<card>`, and nothing else can be asked through that link.
+
+*Instead of:* reading Footage's database, which broke when Footage changed, or its page's server, which needs its token.
+
+### 15. A job is held by macOS, not by its prompt
+
+Claude reads transcripts and web pages, so anything in them could tell it what to do. `JobSandbox` writes a `sandbox-exec` profile that starts with nothing allowed, and every program a job starts is inside it. The profile is tried before each round: a write outside that works means no job. The app does the two things Claude can't: it carries the traffic to a short list of places (`JobDoor`), and it moves what is finished into the take's exports. The folders are the truth, and the list is made again from them. What stays possible is in [Jobs](features/jobs.md#the-limits).
+
+`sandbox-exec` is old and Apple calls it deprecated, but it is the only one that covers a tree of programs the app didn't build. If a macOS takes it away, jobs stop starting. They don't start without it.

@@ -184,6 +184,11 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in the AI settings | Tested without an AI program. Changing settings files tested, the buttons built |
 | Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
 | Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
+| Claude works in the background on a job: two at once, one render at a time, none while recording, stop, continue, questions, new versions, and nothing lost by quitting or a crash | Jobs, on the left. Off until Let Claude work in the background is on, in the AI settings | Tested with a made-up Claude. Once with the real one, for a small text file. No real video was made by a job yet |
+| A job writes only in its own folder, can't change a recording, reaches only Claude and a few picture places, and can't read passwords. No sandbox, no job | Automatic | Tested with real child programs, links, second names and renamed folders |
+| A job asks before paid tools go over $5 | The question in its row | Tested. What a tool costs is what the skill reports |
+| See a job's steps, files, versions, summary and cost, and say what to change | A job's page | The model tested, the page built |
+| An AI program on this Mac writes its own work down as a job | Connect, in the AI settings | Tested without an AI program |
 | Find sentences said more than once, and cut them | Items panel, under Repeats | Tested |
 | Shorten or remove pauses, also where two parts meet, down to 0.2 seconds. With a transcript, a faint, short noise where nobody speaks does not end a pause. No silent scrap is left next to another cut or at the end | Items panel, under Pauses | Finding and cutting tested, finding also on six real takes, one pause at a time tested, buttons built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
@@ -275,6 +280,11 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Copy each take to a second folder or drive, checked against the original | Settings, After each take | Tested, switch built |
 | List every take in Footage where it is, with no copy, when Footage is installed. Takes from before projects, in plain dated folders, are not listed. New, gone, moved and renamed takes are kept up to date | Settings, List takes in Footage. On by default | When it is told is tested, and so is Footage's side: takes are only read |
 | Copy every take to Footage by itself, when Footage is installed. Not from a menu | Settings, Copy every take to Footage. Off by default | Copying each take used for real before; only the switch's name changed |
+| See, play and search everything Footage has, and change its details | Library, in the File menu | Tested with a made-up Footage. Screens looked at as pictures, not clicked through |
+| Play a clip from its preview when its drive is out, and from the moment a word was said | Library | Tested with generated video |
+| Move, archive and delete clips and photos, only after a question | Library, right-click | Tested. Clips also once against the real Footage with a made-up library |
+| Finished videos, with Copy Caption | Library | Listing tested, buttons built |
+| Open on the Library when a camera's card is plugged in, and wait while recording | By itself, with Footage's automatic import | Waiting and the line tested, opening by the link built |
 | Import videos from a card, a folder or Footage | Import above the takes, or drag them in | Copying tested, with one real camera file. The buttons are built. Reading Footage's own list of clips tested |
 | Flip the picture left to right | Right-click a take, Flip Picture | Tested with generated video |
 | Fix a picture a camera stretched when it switched shape in the middle of a recording, from one moment on, snapped to the switch | Right-click the picture, the Picture row or a part, Fix Stretched Picture | Drawing, times with cuts and several recordings, snapping and undo tested with generated video. Real camera files not tried |
@@ -581,6 +591,18 @@ Widen your take with a bigger scene made by AI. Only the area around your frame 
 
 - **Frame expansion**: Pick Frame: expanded in the Frame menu to open Expansion at the right. Pick a moment where you sit still with your arms in, and click Expand the Frame. One still frame of your camera, with your blurs on it, and the words for it go to KIE, and in about a minute your take is widened into a bigger scene. It costs about 25 cents, up to 50 if a picture has to be made again. Every expansion shows your standard room: the same desk, laptop, mug, poster, plant and bookcase, with your own walls carried on around you. Your mic carries on under your picture on its slim stand with one thin cable, and never gets an arm. Other version puts the second one KIE made on your take, for free. Try again makes it again the same way. Options has the words for it and Small, Medium or Large. Everything KIE is told is in Settings, AI, Frame expansion: change it to send your own words, and Reset to default brings the app's back. The same page picks the image model: GPT Image 2.6, which keeps your standard room best, or Nano Banana 3. On a take framed vertical, the video stays vertical: the scene is made above and below your camera, which is cut in at its sides (Small shows all of it, Medium the middle 4:3, Large the middle square). A horizontal expansion is made again for a vertical take, and the other way round. Your expansions are kept under Settings: click one to put it on your take. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 25 cents. The tooltip says which. The color is on the expansion too. Remove expansion, or another Frame, takes it off. Right-click one to rename it or move it to the Trash. If one is not good, click Give feedback, beside Remove expansion, and write what is off: it is kept in your training data on this Mac with its pictures for the next round of fixes, and nothing is sent. It needs a KIE key, in Settings, AI, Connections.
 
+#### Jobs
+
+Claude makes something from your takes in the background, and you can see everything it does.
+
+- **Let Claude work in the background**: In Settings, AI, Overlays. It's off until you turn it on, and needs Claude Code on this Mac. A job can read the takes you give it and save only in its own folder. It can't change a recording, post, or send for you. What it reads goes to Anthropic.
+- **Jobs**: On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu.
+- **Answer a question**: A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile.
+- **A job's page**: Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost.
+- **Change what a job made**: Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Your words are kept as a lesson for that skill, so you don't say them twice.
+- **Stop a job**: Click the red button. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting Free the Cam stops jobs too.
+- **What a job costs**: Claude's part is measured. With a plan you don't pay it. Paid tools are listed as the skill reported them, and a job asks you before they go over $5.
+
 ### AI
 
 #### Cut with AI
@@ -645,6 +667,24 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Unsorted**: Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc.
 - **The exports folder**: Finished videos and raw packages go here, inside each project. A new export never replaces an older one.
 
+#### Library
+
+Everything you filmed, in one place. Most of it comes from Footage, the free tool that copies and describes what is on your camera's card. Without Footage, the Library has your own takes and finished videos.
+
+- **The Library** (`Cmd L`): Every clip you have, with its section, its length and how many videos it is in. Click one to play it. Click All footage on the left, or choose Library in the File menu.
+- **Search your footage**: Type words from a title, a tag, or anything said in a clip. A clip where the words were said opens at that moment.
+- **Filter your footage**: Click a section to see only those clips. Filter has more: where a clip is, its camera, status, idea and tag, and only clips with talking.
+- **Play a clip** (`Space`): Click a clip to play it. Click a line of what was said to jump there, and right-click one to correct it. The left and right arrows go to the next clip. If its drive isn't plugged in, the small preview on this Mac plays.
+- **Edit a clip**: On a clip's page, click its title or summary to change it. Status, idea, sections and tags are there too. To change several clips, Cmd-click them and click Change. Return saves.
+- **Move or delete a clip**: Right-click a clip and choose Move to, or Delete. You're asked first. A moved clip is copied and checked before the old copy goes to the Trash. A deleted one goes to the Trash from everywhere. Their drives must be plugged in. Takes are deleted in your list of takes.
+- **B-roll room**: Only your clips in the B-roll section. Give a clip that section on its page.
+- **Not used yet**: In B-roll. Shows only clips that are in none of your videos.
+- **Finished videos**: Every video exported from your takes, newest first. Play it, copy its caption, or show it in Finder.
+- **Photos**: Photos from your cameras, by day. Click one to see it large. Select some to save the originals to Downloads, or to delete them.
+- **Drives and cards**: At the bottom left: your library drive, and if everything still plays without it. Click it for every drive and card, and how much is free.
+- **Plug in a camera's card**: Free the Cam opens on the Library and says how many new clips there are and what is being copied. While you record, nothing changes: it waits until your take is done. This needs Footage, with its automatic import on.
+- **Choose what to keep from a card** (`K`, `D`): If Footage is set to ask, the card's takes show when you plug it in. Keep or delete each one, or press K or D. Nothing happens until you click the button at the bottom, and you're asked before anything is deleted.
+
 #### Import
 
 Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.
@@ -690,6 +730,9 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.68**: Layers: what Claude puts over your take stays in pieces. Click a caption, zoom, picture, graphic or sound to move, trim, change or delete it, or take back everything Claude added.
+- **Version 1.67**: Jobs: Claude can make things from your takes in the background. Follow every step, answer its questions, see what it cost and ask for changes. Turn on Let Claude work in the background in Settings, AI, Overlays.
+- **Version 1.66**: The Library, on the left: everything you filmed, B-roll, finished videos and photos. Search for anything you said and it plays from there. Plugging in a camera's card opens it.
 - **Version 1.65**: A new look. Record and the Cutting room are on the left, every take is a card in the Cutting room, and the words are beside the picture while you edit. Pick a wallpaper in Settings, Look.
 - **Version 1.62**: Frame expansion works on vertical takes. Pick Frame: vertical, then Expand the Frame: the video stays vertical, with the scene made above and below your camera. It costs about 25 cents, like any expansion.
 - **Version 1.60**: Whatever happens while you record, your take is saved up to that moment. If the app or your Mac stops, open Free the Cam again and the take is in the list. If the camera freezes, your voice is still in the video.

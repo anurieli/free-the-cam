@@ -12,7 +12,11 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Editing:** [Editing basics](editing/basics.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Two camera angles](editing/angles.md) · [Fix Stretched Picture](editing/fix-stretched-picture.md) · [Items](editing/items.md) · [AI instructions and learning](editing/ai-instructions.md) · [Transcript](editing/transcript.md) · [Frame expansion](editing/rooms.md) · [Blur](editing/blur.md) · [Notes](editing/notes.md) · [Color](editing/color.md) · [Sound](editing/sound.md) · [Script](editing/script.md) · [Overlays](editing/overlays.md) · [Layers](editing/layers.md) · [Agents](editing/agents.md)
 
+**Jobs:** [Jobs](jobs.md)
+
 **Saving:** [Takes and projects](saving/takes.md) · [Import](saving/import.md) · [Export](saving/export.md) · [Training data](saving/training-data.md)
+
+**Library:** [Library](library.md)
 
 **Everywhere:** [The window](window.md)
 
@@ -40,7 +44,9 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Blur | Export, live picture, changing several | Drawing by hand |
 | Script | Editing and saving | Editing during a live recording |
 | Agents | Reading, suggesting, cutting, undo | Real use with Claude |
+| Jobs | The limits, the queue, stopping, quitting, a crash, questions, changes, with a made-up Claude. One tiny job with the real one | A real video made by a job, clicking through the pages |
 | Takes and projects | Renaming, moving, projects, Trash | Typing a new name in the editor |
+| Library | Reading, searching, changing, moving and deleting, against a made-up Footage and once against the real one with a made-up library. Playing from a moment and from a preview | A real card and the link that opens the app, clicking through it by hand, a library of thousands of clips |
 | Import | Copying, sound, reading Footage's list, one real 4K camera file | Dragging files in with a mouse |
 | Replace the picture | Matching made-up sound, playing, undo, raw package | A real take filmed by two cameras |
 | Export | Video, voice and raw package files | Opening a raw package in other programs |

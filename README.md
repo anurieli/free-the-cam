@@ -1,72 +1,106 @@
-<img src="Resources/Icon/AppIcon-1024.png" width="128" alt="">
-
 # Free the Cam
 
-**Recording and editing should be simple.**
+![Free the Cam](docs/images/film-title.jpg)
 
-Why on earth do we have to spend so much money to record ourselves?
+**Cut the bad parts while you record, not after.**
 
-Free the Cam is a free recording studio for anyone. Plug in your camera of choice and your microphone of choice. Record and edit, all inside your own computer. That's it.
+You sit down to film a two minute video. You flub a line, say it again, lose your place, say it again. Now you have twelve minutes, and the two good ones are somewhere inside.
 
-You have an iPhone and a mic. You want to record yourself. It makes no sense that you need to pay a recording platform every month to do that. The basics of getting a good video out should be free and available to everybody. It's very simple software, and simple software should be free.
+![You just wanted to make one video.](docs/images/film-takes.jpg)
 
-So here it is. Download it, change it up, do whatever you want with it. I'm going to keep working on it.
+So you open an editor and watch all of it again, just to find the mistakes you already knew about when you made them. That's most of the work in editing a talking video. It isn't creative. It's taking things out.
 
-![Editing a take](docs/images/editor.png)
+Free the Cam takes them out as you go. Flub a sentence, press `X`, say it again, keep talking. When you stop, the bad ones are already cut. One click finds the pauses, the ums and the lines you said twice.
+
+Why on earth do we have to spend so much money to record ourselves? You have an iPhone and a mic. The basics of getting a good video out should be free. So this is a free recording studio for your Mac, with no subscription, and your recordings are saved on your own computer.
+
+![A take in the editor. It found two lines that were said twice, and kept the last try of each.](docs/images/editor.jpg)
+
+## What's new
+
+- **A new look.** Record in one room, cut in the other, with every take as a card. Pick a wallpaper, or use your own picture.
+- **You don't lose a take.** If the app crashes, the camera freezes or the Mac goes to sleep, it's saved up to that moment.
+- **Frame expansion for vertical videos.** Your take stays vertical, with the bigger scene painted above and below you.
+- **Overlays.** Write on the picture what you want and where, and Claude adds the captions, logos and graphics.
+- **Scripts in threes.** Say what the video is about, get three versions, pick one and read it.
+
+Every version is in the [changelog](CHANGELOG.md).
 
 ## What it does
 
-Every feature is listed in [docs/FEATURES.md](docs/FEATURES.md), with a short how to for each on its page.
+### Record it once
 
-**Record.** Free the Cam records your camera at its own size, with your mic in a separate file. Pause and continue, and it's all one video. Your camera and mic only run when you need them. You can also record a second camera at the same time, or let your own camera film to its own card while you record your voice here.
+![Recording. The red part was scrapped, and the dashes show what X would cut next.](docs/images/record.jpg)
 
-**Fix it while you record.** Flub a sentence? Press `X`, say it again, and the bad one is marked to cut. Mark a longer bad part with `I` and `O`, star a good moment with `K`, or scroll back and cut an older sentence. Pause a new take and you can play it back, split it, bring a cut back, or hide the cuts to see only what stays, then continue recording. Press `E` to go back and fix a part right there, then `E` again to keep recording, all in one video.
+- **Scrap.** Press `X` and the sentence you just flubbed is cut. Press it again for the one before.
+- **Go back and fix it.** Pause, play it back, record over a part, then carry on. It's still one video.
+- **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
+- **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
+- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record.
+- **Two cameras.** Record both at once and choose later which one shows.
+- **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
 
-**Script and screen.** Read from a teleprompter, beside you or in a box over the picture, and let Follow Voice scroll it as you read. Or have a script written for you from a link or your notes, in your own content library's voice, in the background while the panel shows how it is going, as three versions to pick from, and rate it Good or Bad, or Train on this, so the next one is better. Copy how a reel you like is written from its link, its video or its words. Share a screen, a window or an app, over you or behind you, and switch while you record.
+### Cut it without hunting for mistakes
 
-![On macOS 26, your words show up as you talk. The red part is cut.](docs/images/recording-bar.png)
+![The Cutting room, with every take as a card](docs/images/cutting-room.jpg)
 
-**Bring in a video filmed somewhere else.** Filmed on a real camera? Import its file, or attach it to the take you recorded here. It's lined up with your mic by sound, part by part if you paused, and your cuts stay. The original is never moved.
+- **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
+- **Transcript.** Delete the words and they're gone from the video.
+- **Timeline.** Cut, split, move, trim and duplicate parts. Undo anything, even after you quit.
+- **Insert and record over.** Forgot a line? Add it where it belongs, without filming the whole thing again.
+- **Bring in other footage.** Filmed on a real camera? Drop the file in. It's lined up by sound with the mic you recorded here.
 
-**Two rooms.** Record is where you film. The Cutting room has every take as a card, and it's where you edit them. Put a wallpaper behind them: Dusk, Dune, Night or a picture of yours.
+Your recording is never changed. Every cut can come back.
 
-**Edit.** Open a take to play it with the cuts skipped. Cut, split, move a part, make it shorter, duplicate it, silence the voice, and clean up the sound. Record over a part, insert one you forgot, or continue from the end. Undo anything, even after you quit. Your recording is never changed.
+### Find anything you filmed
 
-**Frame expansion.** Film in a corner and look like you filmed in a big office. Pick Frame: expanded, click Expand the Frame, and the AI paints a bigger scene around your frame. Your own picture is always the real one. It is the same room every time, with the same desk, laptop, mug, poster, plant and bookcase, so two takes look like one room. Every room is kept as a setting: click it on any take, and if that take is framed differently it is made again to fit, with the same desk. If a room is not good, click Give feedback and write what is off: it is kept on your Mac with the room's pictures, for the next round of fixes. It needs a KIE key, and a room costs about 25 cents, up to 50 if a picture has to be made again.
+- **The Library.** Everything you filmed is there to play and search by what was said, even with the drive unplugged. It uses Footage, a separate tool that copies and describes what's on your camera's card. Without it, you see your takes and finished videos.
+- **Plug in a card.** The Library opens and shows what is being copied. Never during a take.
 
-**Masking.** Hide a face, a name or anything else with a box, an oval or a shape you draw. It can stay still or follow the thing. It's hidden in the videos you export, and your recording is not changed.
+### Make it look and sound good
 
-**Notes.** Write on the picture for whoever edits it. Give a note a tag, say where it goes (full screen, beside you, or on you), and add a link to the photo or article. Add a note about the whole video, and keep a template for new ones. Notes come with every export and never show in the video.
+![Tiny bedroom? What tiny bedroom? Frames from our launch film, to show the idea of Frame expansion.](docs/images/film-bedroom.jpg)
 
-![Notes on the picture: a headline, a photo and a logo](docs/images/notes.png)
+*The idea of Frame expansion, from our launch film. The office was made for the film. The app paints its own.*
 
-**Clean up and Items.** Clean up cuts the pauses, repeats, ums and slips for you. Each kind has its own list in Items, where you can play a cut, keep it, or undo it. You can also write what to cut in your own words. In the AI settings you can tell the AI about yourself, change what it is told to look for, and let it learn from what you keep and put back. That stays on your Mac, and only words go to the AI you picked.
+- **Color.** Pick a look and see it on your own picture, or make one from a photo you like.
+- **Sound.** Pick a sound and your voice is even and clear. Or match a recording of a voice you like.
+- **Frame expansion.** Film in a corner and look like you're in a big office. AI paints the room around you, and you stay real. It needs a KIE key, and a room costs about 25 to 50 cents.
+- **Masking.** Hide a face, a name or a screen. It can follow what it hides.
 
-**Transcript.** Your take becomes text on your Mac. Delete the words and they're cut from the video. Add names the transcript gets wrong to Words to get right, and they're fixed in every take.
+### Hand it off
 
-**Color.** Pick a palette and it's shown on your own picture. Make a palette from a photo, fix the light in one click, or use sliders and LUT files. Only the picture changes, and the raw recordings never do.
+![Notes on the picture say what goes where, and Claude makes it](docs/images/notes.jpg)
 
-**Sound.** Pick a sound and your voice changes. Start from Bright and even, Lean or Warm, or make your own from a recording of a voice you like, and use one for every new take. Only the voice changes in the editor and in every export, and the raw recording never does.
+- **Export.** A finished video ready to post, or just the voice.
+- **Raw package.** Everything you recorded with your cuts in place, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
+- **Notes.** Write on the picture what should go there. Your editor gets a shot list, and the notes never show in the video.
+- **Overlays.** Claude follows your notes and puts the captions, logos, graphics and sound effects on top of your cut.
+- **Layers.** What Claude puts over your take stays in pieces. Click one to move, trim, change or delete it, or take back everything Claude added.
 
-**Two angles.** Add a second camera's video, lined up by sound, or record two cameras at once. Press `1` or `2` to choose which one shows. Your voice stays the mic you recorded here.
+### Use the AI you already have
 
-**Send it off.** Export a finished video or just the voice. Or a raw package with everything you recorded and your cuts, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
+- **Your plan or a free one.** Use the Claude or ChatGPT plan you already pay for, or a free model on your Mac.
+- **Claude can do the editing.** Connect it, and it can read your takes and cut them. You see what it cut and why, and one button undoes it all.
+- **Claude can work in the background.** Turn it on, and Claude makes things from your takes while you do something else. Jobs shows every step, every file and what it cost. It can't change a recording, post, or send for you. It needs Claude Code.
+- **You know what is sent.** Transcripts are made on your Mac. Clean up sends only words to the AI you picked, never the video. Frame expansion sends a still from your take to KIE.
 
-**Layers.** What Claude puts over your take (zooms, captions, pictures, graphics and sounds) stays in pieces. Click one in the words or under the timeline to move, trim, resize, change or delete it, or take back everything Claude added with one button.
+![Pick a wallpaper in Settings. It's never in your video.](docs/images/look.png)
 
-**Overlays.** The last stage of editing. Write notes on the picture where something should go, open the Overlays tab and click Make Overlays with Claude. Claude adds the captions, logos, graphics, b-roll and sound effects your notes ask for on top of your finished cut, and never changes your cuts. It reads how you like overlays made, and every note you gave it before, so you never say the same thing twice. When Claude makes a reel from a take, it lands in the take's project and shows under Exports in the take's menu, with its caption ready to copy.
+Every feature, with a how to for each: [docs/FEATURES.md](docs/FEATURES.md).
 
-**Let AI help, if you want.** It finds ums, slips and rambles and tells you why. Use the Claude or ChatGPT plan you already pay for, with no API key, or a free model on your Mac with Ollama or Apple's AI. Connect Claude over MCP and ask it to read your takes, edit them and import videos. It can start a recording too, if you turn that on. Transcripts are made on your Mac.
+## What it isn't
 
-![Who helps you, all in one place](docs/images/ai.png)
+It's not a full video editor like Final Cut Pro. Here's how I use it. I record in here and get it to the most ideal raw footage for my editor. Then I send it out to them, and they handle it.
 
-## This is not video editing software
-
-Not in the slightest bit. It's recording software.
-
-Here's how I use it. I record in here and get it to the most ideal raw footage for my editor. Then I send it out to them, and they handle it. It just makes recording a breeze, without having to fidget.
+The man in these pictures isn't real. He was made with AI for our launch film. The app around him is the real one.
 
 ## The keys
+
+You can do all of it without the mouse. In the app, click How to for what every button does.
+
+<details>
+<summary>Show the keys</summary>
 
 | Key | Does |
 |---|---|
@@ -120,7 +154,7 @@ Click a take's name to rename it. The panel at the right has Items, Transcript, 
 
 Marks are notes for your edit. Marks and edits never change your recording.
 
-Click the question mark at the top left for what every button does. Every feature is in [docs/FEATURES.md](docs/FEATURES.md), and the full list of what it does and what is checked is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
+</details>
 
 ## What you need
 
@@ -138,7 +172,7 @@ Say yes when macOS asks for the camera and mic.
 
 ### Or build it yourself
 
-You need Xcode.
+This gets you the newest version. The download is often older, so some of what's on this page may not be in it yet. You need Xcode.
 
 ```bash
 git clone https://github.com/anurieli/free-the-cam.git

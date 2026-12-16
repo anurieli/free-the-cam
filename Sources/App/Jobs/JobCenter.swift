@@ -1,0 +1,208 @@
+import Agents
+import Assist
+import Combine
+import Document
+import Foundation
+import Jobs
+
+/// How any screen starts a job, like the box on Home.
+///
+///     if let block = model.jobs.block { show(block.text) } else { try model.jobs.start("Cut this into a short", takes: [movie]) }
+@MainActor
+protocol JobStarter: AnyObject {
+    /// Why nothing can start now: the switch is off, or Claude Code isn't there. `text` says what to do. nil: it can.
+    var block: JobEngine.Block? { get }
+    /// Starts one job, or waits for its turn. Returns its id. Throws `JobTrouble`, in words for the person.
+    /// `project`: nil takes the first take's, or Unsorted. `group`: the same word for jobs that belong together.
+    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?) throws -> String
+}
+
+extension JobStarter {
+    @discardableResult func start(_ sentence: String, takes: [URL] = [], more: [Job.Input] = [], skill: Job.Skill? = nil, project: URL? = nil, group: String? = nil) throws -> String {
+        try start(sentence, takes: takes, more: more, skill: skill, project: project, group: group, limit: nil)
+    }
+}
+
+/// All jobs, for the window. What it knows is read from the folders, and the engine does the work.
+@MainActor
+final class JobCenter: ObservableObject, JobStarter {
+    nonisolated static let isOnKey = "agentsCanWork", atOnceKey = "jobsAtOnce"
+
+    /// Newest first.
+    @Published private(set) var all: [JobStore.Found] = []
+    /// The page that is open.
+    @Published private(set) var page: JobPage?
+    @Published var problem: String?
+    @Published private(set) var isOn: Bool
+    /// Bytes on the disk, all of them together. Counted when the list is looked at.
+    @Published private(set) var bytes: Int64 = 0
+
+    private(set) var engine: JobEngine?
+    private let defaults: UserDefaults
+    private let claude: @Sendable () -> URL?
+    private var reading = false, readAgain = false
+    private var wasRecording = false
+
+    init(defaults: UserDefaults = .standard, claude: @escaping @Sendable () -> URL? = { ClaudeCode.program }) {
+        self.defaults = defaults
+        self.claude = claude
+        isOn = defaults.bool(forKey: Self.isOnKey)
+    }
+
+    /// Looks in this recordings folder from now on. What was working in the one before is stopped, and can be continued there.
+    func use(_ root: URL, training: TrainingFolder = .standard, notes: URL = AgentNote.folder) {
+        guard engine?.store.root != root else { return }
+        let old = engine, defaults = Defaults(defaults)
+        close()
+        all = []
+        var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes)
+            return { await server.answer($0) }
+        })
+        setup.atOnce = { Self.atOnce(defaults.now) }
+        setup.model = { ClaudeCode.model }
+        setup.lessons = { training.jobLessons($0) }
+        setup.learn = { training.addJobLesson($1, skill: $0) }
+        let engine = JobEngine(store: JobStore(root: root), setup: setup)
+        engine.changed = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh() } } }
+        engine.recording(wasRecording)
+        self.engine = engine
+        DispatchQueue.global(qos: .utility).async {
+            old?.quit()
+            engine.recover()
+        }
+        refresh()
+    }
+
+    private struct Defaults: @unchecked Sendable {
+        let now: UserDefaults
+        init(_ d: UserDefaults) { now = d }
+    }
+
+    nonisolated static func atOnce(_ defaults: UserDefaults) -> Int { min(max(defaults.object(forKey: atOnceKey) as? Int ?? 2, 1), 4) }
+
+    // MARK: Reading
+
+    func refresh() {
+        guard let engine else { return }
+        guard !reading else { readAgain = true; return }
+        reading = true
+        let store = engine.store
+        Task {
+            let found = await Task.detached(priority: .utility) { store.all() }.value
+            if self.engine === engine, all != found { all = found }
+            if let page, self.engine === engine {
+                if let now = found.first(where: { $0.id == page.id }) { await page.read(now) } else { self.page = nil }
+            }
+            // Claude can say many things in a second.
+            try? await Task.sleep(for: .milliseconds(120))
+            reading = false
+            if readAgain { readAgain = false; refresh() }
+        }
+    }
+
+    /// Now and then, for what a session outside the app writes.
+    func tick() {
+        guard let engine, defaults.bool(forKey: Self.isOnKey) || !all.isEmpty else { return }
+        refresh()
+        engine.next()
+    }
+
+    func count() {
+        let folders = all.map(\.folder)
+        Task { bytes = await Task.detached(priority: .utility) { folders.reduce(0) { $0 + JobStore.size($1) } }.value }
+    }
+
+    func found(_ id: String) -> JobStore.Found? { all.first { $0.id == id } }
+
+    /// The ones that work from this take, newest first. By its file's name, which stays the same wherever the take goes.
+    func of(_ movie: URL) -> [JobStore.Found] { all.filter { $0.job.uses(movie) } }
+
+    /// What the number in the sidebar says.
+    var active: Int { all.filter { !$0.job.state.isOver }.count }
+
+    /// Why this take must stay where it is for now.
+    func busy(_ movie: URL) -> String? { all.contains { $0.job.state == .working && !$0.job.outside && $0.job.uses(movie) } ? "A job is working on this take. Stop it first, in Jobs." : nil }
+    func busy(project: URL) -> String? {
+        all.contains { $0.job.state == .working && !$0.job.outside && $0.project.standardizedFileURL.path == project.standardizedFileURL.path } ? "A job is working in this project. Stop it first, in Jobs." : nil
+    }
+
+    // MARK: The page
+
+    func open(_ id: String) {
+        guard page?.id != id else { return }
+        close()
+        guard let found = found(id) ?? engine?.store.find(id) else { return }
+        let new = JobPage(found)
+        page = new
+        Task { await new.read(found) }
+    }
+
+    func close() {
+        page?.player.pause()
+        page = nil
+    }
+
+    // MARK: What the person does
+
+    var block: JobEngine.Block? { !isOn ? .off : claude() == nil ? .noClaude : nil }
+
+    func turn(on: Bool) {
+        defaults.set(on, forKey: Self.isOnKey)
+        isOn = on
+        guard let engine else { return }
+        DispatchQueue.global(qos: .userInitiated).async { on ? engine.next() : engine.turnedOff() }
+    }
+
+    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?) throws -> String {
+        guard let engine else { throw JobTrouble("Pick a recordings folder first.") }
+        let inputs = takes.map { Job.Input(kind: .take, id: AgentLibrary.id($0), path: $0.path, title: (try? Edit.load(for: $0))?.title) } + more
+        let place = project ?? takes.first.map { engine.store.project(of: $0) } ?? Package.url(TakeLibrary.inbox, in: engine.store.root)
+        let found = try engine.start(.init(sentence: sentence, project: place, skill: skill, inputs: inputs, group: group, limit: limit))
+        all.insert(found, at: 0)
+        return found.id
+    }
+
+    private func attempt(_ body: (JobEngine) throws -> Void) {
+        guard let engine else { return }
+        do { try body(engine) } catch { problem = error.localizedDescription }
+        refresh()
+    }
+
+    func stop(_ id: String) { attempt { $0.stop(id) } }
+    func answer(_ id: String, _ text: String) { attempt { try $0.answer(id, text) } }
+    func answer(_ id: String, file: URL) { attempt { try $0.answer(id, file: file) } }
+    func allow(_ id: String, _ yes: Bool) { attempt { try $0.allow(id, yes) } }
+    func carryOn(_ id: String) { attempt { try $0.carryOn(id) } }
+    func change(_ id: String, _ text: String) { attempt { try $0.change(id, text) } }
+    func approve(_ id: String) { attempt { try $0.approve(id) } }
+    /// Only from a click that says so.
+    func trash(_ id: String) {
+        attempt { _ = try $0.trash(id) }
+        if problem == nil, page?.id == id { close() }
+    }
+
+    // MARK: The app
+
+    /// Renders wait while this is on.
+    func recording(_ on: Bool) {
+        guard on != wasRecording else { return }
+        wasRecording = on
+        engine?.recording(on)
+    }
+
+    /// Waits until every job's processes are gone.
+    func quit() { engine?.quit() }
+}
+
+extension Job {
+    func uses(_ movie: URL) -> Bool { inputs.contains { $0.kind == .take && $0.url.lastPathComponent == movie.lastPathComponent } }
+}
+
+extension AppModel {
+    /// Often while it matters, seldom while nothing happens.
+    func lookAtJobs() {
+        jobTicks += 1
+        if room == .jobs || jobs.active > 0 || jobTicks % 10 == 0 { jobs.tick() }
+    }
+}

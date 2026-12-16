@@ -35,6 +35,7 @@ struct AgentSettings: View {
             .help(HelpCatalog.tip("Let agents edit directly"))
         Toggle("Let agents start recordings", isOn: $canRecord)
             .help(HelpCatalog.tip("Let agents start recordings"))
+        WorkSettings(jobs: AppModel.shared.jobs)
     }
 
     private func look() { if stubbed != nil { return }; connected = AgentClient.allCases.reduce(into: [:]) { $0[$1] = $1.connected } }

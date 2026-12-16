@@ -1,0 +1,541 @@
+import Document
+import Foundation
+
+/// Runs the jobs: who is next, how many at once, who may render, and what happens when one is stopped, asks, or is done.
+/// All it knows is in the folders, so a restart loses nothing.
+package final class JobEngine: @unchecked Sendable {
+    package struct Setup {
+        /// The switch, off until the person turns it on.
+        package var isOn: @Sendable () -> Bool
+        /// Claude Code. nil: it isn't there.
+        package var claude: @Sendable () -> URL?
+        package var atOnce: @Sendable () -> Int = { 2 }
+        package var model: @Sendable () -> String = { "opus" }
+        /// More that a job may read, like the folder with the person's skills.
+        package var readable: @Sendable () -> [URL] = { [] }
+        /// What the person said before about work with this skill.
+        package var lessons: @Sendable (String) -> [String] = { _ in [] }
+        package var learn: @Sendable (_ skill: String, _ text: String) -> Void = { _, _ in }
+        /// Answers the job's tools. `takes`: the only ones it may change.
+        package var tools: @Sendable (_ desk: JobDesk, _ takes: Set<String>) -> JobPhone.Answer
+        package var home = FileManager.default.homeDirectoryForCurrentUser
+        /// How long Claude gets to end its turn after it asked or finished.
+        package var patience = 45.0
+        /// Only for tests: another place than Anthropic's.
+        package var instead: (port: UInt16, environment: [String: String])?
+
+        package init(isOn: @escaping @Sendable () -> Bool, claude: @escaping @Sendable () -> URL?, tools: @escaping @Sendable (JobDesk, Set<String>) -> JobPhone.Answer) {
+            self.isOn = isOn
+            self.claude = claude
+            self.tools = tools
+        }
+    }
+
+    /// Why nothing can start, in words for the person.
+    package enum Block: Equatable {
+        case off, noClaude
+        package var text: String {
+            switch self {
+            case .off: "Turn on Let Claude work in the background to start jobs from here."
+            case .noClaude: "Jobs need Claude Code on this Mac. Install it and sign in, then try again."
+            }
+        }
+    }
+
+    private final class Run: @unchecked Sendable {
+        let folder: URL, id: String, since = Date()
+        var process: JobProcess?
+        /// Why it ends, if it isn't by itself. The first one counts.
+        var why: Why?
+        let done = DispatchGroup()
+        init(_ found: JobStore.Found) {
+            folder = found.folder
+            id = found.id
+            done.enter()
+        }
+        enum Why: Equatable { case stopped(String), signal(JobDesk.Signal) }
+    }
+
+    package let store: JobStore
+    package let setup: Setup
+    /// Something changed in this job's folder, or in all of them. From any thread.
+    package var changed: @Sendable (String?) -> Void = { _ in }
+
+    private let lock = NSRecursiveLock()
+    private var runs: [String: Run] = [:]
+    private var closing = false
+    private var turn = RenderTurn()
+    private let watch = RenderTurn.Watch()
+    private var isRecording = false
+    private var timer: DispatchSourceTimer?
+    private let queue = DispatchQueue(label: "jobs", qos: .utility)
+
+    package init(store: JobStore, setup: Setup) {
+        self.store = store
+        self.setup = setup
+    }
+
+    package var block: Block? { !setup.isOn() ? .off : setup.claude() == nil ? .noClaude : nil }
+
+    // MARK: What the person does
+
+    @discardableResult package func start(_ r: JobRequest, by: String = "You") throws -> JobStore.Found {
+        if let block { throw JobTrouble(block.text) }
+        let sentence = r.sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sentence.isEmpty else { throw JobTrouble("Say what you want to make.") }
+        var job = Job(sentence: sentence, skill: r.skill, inputs: r.inputs, group: r.group, by: by)
+        if let limit = r.limit, limit.isFinite, limit >= 0 { job.money.limit = limit }
+        let found = try store.make(job, in: r.project)
+        try? JobLog.add(.init(.note, sentence, at: job.created), to: found.log)
+        changed(job.id)
+        next()
+        return found
+    }
+
+    /// Works whatever it's doing. What it made is kept, and only its own processes end.
+    package func stop(_ id: String) { stop(id, "Stopped by you") }
+
+    private func stop(_ id: String, _ why: String) {
+        let run = lock.withLock { () -> Run? in
+            guard let run = runs[id] else { return nil }
+            if run.why == nil || run.why.map({ if case .signal(.ask) = $0 { true } else { false } }) == true { run.why = .stopped(why) }
+            return run
+        }
+        if let run {
+            queue.async { _ = JobProcess.end(run.id) }
+            return
+        }
+        guard let found = store.find(id) else { return }
+        var did = false
+        _ = try? JobStore.change(found.folder) { job in
+            guard !job.state.isOver else { return }
+            job.over(.stopped, doing: Self.stopped(why, job, found.folder))
+            if job.next == nil { job.next = .init(.carryOn) }
+            did = true
+        }
+        if did { try? JobLog.add(.init(.state, why), to: found.log) }
+        changed(id)
+        next()
+    }
+
+    private static func stopped(_ why: String, _ job: Job, _ folder: URL) -> String {
+        let files = JobStore.files(folder).filter { !JobStore.kept.contains($0.path) }.count, s = Int(job.seconds())
+        return why + (s >= 60 ? " after \(s / 60) minute\(s < 120 ? "" : "s")" : s > 0 ? " after \(s) second\(s == 1 ? "" : "s")" : "") + ". " + (files == 0 ? "Nothing was made yet." : "\(files) file\(files == 1 ? "" : "s") kept.")
+    }
+
+    private func again(_ id: String, from: Set<Job.State>, _ body: (inout Job) -> Job.Next, log: JobStep) throws {
+        if let block { throw JobTrouble(block.text) }
+        guard let found = store.find(id) else { throw JobTrouble("The job isn't there anymore.") }
+        guard !found.job.outside || found.job.state == .needsYou else { throw JobTrouble("This job runs in a session outside the app. Go on there.") }
+        try JobStore.change(found.folder) { job in
+            guard from.contains(job.state) else { throw JobTrouble("The job isn't waiting for that anymore.") }
+            let next = body(&job)
+            if job.outside {
+                job.question = nil
+                job.state = .working
+                job.started = Date()
+                job.next = next
+            } else { job.again(next) }
+        }
+        try? JobLog.add(log, to: found.log)
+        changed(id)
+        next()
+    }
+
+    package func answer(_ id: String, _ text: String) throws {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw JobTrouble("Type an answer.") }
+        try again(id, from: [.needsYou], { _ in .init(.answer, text) }, log: .init(.answer, "You said: \(JobStep.clipped(text))", asked: text))
+    }
+
+    /// A file the person picked. The job may read it from then on.
+    package func answer(_ id: String, file: URL) throws {
+        try again(id, from: [.needsYou], { job in
+            job.inputs.append(.init(kind: .file, path: file.path, title: file.lastPathComponent))
+            return .init(.answer, "Here is a file: \(file.path)")
+        }, log: .init(.answer, "You gave it \(file.lastPathComponent)", asked: file.path))
+    }
+
+    package func allow(_ id: String, _ yes: Bool) throws {
+        var limit = 0.0
+        try again(id, from: [.needsYou], { job in
+            guard let asked = job.question?.limit, yes else { return .init(.answer, "No, don't spend more. Go on without it, and say in the summary what is missing.") }
+            limit = (asked * 100).rounded(.up) / 100
+            job.money.limit = max(job.money.limit, limit)
+            return .init(.answer, "Yes. This job may spend \(JobDesk.money(job.money.limit)) on paid tools in all. Ask with may_spend again before you use it.")
+        }, log: .init(.answer, yes ? "You allowed more for paid tools" : "You said no to more money"))
+    }
+
+    /// Goes on where it was.
+    package func carryOn(_ id: String) throws {
+        try again(id, from: [.stopped, .failed], { $0.next ?? .init(.carryOn) }, log: .init(.note, "Continue"))
+    }
+
+    /// Another version. What the person says is also kept for the next time this skill is used.
+    package func change(_ id: String, _ text: String) throws {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw JobTrouble("Say what to change.") }
+        var skill: String?
+        try again(id, from: [.toReview, .done, .stopped, .failed], { job in
+            skill = job.skill?.name
+            job.changes.append(.init(text))
+            return .init(.change, text)
+        }, log: .init(.note, "You said: \(JobStep.clipped(text))", asked: text))
+        if let skill { setup.learn(skill, text) }
+    }
+
+    /// The person looked at it.
+    package func approve(_ id: String) throws {
+        guard let found = store.find(id) else { return }
+        try JobStore.change(found.folder) { if $0.state == .toReview { $0.state = .done } }
+        changed(id)
+    }
+
+    package func trash(_ id: String) throws -> URL? {
+        guard let found = store.find(id) else { return nil }
+        guard lock.withLock({ runs[id] == nil }) else { throw JobTrouble("Stop the job first.") }
+        defer { changed(nil) }
+        return try JobStore.trash(found)
+    }
+
+    // MARK: Who is next
+
+    /// Starts what may start. The oldest first. One that waits for the person doesn't hold up the others.
+    package func next() {
+        lock.withLock {
+            guard !closing, block == nil else { return }
+            let most = max(1, setup.atOnce())
+            guard runs.count < most else { return }
+            let line = store.all().filter { $0.job.state == .waiting && !$0.job.outside && runs[$0.id] == nil }.sorted { ($0.job.queued, $0.id) < ($1.job.queued, $1.id) }
+            for found in line.prefix(most - runs.count) {
+                // Another copy of the app could be looking too: only one gets it.
+                var mine = false
+                guard let now = try? JobStore.change(found.folder, { job in
+                    guard job.state == .waiting else { return }
+                    mine = true
+                    job.state = .working
+                    job.owner = .me
+                    job.started = Date()
+                    job.ended = nil
+                    job.doing = "Getting ready"
+                }), mine else { continue }
+                let run = Run(now)
+                runs[now.id] = run
+                beat()
+                Thread.detachNewThread { [self] in work(now, run) }
+                changed(now.id)
+            }
+        }
+    }
+
+    /// After a start: what was working when the app ended is stopped, and can be continued. What waited still does.
+    package func recover() {
+        for found in store.all() where [.working, .needsYou].contains(found.job.state) {
+            if let owner = found.job.owner, owner != .me, owner.isThere { continue }
+            if lock.withLock({ runs[found.id] != nil }) { continue }
+            if found.job.outside {
+                guard found.job.owner != nil else { continue }
+            } else {
+                guard found.job.state == .working else { continue }
+                // Nothing of it goes on without the app looking.
+                JobProcess.end(found.id)
+            }
+            let why = found.job.outside ? "The session it ran in was closed" : "Free the Cam was closed"
+            _ = try? JobStore.change(found.folder) { job in
+                // The time since then isn't work.
+                if job.state == .working { job.started = nil }
+                job.over(.stopped, doing: Self.stopped(why, job, found.folder))
+                if !job.outside { job.next = job.next ?? .init(.carryOn) }
+            }
+            try? JobLog.add(.init(.state, why), to: found.log)
+        }
+        changed(nil)
+        next()
+    }
+
+    /// Ends all of them, and waits until they are. They can be continued.
+    package func quit() { end("Free the Cam was closed", forGood: true) }
+    package func turnedOff() { end("Background work was turned off", forGood: false) }
+
+    private func end(_ why: String, forGood: Bool) {
+        let all = lock.withLock { () -> [Run] in
+            closing = true
+            for r in runs.values where r.why == nil { r.why = .stopped(why) }
+            return Array(runs.values)
+        }
+        DispatchQueue.concurrentPerform(iterations: all.count) { JobProcess.end(all[$0].id, grace: 1) }
+        for r in all { _ = r.done.wait(timeout: .now() + 5) }
+        if !forGood { lock.withLock { closing = false } }
+    }
+
+    package var working: [String] { lock.withLock { runs.values.sorted { $0.since < $1.since }.map(\.id) } }
+
+    // MARK: Renders
+
+    /// A recording is more important than any render.
+    package func recording(_ on: Bool) {
+        lock.withLock { isRecording = on }
+        queue.async { self.look() }
+    }
+
+    private func beat() {
+        guard timer == nil else { return }
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + 0.25, repeating: 0.25, leeway: .milliseconds(20))
+        t.setEventHandler { [weak self] in self?.look() }
+        t.resume()
+        timer = t
+    }
+
+    private func look() {
+        let (all, on) = lock.withLock { (runs.values.sorted { $0.since < $1.since }, isRecording) }
+        if all.isEmpty {
+            lock.withLock {
+                guard runs.isEmpty else { return }
+                timer?.cancel()
+                timer = nil
+                turn = RenderTurn()
+            }
+            return
+        }
+        // Claude itself only thinks.
+        let own = Set(all.compactMap { $0.process?.pid })
+        let pids = JobSandbox.processes(all.map(\.id)).mapValues { $0.filter { !own.contains($0) } }
+        let moves = turn.look(watch.look(pids), order: all.map(\.id), recording: on)
+        for p in moves.hold { kill(p, SIGSTOP) }
+        for p in moves.go { kill(p, SIGCONT) }
+        for r in all where moves.waiting.contains(r.id) || moves.going.contains(r.id) {
+            let waits = moves.waiting.contains(r.id), text = waits ? (on ? "Its render waits until the recording is over" : "Its render waits for another job's") : "Rendering"
+            _ = try? JobStore.change(r.folder) { if $0.state == .working { $0.doing = text } }
+            try? JobLog.add(.init(.state, text), to: r.folder.appendingPathComponent(JobStore.log))
+            changed(r.id)
+        }
+    }
+
+    // MARK: One round
+
+    private func work(_ found: JobStore.Found, _ run: Run) {
+        var end: End?, trouble: String?
+        do { end = try round(found, run) } catch { trouble = error.localizedDescription }
+        // Nothing of it may be left before the app touches what it made.
+        let gone = JobProcess.end(run.id)
+        settle(found, run, end, gone ? trouble : "A part of the job didn't end. Restart your Mac to be sure.", gone)
+        lock.withLock { _ = runs.removeValue(forKey: run.id) }
+        run.done.leave()
+        changed(run.id)
+        next()
+    }
+
+    private struct End { var text = "", wrong: String?, dollars = 0.0, heard = false }
+
+    private func settle(_ found: JobStore.Found, _ run: Run, _ end: End?, _ trouble: String?, _ gone: Bool) {
+        let why = lock.withLock { run.why }
+        var kind = found.job.skill?.name ?? "claude", title: String?, finished = false
+        if case let .signal(.finish(k, t)) = why { (kind, title, finished) = (k.isEmpty ? kind : k, t, true) }
+        var made: Job.Result?, problem = trouble
+        let now = JobStore.read(found.folder) ?? found
+        if gone, finished || (why == nil && trouble == nil && end?.wrong == nil) {
+            do { made = try JobStore.publish(now, kind: kind, title: title) } catch { problem = error.localizedDescription }
+            if !finished, let text = end?.text, !text.isEmpty { try? JobDesk.write(summary: text, couldNot: nil, to: now) }
+        }
+        var said = ""
+        _ = try? JobStore.change(found.folder) { job in
+            job.money.claude += end?.dollars ?? 0
+            if let made { job.results.append(made) }
+            // Started again after this, it says something else than the first time.
+            let heard = job.session != nil
+            switch why {
+            case let .stopped(text)?:
+                job.over(.stopped, doing: Self.stopped(text, job, found.folder))
+                job.next = heard ? .init(.carryOn) : job.next
+                said = text
+            case let .signal(.ask(q))? where gone:
+                job.needs(q)
+                job.next = nil
+                said = "Waiting for you"
+            default:
+                if let problem = problem ?? (finished ? nil : end?.wrong ?? (end?.heard == true ? nil : "Claude Code ended without an answer.")) {
+                    job.over(.failed, doing: Self.plain(problem))
+                    job.next = heard ? .init(.carryOn) : job.next
+                    said = Self.plain(problem)
+                } else {
+                    job.over(.toReview, doing: nil)
+                    job.next = nil
+                    said = made.map { "Made version \($0.version)" } ?? "Finished"
+                }
+            }
+        }
+        try? JobLog.add(.init(.state, said), to: found.log)
+    }
+
+    private static func plain(_ text: String) -> String {
+        let l = text.lowercased()
+        if l.contains("/login") || l.contains("authenticat") || l.contains("oauth") || l.contains("invalid api key") { return "Claude Code isn't signed in. Open Terminal, type claude, and sign in. Then click Continue." }
+        return JobStep.clipped(text, 300)
+    }
+
+    /// What the job may read: its takes' media folder and exports in a project, its clips, the skill and the ones beside it.
+    /// A take in an ordinary folder isn't here: only its own files are opened, see `JobSandbox.takes`.
+    private func readable(_ job: Job) -> [URL] {
+        var out = setup.readable()
+        for i in job.inputs {
+            if i.kind == .take {
+                guard Package.of(i.url) != nil else { continue }
+                out.append(i.url.deletingLastPathComponent())
+                out.append(JobStore.exports(of: i.url))
+            } else { out.append(i.url) }
+        }
+        if let folder = job.skill?.folder, let real = JobSandbox.real(URL(fileURLWithPath: folder)) {
+            let skill = URL(fileURLWithPath: real), above = skill.deletingLastPathComponent()
+            // Skills use each other's scripts.
+            out.append(above.lastPathComponent == "skills" ? above : skill)
+        }
+        return out
+    }
+
+    private func round(_ found: JobStore.Found, _ run: Run) throws -> End {
+        let fm = FileManager.default, folder = found.folder
+        var job = found.job
+        job.inputs = job.inputs.map(store.now)
+        if job.inputs != found.job.inputs { let now = job.inputs; try JobStore.change(folder) { $0.inputs = now } }
+        if let gone = job.inputs.first(where: { $0.kind == .take && !fm.fileExists(atPath: $0.path) }) { throw JobTrouble("The take \(gone.title ?? gone.url.deletingPathExtension().lastPathComponent) isn't there anymore.") }
+        guard let program = setup.claude(), let claude = JobSandbox.real(program).map({ URL(fileURLWithPath: $0) }) else { throw JobTrouble(Block.noClaude.text) }
+        let app = folder.appendingPathComponent(".app")
+        for name in ["work", "assets", "result", ".app", ".session", ".home", ".tmp"] {
+            let url = folder.appendingPathComponent(name)
+            // Something else by that name was put there.
+            if let type = (try? fm.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType, type != .typeDirectory { throw JobTrouble("The job's folder isn't as it should be: \(name).") }
+            try fm.createDirectory(at: url, withIntermediateDirectories: true)
+        }
+
+        // A short path, because a socket's can't be long. Outside the job's folder, so a job can't put another in its place.
+        let phones = URL(fileURLWithPath: "/private/tmp/ftc-\(UUID().uuidString.prefix(12).lowercased())")
+        guard mkdir(phones.path, 0o700) == 0 else { throw JobTrouble("The job's tools couldn't be set up, so nothing was started.") }
+        defer { try? fm.removeItem(at: phones) }
+        let desk = JobDesk(store: store, mine: folder, isOn: setup.isOn) { [weak self] s in self?.heard(s, run) }
+        let takes = Set(job.inputs.filter { $0.kind == .take }.compactMap(\.id)), tools = setup.tools
+        let phone = try JobPhone(at: phones.appendingPathComponent("s")) { tools(desk, takes) }
+        defer { phone.close() }
+
+        let asked = Seen()
+        let refused: @Sendable (String) -> Void = { [weak self] place in
+            guard asked.isNew(place) else { return }
+            try? JobLog.add(.init(.tool, "Tried to reach \(JobStep.clipped(place, 80)), which jobs can't", wrong: true), to: found.log)
+            self?.changed(run.id)
+        }
+        let front = try JobDoor(JobDoor.claude, refused: { _ in }), back = try JobDoor(JobDoor.pictures, refused: refused)
+        defer { front.close(); back.close() }
+        let ports = JobDoor.free(4), port = setup.instead?.port ?? front.port
+
+        let box = JobSandbox(folder: folder, kept: JobStore.kept, readable: readable(job), takes: job.inputs.filter { $0.kind == .take && Package.of($0.url) == nil }.map(\.url), claude: claude, socket: phone.socket, claudePort: port, toolPort: back.port, ownPorts: ports, browsers: JobSandbox.browsers(home: setup.home), home: setup.home, mark: job.id)
+        // First they're tried, then they're trusted.
+        try box.prove(beside: phones.deletingLastPathComponent())
+
+        let proxy = "http://127.0.0.1:\(back.port)"
+        let shell = """
+        # Made by Free the Cam for this job. What the job runs has a home of its own, and reaches the internet only through the app.
+        export HOME='\(quoted(folder.path))/.home' TMPDIR='\(quoted(folder.path))/.tmp'
+        export HTTPS_PROXY=\(proxy) https_proxy=\(proxy) HTTP_PROXY=\(proxy) http_proxy=\(proxy) ALL_PROXY=\(proxy) NODE_USE_ENV_PROXY=1 NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+        unset ZDOTDIR
+
+        """
+        try Data(shell.utf8).write(to: app.appendingPathComponent(".zshenv"), options: .atomic)
+        let config = ["mcpServers": ["free-the-cam": ["command": "/usr/bin/nc", "args": ["-U", phone.socket.path]] as [String: Any]]]
+        try JSONSerialization.data(withJSONObject: config, options: .sortedKeys).write(to: app.appendingPathComponent("mcp.json"), options: .atomic)
+        let prompt = JobPrompt.text(job, folder: folder, lessons: job.skill.map { setup.lessons($0.name) } ?? [], ports: ports)
+        try Data(prompt.utf8).write(to: app.appendingPathComponent("prompt.txt"), options: .atomic)
+
+        var environment = [
+            "HOME": setup.home.path, "USER": NSUserName(), "LOGNAME": NSUserName(), "SHELL": "/bin/zsh", "LANG": "en_US.UTF-8", "TERM": "dumb",
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin", "TMPDIR": folder.path + "/.tmp", "CLAUDE_CODE_TMPDIR": folder.path + "/.tmp", "ZDOTDIR": app.path,
+            // Its own place for what it keeps, so nothing of the person's setup is read. Empty: still signed in as they are.
+            "CLAUDE_CONFIG_DIR": folder.path + "/.session", "CLAUDE_SECURESTORAGE_CONFIG_DIR": "",
+            "HTTPS_PROXY": "http://127.0.0.1:\(port)", "NO_PROXY": "127.0.0.1,localhost",
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1",
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_CRON": "1",
+            // A render may wait for a recording to end.
+            "BASH_DEFAULT_TIMEOUT_MS": "14400000", "BASH_MAX_TIMEOUT_MS": "14400000", "MCP_TOOL_TIMEOUT": "600000",
+        ]
+        if let more = setup.instead?.environment { environment.merge(more) { $1 } }
+
+        var ends: [Int32] = [0, 0]
+        guard pipe(&ends) == 0 else { throw JobTrouble("It couldn't be started.") }
+        let input = open(app.appendingPathComponent("prompt.txt").path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        let errors = open(app.appendingPathComponent("errors.txt").path, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        defer { close(ends[0]); close(input); close(errors) }
+        for e in ends { _ = fcntl(e, F_SETFD, FD_CLOEXEC) }
+        let command = try box.command([claude.path] + JobPrompt.arguments(config: app.appendingPathComponent("mcp.json"), model: setup.model(), session: job.session))
+        let process: JobProcess
+        do {
+            process = try lock.withLock {
+                // Stopped before it began.
+                guard run.why == nil else { throw JobTrouble("Stopped.") }
+                let p = try JobProcess.start(command, in: folder, environment: environment, input: input, output: ends[1], errors: errors)
+                run.process = p
+                return p
+            }
+        } catch {
+            close(ends[1])
+            throw error
+        }
+        close(ends[1])
+
+        var stream = ClaudeStream(folder: folder, skill: job.skill), end = End(), left = Data(), buffer = [UInt8](repeating: 0, count: 65_536)
+        func line(_ l: Data) throws {
+            guard !l.isEmpty else { return }
+            try JobLines.add(Secrets.strip(line: l), to: found.raw)
+            for event in stream.read(l) {
+                switch event {
+                case let .session(id): try JobStore.change(folder) { $0.session = id }
+                case let .step(step):
+                    try JobLog.add(step, to: found.log)
+                    if step.open == true || step.kind == .said { try JobStore.change(folder) { if $0.state == .working { $0.doing = JobStep.clipped(step.title) } } }
+                case let .end(text, wrong, dollars, _): end = End(text: text, wrong: wrong, dollars: end.dollars + dollars, heard: true)
+                }
+            }
+            changed(run.id)
+        }
+        while true {
+            let n = read(ends[0], &buffer, buffer.count)
+            if n < 0, errno == EINTR { continue }
+            guard n > 0 else { break }
+            left.append(contentsOf: buffer[0..<n])
+            while let cut = left.firstIndex(of: 10) {
+                try line(Data(left[left.startIndex..<cut]))
+                left = Data(left[left.index(after: cut)...])
+            }
+            // Something is wrong with it, and it would fill the memory.
+            guard left.count < 100_000_000 else { throw JobTrouble("Claude Code said something that couldn't be read.") }
+        }
+        if !left.isEmpty { try line(left) }
+        process.wait(10)
+        for step in stream.rest() { try JobLog.add(step, to: found.log) }
+        if !end.heard, let data = try? Data(contentsOf: app.appendingPathComponent("errors.txt")), !data.isEmpty { end.wrong = Secrets.strip(String(decoding: data.prefix(2000), as: UTF8.self)) }
+        if !end.heard, stoppedEarly(run) { try? JobLog.add(.init(.state, "It ended before Claude Code said what this round cost"), to: found.log) }
+        return end
+    }
+
+    private func stoppedEarly(_ run: Run) -> Bool { lock.withLock { run.why != nil } }
+
+    private func quoted(_ path: String) -> String { path.replacingOccurrences(of: "'", with: "'\\''") }
+
+    /// It asked or finished. It gets a moment to end by itself, so that it can go on from there later.
+    private func heard(_ s: JobDesk.Signal, _ run: Run) {
+        lock.withLock {
+            if case .stopped = run.why { return }
+            if case .signal(.ask) = run.why { return }
+            run.why = .signal(s)
+        }
+        queue.asyncAfter(deadline: .now() + setup.patience) { [self] in
+            guard lock.withLock({ runs[run.id] === run }) else { return }
+            Thread.detachNewThread { _ = JobProcess.end(run.id) }
+        }
+    }
+
+    /// Whether this is the first time, for places a job tries again and again.
+    private final class Seen: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: Set<String> = []
+        func isNew(_ s: String) -> Bool { lock.withLock { all.count < 50 && all.insert(s).inserted } }
+    }
+}

@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## Next: ARI-643
+## 1.68 (2026-12-15)
 
 - Layers: zooms, captions, B-roll, pictures, graphics and sounds over a take, each its own piece. They are chips in the words, rows under the timeline and outlines on the picture. Click one to move, trim, resize, change or delete it.
 - Take back all, in Items and in the panel, removes everything one job added in one step.
@@ -12,6 +12,20 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - `timeline.layers` is in the take's document, with a copy in `<take>.layers.json` because older versions drop it.
 - B-roll from the footage library shows as missing until the library panel is in (ARI-635).
 
+## 1.67 (2026-12-15)
+
+- Jobs. Claude can make something from your takes in the background, and a new room shows all of it: what is working, what needs you, every step, every file and what it cost. Say what to change and it makes a new version. Off until you turn on Let Claude work in the background, in Settings, AI, Overlays. It needs Claude Code.
+- A job runs inside macOS's sandbox. It writes only in its own folder, can't change a recording, reaches only Claude's service and a few places for icons and fonts, and can't read passwords. If the sandbox can't be made, the job doesn't start.
+- Two jobs at once, one render at a time, and no render while you record.
+- AI programs get `start_job`, `log_step`, `may_spend`, `ask_person`, `finish_job`, `list_jobs` and `get_job`, so what a session of your own makes shows up in Jobs too.
+- What you ask to change in a job is kept as a lesson for its skill, in the Training folder, `jobs/`.
+
+## 1.66 (2026-12-15)
+
+- The Library: everything you filmed, in the app. All footage, B-roll, Finished videos and Photos, on the left, or with `Cmd+L`. Play a clip, read what was said, search for a word and land where it was said, change titles, sections, tags, status and idea, and move, archive or delete with a question first. Needs a Footage with `footage edit`, `move`, `delete`, `photos` and `drives`. Without Footage it has your takes and finished videos.
+- With the drives unplugged, clips play from Footage's previews on this Mac.
+- Plugging in a camera's card opens the Library and says what is being copied, where it used to open a page in the browser. Never during a take: it waits. The app now answers to `freethecam://library`.
+
 ## 1.65 (2026-12-15)
 
 - A new look for the whole app (ARI-641): a wallpaper behind the window, and glass panels on it. The camera's picture is never tinted or covered by it.
@@ -20,6 +34,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - In the editor the words are beside the picture, and Transcript is the first tab. Play, the frame, Original, Show cuts and My cuts are under the picture. Export is at the top.
 - Settings, Look has the wallpaper: Dusk, Dune, Night, or a picture of yours. Free the Cam keeps its own copy of your picture.
 - Words on glass can be read over any wallpaper, also a white photo. Reduce Transparency, Increase Contrast and Reduce Motion in System Settings are followed.
+- The README starts with the problem the app solves, says what each feature gets you in one line, and has pictures of the new look and from the launch film (ARI-648).
 
 ## 1.64 (2026-12-15)
 

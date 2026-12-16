@@ -125,6 +125,32 @@ The raw files are never graded. `color.json` has `schema` (`freethecam.color/1`)
 
 The message asks Claude to save its result as a new folder `<take>_overlays_v1`, `_v2` and so on, beside the finished folder, never replacing one: the video as an `.mp4` and the caption for posting as `caption.md`. The app only reads it, as Overlays vN under Exports. New in 1.53.
 
+## A job
+
+What Claude makes in the background, `<Project>.ftc/jobs/<id>/`. The id is the date, the time and a few characters. The list in the app is made from these folders, so a project that is copied takes its jobs along.
+
+```
+jobs/<id>/
+  job.json          what was asked, and where it stands
+  log.jsonl         every step, one on each line. Only added to
+  raw.jsonl         everything Claude Code said, one message on each line. Only added to
+  summary.md        what was made, then "## Could not do"
+  assets/           what it fetched or made on the way
+  work/             its own working files
+  result/           what is finished, until the app moves it to the exports
+  results/          where finished work goes when there is no take
+  .app/             what the app made for Claude Code: its settings and tools
+  .session/ .home/ .tmp/   Claude Code's own, so a job can go on later
+```
+
+Only the app writes `job.json`, `log.jsonl`, `raw.jsonl`, `summary.md`, `results/` and `.app/`. The sandbox keeps the job from changing them.
+
+- `job.json`: `schema` (`freethecam.job/1`), `id`, `sentence`, `skill` (`name`, `folder`), `inputs` (each a `kind` of `take`, `clip`, `idea` or `file`, with `id`, `path` and `title`; pointed to, never copied, and looked up again by name when a take was moved), `group`, `state` (`waiting`, `working`, `needs you`, `to review`, `done`, `stopped`, `failed`), `by`, `outside` (a session of the person's own does it), `created_at`, `queued_at`, `started_at`, `ended_at`, `worked` (seconds, all rounds), `doing`, `progress` (0 to 1), `money` (`claude`, `paid`, `promised`, `limit`, in dollars), `question`, `results` (`version`, `path` in the project, `made`, `note`), `changes` (`text`, `at`), `session` (Claude Code's own id, to go on), `owner` (the program that works on it) and `next` (what to say to Claude next). Every change is written to a file beside it first.
+- `log.jsonl`: `step`, `at`, `kind` (`skill`, `file`, `search`, `command`, `tool`, `render`, `question`, `answer`, `note`, `said`, `state`), `title`, `in`, `out`, `seconds`, `dollars`, `source` (`measured` or `reported`), `failed`, `open`, `files`, `from`. A step that takes a while has two lines with the same `step`. A line that was cut off by a crash is skipped.
+- Passwords and keys that can be recognized are taken out of both logs before they are written.
+
+A finished round is moved to the take's exports as `<take>_<kind>_vN`, see Names of exports.
+
 ## Sounds
 
 `~/Library/Application Support/Free the Cam/Sounds/` has the person's own sounds, one JSON file for each. The file name, without `.json`, is the sound's name. A file has the same fields as `timeline.sound` (`target`, `evenness`, `loudness`, `strength`, `adjust`), measurements only and never audio. A file over 64 KB or one that cannot be read is skipped, and the names of the built-in sounds and "None" cannot be used. A sound is added by saving it in the app or copying a file in, and an existing file is never written over: the same sound keeps its name, and a different one gets a number added. Delete moves the file to the Trash. New in 1.38.
@@ -189,6 +215,7 @@ Training/
   frame-expansion/          what he said is off with a room, one folder each
   overlays/instructions.md  how he wants overlays made, his to edit
   overlays/lessons.md       every note on an overlays result, added by Claude
+  jobs/<skill>.md           what he asked to change in a job that used that skill
 ```
 
 `README.md` says in plain words what each folder and file is and every field. It is app-owned: it is written when it is not there or when it says something other than what the app would write, so a new version can change it.
@@ -208,6 +235,10 @@ One JSON object on each line with `at` (time), `action` (`cleanUp`, `repeats`, `
 ### Overlays, `overlays/`
 
 Two Markdown files the message from Make Overlays with Claude points Claude at. `instructions.md` is how the person wants overlays made; `lessons.md` is every note given on a result, one dated line each, newest first, added by Claude. The app writes each only when it is missing, with a starting text, and never writes over one. New in 1.53.
+
+### Jobs, `jobs/`
+
+One Markdown file for each skill a job used, by its name (lower case, anything but letters, digits, `-` and `_` written as `-`; `no-skill` without one). Every time the person says what to change on a job's page, the app adds `- yyyy-MM-dd: their words` on top. The lines starting with `- ` are read into the next job with that skill. Other lines are the person's, and stay.
 
 ### Room feedback, `frame-expansion/`
 
