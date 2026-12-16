@@ -13,6 +13,8 @@ final class Laying {
     fileprivate var shown = Date.distantPast, next: Task<Void, Never>?
     /// The clip that is being dragged from the library.
     var carried: Cover?
+    /// The same for something in the project's assets, also a picture.
+    var carriedAsset: EditorAsset?
 }
 
 extension EditorModel {

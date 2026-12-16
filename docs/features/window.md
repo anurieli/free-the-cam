@@ -5,6 +5,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 ## Rules
 
 - The sidebar on the left has the rooms: Home, Ideas, Record, Cutting room and [Jobs](jobs.md), then the [Library](library.md)'s, then Skills and Styles under Know-how. Only rooms that work are listed. [When Home, Ideas, Skills and Styles are there](ideas.md). No dimmed rows, nothing says "coming soon". Below them are your library drive, the last take, How to and Settings. In a window under about 1180 points wide, or 720 high, it shows only icons.
+- A button beside the app's name folds the sidebar to icons, for more room, and the app remembers it. It never opens by itself when the mouse is on it. The name of the icon under the mouse shows beside it at once, without macOS's wait.
 - A new room is a row in the sidebar. Inside a room the old rule holds: no new top-level button unless it is essential.
 - The wallpaper is behind the whole window, up to its edges, with macOS's three buttons in the sidebar. Dusk is the standard one, then Dune, Night, or a picture of the person's, picked in Settings, Look. Their picture is copied, and the original is never changed.
 - Glass never blurs live: each wallpaper is blurred once, when it is picked. Nothing about the look costs time while recording.
@@ -31,6 +32,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-16 | With the words, the video and the footage panel side by side, the names in the sidebar took room the video needed. | It folds to icons. Ariel chose a fast name by the icon over a sidebar that pops open (ARI-705). |
 | 2026-12-16 | Ariel chose a new name, OpenCam, and a new icon. | Every word people see has the new name. The bundle id, the saved settings, the keys, the `freethecam://` link, the names inside saved files and the Application Support folder keep the old one, because changing them would lose takes, settings or the link Footage uses. The app renames its own file once, before its window opens, and only if no other OpenCam is beside it. |
 | 2026-12-15 | Ariel wanted the whole app to look like the one-content-app mockup, and more rooms are coming. The rule was "keep the window simple, no new top-level button". | The rule is bent for rooms only: the sidebar holds them, and each must work before it is listed. Inside a room the rule stands. The gear, the help button and the takes list moved into the sidebar and the Cutting room. |
 | 2026-12-15 | The mockup's glass is blurred live, and its words are white on whatever is behind. | The wallpaper is blurred once, and darkened behind panels until white words can be read, so panels are a bit darker than in the mockup. |

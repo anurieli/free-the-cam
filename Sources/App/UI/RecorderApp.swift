@@ -33,6 +33,7 @@ struct RecorderApp: App {
             CommandGroup(replacing: .undoRedo) {
                 UndoMenu(model: model)
             }
+            CommandGroup(before: .sidebar) { FoldMenu() }
             CommandMenu("Timeline") { TimelineMenu(model: model) }
             CommandGroup(replacing: .help) {
                 Button("How to Use OpenCam") { model.showHelp = true }.help("Or press ?")
@@ -239,5 +240,14 @@ struct SettingsView: View {
             Text("You can use {video}, {wav}, {take}, {project} and {folder}. No quotes needed around them.")
                 .font(.callout).foregroundStyle(.quiet)
         }
+    }
+}
+
+/// In the View menu.
+private struct FoldMenu: View {
+    @AppStorage(Sidebar.foldedKey) private var folded = false
+
+    var body: some View {
+        Button(folded ? "Show Side Panel" : "Fold Side Panel") { folded.toggle() }.keyboardShortcut("s", modifiers: [.command, .control]).help(HelpCatalog.tip("Fold the side panel"))
     }
 }

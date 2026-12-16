@@ -39,16 +39,24 @@ enum AppRoom: String, CaseIterable, Identifiable {
     }
 }
 
-/// The rooms, the last take, How to and Settings. Only icons in a small window.
+/// The rooms, the last take, How to and Settings. Only icons in a small window, or once it is folded.
 struct Sidebar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
     @ObservedObject var footage: LibraryModel
     @ObservedObject var jobs: JobCenter
     @ObservedObject var content: ContentModel
-    /// Only icons.
-    let small: Bool
+    /// The window is too small for the names.
+    let tight: Bool
+    @AppStorage(Sidebar.foldedKey) private var folded = false
+    /// The icon under the mouse, for its name. Pictures of the panel set it.
+    @State var tip: SideTip?
     @Environment(\.openSettings) private var openSettings
+
+    /// Kept for the next time the app opens.
+    static let foldedKey = "sidebarFolded"
+    /// Only icons.
+    private var small: Bool { tight || folded }
 
     static func width(small: Bool) -> Double { small ? 76 : 226 }
     /// Where macOS puts its three buttons.
@@ -69,7 +77,8 @@ struct Sidebar: View {
                 }
             }
             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize).padding(.bottom, 8)
-            DriveBox(model: model, library: footage, small: small).padding(.bottom, 8)
+            DriveBox(model: model, library: footage, small: small)
+                .modifier(TipWhenSmall(name: small ? footage.driveLine?.name : nil, shown: $tip)).padding(.bottom, 8)
             if !small { LastTake(model: model, library: library).padding(.bottom, 8) }
             row("How to", "questionmark.circle", on: false) { model.showHelp.toggle() }
                 .help("How to use OpenCam. Or press ? with the mouse on something.")
@@ -83,6 +92,19 @@ struct Sidebar: View {
         .frame(width: Self.width(small: small))
         .frame(maxHeight: .infinity, alignment: .top)
         .glass(Kit.Corner.sidebar)
+        .coordinateSpace(name: SideTip.space)
+        // Outside the panel, over whatever is beside it.
+        .overlay(alignment: .topLeading) { if small, let tip { SideTipView(tip: tip).offset(x: Self.width(small: true) + 6, y: tip.y - SideTipView.height / 2) } }
+        .onChange(of: small) { tip = nil }
+    }
+
+    /// The same button in both sizes. In a small window there is no room for the names, so it isn't there.
+    private var fold: some View {
+        Button { folded.toggle() } label: { Image(systemName: "sidebar.left").font(.system(size: 14)).frame(width: 30, height: 28).contentShape(Rectangle()) }
+            .buttonStyle(.plain).focusable(false).foregroundStyle(.quiet)
+            .howTo("Fold the side panel", folded ? "Show the names again." : "Show only the icons, for more space.")
+            .accessibilityLabel(folded ? "Show the side panel" : "Fold the side panel")
+            .modifier(TipWhenSmall(name: small ? "Show names" : nil, shown: $tip))
     }
 
     private var rooms: [AppRoom] { AppRoom.allCases.filter { $0.content.map(content.shows) ?? $0.place.map(footage.has) ?? true } }
@@ -102,7 +124,7 @@ struct Sidebar: View {
 
     private var brand: some View {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        return HStack(spacing: 9) {
+        let name = HStack(spacing: 9) {
             Image(systemName: "video").font(.system(size: 17, weight: .medium)).frame(width: 22)
             if !small {
                 Text("OpenCam").font(.system(size: 17, weight: .semibold)).lineLimit(1)
@@ -110,9 +132,15 @@ struct Sidebar: View {
                 Text(version).font(.system(size: 11)).monospacedDigit().foregroundStyle(.quiet)
             }
         }
-        .padding(.horizontal, small ? 0 : 10)
         .help("OpenCam \(version)")
         .accessibilityElement(children: .ignore).accessibilityLabel("OpenCam \(version)")
+        return Group {
+            if small {
+                VStack(spacing: 8) { name; if !tight { fold } }
+            } else {
+                HStack(spacing: 4) { name; fold }.padding(.leading, 10)
+            }
+        }
     }
 
     private func row(_ title: String, _ icon: String, on: Bool, count: Int? = nil, _ go: @escaping () -> Void) -> some View {
@@ -128,6 +156,7 @@ struct Sidebar: View {
         }
         .buttonStyle(RowStyle(on: on, small: small))
         .accessibilityLabel(title).accessibilityAddTraits(on ? .isSelected : [])
+        .modifier(TipWhenSmall(name: small ? title : nil, count: count, shown: $tip))
     }
 
     private struct TakesStop: ViewModifier {
@@ -155,6 +184,46 @@ struct Sidebar: View {
                     .onHover { over = $0 }
             }
         }
+    }
+}
+
+/// The name of an icon in the folded side panel. macOS waits more than a second before it shows a tooltip, and this one doesn't wait.
+struct SideTip: Equatable {
+    static let space = "sidebar"
+    let name: String, count: Int?, y: Double
+}
+
+/// Says which icon the mouse is on. Nothing when `name` is missing.
+private struct TipWhenSmall: ViewModifier {
+    let name: String?
+    var count: Int?
+    @Binding var shown: SideTip?
+    @State private var middle = 0.0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: Double.self) { $0.frame(in: .named(SideTip.space)).midY } action: { middle = $0 }
+            .onHover { over in
+                // The mouse may already be on the next one, whose name stays.
+                if over, let name { shown = SideTip(name: name, count: count, y: middle) } else if shown?.name == name { shown = nil }
+            }
+    }
+}
+
+private struct SideTipView: View {
+    static let height = 30.0
+    let tip: SideTip
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(tip.name).font(.system(size: 13, weight: .medium))
+            if let count = tip.count, count > 0 { Text("\(count)").font(.system(size: 12)).monospacedDigit().foregroundStyle(.quiet) }
+        }
+        .lineLimit(1).fixedSize().padding(.horizontal, 11).frame(height: Self.height)
+        .foregroundStyle(.white)
+        .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.22)) }
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

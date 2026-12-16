@@ -36,6 +36,7 @@ struct LayerStrip: View {
                             HeadLine(head: edit.head, axis: edit.axis, left: edit.left, perPoint: per).allowsHitTesting(false)
                         }
                         .clipped()
+                        .modifier(DropOnTime(edit: edit, perPoint: per))
                     }
                     // As wide as the red plus beside the rows above, so the times line up.
                     Color.clear.frame(width: 30)

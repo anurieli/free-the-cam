@@ -56,7 +56,22 @@ extension EditorModel {
     }
 
     /// Beside the words: the library, or what was there before.
-    func toggleFootage() { inspector = inspector == .footage ? .layers : .footage }
+    func toggleFootage() {
+        Self.footageStays = inspector != .footage
+        inspector = Self.footageStays ? .footage : .layers
+    }
+
+    /// Open, also the next time a take is opened.
+    func openFootage() {
+        Self.footageStays = true
+        inspector = .footage
+    }
+
+    /// The person left it open. It comes back by itself after a layer's settings.
+    static var footageStays: Bool {
+        get { UserDefaults.standard.bool(forKey: "footageOpen") }
+        set { UserDefaults.standard.set(newValue, forKey: "footageOpen") }
+    }
 
     /// The next clip takes the selected one's place, also when words were selected before.
     func swapClip() {

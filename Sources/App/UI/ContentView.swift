@@ -14,10 +14,18 @@ struct ContentView: View {
         .ignoresSafeArea()
         .background { WindowDress() }
         .dropDestination(for: URL.self) { urls, _ in
-            model.importVideos(urls.filter(\.isFileURL))
+            model.dropped(urls.filter(\.isFileURL))
             return true
         }
         .onAppear { model.begin() }
+    }
+}
+
+extension AppModel {
+    /// Files dropped anywhere in the window that nothing else took. Beside an open take, one that just missed the picture is for that take.
+    /// It doesn't become a take of its own.
+    func dropped(_ files: [URL]) {
+        if let edit, state == .idle { edit.addAssets(files) } else { importVideos(files) }
     }
 }
 
@@ -41,12 +49,13 @@ struct MainView: View {
     /// The whole window, for the wallpaper and the glass.
     @State private var size = CGSize.zero
 
-    /// The sidebar shows only icons.
-    private var small: Bool { fit < 0.84 }
+    /// The sidebar has no room for names.
+    private var tight: Bool { fit < 0.84 }
 
     var body: some View {
         HStack(spacing: Kit.gap) {
-            Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, small: small)
+            Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: tight)
+                .zIndex(1)
             VStack(spacing: 0) {
                 Notices(model: model)
                 ArrivalLine(model: model, library: model.footageRoom)
