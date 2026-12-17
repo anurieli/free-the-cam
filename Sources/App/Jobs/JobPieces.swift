@@ -144,7 +144,7 @@ struct TakeJobsMenu: View {
         if !all.isEmpty {
             Menu("Jobs") {
                 ForEach(all) { f in
-                    Button("\(JobRow.short(f.job.sentence)), \(StatePill.name(f.job.state).lowercased())") { model.openJob(f.id) }
+                    Button("\(JobRow.short(JobRow.title(f.job, jobs.look.laid[f.id]))), \(StatePill.name(f.job.state).lowercased())") { model.openJob(f.id) }
                 }
             }
             .help(HelpCatalog.tip("Jobs"))

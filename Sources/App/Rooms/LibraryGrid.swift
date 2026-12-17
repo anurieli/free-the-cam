@@ -86,7 +86,7 @@ struct LibrarySearchField: View {
             }
         }
         .padding(.horizontal, 12).frame(minWidth: 170, idealWidth: 290, maxWidth: 290).frame(height: 28)
-        .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
+        .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
         .howTo("Search your footage")
     }
 }
@@ -363,7 +363,7 @@ private struct PickedBar: View {
             if library.hasFootage, !library.isOld {
                 TextField("", text: $tag, prompt: Text("Add a tag").foregroundColor(Kit.quiet)).textFieldStyle(.plain).font(.kit(.small))
                     .padding(.horizontal, 12).frame(width: 110, height: 28)
-                    .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
+                    .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
                     .onSubmit {
                         var e = ClipEdit()
                         e.addTags = [tag.trimmingCharacters(in: .whitespaces)].filter { !$0.isEmpty }

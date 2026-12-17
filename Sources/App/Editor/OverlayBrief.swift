@@ -71,7 +71,7 @@ struct OverlayBrief: Equatable, Identifiable {
 
     /// What the job is asked.
     var sentence: String {
-        var out = "Add overlays to this take\(sent.isEmpty ? "" : ", as my notes ask")."
+        var out = "\(Job.overlaysStart)\(sent.isEmpty ? "" : ", as my notes ask")."
         out += "\n\nMake only what is asked for below, and nothing else. Lay each caption, zoom, picture, graphic, clip and sound on the take with set_layers, so I can move and change each one. Don't make a finished video. My cuts and timing stay as they are."
         out += " If there are files with my instructions and lessons, read them first: they say how things should look and sound, not what else to add. Where they say to make a video or to save somewhere else, lay it on the take instead."
         if !sent.isEmpty {

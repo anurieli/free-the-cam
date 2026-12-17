@@ -6,8 +6,11 @@ struct JobsRoom: View {
     @ObservedObject var model: AppModel
     @ObservedObject var jobs: JobCenter
     @ObservedObject var library: TakeLibrary
+    @ObservedObject var look: JobLook
     @State private var filter = JobRow.Filter()
     @State private var open: Set<String> = []
+
+    init(model: AppModel) { (self.model, jobs, library, look) = (model, model.jobs, model.library, model.jobs.look) }
 
     var body: some View {
         Group {
@@ -26,9 +29,9 @@ struct JobsRoom: View {
                     ForEach(sections) { s in
                         if let title = s.title { Text(title).font(.system(size: 12.5)).foregroundStyle(.quiet).padding(.leading, 4).padding(.top, 6).accessibilityAddTraits(.isHeader) }
                         ForEach(s.rows) { row in
-                            JobRowView(model: model, jobs: jobs, library: library, row: row, isOpen: open.contains(row.id)) { open.formSymmetricDifference([row.id]) }
+                            JobRowView(model: model, jobs: jobs, library: library, look: look, row: row, isOpen: open.contains(row.id)) { open.formSymmetricDifference([row.id]) }
                             if row.isGroup, open.contains(row.id) {
-                                ForEach(row.jobs) { f in JobRowView(model: model, jobs: jobs, library: library, row: JobRow(jobs: [f]), isOpen: false) {}.padding(.leading, 34) }
+                                ForEach(row.jobs) { f in JobRowView(model: model, jobs: jobs, library: library, look: look, row: JobRow(jobs: [f]), isOpen: false) {}.padding(.leading, 34) }
                             }
                         }
                     }
@@ -116,6 +119,7 @@ private struct JobRowView: View {
     let model: AppModel
     let jobs: JobCenter
     @ObservedObject var library: TakeLibrary
+    @ObservedObject var look: JobLook
     let row: JobRow
     let isOpen: Bool
     /// Shows a group's jobs, or hides them.
@@ -128,8 +132,8 @@ private struct JobRowView: View {
         HStack(alignment: .center, spacing: 18 * max(fit, 0.6)) {
             pictures
             VStack(alignment: .leading, spacing: 5) {
-                Text(JobRow.short(row.jobs[0].job.sentence, 200)).font(.system(size: 15.5, weight: .medium)).lineLimit(2)
-                Text(row.now).font(.system(size: 12.5)).foregroundStyle(.quiet).lineLimit(job.state == .needsYou ? 4 : 2)
+                Text(JobRow.short(JobRow.title(row.jobs[0].job, look.laid[row.jobs[0].id]), 200)).font(.system(size: 15.5, weight: .medium)).lineLimit(2)
+                Text(row.now(look.laid)).font(.system(size: 12.5)).foregroundStyle(.quiet).lineLimit(job.state == .needsYou ? 4 : 2)
                 if let q = job.question, job.state == .needsYou { AnswerButtons(jobs: jobs, id: job.id, question: q).padding(.top, 3) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -175,10 +179,11 @@ private struct JobRowView: View {
     private func picture(_ job: Job, _ w: Double, _ h: Double) -> some View {
         ZStack {
             Color(hex: 0x223040)
-            if let take = model.take(of: job), let picture = library.pictures[take.id] { Image(nsImage: picture).resizable().scaledToFill() } else {
+            if let picture = look.pictures[job.id] { Image(nsImage: picture).resizable().scaledToFill() } else if let take = model.take(of: job), let picture = library.pictures[take.id] { Image(nsImage: picture).resizable().scaledToFill() } else {
                 Image(systemName: job.inputs.first?.kind == .idea ? "lightbulb" : "sparkles").font(.system(size: 15)).foregroundStyle(.quiet)
             }
         }
+        .task(id: look.laid[job.id]?.saved) { look.want(job.id) }
         .frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Kit.line))
         .accessibilityHidden(true)

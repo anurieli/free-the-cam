@@ -329,7 +329,7 @@ enum HelpCatalog {
             .init(name: "Jobs", text: "On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Clips a job found are on its page, and a click opens one. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu."),
             .init(name: "Answer a question", text: "A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile."),
             .init(name: "A job's page", text: "Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost."),
-            .init(name: "Change what a job made", text: "Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Your words are kept as a lesson for that skill, so you don't say them twice."),
+            .init(name: "Change what a job made", text: "Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Overlays are changed on your take itself. If Claude can't start, it says why there. Your words are kept as a lesson for that skill, so you don't say them twice."),
             .init(name: "Stop a job", text: "Click the red button. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting OpenCam stops jobs too."),
             .init(name: "What a job costs", text: "Claude's part is measured. With a plan you don't pay it. Paid tools are listed as the skill reported them, and a job asks you before they go over $5."),
         ]),
@@ -398,7 +398,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
-            .init(name: "Version 1.85", text: "Transitions: tag a note Transition, pick Bar door, Fade, Blur or Push in, and it opens the whole film. Claude shows the real post when you ask for a tweet, and has to look at your video with its overlays before it can say it is done.", go: "Transition"),
+            .init(name: "Version 1.85", text: "Transitions: tag a note Transition, pick Bar door, Fade, Blur or Push in, and it opens the whole film. Claude shows the real post when you ask for a tweet and the real GIF when you ask for one, and has to look at your video with its overlays before it can say it is done.", go: "Transition"),
             .init(name: "Version 1.84", text: "Your archive has its own line above your footage, and opens with a click. If its drive isn't plugged in it says Not connected, and nothing on it shows.", go: "Archives"),
             .init(name: "Version 1.83", text: "More room for your clips in the Footage panel, with the tags in one row and the help behind a ?. Drag the handles between the words, the video and the footage to resize them.", go: "Resize the editor's parts"),
             .init(name: "Version 1.82", text: "When Claude has made an overlay, its note goes away, so you see the overlay. Before, the note stayed right on top of it.", go: "Overlays"),

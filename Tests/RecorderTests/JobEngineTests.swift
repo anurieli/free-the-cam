@@ -320,7 +320,7 @@ final class JobEngineTests: XCTestCase {
         // And a job is really held to it.
         let store = store, root = root!, found = try store.make(Job(sentence: "x"), in: project)
         let server = AgentServer(library: { AgentLibrary(root: root) }, folder: root.appendingPathComponent("notes"), mayCut: { true }, desk: { JobDesk(store: store, mine: found.folder, isOn: { true }) }, onlyTakes: ["Course/REC_1"],
-                                 footage: { _ in [] }, clips: ClipMaker(name: "x", lengths: 3...15, shapes: ["1:1"], price: { _ in nil }, missing: { nil }, start: { _ in "" }, finish: { _ in .init(data: Data(), dollars: nil) }), posts: PostCamera { _ in throw JobTrouble("No") }, opened: { _ in throw JobTrouble("No") })
+                                 footage: { _ in [] }, clips: ClipMaker(name: "x", lengths: 3...15, shapes: ["1:1"], price: { _ in nil }, missing: { nil }, start: { _ in "" }, finish: { _ in .init(data: Data(), dollars: nil) }), posts: PostCamera { _ in throw JobTrouble("No") }, gifs: GifFinder(find: { _ in [] }, fetch: { _ in throw JobTrouble("x") }), opened: { _ in throw JobTrouble("No") })
         XCTAssertEqual(Set(server.tools(.standard).compactMap { $0["name"] as? String }), all.intersection(allowed))
         for name in refused.union(["a_tool_from_tomorrow"]) { XCTAssertThrowsError(try server.jobs(name, ["take": "Course/REC_1"]), name) }
         for (name, changes) in AgentServer.inAJob where changes {

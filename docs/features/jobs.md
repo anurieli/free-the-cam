@@ -31,7 +31,7 @@ macOS holds these, not the words Claude is given. Claude reads transcripts and w
 |---|---|
 | It writes only in the job's own folder | The whole tree of programs runs in macOS's sandbox (`sandbox-exec`), which starts from nothing allowed. Before each round the app tries to write outside, and if that works, or the sandbox can't be made, the job doesn't start. The app itself moves what is finished into the take's exports, so Claude can't write there either |
 | Recordings are only read | The take's folder in its project can be read and not written, also through a link, a second name or a renamed folder. For an older take in an ordinary folder, like Desktop, only its own files and exports can be read, never what lies beside them |
-| Nothing is posted, sent or published | Claude gets only OpenCam's tools, and none of the person's settings, hooks, plugins or connectors. Two small doors in the app are the only way out: Claude's own service, for Claude Code alone, and a short list of places for icons, fonts and pictures. Pictures of posts and pages are taken by the app (`capture_post`), never with the person's sign-ins, and nothing on them may come from an address on this Mac or its network |
+| Nothing is posted, sent or published | Claude gets only OpenCam's tools, and none of the person's settings, hooks, plugins or connectors. Two small doors in the app are the only way out: Claude's own service, for Claude Code alone, and a short list of places for icons, fonts and pictures. Pictures of posts and pages are taken by the app (`capture_post`), never with the person's sign-ins, and GIFs are fetched by it (`get_gif`), only ones a search found or the person named. Nothing on either may come from an address on this Mac or its network |
 | Passwords and keys stay shut | Keychain, ssh, GitHub, cloud settings and `.env` can't be read. Claude Code alone may ask the keychain, to sign in. Keys that show up in a log are taken out before it's written |
 | Paid tools up to $5 a job | A job asks with `may_spend`. Over the limit it waits for the person. A clip is made by the app itself (`make_clip`), which checks the limit against the known price before it asks KIE. If the price isn't known, the person is always asked |
 
@@ -78,6 +78,8 @@ A job can ask the app for a short video clip: what it shows, how many seconds an
 | 2026-12-16 | A job asked to find clips wrote a list of names into a file (ARI-689). | `show_clips`: the app shows them. The job says the rest in its summary. |
 | 2026-12-16 | A question on Home needed the switch for background work, though nobody leaves while waiting for an answer. | [Quick answers](ideas.md) aren't jobs and don't need it. They run in the same sandbox, with eight tools that only look. |
 | 2026-12-17 | A job for overlays was called done when nobody had looked at them, and its page said no video was made. | It has to look at the real frames first, and the page plays the take with the overlays (ARI-715). |
+| 2026-12-17 | Say what to change took no clicks, and a refusal was a box that went away. | The line around it lets clicks through, and why it can't start stays under it. |
+| 2026-12-17 | A job with overlays was a film icon and the whole prompt, in Jobs and on Home. | A frame with the overlays on it, and a short title. Older jobs too: what they laid is read from the take. |
 
 ## Code
 

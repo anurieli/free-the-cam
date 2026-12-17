@@ -23,6 +23,8 @@ final class JobPage: ObservableObject, Identifiable {
     @Published private(set) var place: URL?
     /// How many of its layers are on the take now, when it made no video: that is what it made.
     @Published private(set) var laid = 0
+    /// The same, with what each one is.
+    @Published private(set) var onTake: JobLaid?
     /// The take with them is in the player.
     @Published private(set) var playsTake = false
     /// The finished frame of that take, width by height, so it's shown as large as it fits.
@@ -34,6 +36,8 @@ final class JobPage: ObservableObject, Identifiable {
     let player = AVPlayer()
 
     private var next: UInt64 = 0
+    /// Where Play starts, so the first overlay is seen coming in: the player waits on a frame where one shows.
+    private var from: Double?
     /// The take as it is in the player.
     private var shown: Timeline?
     private(set) var showing: Task<Void, Never>?
@@ -105,18 +109,14 @@ final class JobPage: ObservableObject, Identifiable {
 
     private func openTake() async {
         let id = id, job = job, root = found.project.deletingLastPathComponent()
-        let found = await Task.detached(priority: .utility) { () -> (movie: URL, own: Int, all: Timeline)? in
-            let store = JobStore(root: root)
-            for movie in job.inputs.filter({ $0.kind == .take }).map({ store.now($0).url }) {
-                guard let t = (try? Edit.load(for: movie))?.timeline else { continue }
-                let own = (t.layers ?? []).filter { $0.by == id && $0.isUsable }.count
-                if own > 0 { return (movie, own, t) }
-            }
-            return nil
+        let found = await Task.detached(priority: .utility) { () -> (own: JobLaid, all: Timeline)? in
+            guard let own = JobStore(root: root).laid(job), let t = (try? Edit.load(for: own.movie))?.timeline else { return nil }
+            return (own, t)
         }.value
         guard !Task.isCancelled, self.job.results.isEmpty else { return }
-        let n = found?.own ?? 0
+        let n = found?.own.layers.count ?? 0
         if laid != n { laid = n }
+        if onTake != found?.own { onTake = found?.own }
         guard let found else {
             // They were deleted, or taken back.
             if playsTake { player.replaceCurrentItem(with: nil) }
@@ -124,7 +124,7 @@ final class JobPage: ObservableObject, Identifiable {
         }
         // While it works the layers come and go, and opening a take is a lot of work.
         guard job.state.isOver, shown != found.all || !playsTake else { return }
-        let opened = try? await Task.detached(priority: .userInitiated, operation: { try await EditorModel.laidOut(found.movie) }).value
+        let opened = try? await Task.detached(priority: .userInitiated, operation: { try await EditorModel.laidOut(found.own.movie) }).value
         guard !Task.isCancelled, self.job.results.isEmpty else { return }
         guard let (media, t) = opened, let built = try? media.build(t, pieces: media.pieces(t), picture: media.hasPicture, voice: media.hasVoice) else { return cantShow = true }
         let item = AVPlayerItem(asset: built.asset)
@@ -135,8 +135,18 @@ final class JobPage: ObservableObject, Identifiable {
         let frame = media.frameSize(t)
         shape = frame.height > 0 ? frame.width / frame.height : nil
         (shown, length, playsTake, cantShow) = (found.all, built.asset.duration.seconds, true, false)
-        // Where the first one shows best, so it's there before anyone clicks.
-        if let run = t.layerRuns(media.pieces(t)).first(where: { $0.layer.by == id }) { await player.seek(to: EditMedia.time((run.start + run.end) / 2), toleranceBefore: .zero, toleranceAfter: .zero) }
+        // Where one shows best, so it's there before anyone clicks.
+        let runs = t.layerRuns(media.pieces(t)).filter { $0.layer.by == id }, face = found.own.face?.id
+        from = runs.map(\.start).min().map { max(0, $0 - 1) }
+        if let run = runs.first(where: { $0.layer.id == face }) ?? runs.first { await player.seek(to: EditMedia.time((run.start + run.end) / 2), toleranceBefore: .zero, toleranceAfter: .zero) }
+    }
+
+    func play() async {
+        if playsTake, let start = from {
+            from = nil
+            await player.seek(to: EditMedia.time(start), toleranceBefore: .zero, toleranceAfter: .zero)
+        } else if let item = player.currentItem, item.currentTime().seconds >= (length ?? .infinity) - 0.05 { await player.seek(to: .zero) }
+        player.play()
     }
 
     /// The first one that plays, as the take's Exports menu picks it.

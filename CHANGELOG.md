@@ -9,7 +9,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - A job can't finish before it has looked at your video with its overlays on it. OpenCam also checks by itself for soft pictures, graphics that don't cover the frame and overlays that a note hides. What is left over is in the job's summary, whatever Claude says.
 - Claude can't lay anything that no note asked for, unless you wrote notes for the whole video.
 - The job's page plays your take with the overlays on it and says how many there are, with Open in Cutting room. It no longer says that no video was made.
-- For agents: `check_layers` and `capture_post`, and the layer kind `transition`.
+- Ask for a GIF or a meme in a note, and Claude gets the real one from GIPHY, Tenor or the web. It moves on your video, and plays again until the note ends (ARI-715).
+- A GIF you add yourself moves too. Before, it stood still on its first picture. See-through parts stay see-through.
+- Say what to change works again: clicks in the box and on its arrow never got through. The same went for the box where you answer Claude. If Claude can't start, it says why under the box, and what you typed stays.
+- A change to overlays is made on your take: Claude moves or remakes what you said, and leaves the rest.
+- In Jobs and on Home, a job with overlays shows a frame of your video with them on it, with a short title like "Overlays on Return in motion". Jobs from before this version do too.
+- For agents: `check_layers`, `capture_post` and `get_gif`, and the layer kind `transition`.
 
 ## 1.84 (2026-12-17)
 
