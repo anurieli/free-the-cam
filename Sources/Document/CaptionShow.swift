@@ -39,13 +39,21 @@ package struct CaptionLook: Equatable, Sendable {
     package init(show: CaptionShow = .word, size: CaptionSize = .medium, style: String = "Editorial") { (self.show, self.size, self.style) = (show, size, style) }
 
     package func put(on l: inout Layer, aspect: Double, keepPlace: Bool = true) {
-        let b = l.box
+        let b = l.box, was = l.showsWords, sized = l.textSize
         l.show = show
         l.textSize = size
         l.style = style
+        guard keepPlace else { return l.box = show.box(size, aspect: aspect) }
+        if was == show, sized == size { return }
         // One beside the person stays narrow, or it would move to the middle and cover them.
-        let x = b.midX, w = abs(x - 0.5) < 0.04 ? 0.9 : min(0.9, max(b.width, 0.2), max(0.2, 2 * min(x, 1 - x) - 0.04))
-        l.box = keepPlace ? show.box(size, aspect: aspect, x: x, y: b.midY, width: w) : show.box(size, aspect: aspect)
+        let x = b.midX, y = b.midY, w = abs(x - 0.5) < 0.04 ? 0.9 : min(0.9, max(b.width, 0.2), max(0.2, 2 * min(x, 1 - x) - 0.04))
+        var new = show.box(size, aspect: aspect, x: x, y: y, width: w)
+        // Near an edge, or where it was made lower to stay off a face, it is lower too, and not somewhere else.
+        var h = min(new.height, max(2 * min(y - 0.03, 0.97 - y), show.letter(size) * min(aspect, 1) * 1.2))
+        if was == show, b.height < show.box(sized, aspect: aspect).height * 0.98 { h = min(h, b.height) }
+        new.y = min(max(y - h / 2, 0), 1 - h)
+        new.height = h
+        l.box = new
     }
 }
 

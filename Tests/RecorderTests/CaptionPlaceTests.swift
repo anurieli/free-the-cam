@@ -35,7 +35,7 @@ final class CaptionPlaceTests: XCTestCase {
         }
         let word = CaptionPlace.allCases.map { $0.box(.word, .medium, aspect: wide).midY }
         XCTAssertEqual(word[1], 0.76, accuracy: 0.001)
-        XCTAssertEqual(word[3], 0.2, accuracy: 0.001)
+        XCTAssertEqual(word[3], 0.145, accuracy: 0.001)
     }
 
     /// Wherever the head is, Smart never covers it, and stays in the picture.
@@ -139,6 +139,29 @@ final class CaptionPlaceTests: XCTestCase {
         t.changeLayer("b") { CaptionLook(show: .word, size: .large).put(on: &$0, aspect: wide) }
         XCTAssertEqual(t.layer("b")!.box.midX, model.box.midX, accuracy: 0.001)
         XCTAssertLessThanOrEqual(t.layer("b")!.box.width, 0.4)
+    }
+
+    /// Another look leaves a caption where it is, also one that was squeezed under a chin or up at the top.
+    func testAnotherLookStaysThere() {
+        let f = face(0.4, 0.22, 0.2, 0.3), scene = CaptionPlace.Scene(faces: [[f]])
+        for place in CaptionPlace.allCases {
+            for show in CaptionShow.allCases {
+                var l = Layer(.caption, start: 0, end: 1)
+                l.words = "Hi"
+                CaptionLook(show: show).put(on: &l, aspect: wide, keepPlace: false)
+                l.box = place.box(show, .medium, aspect: wide, in: scene)
+                let was = l.box
+                CaptionLook(show: show, style: "Magazine").put(on: &l, aspect: wide)
+                XCTAssertEqual(l.box, was, "only the style")
+                for size in [CaptionSize.small, .large] {
+                    var new = l
+                    CaptionLook(show: show, size: size).put(on: &new, aspect: wide)
+                    XCTAssertEqual(new.box.midY, was.midY, accuracy: 0.002, "\(place) \(show) \(size)")
+                    XCTAssertTrue(inside(new.box))
+                    if place == .smart, show == .rows { XCTAssertFalse(new.box.meets(f)) }
+                }
+            }
+        }
     }
 
     // MARK: On real frames

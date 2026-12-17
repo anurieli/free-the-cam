@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.93 (2026-12-17)
+## 1.94 (2026-12-17)
 
 - Captions go where you want them. Pick a Place in the Overlays tab: Smart, Bottom, Middle, Top, Left of me or Right of me. It works with Add Captions and Change All (ARI-732).
 - Smart finds your face in the video, on this Mac. The words go just under your chin, or beside your head where there is more room, and never over your face or another picture.

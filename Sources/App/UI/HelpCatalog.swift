@@ -408,7 +408,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
-            .init(name: "Version 1.93", text: "Captions stay off your face. Pick Smart, and they go just under your chin or beside you, wherever your head is. Or pick Bottom, Middle, Top, Left of me or Right of me. Drag one where you want it, right-click it, and Put All Captions Here moves the rest.", go: "Where captions go"),
+            .init(name: "Version 1.94", text: "Captions stay off your face. Pick Smart, and they go just under your chin or beside you, wherever your head is. Or pick Bottom, Middle, Top, Left of me or Right of me. Drag one where you want it, right-click it, and Put All Captions Here moves the rest.", go: "Where captions go"),
             .init(name: "Version 1.92", text: "Ask for a sound in a note, like Shia LaBeouf saying just do it, and Claude puts the real one on your video. Jobs no longer stop when Claude's sign-in has to be renewed.", go: "Sounds from the internet"),
             .init(name: "Version 1.91", text: "Captions, one word at a time. Or up to five rows, one word each. Small, medium or large, in four styles with their own fonts, and the words that matter are larger. Add Captions, in the Overlays tab, puts them on your whole video.", go: "Captions"),
             .init(name: "Version 1.90", text: "Drop a clip where your take is split and it goes in between, and the rest plays later. Anywhere else it lies on top. While you drag, the timeline shows which one it will be.", go: "Drop between two parts"),

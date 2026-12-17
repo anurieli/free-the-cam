@@ -37,7 +37,13 @@ package enum CaptionPlace: String, CaseIterable, Sendable {
         switch self {
         case .smart, .bottom: return show.box(size, aspect: aspect)
         case .middle: return show.box(size, aspect: aspect, y: 0.5)
-        case .top: return show.box(size, aspect: aspect, y: show == .word ? 0.2 : 0.36)
+        case .top:
+            guard show == .word else { return show.box(size, aspect: aspect, y: 0.36) }
+            // Lower than other boxes, so the word is close to the top and not on a forehead.
+            var b = show.box(size, aspect: aspect)
+            b.height = min(b.height, max(0.22, 2 * show.letter(size) * min(aspect, 1)))
+            b.y = 0.03
+            return b
         case .left, .right: return show.box(size, aspect: aspect, x: self == .left ? 0.24 : 0.76, y: 0.5, width: Self.beside)
         }
     }

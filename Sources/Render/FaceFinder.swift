@@ -8,9 +8,15 @@ package final class FaceFinder: @unchecked Sendable {
     package typealias Look = @Sendable (CGImage) throws -> [Layer.Box]
 
     package static let vision: Look = { image in
-        let ask = VNDetectFaceRectanglesRequest()
-        try VNImageRequestHandler(cgImage: image).perform([ask])
-        return (ask.results ?? []).map { f in
+        // The newest way, and where it sees nobody the one before it, which sometimes still does.
+        var found: [VNFaceObservation] = []
+        for way in VNDetectFaceRectanglesRequest.supportedRevisions.sorted().suffix(2).reversed() where found.isEmpty {
+            let ask = VNDetectFaceRectanglesRequest()
+            ask.revision = way
+            try VNImageRequestHandler(cgImage: image).perform([ask])
+            found = ask.results ?? []
+        }
+        return found.map { f in
             let b = f.boundingBox
             return .init(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height)
         }
