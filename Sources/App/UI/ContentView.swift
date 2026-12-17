@@ -84,8 +84,8 @@ struct MainView: View {
         .environment(\.windowSize, size)
         .coordinateSpace(name: WindowSpace.name)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        .overlay { if model.showHelp { HowToOverlay(model: model).environment(\.windowSize, size) } }
-        .tourLayer(model.tour, hidden: model.showHelp) { model.explain($0) }
+        .overlay { guides }
+        .tourLayer(model.tour, hidden: model.showHelp || model.showWhatsNew) { model.explain($0) }
         .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }
         .overlay { if let asked = model.asked { AskedOverlay(asked: asked) { model.asked = nil } } }
         .confirmationDialog(model.asking?.question ?? "", isPresented: Binding(get: { model.asking != nil }, set: { if !$0 { model.asking = nil } }),
@@ -105,6 +105,12 @@ struct MainView: View {
             GenerateScriptSheets(model: model)
             StudioSheets(model: model)
         }
+    }
+
+    /// The How to card and the What's new guide. On their own, or the body is too much for the compiler.
+    @ViewBuilder private var guides: some View {
+        if model.showHelp { HowToOverlay(model: model).environment(\.windowSize, size) }
+        if model.showWhatsNew { WhatsNewOverlay(model: model).environment(\.windowSize, size) }
     }
 
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.

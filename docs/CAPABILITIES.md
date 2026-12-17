@@ -91,6 +91,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Each stop has Learn more, which opens the How to card at that entry | Learn more | Links tested |
 | Search the How to card by name, words or key | Search field in the card | Tested |
 | Open the How to card from Settings | General, How to | Built |
+| What's new guide: a page and a small picture for each recent change, and how to plan an edit with notes. Opens once per edition, after the tour, never while recording. Arrow keys page, Esc closes | Opens by itself, then Help, What's New in OpenCam, Settings, General, or the How to card's What's new | Words and once-per-edition tested, drawing built |
 
 ## Teleprompter
 
@@ -391,6 +392,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **4. Get help with the cuts**: In the take, click Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back.
 - **5. Send it off**: Click Export. Final video is ready to post. Raw package is for an editor.
 - **Show the tour**: Under Help, choose Show Tour. It points at each part of the window and says what it does. There is one for recording and one for editing a take. Show Notes Tour is only about notes.
+- **What's new guide**: Under Help, choose What's New in OpenCam. A few pages with pictures: what changed, the new shape of the app, and how to plan and finish a video with notes. It opens by itself once after an update, and Settings, General has it too.
 - **Not sure what something does?** (`?`): Rest the mouse on it to find out. Then press ? to read more about it here.
 
 #### The window
@@ -846,6 +848,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.97**: A What's new guide, in the Help menu: a page with a picture for each change, from project folders and the Footage panel to notes, Make Overlays and captions, and how to plan an edit with notes. It opens by itself once.
 - **Version 1.96**: Captions stay off your face. Pick Smart, and they go just under your chin or beside you, wherever your head is. Or pick Bottom, Middle, Top, Left of me or Right of me. Drag one where you want it, right-click it, and Put All Captions Here moves the rest.
 - **Version 1.95**: Jobs can use the whole internet. Claude can open any public page and download pictures, videos and sounds for your video. It can only download, never upload, post or sign in.
 - **Version 1.94**: Make a note as small as you like and put it at the side. Words that don't fit scroll. And you can drag a note right after you place it, while you type.

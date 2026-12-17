@@ -43,6 +43,7 @@ enum HelpCatalog {
             .init(name: "4. Get help with the cuts", text: "In the take, click Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back."),
             .init(name: "5. Send it off", text: "Click Export. Final video is ready to post. Raw package is for an editor."),
             .init(name: "Show the tour", text: "Under Help, choose Show Tour. It points at each part of the window and says what it does. There is one for recording and one for editing a take. Show Notes Tour is only about notes."),
+            .init(name: "What's new guide", text: "Under Help, choose What's New in OpenCam. A few pages with pictures: what changed, the new shape of the app, and how to plan and finish a video with notes. It opens by itself once after an update, and Settings, General has it too."),
             .init(name: "Not sure what something does?", keys: ["?"], text: "Rest the mouse on it to find out. Then press ? to read more about it here."),
         ]),
         .init(title: "The window", group: "Start here", entries: [
@@ -409,6 +410,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.97", text: "A What's new guide, in the Help menu: a page with a picture for each change, from project folders and the Footage panel to notes, Make Overlays and captions, and how to plan an edit with notes. It opens by itself once.", go: "What's new guide"),
             .init(name: "Version 1.96", text: "Captions stay off your face. Pick Smart, and they go just under your chin or beside you, wherever your head is. Or pick Bottom, Middle, Top, Left of me or Right of me. Drag one where you want it, right-click it, and Put All Captions Here moves the rest.", go: "Where captions go"),
             .init(name: "Version 1.95", text: "Jobs can use the whole internet. Claude can open any public page and download pictures, videos and sounds for your video. It can only download, never upload, post or sign in.", go: "Anything from the internet"),
             .init(name: "Version 1.94", text: "Make a note as small as you like and put it at the side. Words that don't fit scroll. And you can drag a note right after you place it, while you type.", go: "Note"),

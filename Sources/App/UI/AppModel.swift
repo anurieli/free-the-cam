@@ -218,8 +218,12 @@ final class AppModel: ObservableObject {
     @Published var problem: String?
     /// Another app changed the camera's picture in the middle of a take. Goes away when it is back.
     @Published var pictureNotice: String?
+    /// The What's new guide, drawn over the window like the How to card.
+    @Published var showWhatsNew = false
+    @Published var whatsNewPage = 0
     @Published var showHelp = false {
-        didSet { if !showHelp { helpEntry = nil; helpSearch.query = "" } }
+        // The guide is drawn over the card, so it makes way.
+        didSet { if showHelp { showWhatsNew = false } else { helpEntry = nil; helpSearch.query = "" } }
     }
     /// What is typed in the How to card's search.
     let helpSearch = HelpSearch()
@@ -450,7 +454,7 @@ final class AppModel: ObservableObject {
         tour.ended = { [weak self] _ in
             guard let self, self.helpAfterTour else { return }
             self.helpAfterTour = false
-            self.showHelp = self.helpOnOpen
+            if !self.openWhatsNewIfDue() { self.showHelp = self.helpOnOpen }
         }
         // First where things go, then the way around.
         if NSClassFromString("XCTestCase") == nil, canTour, StudioPick.isDue(.standard) {
@@ -810,6 +814,7 @@ final class AppModel: ObservableObject {
         }
         problem = nil
         showHelp = false
+        showWhatsNew = false
         clock.bar = RecordingBar(words: clock.bar.words)
         if !clock.place.whole { clock.place.live() }
         live.start { [weak self] words in MainActor.assumeIsolated { self?.clock.bar.said = WordsToGetRight.apply(words, script: nil) } }
@@ -1277,7 +1282,29 @@ final class AppModel: ObservableObject {
     }
 
     private func showAround() {
-        if offerTour(.recording) { helpAfterTour = true } else { showHelp = helpOnOpen }
+        if offerTour(.recording) { helpAfterTour = true } else if !openWhatsNewIfDue() { showHelp = helpOnOpen }
+    }
+
+    /// Once for each edition of the guide, in place of the How to card. Not in tests.
+    @discardableResult func openWhatsNewIfDue() -> Bool {
+        guard NSClassFromString("XCTestCase") == nil, WhatsNewGuide.isDue() else { return false }
+        openWhatsNew()
+        return true
+    }
+
+    /// Help, Settings and the How to card open it here, at its first page.
+    func openWhatsNew() {
+        guard !isTaking else { return show("The guide is not shown while you record") }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        showHelp = false
+        whatsNewPage = 0
+        showWhatsNew = true
+    }
+
+    func closeWhatsNew() {
+        showWhatsNew = false
+        WhatsNewGuide.markSeen()
     }
 
     /// Settings has a button for it: the question is in the main window.
@@ -2150,6 +2177,7 @@ final class AppModel: ObservableObject {
     private func edit(_ draft: ScriptDraft) {
         if elsewhere { go(.record) }
         showHelp = false
+        showWhatsNew = false
         if prompter.layout == .hidden { prompter.layout = .side }
         if UserDefaults.standard.bool(forKey: "pauseToEdit"), state == .recording {
             togglePause()
@@ -2320,6 +2348,18 @@ final class AppModel: ObservableObject {
 
     /// True when the key was ours.
     private func handleKey(_ event: NSEvent) -> Bool {
+        // While the guide is open its keys page through it, and none reach the recording commands.
+        if showWhatsNew, asked == nil, event.window === window, window?.attachedSheet == nil {
+            if event.modifierFlags.contains(.command) { return false }
+            let last = WhatsNewGuide.pages.count - 1
+            switch event.keyCode {
+            case 53: closeWhatsNew()
+            case 123: whatsNewPage = max(whatsNewPage - 1, 0)
+            case 124, 36: if whatsNewPage < last { whatsNewPage += 1 } else if event.keyCode == 36 { closeWhatsNew() }
+            default: break
+            }
+            return true
+        }
         // The tour is drawn over the window: its keys work, and none go on to the recording commands.
         if tour.isOpen, !showHelp, event.window === window, window?.attachedSheet == nil {
             if event.modifierFlags.contains(.command) { return false }
@@ -2394,6 +2434,7 @@ final class AppModel: ObservableObject {
         if kind != .recording, edit == nil { return show("Open a take first, then the tour has something to show") }
         if kind == .recording, edit != nil { return show("Close the take first, to see the recording tour") }
         showHelp = false
+        showWhatsNew = false
         if kind == .recording { go(.record) }
         tour.start(kind)
     }

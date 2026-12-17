@@ -254,3 +254,4 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Fold the side panel](features/window.md) | Only icons, for more room, with each name shown at once beside the mouse. Remembered | Built |
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |
+| [What's new guide](features/window.md) | Pages with a picture each: what changed, the app's new shape, and how to plan and finish a video. Opens once per edition, then from Help, Settings and the How to card | Built |

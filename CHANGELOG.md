@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.97 (2026-12-17)
+
+- What's new in OpenCam: a guide with a page and a small picture for each change of the last versions, and how to work now. Project folders, the editor's handles and folding side panel, the Footage panel and dropping in between or on top, the archive, versions, notes while recording, how to plan an edit with notes, Make Overlays, reviewing and changing a job, and one-word captions with your own style.
+- It opens by itself once, after the tour, in place of the How to card. Help, What's New in OpenCam, Settings, General and the How to card's What's new open it again. The arrow keys page through it, and Esc closes it.
+- The guide also covers smaller notes (1.94), downloads from any public page (1.95), sounds (1.92) and caption placement (1.96).
+
 ## 1.96 (2026-12-17)
 
 - Captions go where you want them. Pick a Place in the Overlays tab: Smart, Bottom, Middle, Top, Left of me or Right of me. It works with Add Captions and Change All (ARI-732).
