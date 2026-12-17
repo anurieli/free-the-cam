@@ -222,7 +222,8 @@ final class AppModel: ObservableObject {
     @Published var showWhatsNew = false
     @Published var whatsNewPage = 0
     @Published var showHelp = false {
-        didSet { if !showHelp { helpEntry = nil; helpSearch.query = "" } }
+        // The guide is drawn over the card, so it makes way.
+        didSet { if showHelp { showWhatsNew = false } else { helpEntry = nil; helpSearch.query = "" } }
     }
     /// What is typed in the How to card's search.
     let helpSearch = HelpSearch()
@@ -813,6 +814,7 @@ final class AppModel: ObservableObject {
         }
         problem = nil
         showHelp = false
+        showWhatsNew = false
         clock.bar = RecordingBar(words: clock.bar.words)
         if !clock.place.whole { clock.place.live() }
         live.start { [weak self] words in MainActor.assumeIsolated { self?.clock.bar.said = WordsToGetRight.apply(words, script: nil) } }
@@ -2168,6 +2170,7 @@ final class AppModel: ObservableObject {
     private func edit(_ draft: ScriptDraft) {
         if elsewhere { go(.record) }
         showHelp = false
+        showWhatsNew = false
         if prompter.layout == .hidden { prompter.layout = .side }
         if UserDefaults.standard.bool(forKey: "pauseToEdit"), state == .recording {
             togglePause()
@@ -2339,7 +2342,7 @@ final class AppModel: ObservableObject {
     /// True when the key was ours.
     private func handleKey(_ event: NSEvent) -> Bool {
         // While the guide is open its keys page through it, and none reach the recording commands.
-        if showWhatsNew, event.window === window, window?.attachedSheet == nil {
+        if showWhatsNew, asked == nil, event.window === window, window?.attachedSheet == nil {
             if event.modifierFlags.contains(.command) { return false }
             let last = WhatsNewGuide.pages.count - 1
             switch event.keyCode {
@@ -2424,6 +2427,7 @@ final class AppModel: ObservableObject {
         if kind != .recording, edit == nil { return show("Open a take first, then the tour has something to show") }
         if kind == .recording, edit != nil { return show("Close the take first, to see the recording tour") }
         showHelp = false
+        showWhatsNew = false
         if kind == .recording { go(.record) }
         tour.start(kind)
     }

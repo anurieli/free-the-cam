@@ -386,6 +386,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **4. Get help with the cuts**: In the take, click Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back.
 - **5. Send it off**: Click Export. Final video is ready to post. Raw package is for an editor.
 - **Show the tour**: Under Help, choose Show Tour. It points at each part of the window and says what it does. There is one for recording and one for editing a take. Show Notes Tour is only about notes.
+- **What's new guide**: Under Help, choose What's New in OpenCam. A few pages with pictures: what changed, the new shape of the app, and how to plan and finish a video with notes. It opens by itself once after an update, and Settings, General has it too.
 - **Not sure what something does?** (`?`): Rest the mouse on it to find out. Then press ? to read more about it here.
 
 #### The window
@@ -838,6 +839,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.92**: A What's new guide, in the Help menu: a page with a picture for each change, from project folders and the Footage panel to notes, Make Overlays and captions, and how to plan an edit with notes. It opens by itself once.
 - **Version 1.91**: Captions, one word at a time. Or up to five rows, one word each. Small, medium or large, in four styles with their own fonts, and the words that matter are larger. Add Captions, in the Overlays tab, puts them on your whole video.
 - **Version 1.90**: Drop a clip where your take is split and it goes in between, and the rest plays later. Anywhere else it lies on top. While you drag, the timeline shows which one it will be.
 - **Version 1.89**: Ask for a GIF in a note, and Claude puts the real one on your video, moving. Say what to change on a job takes your clicks again, and changes the overlays on your take. Jobs and Home show a frame with the overlays on it.

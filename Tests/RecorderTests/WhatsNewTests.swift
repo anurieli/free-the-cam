@@ -26,4 +26,13 @@ final class WhatsNewTests: XCTestCase {
         defaults.set("1.0", forKey: WhatsNewGuide.seenKey)
         XCTAssertTrue(WhatsNewGuide.isDue(defaults))
     }
+
+    /// The guide is drawn over the How to card, so opening the card closes it.
+    func testMakesWayForTheHowToCard() {
+        let model = AppModel.shared
+        defer { model.showHelp = false; model.showWhatsNew = false }
+        model.showWhatsNew = true
+        model.showHelp = true
+        XCTAssertFalse(model.showWhatsNew)
+    }
 }

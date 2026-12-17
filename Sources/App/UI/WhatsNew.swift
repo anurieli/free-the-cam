@@ -183,7 +183,7 @@ struct WhatsNewOverlay: View {
                                 Button { model.whatsNewPage = i } label: {
                                     HStack(spacing: 8) {
                                         Image(systemName: p.symbol).frame(width: 18)
-                                        Text(p.title).lineLimit(1)
+                                        Text(p.title).lineLimit(2).multilineTextAlignment(.leading)
                                     }
                                     .font(.system(size: 13.5, weight: .medium))
                                     .padding(.horizontal, 10).padding(.vertical, 6)
@@ -196,7 +196,7 @@ struct WhatsNewOverlay: View {
                         }
                         .padding(12)
                     }
-                    .frame(width: 230)
+                    .frame(width: 252)
                     Rectangle().fill(.white.opacity(0.14)).frame(width: 1)
                     VStack(spacing: 0) {
                         ScrollView {
@@ -233,13 +233,21 @@ struct WhatsNewOverlay: View {
 
 private struct WhatsNewPageView: View {
     let page: WhatsNewGuide.Page
+    /// The narrowest a picture is laid out.
+    private static let drawn = 590.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(page.title).font(.system(size: 24, weight: .light))
             Text(page.lead).font(.system(size: 15)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-            GuidePicture(kind: page.picture)
-                .frame(maxWidth: .infinity).frame(height: 190)
+            // Drawn for the big window, and the whole drawing gets smaller in a small one.
+            GeometryReader { g in
+                GuidePicture(kind: page.picture)
+                    .frame(width: max(g.size.width, Self.drawn), height: 190)
+                    .scaleEffect(min(1, g.size.width / Self.drawn))
+                    .position(x: g.size.width / 2, y: g.size.height / 2)
+            }
+            .frame(height: 190)
                 .padding(14)
                 .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Kit.line).allowsHitTesting(false))
@@ -247,7 +255,7 @@ private struct WhatsNewPageView: View {
                 ForEach(page.steps, id: \.self) { step in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         if step.first?.isNumber != true {
-                            Circle().fill(.white.opacity(0.6)).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                            Circle().fill(.white.opacity(0.6)).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 2.5 }
                         }
                         Text(step).font(.system(size: 14.5)).fixedSize(horizontal: false, vertical: true)
                     }
@@ -332,9 +340,9 @@ private struct GuidePicture: View {
             HStack(spacing: 10) {
                 ForEach(0..<4) { i in
                     RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Kit.fill).frame(width: 92, height: 56)
-                        .overlay(alignment: .bottomLeading) { Text(i == 1 ? "Tips" : "Series").font(.system(size: 10)).foregroundStyle(.quiet).padding(6) }
-                        .offset(y: i == 1 ? -8 : 0)
-                        .overlay(alignment: .topTrailing) { if i == 1 { Image(systemName: "hand.point.up.left.fill").offset(x: 8, y: -16) } }
+                        .overlay(alignment: .bottomLeading) { Text(["Series", "Tips", "Series", "Unsorted"][i]).font(.system(size: 10)).foregroundStyle(.quiet).padding(6) }
+                        .offset(y: i == 3 ? -8 : 0)
+                        .overlay(alignment: .topTrailing) { if i == 3 { Image(systemName: "hand.point.up.left.fill").offset(x: -14, y: -14) } }
                 }
             }
             Text("Drag a take onto a folder to move it.").font(.system(size: 12)).foregroundStyle(.quiet)
@@ -400,8 +408,7 @@ private struct GuidePicture: View {
                     part("Take", width: 150)
                     Rectangle().fill(Kit.amber).frame(width: 3, height: 34).padding(.horizontal, 3)
                     part("Clip", width: 80, fill: Kit.amber.opacity(0.35))
-                    Rectangle().fill(.clear).frame(width: 6)
-                    part("Take, plays later", width: 170)
+                    part("Take, plays later", width: 170).padding(.leading, 6)
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -442,11 +449,11 @@ private struct GuidePicture: View {
         HStack(spacing: 40) {
             ZStack {
                 ForEach(0..<3) { i in
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.14 + Double(i) * 0.08))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.24 + Double(i) * 0.08))
                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Kit.line))
                         .frame(width: 150, height: 90)
-                        .overlay(alignment: .bottomLeading) { Text(["Long cut", "Fast cut", "Final"][i]).font(.system(size: 11)).padding(8) }
-                        .offset(x: Double(i) * 14, y: Double(i) * -12)
+                        .overlay(alignment: .topLeading) { Text(["Long cut", "Fast cut", "Final"][i]).font(.system(size: 11)).padding(.horizontal, 9).padding(.vertical, 5) }
+                        .offset(x: Double(i - 1) * 14, y: Double(i - 1) * 24)
                 }
             }
             VStack(alignment: .leading, spacing: 10) {
@@ -510,7 +517,7 @@ private struct GuidePicture: View {
                 if link { Image(systemName: "link").font(.system(size: 10)) }
             }
         }
-        .padding(8).frame(width: 150, alignment: .leading)
+        .padding(8).frame(width: 184, alignment: .leading)
         .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
@@ -528,13 +535,17 @@ private struct GuidePicture: View {
                 Text("What Claude will get").font(.system(size: 11, weight: .semibold))
                 ForEach(["0:04  Transition  Bar door", "0:12  Screenshot  link", "0:31  Sound  whoosh"], id: \.self) { Text($0).font(.system(size: 10, design: .monospaced)) }
             }
+            .fixedSize()
             .padding(8).background(Kit.fill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             arrow
             box("Start", fill: .white.opacity(0.85)).foregroundStyle(Color(hex: 0x1a1c22))
             arrow
-            box("Job checks frames", symbol: "checkmark.seal")
-            arrow
-            box("Layers", symbol: "square.3.layers.3d")
+            VStack(spacing: 8) {
+                box("Job checks frames", symbol: "checkmark.seal")
+                arrow.rotationEffect(.degrees(90))
+                box("Layers", symbol: "square.3.layers.3d")
+            }
+            .fixedSize()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
