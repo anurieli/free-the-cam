@@ -278,6 +278,29 @@ final class LayerRenderTests: XCTestCase {
         }
     }
 
+    /// A picture and a caption in the same place: the one on top is what is seen, in the preview and in the export.
+    func testAPictureGoesOverACaptionAndBackUnder() async throws {
+        try Self.png(assets.appendingPathComponent("card.png"), .init(width: 400, height: 200)) { _, _ in (200, 60, 200, 255) }
+        let box = Layer.Box(x: 0.1, y: 0.5, width: 0.8, height: 0.45)
+        var words = layer(.caption, 0, 4, box: box), card = layer(.picture, 0, 4, "card.png", box: box)
+        (words.words, words.style) = ("the second question", "Glow serif")
+        (card.enter, words.enter) = (.cut, .cut)
+        func white(_ image: CGImage) -> Int {
+            stride(from: 0.26, to: 0.74, by: 0.004).filter { x in stride(from: 0.6, to: 0.85, by: 0.02).contains { color(image, x, $0).min()! > 200 } }.count
+        }
+        var (media, t) = try await open([words, card])
+        for over in [false, true, false] {
+            if over { XCTAssertTrue(t.restack(card.id, .forward)) } else if t.layer(card.id)?.z != nil { XCTAssertTrue(t.restack(card.id, .backward)) }
+            await media.openLayers(t)
+            let file = try await export(media, t)
+            for (what, image) in [("preview", try await played(media, t, at: 2)), ("export", try await frame(file, at: 2))] {
+                save(image, "order-\(over ? "picture" : "caption")-on-top-\(what)")
+                if over { XCTAssertEqual(white(image), 0, "\(what): the picture hides the words") } else { XCTAssertGreaterThan(white(image), 8, "\(what): the words are over the picture") }
+                same(color(image, 0.5, 0.52).map(Self.asPicture), [200, 60, 200], 6, "\(what): the picture shows either way")
+            }
+        }
+    }
+
     func testACaptionWhoseWordsChangedIsWrittenByTheApp() async throws {
         _ = try await clip("cap.mov")
         var l = layer(.caption, 0, 4, "cap.mov", box: .init(x: 0.2, y: 0.2, width: 0.6, height: 0.6))

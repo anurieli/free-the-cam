@@ -59,6 +59,11 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - On a pill, the second color is the pill's. Its words stay dark, and are white only on a pill too dark to read them on.
 - The older styles have no accents, until the words that matter are given a color.
 
+- A caption can be cut in two at a word, or have one word taken out. A part is a caption of its own: it keeps the look, the place and who added it, and can be moved, trimmed, ordered or deleted. A cut is only two layers where there was one: no recording is touched, and Undo joins them again. The second part comes in at once, as a continuation.
+- Where a word is said comes from the transcript, or from the length of the words when there is none. Split at Playhead cuts between the words on each side of the playhead, and Split Before cuts at the word picked. A starred word that is cut in two stays starred in both parts. Taking out a word never changes the time.
+- B-roll, pictures, graphics and captions share one stack, and the order is saved with each layer as `z`. Order has Bring Forward, Send Backward, Bring to Front and Send to Back, and sits in the same menus as Duplicate and Delete, and in the panel. Forward and Backward pass the next layer that shows at the same time, so one click is always something that can be seen. A layer with no `z` goes by its kind, as before: B-roll, picture, graphic, caption. Zooms stay under all of them and a transition over all.
+- The preview and the export sort the layers by the same number (`Layer.depth`), and a click on the picture goes to the one on top.
+
 ## How to
 
 1. Ask Claude for what you want over your take, for example captions and a few zooms. It needs Let agents edit directly, in Settings, AI, Overlays.
@@ -79,6 +84,8 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 14. To put them somewhere else, pick another Place and click Change All. Or drag one caption on the picture, right-click it, and click Put All Captions Here. Place, in the same menu, moves only that one.
 
     ![Caption places](caption-places.jpg)
+14. To take a word out of a caption, or cut a caption in two, right-click it and pick Delete Word or Split Before, or Split at Playhead where you paused. They are also under Split in its panel. Right-click a part to delete it.
+15. To put a picture over a caption, right-click the picture and pick Order, then Bring Forward or Bring to Front. Send Backward puts it under again.
 
 ## Decisions
 
@@ -86,6 +93,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 |---|---|---|
 | 2026-12-15 | Claude's overlays came back as one finished video. Moving one caption meant asking again and making all of it again. | Layers: each piece is its own, drawn by the app over the take. |
 | 2026-12-15 | It wasn't known if a clip made in HyperFrames could be laid over a take without a dark or bright edge. | Tried first: ProRes 4444 and HEVC with alpha both come out clean in the preview and the export. |
+| 2026-12-17 | A caption could only be deleted whole, so one wrong word meant making it again, and a picture always lay under the captions. | Captions split at a word or the playhead and lose a word without the rest, and B-roll, pictures, graphics and captions share one order, set with Order. Both are only layers: nothing is cut from a recording. |
 | 2026-12-15 | Older versions of the app drop what they don't know when they save a take. | Layers are also in a file beside the take. If an older version dropped them, they come back. |
 | 2026-12-15 | Ten chips in a paragraph made it unreadable. | Dots, with the selected one written out. |
 | 2026-12-15 | A caption is a clip, so fixing a word meant making the clip again. | The app writes the words itself once they differ from the clip's. It is plainer than Claude's, and the how to says so. |
