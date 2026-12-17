@@ -44,13 +44,26 @@ final class FakeFootage: FootageAsking, @unchecked Sendable {
             """)
         f.answer("transcript", #"{"transcripts":{"a":[{"start":0,"end":2,"text":"Good morning."},{"start":2,"end":5,"text":"We plant the"},{"start":5,"end":8,"text":"tomatoes first."},{"start":null}]}}"#)
         f.answer("photos", #"{"schema":"footage.photos/1","photos":[{"id":"p1","name":"P1.JPG","captured_at":"2026-03-02T09:00:00","where":"library","drive":"Films"},{"id":"p2","name":"P2.JPG","captured_at":"2026-03-01T09:00:00","where":"mac"}]}"#)
-        f.answer("drives", drives())
+        f.answer("drives", drives(library: true))
         f.answer("ideas", #"{"ideas":[{"slug":"farm-film","title":"Farm film"}]}"#)
         f.answer("edit", #"{"notes":{}}"#)
         for what in ["move", "delete"] { f.answer(what, #"{"done":[{"id":"a","name":"a.MP4","size":1,"ok":true}]}"#) }
         f.answer("card", #"{"deleted":[],"kept":1,"failed":[]}"#)
         return f
     }
+
+    /// The same, with clip z and photo p3 in an archive, and a and b whole on the library drive.
+    static func archived(_ pictures: [String: String] = [:], library: Bool = true, archive: Bool, film: String = "/p/a.mp4") -> FakeFootage {
+        let f = made(pictures, film: film)
+        let clips = f.say("clips").replacingOccurrences(of: #""drive":"Films","file":null"#, with: library ? #""drive":"Films","file":"/v/x.mp4""# : #""drive":"Films","file":null"#)
+            .replacingOccurrences(of: #"{"name":"no id"}"#, with: #"{"id":"z","name":"z.MP4","where":"archive","drive":"Vault","file":\#(archive ? "\"/a/z.mp4\"" : "null"),"preview":"/p/z.mp4","thumbnail":\#(pictures["z"].map { "\"\($0)\"" } ?? "null"),"captured_at":"2026-03-05T10:00:00","duration":7,"title":"Old harvest","sections":["B-roll","Drone"],"tags":["old"]},{"name":"no id"}"#)
+        f.answer("clips", clips)
+        f.answer("photos", f.say("photos").replacingOccurrences(of: "]}", with: #",{"id":"p3","name":"P3.JPG","captured_at":"2026-02-01T09:00:00","where":"archive","drive":"Vault"}]}"#))
+        f.answer("drives", drives(library: library).replacingOccurrences(of: #""archive":false"#, with: "\"archive\":\(archive)").replacingOccurrences(of: #""archive":"Films""#, with: #""archive":"Vault""#))
+        return f
+    }
+
+    private func say(_ command: String) -> String { (try? lock.withLock { answers[command] }?([command])) ?? "" }
 
     static func drives(library: Bool = false, importing: Bool = false, last: String = "Copying 1 of 2", ask: Bool = false, cards: [String] = ["CARD01"]) -> String {
         """
@@ -187,7 +200,7 @@ final class LibraryRoomTests: XCTestCase {
     func testAnOlderFootage() async throws {
         // Its list has no titles, sections or anything else that is new.
         let f = FakeFootage()
-        f.answer("clips", #"{"schema":"footage.clips/1","clips":[{"id":"a","name":"a.MP4","where":"library","drive":"Films","file":null,"captured_at":"2026-03-02T10:00:00","duration":12.5,"camera":"Cam","thumbnail":null,"preview":"/p/a.mp4"}]}"#)
+        f.answer("clips", #"{"schema":"footage.clips/1","clips":[{"id":"a","name":"a.MP4","where":"library","drive":"Films","file":"/v/a.mp4","captured_at":"2026-03-02T10:00:00","duration":12.5,"camera":"Cam","thumbnail":null,"preview":"/p/a.mp4"}]}"#)
         f.answer("search") { words in words.contains("tomatoes") ? #"[{"id":"a","moments":[{"start":5,"text":"tomatoes first"}]}]"# : "[]" }
         let m = await room(f)
         XCTAssertTrue(m.isOld)
@@ -288,7 +301,9 @@ final class LibraryRoomTests: XCTestCase {
     }
 
     func testNothingMovesOrGoesWithoutTheQuestion() async throws {
-        let f = FakeFootage.made(), m = await room(f)
+        let f = FakeFootage.made()
+        f.answer("drives", FakeFootage.drives())
+        let m = await room(f)
         func touched() -> [[String]] { f.calls.filter { $0.contains("--confirmed") || ["move", "delete"].contains($0[0]) } }
         // Its drive is out, it's a take, or it waits to be filed: not even asked.
         for id in ["a", "t", "c"] {
@@ -415,7 +430,11 @@ final class LibraryRoomTests: XCTestCase {
 
     func testTheDriveLineIsOnlyTrueThings() async throws {
         let f = FakeFootage.made(), m = await room(f)
-        XCTAssertEqual(m.driveLine, .init(name: "Films", text: "Not plugged in. Everything still opens from previews on this Mac.", isIn: false))
+        XCTAssertEqual(m.driveLine, .init(name: "Films", text: "Plugged in.", isIn: true))
+        f.answer("drives", FakeFootage.drives())
+        await m.checkNow()
+        await m.settle()
+        XCTAssertEqual(m.driveLine, .init(name: "Films", text: "Not plugged in. Plug it in to see its clips.", isIn: false))
         f.answer("drives", FakeFootage.drives(library: true))
         await m.checkNow()
         XCTAssertEqual(m.driveLine, .init(name: "Films", text: "Plugged in.", isIn: true))
@@ -423,7 +442,89 @@ final class LibraryRoomTests: XCTestCase {
         f.answer("clips", #"{"schema":"footage.clips/1","sections":[],"clips":[{"id":"a","name":"a.MP4","drive":"Films"},{"id":"b","name":"b.MP4","preview":"/p"}]}"#)
         m.reload()
         await m.settle()
-        XCTAssertEqual(m.driveLine?.text, "Not plugged in. 1 clip needs a drive to play.")
+        XCTAssertEqual(m.driveLine?.text, "Not plugged in. Plug it in to see its clips.")
+    }
+
+    /// A drive that isn't plugged in shows itself, and nothing that is on it.
+    func testADriveThatIsOutShowsItselfAndNotItsClips() async throws {
+        let f = FakeFootage.made(), m = await room(f)
+        XCTAssertEqual(m.apart(.all), [])
+        m.pick("a", range: false)
+        m.pick("c", range: false)
+        m.filter.section = "Talking"
+        // Pulled out. The clips go before the list is read again, also those with a small copy here.
+        f.answer("drives", FakeFootage.drives(cards: []))
+        f.wait = 0.2
+        await m.checkNow()
+        XCTAssertEqual(m.rows(.broll).map(\.clip.id), ["c"])
+        await m.settle()
+        f.wait = 0
+        XCTAssertNil(m.filter.section, "Nothing that is here has that section")
+        XCTAssertEqual(m.rows(.all).map(\.clip.id), ["t", "c"])
+        XCTAssertEqual(m.sections(.all).map { "\($0.name) \($0.count)" }, ["B-roll 1"])
+        XCTAssertEqual(m.apart(.all), [.init(name: "CARD01", kind: "Camera card", count: nil), .init(name: "Films", kind: "Library drive", count: nil)])
+        XCTAssertEqual(m.apart(.photos), [.init(name: "Films", kind: "Library drive", count: nil)])
+        XCTAssertEqual(m.photos.map(\.id), ["p2"], "The one still on this Mac")
+        XCTAssertEqual(LibraryPlace.allCases.map(m.count), [2, 1, 0, 1])
+        XCTAssertEqual(m.picked, ["c"], "Nothing that can't be seen stays selected")
+        m.query = "tomatoes"
+        await m.settle()
+        XCTAssertEqual(m.hits, [])
+        m.query = ""
+        m.openClip("a")
+        XCTAssertNil(m.open, "Not even its small copy")
+        XCTAssertEqual(m.problem, "Films isn't connected. Plug it in to open Harvest plan.")
+        XCTAssertTrue(m.isOut(try XCTUnwrap(m.clip("a"))), "A video that uses it can still say what is missing")
+        // Plugged in again.
+        f.answer("drives", FakeFootage.drives(library: true))
+        await m.checkNow()
+        await m.settle()
+        XCTAssertEqual(m.rows(.all).map(\.clip.id), ["t", "b", "a", "c", "k"])
+        XCTAssertEqual(m.apart(.all), [])
+        XCTAssertEqual(m.photos.count, 2)
+    }
+
+    func testAnArchiveIsNeverMixedInAndOpensOnItsOwn() async throws {
+        let f = FakeFootage.archived(archive: true), m = await room(f)
+        let vault = LibraryModel.Apart(name: "Vault", kind: "Archive", count: 1)
+        XCTAssertEqual(m.rows(.all).map(\.clip.id), ["t", "b", "a", "c", "k"])
+        XCTAssertEqual(LibraryPlace.allCases.map(m.count), [5, 2, 0, 2], "It isn't in the counts")
+        XCTAssertEqual(m.sections(.all).map(\.name), ["B-roll", "Talking"], "Nor are its sections")
+        for place in [LibraryPlace.all, .broll, .photos] { XCTAssertEqual(m.apart(place), [vault]) }
+        m.query = "old harvest"
+        await m.settle()
+        XCTAssertFalse(m.hits.contains { $0.clip.id == "z" }, "Search outside doesn't look in it")
+        m.openArchive("Vault")
+        XCTAssertEqual(m.query, "")
+        XCTAssertEqual(m.rows(.all).map(\.clip.id), ["z"])
+        XCTAssertEqual(m.total(.all), 1)
+        XCTAssertEqual(m.photos.map(\.id), ["p3"])
+        XCTAssertEqual(m.apart(.all), [])
+        XCTAssertEqual(LibraryPlace.allCases.map(m.count), [5, 2, 0, 2], "The sidebar doesn't change")
+        m.openClip("z")
+        XCTAssertEqual(m.open, "z")
+        XCTAssertTrue(m.back())
+        XCTAssertTrue(m.back(), "Esc leaves the archive")
+        XCTAssertNil(m.inside)
+        XCTAssertEqual(m.rows(.all).count, 5)
+        // Pulled out while it is open.
+        m.openArchive("Vault")
+        m.openClip("z")
+        f.answer("drives", FakeFootage.drives(library: true).replacingOccurrences(of: #""archive":"Films""#, with: #""archive":"Vault""#))
+        await m.checkNow()
+        XCTAssertNil(m.inside)
+        XCTAssertNil(m.open)
+        XCTAssertEqual(m.rows(.all).count, 5)
+        XCTAssertEqual(m.apart(.all), [.init(name: "Vault", kind: "Archive", count: nil)])
+        m.openArchive("Vault")
+        XCTAssertNil(m.inside, "It can't be opened")
+        await m.settle()
+        // Going to another room leaves it.
+        let n = await room(.archived(archive: true))
+        n.openArchive("Vault")
+        n.show(.broll)
+        XCTAssertNil(n.inside)
+        XCTAssertEqual(n.rows(.broll).map(\.clip.id), ["b", "c"])
     }
 
     func testWordsBecomeLines() {
@@ -787,8 +888,14 @@ final class LibraryRoomTests: XCTestCase {
         m.question = nil
         m.showsDrives = true
         try await shot("drives", m)
-        m.show(.broll)
         m.showsDrives = false
+        for (name, archive) in [("archive", true), ("archive-out", false)] {
+            let a = await made(.archived(pictures, library: archive, archive: archive, film: film))
+            try await shot(name, a)
+            a.openArchive("Vault")
+            if archive { try await shot("archive-open", a) }
+        }
+        m.show(.broll)
         try await shot("broll", m)
         m.show(.finished)
         try await shot("finished", m)

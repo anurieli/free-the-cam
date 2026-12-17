@@ -15,7 +15,7 @@ package struct Note: Codable, Equatable, Identifiable {
         package init(_ id: String) { rawValue = id }
 
         package static let photo = Tag("photo"), screenshot = Tag("screenshot"), logo = Tag("logo"), graphic = Tag("graphic"), headline = Tag("headline")
-        package static let text = Tag("text"), broll = Tag("broll"), sound = Tag("sound"), zoom = Tag("zoom")
+        package static let text = Tag("text"), broll = Tag("broll"), sound = Tag("sound"), zoom = Tag("zoom"), transition = Tag("transition")
 
         /// The standard ones.
         package static let allCases = NoteKit.standardTags.map { Tag($0.id) }
@@ -60,12 +60,14 @@ package struct Note: Codable, Equatable, Identifiable {
     /// A web address: the article or photo to show. nil: none. Saved under `link`, and left out when nil.
     package var link: String?
     package var placement: Placement?
+    /// Which transition, on a Transition note. nil: the first one. Saved under `style`, and left out when nil. New in 1.85.
+    package var transition: FilmTransition?
     /// In the recording's time, like blurs. nil: until the take ends.
     package var start: Double, end: Double?
     /// Shares of the frame, from its top left.
     package var x: Double, y: Double, width: Double, height: Double
 
-    private enum Keys: String, CodingKey { case id, text, tag, newTag, link, placement, start, end, x, y, width, height }
+    private enum Keys: String, CodingKey { case id, text, tag, newTag, link, placement, style, start, end, x, y, width, height }
 
     package init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -76,6 +78,7 @@ package struct Note: Codable, Equatable, Identifiable {
         link = (try? c.decodeIfPresent(String.self, forKey: .link)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : $0 }
         // A placement a newer version made, which this one doesn't know, is none.
         placement = (try? c.decodeIfPresent(String.self, forKey: .placement)).flatMap { $0 }.flatMap(Placement.init(rawValue:))
+        transition = (try? c.decodeIfPresent(String.self, forKey: .style)).flatMap { $0 }.flatMap(FilmTransition.init(rawValue:))
         start = try c.decode(Double.self, forKey: .start)
         end = try c.decodeIfPresent(Double.self, forKey: .end)
         x = try c.decode(Double.self, forKey: .x)
@@ -91,6 +94,7 @@ package struct Note: Codable, Equatable, Identifiable {
         if let tag { try c.encode(tag.rawValue, forKey: tag.isOld ? .tag : .newTag) }
         try c.encodeIfPresent(link, forKey: .link)
         try c.encodeIfPresent(placement?.rawValue, forKey: .placement)
+        try c.encodeIfPresent(transition?.rawValue, forKey: .style)
         try c.encode(start, forKey: .start)
         try c.encodeIfPresent(end, forKey: .end)
         try c.encode(x, forKey: .x)

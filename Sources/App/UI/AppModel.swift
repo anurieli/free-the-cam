@@ -78,6 +78,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var cameraOn = false
     /// Record was pressed while they were off.
     @Published private(set) var warming = false
+    /// What is asked about a version of the open take.
+    @Published var versionAsk: VersionAsk?
     private var warmUp: Task<Void, Never>?
     private var lastUse = Date()
     private var useMonitor: Any?
@@ -1334,7 +1336,7 @@ final class AppModel: ObservableObject {
         use(EditorModel(take))
     }
 
-    private func use(_ new: EditorModel) {
+    func use(_ new: EditorModel) {
         tour.cancel()
         stopWarming()
         restCamera()
@@ -1348,6 +1350,7 @@ final class AppModel: ObservableObject {
         tour.cancel()
         if let edit { tellUses(of: edit) }
         usesWatch = nil
+        versionAsk = nil
         edit?.close()
         edit = nil
     }
@@ -1537,7 +1540,11 @@ final class AppModel: ObservableObject {
     }
 
     private func raw(_ elsewhere: Bool, _ done: ((URL) -> Void)?) {
-        guard let edit, let raw = edit.raw, !exporting else { return }
+        guard let edit, edit.media != nil, !exporting else { return }
+        if edit.hasFootage, !edit.hasOriginals { return edit.openOriginals { [weak self] in self?.raw(elsewhere, done) } }
+        let media = edit.hasFootage ? edit.takeOriginals() : edit.media
+        if let lost = media?.footageProblems(edit.timeline).first { return problem = lost.localizedDescription }
+        guard let raw = edit.raw(media) else { return }
         var place = Package.of(edit.take.movie)?.appendingPathComponent("exports") ?? edit.take.folder
         if elsewhere {
             guard let chosen = pickFolder() else { return }

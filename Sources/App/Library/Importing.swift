@@ -364,7 +364,7 @@ final class LineUpModel: ObservableObject, Identifiable {
         for _ in 0..<100 where edit.media == nil && edit.problem == nil { try await Task.sleep(for: .milliseconds(100)) }
         guard let media = edit.media else { throw TakeLibrary.Problem("This take couldn't be opened.") }
         // Everything recorded for this take, not just the first recording.
-        let hosts = media.files(in: .init(start: 0, end: media.length)).compactMap(\.media) + Set(edit.timeline.parts).sorted().compactMap { media.fills[$0] }
+        let hosts = media.files(in: .init(start: 0, end: media.length)).compactMap(\.media) + Set(edit.timeline.parts).sorted().compactMap { media.fills[$0] }.filter { !$0.isFootage }
         // A guest who was on a call is in the call's sound, not in your mic.
         let calls = !guest ? [:] : hosts.reduce(into: [URL: URL]()) { out, host in
             out[host.movie] = edit.guests.lazy.filter { $0.pictures == nil }.flatMap { media.guestVoice($0, of: host, in: .init(start: 0, end: host.ownLength)) }.first.flatMap { EditMedia.wav(of: $0.media.movie) }

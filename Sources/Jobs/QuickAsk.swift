@@ -17,6 +17,8 @@ package final class QuickAsk: @unchecked Sendable {
         package var home = FileManager.default.homeDirectoryForCurrentUser
         /// Seconds. Longer isn't quick any more: then it's a job.
         package var longest = 180.0
+        /// Has Claude Code sign in anew with what it has. Waits for it. false: it couldn't, so the person has to.
+        package var renew: @Sendable () -> Bool = { false }
         /// Only for tests: another place than Anthropic's.
         package var instead: (port: UInt16, environment: [String: String])?
 
@@ -59,7 +61,13 @@ package final class QuickAsk: @unchecked Sendable {
         Thread.detachNewThread { [self] in
             if let old { JobProcess.end(old.id, grace: 0.5) }
             var wrong: String?
-            do { wrong = try answer(question, new, tell) } catch { wrong = error.localizedDescription }
+            do {
+                wrong = try answer(question, new, tell)
+                if ClaudeRun.ranOut(wrong), !lock.withLock({ new.stopped || new.why != nil }), setup.renew() {
+                    tell(.words(""))
+                    wrong = try answer(question, new, tell)
+                }
+            } catch { wrong = error.localizedDescription }
             JobProcess.end(new.id, grace: 0.5)
             let why = lock.withLock { () -> String? in
                 if run === new { run = nil }

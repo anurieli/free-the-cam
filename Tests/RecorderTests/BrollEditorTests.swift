@@ -153,9 +153,21 @@ final class BrollEditorTests: XCTestCase {
             try await shoot(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)), size, "\(out)/broll-\(name).png")
             if name == "tall" {
                 let panel = CGSize(width: 320, height: 620)
-                for (what, tab, making) in [("mine", FootagePanel.Tab.mine, false), ("making", .all, true)] {
-                    let view = FootagePanel(model: model, edit: e, library: library, jobs: model.jobs, tab: tab, making: making).padding(14).buttonStyle(.pill).background(Color(hex: 0x2b4a63))
+                for (what, tab, making) in [("mine", FootagePanel.Tab.mine, false), ("making", .all, true), ("tip", .all, false)] {
+                    let view = FootagePanel(model: model, edit: e, library: library, jobs: model.jobs, tab: tab, making: making, tipping: what == "tip").padding(14).buttonStyle(.pill).background(Color(hex: 0x2b4a63))
                     try await shoot(view, panel, "\(out)/broll-\(what).png")
+                }
+            }
+            if name == "tall" {
+                e.cover(Cover(.library("z"), name: "Old harvest", length: 7), word: 2)
+                for (what, archive) in [("archive", true), ("archive-out", false)] {
+                    let l = LibraryModel(find: { FakeFootage.archived(library: archive, archive: archive) }, old: { [] }, patience: 5)
+                    l.reload()
+                    await l.settle()
+                    for tab in [FootagePanel.Tab.all, .mine] {
+                        let view = FootagePanel(model: model, edit: e, library: l, jobs: model.jobs, tab: tab).padding(14).buttonStyle(.pill).background(Color(hex: 0x2b4a63))
+                        try await shoot(view, CGSize(width: 320, height: 620), "\(out)/broll-\(what)-\(tab).png")
+                    }
                 }
             }
             model.edit = nil

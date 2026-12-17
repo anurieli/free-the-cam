@@ -25,6 +25,8 @@ struct OverlaysPanel: View {
                     .font(.caption).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 TakeJobs(model: model, jobs: jobs, take: edit.take)
                 KitLine()
+                CaptionMaker(edit: edit)
+                KitLine()
                 HStack {
                     Text(notes.isEmpty ? "No notes yet" : notes.count == 1 ? "1 note" : "\(notes.count) notes").font(.headline)
                     Spacer()

@@ -25,6 +25,8 @@ package final class JobEngine: @unchecked Sendable {
         package var home = FileManager.default.homeDirectoryForCurrentUser
         /// How long Claude gets to end its turn after it asked or finished.
         package var patience = 45.0
+        /// Has Claude Code sign in anew with what it has. Waits for it. false: it couldn't, so the person has to.
+        package var renew: @Sendable () -> Bool = { false }
         /// Only for tests: another place than Anthropic's.
         package var instead: (port: UInt16, environment: [String: String])?
 
@@ -89,6 +91,7 @@ package final class JobEngine: @unchecked Sendable {
         guard !sentence.isEmpty else { throw JobTrouble("Say what you want to make.") }
         var job = Job(sentence: sentence, skill: r.skill, inputs: r.inputs, group: r.group, by: by)
         if let limit = r.limit, limit.isFinite, limit >= 0 { job.money.limit = limit }
+        job.overlays = r.overlays
         let found = try store.make(job, in: r.project)
         try? JobLog.add(.init(.note, sentence, at: job.created), to: found.log)
         changed(job.id)
@@ -149,7 +152,11 @@ package final class JobEngine: @unchecked Sendable {
     package func answer(_ id: String, _ text: String) throws {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw JobTrouble("Type an answer.") }
-        try again(id, from: [.needsYou], { _ in .init(.answer, text) }, log: .init(.answer, "You said: \(JobStep.clipped(text))", asked: text))
+        try again(id, from: [.needsYou], { job in
+            // It may ask for something no note does.
+            job.overlays?.whole = true
+            return .init(.answer, text)
+        }, log: .init(.answer, "You said: \(JobStep.clipped(text))", asked: text))
     }
 
     /// A file the person picked. The job may read it from then on.
@@ -184,9 +191,12 @@ package final class JobEngine: @unchecked Sendable {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw JobTrouble("Say what to change.") }
         var skill: String?
+        // A job from before the app kept count, or one that was asked for something else and laid things anyway.
+        let laid = store.find(id).flatMap { $0.job.results.isEmpty ? store.laid($0.job) : nil }
         try again(id, from: [.toReview, .done, .stopped, .failed], { job in
             skill = job.skill?.name
             job.changes.append(.init(text))
+            if job.results.isEmpty, job.overlays == nil, laid != nil || job.isFromOverlays { job.overlays = .init() }
             return .init(.change, text)
         }, log: .init(.note, "You said: \(JobStep.clipped(text))", asked: text))
         if let skill { setup.learn(skill, text) }
@@ -324,7 +334,20 @@ package final class JobEngine: @unchecked Sendable {
 
     private func work(_ found: JobStore.Found, _ run: Run) {
         var end: End?, trouble: String?
-        do { end = try round(found, run) } catch { trouble = error.localizedDescription }
+        do {
+            end = try round(found, run)
+            if let first = end, ClaudeRun.ranOut(first.wrong), !stoppedEarly(run), setup.renew(), !stoppedEarly(run), JobProcess.end(run.id) {
+                try? JobLog.add(.init(.state, "Claude Code's sign-in had run out. OpenCam renewed it and went on"), to: found.log)
+                var again = found
+                // It had begun, so it goes on from there.
+                if first.dollars > 0, let now = JobStore.read(found.folder) {
+                    again = now
+                    again.job.next = .init(.carryOn)
+                }
+                end = try round(again, run)
+                end?.dollars += first.dollars
+            }
+        } catch { trouble = error.localizedDescription }
         // Nothing of it may be left before the app touches what it made.
         let gone = JobProcess.end(run.id)
         settle(found, run, end, gone ? trouble : "A part of the job didn't end. Restart your Mac to be sure.", gone)
@@ -342,7 +365,13 @@ package final class JobEngine: @unchecked Sendable {
         if case let .signal(.finish(k, t)) = why { (kind, title, finished) = (k.isEmpty ? kind : k, t, true) }
         var made: Job.Result?, problem = trouble
         let now = JobStore.read(found.folder) ?? found
-        if gone, finished || (why == nil && trouble == nil && end?.wrong == nil) {
+        // It just stopped talking. What it laid was never looked at, or a note is still open and nobody was told.
+        if !finished, why == nil, problem == nil, end?.wrong == nil, JobDesk.unfinished(now.job, said: false) != nil {
+            problem = now.job.overlays?.unseen.isEmpty == false ? "It ended before it checked its overlays on your video. They are on the take. Click Continue to let it look and finish." : "It ended before it did all your notes. What it said is beside this. Click Continue to let it go on."
+            // What it said last may be the reason.
+            if let text = end?.text, !text.isEmpty { try? JobDesk.write(summary: text, couldNot: JobDesk.leftOver(now.job), to: now) }
+        }
+        if gone, finished || (why == nil && problem == nil && end?.wrong == nil) {
             do { made = try JobStore.publish(now, kind: kind, title: title) } catch { problem = error.localizedDescription }
             if !finished, let text = end?.text, !text.isEmpty { try? JobDesk.write(summary: text, couldNot: nil, to: now) }
         }
@@ -401,7 +430,13 @@ package final class JobEngine: @unchecked Sendable {
         let fm = FileManager.default, folder = found.folder
         var job = found.job
         job.inputs = job.inputs.map(store.now)
-        if job.inputs != found.job.inputs { let now = job.inputs; try JobStore.change(folder) { $0.inputs = now } }
+        if job.inputs != found.job.inputs {
+            let now = job.inputs, was = found.job.inputs
+            try JobStore.change(folder) { j in
+                j.inputs = now
+                for (a, b) in zip(was, now) where a != b { if let id = b.id { j.overlays?.moved(b.url.deletingPathExtension().lastPathComponent, to: id) } }
+            }
+        }
         if let gone = job.inputs.first(where: { $0.kind == .take && !fm.fileExists(atPath: $0.path) }) { throw JobTrouble("The take \(gone.title ?? gone.url.deletingPathExtension().lastPathComponent) isn't there anymore.") }
         guard let program = setup.claude(), let claude = JobSandbox.real(program).map({ URL(fileURLWithPath: $0) }) else { throw JobTrouble(Block.noClaude.text) }
         let app = folder.appendingPathComponent(".app")

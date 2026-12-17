@@ -200,8 +200,8 @@ final class NoteTests: XCTestCase {
             XCTAssertEqual(old.tag?.rawValue, tag.isOld ? tag.rawValue : nil, tag.rawValue)
             XCTAssertEqual(old.text, "Words")
         }
-        XCTAssertEqual(Note.Tag.allCases.count, 9)
-        XCTAssertEqual(Set(Note.Tag.allCases.filter { !$0.isOld }.map(\.rawValue)), ["screenshot", "graphic", "sound", "zoom"])
+        XCTAssertEqual(Note.Tag.allCases.count, 10)
+        XCTAssertEqual(Set(Note.Tag.allCases.filter { !$0.isOld }.map(\.rawValue)), ["screenshot", "graphic", "sound", "zoom", "transition"])
         // A whole edit with a new tag still opens in the older version.
         var t = Timeline()
         t.addNote(Note("a", tag: .screenshot, start: 0, x: 0, y: 0))
@@ -222,6 +222,6 @@ final class NoteTests: XCTestCase {
         obj["newTag"] = nil
         XCTAssertNil(try JSONDecoder().decode(Note.self, from: JSONSerialization.data(withJSONObject: obj)).tag)
         // Distinct on screen, and each says something.
-        XCTAssertEqual(Set(Note.Tag.allCases.map(\.rawValue)).count, 9)
+        XCTAssertEqual(Set(Note.Tag.allCases.map(\.rawValue)).count, 10)
     }
 }

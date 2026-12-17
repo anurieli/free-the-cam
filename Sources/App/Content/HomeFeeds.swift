@@ -26,6 +26,11 @@ import Jobs
             self?.look(all)
             self?.different.send()
         },
+        jobs.look.$laid.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            self?.wantFrames()
+            self?.different.send()
+        },
+        jobs.look.$pictures.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.different.send() },
         jobs.$isOn.dropFirst().sink { [weak self] _ in self?.different.send() },
         jobs.$isRead.dropFirst().sink { [weak self] _ in self?.different.send() }]
     }
@@ -42,10 +47,10 @@ import Jobs
     }
 
     private static func home(_ j: Job, _ now: Date) -> HomeJob {
-        var out = HomeJob(id: j.id, title: j.sentence, doing: j.doing, needsYou: j.state == .needsYou)
+        var out = HomeJob(id: j.id, title: JobRow.title(j), doing: j.doing, needsYou: j.state == .needsYou)
         switch j.state {
         case .needsYou: out.doing = j.question?.text
-        case .waiting: out.doing = "In line: \(j.sentence)"
+        case .waiting: out.doing = "In line: \(JobRow.title(j))"
         default: (out.progress, out.started) = (j.progress, now - j.seconds(now))
         }
         return out
@@ -54,13 +59,16 @@ import Jobs
     var toReview: [HomeResult] {
         jobs.all.filter { $0.job.state == .toReview }.sorted { ($0.job.ended ?? $0.job.created) > ($1.job.ended ?? $1.job.created) }.map { f in
             let made = looked[Self.key(f)]
-            return HomeResult(id: f.id, title: f.job.sentence, note: made?.note, version: f.job.results.last?.version, seconds: made?.seconds, picture: made?.video)
+            return HomeResult(id: f.id, title: JobRow.title(f.job, jobs.look.laid[f.id]), note: jobs.look.laid[f.id].map { "\(JobRow.title(f.job, $0)): \($0.words)." } ?? made?.note, version: f.job.results.last?.version, seconds: made?.seconds, picture: made?.video, frame: jobs.look.pictures[f.id])
         }
     }
 
+    /// Home has room for two.
+    private func wantFrames() { for r in toReview.prefix(2) { jobs.look.want(r.id) } }
+
     func last(skill: String) -> [PastJob] {
         jobs.all.map(\.job).filter { $0.skill?.name.lowercased() == skill.lowercased() && $0.started != nil }
-            .map { PastJob(id: $0.id, title: $0.sentence, date: $0.started ?? $0.created) }.sorted { $0.date > $1.date }
+            .map { PastJob(id: $0.id, title: JobRow.title($0), date: $0.started ?? $0.created) }.sorted { $0.date > $1.date }
     }
 
     func stop(_ id: String) { jobs.stop(id) }
@@ -153,8 +161,8 @@ import Jobs
     /// `take` finds one by its id, `show` opens a clip or a take.
     init(_ library: LibraryModel, now: @escaping () -> Date = Date.init, take: @escaping (String) -> TakeItem? = { _ in nil }, show: @escaping (String, Double?) -> Void) {
         (self.library, self.now, self.take, self.show) = (library, now, take, show)
-        watching = [library.$list.sink { [weak self] list in
-            self?.look(list)
+        watching = [library.$list.combineLatest(library.$now).sink { [weak self] list, now in
+            self?.look(list, now)
             self?.different.send()
         }, library.$state.removeDuplicates().sink { [weak self] _ in self?.different.send() }]
     }
@@ -163,13 +171,13 @@ import Jobs
     var isRead: Bool { library.state == .ready || library.state == .alone }
     var newest: [HomeClip] { all }
 
-    func clip(_ id: String) -> HomeClip? { library.clip(id).map(Self.home) ?? take(id).map(HomeClip.init) }
+    func clip(_ id: String) -> HomeClip? { library.clip(id).flatMap { library.isOut($0) ? nil : Self.home($0) } ?? take(id).map(HomeClip.init) }
     func open(_ id: String, at: Double?) { show(id, at) }
 
-    /// Takes are left out: they are in the Cutting room, and have their own line on Home.
-    private func look(_ list: LibraryList) {
+    /// Archives are left out, and what is on a drive that isn't plugged in. Takes too: they are in the Cutting room, and have their own line on Home.
+    private func look(_ list: LibraryList, _ plugged: FootageNow) {
         let from = now() - Self.days * 86_400
-        let new = (list.clips + list.elsewhere).filter { !$0.isTake && $0.filmed.map { $0 > from } ?? false }.sorted { ($0.filmed ?? from, $1.id) > ($1.filmed ?? from, $0.id) }.prefix(6)
+        let new = (list.clips + list.elsewhere).filter { !$0.isTake && LibraryModel.archive($0) == nil && !LibraryModel.isOut($0, plugged) && $0.filmed.map { $0 > from } ?? false }.sorted { ($0.filmed ?? from, $1.id) > ($1.filmed ?? from, $0.id) }.prefix(6)
         all = new.map(Self.home)
         since = new.last?.filmed
     }

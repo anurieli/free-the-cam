@@ -9,21 +9,33 @@ struct EditorView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var edit: EditorModel
     @Environment(\.fit) private var fit
+    @AppStorage(EditorColumns.words) private var words = 0.0
+    @AppStorage(EditorColumns.tall) private var tall = 0.0
+    @AppStorage(EditorColumns.panel) private var panel = 0.0
 
     var body: some View {
-        let kind = Self.kind(edit)
-        StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: Self.column(kind, fit)) {
+        let kind = Self.kind(edit), picked = kind == .tall ? tall : words
+        StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: Self.column(kind, fit), picked: picked > 0 ? picked : nil) {
             EditorHeader(model: model, edit: edit).stage(.top)
             side(kind).stage(.side)
-            HStack(spacing: gap) {
-                VStack(spacing: 8) {
-                    picture.tourStop(.editorPicture)
-                    PlayBar(edit: edit)
+            Group {
+                if kind == .tall {
+                    video.modifier(ColumnGrip(EditorColumns.tall, edge: .leading, gap: gap))
+                } else {
+                    GeometryReader { geo in
+                        HStack(spacing: gap) {
+                            video
+                            if edit.showsInspector {
+                                InspectorPanel(model: model, edit: edit)
+                                    .frame(width: EditorColumns.panel(panel, usual: max(EditorColumns.least, 320 * fit), room: geo.size.width, gap: gap))
+                                    .modifier(ColumnGrip(EditorColumns.panel, edge: .leading, gap: gap))
+                            }
+                        }
+                    }
                 }
-                if kind == .wide, edit.showsInspector { InspectorPanel(model: model, edit: edit).frame(width: max(220, 320 * fit)) }
             }
             .stage(.picture)
-            EditTimeline(edit: edit) { model.recordMore() }.glass().tourStop(.timeline).stage(.lane)
+            EditTimeline(edit: edit) { model.recordMore() }.glass().tourStop(.timeline).modifier(TimelineGrip(gap: gap)).stage(.lane)
             EditorBar(model: model, edit: edit).stage(.tools)
         }
         .foregroundStyle(.white)
@@ -31,11 +43,18 @@ struct EditorView: View {
 
     private var gap: Double { Kit.gap * max(fit, 0.7) }
 
+    private var video: some View {
+        VStack(spacing: 8) {
+            picture.tourStop(.editorPicture)
+            PlayBar(edit: edit)
+        }
+    }
+
     @ViewBuilder private func side(_ kind: StageLayout.Kind) -> some View {
         if kind == .tall {
             WithInspector(model: model, edit: edit, gap: gap) { ItemsPanel(model: model, edit: edit).tourStop(.panel) }
         } else {
-            ItemsPanel(model: model, edit: edit).tourStop(.panel)
+            ItemsPanel(model: model, edit: edit).tourStop(.panel).modifier(ColumnGrip(EditorColumns.words, edge: .trailing, gap: gap))
         }
     }
 
@@ -150,18 +169,27 @@ struct EditorHeader: View {
             title
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { kept; footage; send; overlays; export }
-                HStack(spacing: 10) { kept; footage; send; export }
-                HStack(spacing: 10) { footage; send; export }
+                HStack(spacing: 10) { kept; footage; send; overlays; versions; export }
+                HStack(spacing: 10) { kept; footage; send; versions; export }
+                HStack(spacing: 10) { footage; send; versions; export }
                 // An export's progress, its Cancel and what went wrong always show.
-                HStack(spacing: 10) { status; footage; export }
+                HStack(spacing: 10) { status; footage; versionsMenu; export }
+                HStack(spacing: 10) { status; versionsMenu; export }
                 HStack(spacing: 10) { status; export }
             }
         }
         .padding(.leading, 8).padding(.trailing, 11)
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
         .glass(25)
+        .modifier(VersionQuestions(model: model))
     }
+
+    @ViewBuilder private var versions: some View {
+        SaveVersionButton(model: model, edit: edit)
+        if !edit.versions.versions.isEmpty { versionsMenu }
+    }
+
+    private var versionsMenu: some View { VersionsMenu(model: model, edit: edit) }
 
     private var kept: some View {
         Text("\(clockText(edit.editedLength)) kept of \(clockText(edit.length))").font(.system(size: 12, design: .monospaced)).foregroundStyle(.quiet).fixedSize()
@@ -339,7 +367,6 @@ struct EditTimeline: View {
     }
 
     @AppStorage("timelineSize") private var scale = 1.0
-    @State private var scaleStart: Double?
 
     fileprivate enum Drag: Equatable { case head, section(Timeline.Section), trim(Timeline.Section, Bool), edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), note(UUID), noteEnd(UUID, Bool), layout(EditorModel.LayoutPart), layoutEnd(EditorModel.LayoutPart, Bool), layoutRow(Double) }
     private static let ruler = 22.0, gap = 4.0, blurRow = 20.0
@@ -382,18 +409,6 @@ struct EditTimeline: View {
             LayerStrip(edit: edit)
         }
         .padding(12)
-        .overlay(alignment: .top) {
-            Capsule().fill(.white.opacity(0.25)).frame(width: 44, height: 4).frame(maxWidth: .infinity).frame(height: 10)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { g in
-                        if scaleStart == nil { scaleStart = scale }
-                        scale = min(max((scaleStart ?? 1) - g.translation.height / (124 * fit), 0.6), 2)
-                    }
-                    .onEnded { _ in scaleStart = nil })
-                .pointer(.upDown)
-                .howTo("Zoom", "Drag up for a taller timeline, or down for a bigger picture.")
-        }
     }
 
     private var rows: some View {
@@ -465,7 +480,7 @@ struct EditTimeline: View {
                     wheel(x, y, pinch, at, width)
                 })
                 .clipped()
-                .modifier(DropOnTime(edit: edit, perPoint: perPoint(width)))
+                .modifier(DropOnTime(edit: edit, perPoint: perPoint(width), rows: Self.ruler...Self.ruler + tall * 2 + Self.gap))
                 .overlay(alignment: .topLeading) { noteTip(width) }
                 .popover(item: $laying, attachmentAnchor: .rect(.rect(CGRect(x: laying?.x ?? 0, y: layoutTop.isFinite ? layoutTop : 0, width: 1, height: Self.blurRow))), arrowEdge: .top) {
                     LayoutPicker(edit: edit, time: $0.time).kitSheet()

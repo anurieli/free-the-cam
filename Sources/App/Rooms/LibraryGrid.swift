@@ -1,3 +1,4 @@
+import Document
 import Interop
 import SwiftUI
 
@@ -17,20 +18,25 @@ struct ClipsRoom: View {
                 if library.hasFootage { FilterMenu(library: library, place: place) }
                 PillMenu { ImportMenu(model: model) } face: { Text("Import") }.howTo("Import a video").fixedSize()
             }
+            ArchiveBar(library: library)
             SectionPills(library: library, place: place)
             LibraryNotes(library: library)
             if !library.picked.isEmpty { PickedBar(library: library) }
-            if rows.isEmpty { LibraryEmpty(library: library, place: place) } else { grid(rows) }
+            if rows.isEmpty {
+                ApartDrives(library: library, place: place)
+                LibraryEmpty(library: library, place: place)
+            } else { grid(rows) }
         }
     }
 
     private func caption(_ shown: Int) -> String {
-        let all = library.count(place)
+        let all = library.listed.count { place != .broll || $0.sections.contains(LibraryModel.broll) }
         return shown == all ? "\(all) clip\(all == 1 ? "" : "s")" : "\(shown) of \(all) clips"
     }
 
     private func grid(_ rows: [LibrarySearch.Hit]) -> some View {
         ScrollView {
+            ApartDrives(library: library, place: place).padding(.bottom, 8)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 320), spacing: Kit.gap, alignment: .top)], spacing: 16) {
                 ForEach(rows, id: \.clip.id) { ClipCard(library: library, hit: $0) }
             }
@@ -81,7 +87,7 @@ struct LibrarySearchField: View {
             }
         }
         .padding(.horizontal, 12).frame(minWidth: 170, idealWidth: 290, maxWidth: 290).frame(height: 28)
-        .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
+        .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
         .howTo("Search your footage")
     }
 }
@@ -105,7 +111,7 @@ private struct FilterMenu: View {
     private static let places = [("library", "Library drive"), ("archive", "Archive drive"), ("inbox", "On this Mac, waiting to be filed"), ("recorder", "Takes"), ("card", "On a card"), ("mac", "Left on this Mac"), (LibraryClip.made, "Made by AI")]
 
     var body: some View {
-        let clips = place == .broll ? library.clips.filter { $0.sections.contains(LibraryModel.broll) } : library.clips
+        let clips = place == .broll ? library.listed.filter { $0.sections.contains(LibraryModel.broll) } : library.listed
         PillMenu {
             some("Where", \.place, Self.places.filter { p in clips.contains { $0.place == p.0 } })
             some("Camera", \.camera, same(clips.map(\.camera)))
@@ -135,19 +141,21 @@ private struct FilterMenu: View {
 struct SectionPills: View {
     @ObservedObject var library: LibraryModel
     let place: LibraryPlace
-    /// In the Cutting room's panel: fewer, and Not used yet is always there.
+    /// In the Cutting room's panel: one row that scrolls sideways, and Not used yet is always there.
     var small = false
 
     var body: some View {
-        let sections = library.sections(place, most: small ? 3 : 7)
-        if library.hasFootage, !library.isOld, !library.clips.isEmpty {
-            Flow(spacing: 6, line: 6) {
-                pill("All", library.total(place), on: library.filter.section == nil) { library.filter.section = nil }
-                if place == .broll || small { Button("Not used yet") { library.filter.unused.toggle() }.buttonStyle(.pill(on: library.filter.unused)).howTo("Not used yet") }
-                ForEach(sections, id: \.name) { s in
-                    pill(s.name, s.count, on: library.filter.section == s.name) { library.filter.section = library.filter.section == s.name ? nil : s.name }
-                }
-            }
+        let sections = library.sections(place, most: small ? 40 : 7)
+        if library.hasFootage, !library.isOld, !library.listed.isEmpty {
+            if small { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) { pills(sections) } } } else { Flow(spacing: 6, line: 6) { pills(sections) } }
+        }
+    }
+
+    @ViewBuilder private func pills(_ sections: [(name: String, count: Int)]) -> some View {
+        pill("All", library.total(place), on: library.filter.section == nil) { library.filter.section = nil }
+        if place == .broll || small { Button("Not used yet") { library.filter.unused.toggle() }.buttonStyle(.pill(on: library.filter.unused)).howTo("Not used yet") }
+        ForEach(sections, id: \.name) { s in
+            pill(s.name, s.count, on: library.filter.section == s.name) { library.filter.section = library.filter.section == s.name ? nil : s.name }
         }
     }
 
@@ -201,6 +209,8 @@ struct LibraryEmpty: View {
     private var text: String {
         if !library.query.isEmpty, place == .all || place == .broll { return "Nothing matches \u{201C}\(library.query)\u{201D}. Try a word you said in the clip." }
         if library.filter != LibraryFilter() { return "No clips like that." }
+        let apart = library.apart(place)
+        if !apart.isEmpty { return apart.contains { $0.count != nil } ? "Nothing here outside the archive." : "Nothing here now. Plug in a drive to see what is on it." }
         switch place {
         case .all: return library.hasFootage ? "No clips yet. Plug in a camera's card, or record a take." : "Your takes show here. Record one, or import a video."
         case .broll: return library.hasFootage ? "No B-roll yet. Open a clip and give it the section B-roll." : "B-roll comes from Footage, which sorts what your cameras film. It isn't on this Mac."
@@ -226,7 +236,13 @@ struct ClipCard: View {
                 Color.clear.aspectRatio(16 / 9, contentMode: .fit)
                     .overlay { Thumb(url: clip.picture ?? clip.plays) }
                     .overlay(alignment: .topLeading) { if clip.isMade { CornerPill("Made by AI").padding(7) } else if library.hasFootage { CornerPill(clip.sections.first ?? (clip.isTake ? "Take" : "Unsorted")).padding(7) } }
-                    .overlay(alignment: .bottomLeading) { if !clip.usedIn.isEmpty { CornerPill("Used in \(clip.usedIn.count)").padding(7) } }
+                    .overlay(alignment: .bottomLeading) {
+                        HStack(spacing: 5) {
+                            if let n = library.take(clip)?.versions, n > 0 { CornerPill(FilmVersions.label(n)) }
+                            if !clip.usedIn.isEmpty { CornerPill("Used in \(clip.usedIn.count)") }
+                        }
+                        .padding(7)
+                    }
                     .overlay(alignment: .bottomTrailing) { if clip.length > 0 { CornerPill(clockText(clip.length)).padding(7) } }
                     .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous).strokeBorder(.white.opacity(on ? 1 : over ? 0.55 : 0.2), lineWidth: on ? 2 : 1) }
@@ -354,7 +370,7 @@ private struct PickedBar: View {
             if library.hasFootage, !library.isOld {
                 TextField("", text: $tag, prompt: Text("Add a tag").foregroundColor(Kit.quiet)).textFieldStyle(.plain).font(.kit(.small))
                     .padding(.horizontal, 12).frame(width: 110, height: 28)
-                    .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
+                    .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
                     .onSubmit {
                         var e = ClipEdit()
                         e.addTags = [tag.trimmingCharacters(in: .whitespaces)].filter { !$0.isEmpty }

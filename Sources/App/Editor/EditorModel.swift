@@ -197,6 +197,8 @@ final class EditorModel: ObservableObject {
     private(set) var notedAt = Date.distantPast
 
     @Published private(set) var history = History()
+    /// The versions of this take the person saved.
+    @Published var versions = FilmVersions()
     private var dragStart: Timeline?
     private var canSave = true
     private var more: [Edit.More] = []
@@ -234,6 +236,7 @@ final class EditorModel: ObservableObject {
         self.take = take
         self.kits = kits
         self.rooming = rooming ?? RoomJob()
+        versions = (try? FilmVersions.load(for: take.movie)) ?? FilmVersions()
         do {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
@@ -469,7 +472,7 @@ final class EditorModel: ObservableObject {
             media.more = try await Self.openMore(more, near: take.movie, voice: .init(clean: false, sound: nil))
             var missing = Set(timeline.files).subtracting(media.fills.keys)
             for (part, open) in zip(more, media.more) where open.media == nil { missing.insert(part.file) }
-            if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(missing.sorted().joined(separator: ", "))" }
+            if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(Set(missing.map { file in timeline.cuts.first { $0.fill?.file == file && $0.fill?.isFootage == true }?.why ?? file }).sorted().joined(separator: ", "))" }
             await media.openLayers(timeline)
             // Theirs as recorded first too. `syncGuests` then makes the voice they should have.
             let theirs = Self.guestVoices(timeline).mapValues { _ in VoiceChoice(clean: false, sound: nil) }
@@ -481,6 +484,7 @@ final class EditorModel: ObservableObject {
             guestTicket &+= 1
             guestsAsked = theirs
             guestsMade = theirs
+            media.said = take.wav.flatMap(Transcript.saved) ?? []
             replaceMedia(media)
             rebuild()
             syncGuests()
@@ -511,7 +515,8 @@ final class EditorModel: ObservableObject {
         let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         let voice = try take.wav.flatMap { try cleaned($0, voice: t.voiceChoice, main: $0) }
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
-        media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice)
+        media.said = take.wav.flatMap(Transcript.saved) ?? []
+        media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice, original: true)
         media.more = try await openMore(edit.more ?? [], near: take.movie, voice: t.voiceChoice)
         media.guests = try await openGuests(guestVoices(t), near: take.movie)
         if withRoom { await media.openLayers(t, original: true) }
@@ -519,10 +524,27 @@ final class EditorModel: ObservableObject {
         return (media, t)
     }
 
+    /// The same, only to look at: with light copies if that is what is here, and the voice as recorded.
+    nonisolated static func laidOut(_ movie: URL) async throws -> (EditMedia, Timeline) {
+        let take = await TakeLibrary.item(movie), edit = try Edit.load(for: movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
+        var media = try await EditMedia.open(movie: movie, wav: take.wav)
+        media.said = take.wav.flatMap(Transcript.saved) ?? []
+        let plain = VoiceChoice(clean: false, sound: nil)
+        media.fills = try await openFills(Set(t.files), near: movie, voice: plain)
+        media.more = try await openMore(edit.more ?? [], near: movie, voice: plain)
+        await media.openLayers(t)
+        if let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
+        return (media, t)
+    }
+
     /// Opens every take recorded over this one. What can't be opened is left out.
-    nonisolated static func openFills(_ files: Set<String>, near movie: URL, voice choice: VoiceChoice, stop: VoiceSound.Stop? = nil) async throws -> [String: EditMedia] {
+    nonisolated static func openFills(_ files: Set<String>, near movie: URL, voice choice: VoiceChoice, original: Bool = false, stop: VoiceSound.Stop? = nil) async throws -> [String: EditMedia] {
         var out: [String: EditMedia] = [:]
         for file in files.sorted() {
+            if Timeline.Fill.isFootage(file) {
+                if let media = try? await EditMedia.openFootage(file, near: movie, original: original) { out[file] = media }
+                continue
+            }
             guard let url = EditMedia.find(file, near: movie) else { continue }
             let wav = EditMedia.wav(of: url)
             let voice = try wav.flatMap { try cleaned($0, voice: choice, main: EditMedia.wav(of: movie), stop: stop) }
@@ -920,6 +942,36 @@ final class EditorModel: ObservableObject {
         await loadWords()
     }
 
+    /// Puts footage in between two parts, or at an end, and shows it there. nil `before`: at the end. What can't be opened is said, and nothing changes.
+    func insert(_ all: [(name: String, file: String, from: Double, seconds: Double?)], before target: Timeline.Section?) async {
+        var added: [String: EditMedia] = [:], fills: [(name: String, fill: Timeline.Fill)] = []
+        do {
+            for one in all {
+                let part: EditMedia
+                if let there = added[one.file] ?? media?.fills[one.file] { part = there } else { part = try await EditMedia.openFootage(one.file, near: take.movie, original: false) }
+                added[one.file] = part
+                let from = min(max(one.from, 0), max(0, part.length - 1)), end = min(part.length, from + (one.seconds ?? part.length))
+                fills.append((one.name, .init(file: one.file, parts: [.init(start: from, end: end)])))
+            }
+        } catch {
+            return onSay?("It can't go in. \((error as? LayerProblem)?.why ?? error.localizedDescription)") ?? ()
+        }
+        guard takesDrops, media != nil, let first = fills.first else { return }
+        if playing { pause() }
+        media?.fills.merge(added) { $1 }
+        let panel = inspector
+        var new: [UUID] = []
+        change(fills.count > 1 ? "Insert \(fills.count) Clips" : "Insert Clip") { new = $0.insert(fills, before: target, in: length) }
+        if let id = new.first { show(part: id) }
+        // The panel stays for the next one.
+        if panel == .footage { inspector = .footage }
+        onSay?(fills.count > 1 ? "\(fills.count) clips went in, one after the other. What follows plays later" : "\(first.name) went in. What follows plays later")
+        for (file, part) in added where part.hasVoice && partPeaks[file] == nil {
+            if let found = try? await Task.detached(operation: { try EditMedia.peaks(of: part.voiceURL) }).value { partPeaks[file] = found }
+        }
+        await loadPartPictures()
+    }
+
     /// The part that was put in where the playhead is, and how far into it.
     private var spot: (id: UUID, seconds: Double)? {
         var left = place
@@ -1137,7 +1189,10 @@ final class EditorModel: ObservableObject {
         if case let .layer(id)? = selection, timeline.layer(id) == nil { selection = nil }
         openNewLayers()
         if case let .clip(r)? = selection, !clips.contains(r) { selection = nil }
-        if onlyNotes { return save() }  // the picture and sound are the same, so playback goes on
+        if onlyNotes {  // the picture and sound are the same, so playback goes on
+            save()
+            return
+        }
         syncGuests()
         if onlyVoice, media != nil, player.currentItem != nil, !original {
             // Heard at once (the preview and the stretches), while the whole voice is made under it.
@@ -1156,8 +1211,8 @@ final class EditorModel: ObservableObject {
         scroll(to: left)
     }
 
-    private func save() {
-        guard canSave else { return }
+    @discardableResult private func save() -> Bool {
+        guard canSave else { return false }
         do {
             var edit = try Edit.load(for: take.movie)  // the title may have changed
             edit.timeline = timeline
@@ -1167,10 +1222,21 @@ final class EditorModel: ObservableObject {
             edit.turns = turns
             try edit.save(for: take.movie)
             onSaved?()
+            return true
         } catch {
             problem = "Could not save the edit: \(error.localizedDescription)"
+            return false
         }
     }
+
+    /// Everything that was typed or changed, as it goes into a version. nil: it can't be read or saved now, and `problem` says why.
+    func settled() -> Edit? {
+        endGeneral()
+        return save() ? try? Edit.load(for: take.movie) : nil
+    }
+
+    /// Another version was put in place of this edit, so nothing that still ends here may save over it.
+    func stopSaving() { canSave = false }
 
     /// What was undone.
     @discardableResult func undo() -> String? {
@@ -1318,6 +1384,21 @@ final class EditorModel: ObservableObject {
         }
         guard let to = (0...all.count).min(by: { away($0) < away($1) }), to != from, to != from + 1 else { return nil }
         return (to < all.count ? all[to].section : nil, to < all.count ? all[to].view : all[to - 1].end)
+    }
+
+    /// Where the take is split near `v`, within `reach`, and at its two ends: footage dropped there goes in between. nil: not near one.
+    /// Never more than a third of a part, so there is always room to drop on top of it.
+    func gap(at v: Double, reach: Double) -> (before: Timeline.Section?, view: Double)? {
+        let all = sections
+        var best: (before: Timeline.Section?, view: Double)?, least = Double.infinity
+        for (i, b) in all.enumerated() {
+            let near = min(reach, b.length / 3), next = i + 1 < all.count ? all[i + 1] : nil
+            if abs(v - b.view) <= near, abs(v - b.view) < least { (best, least) = ((b.section, b.view), abs(v - b.view)) }
+            if abs(v - b.end) <= near, abs(v - b.end) < least { (best, least) = ((next?.section, next?.view ?? b.end), abs(v - b.end)) }
+        }
+        if let best { return best }
+        // Past the end of what plays.
+        return all.last.map { v > $0.end } == true ? (nil, all[all.count - 1].end) : nil
     }
 
     func trim(_ s: Timeline.Section, start: Bool, by seconds: Double) {
@@ -1590,13 +1671,13 @@ final class EditorModel: ObservableObject {
         var at = 0.0
         return media.files(in: .init(start: 0, end: length)).map { part in
             defer { at += part.range.length }
-            return (part.media.flatMap { EditMedia.wav(of: $0.movie) }, at, part.range.length)
+            return (part.media?.wav, at, part.range.length)
         }
     }
 
     private var wavs: [URL] {
         let files = Set(timeline.parts)
-        return voices.compactMap(\.wav) + (media?.fills.filter { files.contains($0.key) }.values.compactMap { EditMedia.wav(of: $0.movie) } ?? []) + guestWavs
+        return voices.compactMap(\.wav) + (media?.fills.filter { files.contains($0.key) }.values.compactMap(\.wav) ?? []) + guestWavs
     }
 
     /// Uses what is saved. Listens only if nothing has to be downloaded.
@@ -1613,6 +1694,7 @@ final class EditorModel: ObservableObject {
 
     private func useSavedWords() {
         hearSaved()
+        setSaid(mainWords)
         words = .ready(timeline.transcript(mainWords, parts: partWords))
         autoFind()
     }
@@ -1626,7 +1708,7 @@ final class EditorModel: ObservableObject {
                 Word(text: $0.text, start: $0.start + voice.start, end: min($0.end, voice.length) + voice.start)
             }
         }
-        heardParts = media?.fills.compactMapValues { EditMedia.wav(of: $0.movie).flatMap(saved) } ?? [:]
+        heardParts = media?.fills.compactMapValues { $0.wav.flatMap(saved) } ?? [:]
         var at = 0.0
         heardGuests = guests.isEmpty ? [] : (media?.files(in: .init(start: 0, end: length)) ?? []).flatMap { part -> [Word] in
             defer { at += part.range.length }
@@ -1670,11 +1752,15 @@ final class EditorModel: ObservableObject {
         let new = timeline.transcript(mainWords, parts: partWords)
         guard new != old else { return }
         wordPick = nil
+        setSaid(mainWords)
         words = .ready(new)
     }
 
     /// Everything recorded, and the cuts, for another editing program.
-    var raw: RawPackage? {
+    var raw: RawPackage? { raw(media) }
+
+    /// `media`: the take with the real files of what was put in.
+    func raw(_ media: EditMedia?) -> RawPackage? {
         var words: [Word]?
         if case let .ready(all) = self.words { words = all }
         endGeneral()
@@ -1859,7 +1945,7 @@ final class EditorModel: ObservableObject {
     private struct PauseKey: Equatable { var rule: PauseRule, timeline: Timeline, peaks: Int, parts: [String: Int], words: [Word], partWords: [String: [Word]] }
 
     private func pauses(_ rule: PauseRule, in t: Timeline) -> [Timeline.Pause] {
-        t.pauses(rule, in: length, files: Set(media?.fills.keys.map { $0 } ?? []), rate: EditMedia.peakRate, words: words(in:)) { $0.map(peaks(of:)) ?? peaks }.filter { p in
+        t.pauses(rule, in: length, files: Set(media?.fills.keys.map { $0 } ?? []), rate: EditMedia.peakRate, words: words(in:)) { $0.map { $0.isFootage ? nil : peaks(of: $0) } ?? peaks }.filter { p in
             guard case let .recording(r)? = p.places.first else { return true }
             return !(t.declined ?? []).contains { $0.covers(r.start, r.end, Timeline.Cut.pause) }
         }
@@ -1927,12 +2013,19 @@ final class EditorModel: ObservableObject {
     func replaceMedia(_ new: EditMedia) {
         var new = new
         new.room = media?.room
+        if new.said.isEmpty { new.said = media?.said ?? [] }
         if new.layers.isEmpty { new.layers = media?.layers ?? [:] }
         if new.guests.isEmpty { new.guests = media?.guests ?? [:] }
         media = new
     }
 
     func setGuests(_ guests: [String: EditMedia]) { media?.guests = guests }
+    func setSaid(_ words: [Word]) { media?.said = words }
+    func addFootage(_ new: [String: EditMedia]) {
+        guard !new.isEmpty else { return }
+        media?.fills.merge(new) { $1 }
+        Task { await loadPartPictures() }
+    }
 
     func setLayers(_ layers: [String: LayerMedia]) { media?.layers = layers }
 
@@ -2063,7 +2156,9 @@ final class EditorModel: ObservableObject {
         guard var n = typing else { return }
         typing = nil
         notedAt = Date()
-        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Its tag and style say it all.
+        if words.isEmpty, typingNew, n.isTransition { words = n.look.name }
         if typingNew {
             if !words.isEmpty {
                 n.text = words
@@ -2074,11 +2169,12 @@ final class EditorModel: ObservableObject {
         } else if let was = note(n.id) {
             let now = words.isEmpty ? was.text : words
             let tall = height.map { $0 > was.height + 0.0005 } ?? false
-            if now != was.text || n.tag != was.tag || n.placement != was.placement || n.link != was.link || tall {
+            if now != was.text || n.tag != was.tag || n.placement != was.placement || n.link != was.link || n.transition != was.transition || tall {
                 changeNote(n.id, "Change Note") {
                     $0.text = now
                     $0.tag = n.tag
                     $0.placement = n.placement
+                    $0.transition = n.transition
                     $0.link = n.link
                     $0.fit(height: height)
                 }
@@ -2150,6 +2246,20 @@ final class EditorModel: ObservableObject {
     /// Where on the screen the picture goes. nil: whoever edits decides. A note being typed keeps it with the words, as one step.
     func placeNote(_ id: UUID, _ placement: Note.Placement?) {
         if typing?.id == id { typing?.placement = placement } else { changeNote(id, "Place Note") { $0.placement = placement } }
+    }
+
+    /// Which transition a Transition note asks for.
+    func styleNote(_ id: UUID, _ style: FilmTransition) {
+        if typing?.id == id { typing?.transition = style } else { changeNote(id, "Change Transition") { $0.transition = style } }
+    }
+
+    /// The app makes these itself, so they are exactly as long as their notes: nothing to guess, and no job. One undo brings the notes back.
+    @discardableResult func useTransitions(_ ids: [UUID]) -> [UUID] {
+        let new = ids.compactMap { note($0)?.transitionLayer(in: length) }
+        guard !new.isEmpty else { return [] }
+        change(new.count == 1 ? "Add Transition" : "Add Transitions") { $0.addLayers(new) }
+        if new.count == 1 { selectLayer(new[0].id) }
+        return new.compactMap(\.note)
     }
 
     /// Opens the small field for the note's link, with the note on the picture and selected.

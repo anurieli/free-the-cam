@@ -160,7 +160,7 @@ struct PauseRow: View {
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .plate(10)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.orange, style: .init(lineWidth: 2, dash: [5, 4])))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.orange, style: .init(lineWidth: 2, dash: [5, 4])).allowsHitTesting(false))
         .contentShape(Rectangle())
         .onTapGesture {
             edit.pause()

@@ -124,7 +124,8 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var writing: [String] = []
     /// The page that opens next starts with the cursor in the title.
     @Published var wantsTitle = false
-    @Published private(set) var photos: [LibraryPhoto] = []
+    /// Also the ones on a drive that isn't plugged in. Screens use `photos`.
+    @Published private var allPhotos: [LibraryPhoto] = []
     @Published private(set) var finished: [FinishedVideo] = []
     @Published private(set) var drives: [LibraryDrive] = []
     @Published private(set) var now = FootageNow()
@@ -144,6 +145,8 @@ final class LibraryModel: ObservableObject {
     @Published var problem: String?
     @Published var question: LibraryQuestion?
 
+    /// The archive that is open. nil: none, and nothing from one is listed.
+    @Published private(set) var inside: String?
     @Published var query = "" { didSet { if query != oldValue { look() } } }
     @Published var filter = LibraryFilter()
     @Published var sort = LibraryFilter.Sort.newest
@@ -181,7 +184,7 @@ final class LibraryModel: ObservableObject {
     private let find: () -> FootageAsking?
     private let old: () async -> [FootageClip]
     private let patience: Double
-    private var takes: [TakeItem] = []
+    @Published private var takes: [TakeItem] = []
     /// Clips that AI made for jobs. They stay with their job, and are B-roll here like any other.
     @Published private(set) var made: [LibraryClip] = []
     /// This Footage can't keep which videos a clip is in.
@@ -225,17 +228,89 @@ final class LibraryModel: ObservableObject {
     /// Without Footage there is no B-roll and there are no photos, so those rooms have no row.
     func has(_ place: LibraryPlace) -> Bool { state != .alone || place == .all || place == .finished || place == .broll && !made.isEmpty }
 
-    /// Every clip, also the ones that stay on a card.
+    /// Every clip, also the ones that stay on a card, and the ones on a drive that isn't plugged in. Screens show `here`.
     var clips: [LibraryClip] { list.clips + list.elsewhere + made }
+
+    // MARK: Archives, and drives that aren't plugged in
+
+    /// A drive that stands apart from the clips: an archive, or anything that isn't plugged in.
+    struct Apart: Identifiable, Equatable {
+        var id: String { name }
+        let name: String, kind: String
+        /// How much is on it. nil: it isn't plugged in, so it can't be opened and nothing about what is on it shows.
+        let count: Int?
+        var isCard: Bool { kind == "Camera card" }
+    }
+
+    /// What is on this Mac and on the drives that are plugged in. An archive is never part of it.
+    var here: [LibraryClip] { seen(in: nil) }
+    /// What the room on screen lists: the same, or what is in the archive that is open.
+    var listed: [LibraryClip] { seen(in: inside) }
+    /// The photos the room on screen lists.
+    var photos: [LibraryPhoto] { photos(in: inside) }
+
+    private func seen(in archive: String?) -> [LibraryClip] { clips.filter { Self.archive($0) == archive && !isOut($0) } }
+    private func photos(in archive: String?) -> [LibraryPhoto] { allPhotos.filter { self.archive($0) == archive && !isOut($0) } }
+
+    /// The archive something is in. nil: it isn't in one.
+    nonisolated static func archive(_ c: LibraryClip) -> String? { c.place == "archive" ? c.drive ?? "Archive" : nil }
+    private func archive(_ p: LibraryPhoto) -> String? { !p.waiting && p.drive != now.libraryName && p.drive == now.archiveName ? p.drive : nil }
+
+    /// Its drive isn't plugged in. A small copy on this Mac doesn't change that.
+    func isOut(_ c: LibraryClip) -> Bool { Self.isOut(c, now) }
+    nonisolated static func isOut(_ c: LibraryClip, _ now: FootageNow) -> Bool { !c.isMade && isOut(c.drive, c.file, c.place, now) }
+    private func isOut(_ p: LibraryPhoto) -> Bool { !p.waiting && Self.isOut(p.drive, p.file, "", now) }
+
+    nonisolated private static func isOut(_ drive: String?, _ file: URL?, _ place: String, _ now: FootageNow) -> Bool {
+        guard let drive else { return false }
+        // What is plugged in isn't known yet, or this Footage can't say.
+        guard now.libraryName != nil || now.archiveName != nil || !now.cards.isEmpty else { return file == nil }
+        let known = [(now.libraryName, now.libraryIn), (now.archiveName, now.archiveIn)].filter { $0.0 == drive }
+        if !known.isEmpty { return !known.contains { $0.1 } }
+        return place == "card" ? !now.cards.contains(drive) : file == nil
+    }
+
+    /// The drives to show beside what a room lists. None while an archive is open.
+    func apart(_ place: LibraryPlace) -> [Apart] {
+        guard inside == nil else { return [] }
+        var found: [(name: String, place: String, isOut: Bool)] = []
+        switch place {
+        case .all, .broll: found = clips.filter { place == .all || $0.sections.contains(Self.broll) }.filter { Self.archive($0) != nil || isOut($0) }.map { (Self.archive($0) ?? $0.drive ?? "", $0.place, isOut($0)) }
+        case .photos: found = allPhotos.filter { archive($0) != nil || isOut($0) }.map { ($0.drive ?? "", archive($0) == nil ? "library" : "archive", isOut($0)) }
+        case .finished: break
+        }
+        return Dictionary(grouping: found, by: \.name).map { name, all in
+            let place = all[0].place, open = all.count { !$0.isOut }
+            return Apart(name: name, kind: place == "archive" ? "Archive" : place == "library" ? "Library drive" : place == "card" ? "Camera card" : "Drive", count: open == 0 ? nil : open)
+        }
+        .sorted { ($0.kind == "Archive" ? 0 : 1, $0.name) < ($1.kind == "Archive" ? 0 : 1, $1.name) }
+    }
+
+    /// Goes into an archive that is plugged in. Nothing happens with one that isn't.
+    func openArchive(_ name: String) {
+        guard isOpenable(name) else { return }
+        go(inside: name)
+    }
+
+    func closeArchive() { if inside != nil { go(inside: nil) } }
+
+    private func isOpenable(_ name: String) -> Bool { !seen(in: name).isEmpty || !photos(in: name).isEmpty }
+
+    private func go(inside new: String?) {
+        (inside, query, filter) = (new, "", LibraryFilter())
+        (picked, pickedFrom) = ([], nil)
+        look()
+    }
+
     var hasFootage: Bool { state != .alone }
     func clip(_ id: String?) -> LibraryClip? { id.flatMap { id in clips.first { $0.id == id } } }
 
     func count(_ place: LibraryPlace) -> Int {
         switch place {
-        case .all: return clips.count
-        case .broll: return clips.count { $0.sections.contains(Self.broll) }
+        case .all: return here.count
+        case .broll: return here.count { $0.sections.contains(Self.broll) }
         case .finished: return finished.count
-        case .photos: return photos.count
+        case .photos: return photos(in: nil).count
         }
     }
 
@@ -338,7 +413,7 @@ final class LibraryModel: ObservableObject {
     private func load(_ mine: Int) async {
         guard let footage else {
             state = .alone
-            (trouble, isOld, now, drives, photos, ideas) = (nil, false, FootageNow(), [], [], [])
+            (trouble, isOld, now, drives, allPhotos, ideas) = (nil, false, FootageNow(), [], [], [])
             return showTakes()
         }
         var new = LibraryList()
@@ -367,9 +442,10 @@ final class LibraryModel: ObservableObject {
         let (w, p, d, n) = (try? await words, try? await pictures, try? await all, try? await notes)
         guard mine == loads, !Task.isCancelled else { return }
         if let w { hear(w) }
-        if let p { photos = p }
+        if let p { allPhotos = p }
         if let d { take(d) }
         if let n { ideas = n }
+        tidy()
         look()
     }
 
@@ -395,6 +471,9 @@ final class LibraryModel: ObservableObject {
         let was = now
         guard new != was else { return }
         now = new
+        // A drive that was pulled out takes its clips with it at once.
+        tidy()
+        look()
         if was.importing && !new.importing || (was.libraryIn, was.archiveIn) != (new.libraryIn, new.archiveIn) || was.cards != new.cards { reload() }
     }
 
@@ -443,10 +522,11 @@ final class LibraryModel: ObservableObject {
 
     /// Nothing points at a clip that is gone.
     private func tidy() {
-        let ids = Set(clips.map(\.id))
-        picked.formIntersection(ids)
-        if let id = open, !ids.contains(id) { closeAll() }
-        if let s = filter.section, !s.isEmpty, !clips.contains(where: { $0.sections.contains(s) }) { filter.section = nil }
+        if let name = inside, !isOpenable(name) { inside = nil }
+        let listed = listed
+        picked.formIntersection(Set(listed.map(\.id) + photos.map(\.id)))
+        if let id = open, clip(id).map(isOut) ?? true { closeAll() }
+        if let s = filter.section, !s.isEmpty, !listed.contains(where: { $0.sections.contains(s) }) { filter.section = nil }
     }
 
     private func findFinished() {
@@ -472,7 +552,7 @@ final class LibraryModel: ObservableObject {
     /// Searches away from the main thread, a moment after the last letter.
     private func look() {
         looking?.cancel()
-        let query = query, clips = clips, said = said, plain = plainSaid
+        let query = query, clips = listed, said = said, plain = plainSaid
         if LibrarySearch.words(query).isEmpty { return hits = clips.map { .init(clip: $0, moment: nil) } }
         looking = Task {
             try? await Task.sleep(for: .milliseconds(120))
@@ -525,7 +605,8 @@ final class LibraryModel: ObservableObject {
         if place != shown {
             filter = LibraryFilter()
             closeAll()
-            (picked, pickedFrom, query) = ([], nil, "")
+            (picked, pickedFrom, inside, query) = ([], nil, nil, "")
+            look()
         }
         let first = shown == nil
         shown = place
@@ -535,6 +616,7 @@ final class LibraryModel: ObservableObject {
     func leave() {
         closeAll()
         (shown, card, question, showsDrives) = (nil, nil, nil, false)
+        closeArchive()
     }
 
     private func closeAll() {
@@ -544,6 +626,10 @@ final class LibraryModel: ObservableObject {
 
     func openClip(_ id: String, at time: Double? = nil, play: Bool = true) {
         guard let clip = clip(id) else { return }
+        if isOut(clip) {
+            closeAll()
+            return problem = "\(clip.drive ?? "Its drive") isn't connected. Plug it in to open \(clip.label)."
+        }
         start = time
         open = id
         player.load(clip.plays, spare: clip.preview, length: clip.length, at: time, play: play)
@@ -584,7 +670,7 @@ final class LibraryModel: ObservableObject {
 
     /// True when Esc closed something.
     func back() -> Bool {
-        if question != nil { question = nil } else if card != nil { putOffTakes() } else if showsDrives { showsDrives = false } else if open != nil || watching != nil || photo != nil { closeAll() } else if !picked.isEmpty { pickNone() } else if !query.isEmpty { query = "" } else { return false }
+        if question != nil { question = nil } else if card != nil { putOffTakes() } else if showsDrives { showsDrives = false } else if open != nil || watching != nil || photo != nil { closeAll() } else if !picked.isEmpty { pickNone() } else if !query.isEmpty { query = "" } else if inside != nil { closeArchive() } else { return false }
         return true
     }
 
@@ -939,12 +1025,11 @@ final class LibraryModel: ObservableObject {
 
     struct DriveLine: Equatable { let name: String, text: String, isIn: Bool }
 
-    /// The library drive, and whether clips still play without it. Says so only when it is true.
+    /// The library drive, and what is missing without it.
     var driveLine: DriveLine? {
         guard state == .ready, let name = now.libraryName else { return nil }
         if now.libraryIn { return .init(name: name, text: "Plugged in.", isIn: true) }
-        let stuck = clips.count { $0.plays == nil }
-        let text = clips.isEmpty ? "Not plugged in." : stuck == 0 ? "Not plugged in. Everything still opens from previews on this Mac." : "Not plugged in. \(stuck) clip\(stuck == 1 ? " needs" : "s need") a drive to play."
+        let text = clips.contains { $0.drive == name && isOut($0) } ? "Not plugged in. Plug it in to see its clips." : "Not plugged in."
         return .init(name: name, text: text, isIn: false)
     }
 }

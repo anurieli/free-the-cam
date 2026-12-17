@@ -16,11 +16,16 @@ Find, name, sort and trash what you recorded.
 - If Footage has copies of takes that are being deleted, the person picks: only from OpenCam, which is the default, or everywhere. The question lists what goes and how much space it takes, with a warning in red.
 - Everywhere runs Footage's own `footage trash`, which checks that each copy is byte for byte the same, and moves it to the Trash. Footage's copies go first. If one can't, nothing is deleted. Put it back brings back both.
 - Nothing on a camera's card is touched. Only the person's click does this, never an agent. A Footage that can't do it isn't asked, and then this isn't offered.
-- Takes are cards in the Cutting room: the picture fills the card, the length is in a corner, and the version of the finished video (v2) in another once there is one. Nothing else lies on the picture until the mouse is on it.
+- Takes are cards in the Cutting room: the picture fills the card, the length is in a corner, the version of the finished video (v2) in another once there is one, and how many [versions](../editing/versions.md) you saved in a third. Nothing else lies on the picture until the mouse is on it.
 - Parts recorded into a take are not takes of their own.
 - Right-clicking a take and its "..." button show the same menu. With several selected, it applies to all of them. A project has one too.
 - Moving takes to another project moves their parts, edits and exports, also what another program exported from them, like a reel from Claude. Files are renamed, never copied, all or nothing. If the Mac stops halfway, the next start puts them back. Move back undoes it.
 - Deleting a project asks first. It is refused while a take in another project plays something in it.
+- Projects are folders in a row at the top of the Cutting room: All Takes, Unsorted, each project, then New Project. Each says how many takes it has. The one shown is filled.
+- A take is in exactly one project, because a project is a real folder on disk. Overlap, like a series that is also motivational, is what tags are for.
+- All Takes lists every take, newest first, and each card says its project. It only changes what is listed: new takes and imports still go to the project picked last, which Record's button shows.
+- Dropping a take on a folder moves it there. If it is one of the selected takes, all selected takes move. All Takes takes no drops.
+- Right-clicking a folder renames it, shows it in Finder or moves it to the Trash, with the same questions as the project menu.
 - Takes with no project are called Unsorted. Their folder is still `Inbox.ftc`, so nothing that points to it breaks.
 - Footage lists every take where it is, with List takes in Footage on in Settings (it is on at first). Nothing is copied, and Footage only reads a take: it can't move or delete one. It hears about takes that are new, gone, moved or renamed, never about cuts. If it can't be told, nobody is bothered: the log says why.
 - Listing a take has Footage write down its words on the Mac, then send them and four pictures to Claude for a summary. Settings and How to say so. Turning the switch off stops that at once.
@@ -30,8 +35,9 @@ Find, name, sort and trash what you recorded.
 
 1. Open the Cutting room, on the left. Click a take to edit it, or use the arrow keys and Return. Right-click a take, or click its three dots, to show it in Finder, see its exports, save the finished video to a folder, move it or trash it.
 2. Cmd-click or Shift-click to pick several takes.
-3. Pick a project at the top. New takes are saved in it.
-4. To trash a take, click the trash can. You are asked first, and Put it back brings it back.
+3. Click a project folder at the top to see its takes, or All Takes to see everything. New takes are saved in the project you picked.
+4. To move takes, drag one onto a folder. Cmd-click several first to move them together.
+5. To trash a take, click the trash can. You are asked first, and Put it back brings it back.
 
 ## Decisions
 
@@ -48,8 +54,9 @@ Find, name, sort and trash what you recorded.
 | 2026-12-07 | Nobody knew what Inbox.ftc was. | It is shown as Unsorted, and How to explains it. |
 | 2026-12-13 | The take menu had Fix Stretched Picture, a rare repair that did nothing on a click, and Send to Footage, which most people can't use. | Fix Stretched Picture is only on the picture in the editor. Send to Footage is only the switch in Settings. |
 | 2026-12-15 | Takes were missing from Footage unless every one was copied there, and copying had filled the disk. | Footage lists them where they are, with no second copy. Copying is a separate switch, still off (ARI-639). |
+| 2026-12-17 | Ariel wanted folders to organize what he filmed, and didn't know projects existed: they were hidden behind one small button. | Projects are a row of folders with counts, All Takes shows everything, and takes are dragged onto a folder. One project per take, Ariel's pick. |
 | 2026-12-12 | A reel Claude left in a take's exports stayed behind when the take moved or went to the Trash. | Any export of the take, by its name, goes with it. |
 
 ## Code
 
-`TakeLibrary`, `TakesList` and `TakeActions`. A title is saved in the take's edit: see [FORMAT.md](../../FORMAT.md).
+`TakeLibrary`, `TakesList`, `ProjectFolders` and `TakeActions`. A title is saved in the take's edit: see [FORMAT.md](../../FORMAT.md).

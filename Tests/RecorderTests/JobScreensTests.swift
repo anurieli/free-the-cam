@@ -251,15 +251,35 @@ final class JobScreensTests: XCTestCase {
             .init(.tool, "Tried to reach example.com, which jobs can't", wrong: true), .init(.render, "Rendered version 2", got: "1:42, 1080 by 1920", seconds: 252)]
         for s in steps { try JobLog.add(s, to: main.log) }
         try Data("Opens on **the first camera I bought was the wrong one**. The warm-up before it is out.\n\nThe window line is covered with your own clip. Nothing was bought or made for it.\n\n## Could not do\n\nNo clear picture of a lens in your footage, so that line stays on you.\n".utf8).write(to: main.summary)
+        // One that laid its work on the take, and made no file.
+        let overlays = try make("Make the overlays my notes ask for", 1, ago: 5000) { j in
+            j.state = .toReview; j.worked = 240; j.money.claude = 0.52
+            j.overlays = .init(notes: [.init(id: "a", text: "Open it with a bar door")], whole: false)
+            j.overlays?.laid = ["x": ["1", "2"]]
+        }
+        var e = (try? Edit.load(for: movies[1])) ?? Edit(), t = e.timeline ?? Timeline(), door = Layer(.transition, start: 0, end: 3, by: overlays.id), words = Layer(.caption, start: 1, end: 5, by: overlays.id)
+        door.transition = .barDoor
+        words.words = "Only what you asked for"
+        t.frame = .wide
+        t.layers = [door, words]
+        e.timeline = t
+        try e.save(for: movies[1])
+        try Data("The film opens with your bar door, over the whole frame.\n".utf8).write(to: overlays.summary)
         jobs.refresh()
-        for _ in 0..<100 where jobs.all.count < 7 { try await Task.sleep(for: .milliseconds(50)) }
-        XCTAssertEqual(jobs.all.count, 7)
-        for (name, w, size) in [("jobs", Wallpaper.dusk, CGSize(width: 1440, height: 900)), ("job", .dusk, CGSize(width: 1440, height: 900)), ("job", .night, CGSize(width: 1440, height: 900)), ("jobs", .dune, CGSize(width: 1180, height: 760)), ("jobs", .dusk, Fit.smallest), ("job", .dusk, Fit.smallest), ("question", .dusk, CGSize(width: 1440, height: 900))] {
+        for _ in 0..<100 where jobs.all.count < 8 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(jobs.all.count, 8)
+        for (name, w, size) in [("jobs", Wallpaper.dusk, CGSize(width: 1440, height: 900)), ("job", .dusk, CGSize(width: 1440, height: 900)), ("job", .night, CGSize(width: 1440, height: 900)), ("jobs", .dune, CGSize(width: 1180, height: 760)), ("jobs", .dusk, Fit.smallest), ("job", .dusk, Fit.smallest), ("laid", .dusk, CGSize(width: 1440, height: 900)), ("laid", .dusk, Fit.smallest), ("question", .dusk, CGSize(width: 1440, height: 900))] {
             Look.shared.pick(w)
             model.room = .jobs
             jobs.close()
             if name == "job" { jobs.open(main.id); jobs.page?.opened = ["open"] }
             if name == "question" { jobs.open(ask.id) }
+            if name == "laid" {
+                jobs.open(overlays.id)
+                for _ in 0..<100 where jobs.page?.playsTake != true { try await Task.sleep(for: .milliseconds(50)) }
+                XCTAssertEqual(jobs.page?.laid, 2)
+                XCTAssertEqual(jobs.page?.playsTake, true)
+            }
             try await Task.sleep(for: .seconds(0.5))
             let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
             let needs = NSHostingController(rootView: view).sizeThatFits(in: size)

@@ -19,7 +19,8 @@ package extension FootageRoom {
         let all = try await list(), words = LibrarySearch.words(q.words)
         let clips = (all.clips + all.elsewhere).filter { c in
             // An id with a slash is a path.
-            !c.id.contains("/") && (!q.unused || c.usedIn.isEmpty) && (q.section.map { s in c.sections.contains { LibrarySearch.plain($0) == LibrarySearch.plain(s) } } ?? true)
+            // One on a drive that isn't plugged in would lay an empty picture over the video.
+            !c.id.contains("/") && (c.file != nil || c.drive == nil) && (!q.unused || c.usedIn.isEmpty) && (q.section.map { s in c.sections.contains { LibrarySearch.plain($0) == LibrarySearch.plain(s) } } ?? true)
         }
         guard !words.isEmpty else { return clips.prefix(q.limit).map { Self.hit($0, []) } }
         // A Footage from before its transcripts could be read can still search them.

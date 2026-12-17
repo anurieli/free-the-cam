@@ -1,10 +1,10 @@
 # Layers
 
-Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sounds. Claude adds them, and each stays its own piece, so the person can move, trim, change or delete one without making the video again.
+Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transitions and sounds. Claude adds them, and each stays its own piece, so the person can move, trim, change or delete one without making the video again.
 
 ## Rules
 
-- There are six kinds, each with its own row under the timeline and its own color. A row with nothing in it doesn't show. It isn't a free multitrack: no rows to add, name or stack.
+- There are seven kinds, each with its own row under the timeline and its own color. A row with nothing in it doesn't show. It isn't a free multitrack: no rows to add, name or stack.
 - A layer shows in four places: a chip in the words, a bar under the timeline, an outline on the picture, and its panel. Selecting it in one selects it in all, solid in its color.
 - Chips never make the words hard to read. When there are many, they are dots, and only the selected one is written out. The words it covers are underlined.
 - Dragging a bar moves it, and dragging an end trims it. One drag is one Undo. Trimming the start of B-roll keeps the same moment showing.
@@ -19,19 +19,37 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 - B-roll holds the library clip's id, never a path or a copy.
 - B-roll lies over a whole sentence, and the voice goes on underneath. **Footage**, at the top, opens the library beside them: the same list as the Library, with search, sections and Not used yet, and In this video for what is there already. In a small window it takes the words' place until it's closed.
 - The Footage panel has All footage, Assets and In this video. It stays open from take to take until Footage is clicked again. Selecting a layer shows its settings in the same place, and the panel comes back after.
-- A picture or a video can be dropped from Finder on the picture, the timeline or the panel. On the picture it shows where it was dropped, from the playhead. On the timeline it starts where it was dropped, in the middle of the picture. On the panel, or beside the picture, it is only kept.
+- An archive is one line above the clips there, and opens with a click. One that isn't plugged in says Not connected. A clip in this video whose drive isn't plugged in says so under In this video.
+- A picture or a video can be dropped from Finder on the picture, the timeline or the panel. On the picture it shows where it was dropped, from the playhead. On the timeline it starts where it was dropped, in the middle of the picture. Where the take is split, it goes in between instead: see [Arrange](arrange.md). On the panel, or beside the picture, it is only kept.
+- While something is dragged over the timeline, a dashed outline and Lies on top show where it would cover the take. How long a file from Finder is isn't known until it is dropped, so then there is only a line.
 - A picture shows for 10 seconds of the finished video, also when there are cuts in between. A video shows for its own length, with its sound off.
 - What is dropped is copied into the project's assets, once, also when it has another name. The original stays. Undo takes it off the video and leaves it in the assets.
 - Files dropped together come one after another, in one Undo. What the app can't show is left out, and it says so.
 - A clip from the library that is dropped keeps its id and isn't copied.
-- The panel says what the next clip will cover before anything is clicked: the words that are selected, the B-roll that is selected (then it's swapped), or the sentence at the playhead. A part that was cut or added can't be covered.
+- Cover lays a clip over the words that are selected, takes the place of the B-roll that is selected, or else covers the sentence at the playhead. A part that was cut or added can't be covered, and a click says so.
+- The clips get the panel. Nothing explains itself in a line that is always there: the help is behind the ? at the top, the tags are one row that scrolls sideways, Cover is on the clip's picture, and a running job is one line.
+- The words, the video and the panel are resized with a handle in the gap between them, and the timeline with the one above it. All of them look the same: a white bar that shows on any wallpaper, brighter and thicker under the mouse and while it is dragged. Sizes stay from take to take, no part gets too narrow to use, and a double-click puts back the usual size.
 - Dragging a clip onto the words marks the sentence it would cover. Nothing else that is dragged there is taken.
 - One sentence has one clip over the same seconds: another takes its place. A clip that is shorter than the sentence covers its first part, and the app says so. It never loops or slows down.
 - A clip that was found by its words starts at the moment they were said.
 - The panel plays from the small preview when the drive is out. An export wants the original, and names the drive before it starts.
 - Laying a clip over a take adds the take to the clip's Used in. When the last one goes, or the take is trashed, it's taken off. If Footage is too old for that, or isn't there, the layer works all the same.
-- **Nothing fits? Make one** comes after the person's own footage, never before it. It shows the likely cost before the click, and that the person's KIE credits pay it. It starts a [job](../jobs.md), so it's off until Let Claude work in the background is on. With no KIE key it says where to set one.
+- **Nothing fits? Make one**, the sparkles beside the search, comes after the person's own footage, never before it. It shows the likely cost before the click, and that the person's KIE credits pay it. It starts a [job](../jobs.md), so it's off until Let Claude work in the background is on. With no KIE key it says where to set one.
 - A clip made with AI always says Made by AI, in the panel and in the Library. Make Another makes a new one in the same place, and the old one stays in the Library.
+
+### Transitions
+
+- A transition opens the film: Bar door (two black panels part, one up and one down), Fade, Blur or Push in.
+- The app draws it over the whole finished frame, whatever its shape, on top of every other layer, in the preview and the export. It has no place or size, so it can't cover only a part.
+- It lasts from its start to its end, exactly, and leaves nothing behind. When part of it is cut, it still opens fully by its end.
+- It comes from a note with the tag Transition. The styles are on the note's card, where the places are for other notes, with Use now beside them. A style that wasn't picked is read from the note's words. A note with no end makes it 2 seconds long.
+- Its panel has the four styles.
+
+- Captions are never a sentence. They come one word at a time, or as rows of one word each, five at most. Rows build up as they are said and don't move, and the sixth word starts over.
+- A word shows when it is said, from the transcript, also after cuts. Without a transcript the words share the time by their length.
+- Words that matter are larger and in the style's accent: starred ones and numbers. With no stars, also a short list of power words, and in five words without any, the longest real one. It's a basic pick for now. Claude's stars are better.
+- Small, Medium and Large are shares of the picture's shorter side, so they look alike in a wide and a tall video. A word that is too wide gets smaller, and is never broken.
+- The styles: Editorial (Inter with gold Instrument Serif Italic), Magazine (Plus Jakarta Sans with white Playfair Display Italic), Soft pill (Manrope on a yellow pill) and Warm serif (DM Sans with peach Fraunces Italic). A caption from before 1.91 in an older style stays as it was.
 
 ## How to
 
@@ -43,7 +61,12 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 6. To show a picture or a video of your own, drag it from Finder onto the picture or the timeline. Drag it to move it. It is also under Footage, Assets.
 7. To cover a sentence, click Footage at the top, then drag a clip onto the sentence. Or click a word, then Cover.
 8. To put another clip there, select it and click Swap Clip.
-9. If nothing fits, click Nothing fits? Make one, say what it should show, and check the cost.
+9. To open the film with a transition, write a note where it starts, pick Transition and a style, end the note where the film should be open, and click Use now.
+10. If nothing fits, click the sparkles beside the search, say what it should show, and check the cost.
+11. For captions, open the Overlays tab, pick Show, Size and Style, and click Add Captions. To give them all another look, pick again and click Change All.
+12. To change one, click it. Put stars around a word, like `*this*`, to make that the large one.
+
+    ![Caption styles](caption-styles.png)
 
 ## Decisions
 
@@ -59,6 +82,11 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 | 2026-12-15 | Nobody could see which clips were already in a video. | In this video, Not used yet, and Used in, which Footage keeps in the clip's own note. |
 | 2026-12-15 | A made clip could cost money by surprise, or be taken for real footage. | The cost before the click, the job's limit checked by the app and not by Claude, and Made by AI wherever it shows. |
 | 2026-12-16 | Only Claude could put a picture or a file over a take, and the footage panel closed with each take. | Drop files on the picture, the timeline or the panel, with the project's own assets. The panel opens from the top bar and stays (ARI-705). |
+| 2026-12-17 | The help, the tags, what is covered and Make one left a sliver for the clips, and the panel could not be made wider. | All of that is behind a ?, on one row or on the clip. Handles resize the words, the video and the panel (ARI-713). |
+| 2026-12-17 | A transition could only be a clip somebody made, so it had a shape of its own and left the sides of the film open. | Transition is a kind the app draws itself, on the finished frame (ARI-715). |
+| 2026-12-17 | Ariel: "Where is room expansion...." The handles were there and too faint to find, and in a small window the Footage panel lay over its own. | One clear handle everywhere, and the panel is never narrower than what is in it (ARI-718). |
+| 2026-12-17 | Captions only had system fonts and looked plain next to our edits. | Caption font kits come from the AI jobs reel edit (Dec 15): elegant open fonts, sentence case, soft shadow, accent only on numbers and the key word. |
+| 2026-12-17 | Ariel: "Well, I never wanted it to be a sentence." Captions were whole sentences, with a Stacked checkbox that put up to three words on a line. | One word at a time, or up to five rows of one word each, in three sizes, with the words that matter larger. Add Captions does the whole video (ARI-721). |
 
 ## Not yet
 
@@ -77,5 +105,9 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 B-roll: `Cover.swift` in `Editing` is a clip laid over a sentence. In the app, `EditorModel+Broll.swift` decides what it covers, `FootagePanel.swift` is the panel and what a job that makes a clip is asked, and the drop is in `TranscriptView.swift`. `AppModel+Covers.swift` gives layers their files and keeps Used in, and `MadeClips.swift` reads the jobs' clips. Tests: `CoverTests`, `LibraryCoverTests`, `BrollEditorTests`.
 
 Dropping: `ProjectAssets.swift` in `Document` keeps the files, `EditorModel+Assets.swift` is the drops and where each thing goes, and `Timeline.place` in `Layers.swift` finds the 10 seconds. Tests: `DropTests`.
+
+Sizes: `EditorColumns.swift` has the widths and the handle, and `StageLayout` keeps them within the window. Tests: `ColumnTests`.
+
+Transitions: `FilmTransition.swift` in `Document`, drawn in `LayerDrawing.swift`. Tests: `OverlayGuardTests`.
 
 Tests of layers: `LayerTests`, `LayerRenderTests`, `LayerEditorTests`, `AgentTests.testLayers`, and `LayerSpeedTests`, which prints numbers when `LAYER_SPEED` is set.

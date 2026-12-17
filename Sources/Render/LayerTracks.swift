@@ -7,7 +7,7 @@ struct LaidLayers {
     var draws: [LayerDraw] = []
     var sounds: [AVMutableAudioMixInputParameters] = []
 
-    private static let order: [Layer.Kind] = [.zoom, .broll, .picture, .graphic, .caption]
+    private static let order: [Layer.Kind] = [.zoom, .broll, .picture, .graphic, .caption, .transition]
     static func rank(_ l: Layer) -> Int { l.kind.flatMap { order.firstIndex(of: $0) } ?? order.count }
 
     /// `whole` divided wherever a layer starts or stops, so a layer's file is only read while it shows. A part passed through as it is stays whole.
@@ -50,11 +50,25 @@ extension EditMedia {
             heard[i].input.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0, timeRange: CMTimeRange(start: end - fade, duration: fade))
         }
 
+        var spoken: [String: SpokenCaption] = [:]
+        let clock = Timeline.clock(pieces)
         for r in runs {
             let l = r.layer
             func add(_ source: LayerDraw.Source) { laid.draws.append(.init(layer: l, source: source, start: r.start, end: r.end, played: r.played)) }
             if l.kind == .zoom { add(.zoom); continue }
+            if l.kind == .transition {
+                let total = runs.filter { $0.layer.id == l.id }.map { $0.played + $0.length }.max() ?? r.length
+                laid.draws.append(.init(layer: l, source: .transition, start: r.start, end: r.end, played: r.played, total: total))
+                continue
+            }
             if LayerMedia.key(l) == nil {
+                if l.showsWords != nil {
+                    // The same caption in all its parts, with each word when it is said.
+                    let one = spoken[l.id] ?? SpokenCaption(l, size: size, times: SpokenCaption.said(l, in: said).map { clock(l, $0) })
+                    spoken[l.id] = one
+                    if let one { add(.spoken(one)) }
+                    continue
+                }
                 if let words = LayerDraw.words(l, size: size) { add(.words(words)) }
                 continue
             }
@@ -70,11 +84,20 @@ extension EditMedia {
                     i = lanes.count - 1
                 }
                 let frame = CMTime(seconds: 1 / Double(max(track.nominalFrameRate, 10)), preferredTimescale: 48000)
-                let from = min(range.start + Self.time(l.from + r.played), range.end - frame)
+                let loops = layerMedia(l)?.loops == true
+                var into = l.from + r.played
+                if loops { into = into.truncatingRemainder(dividingBy: range.duration.seconds) }
+                let from = min(range.start + Self.time(into), range.end - frame)
                 let part = CMTimeRange(start: from, duration: min(place.duration, range.end - from))
                 try lanes[i].track.insertTimeRange(part, of: track, at: place.start)
+                var has = place.start + part.duration
+                while loops, has < place.end {
+                    let more = CMTimeRange(start: range.start, duration: min(range.duration, place.end - has))
+                    try lanes[i].track.insertTimeRange(more, of: track, at: has)
+                    has = has + more.duration
+                }
                 // Longer than its clip: the last frame stays.
-                if part.duration < place.duration {
+                if !loops, part.duration < place.duration {
                     let rest = place.duration - part.duration, last = place.start + part.duration
                     try lanes[i].track.insertTimeRange(CMTimeRange(start: range.end - frame, duration: frame), of: track, at: last)
                     lanes[i].track.scaleTimeRange(CMTimeRange(start: last, duration: frame), toDuration: rest)

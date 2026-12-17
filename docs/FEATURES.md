@@ -85,11 +85,12 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [All footage](features/library.md) | Every clip Footage has, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
-| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac when the drive is out | Built, tested |
+| [All footage](features/library.md) | Every clip that can be opened now and isn't in an archive, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
+| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac if the file can't be read | Built, tested |
 | [Describe a clip again](features/library.md) | Claude writes its title, description and sections again. What you typed stays | Built, tested |
 | [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
 | [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash | Built, tested |
+| [Archives apart](features/library.md) | An archive is one line above the footage, and opens with a click. A drive that isn't plugged in says Not connected, and nothing on it shows anywhere | Built, tested, not tried with a real drive |
 | [B-roll](features/library.md) | Only B-roll, and what isn't used yet. The clips Claude made for you are here too, marked Made by AI. Used in follows the takes a clip lies over | Written, not built yet |
 | [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
 | [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
@@ -112,6 +113,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Timeline and playing](features/editing/basics.md) | Play with the cuts skipped, show the original, move the playhead, zoom, an overview strip, and a handle to change its height | Built |
 | [Cut, split and delete](features/editing/basics.md) | Cut from here to there, split, delete a part, or keep a cut with Don't cut | Built |
 | [Undo history](features/editing/basics.md) | Undo and redo everything, 10 steps or as many as you set, kept after you quit | Built |
+| [Save a version](features/editing/versions.md) | Save version, or `Cmd+S`, keeps the whole edit under a name: cuts, notes, layers, color, sound, frame and parts | Built |
+| [Go to another version](features/editing/versions.md) | The menu beside it opens any version, and saves what you changed first. Rename and delete there. A take says "3 versions" in All footage and the Cutting room | Built |
 | [Move and duplicate parts](features/editing/arrange.md) | Hold Cmd or Shift and drag a part, or use the right-click menu. Duplicate with `Cmd+D` | Built |
 | [Trim a part](features/editing/arrange.md) | Drag a part's edges to make it shorter or longer | Built |
 | [Show or hide cuts](features/editing/arrange.md) | Hide the red cuts so the timeline shows only what is in the video | Built |
@@ -192,10 +195,13 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
-| [Overlays](features/editing/overlays.md) | The last stage: Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut, as your notes ask. Its own tab with the notes, Make Overlays and what Claude made. It shows every note Claude will get, then works in the background and lays only those on the take as layers, and each note goes away when its overlay lands | Built, tested. One real job made its overlays. That notes go away: not tried with Claude yet |
-| [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, and take back all of a job at once. | Built |
+| [Overlays](features/editing/overlays.md) | The last stage: Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut, as your notes ask. Its own tab with the notes, Make Overlays and what Claude made. It shows every note Claude will get, then works in the background and lays only those on the take as layers, and each note goes away when its overlay lands. Claude shows real posts, and can't finish before it has looked at the result | Built, tested. One real job made its overlays, before 1.85. The look at the frames and the real posts: not tried with Claude yet |
+| [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Captions come one word at a time or in rows of one word each, in four font styles and three sizes. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, and take back all of a job at once. | Built |
+| [Transitions](features/editing/layers.md#transitions) | Opens the film with Bar door, Fade, Blur or Push in, over the whole frame in any shape, as long as your note. Tag a note Transition, then Use now | Built, tested |
 | [Footage beside the editor](features/editing/layers.md) | A panel with your library and this project's assets. It opens from Footage at the top, and stays open in the next take | Built |
 | [Drop a picture or a video](features/editing/layers.md) | From Finder or the panel onto the picture, the timeline or the panel. A picture shows for 10 seconds where it was dropped. Each file is kept once in the project's assets | Built |
+| [Resize the editor's parts](features/editing/layers.md) | Drag the white handles between the words, the video and the Footage panel, and above the timeline. The sizes stay from take to take | Built, tested |
+| [Drop between two parts](features/editing/arrange.md) | Drop a clip or a picture where the take is split and it goes in between, with its own sound, and the rest plays later. The timeline shows which it will be while you drag | Built, tested |
 | [Cover with B-roll](features/editing/layers.md) | Your library beside the words. Drag a clip onto a sentence, or click Cover, and swap it later. Nothing is copied | Written, not built yet |
 | [Make a clip with AI](features/editing/layers.md) | Nothing fits? Say what it should show, see the likely cost, and a job makes it with your KIE key and lays it over the same words. Make Another | Written, not built yet. No real clip made |
 | [Overlay instructions and lessons](features/editing/overlays.md) | How you want overlays made, and every note you gave on a result, in the Training folder. Claude reads both first and adds the lessons itself | Built |
@@ -219,7 +225,12 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch, on Settings, AI, Learning | Built |
 | [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
 | [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
+| [Versions through Claude](features/editing/versions.md) | `list_versions`, `save_version` and `switch_version`. The last two need Let agents edit directly and the app open | Built, not run from Claude itself |
 | [Agents add layers](features/editing/agents.md) | `get_layers` and `set_layers`: Claude lays what it made over your take, only from its own job's folder | Built |
+| [Agents show real posts](features/editing/overlays.md) | `capture_post`: a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, for a job's overlays. No account | Built, tested on one real post of each |
+| [Agents get real GIFs](features/editing/overlays.md) | `get_gif`: finds a GIF or a meme on GIPHY and Tenor, or takes the one on a page, for a job's overlays. It moves, and plays again when it ends | Built, tested on the real sites |
+| [Agents get real sounds](features/editing/overlays.md) | `find_sound`: finds a line or an effect on Myinstants and YouTube, or takes it from a link, and keeps only the words asked for. `check_layers` measures it against your voice | Built, tested on the real sites and in a real job |
+| [Agents look at their work](features/editing/overlays.md) | `check_layers`: the finished video's own frames with the layers on them, and what the app finds wrong | Built, tested |
 | [Agents search your footage](features/editing/agents.md) | `search_footage`: Claude looks through your own clips first, by title, tag and what was said. It never gets a file's place | Built, tested |
 | [Agents edit](features/editing/agents.md) | Let agents edit directly. What Claude cut is in Items, with one button to undo it all | Built |
 | [Agents record](features/editing/agents.md) | Let agents start recordings, off until you turn it on. The window comes to the front and counts down from 3 | Built |
@@ -241,6 +252,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). Takes with no project are Unsorted. Move takes between them, with Move back | Built |
+| [Project folders](features/saving/takes.md) | Across the top of the Cutting room: All Takes, Unsorted and each project, with counts. Click to see one, drag one or several takes onto a folder to move them | Built |
 | [Delete](features/saving/takes.md) | Trash a take, several, or a project. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |

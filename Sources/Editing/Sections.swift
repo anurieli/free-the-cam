@@ -50,6 +50,15 @@ package extension Timeline {
         cuts = cuts.enumerated().sorted { ($0.element.start, $0.offset) < ($1.element.start, $1.offset) }.map(\.element)
     }
 
+    /// Puts footage in before `target`, one after the other, and cuts nothing. nil: at the end. What follows plays later.
+    @discardableResult mutating func insert(_ all: [(name: String, fill: Fill)], before target: Section?, in length: Double) -> [UUID] {
+        all.map { one in
+            let new = Cut(start: 0, end: 0, why: one.name, fill: one.fill)
+            put(new, before: target, in: length)
+            return new.id
+        }
+    }
+
     /// What is put in somewhere else. The recording stays as it is, so it's only shown there.
     private func content(of s: Section) -> Fill? {
         switch s {

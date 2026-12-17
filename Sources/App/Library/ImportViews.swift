@@ -135,11 +135,9 @@ private struct ClipRow: View {
                 Text([clip.filmed.map { $0.formatted(date: .abbreviated, time: .shortened) }, clip.length > 0 ? clockText(clip.length) : nil, clip.camera]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "   "))
                     .font(.system(size: 12)).foregroundStyle(.quiet).lineLimit(1)
-                if clip.file == nil, let drive = clip.drive { Text("Plug in \(drive) to import this").font(.system(size: 12)).foregroundStyle(Kit.amber) }
             }
             Spacer(minLength: 0)
         }
-        .opacity(clip.file == nil ? 0.6 : 1)
     }
 }
 
@@ -149,25 +147,38 @@ struct FootageSheet: View {
     @State private var picked: Set<String> = []
 
     private var ready: [URL] { (clips ?? []).filter { picked.contains($0.id) }.compactMap(\.file) }
-    /// Drives to plug in.
-    private var away: [String] { Set((clips ?? []).filter { $0.file == nil }.compactMap(\.drive)).sorted() }
+    /// The archive that is open.
+    @State private var inside: String?
+    private var here: [FootageClip] { (clips ?? []).filter { $0.file != nil && ($0.archived ? $0.drive : nil) == inside } }
+    /// Archives, and drives that aren't plugged in.
+    private var apart: [(name: String, kind: String, count: Int?)] {
+        Dictionary(grouping: (clips ?? []).filter { $0.drive != nil && ($0.archived || $0.file == nil) }, by: { $0.drive ?? "" }).map { name, all in
+            let open = all.count { $0.file != nil }
+            return (name, all[0].archived ? "Archive" : "Drive", open == 0 ? nil : open)
+        }
+        .sorted { $0.name < $1.name }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Import from Footage").font(.system(size: 17, weight: .bold))
             Text("Pick clips to copy into \(model.library.shownName). Footage keeps its own.").foregroundStyle(.quiet)
-            if !away.isEmpty { Text("\(away.joined(separator: " and ")) \(away.count == 1 ? "isn't" : "aren't") plugged in, so some clips can't be imported now.").foregroundStyle(Kit.amber) }
+            if let inside {
+                Button { self.inside = nil } label: { Label("All clips", systemImage: "chevron.left") }.buttonStyle(.pill).help("Leaves \(inside).")
+            } else {
+                ForEach(apart, id: \.name) { d in DriveRow(name: d.name, kind: d.kind, count: d.count.map { "\($0) clip\($0 == 1 ? "" : "s")" }, icon: d.kind == "Archive" ? "archivebox" : "externaldrive", small: true) { inside = $0 } }
+            }
             if let clips {
                 if clips.isEmpty { Text("Footage has no clips yet.").frame(maxWidth: .infinity, maxHeight: .infinity) } else {
                     ScrollView {
                         LazyVStack(spacing: 4) {
-                            ForEach(clips) { clip in
+                            ForEach(here) { clip in
                                 let on = picked.contains(clip.id)
                                 Button { if on { picked.remove(clip.id) } else { picked.insert(clip.id) } } label: {
                                     HStack { Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.white : Kit.quiet); ClipRow(clip: clip) }
                                         .padding(6).background(on ? Kit.on : .clear, in: RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain).disabled(clip.file == nil)
+                                .buttonStyle(.plain)
                                 .accessibilityAddTraits(on ? .isSelected : [])
                             }
                         }

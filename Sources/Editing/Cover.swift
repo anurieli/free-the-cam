@@ -82,6 +82,8 @@ package extension Timeline {
     /// Another clip in the same place, as big as it was.
     mutating func swapLayer(_ id: String, for c: Cover) { changeLayer(id) { c.put(in: &$0) } }
 
-    /// The library's clips that lie over this take.
-    var libraryClips: Set<String> { Set((layers ?? []).filter { $0.isUsable && $0.kind == .broll }.compactMap(\.clip)) }
+    /// The library's clips that lie over this take, or are in it.
+    var libraryClips: Set<String> {
+        Set((layers ?? []).filter { $0.isUsable && $0.kind == .broll }.compactMap(\.clip) + cuts.filter { $0.on && $0.gone != true }.compactMap { $0.fill.flatMap { Fill.footage($0.file).clip } })
+    }
 }

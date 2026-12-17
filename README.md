@@ -47,9 +47,11 @@ Every version is in the [changelog](CHANGELOG.md).
 
 ![The Cutting room, with every take as a card](docs/images/cutting-room.jpg)
 
+- **Projects.** Your takes sit in project folders across the top: a series, a client, a theme. Drag takes onto one to file them, or look at All Takes.
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
 - **Transcript.** Delete the words and they're gone from the video.
 - **Timeline.** Cut, split, move, trim and duplicate parts. Undo anything, even after you quit.
+- **Versions.** Save the film as it is, try another cut, and go back and forth. Switching never loses anything.
 - **Insert and record over.** Forgot a line? Add it where it belongs, without filming the whole thing again.
 - **Bring in other footage.** Filmed on a real camera? Drop the file in. It's lined up by sound with the mic you recorded here.
 
@@ -80,7 +82,7 @@ Your recording is never changed. Every cut can come back.
 - **Notes.** Write on the picture what should go there, also while you record. Your editor gets a shot list, and the notes never show in the video.
 - **Overlays.** Claude follows your notes and puts the captions, logos, graphics and sound effects on top of your cut.
 - **Layers.** What Claude puts over your take stays in pieces. Click one to move, trim, change or delete it, or take back everything Claude added.
-- **Drop it in.** Drag a picture or a video onto your take and it shows there. Move it, resize it or trim it. Everything you drop is kept with the project.
+- **Drop it in.** Drag a picture or a video onto your take and it shows there. Move it, resize it or trim it. Drop it where the take is split and it goes in between instead. Everything you drop is kept with the project.
 - **B-roll.** Open your library beside the words and drag a clip onto a sentence to cover it. If nothing fits, have one made with AI. You see the likely cost first, and your own KIE key pays it.
 
 ### Use the AI you already have
@@ -145,6 +147,7 @@ Click a saved take to edit it:
 | `H` | Hide or show the cuts |
 | `Cmd++`, `Cmd+-`, `Cmd+0` | Zoom in, zoom out, show the whole take |
 | `Cmd+Z`, `Shift+Cmd+Z` | Undo and redo |
+| `Cmd+S` | Save a version |
 | `?` | Explain what the mouse is on |
 | `M` | Silence the voice and keep the picture |
 | `N` | Record over it from where you are |

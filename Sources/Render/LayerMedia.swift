@@ -44,6 +44,8 @@ package struct LayerMedia {
     let content: Content
     /// A light copy of the real file. Never exported.
     package let isSmall: Bool
+    /// A GIF or one from the internet: it plays again when it ends. Anything else stays on its last frame.
+    package private(set) var loops = false
     /// Which fields this was opened for, so a layer that now shows something else is opened again.
     package let key: String
     // Tracks do not keep their assets alive.
@@ -51,6 +53,8 @@ package struct LayerMedia {
 
     /// Why it can't be shown. nil: it can.
     package var missing: String? { if case let .missing(why) = content { return why } else { return nil } }
+    /// Its picture's size in pixels, upright. nil: it has none.
+    package private(set) var size: CGSize?
     /// How long its clip is. nil: a picture, or missing.
     package var length: Double? {
         switch content {
@@ -59,10 +63,10 @@ package struct LayerMedia {
         }
     }
 
-    /// nil: the layer has no file. A zoom has none, and a caption the app writes itself has none.
+    /// nil: the layer has no file. A zoom and a transition have none, and a caption the app writes itself has none.
     package static func key(_ l: Layer) -> String? {
         switch l.kind {
-        case .zoom, nil: return nil
+        case .zoom, .transition, nil: return nil
         case .caption: return l.clipIsCurrent ? l.asset.map { "job/\($0.job)/\($0.file)" } : nil
         case .broll where l.clip != nil: return "library/\(l.clip!)"
         default: return l.asset.map { "job/\($0.job)/\($0.file)" } ?? "none"
@@ -74,10 +78,12 @@ package struct LayerMedia {
         isSmall = small
         self.key = key
         self.asset = asset
+        if case let .still(image) = content { size = image.extent.size }
     }
 
     static func open(_ l: Layer, key: String, near movie: URL, original: Bool, assets: any LayerAssets) async -> LayerMedia {
-        let url: URL, small: Bool
+        var url: URL, small: Bool
+        var loops = false
         if l.kind == .broll, let id = l.clip {
             switch await assets.clip(id, original: original) {
             case let .file(file, light): (url, small) = (file, light)
@@ -90,6 +96,10 @@ package struct LayerMedia {
             (url, small) = (file, false)
         }
         let broken = LayerMedia(.missing("Its file, \(url.lastPathComponent), can't be opened."), key: key)
+        if l.kind != .sound, l.kind != .broll || l.clip == nil {
+            loops = url.lastPathComponent.hasPrefix("gif-")
+            if let film = await MovingPicture.film(of: url) { (url, loops) = (film, true) }
+        }
         if l.kind != .sound, let image = picture(url) { return .init(.still(image), small: small, key: key) }
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let sound = try? await asset.loadTracks(withMediaType: .audio).first
@@ -100,11 +110,14 @@ package struct LayerMedia {
         }
         guard let track = try? await asset.loadTracks(withMediaType: .video).first, let range = try? await track.load(.timeRange), !range.isEmpty,
               let transform = try? await track.load(.preferredTransform) else { return broken }
-        return .init(.video(track, range: range, transform: transform, sound: sound, soundRange: soundRange), small: small, key: key, asset: asset)
+        var out = LayerMedia(.video(track, range: range, transform: transform, sound: sound, soundRange: soundRange), small: small, key: key, asset: asset)
+        out.loops = loops
+        if let size = try? await track.load(.naturalSize).applying(transform) { out.size = CGSize(width: abs(size.width), height: abs(size.height)) }
+        return out
     }
 
     /// A picture file, upright and decoded, at most as wide as a 4K frame. nil: it isn't one.
-    private static func picture(_ url: URL) -> CIImage? {
+    static func picture(_ url: URL) -> CIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
@@ -135,6 +148,38 @@ package extension EditMedia {
     }
 
     func layerMedia(_ l: Layer) -> LayerMedia? { LayerMedia.key(l).flatMap { layers[$0] } }
+
+    /// Opens footage that was put in. `original`: for an export, only the real file will do. Throws why not, in words for the person.
+    static func openFootage(_ name: String, near movie: URL, original: Bool, assets: any LayerAssets = LayerLibrary.assets) async throws -> EditMedia {
+        let place = Timeline.Fill.footage(name)
+        var url: URL?, small = false, why = "Its file is not in the project any more. Drop it in again, or delete it."
+        if let id = place.clip {
+            switch await assets.clip(id, original: original) {
+            case let .file(file, light): (url, small) = (file, light)
+            case let .missing(reason): why = reason
+            }
+        } else if let asset = place.asset { url = Layer.find(asset, near: movie) }
+        guard var url, FileManager.default.fileExists(atPath: url.path) else { throw LayerProblem(label: name, why: why) }
+        if original, small { throw LayerProblem(label: name, why: "Only a small copy of it is here. Connect the drive its original is on.") }
+        if let film = await MovingPicture.film(of: url) {
+            url = film
+        } else if ProjectAssets.kind(url) == .picture {
+            url = try await StillMovie.make(from: url)
+        }
+        var media = try await EditMedia.open(movie: url, wav: nil)
+        guard media.hasPicture else { throw LayerProblem(label: name, why: "Its file, \(url.lastPathComponent), can't be opened.") }
+        media.isFootage = true
+        media.isSmall = small
+        return media
+    }
+
+    /// Footage in the video that can't be exported as it is. Left out, everything after it would play earlier.
+    func footageProblems(_ t: Timeline) -> [LayerProblem] {
+        t.cuts.filter { $0.on && $0.gone != true }.compactMap { cut in
+            guard let file = cut.fill?.file, Timeline.Fill.isFootage(file), fills[file]?.isSmall != false else { return nil }
+            return .init(label: cut.why, why: fills[file] == nil ? "Its file can't be found. Connect the drive it is on, or delete it." : "Only a small copy of it is here. Connect the drive its original is on.")
+        }
+    }
 
     /// Layers that can't be exported as they are, by start. Nothing is ever left out of a video, or shown small, without a word.
     func layerProblems(_ t: Timeline) -> [LayerProblem] {

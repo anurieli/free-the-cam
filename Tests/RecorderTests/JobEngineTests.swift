@@ -32,7 +32,7 @@ final class JobEngineTests: XCTestCase {
         try? fm.removeItem(at: root.deletingLastPathComponent())
     }
 
-    private func make() -> JobEngine {
+    private func make(renew: @escaping @Sendable () -> Bool = { false }) -> JobEngine {
         let root = root!, fake = fake!, notes = root.deletingLastPathComponent().appendingPathComponent("notes"), on = on, most = most, learned = learned
         var setup = JobEngine.Setup(isOn: { on.value }, claude: { FileManager.default.isExecutableFile(atPath: fake.path) ? fake : nil }, tools: { desk, takes in
             let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { true }, patience: 0.2, desk: { desk }, onlyTakes: takes)
@@ -43,6 +43,7 @@ final class JobEngineTests: XCTestCase {
         setup.learn = { s, t in learned.change { $0.append("\(s): \(t)") } }
         setup.lessons = { _ in ["Keep the hook short"] }
         setup.patience = 2
+        setup.renew = renew
         return JobEngine(store: store, setup: setup)
     }
 
@@ -104,6 +105,30 @@ final class JobEngineTests: XCTestCase {
         XCTAssertFalse(given.contains("ANTHROPIC") || given.contains("XPC") || given.contains("SSH_AUTH"), given)
         try engine.approve(id)
         XCTAssertEqual(job(id).state, .done)
+    }
+
+    /// The pass Claude Code signs in with runs out after some hours, and inside the walls it can't get another. The app has it do that outside, and the job goes on by itself.
+    func testASignInThatRanOutIsRenewed() throws {
+        let id = try ask("EXPIRED")
+        XCTAssertTrue(wait(id, .failed).doing?.contains("isn't signed in") == true, "nobody could renew it")
+        engine.quit()
+        let times = Counter()
+        engine = make(renew: { times.add(); return true })
+        let two = try ask("EXPIRED")
+        XCTAssertEqual(wait(two, .toReview).results.count, 1)
+        XCTAssertEqual(times.value, 1)
+        XCTAssertTrue(steps(two).contains { $0.title.contains("renewed it") })
+        XCTAssertTrue(try String(contentsOf: store.find(two)!.folder.appendingPathComponent("work/told.txt"), encoding: .utf8).contains("EXPIRED"), "from the start, because it hadn't begun")
+        // A wrong key isn't one that ran out.
+        wait(try ask("LOGIN"), .failed)
+        XCTAssertEqual(times.value, 1)
+    }
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var n = 0
+        var value: Int { lock.withLock { n } }
+        func add() { lock.withLock { n += 1 } }
     }
 
     func testAChangeIsAnotherVersion() throws {
@@ -307,7 +332,7 @@ final class JobEngineTests: XCTestCase {
 
     /// A new tool has to be put on one side by someone who thought about it. What a job may use is `AgentServer.inAJob`. What it may not is here.
     func testEveryToolIsAllowedOrRefused() async throws {
-        let refused: Set<String> = ["start_job", "list_jobs", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file", "add_idea", "update_idea"]
+        let refused: Set<String> = ["start_job", "list_jobs", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file", "save_version", "switch_version", "add_idea", "update_idea"]
         let all = Set((AgentServer.tools(.standard) + IdeaTools.list() + AgentServer.jobTools(inside: false) + AgentServer.jobTools(inside: true)).compactMap { $0["name"] as? String }), allowed = Set(AgentServer.inAJob.keys)
         XCTAssertGreaterThan(all.count, 20)
         XCTAssertEqual(all.subtracting(allowed).subtracting(refused), [], "Put these in AgentServer.inAJob, or in the list here of what a job can't use")
@@ -320,7 +345,7 @@ final class JobEngineTests: XCTestCase {
         // And a job is really held to it.
         let store = store, root = root!, found = try store.make(Job(sentence: "x"), in: project)
         let server = AgentServer(library: { AgentLibrary(root: root) }, folder: root.appendingPathComponent("notes"), mayCut: { true }, desk: { JobDesk(store: store, mine: found.folder, isOn: { true }) }, onlyTakes: ["Course/REC_1"],
-                                 footage: { _ in [] }, clips: ClipMaker(name: "x", lengths: 3...15, shapes: ["1:1"], price: { _ in nil }, missing: { nil }, start: { _ in "" }, finish: { _ in .init(data: Data(), dollars: nil) }))
+                                 footage: { _ in [] }, clips: ClipMaker(name: "x", lengths: 3...15, shapes: ["1:1"], price: { _ in nil }, missing: { nil }, start: { _ in "" }, finish: { _ in .init(data: Data(), dollars: nil) }), posts: PostCamera { _ in throw JobTrouble("No") }, gifs: GifFinder(find: { _ in [] }, fetch: { _ in throw JobTrouble("x") }), sounds: SoundFinder(find: { _ in [] }, fetch: { _, _ in throw JobTrouble("x") }), opened: { _ in throw JobTrouble("No") })
         XCTAssertEqual(Set(server.tools(.standard).compactMap { $0["name"] as? String }), all.intersection(allowed))
         for name in refused.union(["a_tool_from_tomorrow"]) { XCTAssertThrowsError(try server.jobs(name, ["take": "Course/REC_1"]), name) }
         for (name, changes) in AgentServer.inAJob where changes {
@@ -413,6 +438,7 @@ final class JobEngineTests: XCTestCase {
     if ($told =~ /BROKEN/) { print STDERR "out of cheese\n"; exit 1 }
     out({type=>'system', subtype=>'init', session_id=>$session});
     if ($told =~ /LOGIN/) { out({type=>'result', subtype=>'success', is_error=>JSON::PP::true, total_cost_usd=>0, result=>'Invalid API key · Please run /login'}); exit 1 }
+    if ($told =~ /EXPIRED/ && !-e 'work/renewed') { put('work/renewed', 'x'); out({type=>'result', subtype=>'success', is_error=>JSON::PP::true, total_cost_usd=>0, result=>'Failed to authenticate. API Error: 401 OAuth access token has expired. Re-authenticate to continue.'}); exit 1 }
     # The app's tools, over the same line as the real one.
     my $c = decode_json(do { open(my $f, '<', $a{'--mcp-config'}) or die; local $/; <$f> });
     my ($nc, @nc) = ($c->{mcpServers}{'opencam'}{command}, @{$c->{mcpServers}{'opencam'}{args}});

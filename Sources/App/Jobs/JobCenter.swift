@@ -15,13 +15,13 @@ protocol JobStarter: AnyObject {
     /// Why nothing can start now: the switch is off, or Claude Code isn't there. `text` says what to do. nil: it can.
     var block: JobEngine.Block? { get }
     /// Starts one job, or waits for its turn. Returns its id. Throws `JobTrouble`, in words for the person.
-    /// `project`: nil takes the first take's, or Unsorted. `group`: the same word for jobs that belong together.
-    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?) throws -> String
+    /// `project`: nil takes the first take's, or Unsorted. `group`: the same word for jobs that belong together. `overlays`: the notes it is sent, so it can't finish with one left open and nobody told.
+    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?, overlays: Job.Overlays?) throws -> String
 }
 
 extension JobStarter {
-    @discardableResult func start(_ sentence: String, takes: [URL] = [], more: [Job.Input] = [], skill: Job.Skill? = nil, project: URL? = nil, group: String? = nil) throws -> String {
-        try start(sentence, takes: takes, more: more, skill: skill, project: project, group: group, limit: nil)
+    @discardableResult func start(_ sentence: String, takes: [URL] = [], more: [Job.Input] = [], skill: Job.Skill? = nil, project: URL? = nil, group: String? = nil, overlays: Job.Overlays? = nil) throws -> String {
+        try start(sentence, takes: takes, more: more, skill: skill, project: project, group: group, limit: nil, overlays: overlays)
     }
 }
 
@@ -37,11 +37,15 @@ final class JobCenter: ObservableObject, JobStarter {
     /// The page that is open.
     @Published private(set) var page: JobPage?
     @Published var problem: String?
+    /// Why what was asked under Say what to change couldn't start. It shows there, until the next try.
+    @Published private(set) var refused: (id: String, why: String)?
     @Published private(set) var isOn: Bool
     /// Bytes on the disk, all of them together. Counted when the list is looked at.
     @Published private(set) var bytes: Int64 = 0
 
     private(set) var engine: JobEngine?
+    /// What is on the takes of the ones that make no video.
+    let look = JobLook()
     /// Answers questions from Home.
     fileprivate var quick: QuickAsk?
     private let defaults: UserDefaults
@@ -69,13 +73,14 @@ final class JobCenter: ObservableObject, JobStarter {
     /// Looks in this recordings folder from now on. What was working in the one before is stopped, and can be continued there.
     func use(_ root: URL, training: TrainingFolder = .standard, notes: URL = AgentNote.folder) {
         guard engine?.store.root != root else { return }
-        let old = engine, defaults = Defaults(defaults), clips = clips, footage = footage
+        let old = engine, defaults = Defaults(defaults), clips = clips, footage = footage, claude = claude
         close()
         all = []
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips)
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), sounds: .web(), opened: { try await EditorModel.laidOut($0) })
             return { await server.answer($0) }
         })
+        setup.renew = { ClaudeCode.renewed(claude()) }
         setup.atOnce = { Self.atOnce(defaults.now) }
         setup.model = { ClaudeCode.model }
         setup.skills = { ContentFolders.folder(ContentFolders.skills, defaults.now).map(KnowHow.skills)?.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) } ?? [] }
@@ -88,10 +93,12 @@ final class JobCenter: ObservableObject, JobStarter {
         let engine = JobEngine(store: JobStore(root: root), setup: setup)
         quick?.stop()
         // Only to look: it can't cut, and its tools are a short list of their own.
-        quick = QuickAsk(.init(claude: claude, tools: { show in
+        var asking = QuickAsk.Setup(claude: claude, tools: { show in
             let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { false }, kit: { NoteKit.load(defaults.now) }, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, answering: show)
             return { await server.answer($0) }
-        }))
+        })
+        asking.renew = { ClaudeCode.renewed(claude()) }
+        quick = QuickAsk(asking)
         engine.changed = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh() } } }
         engine.recording(wasRecording)
         self.engine = engine
@@ -115,9 +122,13 @@ final class JobCenter: ObservableObject, JobStarter {
         guard let engine else { return }
         guard !reading else { readAgain = true; return }
         reading = true
-        let store = engine.store
+        let store = engine.store, had = look.laid
         Task {
-            let found = await Task.detached(priority: .utility) { store.all() }.value
+            let (found, laid) = await Task.detached(priority: .utility) { () -> ([JobStore.Found], [String: JobLaid]) in
+                let all = store.all()
+                return (all, Dictionary(uniqueKeysWithValues: all.filter { $0.job.results.isEmpty }.compactMap { f in store.laid(f.job, had: had[f.id]).map { (f.id, $0) } }))
+            }.value
+            if self.engine === engine { look.take(laid) }
             if self.engine === engine, all != found { all = found }
             if !isRead { isRead = true }
             keepLogs(found)
@@ -198,11 +209,11 @@ final class JobCenter: ObservableObject, JobStarter {
         DispatchQueue.global(qos: .userInitiated).async { on ? engine.next() : engine.turnedOff() }
     }
 
-    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?) throws -> String {
+    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?, overlays: Job.Overlays?) throws -> String {
         guard let engine else { throw JobTrouble("Pick a recordings folder first.") }
         let inputs = takes.map { Job.Input(kind: .take, id: AgentLibrary.id($0), path: $0.path, title: (try? Edit.load(for: $0))?.title) } + more
         let place = project ?? takes.first.map { engine.store.project(of: $0) } ?? Package.url(TakeLibrary.inbox, in: engine.store.root)
-        let found = try engine.start(.init(sentence: sentence, project: place, skill: skill, inputs: inputs, group: group, limit: limit))
+        let found = try engine.start(.init(sentence: sentence, project: place, skill: skill, inputs: inputs, group: group, limit: limit, overlays: overlays))
         all.insert(found, at: 0)
         return found.id
     }
@@ -218,7 +229,14 @@ final class JobCenter: ObservableObject, JobStarter {
     func answer(_ id: String, file: URL) { attempt { try $0.answer(id, file: file) } }
     func allow(_ id: String, _ yes: Bool) { attempt { try $0.allow(id, yes) } }
     func carryOn(_ id: String) { attempt { try $0.carryOn(id) } }
-    func change(_ id: String, _ text: String) { attempt { try $0.change(id, text) } }
+    /// true: Claude goes on with it.
+    @discardableResult func change(_ id: String, _ text: String) -> Bool {
+        refused = nil
+        guard let engine else { refused = (id, "Pick a recordings folder first."); return false }
+        do { try engine.change(id, text) } catch { refused = (id, error.localizedDescription) }
+        refresh()
+        return refused == nil
+    }
     func approve(_ id: String) { attempt { try $0.approve(id) } }
     /// Only from a click that says so.
     func trash(_ id: String) {
@@ -232,6 +250,7 @@ final class JobCenter: ObservableObject, JobStarter {
     func recording(_ on: Bool) {
         guard on != wasRecording else { return }
         wasRecording = on
+        look.isPaused = on
         engine?.recording(on)
     }
 
