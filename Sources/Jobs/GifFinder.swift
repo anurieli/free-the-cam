@@ -137,7 +137,6 @@ package extension JobDesk {
     func getGif(_ address: String, with finder: GifFinder) async throws -> String {
         guard mine != nil else { throw JobTrouble("Only a job that OpenCam runs can do that.") }
         let found = try open(nil), url = try GifFinder.place(address)
-        guard Self.knows(address, found) else { throw JobTrouble("You can only fetch what the person named, or what a search found. Call get_gif with words first, and give the url exactly as it came back.") }
         let site = url.host ?? "the web", step = UUID().uuidString, began = Date()
         try JobLog.add(.init(.tool, "Getting a GIF from \(site)", step: step, asked: address, open: true), to: found.log)
         do {

@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.95 (not released)
+## 1.98 (not released)
 
 - A new room, Podcast, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
 - In it, two cameras, or you and your screen, can share the picture: Side by Side, Stacked, Speaker (one big, the rest small in the corner) and Screen Stage (people on top, the screen below). Click Layout, or right-click a picture. It can change at any time, also while recording.
@@ -20,6 +20,27 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - A camera cut to fit its place keeps the face in it.
 - A raw package has camera 2 as a track of its own where both show.
 - `swift run Recorder --selftest layouts <folder>` exports every layout in every frame and checks the pixels.
+
+## 1.97 (2026-12-17)
+
+- What's new in OpenCam: a guide with a page and a small picture for each change of the last versions, and how to work now. Project folders, the editor's handles and folding side panel, the Footage panel and dropping in between or on top, the archive, versions, notes while recording, how to plan an edit with notes, Make Overlays, reviewing and changing a job, and one-word captions with your own style.
+- It opens by itself once, after the tour, in place of the How to card. Help, What's New in OpenCam, Settings, General and the How to card's What's new open it again. The arrow keys page through it, and Esc closes it.
+- The guide also covers smaller notes (1.94), downloads from any public page (1.95), sounds (1.92) and caption placement (1.96).
+
+## 1.96 (2026-12-17)
+
+- Captions go where you want them. Pick a Place in the Overlays tab: Smart, Bottom, Middle, Top, Left of me or Right of me. It works with Add Captions and Change All (ARI-732).
+- Smart finds your face in the video, on this Mac. The words go just under your chin, or beside your head where there is more room, and never over your face or another picture.
+- Put All Captions Here: drag one caption where you want it, right-click it, and every caption goes there. One Undo takes it back. Place, in the same menu, moves only that one.
+- Captions that are there already stay where they are until you pick a place.
+- For agents: `place_captions` moves all captions or some, and OpenCam works out where they go.
+
+## 1.95 (2026-12-17)
+
+- Jobs can use the whole public internet. Claude can open any page and download any picture, video or sound for your video, and tries another site when one doesn't work (ARI-734).
+- Nothing can be sent: no uploads, posts, forms or sign-ins. OpenCam does every download itself, without your cookies, and keeps a list of every address. Your recordings stay on this Mac.
+- Films can be taken from YouTube, X, TikTok, Instagram, Vimeo and Reddit, with `yt-dlp`.
+- For agents in a job: `download`.
 
 ## 1.94 (2026-12-17)
 

@@ -40,6 +40,15 @@ package struct AgentNote: Codable, Equatable {
     /// A job's layers. Needs `apply` too.
     package var layers: LayerChange?
 
+    /// Where captions that are there go, by their ids. Needs `apply` too.
+    package var places: [String: Place]?
+
+    package struct Place: Codable, Equatable {
+        package var x: Double, y: Double, width: Double, height: Double
+        package init(_ b: Layer.Box) { (x, y, width, height) = (b.x, b.y, b.width, b.height) }
+        var box: Layer.Box? { [x, y, width, height].allSatisfy(\.isFinite) && width > 0 && height > 0 && x < 1 && y < 1 && x + width > 0 && y + height > 0 ? .init(x: x, y: y, width: width, height: height) : nil }
+    }
+
     package struct ColorChange: Codable, Equatable {
         package var camera: Int
         /// nil: back to as recorded.
@@ -80,6 +89,7 @@ package struct AgentNote: Codable, Equatable {
         if notes?.isEmpty == false { return "\(name): Add \(notes?.count == 1 ? "Note" : "Notes")" }
         if color != nil { return "\(name): Change Color" }
         if let layers { return layers.layers.isEmpty ? "\(name): Take Layers Away" : "\(name): Add \(layers.layers.count) \(layers.layers.count == 1 ? "Layer" : "Layers")" }
+        if let places { return "\(name): Place \(places.count) \(places.count == 1 ? "Caption" : "Captions")" }
         return "\(name): " + (keep?.isEmpty == false ? "Put Back" : "Star")
     }
 
@@ -125,6 +135,10 @@ package struct AgentNote: Codable, Equatable {
             n += 1
         }
         if let layers { n += layers.put(in: &t, length: length) }
+        if let boxes = places?.compactMapValues(\.box) {
+            n += (t.layers ?? []).filter { $0.kind == .caption && boxes[$0.id] != nil }.count
+            t.place(boxes)
+        }
         return n
     }
 

@@ -11,7 +11,7 @@ import XCTest
 enum DrawnTakes {
     static let words = "Okay so um the first camera I bought was the wrong one. That's the, that's the thing nobody tells you. Nobody tells you the light matters more. So before you spend anything, turn your desk to face a window, and film ten takes there. You know, then watch them back with the sound off. If you still look good, keep the camera you have."
 
-    static func make(_ dir: URL, _ n: Int, title: String, wide: Bool, seconds: Double = 24, project: String = "Inbox") async throws -> URL {
+    static func make(_ dir: URL, _ n: Int, title: String, wide: Bool, seconds: Double = 24, project: String = "Inbox", draw: ((CGContext, CGSize, Double) -> Void)? = nil) async throws -> URL {
         let package = Package.url(project, in: dir), media = package.appendingPathComponent("media")
         if !FileManager.default.fileExists(atPath: package.path) { try Package.create(package) }
         let name = String(format: "REC_202612%02d_0912%02d", 1 + n % 14, n % 60), movie = media.appendingPathComponent("\(name).mov")
@@ -32,7 +32,7 @@ enum DrawnTakes {
             let c = try XCTUnwrap(CGContext(data: CVPixelBufferGetBaseAddress(frame), width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
                                             bytesPerRow: CVPixelBufferGetBytesPerRow(frame), space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
-            person(c, size, hue: Double((n * 37) % 100) / 100, sway: sin(Double(i) / 3) * 6)
+            if let draw { draw(c, size, Double(i) / 2) } else { person(c, size, hue: Double((n * 37) % 100) / 100, sway: sin(Double(i) / 3) * 6) }
             CVPixelBufferUnlockBaseAddress(frame, [])
             adapt.append(frame, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 2))
         }
@@ -57,6 +57,43 @@ enum DrawnTakes {
         edit.title = title
         try edit.save(for: movie)
         return movie
+    }
+
+    /// Someone with a face that a face finder finds, drawn with their chin at `chin`, from the top left, and a face `tall`, as shares of the picture.
+    static func face(_ c: CGContext, _ s: CGSize, chin: CGPoint, tall: Double) {
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        func color(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> CGColor { CGColor(colorSpace: space, components: [r, g, b, a])! }
+        func shade(_ a: CGColor, _ b: CGColor) -> CGGradient { CGGradient(colorsSpace: space, colors: [a, b] as CFArray, locations: nil)! }
+        c.drawLinearGradient(shade(color(0.16, 0.2, 0.27), color(0.42, 0.47, 0.52)), start: .zero, end: CGPoint(x: s.width, y: s.height), options: [])
+        let f = tall * s.height * 1.25, x = chin.x * s.width, y = (1 - chin.y) * s.height, w = f * 0.72
+        func at(_ dx: Double, _ dy: Double, _ rw: Double, _ rh: Double) -> CGRect { CGRect(x: x + dx * w - rw * w / 2, y: y + dy * f - rh * f / 2, width: rw * w, height: rh * f) }
+        // Shoulders, neck, hair behind.
+        c.setFillColor(color(0.13, 0.3, 0.36))
+        c.addPath(CGPath(roundedRect: CGRect(x: x - w * 1.35, y: y - f * 2.6, width: w * 2.7, height: f * 2.35), cornerWidth: w * 0.6, cornerHeight: w * 0.6, transform: nil)); c.fillPath()
+        c.setFillColor(color(0.66, 0.46, 0.36)); c.fill(at(0, -0.12, 0.46, 0.5))
+        c.setFillColor(color(0.17, 0.11, 0.08)); c.fillEllipse(in: at(0, 0.62, 1.16, 1.0))
+        // The face, lit from one side.
+        c.saveGState()
+        let oval = CGMutablePath()
+        oval.addEllipse(in: at(0, 0.5, 1, 1))
+        c.addPath(oval); c.clip()
+        c.drawLinearGradient(shade(color(0.93, 0.74, 0.62), color(0.74, 0.53, 0.42)), start: CGPoint(x: x - w / 2, y: y + f), end: CGPoint(x: x + w / 2, y: y), options: [.drawsAfterEndLocation])
+        c.setFillColor(color(0.17, 0.11, 0.08)); c.fillEllipse(in: at(-0.08, 1.02, 1.1, 0.42))
+        c.restoreGState()
+        for side in [-1.0, 1.0] {
+            c.setFillColor(color(0.55, 0.36, 0.28, 0.35)); c.fillEllipse(in: at(side * 0.22, 0.56, 0.3, 0.13))
+            c.setFillColor(color(0.97, 0.96, 0.94)); c.fillEllipse(in: at(side * 0.22, 0.55, 0.22, 0.07))
+            c.setFillColor(color(0.22, 0.13, 0.08)); c.fillEllipse(in: at(side * 0.22, 0.55, 0.1, 0.068))
+            c.setFillColor(color(0.03, 0.02, 0.02)); c.fillEllipse(in: at(side * 0.22, 0.55, 0.05, 0.035))
+            c.setStrokeColor(color(0.2, 0.12, 0.08)); c.setLineWidth(f * 0.022); c.setLineCap(.round)
+            c.move(to: CGPoint(x: x + side * 0.1 * w, y: y + 0.63 * f)); c.addQuadCurve(to: CGPoint(x: x + side * 0.36 * w, y: y + 0.625 * f), control: CGPoint(x: x + side * 0.24 * w, y: y + 0.67 * f)); c.strokePath()
+        }
+        c.setStrokeColor(color(0.55, 0.35, 0.27)); c.setLineWidth(f * 0.014)
+        c.move(to: CGPoint(x: x + 0.03 * w, y: y + 0.54 * f)); c.addLine(to: CGPoint(x: x + 0.08 * w, y: y + 0.36 * f)); c.addLine(to: CGPoint(x: x - 0.05 * w, y: y + 0.345 * f)); c.strokePath()
+        c.setFillColor(color(0.5, 0.3, 0.24, 0.6)); c.fillEllipse(in: at(0, 0.35, 0.2, 0.025))
+        c.setFillColor(color(0.7, 0.32, 0.3)); c.fillEllipse(in: at(0, 0.205, 0.36, 0.075))
+        c.setStrokeColor(color(0.35, 0.13, 0.12)); c.setLineWidth(f * 0.01)
+        c.move(to: CGPoint(x: x - 0.17 * w, y: y + 0.21 * f)); c.addQuadCurve(to: CGPoint(x: x + 0.17 * w, y: y + 0.21 * f), control: CGPoint(x: x, y: y + 0.185 * f)); c.strokePath()
     }
 
     private static func person(_ c: CGContext, _ s: CGSize, hue: Double, sway: Double) {

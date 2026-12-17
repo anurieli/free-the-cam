@@ -39,6 +39,7 @@ struct RecorderApp: App {
             CommandMenu("Timeline") { TimelineMenu(model: model) }
             CommandGroup(replacing: .help) {
                 Button("How to Use OpenCam") { model.showHelp = true }.help("Or press ?")
+                Button("What's New in OpenCam") { model.openWhatsNew() }.help("What changed, the new shape of the app, and how to plan and finish a video.")
                 Button("Show Tour") { model.showTour() }.help("A short walk around the window.")
                 Button("Show Notes Tour") { model.runTour(.notes) }.help("A short walk through notes. Needs a take open.")
                 Button("Copy Camera Details") { model.copyCameraReport() }
@@ -230,6 +231,9 @@ struct SettingsView: View {
                 Button("Open How to...") { model.openHowTo() }.help("Opens the How to card in the main window.")
             }
             .padding(.top, 12)
+            LabeledContent("What's new") {
+                Button("Open the Guide...") { model.openWhatsNew() }.help("What changed, the new shape of the app, and how to plan and finish a video.")
+            }
         }
         .padding(24)
         .frame(width: 640)

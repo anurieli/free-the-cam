@@ -200,6 +200,7 @@ struct TranscriptText: NSViewRepresentable {
                 timeline = nil
                 follow = edit.head.$time.sink { [weak self] _ in MainActor.assumeIsolated { self?.moved() } }
                 view.onClick = { [weak self] in self?.clicked($0) }
+                view.onMenu = { [weak self] in self?.menu(at: $0) }
                 view.onCarry = { [weak self] in self?.carried($0, over: $1) ?? false }
                 view.onDrop = { [weak self] in self?.dropped($0, on: $1) ?? false }
             }
@@ -326,6 +327,12 @@ struct TranscriptText: NSViewRepresentable {
             return true
         }
 
+        func menu(at character: Int) -> NSMenu? {
+            guard let edit, let chip = spots.first(where: { $0.at == character })?.chip else { return nil }
+            guard #available(macOS 14.4, *) else { return nil }
+            return NSHostingMenu(rootView: LayerMenu(edit: edit, id: chip.id))
+        }
+
         private func clicked(_ character: Int) {
             if let spot = spots.first(where: { $0.at == character }) { edit?.selectLayer(spot.chip.id); return }
             guard let edit, let i = places.firstIndex(where: { NSLocationInRange(character, $0) }) else { return }
@@ -351,14 +358,24 @@ final class WordsView: NSTextView {
 
     override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)  // returns when the mouse is let go
-        guard selectedRange().length == 0, event.clickCount == 1, let layout = layoutManager, let box = textContainer else { return }
+        guard selectedRange().length == 0, event.clickCount == 1, let at = character(event) else { return }
+        onClick?(at)
+    }
+
+    /// The letter or chip under the mouse. nil: beside them.
+    private func character(_ event: NSEvent) -> Int? {
+        guard let layout = layoutManager, let box = textContainer, layout.numberOfGlyphs > 0 else { return nil }
         var p = convert(event.locationInWindow, from: nil)
         p.x -= textContainerOrigin.x
         p.y -= textContainerOrigin.y
         let glyph = layout.glyphIndex(for: p, in: box)
-        guard layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: box).contains(p) else { return }
-        onClick?(layout.characterIndexForGlyph(at: glyph))
+        return layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: box).contains(p) ? layout.characterIndexForGlyph(at: glyph) : nil
     }
+
+    /// On a layer's chip: the same menu as on the picture.
+    var onMenu: ((Int) -> NSMenu?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? { character(event).flatMap { onMenu?($0) } ?? super.menu(for: event) }
 
     // MARK: A clip dropped on a sentence
 

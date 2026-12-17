@@ -44,6 +44,8 @@ final class EditorModel: ObservableObject {
     let grip = EditTimeline.Grip()
     /// Layers being opened, and the real files for the next export. See EditorModel+Layers.
     let laying = Laying()
+    /// How far looking for the person's face is, to place captions by it. nil: not looking.
+    @Published var placing: Double?
     /// What the panel beside the words shows.
     @Published var inspector: Inspector? = EditorModel.footageStays ? .footage : .layers
     /// What the person added to the project, newest first, and how many files are being copied in. See EditorModel+Assets.
@@ -273,6 +275,7 @@ final class EditorModel: ObservableObject {
 
     func close() {
         endGeneral()
+        stopPlacing()
         if let quitting { NotificationCenter.default.removeObserver(quitting) }
         quitting = nil
         if let wordList { NotificationCenter.default.removeObserver(wordList) }

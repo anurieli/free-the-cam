@@ -72,7 +72,7 @@ struct HowToOverlay: View {
                     if search.query.trimmingCharacters(in: .whitespaces).isEmpty {
                         ScrollViewReader { proxy in
                             ScrollView {
-                                HowToSection(section: shown, marked: model.helpEntry, go: go, notesTour: { model.runTour(.notes) }).padding(24)
+                                HowToSection(section: shown, marked: model.helpEntry, go: go, notesTour: { model.runTour(.notes) }, guide: { model.openWhatsNew() }).padding(24)
                             }
                             .onAppear { if let entry = model.helpEntry { DispatchQueue.main.async { proxy.scrollTo(entry, anchor: .center) } } }
                             .onChange(of: model.helpEntry) { _, entry in
@@ -148,11 +148,15 @@ private struct HowToSection: View {
     let marked: String?
     let go: (String) -> Void
     let notesTour: () -> Void
+    let guide: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(section.title).font(.system(size: 22, weight: .light))
             if let note = section.note { body(note) }
+            if section.title == "What's new" {
+                Button("Open the What's New Guide") { guide() }.buttonStyle(.pill).focusable(false).help("Pages with pictures: what changed, the new shape of the app, and how to plan and finish a video.")
+            }
             if section.title == "Notes" {
                 Button("Show Notes Tour") { notesTour() }.focusable(false).help("A short walk through notes: adding, tags, links and sending them to Claude.")
             }
