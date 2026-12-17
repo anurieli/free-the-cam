@@ -47,6 +47,9 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 8. To put another clip there, select it and click Swap Clip.
 9. If nothing fits, click the sparkles beside the search, say what it should show, and check the cost.
 10. A caption's Style row offers Editorial (the default for new captions: Inter SemiBold with a warm gold Instrument Serif Italic accent), Magazine (Plus Jakarta Sans with Playfair Display Italic), Soft pill (Manrope Bold, the accent word on a yellow pill) and Warm serif (DM Sans with peach Fraunces Italic), plus the old Clean, Big and Glow serif. Numbers get the accent by themselves, and `*word*` marks the one key word. Sentence case, a soft shadow only.
+
+    ![Caption styles](caption-styles.png)
+
 11. A caption's Stacked checkbox builds its words line by line as you say them: big on numbers and the key word, the rest smaller, and the words still to come faded until spoken. Editorial stays the default style.
 
 ## Decisions

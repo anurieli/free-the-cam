@@ -303,7 +303,8 @@ package enum CaptionStyle: String, CaseIterable {
     package var accent: Accent? {
         switch self {
         case .editorial: Accent(font: "InstrumentSerif-Italic", color: Self.rgb(0xE8C27A), scale: 1.15)
-        case .magazine: Accent(font: "PlayfairDisplay-Italic", color: Self.rgb(0xFFFFFF), scale: 1.05)
+        // 1.05, times 1.24: this font file draws its letters that much smaller for its size than the others.
+        case .magazine: Accent(font: "PlayfairDisplay-Italic", color: Self.rgb(0xFFFFFF), scale: 1.302)
         case .softPill: Accent(font: "Manrope-Bold", color: Self.rgb(0x16161A), scale: 1, pill: Self.rgb(0xFFD43B))
         case .warmSerif: Accent(font: "Fraunces-Italic", color: Self.rgb(0xFFB38A), scale: 1.05)
         case .glowSerif, .clean, .big: nil
