@@ -3,12 +3,13 @@ import SwiftUI
 
 extension Layer.Kind {
     /// One of them, and its row.
-    var title: String { switch self { case .zoom: "Zoom"; case .caption: "Caption"; case .broll: "B-roll"; case .picture: "Picture"; case .graphic: "Graphic"; case .sound: "Sound" } }
+    var title: String { switch self { case .transition: "Transition"; case .zoom: "Zoom"; case .caption: "Caption"; case .broll: "B-roll"; case .picture: "Picture"; case .graphic: "Graphic"; case .sound: "Sound" } }
     var row: String { self == .broll ? title : title + "s" }
 
     /// The same in the words, on the strip and on the picture.
     var rgb: (Double, Double, Double) {
         switch self {
+        case .transition: (255, 150, 130)
         case .zoom: (140, 200, 255)
         case .caption: (255, 233, 170)
         case .broll: (123, 224, 160)

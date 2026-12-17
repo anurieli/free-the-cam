@@ -210,6 +210,16 @@ private struct LayerSettings: View {
                 }
             }
             switch kind {
+            case .transition:
+                HStack(alignment: .top, spacing: 10) {
+                    name("Style").frame(height: 28)
+                    Flow(spacing: 6, line: 6) {
+                        ForEach(FilmTransition.allCases, id: \.self) { s in
+                            Button(s.name) { edit.changeLayer(layer.id, "Change Transition") { $0.transition = s } }.buttonStyle(.pill(on: layer.transition == s)).focusable(false).help(s.meaning)
+                        }
+                    }
+                }
+                note("It covers the whole film, over everything else. Drag its bar under the timeline to move it, or an end to make it longer.")
             case .zoom:
                 slide("How far", layer.amount, 1...3, "\(String(format: "%.1f", layer.amount))x", "Change Zoom") { $0.amount = $1 }
                 note("Drag the picture to choose what it's on.")

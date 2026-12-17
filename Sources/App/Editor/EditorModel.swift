@@ -408,6 +408,18 @@ final class EditorModel: ObservableObject {
         return (media, t)
     }
 
+    /// The same, only to look at: with light copies if that is what is here, and the voice as recorded.
+    nonisolated static func laidOut(_ movie: URL) async throws -> (EditMedia, Timeline) {
+        let take = await TakeLibrary.item(movie), edit = try Edit.load(for: movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
+        var media = try await EditMedia.open(movie: movie, wav: take.wav)
+        let plain = VoiceChoice(clean: false, sound: nil)
+        media.fills = try await openFills(Set(t.files), near: movie, voice: plain)
+        media.more = try await openMore(edit.more ?? [], near: movie, voice: plain)
+        await media.openLayers(t)
+        if let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
+        return (media, t)
+    }
+
     /// Opens every take recorded over this one. What can't be opened is left out.
     nonisolated static func openFills(_ files: Set<String>, near movie: URL, voice choice: VoiceChoice, stop: VoiceSound.Stop? = nil) async throws -> [String: EditMedia] {
         var out: [String: EditMedia] = [:]
@@ -1897,7 +1909,9 @@ final class EditorModel: ObservableObject {
         guard var n = typing else { return }
         typing = nil
         notedAt = Date()
-        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Its tag and style say it all.
+        if words.isEmpty, typingNew, n.isTransition { words = n.look.name }
         if typingNew {
             if !words.isEmpty {
                 n.text = words
@@ -1908,11 +1922,12 @@ final class EditorModel: ObservableObject {
         } else if let was = note(n.id) {
             let now = words.isEmpty ? was.text : words
             let tall = height.map { $0 > was.height + 0.0005 } ?? false
-            if now != was.text || n.tag != was.tag || n.placement != was.placement || n.link != was.link || tall {
+            if now != was.text || n.tag != was.tag || n.placement != was.placement || n.link != was.link || n.transition != was.transition || tall {
                 changeNote(n.id, "Change Note") {
                     $0.text = now
                     $0.tag = n.tag
                     $0.placement = n.placement
+                    $0.transition = n.transition
                     $0.link = n.link
                     $0.fit(height: height)
                 }
@@ -1984,6 +1999,20 @@ final class EditorModel: ObservableObject {
     /// Where on the screen the picture goes. nil: whoever edits decides. A note being typed keeps it with the words, as one step.
     func placeNote(_ id: UUID, _ placement: Note.Placement?) {
         if typing?.id == id { typing?.placement = placement } else { changeNote(id, "Place Note") { $0.placement = placement } }
+    }
+
+    /// Which transition a Transition note asks for.
+    func styleNote(_ id: UUID, _ style: FilmTransition) {
+        if typing?.id == id { typing?.transition = style } else { changeNote(id, "Change Transition") { $0.transition = style } }
+    }
+
+    /// The app makes these itself, so they are exactly as long as their notes: nothing to guess, and no job. One undo brings the notes back.
+    @discardableResult func useTransitions(_ ids: [UUID]) -> [UUID] {
+        let new = ids.compactMap { note($0)?.transitionLayer(in: length) }
+        guard !new.isEmpty else { return [] }
+        change(new.count == 1 ? "Add Transition" : "Add Transitions") { $0.addLayers(new) }
+        if new.count == 1 { selectLayer(new[0].id) }
+        return new.compactMap(\.note)
     }
 
     /// Opens the small field for the note's link, with the note on the picture and selected.

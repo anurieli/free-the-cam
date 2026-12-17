@@ -217,7 +217,7 @@ private struct NoteBox: View {
     }
 
     private var on: Bool { edit.selection == .note(note.id) }
-    private var twoLines: Bool { v.width < 510 }
+    private var twoLines: Bool { v.width < 580 }
     /// The room the tags and the placements take, with a little space. A link in the small field takes less.
     private var chips: CGSize {
         if edit.linkNote == note.id { return CGSize(width: LinkField.width, height: 32) }
@@ -289,7 +289,10 @@ private struct NoteBox: View {
                     if edit.linkNote == note.id {
                         LinkField(edit: edit, id: note.id, link: note.link)
                     } else {
-                        NoteChips(kit: kits.kit, note: note, twoLines: twoLines, pick: { edit.tagNote(note.id, $0) }, place: { edit.placeNote(note.id, $0) }, link: {
+                        NoteChips(kit: kits.kit, note: note, twoLines: twoLines, pick: { edit.tagNote(note.id, $0) }, place: { edit.placeNote(note.id, $0) }, style: { edit.styleNote(note.id, $0) }, use: {
+                            if typing { edit.finishNote(draft, height: r.height / v.height) }
+                            edit.useTransitions([note.id])
+                        }, link: {
                             // The words are kept, and the small field takes the typing.
                             if typing { edit.finishNote(draft, height: r.height / v.height) }
                             edit.editLink(note.id)
@@ -391,11 +394,11 @@ struct TagChips: View {
     let pick: (Note.Tag?) -> Void
 
     /// How many chips are in a line.
-    static func perLine(twoLines: Bool) -> Int { twoLines ? 5 : 10 }
+    static func perLine(twoLines: Bool) -> Int { twoLines ? 6 : 11 }
 
     var body: some View {
         let all: [Note.Tag?] = kit.tags.map { Note.Tag($0.id) } + [nil], size = Self.perLine(twoLines: twoLines)
-        VStack(spacing: 3) {
+        VStack(alignment: .leading, spacing: 3) {
             ForEach(Array(stride(from: 0, to: all.count, by: size)), id: \.self) { from in
                 HStack(spacing: 3) { ForEach(Array(from..<min(from + size, all.count)), id: \.self) { chip(all[$0]) } }
             }
@@ -423,6 +426,10 @@ struct NoteChips: View {
     var twoLines = false
     let pick: (Note.Tag?) -> Void
     let place: (Note.Placement?) -> Void
+    /// On a Transition note, which is always the whole film, the styles are where the places are on the others.
+    let style: (FilmTransition) -> Void
+    /// Puts the transition on the film now. nil: not here.
+    var use: (() -> Void)?
     /// nil: not here.
     var link: (() -> Void)?
     var end: End?
@@ -436,15 +443,19 @@ struct NoteChips: View {
     /// The room the strip takes, with a little space.
     static func size(tags: Int, twoLines: Bool) -> CGSize {
         let lines = Int((Double(tags + 1) / Double(TagChips.perLine(twoLines: twoLines))).rounded(.up))
-        return CGSize(width: twoLines ? 300 : 500, height: (lines <= 1 ? 26.0 : Double(lines) * 22) + (twoLines ? 45 : 25))
+        return CGSize(width: twoLines ? 320 : 570, height: (lines <= 1 ? 26.0 : Double(lines) * 22) + (twoLines ? 45 : 25))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             TagChips(kit: kit, tag: note.tag, twoLines: twoLines, pick: pick)
             HStack(spacing: 3) {
-                ForEach(Note.Placement.allCases, id: \.self) { p in chip(p.name, p.meaning, note.placement == p) { place(p) } }
-                chip(Note.Placement.youDecide, Note.Placement.youDecideMeaning, note.placement == nil) { place(nil) }
+                if note.isTransition {
+                    ForEach(FilmTransition.allCases, id: \.self) { s in chip(s.name, s.meaning, note.look == s) { style(s) } }
+                } else {
+                    ForEach(Note.Placement.allCases, id: \.self) { p in chip(p.name, p.meaning, note.placement == p) { place(p) } }
+                    chip(Note.Placement.youDecide, Note.Placement.youDecideMeaning, note.placement == nil) { place(nil) }
+                }
                 if !twoLines { line; more }
             }
             // A small picture has no room for it all in one row.
@@ -457,7 +468,9 @@ struct NoteChips: View {
     private var line: some View { Rectangle().fill(.white.opacity(0.35)).frame(width: 1, height: 12).padding(.horizontal, 2) }
 
     @ViewBuilder private var more: some View {
-        if let link { chip("Link", note.link ?? "Add the web address of an article or photo to show here.", note.link != nil, symbol: "link", link) }
+        if note.isTransition {
+            if let use { chip("Use now", "Puts it on the film, from where this note starts to where it ends. The note goes away. Undo brings it back.", false, symbol: "checkmark", use) }
+        } else if let link { chip("Link", note.link ?? "Add the web address of an article or photo to show here.", note.link != nil, symbol: "link", link) }
         if let end {
             if link != nil { line }
             NoteEndButton(end: end)
@@ -561,6 +574,14 @@ struct NoteMenu: View {
         }
         Button { edit.tagNote(id, nil) } label: { if tag == nil { Label("None: " + noTagTip, systemImage: "checkmark") } else { Text("None: " + noTagTip) } }.help(noTagTip).howTo("Tag a note")
         Divider()
+        if let n = edit.note(id), n.isTransition {
+            Button("Use Transition Now") { edit.useTransitions([id]) }.howTo("Transition")
+            Menu("Transition Style") {
+                ForEach(FilmTransition.allCases, id: \.self) { s in
+                    Button { edit.styleNote(id, s) } label: { if n.look == s { Label(s.name + ": " + s.meaning, systemImage: "checkmark") } else { Text(s.name + ": " + s.meaning) } }.help(s.meaning)
+                }
+            }.howTo("Transition")
+        }
         // A menu may not show a tooltip, so each item says it in the item too.
         Menu("Where It Goes") {
             ForEach(Note.Placement.allCases, id: \.self) { p in
@@ -601,7 +622,8 @@ struct NoteTip: View {
                     .padding(.horizontal, 6).padding(.vertical, 1).background(kit.color(tag), in: Capsule())
             }
             Text(note.text).font(.system(size: 13)).foregroundStyle(.black).fixedSize(horizontal: false, vertical: true)
-            if let place = note.placement { Label(place.name, systemImage: "rectangle.on.rectangle").font(.system(size: 11)).foregroundStyle(.black.opacity(0.7)) }
+            if note.isTransition { Label(note.look.name, systemImage: "rectangle.split.1x2").font(.system(size: 11)).foregroundStyle(.black.opacity(0.7)) }
+            else if let place = note.placement { Label(place.name, systemImage: "rectangle.on.rectangle").font(.system(size: 11)).foregroundStyle(.black.opacity(0.7)) }
             if let link = note.link { Label(link, systemImage: "link").font(.system(size: 11)).foregroundStyle(.black.opacity(0.7)).lineLimit(1).truncationMode(.middle) }
             if note.isShort(kit.minimumNoteLength, length: length) {
                 Text("Short note: it will last \(kit.minimumText) in exports. This note itself is not changed.").font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(0.75)).fixedSize(horizontal: false, vertical: true)

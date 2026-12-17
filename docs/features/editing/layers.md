@@ -1,10 +1,10 @@
 # Layers
 
-Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sounds. Claude adds them, and each stays its own piece, so the person can move, trim, change or delete one without making the video again.
+Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transitions and sounds. Claude adds them, and each stays its own piece, so the person can move, trim, change or delete one without making the video again.
 
 ## Rules
 
-- There are six kinds, each with its own row under the timeline and its own color. A row with nothing in it doesn't show. It isn't a free multitrack: no rows to add, name or stack.
+- There are seven kinds, each with its own row under the timeline and its own color. A row with nothing in it doesn't show. It isn't a free multitrack: no rows to add, name or stack.
 - A layer shows in four places: a chip in the words, a bar under the timeline, an outline on the picture, and its panel. Selecting it in one selects it in all, solid in its color.
 - Chips never make the words hard to read. When there are many, they are dots, and only the selected one is written out. The words it covers are underlined.
 - Dragging a bar moves it, and dragging an end trims it. One drag is one Undo. Trimming the start of B-roll keeps the same moment showing.
@@ -35,6 +35,14 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 - **Nothing fits? Make one**, the sparkles beside the search, comes after the person's own footage, never before it. It shows the likely cost before the click, and that the person's KIE credits pay it. It starts a [job](../jobs.md), so it's off until Let Claude work in the background is on. With no KIE key it says where to set one.
 - A clip made with AI always says Made by AI, in the panel and in the Library. Make Another makes a new one in the same place, and the old one stays in the Library.
 
+### Transitions
+
+- A transition opens the film: Bar door (two black panels part, one up and one down), Fade, Blur or Push in.
+- The app draws it over the whole finished frame, whatever its shape, on top of every other layer, in the preview and the export. It has no place or size, so it can't cover only a part.
+- It lasts from its start to its end, exactly, and leaves nothing behind. When part of it is cut, it still opens fully by its end.
+- It comes from a note with the tag Transition. The styles are on the note's card, where the places are for other notes, with Use now beside them. A style that wasn't picked is read from the note's words. A note with no end makes it 2 seconds long.
+- Its panel has the four styles.
+
 ## How to
 
 1. Ask Claude for what you want over your take, for example captions and a few zooms. It needs Let agents edit directly, in Settings, AI, Overlays.
@@ -45,7 +53,8 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 6. To show a picture or a video of your own, drag it from Finder onto the picture or the timeline. Drag it to move it. It is also under Footage, Assets.
 7. To cover a sentence, click Footage at the top, then drag a clip onto the sentence. Or click a word, then Cover.
 8. To put another clip there, select it and click Swap Clip.
-9. If nothing fits, click the sparkles beside the search, say what it should show, and check the cost.
+9. To open the film with a transition, write a note where it starts, pick Transition and a style, end the note where the film should be open, and click Use now.
+10. If nothing fits, click the sparkles beside the search, say what it should show, and check the cost.
 
 ## Decisions
 
@@ -62,6 +71,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 | 2026-12-15 | A made clip could cost money by surprise, or be taken for real footage. | The cost before the click, the job's limit checked by the app and not by Claude, and Made by AI wherever it shows. |
 | 2026-12-16 | Only Claude could put a picture or a file over a take, and the footage panel closed with each take. | Drop files on the picture, the timeline or the panel, with the project's own assets. The panel opens from the top bar and stays (ARI-705). |
 | 2026-12-17 | The help, the tags, what is covered and Make one left a sliver for the clips, and the panel could not be made wider. | All of that is behind a ?, on one row or on the clip. Handles resize the words, the video and the panel (ARI-713). |
+| 2026-12-17 | A transition could only be a clip somebody made, so it had a shape of its own and left the sides of the film open. | Transition is a kind the app draws itself, on the finished frame (ARI-715). |
 
 ## Not yet
 
@@ -82,5 +92,7 @@ B-roll: `Cover.swift` in `Editing` is a clip laid over a sentence. In the app, `
 Dropping: `ProjectAssets.swift` in `Document` keeps the files, `EditorModel+Assets.swift` is the drops and where each thing goes, and `Timeline.place` in `Layers.swift` finds the 10 seconds. Tests: `DropTests`.
 
 Sizes: `EditorColumns.swift` has the widths and the handle, and `StageLayout` keeps them within the window. Tests: `ColumnTests`.
+
+Transitions: `FilmTransition.swift` in `Document`, drawn in `LayerDrawing.swift`. Tests: `OverlayGuardTests`.
 
 Tests of layers: `LayerTests`, `LayerRenderTests`, `LayerEditorTests`, `AgentTests.testLayers`, and `LayerSpeedTests`, which prints numbers when `LAYER_SPEED` is set.

@@ -11,7 +11,7 @@ Write on the picture for whoever edits the video later.
 - End Here stops the note at the playhead and keeps it, in one undo step. In the menu it shows only while the playhead is inside the note and not at its very start, so no note of no length is made. End here is also a button on the note's card, after where it goes and Link. There it is always shown, dimmed until the playhead is past the start, and its tooltip says to play or move to where the note should stop.
 - Notes can also be written [while you record](../recording/notes.md).
 - Duplicate makes a copy from the playhead, a little to the side and inside the picture, with the same words, tag, size and length. A note with no end has none. If the playhead is at the end of the take the copy starts early enough to show. The copy is selected, and it is one undo step.
-- Tags: the nine standard ones (Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound and Zoom) or whatever the person made in Notes Settings, or None. Each has its own color, and a plain sentence as a tooltip (also in the menu item, since a menu may not show one). While a note is selected or being typed, a row of chips under it sets the tag with a real hover tooltip. A tag is set the moment the mouse goes down, so typing goes on. None is a plain note: it still comes with the export, and whoever edits decides.
+- Tags: the ten standard ones (Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound, Zoom and Transition) or whatever the person made in Notes Settings, or None. Each has its own color, and a plain sentence as a tooltip (also in the menu item, since a menu may not show one). While a note is selected or being typed, a row of chips under it sets the tag with a real hover tooltip. A tag is set the moment the mouse goes down, so typing goes on. None is a plain note: it still comes with the export, and whoever edits decides.
 - Where it goes: each note can say where the picture should be on the screen, apart from its tag: Full screen, Beside me, On me or You decide. You decide is the start, and nothing is saved for it. A row of four chips sits under the tags in the same dark strip, set the moment the mouse goes down like tags, each with a plain tooltip (and the meaning in the menu item too). Right-click, then Where It Goes, does the same. A small mark in the note's corner shows a placement that was chosen. A Photo can be full screen or small on me, so it is not a tag.
 - Link: a note can have a web address, the article or photo to show. The Link chip at the end of that row, or Add Link in the right-click menu, swaps the strip for one small line to paste into. Enter keeps it, Esc leaves it as it was, clicking away keeps it if it is a web address, and empty takes it off (Remove Link does too). Only http and https addresses are kept, and a bare `example.com/page` gets https. Anything else says it is not a web address and changes nothing. From the menu on a bar, the playhead goes to the note first so it shows on the picture. A note with a link has a small link mark in its corner.
 - X and dragging work while playing. Only typing pauses.
@@ -26,6 +26,7 @@ Write on the picture for whoever edits the video later.
 - The template is in the app's settings. A take with no notes of its own shows it, and the first change makes that take's own copy. Changing the template never changes a take that has its own, and a take's text never changes the template. An own empty text is none. The starter (Style, Captions, Music, B-roll, Always, Never, with blank lines) counts as nothing and is not exported until the person has edited it.
 - Typing is one undo step for the whole session, from the first key until the page closes, another take opens, the editor closes or the app quits, and none of it is lost. It is saved by itself a moment after the last key.
 - Right-click the Note button for two items: Notes for the Whole Video... and Notes Settings..., which opens the Notes tab in Settings. The Note button's tooltip says to right-click.
+- A note with the tag Transition is for the whole film, so its card has the four [styles](layers.md#transitions) in place of where it goes and Link, and Use now. A list of tags saved by an older version gets the new tag at its end, once. A standard tag the person deleted stays away.
 - Notes Settings has the tags (edit each one's name and what it means, add, delete, move up or down, reset to the standard ones) and the template. A tag has a permanent id. The standard ones keep the ids notes already store, so renaming changes only what is shown. A tag that is deleted is hidden in storage, and notes that still have it keep it and show its last known name. A new tag gets a color and icon by itself. Chips, tooltips, menus, the bars on the Notes row, the exports and the agent tools all use this list.
 - Exports: `shot-list.md` begins with the general notes under a heading, then what the tags in use mean, then the timed notes. `notes.json` has `general` and `tags` (`id`, `name`, `meaning`). Both are written when there are general notes and no timed ones. A take with neither gets no files.
 - Copy Raw Files for Claude mentions the notes when there are any. Copy Finished Video for Claude has them as `notes.md` and `notes.json`, with times in the finished video, general notes and what the tags mean. It is made again if any of that changed.
@@ -45,6 +46,7 @@ Write on the picture for whoever edits the video later.
 5. Right-click Note and choose Notes for the Whole Video to write how the whole video should be edited.
 6. Right-click Note and choose Notes Settings to change the tags and the template.
 7. Export. The notes come with every export.
+8. For a transition, pick Transition and a style on the note's card, then Use now.
 
 ## Decisions
 
@@ -59,6 +61,7 @@ Write on the picture for whoever edits the video later.
 | 2026-12-13 | Notes were the instructions for Claude, but starting Claude was in the Export menu, away from them. | The Overlays tab lists the notes beside Make Overlays with Claude. Right-click Note, Overlays... opens it. |
 | 2026-12-16 | The note's card had where it goes but not how to end it, so it was not clear how to end a note where you are. | End here on the card, beside where it goes. |
 | 2026-12-16 | Shift Enter kept the note instead of starting a new line. | It starts a new line, like Option Enter. |
+| 2026-12-17 | A transition had to be described in words, and came back as a title. | Its own tag, with the styles on the card (ARI-715). |
 
 ## Code
 

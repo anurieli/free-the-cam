@@ -15,13 +15,13 @@ protocol JobStarter: AnyObject {
     /// Why nothing can start now: the switch is off, or Claude Code isn't there. `text` says what to do. nil: it can.
     var block: JobEngine.Block? { get }
     /// Starts one job, or waits for its turn. Returns its id. Throws `JobTrouble`, in words for the person.
-    /// `project`: nil takes the first take's, or Unsorted. `group`: the same word for jobs that belong together.
-    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?) throws -> String
+    /// `project`: nil takes the first take's, or Unsorted. `group`: the same word for jobs that belong together. `overlays`: the notes it is sent, so it can't finish with one left open and nobody told.
+    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?, overlays: Job.Overlays?) throws -> String
 }
 
 extension JobStarter {
-    @discardableResult func start(_ sentence: String, takes: [URL] = [], more: [Job.Input] = [], skill: Job.Skill? = nil, project: URL? = nil, group: String? = nil) throws -> String {
-        try start(sentence, takes: takes, more: more, skill: skill, project: project, group: group, limit: nil)
+    @discardableResult func start(_ sentence: String, takes: [URL] = [], more: [Job.Input] = [], skill: Job.Skill? = nil, project: URL? = nil, group: String? = nil, overlays: Job.Overlays? = nil) throws -> String {
+        try start(sentence, takes: takes, more: more, skill: skill, project: project, group: group, limit: nil, overlays: overlays)
     }
 }
 
@@ -73,7 +73,7 @@ final class JobCenter: ObservableObject, JobStarter {
         close()
         all = []
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips)
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), opened: { try await EditorModel.laidOut($0) })
             return { await server.answer($0) }
         })
         setup.atOnce = { Self.atOnce(defaults.now) }
@@ -198,11 +198,11 @@ final class JobCenter: ObservableObject, JobStarter {
         DispatchQueue.global(qos: .userInitiated).async { on ? engine.next() : engine.turnedOff() }
     }
 
-    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?) throws -> String {
+    @discardableResult func start(_ sentence: String, takes: [URL], more: [Job.Input], skill: Job.Skill?, project: URL?, group: String?, limit: Double?, overlays: Job.Overlays?) throws -> String {
         guard let engine else { throw JobTrouble("Pick a recordings folder first.") }
         let inputs = takes.map { Job.Input(kind: .take, id: AgentLibrary.id($0), path: $0.path, title: (try? Edit.load(for: $0))?.title) } + more
         let place = project ?? takes.first.map { engine.store.project(of: $0) } ?? Package.url(TakeLibrary.inbox, in: engine.store.root)
-        let found = try engine.start(.init(sentence: sentence, project: place, skill: skill, inputs: inputs, group: group, limit: limit))
+        let found = try engine.start(.init(sentence: sentence, project: place, skill: skill, inputs: inputs, group: group, limit: limit, overlays: overlays))
         all.insert(found, at: 0)
         return found.id
     }

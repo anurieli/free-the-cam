@@ -7,7 +7,7 @@ struct LaidLayers {
     var draws: [LayerDraw] = []
     var sounds: [AVMutableAudioMixInputParameters] = []
 
-    private static let order: [Layer.Kind] = [.zoom, .broll, .picture, .graphic, .caption]
+    private static let order: [Layer.Kind] = [.zoom, .broll, .picture, .graphic, .caption, .transition]
     static func rank(_ l: Layer) -> Int { l.kind.flatMap { order.firstIndex(of: $0) } ?? order.count }
 
     /// `whole` divided wherever a layer starts or stops, so a layer's file is only read while it shows. A part passed through as it is stays whole.
@@ -54,6 +54,11 @@ extension EditMedia {
             let l = r.layer
             func add(_ source: LayerDraw.Source) { laid.draws.append(.init(layer: l, source: source, start: r.start, end: r.end, played: r.played)) }
             if l.kind == .zoom { add(.zoom); continue }
+            if l.kind == .transition {
+                let total = runs.filter { $0.layer.id == l.id }.map { $0.played + $0.length }.max() ?? r.length
+                laid.draws.append(.init(layer: l, source: .transition, start: r.start, end: r.end, played: r.played, total: total))
+                continue
+            }
             if LayerMedia.key(l) == nil {
                 if let words = LayerDraw.words(l, size: size) { add(.words(words)) }
                 continue

@@ -51,6 +51,8 @@ package struct LayerMedia {
 
     /// Why it can't be shown. nil: it can.
     package var missing: String? { if case let .missing(why) = content { return why } else { return nil } }
+    /// Its picture's size in pixels, upright. nil: it has none.
+    package private(set) var size: CGSize?
     /// How long its clip is. nil: a picture, or missing.
     package var length: Double? {
         switch content {
@@ -59,10 +61,10 @@ package struct LayerMedia {
         }
     }
 
-    /// nil: the layer has no file. A zoom has none, and a caption the app writes itself has none.
+    /// nil: the layer has no file. A zoom and a transition have none, and a caption the app writes itself has none.
     package static func key(_ l: Layer) -> String? {
         switch l.kind {
-        case .zoom, nil: return nil
+        case .zoom, .transition, nil: return nil
         case .caption: return l.clipIsCurrent ? l.asset.map { "job/\($0.job)/\($0.file)" } : nil
         case .broll where l.clip != nil: return "library/\(l.clip!)"
         default: return l.asset.map { "job/\($0.job)/\($0.file)" } ?? "none"
@@ -74,6 +76,7 @@ package struct LayerMedia {
         isSmall = small
         self.key = key
         self.asset = asset
+        if case let .still(image) = content { size = image.extent.size }
     }
 
     static func open(_ l: Layer, key: String, near movie: URL, original: Bool, assets: any LayerAssets) async -> LayerMedia {
@@ -100,7 +103,9 @@ package struct LayerMedia {
         }
         guard let track = try? await asset.loadTracks(withMediaType: .video).first, let range = try? await track.load(.timeRange), !range.isEmpty,
               let transform = try? await track.load(.preferredTransform) else { return broken }
-        return .init(.video(track, range: range, transform: transform, sound: sound, soundRange: soundRange), small: small, key: key, asset: asset)
+        var out = LayerMedia(.video(track, range: range, transform: transform, sound: sound, soundRange: soundRange), small: small, key: key, asset: asset)
+        if let size = try? await track.load(.naturalSize).applying(transform) { out.size = CGSize(width: abs(size.width), height: abs(size.height)) }
+        return out
     }
 
     /// A picture file, upright and decoded, at most as wide as a 4K frame. nil: it isn't one.

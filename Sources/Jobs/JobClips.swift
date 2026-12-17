@@ -127,7 +127,7 @@ package extension JobDesk {
             throw try wrong("\(error.localizedDescription) It may still come, and it's paid for. Call make_clip again with exactly the same prompt, seconds and shape to fetch it. It isn't paid for twice.", step: coming.step, r, found)
         }
         let dollars = made.dollars ?? coming.dollars
-        let name = try Self.keep(made.data, called: r.prompt, in: found.folder.appendingPathComponent("assets"))
+        let name = try Self.keep(made.data, called: "made-" + Self.slug(r.prompt, or: "clip"), as: "mp4", in: found.folder.appendingPathComponent("assets"))
         try settle(found, promised: coming.dollars, paid: dollars ?? 0, tool: maker.name) {
             $0.clips = ($0.clips ?? []) + [.init(file: name, prompt: r.prompt, seconds: r.seconds, shape: r.shape, tool: maker.name, dollars: dollars)]
         }
@@ -151,22 +151,26 @@ package extension JobDesk {
     }
 
     /// Puts it in the job's folder by a name that isn't taken. Never through a link, since the job can write there too.
-    private static func keep(_ data: Data, called prompt: String, in folder: URL) throws -> String {
+    internal static func keep(_ data: Data, called base: String, as type: String, in folder: URL) throws -> String {
         let place = Darwin.open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard place >= 0 else { throw JobTrouble("The job's assets folder isn't there.") }
         defer { close(place) }
-        let words = prompt.lowercased().folding(options: .diacriticInsensitive, locale: nil).unicodeScalars.split { !($0.isASCII && CharacterSet.alphanumerics.contains($0)) }.prefix(5).map(String.init).joined(separator: "-")
         for n in 1...999 {
-            let name = "made-" + (words.isEmpty ? "clip" : String(words.prefix(40))) + (n == 1 ? "" : "-\(n)") + ".mp4"
+            let name = base + (n == 1 ? "" : "-\(n)") + "." + type
             let file = openat(place, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o644)
             if file < 0 { if errno == EEXIST { continue } else { break } }
             let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
             do { try handle.write(contentsOf: data) } catch {
                 unlinkat(place, name, 0)
-                throw JobTrouble("The clip couldn't be saved: \(error.localizedDescription)")
+                throw JobTrouble("The file couldn't be saved: \(error.localizedDescription)")
             }
             return name
         }
-        throw JobTrouble("The clip couldn't be saved in the job's folder.")
+        throw JobTrouble("The file couldn't be saved in the job's folder.")
+    }
+
+    private static func slug(_ text: String, or other: String) -> String {
+        let words = text.lowercased().folding(options: .diacriticInsensitive, locale: nil).unicodeScalars.split { !($0.isASCII && CharacterSet.alphanumerics.contains($0)) }.prefix(5).map(String.init).joined(separator: "-")
+        return words.isEmpty ? other : String(words.prefix(40))
     }
 }

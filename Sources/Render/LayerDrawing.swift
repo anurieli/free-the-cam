@@ -5,11 +5,13 @@ import Document
 
 /// One layer to draw over the picture, for one stretch of the edited video.
 package struct LayerDraw {
-    enum Source { case track(CMPersistentTrackID, CGAffineTransform), still(CIImage), words(CIImage), missing(CIImage), zoom }
+    enum Source { case track(CMPersistentTrackID, CGAffineTransform), still(CIImage), words(CIImage), missing(CIImage), zoom, transition }
     let layer: Layer, source: Source
     let start: Double, end: Double
     /// How much of it played before `start`: it only comes in once.
     let played: Double
+    /// How long it plays in all, so a transition is open at its end also when a part of it was cut.
+    var total = 0.0
 
     static let enterLength = 0.25
 
@@ -22,7 +24,7 @@ package struct LayerDraw {
 }
 
 extension LayerDraw {
-    /// The picture with `draws` on it at `t`: the zooms first, then B-roll, pictures, graphics and captions, each over the ones before.
+    /// The picture with `draws` on it at `t`: the zooms first, then B-roll, pictures, graphics and captions, each over the ones before. A transition is over all of it, up to the edges of the frame.
     static func draw(_ draws: [LayerDraw], on picture: CIImage, size: CGSize, at t: Double, frame: (CMPersistentTrackID) -> CVPixelBuffer?) -> CIImage {
         let whole = CGRect(origin: .zero, size: size)
         var out = picture, encoded = false
@@ -41,6 +43,10 @@ extension LayerDraw {
                 var k = l.amount
                 if l.enter != .cut { k = 1 + (k - 1) * min(d.arrived(at: t), LayerDraw.smooth((d.end - t) / enterLength)) }
                 out = zoomed(out, k, x: l.x, y: l.y, size: size)
+                continue
+            case .transition:
+                encode(false)
+                out = opened(out, l.transition, (t - d.start + d.played) / max(d.total, 0.001), size: size)
                 continue
             case let .track(id, turn):
                 guard let buffer = frame(id) else { continue }
@@ -66,6 +72,26 @@ extension LayerDraw {
         }
         encode(false)
         return out.cropped(to: whole)
+    }
+
+    /// The whole frame, `x` of the way through a transition. Nothing here knows about a box or the take's own shape: it is the finished frame, edge to edge.
+    static func opened(_ image: CIImage, _ kind: FilmTransition, _ x: Double, size: CGSize) -> CIImage {
+        let whole = CGRect(origin: .zero, size: size), k = smooth(x), black = CIImage(color: .black).cropped(to: whole)
+        switch kind {
+        case .barDoor:
+            let open = k * size.height / 2
+            let up = black.cropped(to: CGRect(x: 0, y: size.height / 2 + open, width: size.width, height: size.height))
+            let down = black.cropped(to: CGRect(x: 0, y: 0, width: size.width, height: size.height / 2 - open))
+            return up.composited(over: down.composited(over: image))
+        case .fade: return faded(image.cropped(to: whole), k).composited(over: black)
+        case .blur:
+            let r = (1 - k) * min(size.width, size.height) * 0.06
+            return r < 0.3 ? image : image.clampedToExtent().applyingGaussianBlur(sigma: r).cropped(to: whole)
+        case .push:
+            let s = 0.4 + 0.6 * k
+            let small = image.cropped(to: whole).transformed(by: CGAffineTransform(translationX: -size.width / 2, y: -size.height / 2).concatenating(.init(scaleX: s, y: s)).concatenating(.init(translationX: size.width / 2, y: size.height / 2)), highQualityDownsample: true)
+            return faded(small, min(1, k * 3)).composited(over: black)
+        }
     }
 
     static func smooth(_ x: Double) -> Double { let x = min(max(x, 0), 1); return x * x * (3 - 2 * x) }

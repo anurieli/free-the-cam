@@ -65,7 +65,7 @@ struct OverlaySheet: View {
                     Text("Nothing to make yet. Press W on the picture where something should go, and say what: a logo, a photo, a headline.")
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    let all = brief.items.count, n = brief.sent.count
+                    let all = brief.items.count, n = brief.sent.count + brief.own.count
                     if all > 0 { KitLabel(n < all ? "\(n) of \(all) notes" : n == 1 ? "1 note" : "\(n) notes") }
                 }
                 ForEach(brief.items) { row($0) }
@@ -87,12 +87,14 @@ struct OverlaySheet: View {
                     Text(name).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                         .padding(.horizontal, 6).padding(.vertical, 1).background(kit.color(item.tag), in: Capsule())
                 }
-                Text(item.text.isEmpty ? "No words" : item.text).font(.system(size: 13)).foregroundStyle(item.text.isEmpty ? Kit.quiet : .white)
+                Text(item.text.isEmpty ? item.look?.name ?? "No words" : item.text).font(.system(size: 13)).foregroundStyle(item.text.isEmpty && item.look == nil ? Kit.quiet : .white)
                     .fixedSize(horizontal: false, vertical: true)
                 if let link = item.link { Label(link, systemImage: "link").font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1).truncationMode(.middle).help(link) }
-                Text([item.placement?.name, "Note at \(item.shortPlace)"].compactMap { $0 }.joined(separator: ". ")).font(.system(size: 11)).foregroundStyle(.quiet)
+                if item.look == nil { Text([item.placement?.name, "Note at \(item.shortPlace)"].compactMap { $0 }.joined(separator: ". ")).font(.system(size: 11)).foregroundStyle(.quiet) }
                 if let skip = item.skip {
                     Label("\(skip.rawValue), so Claude doesn't get it.", systemImage: "exclamationmark.triangle").font(.system(size: 11, weight: .medium)).foregroundStyle(Kit.warn)
+                } else if let look = item.look {
+                    Label("\(look.name), over the whole film. OpenCam does this itself, right away.", systemImage: "rectangle.split.1x2").font(.system(size: 11, weight: .medium)).foregroundStyle(.quiet)
                 } else if item.text.isEmpty {
                     Label("No words. Claude goes by the \(item.tagName == nil ? "link" : "tag") alone.", systemImage: "exclamationmark.triangle").font(.system(size: 11, weight: .medium)).foregroundStyle(Kit.warn)
                 }
