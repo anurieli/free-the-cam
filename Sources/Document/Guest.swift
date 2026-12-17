@@ -94,3 +94,53 @@ package struct Turn: Codable, Equatable {
         self.end = end
     }
 }
+
+extension Timeline {
+    /// A guest who came in by link: their own recording, a file for each stretch of `movie` it covers. Files already there stay,
+    /// so pieces that arrive late add to what came first. Where no layout of the recording has their card, they go beside you,
+    /// as a guest added from a file does; where one has it, the layout picked while recording is kept.
+    package mutating func addLinkGuest(_ id: String, name: String, in movie: String, _ shots: [Picture], layouts: SceneFile, has: [CardSource]) {
+        var all = guests ?? []
+        let i = all.firstIndex { $0.id == id } ?? {
+            all.append(Guest(id: id, name: name.isEmpty ? Guest.unnamed : name))
+            return all.count - 1
+        }()
+        if all[i].name == Guest.unnamed, !name.isEmpty { all[i].name = name }
+        let new = shots.filter { s in !(all[i].pictures?[movie] ?? []).contains { $0.file == s.file } }
+        guests = all
+        guard !new.isEmpty else { return }
+        all[i].pictures = (all[i].pictures ?? [:]).merging([movie: (all[i].pictures?[movie] ?? []) + new]) { $1 }
+        all[i].voices[movie] = (all[i].voices[movie] ?? []) + new
+        guests = all
+
+        let card = CardSource.guest(id)
+        var changes = scenes?[movie] ?? layouts.changes
+        if changes.isEmpty { changes = [.init(at: 0, scene: SceneLayout())] }
+        guard !changes.contains(where: { $0.scene.cards?.contains { $0.source == card } == true }) else { return }
+        let shape = frame ?? layouts.frame, has = has.contains(card) ? has : has + [card]
+        for k in changes.indices {
+            let scene = changes[k].scene
+            changes[k].scene = scene.isJustMe ? scene.arranged(shape == .tall ? .stack : .side, has: has, main: card, shape) : scene.showing(card, has: has, shape)
+        }
+        scenes = (scenes ?? [:]).merging([movie: changes]) { $1 }
+    }
+
+    /// The cards a recording has to lay out, as far as its files and this timeline say.
+    package func cards(for movie: URL) -> [CardSource] {
+        let file = movie.lastPathComponent
+        return [.me] + (guests ?? []).filter { $0.pictures?[file]?.isEmpty == false }.map { .guest($0.id) }
+            + (angles?[file]?.isEmpty == false ? [.camera2] : []) + (SceneFile.screenURLs(for: movie).isEmpty ? [] : [.screen(0)])
+    }
+}
+
+extension Guest {
+    /// On a take that isn't open in the editor: a guest's recording from a call link, as `Timeline.addLinkGuest` puts it.
+    package static func attachLink(to movie: URL, id: String, name: String, _ shots: [Timeline.Picture]) throws {
+        var edit = try Edit.load(for: movie)
+        let take = Take.load(for: movie)
+        var t = edit.timeline ?? Timeline(marks: take?.marks ?? [], splits: take?.splits ?? [], removed: take?.removed ?? [])
+        t.addLinkGuest(id, name: name, in: movie.lastPathComponent, shots, layouts: SceneFile.load(for: movie) ?? SceneFile(), has: t.cards(for: movie))
+        edit.timeline = t
+        try edit.save(for: movie)
+    }
+}

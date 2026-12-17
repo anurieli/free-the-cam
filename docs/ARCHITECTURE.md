@@ -11,6 +11,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Document` | What is saved: projects, takes, the edit and its undo history, and the Training folder: the one home of what the AI features learn from the person (where it is, its README, moving the old places in, export and clear) | Nothing |
 | `Editing` | Every way to change an edit: cuts, words, blurs | `Document` |
 | `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
+| `Call` | A call with guests who join from a link: the short links and the call's passes, what the call page and OpenCam tell each other (checked here, since guests' names become folders), each guest's own recording kept piece by piece as it arrives and joined when whole, and lining it up with the take by the Mac's clock | `Document` |
 | `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
 | `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room, kept in the Training folder) | `Document` |
 | `Interop` | Files for other editing programs, what happens after a take, and everything asked of Footage | `Document`, `Editing`, `Render` |

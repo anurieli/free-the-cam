@@ -1,0 +1,410 @@
+import CryptoKit
+import Foundation
+import XCTest
+@testable import Call
+@testable import Document
+
+/// The guest link's Mac side, without a call: links, tokens, what the host page says, the guest's pieces on disk, and lining them up.
+/// The same examples as `Web/test/unit`, so OpenCam and the site make the same bytes.
+final class CallTests: XCTestCase {
+    private let ariel = InviteCode(room: "oc-0123456789abcdef", guest: "guest-AbCd-_12", expires: 1_800_000_000, host: "Ariel")
+
+    // MARK: Short links
+
+    func testCodeIsTheSameAsTheSitesForTheSameInput() throws {
+        XCTAssertEqual(InviteCode.key("secret").withUnsafeBytes { Data($0) }.map { String(format: "%02x", $0) }.joined(),
+                       "33895d38f08c72b076af979c69d87fc2e4cee592fb678c789178bdc67a19d108")
+        XCTAssertEqual(try ariel.code(secret: "secret"), "AQEjRWeJq83vAbCd-_12a0nSAAVBcmllbMJyYh42-9ZSCU_x_A")
+        var nameless = ariel
+        nameless.host = ""
+        XCTAssertEqual(try nameless.code(secret: "secret"), "AQEjRWeJq83vAbCd-_12a0nSAABb0FiCT1KV0P-jvhM")
+    }
+
+    func testCodeReadsBackAsWhatMadeIt() throws {
+        XCTAssertEqual(InviteCode(code: try ariel.code(secret: "secret"), secret: "secret"), ariel)
+        let other = InviteCode(room: "oc-ffffffffffffffff", guest: "guest-________", expires: .max, host: "Zoë")
+        XCTAssertEqual(InviteCode(code: try other.code(secret: "s3"), secret: "s3"), other)
+        let made = InviteCode(room: CallNames.newRoom(), guest: CallNames.newGuest(), expires: 1, host: "")
+        XCTAssertEqual(InviteCode(code: try made.code(secret: "k"), secret: "k"), made)
+    }
+
+    func testOnlyTheRightSecretReadsACode() throws {
+        XCTAssertNil(InviteCode(code: try ariel.code(secret: "secret"), secret: "another"))
+    }
+
+    func testACodeChangedAnywhereIsRefused() throws {
+        let code = Array(try ariel.code(secret: "secret"))
+        for i in code.indices {
+            var changed = code
+            changed[i] = code[i] == "A" ? "B" : "A"
+            XCTAssertNil(InviteCode(code: String(changed), secret: "secret"), "changed at \(i)")
+        }
+        XCTAssertNil(InviteCode(code: String(code.dropLast()), secret: "secret"))
+        XCTAssertNil(InviteCode(code: String(code) + "A", secret: "secret"))
+    }
+
+    func testThingsThatAreNotCodesAreRefused() {
+        for bad in ["", "short", String(repeating: "!", count: 30), String(repeating: "A", count: 201), String(repeating: "AAAA", count: 10)] {
+            XCTAssertNil(InviteCode(code: bad, secret: "secret"), bad)
+        }
+    }
+
+    func testTheHostNameIsCutTo40BytesBetweenLetters() throws {
+        XCTAssertEqual(InviteCode.nameBytes("  Ariel  "), Array("Ariel".utf8))
+        XCTAssertEqual(InviteCode.nameBytes(String(repeating: "a", count: 50)).count, 40)
+        let cut = InviteCode.nameBytes(String(repeating: "😀", count: 11))
+        XCTAssertEqual(cut.count, 40)
+        XCTAssertEqual(String(decoding: cut, as: UTF8.self), String(repeating: "😀", count: 10))
+        var long = ariel
+        long.host = String(repeating: "é", count: 30)
+        XCTAssertEqual(InviteCode(code: try long.code(secret: "k"), secret: "k")?.host, String(repeating: "é", count: 20))
+    }
+
+    func testOnlyRealRoomsAndGuestsGoInACode() {
+        for room in ["oc-test", "oc-0123456789ABCDEF", "0123456789abcdef", "oc-0123456789abcdef0"] {
+            var bad = ariel
+            bad.room = room
+            XCTAssertThrowsError(try bad.code(secret: "k"), room)
+        }
+        for guest in ["guest-1", "host", "guest-AbCd-_123", "guest-AbCd-_1=", "guest-AbCd+/12"] {
+            var bad = ariel
+            bad.guest = guest
+            XCTAssertThrowsError(try bad.code(secret: "k"), guest)
+        }
+    }
+
+    // MARK: Names
+
+    func testNewRoomsAndGuestsAreWhatTheCallTakes() {
+        for _ in 0..<50 {
+            let room = CallNames.newRoom(), guest = CallNames.newGuest()
+            XCTAssertTrue(CallNames.isRoom(room), room)
+            XCTAssertTrue(CallNames.isShortGuest(guest), guest)
+            XCTAssertTrue(CallNames.isGuest(guest), guest)
+        }
+        XCTAssertNotEqual(CallNames.newRoom(), CallNames.newRoom())
+    }
+
+    func testOnlyNamesThatCanBeFilesPass() {
+        XCTAssertTrue(CallNames.isTake("REC_20261217_100405"))
+        XCTAssertTrue(CallNames.isTake("REC_20261217_100405_2"))
+        for bad in ["", ".", "..", "a b", "a/b", "../x", String(repeating: "a", count: 121), "é"] { XCTAssertFalse(CallNames.isTake(bad), bad) }
+        XCTAssertTrue(CallNames.isGuest("guest-a"))
+        for bad in ["guest-", "host", "guest-a/b", "guest-..", "Guest-abc", "guest-" + String(repeating: "a", count: 41)] { XCTAssertFalse(CallNames.isGuest(bad), bad) }
+    }
+
+    // MARK: Tokens
+
+    func testTokensAreSignedTheWayLiveKitChecksThem() {
+        // The example in the guest link's plan: HMAC-SHA256 with the secret `secret`.
+        let data = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJob3N0In0"
+        let mac = Data(HMAC<SHA256>.authenticationCode(for: Data(data.utf8), using: SymmetricKey(data: Data("secret".utf8))))
+        XCTAssertEqual(Base64URL.encode(mac), "j3Rs1fffip4upFtNU1STYoeER21v2SIfzBbdiA-kYgY")
+
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let host = CallToken.host(key: "devkey", secret: "secret", room: "oc-0123456789abcdef", name: "Ariel", now: now)
+        XCTAssertTrue(host.hasPrefix(Base64URL.encode(Data(#"{"alg":"HS256","typ":"JWT"}"#.utf8)) + "."))
+        XCTAssertTrue(CallToken.isSigned(host, secret: "secret"))
+        XCTAssertFalse(CallToken.isSigned(host, secret: "Secret"))
+        XCTAssertEqual(CallToken.read(host), .init(identity: "host", room: "oc-0123456789abcdef", name: "Ariel", expires: now.addingTimeInterval(6 * 3600)))
+        let body = try! JSONSerialization.jsonObject(with: Base64URL.decode(String(host.split(separator: ".")[1]))!) as! [String: Any]
+        XCTAssertEqual(body["iss"] as? String, "devkey")
+        XCTAssertEqual(body["nbf"] as? Int, 1_800_000_000 - 10)
+        let video = body["video"] as! [String: Any]
+        XCTAssertEqual(video["roomJoin"] as? Bool, true)
+        XCTAssertEqual(video["canPublishData"] as? Bool, true)
+        XCTAssertNil(video["canUpdateOwnMetadata"])
+
+        let guest = CallToken.guest(key: "k", secret: "s", room: "oc-0123456789abcdef", identity: "guest-AbCd-_12", now: now)
+        XCTAssertTrue(CallToken.isSigned(guest, secret: "s"))
+        XCTAssertEqual(CallToken.read(guest), .init(identity: "guest-AbCd-_12", room: "oc-0123456789abcdef", name: nil, expires: now.addingTimeInterval(14 * 86_400)))
+        let gv = (try! JSONSerialization.jsonObject(with: Base64URL.decode(String(guest.split(separator: ".")[1]))!) as! [String: Any])["video"] as! [String: Any]
+        XCTAssertEqual(gv["canUpdateOwnMetadata"] as? Bool, true)
+        XCTAssertEqual(gv["canPublishSources"] as? [String], ["camera", "microphone"])
+        XCTAssertNil(CallToken.read("not.a.token"))
+    }
+
+    func testBase64URLHasOneWayToWriteEachThing() {
+        XCTAssertEqual(Base64URL.encode(Data([0xfb, 0xff])), "-_8")
+        XCTAssertEqual(Base64URL.decode("-_8"), Data([0xfb, 0xff]))
+        for bad in ["-_9", "+/8", "-_8=", "A", "AB C"] { XCTAssertNil(Base64URL.decode(bad), bad) }
+        XCTAssertEqual(Base64URL.decode(""), Data())
+    }
+
+    // MARK: Links
+
+    func testLongLinksAreWrittenAsThePageWritesThem() {
+        XCTAssertEqual(CallLink.long(page: "http://127.0.0.1:9000/", server: "wss://opencam-test.livekit.cloud", token: "aaa.bbb.ccc", host: " Ariel & Zoë +1 "),
+                       "http://127.0.0.1:9000/#v=1&u=wss%3A%2F%2Fopencam-test.livekit.cloud&t=aaa.bbb.ccc&h=Ariel+%26+Zo%C3%AB+%2B1")
+        XCTAssertEqual(CallLink.long(page: "http://127.0.0.1:9000/#old", server: "ws://127.0.0.1:7880", token: "x.y.z", host: ""),
+                       "http://127.0.0.1:9000/#v=1&u=ws%3A%2F%2F127.0.0.1%3A7880&t=x.y.z")
+        XCTAssertEqual(CallLink.short(site: "https://opencam-studio.vercel.app//", code: "abc"), "https://opencam-studio.vercel.app/j/abc")
+    }
+
+    func testOnlyServersAndSitesAGuestCanUsePass() {
+        XCTAssertNil(CallPlace(server: "wss://x.livekit.cloud", key: "API1", site: "https://x.vercel.app").problem)
+        XCTAssertNil(CallPlace.thisMac.problem)
+        XCTAssertTrue(CallPlace.thisMac.isThisMac)
+        XCTAssertNotNil(CallPlace(server: "ws://x.livekit.cloud", key: "k").problem)
+        XCTAssertNotNil(CallPlace(server: "https://x.livekit.cloud", key: "k").problem)
+        XCTAssertNotNil(CallPlace(server: "wss://x.livekit.cloud", key: " ").problem)
+        XCTAssertNotNil(CallPlace(server: "wss://x.livekit.cloud", key: "k", site: "http://x.vercel.app").problem)
+        XCTAssertNotNil(CallPlace(server: "wss://x.livekit.cloud", key: "k", site: "https://x.vercel.app/?a=1").problem)
+        XCTAssertNil(CallPlace(server: "wss://x.livekit.cloud", key: "k", site: "http://127.0.0.1:8123").problem)
+    }
+
+    // MARK: The bridge
+
+    func testWhatOpenCamSaysCanGoToThePage() throws {
+        let all: [FromApp] = [
+            .connect(server: "ws://127.0.0.1:7880", token: "t", camera: .init(label: "FaceTime HD Camera", width: 1920, height: 1080, fps: 30), mic: .init(label: "MacBook Pro Microphone"), fit: .cover, name: "Ariel"),
+            .connect(server: "ws://127.0.0.1:7880", token: "t", camera: nil, mic: nil, fit: .contain, name: ""),
+            .record(take: "REC_1", part: 2), .stop(take: "REC_1", part: 2), .ack(guest: "guest-a", key: "REC_1/2/0/7"),
+            .mute(mic: true, camera: nil), .volume(3), .volume(.nan), .fit(.cover), .end, .leave,
+        ]
+        for m in all {
+            XCTAssertTrue(JSONSerialization.isValidJSONObject(m.message), "\(m)")
+            XCTAssertNotNil(m.message["type"] as? String)
+        }
+        let connect = all[0].message
+        XCTAssertEqual((connect["camera"] as? [String: Any])?["kind"] as? String, "device")
+        XCTAssertEqual((connect["camera"] as? [String: Any])?["width"] as? Int, 1920)
+        XCTAssertEqual((connect["mic"] as? [String: Any])?["label"] as? String, "MacBook Pro Microphone")
+        XCTAssertEqual((all[1].message["camera"] as? [String: Any])?["kind"] as? String, "none")
+        XCTAssertTrue(all[1].message["mic"] is NSNull)
+        XCTAssertEqual(all[6].message["value"] as? Double, 1)
+        XCTAssertEqual(all[7].message["value"] as? Double, 1)
+        XCTAssertEqual(all[5].message["mic"] as? Bool, true)
+        XCTAssertNil(all[5].message["camera"])
+    }
+
+    private func read(_ json: String) -> ToApp? { ToApp.read(json: Data(json.utf8)) }
+
+    func testWhatThePageSaysIsReadAndChecked() {
+        XCTAssertEqual(read(#"{"type":"ready","version":1}"#), .ready(version: 1))
+        XCTAssertEqual(read(#"{"type":"clock","guest":"guest-a","offset":-12.5,"error":3}"#), .clock(guest: "guest-a", offset: -12.5, error: 3))
+        XCTAssertNil(read(#"{"type":"clock","guest":"guest-a/..","offset":1,"error":3}"#))
+        XCTAssertEqual(read(#"{"type":"state","room":"connected","guests":[{"identity":"guest-a","name":"Sam","camera":true,"mic":false,"canRecord":true,"quality":"good"},{"identity":"../x","name":"no"}],"mic":true,"camera":true}"#),
+                       .state(.init(room: .connected, guests: [.init(id: "guest-a", name: "Sam", camera: true, mic: false, canRecord: true, quality: "good")], mic: true, camera: true)))
+        XCTAssertNil(read(#"{"type":"state","room":"elsewhere"}"#))
+        XCTAssertEqual(read(#"{"type":"guestRecording","guest":"guest-a","take":"REC_1","part":0,"segment":1,"at":1797000000123.5,"error":4,"mime":"video/mp4;codecs=avc1,opus","width":1280,"height":720}"#),
+                       .guestRecording(.init(guest: "guest-a", take: "REC_1", part: 0, segment: 1, at: 1797000000123.5, error: 4, mime: "video/mp4;codecs=avc1,opus", width: 1280, height: 720)))
+        XCTAssertNil(read(#"{"type":"guestRecording","guest":"guest-a","take":"../REC_1","part":0,"segment":1,"at":1}"#))
+        XCTAssertNil(read(#"{"type":"guestRecording","guest":"guest-a","take":"REC_1","part":-1,"segment":1,"at":1}"#))
+        XCTAssertNil(read(#"{"type":"guestRecording","guest":"guest-a","take":"REC_1","part":0.5,"segment":1,"at":1}"#))
+        XCTAssertEqual(read(#"{"type":"upload","guest":"guest-a","chunks":3,"bytes":6000000,"sent":10}"#), .upload(guest: "guest-a", chunks: 3, bytes: 6_000_000, sent: 10))
+        XCTAssertEqual(read(#"{"type":"error","code":"camera","message":"No camera"}"#), .error(code: "camera", message: "No camera", guest: nil))
+        XCTAssertNil(read(#"{"type":"something"}"#))
+        XCTAssertNil(read("not json"))
+    }
+
+    func testPiecesAreTakenOnlyWhenTheirNameIsWhatTheySay() {
+        let data = Data("piece".utf8).base64EncodedString()
+        let full = #"{"type":"full","guest":"guest-a","key":"REC_1/0/0/3","take":"REC_1","part":0,"segment":0,"seq":3,"final":false,"mime":"video/mp4","at":5,"data":"\#(data)"}"#
+        XCTAssertEqual(read(full), .piece(.init(kind: .full, guest: "guest-a", take: "REC_1", part: 0, segment: 0, seq: 3, final: false, mime: "video/mp4", at: 5, data: Data("piece".utf8))))
+        XCTAssertNil(read(full.replacingOccurrences(of: "REC_1/0/0/3", with: "REC_1/0/0/4")))
+        XCTAssertNil(read(full.replacingOccurrences(of: "video/mp4", with: "text/html")))
+        XCTAssertNil(read(full.replacingOccurrences(of: #""final":false"#, with: #""final":"no""#)))
+        XCTAssertNil(read(full.replacingOccurrences(of: data, with: "%%%")))
+        let last = #"{"type":"full","guest":"guest-a","key":"REC_1/0/0/9","take":"REC_1","part":0,"segment":0,"seq":9,"final":true,"mime":"video/mp4","at":5,"data":""}"#
+        XCTAssertEqual(read(last), .piece(.init(kind: .full, guest: "guest-a", take: "REC_1", part: 0, segment: 0, seq: 9, final: true, at: 5, data: Data())))
+        let backup = #"{"type":"backup","guest":"guest-a","take":"REC_1","part":1,"segment":0,"seq":0,"final":false,"mime":"video/mp4","at":7,"width":640,"height":360,"data":"\#(data)"}"#
+        XCTAssertEqual(read(backup), .piece(.init(kind: .backup, guest: "guest-a", take: "REC_1", part: 1, segment: 0, seq: 0, final: false, at: 7, data: Data("piece".utf8))))
+        // As WebKit hands it over.
+        XCTAssertEqual(ToApp.read(["type": "ready", "version": 1] as [String: Any]), .ready(version: 1))
+        XCTAssertNil(ToApp.read("text"))
+    }
+
+    // MARK: Pieces on disk
+
+    private func temp() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("calltests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    private func piece(_ seq: Int, _ text: String, final: Bool = false, part: Int = 0, segment: Int = 0, kind: Piece.Kind = .full) -> Piece {
+        Piece(kind: kind, guest: "guest-a", take: "REC_1", part: part, segment: segment, seq: seq, final: final, data: Data(text.utf8))
+    }
+
+    func testAPieceIsWrittenOnceAndNeverReplaced() async throws {
+        let store = GuestStore(root: try temp())
+        let first = try await store.save(piece(0, "first"))
+        XCTAssertEqual(first, .new)
+        let again = try await store.save(piece(0, "something else"))
+        XCTAssertEqual(again, .again)
+        let id = GuestStore.SegmentID(kind: .full, take: "REC_1", guest: "guest-a", part: 0, segment: 0)
+        let file = await store.folder(take: "REC_1", guest: "guest-a").appendingPathComponent("full/0/0/0.part")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "first")
+        let have = await store.pieces(id)
+        XCTAssertEqual(have, .init(seqs: [0], bytes: 5, end: nil, whole: false, gap: nil))
+        // Nothing half written is left beside it.
+        let names = try FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)
+        XCTAssertEqual(names, ["0.part"])
+    }
+
+    func testBadNamesNeverBecomePaths() async throws {
+        let store = GuestStore(root: try temp())
+        var bad = piece(0, "x")
+        bad.take = "../outside"
+        do { try await store.save(bad); XCTFail("saved") } catch {}
+        bad = piece(0, "x")
+        bad.guest = "guest-a/../../b"
+        do { try await store.save(bad); XCTFail("saved") } catch {}
+    }
+
+    func testASegmentIsJoinedInOrderOnceItIsWhole() async throws {
+        let store = GuestStore(root: try temp())
+        let id = GuestStore.SegmentID(kind: .full, take: "REC_1", guest: "guest-a", part: 0, segment: 0)
+        for (seq, text) in [(2, "C"), (0, "A")] { try await store.save(piece(seq, text)) }
+        var have = await store.pieces(id)
+        XCTAssertEqual(have?.gap, 1)
+        var joined = try await store.join(id)
+        XCTAssertNil(joined)
+        try await store.save(piece(3, "", final: true))
+        have = await store.pieces(id)
+        XCTAssertEqual(have?.whole, false)
+        XCTAssertEqual(have?.gap, 1)
+        try await store.save(piece(1, "B"))
+        have = await store.pieces(id)
+        XCTAssertEqual(have, .init(seqs: [0, 1, 2], bytes: 3, end: 3, whole: true, gap: nil))
+        joined = try await store.join(id)
+        XCTAssertEqual(try joined.map { try String(contentsOf: $0, encoding: .utf8) }, "ABC")
+        XCTAssertEqual(joined?.lastPathComponent, "full-p0-s0.mp4")
+        // Once: joining again gives the same file, as it was.
+        try await store.save(piece(4, "late"))
+        let again = try await store.join(id)
+        XCTAssertEqual(again, joined)
+        XCTAssertEqual(try again.map { try String(contentsOf: $0, encoding: .utf8) }, "ABC")
+    }
+
+    func testALastPieceWithSoundInItCounts() async throws {
+        let store = GuestStore(root: try temp())
+        let id = GuestStore.SegmentID(kind: .backup, take: "REC_1", guest: "guest-a", part: 2, segment: 1)
+        try await store.save(piece(0, "A", part: 2, segment: 1, kind: .backup))
+        try await store.save(piece(1, "B", final: true, part: 2, segment: 1, kind: .backup))
+        let have = await store.pieces(id)
+        XCTAssertEqual(have?.whole, true)
+        let joined = try await store.join(id)
+        XCTAssertEqual(try joined.map { try String(contentsOf: $0, encoding: .utf8) }, "AB")
+        XCTAssertEqual(joined?.lastPathComponent, "backup-p2-s1.mp4")
+    }
+
+    func testAGuestWhoNeverCameBackStillGivesWhatCame() async throws {
+        let store = GuestStore(root: try temp())
+        let id = GuestStore.SegmentID(kind: .full, take: "REC_1", guest: "guest-a", part: 0, segment: 0)
+        for (seq, text) in [(0, "A"), (1, "B"), (3, "D")] { try await store.save(piece(seq, text)) }
+        let notYet = try await store.join(id)
+        XCTAssertNil(notYet)
+        let anyway = try await store.join(id, anyway: true)
+        XCTAssertEqual(try anyway.map { try String(contentsOf: $0, encoding: .utf8) }, "AB")
+        let all = await store.segments(take: "REC_1", guest: "guest-a", kind: .full)
+        XCTAssertEqual(all, [id])
+    }
+
+    func testAGuestsRecordIsKeptBesideTheirPieces() async throws {
+        let store = GuestStore(root: try temp())
+        let made = try await store.change(take: "REC_1", guest: "guest-a", name: "Sam", room: "oc-0123456789abcdef") { r in
+            r.parts.append(.init(part: 0, start: 0, end: 12.5, clock: 1000))
+            r.segment(0, 0) { $0.at = 1000.2 }
+        }
+        let read = await store.record(take: "REC_1", guest: "guest-a")
+        XCTAssertEqual(read, made)
+        let changed = try await store.change(take: "REC_1", guest: "guest-a") { r in r.segment(0, 0) { $0.file = "full-p0-s0.mp4" } }
+        XCTAssertEqual(changed.name, "Sam")
+        XCTAssertEqual(changed.segments, [{ var s = GuestSegment(part: 0, segment: 0); s.at = 1000.2; s.file = "full-p0-s0.mp4"; return s }()])
+    }
+
+    func testPiecesGoInTheProject() {
+        XCTAssertEqual(GuestStore.root(for: URL(fileURLWithPath: "/r/Podcast.ftc/media/REC_1.mov")).path, "/r/Podcast.ftc/guests")
+        XCTAssertEqual(GuestStore.root(for: URL(fileURLWithPath: "/r/2026-12-17/REC_1.mov")).path, "/r/2026-12-17/guests")
+    }
+
+    // MARK: Lining up by the clock
+
+    func testASegmentGoesWhereTheClockSays() {
+        // Part 0 is take time 0 to 10, recorded while the Mac's clock read 1000 to 1010. The guest started 0.3 s late.
+        let parts = [PartClock(part: 0, start: 0, end: 10, clock: 1000), PartClock(part: 1, start: 10, end: 20, clock: 1015)]
+        let places = GuestLineUp.places(parts, [(0, 0, 1000.3, 60), (1, 0, 1024.9, 60)])
+        XCTAssertEqual(places.count, 2)
+        XCTAssertEqual(places[0].offset, -0.3, accuracy: 1e-9)
+        XCTAssertEqual(places[0].start, 0.3, accuracy: 1e-9)
+        XCTAssertEqual(places[0].end, 10)
+        // Part 1 resumed at take time 10, Mac time 1025. The guest started 0.1 s early, at take time 9.9,
+        // so at take time 10 their file is 0.1 s in.
+        XCTAssertEqual(places[1].offset, -9.9, accuracy: 1e-9)
+        XCTAssertEqual(10 + places[1].offset, 0.1, accuracy: 1e-9)
+        XCTAssertEqual(places[1].start, 10)
+        XCTAssertEqual(places[1].end, 20)
+        // The same moment: take time 15 is Mac time 1030, which is 5.1 s into the guest's file.
+        XCTAssertEqual(15 + places[1].offset, 1030 - 1024.9, accuracy: 1e-9)
+    }
+
+    func testASecondSegmentTakesOverFromTheFirst() {
+        let parts = [PartClock(part: 0, start: 0, end: 30, clock: 500)]
+        let places = GuestLineUp.places(parts, [(0, 0, 500, 100), (0, 1, 512, 100)])
+        XCTAssertEqual(places.map(\.start), [0, 12])
+        XCTAssertEqual(places.map(\.end), [12, 30])
+        // A file shorter than its stretch ends where it ends, and one with no clock or no length goes nowhere.
+        XCTAssertEqual(GuestLineUp.places(parts, [(0, 0, 500, 4)]).map(\.end), [4])
+        XCTAssertEqual(GuestLineUp.places([PartClock(part: 0, start: 0, end: 30)], [(0, 0, 500, 4)]), [])
+        XCTAssertEqual(GuestLineUp.places(parts, [(0, 0, 500, 0)]), [])
+        XCTAssertEqual(GuestLineUp.places(parts, [(1, 0, 500, 9)]), [])
+    }
+
+    // MARK: Into the take
+
+    func testAGuestFromALinkGetsTheirOwnCardAndVoice() {
+        var t = Timeline(marks: [])
+        let shot = Timeline.Picture(file: "REC_2.mov", offset: -0.3, length: 60, from: "Sam", start: 0.3, end: 10)
+        t.addLinkGuest("guest-a", name: "Sam", in: "REC_1.mov", [shot], layouts: SceneFile(), has: [.me])
+        XCTAssertEqual(t.guests?.count, 1)
+        let g = t.guests![0]
+        XCTAssertEqual(g.id, "guest-a")
+        XCTAssertEqual(g.name, "Sam")
+        XCTAssertEqual(g.pictures?["REC_1.mov"], [shot])
+        XCTAssertEqual(g.voices["REC_1.mov"], [shot])
+        XCTAssertEqual(g.card, .guest("guest-a"))
+        // Just you, so now the two of you side by side.
+        let scene = t.scenes?["REC_1.mov"]?.first?.scene
+        XCTAssertEqual(scene?.arrangement, .side)
+        XCTAssertEqual(scene?.shownCards.contains(.guest("guest-a")), true)
+        XCTAssertEqual(scene?.shownCards.contains(.me), true)
+
+        // A later piece of the same take adds to it; the same file twice does not.
+        let more = Timeline.Picture(file: "REC_3.mov", offset: 0.1, length: 60, from: "Sam", start: 10, end: 20)
+        t.addLinkGuest("guest-a", name: "Sam", in: "REC_1.mov", [more, shot], layouts: SceneFile(), has: [.me, .guest("guest-a")])
+        XCTAssertEqual(t.guests?[0].pictures?["REC_1.mov"], [shot, more])
+        XCTAssertEqual(t.guests?[0].voices["REC_1.mov"], [shot, more])
+        XCTAssertEqual(t.scenes?["REC_1.mov"]?.count, 1)
+    }
+
+    func testALayoutPickedWhileRecordingIsKept() {
+        var t = Timeline(marks: [])
+        t.frame = .tall
+        let picked = SceneLayout().arranged(.speaker, has: [.me, .guest("guest-a")], main: .guest("guest-a"), .tall)
+        let recorded = SceneFile(changes: [.init(at: 0, scene: SceneLayout()), .init(at: 5, scene: picked)])
+        t.addLinkGuest("guest-a", name: "", in: "REC_1.mov", [.init(file: "REC_2.mov", offset: 0, length: 9)], layouts: recorded, has: [.me])
+        XCTAssertNil(t.scenes?["REC_1.mov"])
+        XCTAssertEqual(t.guests?[0].name, Guest.unnamed)
+
+        // Never shown while recording, in a vertical frame: stacked.
+        var u = Timeline(marks: [])
+        u.frame = .tall
+        u.addLinkGuest("guest-b", name: "Kim", in: "REC_1.mov", [.init(file: "REC_4.mov", offset: 0, length: 9)], layouts: SceneFile(), has: [.me])
+        XCTAssertEqual(u.scenes?["REC_1.mov"]?.first?.scene.arrangement, .stack)
+    }
+
+    func testATakeOnDiskGetsItsGuest() throws {
+        let folder = try temp(), movie = folder.appendingPathComponent("REC_20261217_100405.mov")
+        let shot = Timeline.Picture(file: "REC_20261217_100410.mov", offset: -0.25, length: 30, from: "Sam", start: 0.25, end: 30)
+        try Guest.attachLink(to: movie, id: "guest-a", name: "Sam", [shot])
+        let t = try Edit.load(for: movie).timeline
+        XCTAssertEqual(t?.guests?.first?.pictures?[movie.lastPathComponent], [shot])
+        XCTAssertEqual(t?.scenes?[movie.lastPathComponent]?.first?.scene.arrangement, .side)
+        // Again, with the same file: nothing changes.
+        try Guest.attachLink(to: movie, id: "guest-a", name: "Sam", [shot])
+        XCTAssertEqual(try Edit.load(for: movie).timeline, t)
+    }
+}
