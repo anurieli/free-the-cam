@@ -14,16 +14,13 @@ struct OverlaysPanel: View {
         let made = Exports.of(edit.take.movie).filter { $0.kind == "overlays" }
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                let inApp = jobs.block == nil
-                Text("Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut. Your notes say what goes where. Your cuts and timing stay as they are.")
+                Text("Your notes say what goes where: captions, logos, graphics, b-roll and sound effects. Claude makes those, on top of your finished cut. Your cuts and timing stay as they are.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-                Button { model.makeOverlays() } label: { Label(inApp ? "Make Overlays" : "Make Overlays with Claude", systemImage: "sparkles").frame(maxWidth: .infinity) }
+                Button { model.makeOverlays() } label: { Label("Make Overlays", systemImage: "sparkles").frame(maxWidth: .infinity) }
                     .controlSize(.large).buttonStyle(.pillMain)
                     .disabled(model.exporting)
                     .howTo("Overlays")
-                Text(inApp ? "Claude works on it here, in the background. Each overlay lands on the take, so you can move it, change it or take it back."
-                     : jobs.answerBlock == nil ? "Asks first: Claude can make them here, in the background, or you get a message to paste into Claude. What it makes shows below."
-                     : "Copies a message for Claude with the finished video and your notes. Paste it into Claude. What it makes shows below.")
+                Text("You see what Claude will get first. Then it works in the background, and each overlay lands on the take, so you can move it, change it or take it back.")
                     .font(.caption).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 TakeJobs(model: model, jobs: jobs, take: edit.take)
                 KitLine()

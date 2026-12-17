@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.80 (2026-12-16)
+
+- Make Overlays has one way: Claude makes only what your notes ask for, as layers on the take. The choice between that and a message with the finished video is gone (ARI-710).
+- Before it starts, What Claude will get shows every note with its time, tag, words, link and place, and the notes for the whole video. Notes with nothing on them, or in a part you cut, are marked and not sent. Exact Message shows the words that are sent.
+- A note's tag, link and place are now in the message itself. Before, only its time and words were, and an unfilled notes template was sent as if you wrote it.
+- If background work is off, Start turns it on and says so. Without Claude Code on the Mac, it says so and nothing starts.
+- Copy Finished Video for Claude is its own line under Export.
+
 ## 1.79 (2026-12-16)
 
 - Drop a picture or a video on the picture or the timeline of an open take, and it shows there. A picture shows for 10 seconds. Move, resize and trim it like any layer (ARI-705).

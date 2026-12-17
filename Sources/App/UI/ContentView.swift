@@ -98,7 +98,7 @@ struct MainView: View {
         .background { TrashQuestion(model: model) }
         .background {
             LeftOutQuestion(model: model)
-            OverlaysQuestion(model: model)
+            OverlaySheets(model: model)
         }
         .background {
             ImportSheets(model: model)
@@ -295,20 +295,6 @@ private struct LeftOutQuestion: View {
             Button("Export Anyway") { what.go() }
             Button("Cancel", role: .cancel) {}
         } message: { Text($0.details) }
-    }
-}
-
-private struct OverlaysQuestion: View {
-    @ObservedObject var model: AppModel
-
-    var body: some View {
-        Color.clear.alert("Let Claude make them here, in the background?", isPresented: $model.askingOverlays) {
-            Button("Turn On and Make") { model.turnOnAndMakeOverlays() }
-            Button("Copy for Claude Instead") { model.copyFinishedHandoff() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This turns on Let Claude work in the background, for all jobs. What Claude reads goes to Anthropic. You can turn it off in Settings, AI, Overlays.\n\nOr get your finished video ready, with a message to paste into Claude yourself.")
-        }
     }
 }
 
