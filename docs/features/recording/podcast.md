@@ -1,0 +1,67 @@
+# Podcast
+
+Two people in one recording. A room of its own, beside Record.
+
+## Rules
+
+- Everything for two people is here. The Record room has no button, menu or key more than before, and a take from it opens as before, with its Screen row.
+- The room has the same stage as Record: camera, mic, script, screen, and every recording key. What is different: a Layout button above the picture, a menu on each picture, and markers.
+- A guest can come by a link, in their browser, with nothing to install. Each of you is recorded on your own computer at full quality: your camera, your mic, their camera and their mic are four separate files, never mixed. The call itself only lets you see and hear each other.
+- Their recording comes to this Mac in pieces while you talk, and their browser keeps each piece until OpenCam has written it. A dropped connection or a reload loses nothing. After Stop it goes into the take by itself, lined up by the Mac's clock, as their own card and voice.
+- The link is short, on the guest page's own site, and says nothing about the call until the site checks it. The secret that signs it stays in the keychain and on that site.
+- A call by link is set up once, in Settings, Calls. Until then Invite With a Link says what is missing.
+- The guest's card shows the call itself, live. Picking how it is laid out is the same as for any card.
+- A call is recorded from its window. Its sound is a file of its own, never in the screen's video and never mixed with your mic. It's on by itself for call apps and for a browser window with a call in its title, and off for everything else. Record Its Sound on the picture's menu changes that at any time.
+- Picking a call lays the two of you out once: Side by Side, or Stacked in a vertical frame. After that the layout is yours.
+- macOS gives the sound of the whole app, not of one window: other tabs of that browser are heard too. Before macOS 15.2 it doesn't say what was picked, so there the sound is off until you turn it on.
+- The line about headphones shows only while the Mac's own speakers play. No sound and nothing red.
+- A guest is kept in the take's timeline: a name, a voice, and a picture if they sent one. Volume, silence, Remove Noise and Sound are theirs alone. Voice off in the take turns everybody off.
+- A guest's sound is made first and then swapped in. Yours changes while it plays, theirs takes a moment.
+- A guest's own video is copied into the project and never changed. If they were on the call, it takes the call's place where it has picture and sound.
+- No pause is cut while somebody talks, and the transcript says who said what. Each voice is listened to by itself.
+- Who talks when is worked out when the take ends and saved with it. Nothing is cut or switched by it yet.
+- From Record to Stop the camera's settings are held, so a call that opens the same camera can't make its picture smaller. This is so in the Record room too.
+- Leaving for another room puts the layout away, and coming back brings it back. It can't be left while recording.
+- A take remembers it was made here. Only then the editor has the Layout row in place of the Screen row.
+- A marker is a moment to come back to. It cuts nothing, and it isn't a star: a star says this was good.
+- Each picture is a card. The ways to lay them out: one alone, Side by Side, Stacked, Speaker (one fills the picture, the rest are small at the bottom right) and Screen Stage (people in a row on top, the screen below). Screen over me and Me over screen are as they were, on keys 1 to 3.
+- Right-click a card for its menu, while filming and while recording. The Layout button has the same.
+- A person's picture fills its place and is cut to fit, keeping the face. A screen is never cut, unless Fill is on.
+- Nothing is drawn over or behind a camera's picture. Where no card is, the frame is plain charcoal.
+- Side by Side and Stacked start with two cards. The rest are offered as Show.
+- A card whose camera or screen is missing leaves no hole: the others take its place.
+- The layout is data. Each camera and screen is still recorded whole, as its own video.
+- Where camera 2 has a card, you are always camera 1, and the Angle lane has no say.
+- A room (Frame expansion) is only around you alone or with the screen over you. It isn't drawn around cards.
+- Parts that were moved or copied keep their layout, as it belongs to the recording's own time.
+
+## How to
+
+1. Click Podcast on the left. Choose a second camera in Picture, or add your screen.
+2. Click Layout, or right-click the picture, and choose Side by Side, Stacked, Speaker or Screen Stage. You can change it while recording.
+3. While recording, press D, or click Marker, to mark a moment. It shows on the bar, and later above the editor's timeline.
+4. To invite a guest with a link: click Add your guest, then Invite With a Link, and send them the link that is copied. Once they are in, record as usual. End Call, in the same menu, waits for the rest of their recording. The first time, fill in Settings, Calls.
+5. To record a call you are already on: click Add your guest, then Share a Call's Window, and pick its window. Wear headphones. Afterwards, Guest under the editor's picture changes their voice, and Add Guest there takes a video they recorded themselves.
+6. To take one away, right-click it and choose Hide. Right-click any other to show it again.
+7. After recording, open the take and click a stretch on the Layout row to pick another layout. Drag an end to change when it starts or stops.
+
+## Decisions
+
+| Date | What was wrong or missing | What changed |
+|---|---|---|
+| 2026-12-16 | Two cameras could only take turns, and the screen could only float or fill. Calls and guests need both people in one picture. | Cards and arrangements, made so a guest is one more card. |
+| 2026-12-16 | Cutting a wide camera to half the picture could cut off the face. | The face is looked for once, when the layout is picked, and kept with the layout. |
+| 2026-12-16 | Two people are a different job from one, and the Record room had to stay simple. | A room of its own, with its own editing row. Record is untouched. |
+| 2026-12-16 | Finding the good and bad moments of a long talk afterwards takes as long as the talk. | Markers, on D. Nothing is cut by them. |
+| 2026-12-16 | Recording a Zoom or Meet call meant one mixed sound, or none of theirs. | The call's window is the guest's picture, and its sound is their own voice track. |
+| 2026-12-16 | A call can make a shared camera's picture smaller in the middle of a take. | Its settings are held from Record to Stop. The check that puts a changed picture back is still there behind it. |
+| 2026-12-16 | A call's picture and sound are only as good as the internet. | Add Guest takes the video they recorded on their side, lined up by sound against the call. |
+| 2026-12-16 | With two people, cutting by one person's pauses would cut the other one off. | Pauses and words look at everyone. Who talks when is saved, so editing by it can come later. |
+| 2026-12-16 | A room behind cards looked like a mistake. | Plain charcoal between the cards, no room. |
+| 2026-12-17 | A call's own recording is only as good as the internet, and mixes everyone. Ariel: his end, the guest's end, his audio and the guest's audio, separate. | A guest link: each side records itself at full quality, the guest's comes over during the call, and the four are separate files. The call is LiveKit Cloud, on its free plan. |
+| 2026-12-17 | A link to a page on github.io with a long token in it doesn't look like something to trust. Ariel: a custom link, "more legitimate". | Short links on the guest page's own site (Vercel), checked there. The page is not on GitHub Pages. |
+| 2026-12-17 | "Add your call" was one button for one way in. | One menu, Add your guest: Invite With a Link, or Share a Call's Window. While a call is on, it says how the call is and holds its menu. |
+
+## Code
+
+`AppRoom.podcast` is the room. `AppModel.studio` is the last room with the camera, and `SceneModel.podcast` turns on what only this room has. `Take.podcast` and `Take.markers` are saved. `Cards.swift` in Document has the cards and the sums for where each goes, used by the preview, the editor, the export and the small drawings. `LayoutChoices` makes the menus. `SceneCompositor` draws. `SceneModel` holds the live one, `EditorModel.lay` changes a recorded one. `Faces` finds the face. `Guest` in Document is the other person, `VoiceWriter` writes the call's sound on the take's clock, `ScreenPick` says what is a call, and `CameraHold` holds the camera. In the editor, `EditorModel+Guests` has the guests, `EditMedia` gives each a track, and `Turns` finds who talks when. Camera 2's live picture is `CaptureEngine.secondDisplay`: copies of its frames, so showing it never touches what is recorded. `--selftest layouts <folder>` draws them all. A call by link: the page is `Web/` (its README has the rest), built into `Resources/Call`. `CallPage` runs it in a web view in the guest's card (the app hands WebKit the page as opencam-call://localhost/, since WebKit lets a page use the camera and mic only over https or from localhost), `CallModel` runs the call and its takes, `CallPill` is its menu and `CallSettingsView` its settings. The `Call` part has the links, the passes, the messages, `GuestStore` (the pieces on disk) and `GuestLineUp`. `Timeline.addLinkGuest` puts a guest in a take, `EditorModel.addLinkGuest` when the take is open. `CaptureEngine.clockPair` gives the Mac's clock beside the take's.

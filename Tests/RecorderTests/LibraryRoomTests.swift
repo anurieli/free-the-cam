@@ -697,7 +697,7 @@ final class LibraryRoomTests: XCTestCase {
         model.go(.record)
         XCTAssertFalse(model.cameraUnseen)
         // Home and the like are only there with something in them.
-        for room in AppRoom.allCases where room != .record && room.content == nil {
+        for room in AppRoom.allCases where !room.films && room.content == nil {
             model.go(room)
             XCTAssertTrue(model.cameraUnseen)
         }

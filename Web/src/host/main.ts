@@ -1,0 +1,690 @@
+// The host page: the call as OpenCam runs it, inside the guest card of its window.
+//
+// It shows and plays the guests, sends the host's camera and mic, tells guests when to record and
+// takes in the pieces of their own recordings, which OpenCam writes to the take. It also records a
+// call quality copy of each guest here, as a spare. OpenCam drives it through the bridge (bridge.ts);
+// every message is in ../core/protocol.ts.
+
+import {
+  ConnectionState,
+  DisconnectReason,
+  Room,
+  RoomEvent,
+  Track,
+  VideoQuality,
+  type RemoteParticipant,
+  type RemoteTrack,
+  type RemoteTrackPublication,
+} from 'livekit-client';
+import { ClockEstimate } from '../core/clock.ts';
+import {
+  HOST_IDENTITY,
+  MAX_CHUNK_BYTES,
+  RPC,
+  TOPIC,
+  TOPIC_FULL,
+  VERSION,
+  chunkKey,
+  guestAllowed,
+  now,
+  readChunkAttributes,
+  takeAllowed,
+  type CameraSource,
+  type Fit,
+  type FromApp,
+  type GuestNote,
+  type GuestState,
+  type Hello,
+  type HelloReply,
+  type HostNote,
+  type MicSource,
+  type RecordOrder,
+  type RoomState,
+} from '../core/protocol.ts';
+import type { Piece } from '../core/recorder.ts';
+import { listen, toApp } from './bridge.ts';
+import { CallCopy } from './callcopy.ts';
+import { openCamera, openMic, type Feed } from './media.ts';
+
+interface CopyRun {
+  take: string;
+  part: number;
+  at: number;
+  mime: string;
+  width: number;
+  height: number;
+}
+
+interface Guest {
+  identity: string;
+  participant: RemoteParticipant;
+  tile: HTMLElement;
+  video: HTMLVideoElement;
+  placeholder: HTMLElement;
+  initial: HTMLElement;
+  words: HTMLElement;
+  audioTrack: MediaStreamTrack | null;
+  clock: ClockEstimate;
+  pings: number;
+  pingTimer: ReturnType<typeof setTimeout> | null;
+  told: { offset: number; error: number } | null;
+  hello: Hello | null;
+  copy: CallCopy;
+  /** What each segment of the call copy belongs to. */
+  copyRuns: Map<number, CopyRun>;
+  /** The part the call copy is recording now. */
+  copyPart: { take: string; part: number } | null;
+  /** Keys to answer, sent together. */
+  acks: string[];
+  ackTimer: ReturnType<typeof setTimeout> | null;
+  /** One thing at a time to OpenCam, so pieces arrive in order. */
+  queue: Promise<void>;
+}
+
+const page = {
+  room: null as Room | null,
+  camera: null as Feed | null,
+  mic: null as MediaStreamTrack | null,
+  cameraMuted: false,
+  micMuted: false,
+  volume: 1,
+  recording: null as RecordOrder | null,
+  ended: false,
+  guests: new Map<string, Guest>(),
+  why: '' as string,
+};
+
+const $ = (id: string) => document.getElementById(id)!;
+
+// ---------------------------------------------------------------- From OpenCam
+
+listen(async (message: FromApp) => {
+  switch (message.type) {
+    case 'connect':
+      return connect(message.url, message.token, message.camera, message.mic, message.fit);
+    case 'record':
+      return record({ take: message.take, part: message.part, videoKbps: message.videoKbps });
+    case 'stop':
+      return stop(message.take, message.part);
+    case 'ack':
+      return ack(message.guest, message.key);
+    case 'mute':
+      return mute(message.mic, message.camera);
+    case 'volume':
+      page.volume = Math.min(Math.max(Number(message.value) || 0, 0), 1);
+      for (const audio of document.querySelectorAll('audio')) audio.volume = page.volume;
+      return;
+    case 'fit':
+      return setFit(message.fit);
+    case 'end':
+      return end();
+    case 'leave':
+      return leave();
+  }
+});
+
+toApp({ type: 'ready', version: VERSION });
+
+// ---------------------------------------------------------------- Connecting
+
+async function connect(url: string, token: string, camera: CameraSource, mic: MicSource | null, fit?: Fit): Promise<void> {
+  if (page.room) await leave();
+  page.ended = false;
+  page.why = '';
+  if (fit) setFit(fit);
+  const room = new Room({
+    // The host wants each guest at their best, whatever size the card is: the spare copy is made from it.
+    adaptiveStream: false,
+    dynacast: true,
+    publishDefaults: {
+      videoCodec: 'h264',
+      simulcast: true,
+      videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+      red: true,
+      dtx: false,
+    },
+  });
+  page.room = room;
+  wire(room);
+  emptyText('Starting the call');
+  report();
+  try {
+    await room.connect(url, token);
+  } catch (error) {
+    page.room = null;
+    page.why = String((error as Error)?.message ?? error);
+    toApp({ type: 'error', code: 'connect', message: page.why });
+    emptyText("Couldn't reach the call server");
+    report();
+    return;
+  }
+  void room.startAudio().catch(() => undefined);
+  for (const participant of room.remoteParticipants.values()) if (guestAllowed(participant.identity)) addGuest(participant);
+  layout();
+  report();
+  try {
+    page.camera = await openCamera(camera);
+    if (page.camera) await room.localParticipant.publishTrack(page.camera.track, { source: Track.Source.Camera, name: 'camera' });
+  } catch (error) {
+    toApp({ type: 'error', code: 'camera', message: String((error as Error)?.message ?? error) });
+  }
+  try {
+    page.mic = await openMic(mic);
+    if (page.mic) await room.localParticipant.publishTrack(page.mic, { source: Track.Source.Microphone, name: 'mic' });
+  } catch (error) {
+    toApp({ type: 'error', code: 'mic', message: String((error as Error)?.message ?? error) });
+  }
+  if (page.cameraMuted || page.micMuted) await mute(page.micMuted, page.cameraMuted);
+  report();
+}
+
+function wire(room: Room): void {
+  room.registerRpcMethod(RPC.hello, async (data) => {
+    const participant = room.remoteParticipants.get(data.callerIdentity);
+    if (!participant || !guestAllowed(participant.identity)) {
+      return JSON.stringify({ version: VERSION, recording: null, ended: page.ended } satisfies HelloReply);
+    }
+    const guest = addGuest(participant);
+    guest.hello = readHello(data.payload);
+    report();
+    const reply: HelloReply = { version: VERSION, recording: page.ended ? null : page.recording, ended: page.ended };
+    return JSON.stringify(reply);
+  });
+
+  room.registerByteStreamHandler(TOPIC_FULL, async (reader, sender) => {
+    const info = readChunkAttributes(reader.info.attributes);
+    const guest = page.guests.get(sender.identity);
+    if (!guest || !info || (reader.info.size ?? 0) > MAX_CHUNK_BYTES) {
+      for await (const _ of reader) void _; // Read and dropped.
+      return;
+    }
+    const parts = await reader.readAll();
+    let total = 0;
+    for (const p of parts) total += p.byteLength;
+    if (total > MAX_CHUNK_BYTES) return;
+    const blob = new Blob(parts as BlobPart[], { type: 'video/mp4' });
+    send(guest, async () => {
+      toApp({ type: 'full', guest: guest.identity, key: chunkKey(info), ...info, data: await base64(blob) });
+    });
+  });
+
+  room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+    if (topic !== TOPIC || !participant || participant.identity === HOST_IDENTITY) return;
+    const guest = page.guests.get(participant.identity);
+    if (!guest) return;
+    let note: GuestNote;
+    try {
+      note = JSON.parse(new TextDecoder().decode(payload));
+    } catch {
+      return;
+    }
+    void onNote(guest, note);
+  });
+
+  room.on(RoomEvent.ParticipantConnected, (p) => {
+    if (!guestAllowed(p.identity)) return;
+    addGuest(p);
+    layout();
+    report();
+  });
+  room.on(RoomEvent.ParticipantDisconnected, (p) => void removeGuest(p.identity));
+  room.on(RoomEvent.TrackSubscribed, (track, pub, p) => onTrack(track, pub, p));
+  room.on(RoomEvent.TrackUnsubscribed, (track, _pub, p) => {
+    track.detach().forEach((el) => el.tagName === 'AUDIO' && el.remove());
+    const guest = page.guests.get(p.identity);
+    if (guest && track.kind === Track.Kind.Audio && guest.audioTrack === track.mediaStreamTrack) guest.audioTrack = null;
+    if (guest) showGuest(guest);
+    report();
+  });
+  room.on(RoomEvent.TrackMuted, (_pub, p) => refresh(p.identity));
+  room.on(RoomEvent.TrackUnmuted, (_pub, p) => refresh(p.identity));
+  room.on(RoomEvent.ParticipantNameChanged, (_name, p) => refresh(p.identity));
+  room.on(RoomEvent.ConnectionQualityChanged, () => report());
+  room.on(RoomEvent.ConnectionStateChanged, () => report());
+  room.on(RoomEvent.Reconnected, () => {
+    // Guests may have missed a part starting while this page was away.
+    if (page.recording) for (const guest of page.guests.values()) void orderRecord(guest, page.recording);
+  });
+  room.on(RoomEvent.Disconnected, (reason) => {
+    if (page.room !== room) return;
+    page.why = reason === undefined ? '' : DisconnectReason[reason] ?? String(reason);
+    page.room = null;
+    for (const identity of [...page.guests.keys()]) void removeGuest(identity);
+    closeOwn();
+    emptyText('The call has ended');
+    report();
+  });
+}
+
+function readHello(payload: string): Hello | null {
+  try {
+    const h = JSON.parse(payload) as Hello;
+    return {
+      version: Number(h.version) || 0,
+      name: String(h.name ?? '').slice(0, 40),
+      canRecord: h.canRecord === true,
+      mime: String(h.mime ?? '').slice(0, 120),
+      pending: { chunks: Number(h.pending?.chunks) || 0, bytes: Number(h.pending?.bytes) || 0 },
+    };
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- Guests
+
+function addGuest(participant: RemoteParticipant): Guest {
+  const known = page.guests.get(participant.identity);
+  if (known) {
+    known.participant = participant;
+    return known;
+  }
+  const tile = document.createElement('div');
+  tile.className = 'tile';
+  const video = document.createElement('video');
+  video.autoplay = true;
+  video.playsInline = true;
+  video.muted = true;
+  const placeholder = document.createElement('div');
+  placeholder.className = 'placeholder';
+  const initial = document.createElement('div');
+  initial.className = 'initial';
+  const words = document.createElement('p');
+  placeholder.append(initial, words);
+  tile.append(video, placeholder);
+  $('guests').append(tile);
+  const guest: Guest = {
+    identity: participant.identity,
+    participant,
+    tile,
+    video,
+    placeholder,
+    initial,
+    words,
+    audioTrack: null,
+    clock: new ClockEstimate(),
+    pings: 0,
+    pingTimer: null,
+    told: null,
+    hello: null,
+    copy: null as unknown as CallCopy,
+    copyRuns: new Map(),
+    copyPart: null,
+    acks: [],
+    ackTimer: null,
+    queue: Promise.resolve(),
+  };
+  guest.copy = new CallCopy(video, () => guestName(guest), () => showsPicture(guest), {
+    started(segment, at, mime, width, height) {
+      const part = guest.copyPart;
+      if (part) guest.copyRuns.set(segment, { ...part, at, mime, width, height });
+    },
+    piece(segment, piece) {
+      const run = guest.copyRuns.get(segment);
+      if (run) sendBackup(guest, segment, run, piece);
+    },
+    stopped() {},
+  });
+  page.guests.set(guest.identity, guest);
+  showGuest(guest);
+  void ping(guest);
+  return guest;
+}
+
+async function removeGuest(identity: string): Promise<void> {
+  const guest = page.guests.get(identity);
+  if (!guest) return;
+  page.guests.delete(identity);
+  if (guest.pingTimer) clearTimeout(guest.pingTimer);
+  flushAcks(guest);
+  await guest.copy.stop();
+  guest.copyPart = null;
+  guest.video.srcObject = null;
+  guest.tile.remove();
+  layout();
+  report();
+}
+
+function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: RemoteParticipant): void {
+  if (!guestAllowed(participant.identity)) return;
+  const guest = page.guests.get(participant.identity) ?? addGuest(participant);
+  if (track.kind === Track.Kind.Video) {
+    pub.setVideoQuality(VideoQuality.HIGH);
+    track.attach(guest.video);
+  } else if (track.kind === Track.Kind.Audio) {
+    const audio = track.attach();
+    audio.volume = page.volume;
+    audio.hidden = true;
+    document.body.append(audio);
+    guest.audioTrack = track.mediaStreamTrack;
+    if (guest.copy.running) void guest.copy.restart(guest.audioTrack);
+  }
+  showGuest(guest);
+  // A guest's picture and sound come one after the other: the copy starts once both had a moment.
+  if (page.recording && !guest.copy.running) setTimeout(() => startCopy(guest), 500);
+  layout();
+  report();
+}
+
+function guestName(guest: Guest): string {
+  return guest.participant.name || guest.hello?.name || 'Guest';
+}
+
+function showsPicture(guest: Guest): boolean {
+  const camera = guest.participant.getTrackPublication(Track.Source.Camera);
+  return !!camera?.track && !camera.isMuted;
+}
+
+function refresh(identity: string): void {
+  const guest = page.guests.get(identity);
+  if (guest) showGuest(guest);
+  report();
+}
+
+function showGuest(guest: Guest): void {
+  const seen = showsPicture(guest);
+  guest.placeholder.hidden = seen;
+  const name = guestName(guest);
+  guest.initial.textContent = name.slice(0, 1).toUpperCase();
+  const camera = guest.participant.getTrackPublication(Track.Source.Camera);
+  guest.words.textContent = camera?.isMuted ? `${name}'s camera is off` : name;
+}
+
+function layout(): void {
+  const count = page.guests.size;
+  $('guests').style.setProperty('--columns', String(count <= 1 ? 1 : count <= 4 ? 2 : 3));
+  $('empty').hidden = count > 0;
+  if (!count && page.room?.state === ConnectionState.Connected) emptyText(page.ended ? 'The call has ended' : 'Waiting for your guest');
+}
+
+function emptyText(text: string): void {
+  $('empty-text').textContent = text;
+}
+
+function setFit(fit: Fit): void {
+  document.body.classList.toggle('fit-cover', fit !== 'contain');
+  document.body.classList.toggle('fit-contain', fit === 'contain');
+}
+
+// ---------------------------------------------------------------- Clocks
+
+async function ping(guest: Guest): Promise<void> {
+  const room = page.room;
+  if (!room || !page.guests.has(guest.identity)) return;
+  const sent = now();
+  try {
+    const answer = await room.localParticipant.performRpc({ destinationIdentity: guest.identity, method: RPC.time, payload: '', responseTimeout: 8000 });
+    guest.clock.add(sent, Number(answer), now());
+    const best = guest.clock.best;
+    if (best && (!guest.told || Math.abs(best.offset - guest.told.offset) > 2 || best.error < guest.told.error - 1)) {
+      guest.told = { offset: best.offset, error: best.error };
+      toApp({ type: 'clock', guest: guest.identity, offset: best.offset, error: best.error });
+    }
+  } catch {
+    // A guest who hasn't joined fully yet. The next ping will do.
+  }
+  guest.pings++;
+  if (page.guests.get(guest.identity) === guest) guest.pingTimer = setTimeout(() => void ping(guest), guest.pings < 10 ? 1000 : 10_000);
+}
+
+async function onHostClock(guest: Guest, guestTime: number): Promise<{ at: number; error: number }> {
+  if (!guest.clock.count) await ping(guest);
+  return guest.clock.toHost(guestTime) ?? { at: now(), error: 5000 };
+}
+
+// ---------------------------------------------------------------- Recording
+
+async function record(order: RecordOrder): Promise<void> {
+  if (!takeAllowed(order.take) || !Number.isInteger(order.part) || order.part < 0) {
+    toApp({ type: 'error', code: 'record', message: 'Not a take or part this page can use.' });
+    return;
+  }
+  if (page.recording) await stop(page.recording.take, page.recording.part);
+  page.recording = order;
+  for (const guest of page.guests.values()) {
+    void orderRecord(guest, order);
+    startCopy(guest);
+  }
+}
+
+async function orderRecord(guest: Guest, order: RecordOrder): Promise<void> {
+  if (guest.hello && !guest.hello.canRecord) return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const room = page.room;
+    if (!room || page.recording !== order || !page.guests.has(guest.identity)) return;
+    try {
+      await room.localParticipant.performRpc({ destinationIdentity: guest.identity, method: RPC.record, payload: JSON.stringify(order) });
+      return;
+    } catch (error) {
+      if (attempt === 2) toApp({ type: 'error', code: 'guest-record', guest: guest.identity, message: String((error as Error)?.message ?? error) });
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+}
+
+async function stop(take: string, part: number): Promise<void> {
+  const order = page.recording;
+  if (!order || order.take !== take || order.part !== part) return;
+  page.recording = null;
+  const room = page.room;
+  await Promise.all(
+    [...page.guests.values()].map(async (guest) => {
+      if (room && (!guest.hello || guest.hello.canRecord)) {
+        await room.localParticipant
+          .performRpc({ destinationIdentity: guest.identity, method: RPC.stop, payload: JSON.stringify({ take, part }) })
+          .catch(() => undefined);
+      }
+      await stopCopy(guest);
+    }),
+  );
+}
+
+function startCopy(guest: Guest): void {
+  const order = page.recording;
+  if (!order || guest.copy.running || page.guests.get(guest.identity) !== guest) return;
+  guest.copyPart = { take: order.take, part: order.part };
+  guest.copy.start(guest.audioTrack);
+}
+
+async function stopCopy(guest: Guest): Promise<void> {
+  await guest.copy.stop();
+  guest.copyPart = null;
+}
+
+function sendBackup(guest: Guest, segment: number, run: CopyRun, piece: Piece): void {
+  send(guest, async () => {
+    toApp({
+      type: 'backup',
+      guest: guest.identity,
+      take: run.take,
+      part: run.part,
+      segment,
+      seq: piece.seq,
+      final: piece.final,
+      mime: run.mime,
+      at: run.at,
+      width: run.width,
+      height: run.height,
+      data: await base64(piece.data),
+    });
+  });
+}
+
+async function onNote(guest: Guest, note: GuestNote): Promise<void> {
+  const number = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  switch (note.t) {
+    case 'started': {
+      if (!takeAllowed(note.take)) return;
+      const { at, error } = await onHostClock(guest, number(note.at));
+      toApp({
+        type: 'guestRecording',
+        guest: guest.identity,
+        take: note.take,
+        part: number(note.part),
+        segment: number(note.segment),
+        at,
+        error,
+        mime: String(note.mime).slice(0, 120),
+        width: number(note.width),
+        height: number(note.height),
+      });
+      return;
+    }
+    case 'stopped':
+      if (!takeAllowed(note.take)) return;
+      toApp({
+        type: 'guestStopped',
+        guest: guest.identity,
+        take: note.take,
+        part: number(note.part),
+        segment: number(note.segment),
+        chunks: number(note.chunks),
+        bytes: number(note.bytes),
+        why: String(note.why ?? '').slice(0, 200),
+      });
+      return;
+    case 'failed':
+      toApp({ type: 'error', code: 'guest-record', guest: guest.identity, message: String(note.why ?? '').slice(0, 200) });
+      return;
+    case 'progress':
+      toApp({ type: 'upload', guest: guest.identity, chunks: number(note.chunks), bytes: number(note.bytes), sent: number(note.sent) });
+      return;
+  }
+}
+
+// ---------------------------------------------------------------- Answers
+
+function ack(identity: string, key: string): void {
+  const guest = page.guests.get(identity);
+  if (!guest || typeof key !== 'string') return;
+  guest.acks.push(key);
+  if (guest.acks.length >= 100) flushAcks(guest);
+  else guest.ackTimer ??= setTimeout(() => flushAcks(guest), 100);
+}
+
+function flushAcks(guest: Guest): void {
+  if (guest.ackTimer) clearTimeout(guest.ackTimer);
+  guest.ackTimer = null;
+  const keys = guest.acks.splice(0);
+  if (keys.length) tellGuest(guest.identity, { t: 'ack', keys });
+}
+
+function tellGuest(identity: string | null, note: HostNote): void {
+  const room = page.room;
+  if (!room || room.state !== ConnectionState.Connected) return;
+  const data = new TextEncoder().encode(JSON.stringify(note));
+  void room.localParticipant
+    .publishData(data, { reliable: true, topic: TOPIC, ...(identity ? { destinationIdentities: [identity] } : {}) })
+    .catch(() => undefined);
+}
+
+// ---------------------------------------------------------------- The host's own camera and mic
+
+async function mute(mic?: boolean, camera?: boolean): Promise<void> {
+  const local = page.room?.localParticipant;
+  if (typeof mic === 'boolean') {
+    page.micMuted = mic;
+    const pub = local?.getTrackPublication(Track.Source.Microphone);
+    if (pub?.track) await (mic ? pub.track.mute() : pub.track.unmute()).catch(() => undefined);
+  }
+  if (typeof camera === 'boolean') {
+    page.cameraMuted = camera;
+    const pub = local?.getTrackPublication(Track.Source.Camera);
+    if (pub?.track) await (camera ? pub.track.mute() : pub.track.unmute()).catch(() => undefined);
+  }
+  report();
+}
+
+function closeOwn(): void {
+  page.camera?.close();
+  page.camera = null;
+  page.mic?.stop();
+  page.mic = null;
+}
+
+async function end(): Promise<void> {
+  const room = page.room;
+  if (page.recording) await stop(page.recording.take, page.recording.part);
+  page.ended = true;
+  tellGuest(null, { t: 'end' });
+  if (room) {
+    for (const track of [page.camera?.track, page.mic]) if (track) await room.localParticipant.unpublishTrack(track, false).catch(() => undefined);
+  }
+  closeOwn();
+  layout();
+  report();
+}
+
+async function leave(): Promise<void> {
+  const room = page.room;
+  if (page.recording) await stop(page.recording.take, page.recording.part);
+  for (const guest of page.guests.values()) flushAcks(guest);
+  page.room = null;
+  for (const identity of [...page.guests.keys()]) await removeGuest(identity);
+  closeOwn();
+  await room?.disconnect(true).catch(() => undefined);
+  emptyText('The call has ended');
+  report();
+}
+
+// ---------------------------------------------------------------- To OpenCam
+
+function roomState(): RoomState {
+  const room = page.room;
+  if (!room) return page.why || page.ended ? 'disconnected' : 'idle';
+  switch (room.state) {
+    case ConnectionState.Connected:
+      return 'connected';
+    case ConnectionState.Connecting:
+      return 'connecting';
+    case ConnectionState.Reconnecting:
+    case ConnectionState.SignalReconnecting:
+      return 'reconnecting';
+    default:
+      return 'disconnected';
+  }
+}
+
+let reportTimer: ReturnType<typeof setTimeout> | null = null;
+function report(): void {
+  reportTimer ??= setTimeout(() => {
+    reportTimer = null;
+    const guests: GuestState[] = [...page.guests.values()].map((g) => ({
+      identity: g.identity,
+      name: guestName(g),
+      camera: showsPicture(g),
+      mic: !!g.participant.getTrackPublication(Track.Source.Microphone)?.track && !g.participant.getTrackPublication(Track.Source.Microphone)?.isMuted,
+      canRecord: g.hello?.canRecord ?? false,
+      quality: String(g.participant.connectionQuality),
+    }));
+    toApp({
+      type: 'state',
+      room: roomState(),
+      guests,
+      mic: !!page.mic && !page.micMuted,
+      camera: !!page.camera && !page.cameraMuted,
+      ...(page.why ? { why: page.why } : {}),
+    });
+  }, 50);
+}
+
+/** Pieces go to OpenCam one at a time, in the order they came. */
+function send(guest: Guest, job: () => Promise<void>): void {
+  guest.queue = guest.queue.then(job).catch((error) => {
+    toApp({ type: 'error', code: 'page', guest: guest.identity, message: String((error as Error)?.message ?? error) });
+  });
+}
+
+function base64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      // The type can have commas in it (codecs=avc1,opus), so look for the end of the header itself.
+      const url = String(reader.result), mark = ';base64,';
+      const at = url.indexOf(mark);
+      resolve(at < 0 ? '' : url.slice(at + mark.length));
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}

@@ -165,7 +165,7 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            KitTabs(tabs: [(.general, "General"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes"), (.content, "Content")], picked: $tab)
+            KitTabs(tabs: [(.general, "General"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes"), (.content, "Content"), (.calls, "Calls")], picked: $tab)
             Group {
                 switch tab {
                 case .general: general.settingsPanel()
@@ -173,6 +173,7 @@ struct SettingsView: View {
                 case .ai: AISettings().glass()
                 case .notes: NotesSettings(kits: .shared).glass()
                 case .content: ContentSettings().settingsPanel()
+                case .calls: CallSettingsView(model: model).settingsPanel()
                 }
             }
         }

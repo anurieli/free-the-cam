@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+@testable import Capture
 @testable import Document
 @testable import Recorder
 import SwiftUI
@@ -154,13 +155,15 @@ final class RoomShotsTests: XCTestCase {
         for wallpaper in all ? Wallpaper.allCases.filter({ $0 != .own }) : [.dusk] {
             Look.shared.pick(wallpaper)
             for size in all && wallpaper == .dusk ? [Fit.smallest, CGSize(width: 1180, height: 760), CGSize(width: 1440, height: 900), CGSize(width: 2560, height: 1440)] : [CGSize(width: 1440, height: 900)] {
-                for room in ["record", "problem", "takes", "picked", "edit", "wide", "items", "color", "sound", "overlays", "export", "help"] where only == nil || only == room {
+                for room in ["record", "podcast", "problem", "takes", "picked", "edit", "wide", "items", "color", "sound", "overlays", "export", "help"] where only == nil || only == room {
                     let tab = ["items": "cuts", "color": "color", "sound": "sound", "overlays": "overlays"][room]
                     UserDefaults.standard.set(tab ?? "transcript", forKey: "editTab")
                     model.edit = edits[tab == nil && room != "export" ? room : "wide"]
                     model.problem = room == "problem" ? "The camera stopped sending its picture. Your sound is still being saved." : nil
                     if room == "picked" { model.pickAll() } else { model.pickNone() }
-                    model.room = ["record", "help", "problem"].contains(room) ? .record : .cutting
+                    model.room = room == "podcast" ? .podcast : ["record", "help", "problem"].contains(room) ? .record : .cutting
+                    // With a call shared, as far as the room can tell.
+                    if room == "podcast" { model.scene.screen.onPicked?(ScreenPick(app: "us.zoom.xos")); model.scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil) }
                     model.showHelp = room == "help"
                     model.export = room == "export" ? failed : nil
                     let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
@@ -178,6 +181,7 @@ final class RoomShotsTests: XCTestCase {
                     host.cacheDisplay(in: host.bounds, to: rep)
                     try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png"))
                     window.close()
+                    if room == "podcast" { model.scene.screen.onChange?(nil, nil) }
                 }
             }
         }

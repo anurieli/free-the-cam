@@ -2,6 +2,25 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.98 (not released)
+
+- A new room, Podcast, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
+- In it, two cameras, or you and your screen, can share the picture: Side by Side, Stacked, Speaker (one big, the rest small in the corner) and Screen Stage (people on top, the screen below). Click Layout, or right-click a picture. It can change at any time, also while recording.
+- Invite a guest with a link (ARI-503). They join in their browser, with nothing to install. Each of you is recorded on your own computer at full quality, so your camera, your mic, theirs and theirs are four separate files. Theirs comes to this Mac while you talk, and after Stop it goes into the take by itself, lined up with yours. Set up once in Settings, Calls (LiveKit Cloud, and the guest page's site).
+- Add your guest, above the picture in the Podcast room, is one menu: Invite With a Link, or Share a Call's Window. While a call is on, it says how the call is.
+- Record a Zoom, Meet or FaceTime call: share its window in the Podcast room, and its sound is recorded as your guest's own voice, apart from yours. The two of you are laid out side by side. Record Its Sound on the picture's menu turns it on or off for any app (ARI-711).
+- Your camera can be used by the call at the same time. Its settings are held from Record to Stop, in every room, so the call can't make your picture smaller.
+- Add Guest puts in a video your guest recorded themselves, lined up by sound, by hand or by a clap (ARI-502).
+- Guest, under the editor's picture: name, volume, voice off, silence in one part, Remove Noise and Sound, for them only. Remove Guest puts the take back.
+- The transcript says who said what, and no pause is cut while somebody talks. A raw package has each voice as its own file, track and role.
+- Who talks when is saved with the take, for editing later. Nothing uses it yet.
+- Full Screen shows only the one you clicked, and Hide and Show take one away or bring it back.
+- D, or Marker, marks a moment while you record a podcast. It shows on the bar and above the editor's timeline, and is saved in the take.
+- A podcast take has a Layout row in the editor. Click a stretch to pick another layout, drag an end to change when it starts or stops. Each is one Undo step. Other takes keep their Screen row.
+- A camera cut to fit its place keeps the face in it.
+- A raw package has camera 2 as a track of its own where both show.
+- `swift run Recorder --selftest layouts <folder>` exports every layout in every frame and checks the pixels.
+
 ## 1.97 (2026-12-17)
 
 - What's new in OpenCam: a guide with a page and a small picture for each change of the last versions, and how to work now. Project folders, the editor's handles and folding side panel, the Footage panel and dropping in between or on top, the archive, versions, notes while recording, how to plan an edit with notes, Make Overlays, reviewing and changing a job, and one-word captions with your own style.

@@ -42,9 +42,13 @@ final class PreviewNSView: NSView {
         preview.session = model.engine.session
         screen.videoGravity = .resize
         clip.addSublayer(screen)
+        second.videoGravity = .resize
+        secondBox.addSublayer(second)
+        cameraBox.addSublayer(preview)
+        cameraBox.addSublayer(played)
         played.player = model.playback.player
         played.isHidden = true
-        for layer in [preview, played, clip] {
+        for layer in [cameraBox, secondBox, clip] {
             layer.masksToBounds = true
             frameLayer.addSublayer(layer)
         }
@@ -66,11 +70,16 @@ final class PreviewNSView: NSView {
     private var screen: AVSampleBufferDisplayLayer { model.scene.screen.display }
     /// Shows only the part of the screen with something in it.
     private let clip = CALayer()
+    /// Show only the part of each camera that is in its place.
+    private let cameraBox = CALayer(), secondBox = CALayer()
+    private lazy var second: AVSampleBufferDisplayLayer = (model.engine as? CaptureEngine)?.secondDisplay ?? AVSampleBufferDisplayLayer()
     private var sizes: AnyCancellable?
     /// The floating one, from the top left of the view.
     private var front: CGRect?
     private var shown = CGRect.zero
     private var screenArea: CGRect?
+    /// Where each card is, back to front, from the top left of the view.
+    private var cards: [(source: CardSource, box: CGRect)] = []
     private var grab: (start: CGPoint, box: SceneLayout.Box, resize: Bool)?
 
     override func layout() {
@@ -82,42 +91,98 @@ final class PreviewNSView: NSView {
         let k = min(bounds.width / shape.width, bounds.height / shape.height)
         let size = CGSize(width: shape.width * k, height: shape.height * k)
         shown = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
-        let place = scene.place(in: size, camera: camera, screen: model.scene.screenSize)
+        let screenSize = model.scene.screenSize, secondSize = model.scene.secondSize, mirrored = model.isMirrored(model.cameraID)
+        let old = scene.place(in: size, camera: camera, screen: screenSize), arranged = scene.arrangement != nil
+        // Back to front.
+        var places: [SceneLayout.Place] = []
+        if arranged {
+            places = scene.places(in: size, mirrored: mirrored ? [.me, .camera2] : []) { source in
+                switch source {
+                case .me: camera
+                case .camera2: secondSize
+                case .screen: screenSize
+                case let .guest(id): model.call.size(of: id)
+                }
+            }
+        } else {
+            places = [.init(source: .me, box: old.camera, picture: old.camera, radius: scene.mode == .background ? old.radius : 0)]
+            if let r = old.screen { places.insert(.init(source: .screen(0), box: r, picture: r, radius: scene.mode == .overlay ? old.radius : 0), at: scene.mode == .overlay ? 1 : 0) }
+        }
         // Layers count from the bottom left.
-        func flipped(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: size.height - r.maxY, width: r.width, height: r.height) }
+        func flipped(_ r: CGRect, in h: CGFloat) -> CGRect { CGRect(x: r.minX, y: h - r.maxY, width: r.width, height: r.height) }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         frameLayer.frame = shown
+        let b = SceneLayout.backdrop
+        frameLayer.backgroundColor = arranged ? CGColor(srgbRed: b.0, green: b.1, blue: b.2, alpha: 1) : nil
         let playing = Self.showsPlayback(paused: model.pausedHere, loaded: model.playbackLoaded, playhead: clock.bar.playhead != nil)
-        for layer in [preview, played] as [CALayer] {
-            layer.transform = CATransform3DIdentity
-            layer.frame = flipped(place.camera)
-            if model.isMirrored(model.cameraID) { layer.transform = CATransform3DMakeScale(-1, 1, 1) }
-        }
         preview.isHidden = playing
         played.isHidden = !playing
-        clip.isHidden = place.screen == nil
-        if let r = place.screen, let whole = model.scene.screenSize {
-            clip.frame = flipped(r)
-            let part = scene.visible(whole), k = r.width / part.width
-            screen.frame = CGRect(x: -part.minX * k, y: (part.maxY - whole.height) * k, width: whole.width * k, height: whole.height * k)
-        }
-        preview.cornerRadius = scene.mode == .background ? place.radius : 0
-        played.cornerRadius = preview.cornerRadius
-        clip.cornerRadius = scene.mode == .overlay ? place.radius : 0
         // All of the camera, even if its size is not known yet.
-        preview.videoGravity = model.scene.frame == .native && scene.mode == .camera ? .resizeAspect : .resizeAspectFill
+        preview.videoGravity = model.scene.frame == .native && scene.isJustMe ? .resizeAspect : .resizeAspectFill
         played.videoGravity = preview.videoGravity
-        preview.zPosition = scene.mode == .background ? 2 : 0
-        played.zPosition = preview.zPosition
-        clip.zPosition = 1
+        for (source, box) in [(CardSource.me, cameraBox), (.camera2, secondBox), (.screen(0), clip)] {
+            guard let i = places.firstIndex(where: { $0.source == source }) else { box.isHidden = true; continue }
+            let p = places[i]
+            box.isHidden = false
+            box.frame = flipped(p.box, in: size.height)
+            box.cornerRadius = p.radius
+            box.zPosition = CGFloat(i)
+            // Where the whole picture is, in the box.
+            let inside = p.picture.offsetBy(dx: -p.box.minX, dy: -p.box.minY)
+            if source.isScreen, let whole = screenSize {
+                let part = scene.visible(whole), k = p.picture.width / part.width
+                screen.frame = flipped(CGRect(x: inside.minX - part.minX * k, y: inside.minY - part.minY * k, width: whole.width * k, height: whole.height * k), in: p.box.height)
+            } else {
+                for layer in source == .me ? [preview, played] as [CALayer] : [second] {
+                    layer.transform = CATransform3DIdentity
+                    layer.frame = flipped(inside, in: p.box.height)
+                    if mirrored { layer.transform = CATransform3DMakeScale(-1, 1, 1) }
+                }
+            }
+        }
         CATransaction.commit()
-        front = place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
-        screenArea = place.screen.map { $0.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown) }
+        (model.engine as? CaptureEngine)?.showsSecond = model.scene.showsSecond
+        front = arranged ? nil : old.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
+        cards = places.map { ($0.source, $0.box.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown)) }
+        placeCall(places)
+        screenArea = cards.last { $0.source.isScreen }?.box
         let corner = screenArea.map { CGPoint(x: $0.maxX - 18, y: $0.minY + 18) }
         let picture = shown
         if picture != model.scene.picture { DispatchQueue.main.async { [model] in if model.scene.picture != picture { model.scene.picture = picture } } }
         if corner != model.scene.corner { DispatchQueue.main.async { [model] in if model.scene.corner != corner { model.scene.corner = corner } } }
+    }
+
+    /// The call's page, in its guest's card: a view of its own over the picture, with the cards in front of it cut out of it, so
+    /// they show. It goes beside this view, not in it: this one holds its own layers, which can't hold views. With no card it
+    /// waits under the picture, where it can't be seen and the call isn't slowed down.
+    private func placeCall(_ places: [SceneLayout.Place]) {
+        guard let view = model.call.page?.view, let holder = superview else { return }
+        let i = model.call.shown.flatMap { id in places.firstIndex { $0.source == .guest(id) } }
+        let over = (holder.subviews.firstIndex(of: view) ?? -1) > (holder.subviews.firstIndex(of: self) ?? -1)
+        if view.superview !== holder || over != (i != nil) { holder.addSubview(view, positioned: i != nil ? .above : .below, relativeTo: self) }
+        // Views count from the bottom left, the cards from the top left.
+        func inHolder(_ r: CGRect) -> CGRect { holder.convert(CGRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height), from: self) }
+        guard let i else {
+            view.frame = inHolder(shown.width >= 2 && shown.height >= 2 ? shown : CGRect(x: 0, y: 0, width: 320, height: 180))
+            view.layer?.cornerRadius = 0
+            view.layer?.mask = nil
+            return
+        }
+        let box = places[i].box.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown)
+        view.frame = inHolder(box)
+        view.layer?.cornerRadius = places[i].radius
+        let front = places[(i + 1)...].map { $0.box.offsetBy(dx: shown.minX, dy: shown.minY) }.filter { $0.intersects(box) }
+        guard !front.isEmpty else { view.layer?.mask = nil; return }
+        let path = CGMutablePath()
+        path.addRect(CGRect(origin: .zero, size: box.size))
+        // In the page's own layer, from its bottom left.
+        for r in front { path.addRect(CGRect(x: r.minX - box.minX, y: box.maxY - r.maxY, width: r.width, height: r.height)) }
+        let mask = CAShapeLayer()
+        mask.frame = CGRect(origin: .zero, size: box.size)
+        mask.path = path
+        mask.fillRule = .evenOdd
+        view.layer?.mask = mask
     }
 
     // MARK: Moving the floating one
@@ -156,8 +221,14 @@ final class PreviewNSView: NSView {
         model.scene.move(box)
     }
 
-    override func menu(for event: NSEvent) -> NSMenu? {
-        guard let screenArea, screenArea.contains(point(event)) else { return nil }
+    override func menu(for event: NSEvent) -> NSMenu? { menu(at: point(event)) }
+
+    /// nil: nothing to lay out there.
+    func menu(at p: CGPoint) -> NSMenu? { model.scene.podcast ? cardMenu(p) : screenMenu(p) }
+
+    /// The Record room's: only the shared screen has one.
+    private func screenMenu(_ p: CGPoint) -> NSMenu? {
+        guard let screenArea, screenArea.contains(p) else { return nil }
         let scene = model.scene, menu = NSMenu()
         menu.autoenablesItems = false
         func add(_ title: String, on: Bool = false, _ action: @escaping () -> Void) {
@@ -174,6 +245,45 @@ final class PreviewNSView: NSView {
         menu.addItem(.separator())
         if scene.mode == .background { add("Fill", on: scene.fill) { scene.fill.toggle() } }
         add("Reset Size") { scene.resetSize() }
+        return menu
+    }
+
+    /// The Podcast room's, for the card there.
+    private func cardMenu(_ p: CGPoint) -> NSMenu? {
+        let scene = model.scene
+        guard scene.sources.count > 1, let card = cards.last(where: { $0.box.contains(p) })?.source else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        func add(_ title: String, on: Bool = false, enabled: Bool = true, _ action: @escaping () -> Void) {
+            let item = ActionItem(title, action)
+            item.state = on ? .on : .off
+            item.isEnabled = enabled
+            menu.addItem(item)
+        }
+        if card.isScreen {
+            add("Change Screen...") { scene.chooseScreen() }
+            add("Remove Screen") { scene.screen.stop() }
+            add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() }
+            menu.addItem(.separator())
+        }
+        if card == .camera2 {
+            add("Remove Camera 2", enabled: model.state == .idle) { [model] in model.selectSecond(nil) }
+            menu.addItem(.separator())
+        }
+        if case .guest = card, model.call.isOn {
+            let call = model.call
+            add("Copy Guest Link", enabled: call.phase == .on) { call.copyLink() }
+            add("End Call", enabled: call.phase == .on && model.state == .idle) { call.end() }
+            menu.addItem(.separator())
+        }
+        for (i, group) in LayoutChoices.all(scene.scene, has: scene.sources, about: card, scene.frame).enumerated() {
+            if i > 0 { menu.addItem(.separator()) }
+            for choice in group { add(choice.title, on: choice.on) { scene.use(choice.scene) } }
+        }
+        let fills = LayoutChoices.canFill(scene.scene)
+        if fills || front != nil { menu.addItem(.separator()) }
+        if fills { add("Fill", on: scene.fill) { scene.fill.toggle() } }
+        if front != nil { add("Reset Size") { scene.resetSize() } }
         return menu
     }
 
@@ -201,10 +311,12 @@ final class PreviewNSView: NSView {
 struct PreviewArea: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    /// Camera 2 is in the picture itself.
+    @State private var second = false
 
     var body: some View {
         ZStack {
-            PreviewView(model: model)
+            PreviewView(model: model).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond }
             RemoveScreenButton(scene: model.scene)
             emptyMessage
             GeometryReader { geo in
@@ -226,7 +338,7 @@ struct PreviewArea: View {
                     Spacer()
                     if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
                     // Only to look at. It is not recorded here.
-                    if model.isTaking, let image = model.secondPicture {
+                    if model.isTaking, !second, let image = model.secondPicture {
                         Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
                             .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
                             .accessibilityLabel("Camera 2, live")

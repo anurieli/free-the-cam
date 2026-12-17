@@ -184,7 +184,7 @@ package struct CutShort {
                 audio: .init(file: files.wav.lastPathComponent, device: facts.mic, sampleRate: 48000),
                 camera: facts.camera, segments: [], mutes: [], marks: [], lineTimes: [])
             let take = saved.ending(at: found.seconds)
-            WavFile.mend(files.wav)
+            for wav in [files.wav] + Guest.voiceURLs(for: movie) { WavFile.mend(wav) }
             // Not saved: the note stays, and the next start tries again.
             guard let json = try? TakeFileWriter(files, goingOn: true).save(take) else { continue }
             if let notes = facts.notes, (try? Edit.keep(notes, in: movie, of: take)) == nil { continue }
@@ -236,6 +236,7 @@ extension Take {
         t.marks = marks.compactMap(inside)
         t.removed = removed.compactMap(inside)
         t.splits = splits.filter { $0 < end }
+        t.markers = markers.filter { $0 < end }
         t.lineTimes = lineTimes.filter { $0.at <= end }
         return t
     }

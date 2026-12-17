@@ -223,6 +223,8 @@ package struct Timeline: Codable, Equatable {
     package var room: RoomRef?
     /// Zooms, captions, B-roll, pictures, graphics and sounds laid over the take. See `Layer`. New in 1.65.
     package var layers: [Layer]?
+    /// Other people in the take, each with a voice of their own. New in 1.98.
+    package var guests: [Guest]?
 
     package init() {}
 

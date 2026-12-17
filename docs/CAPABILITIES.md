@@ -172,6 +172,24 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 
 The recorder's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use a second screen.
 
+## Podcast
+
+A room of its own for two people. The Record room has none of this.
+
+| What | How | Status |
+|---|---|---|
+| Invite a guest with a link: each of you recorded on your own computer, picture and voice apart, theirs sent here during the call and put in the take, lined up by the Mac's clock | Add your guest, Invite With a Link. Settings, Calls | Links, passes, saving the pieces and lining them up tested. The call page tested in Chrome with a made-up camera, through a LiveKit server. On a Mac, the page starts inside OpenCam and may use the camera. Not tried with a real call |
+| Record a Zoom, Meet or FaceTime call with the guest's voice as its own track | Add your guest, Share a Call's Window, in the Podcast room | Writing it in time with the mic through pauses tested with made-up sound. Not tried with a real call |
+| Keep the camera's settings when a call uses the same camera | By itself, from Record to Stop | Holding and letting go tested with a made-up camera. Not tried with a real call |
+| Add the video a guest recorded, lined up by sound or by a clap | Guest, Add Guest | Adding, removing and undo tested with made-up video. The panel not tried by hand |
+| Change the guest's name, volume, silence and voice by themselves | Guest, under the editor's picture | Volume, silence, voice off and cuts tested in exported sound. Remove Noise and Sound built |
+| See who said what in the transcript, and each voice as its own file, track and role in a raw package | Transcript, Export Raw Package | The package tested. Two people's real speech not tried |
+| Save who talks when, for editing later | By itself when a podcast take ends | Tested with made-up sound |
+| You, camera 2 and the screen together: Side by Side, Stacked, Speaker, Screen Stage, or one alone | Layout, or right-click a picture | Every layout exported in every frame and its pixels checked. Not tried with live cameras |
+| Keep the face when a camera is cut to fit | Automatic | The sums tested, finding a live face not |
+| Mark a moment to come back to | `D`, or Marker | Saving and undo tested |
+| Change the layout after recording | Layout row in the editor | Changes, undo and export tested, clicking and dragging built |
+
 ## Edit a take
 
 Edits are saved in a small file, apart from the recording. The recording itself is never changed.
@@ -494,6 +512,20 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **From another app** (`Control Option 1`, `2`, `3`): Switches while you're in the app you're showing. Control Option Space pauses.
 - **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows, or right-click for the layout.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
+
+#### Podcast
+
+Record two people. Everything in the Record room works here too.
+
+- **Podcast room**: A room of its own for recording two people. Click Podcast on the left. It records like the Record room, with the same camera and mic, and the picture can show both of you.
+- **Side by side**: With a second camera or a screen, click Layout above the picture, or right-click the picture. Side by Side and Stacked share it between two. Speaker makes one big, with the rest small in the corner. Screen Stage puts people on top and the screen below. You can change it while recording, and your face is kept in the picture.
+- **Show only one**: Right-click a picture and choose Full Screen to show only that one, or Hide to take it away. Show brings it back. Everything is still recorded.
+- **Marker** (`D`): Marks this moment while you record, to find it again when you edit. It cuts nothing. Cmd Z takes it back.
+- **Invite with a link**: Your guest joins from a link, in Chrome, Safari or Edge, with nothing to install. In the Podcast room, click Add your guest and choose Invite With a Link. The link is copied: send it to them. You see each other in the picture. Each of you is recorded on your own computer at full quality, so your picture and voice and theirs are separate files, and theirs comes to this Mac while you talk. After Stop it goes into the take by itself, lined up with yours. End Call waits for the rest of theirs. Set up calls once, in Settings, Calls.
+- **Record a call**: Start your Zoom, Meet or FaceTime call first, with the same camera if you like. In the Podcast room, click Add your guest, choose Share a Call's Window, and pick the call's window. The two of you share the picture, and the call's sound is recorded as your guest's own voice, apart from yours. Wear headphones, or your mic hears them too. To turn that sound off, or on for another app, right-click the call's picture and click Record Its Sound. Tell your guest you are recording.
+- **Your guest's voice**: In a podcast take, click Guest under the picture. Rename them, change how loud they are, remove noise, pick a sound, turn them off, or silence them in the part you selected. None of it changes your own voice. A cut takes both of you.
+- **Add a guest**: Did your guest record themselves? Open the podcast take, click Guest and choose Add Guest, then pick their video. It's copied into the project and lined up by sound. If it can't tell, drag their waveform until the two fit, or click Line up the clap. If they were on a call, their own video and voice take the call's place. Remove Guest takes it away, and Undo brings it back.
+- **Layout row**: Open a podcast take. Click the Layout row of the timeline to pick another layout for that stretch. Drag the ends of a bar to change when it starts and stops. Each change can be undone.
 
 ### Editing
 
@@ -848,6 +880,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.98**: The Podcast room, for recording two people. Invite a guest with a link, and each of you is recorded on your own computer, apart. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both of you share the picture, and D marks a moment to come back to.
 - **Version 1.97**: A What's new guide, in the Help menu: a page with a picture for each change, from project folders and the Footage panel to notes, Make Overlays and captions, and how to plan an edit with notes. It opens by itself once.
 - **Version 1.96**: Captions stay off your face. Pick Smart, and they go just under your chin or beside you, wherever your head is. Or pick Bottom, Middle, Top, Left of me or Right of me. Drag one where you want it, right-click it, and Put All Captions Here moves the rest.
 - **Version 1.95**: Jobs can use the whole internet. Claude can open any public page and download pictures, videos and sounds for your video. It can only download, never upload, post or sign in.

@@ -58,13 +58,19 @@ package struct SceneLayout: Codable, Equatable {
     package var zoom: Double?
     /// Where the zoomed picture is looked at, from -1 (left, top) to 1 (right, bottom). nil: the middle. New in 1.41.
     package var panX: Double?, panY: Double?
+    /// How the cards share the picture. nil: what `mode` says. New in 1.80. `mode` then says what an older version shows.
+    package var arrangement: Arrangement?
+    /// What is in the arrangement, in order. New in 1.80.
+    package var cards: [Card]?
 
     /// The camera's picture is zoomed in.
     package var isZoomed: Bool { (zoom ?? 1) > 1.0001 }
     package static let mostZoom = 4.0
 
     package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil,
-                 zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil) {
+                 zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil, arrangement: Arrangement? = nil, cards: [Card]? = nil) {
+        self.arrangement = arrangement
+        self.cards = cards
         self.zoom = zoom
         self.panX = panX
         self.panY = panY
@@ -155,7 +161,8 @@ package struct SceneFile: Codable, Equatable {
         }
     }
 
-    package var schema = "recorder.scene/1"
+    package static let plain = "recorder.scene/1", withCards = "recorder.scene/2"
+    package var schema = plain
     package var frame = FrameShape.native
     package var changes: [Change] = []
 
@@ -225,7 +232,17 @@ package struct SceneFile: Codable, Equatable {
         changes.append(.init(at: t, scene: scene))
     }
 
-    /// One stretch with one way of showing the screen.
+    /// Where `source` shows during `r`.
+    package func ranges(with source: CardSource, in r: Timeline.Range) -> [Timeline.Range] {
+        let points = [r.start] + changes.map(\.at).filter { $0 > r.start && $0 < r.end }.sorted() + [r.end]
+        var out: [Timeline.Range] = []
+        for (a, b) in zip(points, points.dropFirst()) where b > a && scene(at: a).shows(source) {
+            if out.last?.end == a { out[out.count - 1].end = b } else { out.append(.init(start: a, end: b)) }
+        }
+        return out
+    }
+
+    /// One stretch with one layout.
     package struct Shown: Equatable {
         package var range: Timeline.Range
         package var scene: SceneLayout
@@ -236,14 +253,14 @@ package struct SceneFile: Codable, Equatable {
         }
     }
 
-    /// Where the screen shows. Moving it around does not divide it.
+    /// Every stretch that isn't only the first camera. Moving something around does not divide it.
     package func shown(in length: Double) -> [Shown] {
         var out: [Shown] = []
         let sorted = changes.sorted { $0.at < $1.at }
         for (i, c) in sorted.enumerated() {
             let start = i == 0 ? 0 : min(max(c.at, 0), length), end = i + 1 < sorted.count ? min(max(sorted[i + 1].at, 0), length) : length
-            guard c.scene.mode != .camera, end > start else { continue }
-            if let last = out.last, last.range.end == start, last.scene.mode == c.scene.mode {
+            guard !c.scene.isJustMe, end > start else { continue }
+            if let last = out.last, last.range.end == start, last.scene.look == c.scene.look {
                 out[out.count - 1].range.end = end
             } else {
                 out.append(.init(range: .init(start: start, end: end), scene: c.scene))
@@ -265,8 +282,7 @@ package struct SceneFile: Codable, Equatable {
     /// Moves one end of a stretch. What it gives up shows only the camera.
     package mutating func move(_ part: Shown, start: Bool, to t: Double, in length: Double) {
         let r = part.range
-        var off = part.scene
-        off.mode = .camera
+        let off = part.scene.inMode(.camera, frame)
         if start {
             let t = min(max(t, 0), r.end - 0.2)
             if t < r.start { put(scene(at: r.start), from: t, to: r.start) } else { put(off, from: r.start, to: t) }
@@ -278,21 +294,34 @@ package struct SceneFile: Codable, Equatable {
 
     /// Every layout in the stretch becomes this one.
     package mutating func set(_ mode: SceneLayout.Mode, in part: Shown) {
-        for i in changes.indices where changes[i].scene.mode == part.scene.mode {
+        change(part) { [frame] in $0.inMode(mode, frame) }
+    }
+
+    /// Changes every layout in the stretch.
+    package mutating func change(_ part: Shown, _ body: (SceneLayout) -> SceneLayout) {
+        for i in changes.indices where changes[i].scene.look == part.scene.look {
             let at = i == 0 ? 0 : changes[i].at
             guard at >= part.range.start - 0.0001, at < part.range.end else { continue }
-            changes[i].scene.mode = mode
-            changes[i].scene.box = SceneLayout.box(for: mode, frame)
-            if mode != .background { changes[i].scene.fill = nil }
+            changes[i].scene = body(changes[i].scene)
         }
     }
 
     /// Nothing worth keeping.
-    package var isPlain: Bool { frame == .native && changes.allSatisfy { $0.scene.mode == .camera && !$0.scene.isZoomed } }
+    package var isPlain: Bool { frame == .native && changes.allSatisfy { $0.scene.isJustMe && !$0.scene.isZoomed } }
 
-    package init(schema: String = "recorder.scene/1", frame: FrameShape = FrameShape.native, changes: [Change] = []) {
+    package init(schema: String = plain, frame: FrameShape = FrameShape.native, changes: [Change] = []) {
         self.schema = schema
         self.frame = frame
         self.changes = changes
+    }
+
+    private enum CodingKeys: String, CodingKey { case schema, frame, changes }
+
+    /// The new number only where there are cards, so nothing else in a folder looks new to an older version.
+    package func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(changes.contains { $0.scene.arrangement != nil } ? Self.withCards : schema == Self.withCards ? Self.plain : schema, forKey: .schema)
+        try c.encode(frame, forKey: .frame)
+        try c.encode(changes, forKey: .changes)
     }
 }
