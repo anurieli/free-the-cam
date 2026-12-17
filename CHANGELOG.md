@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.94 (2026-12-17)
+
+- Make a note as small as you like and put it at the side: drag a corner, or now a side too. Words that don't fit scroll in the box. Its size is saved with the note (ARI-735).
+- A note with many words never covers the picture by itself anymore. It grows to a bit under half the picture's height, and scrolls from there. Older notes too.
+- Drag a note right after you place it, while you type in it, by its edge or the small grip at its top. Before, it moved only once the typing was over. Its dots resize it then too.
+- A long note that had grown as tall as the picture could not be dragged up or down. It can now.
+- While recording, the box you type in and the label of a note can be dragged too.
+
 ## 1.92 (2026-12-17)
 
 - Ask for a sound in a note, like a line someone is known for, and Claude gets the real one from Myinstants, YouTube or a link. OpenCam fetches it, keeps only the words you asked for, and listens to it to check (ARI-722).

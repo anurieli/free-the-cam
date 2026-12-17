@@ -5,8 +5,11 @@ Write on the picture for whoever edits the video later.
 ## Rules
 
 - Double-click the picture, click Note at the bottom, or press `W`. Playback waits while you type. Enter keeps the note and playback goes on if it was playing. Esc or no words drops a new note. Option or Shift Enter starts a new line.
-- While you type, the words wrap at the box's width, in the same font, width and padding as the finished note, and the box grows taller so every word and the caret show. It stays inside the picture. The finished note keeps that height. The text size follows the picture, not the box, so the words never move when you press Enter. Typing is one undo step.
-- It shows on the picture for its time, and lasts until the take ends unless it is ended. Drag it to move it, drag a corner to resize it.
+- While you type, the words wrap at the box's width, in the same font, width and padding as the finished note, and the box grows taller so every word shows, up to 45% of the picture's height. Longer words scroll in it, and the caret stays in view. It stays inside the picture. The finished note keeps that height. The text size follows the picture, not the box, so the words never move when you press Enter. Typing is one undo step.
+- It shows on the picture for its time, and lasts until the take ends unless it is ended. Drag it to move it, drag a corner or a side to resize it.
+- The person's size wins: a box can be much smaller than its words, down to 120 by 60 points on the screen, and it keeps that size when the words change. Words that don't fit scroll with the wheel, with a thin bar that shows there is more. The note is still dragged by its words. An older note that was saved taller than 45% because of its words shows at 45%. One with few words in a big box stays big, since the person made it so.
+- A note can also be moved and resized while it is typed: by the band around its edge, with a small grip at its top, and by its dots. The typing goes on, and it is all one undo step. A drag in the words selects words.
+- The box is also what an export and Claude get as where the note is (`x`, `y`, `width`, `height`), as before. So a note parked at the side says the side. Where it goes, such as Full screen, says it more clearly.
 - X on the note, or Delete, ends it at the playhead and keeps it. Right after it starts, X removes it instead, since it was a mistake. Right-click it, on the picture or on its bar, for one menu: End Here, Edit Text, Duplicate, the tags and Delete Note.
 - End Here stops the note at the playhead and keeps it, in one undo step. In the menu it shows only while the playhead is inside the note and not at its very start, so no note of no length is made. End here is also a button on the note's card, after where it goes and Link. There it is always shown, dimmed until the playhead is past the start, and its tooltip says to play or move to where the note should stop.
 - Notes can also be written [while you record](../recording/notes.md).
@@ -42,7 +45,7 @@ Write on the picture for whoever edits the video later.
 1. Press `W`, or double-click the picture, and type what should go there. Press Enter.
 2. Click a tag under the note, say where it goes, or click Link and paste an address.
 3. To end it, play or move to where it should stop, click the note, and click End here under it. Its X, or right-click and End Here, does the same.
-4. Drag the note or its corner to move or resize it.
+4. Drag the note to move it, and its dots to resize it, as small as you like. Scroll in it to read the rest. While you type, drag it by its edge or the grip at its top.
 5. Right-click Note and choose Notes for the Whole Video to write how the whole video should be edited.
 6. Right-click Note and choose Notes Settings to change the tags and the template.
 7. Export. The notes come with every export.
@@ -62,6 +65,8 @@ Write on the picture for whoever edits the video later.
 | 2026-12-16 | The note's card had where it goes but not how to end it, so it was not clear how to end a note where you are. | End here on the card, beside where it goes. |
 | 2026-12-16 | Shift Enter kept the note instead of starting a new line. | It starts a new line, like Option Enter. |
 | 2026-12-17 | A transition had to be described in words, and came back as a title. | Its own tag, with the styles on the card (ARI-715). |
+| 2026-12-17 | A long note covered the picture and could not be made smaller than its words. | It stops growing at 45% of the height, can be made any size, and scrolls (ARI-735). |
+| 2026-12-17 | A note just placed could not be dragged: while typing, the words had the mouse and dragging was off. One as tall as the picture had no room to move. | A band and a grip to drag it by while typing. A drag starts from the box as it is seen. A ScrollView was tried for the words and swallowed the drag, so the note scrolls them itself (ARI-735). |
 
 ## Code
 

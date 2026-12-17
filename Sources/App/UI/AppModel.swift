@@ -1660,6 +1660,13 @@ final class AppModel: ObservableObject {
         show("Note ended")
     }
 
+    /// Dragged to here, as shares of the frame. Saved when the drag is over.
+    func moveTakeNote(_ id: UUID, to p: CGPoint, done: Bool) {
+        guard isTaking, let i = liveNotes.firstIndex(where: { $0.id == id }) else { return }
+        (liveNotes[i].x, liveNotes[i].y) = (min(p.x, 1 - liveNotes[i].width), min(p.y, 1 - liveNotes[i].height))
+        if done { saveTakeNotes() }
+    }
+
     /// End now while it's being typed: its words are kept too.
     func endTakeNote(typing draft: TakeNoteDraft) {
         keepTakeNote(draft)
