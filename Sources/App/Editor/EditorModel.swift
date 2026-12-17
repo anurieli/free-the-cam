@@ -381,6 +381,7 @@ final class EditorModel: ObservableObject {
             if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(Set(missing.map { file in timeline.cuts.first { $0.fill?.file == file && $0.fill?.isFootage == true }?.why ?? file }).sorted().joined(separator: ", "))" }
             await media.openLayers(timeline)
             guard !closed else { return }
+            media.said = take.wav.flatMap(Transcript.saved) ?? []
             replaceMedia(media)
             rebuild()
             if timeline.room != nil { prepareRoomSoon() }
@@ -404,6 +405,7 @@ final class EditorModel: ObservableObject {
         let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         let voice = try take.wav.flatMap { try cleaned($0, voice: t.voiceChoice, main: $0) }
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
+        media.said = take.wav.flatMap(Transcript.saved) ?? []
         media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice, original: true)
         media.more = try await openMore(edit.more ?? [], near: take.movie, voice: t.voiceChoice)
         if withRoom { await media.openLayers(t, original: true) }
@@ -415,6 +417,7 @@ final class EditorModel: ObservableObject {
     nonisolated static func laidOut(_ movie: URL) async throws -> (EditMedia, Timeline) {
         let take = await TakeLibrary.item(movie), edit = try Edit.load(for: movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         var media = try await EditMedia.open(movie: movie, wav: take.wav)
+        media.said = take.wav.flatMap(Transcript.saved) ?? []
         let plain = VoiceChoice(clean: false, sound: nil)
         media.fills = try await openFills(Set(t.files), near: movie, voice: plain)
         media.more = try await openMore(edit.more ?? [], near: movie, voice: plain)
@@ -1560,6 +1563,7 @@ final class EditorModel: ObservableObject {
 
     private func useSavedWords() {
         hearSaved()
+        setSaid(mainWords)
         words = .ready(timeline.transcript(mainWords, parts: partWords))
         autoFind()
     }
@@ -1604,6 +1608,7 @@ final class EditorModel: ObservableObject {
         let new = timeline.transcript(mainWords, parts: partWords)
         guard new != old else { return }
         wordPick = nil
+        setSaid(mainWords)
         words = .ready(new)
     }
 
@@ -1845,10 +1850,12 @@ final class EditorModel: ObservableObject {
     func replaceMedia(_ new: EditMedia) {
         var new = new
         new.room = media?.room
+        if new.said.isEmpty { new.said = media?.said ?? [] }
         if new.layers.isEmpty { new.layers = media?.layers ?? [:] }
         media = new
     }
 
+    func setSaid(_ words: [Word]) { media?.said = words }
     func addFootage(_ new: [String: EditMedia]) {
         guard !new.isEmpty else { return }
         media?.fills.merge(new) { $1 }

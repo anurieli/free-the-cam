@@ -50,6 +50,8 @@ extension EditMedia {
             heard[i].input.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0, timeRange: CMTimeRange(start: end - fade, duration: fade))
         }
 
+        var spoken: [String: SpokenCaption] = [:]
+        let clock = Timeline.clock(pieces)
         for r in runs {
             let l = r.layer
             func add(_ source: LayerDraw.Source) { laid.draws.append(.init(layer: l, source: source, start: r.start, end: r.end, played: r.played)) }
@@ -60,6 +62,13 @@ extension EditMedia {
                 continue
             }
             if LayerMedia.key(l) == nil {
+                if l.showsWords != nil {
+                    // The same caption in all its parts, with each word when it is said.
+                    let one = spoken[l.id] ?? SpokenCaption(l, size: size, times: SpokenCaption.said(l, in: said).map { clock(l, $0) })
+                    spoken[l.id] = one
+                    if let one { add(.spoken(one)) }
+                    continue
+                }
                 if let words = LayerDraw.words(l, size: size) { add(.words(words)) }
                 continue
             }

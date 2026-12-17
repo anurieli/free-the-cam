@@ -14,6 +14,8 @@ strip -S -x "$APP/Contents/MacOS/"*
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIcon.iconset
 cp -R Resources/Room "$APP/Contents/Resources/Room"
+# The caption fonts. Their OFL licenses are in the same folder, so they ship with them.
+cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 cp LICENSE "$APP/Contents/Resources/"
 mkdir "$APP/Contents/Resources/Licenses"
 cp -R "$BUILD/b/checkouts/FluidAudio/LICENSE" "$BUILD/b/checkouts/FluidAudio/ThirdPartyLicenses" "$APP/Contents/Resources/Licenses/"

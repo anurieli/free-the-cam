@@ -241,7 +241,24 @@ private struct LayerSettings: View {
                         }
                     }
                 }
-                size
+                HStack(spacing: 10) {
+                    name("Show")
+                    ForEach(CaptionShow.allCases, id: \.self) { s in
+                        Button(s.name) { relook { $0.show = s } }.buttonStyle(.pill(on: layer.showsWords == s)).focusable(false)
+                    }
+                }
+                .howTo("Captions", "One word at a time, or rows of one word each, up to five, as you say them.")
+                if layer.showsWords != nil {
+                    HStack(spacing: 10) {
+                        name("Size")
+                        ForEach(CaptionSize.allCases, id: \.self) { s in
+                            Button(s.name) { relook { $0.size = s } }.buttonStyle(.pill(on: layer.textSize == s)).focusable(false)
+                        }
+                    }
+                    if edit.captions.count > 1 {
+                        Button("Use for All \(edit.captions.count) Captions") { edit.lookOfAllCaptions(edit.look(of: layer)) }.focusable(false).help("Gives every caption this style, size and way of showing. Undo takes it back.")
+                    }
+                } else { size }
                 enter
                 if layer.asset != nil, !layer.clipIsCurrent { note("The app writes these words itself now, since they changed. Ask Claude to make its animation again if you want it back.") }
             case .broll:
@@ -289,6 +306,12 @@ private struct LayerSettings: View {
     private var made: Job.Clip? { layer.asset.flatMap { a in jobs.found(a.job)?.job.clips?.first { $0.file == a.file } } }
 
     private var clipLength: Double? { edit.media?.layerMedia(layer)?.length }
+
+    private func relook(_ body: (inout CaptionLook) -> Void) {
+        var look = edit.look(of: layer)
+        body(&look)
+        edit.changeLayer(layer.id, "Change Caption") { look.put(on: &$0, aspect: edit.pictureAspect) }
+    }
 
     private func save() {
         let new = words.trimmingCharacters(in: .whitespacesAndNewlines)

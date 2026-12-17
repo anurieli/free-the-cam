@@ -85,6 +85,7 @@ Any of them can be missing.
 | `amount`, `x`, `y` | zoom | How far, 1 to 4, around a point in shares of the picture |
 | `style` | transition | `bar-door`, `fade`, `blur` or `push-in`. It covers the whole frame, over every other layer, from `start` to `end`. It has no `box`. Since 1.85 |
 | `text`, `style` | caption | Its words and the name of its style. `asset` then also has `text` and `style`: what its clip was made with. If they differ, the clip isn't used and the app writes the words |
+| `show`, `size` | caption | `show`: `word` (one word at a time) or `rows` (up to five rows of one word each). `size`: `small`, `medium` or `large`; missing is `medium`. The words are timed from the transcript, which is not saved here. With no `show`, the styles Editorial, Magazine, Soft pill and Warm serif show one word, and any other style stays a line of text, as before. A caption with `show` is written by the app, also when it has a clip. Since 1.91 |
 | `clip` | broll | The clip's id in the footage library (`id` in `footage clips --json`), in place of `asset`. Never a path. A clip that isn't in the library any more shows as missing |
 | `from` | broll, graphic, sound | Seconds into its own clip where it starts. How long it runs is `end` less `start`. Past the clip's end, its last frame holds |
 | `volume` | broll, sound | 0 to 1. Missing: 1 for a sound, 0 for the rest |

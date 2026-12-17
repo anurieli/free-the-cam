@@ -323,3 +323,141 @@ final class LayerRenderTests: XCTestCase {
         XCTAssertEqual(try media.build(t, pieces: media.pieces(t), picture: true, voice: false).asset.tracks(withMediaType: .video).count, 3)
     }
 }
+
+final class CaptionKitTests: XCTestCase {
+    private func ranges(in plain: String, _ found: [NSRange]) -> [String] { found.map { (plain as NSString).substring(with: $0) } }
+
+    func testAccentsAreStarredWordsAndNumbers() {
+        let (plain, found) = LayerDraw.accents(in: "a video *editor* makes $10 an hour")
+        XCTAssertEqual(plain, "a video editor makes $10 an hour")
+        XCTAssertEqual(ranges(in: plain, found), ["editor", "$10"])
+        XCTAssertEqual(found.first, NSRange(location: 8, length: 6))
+        let (more, other) = LayerDraw.accents(in: "Up 30% in 2026, 1.5M views. *Wow*!")
+        XCTAssertEqual(ranges(in: more, other), ["30%", "2026", "1.5M", "Wow"])
+    }
+
+    func testStarsAreNeverDrawnAndOldStylesKeepNoAccents() {
+        let (plain, found) = LayerDraw.accents(in: "an *open star and 5", numbers: false)
+        XCTAssertEqual(plain, "an open star and 5")
+        XCTAssertEqual(found, [])
+        XCTAssertEqual(LayerDraw.accents(in: "no marks").ranges, [])
+        XCTAssertNil(CaptionStyle.clean.accent)
+        XCTAssertNil(CaptionStyle.glowSerif.accent)
+        XCTAssertNil(CaptionStyle.big.accent)
+    }
+
+    func testSavedStyleNamesStillMap() {
+        XCTAssertEqual(CaptionStyle("Glow serif"), .glowSerif)
+        XCTAssertEqual(CaptionStyle("Clean"), .clean)
+        XCTAssertEqual(CaptionStyle("Big"), .big)
+        XCTAssertEqual(CaptionStyle(nil), .clean)
+        XCTAssertEqual(CaptionStyle("Claude's own"), .clean)
+        for (name, style) in [("Editorial", CaptionStyle.editorial), ("Magazine", .magazine), ("Soft pill", .softPill), ("Warm serif", .warmSerif)] { XCTAssertEqual(CaptionStyle(name), style) }
+    }
+
+    func testEveryStyleDrawsASampleBox() {
+        let size = CGSize(width: 1280, height: 720)
+        for style in CaptionStyle.allCases {
+            var l = Layer(.caption, start: 0, end: 2, by: "j1")
+            l.box = .init(x: 0.1, y: 0.7, width: 0.8, height: 0.2)
+            l.words = "a video *editor* makes $10 an hour"
+            l.style = style.rawValue
+            let image = LayerDraw.words(l, size: size)
+            XCTAssertNotNil(image, style.rawValue)
+            XCTAssertEqual(image?.extent.width, 1024, style.rawValue)
+        }
+    }
+
+    private func words(_ s: String) -> [SpokenCaption.Token] { SpokenCaption.tokens(s) }
+
+    func testStrongWordsAreStarsNumbersAndPowerWords() {
+        XCTAssertEqual(words("a video *editor* makes $10, an hour.").filter(\.strong).map(\.text), ["editor", "$10"])
+        XCTAssertEqual(words("You can never stop").filter(\.strong).map(\.text), ["never", "stop"])
+        XCTAssertEqual(words("I opened the restaurant in").filter(\.strong).map(\.text), ["restaurant"], "the longest word when nothing else stands out")
+        XCTAssertEqual(words("and it is on").filter(\.strong), [])
+        XCTAssertEqual(words("\u{201C}Wow,\u{201D} he said. Really?").map(\.text), ["Wow", "he", "said", "Really?"])
+    }
+
+    private func caption(_ text: String, _ show: CaptionShow, style: String = "Editorial") -> Layer {
+        var l = Layer(.caption, start: 0, end: 4)
+        l.words = text
+        CaptionLook(show: show, size: .medium, style: style).put(on: &l, aspect: 16.0 / 9, keepPlace: false)
+        return l
+    }
+
+    func testOneWordAtATimeAndNeverMoreThanFiveRows() throws {
+        let times = [0, 0.5, 1, 1.5, 2, 2.5, 3]
+        let one = try XCTUnwrap(SpokenCaption(caption("one two three four five six seven", .word), size: LayerRenderTests.size, times: times))
+        XCTAssertEqual(one.shown(at: 0), 0..<1)
+        XCTAssertEqual(one.shown(at: 1.2), 2..<3)
+        XCTAssertEqual(one.shown(at: nil).count, 1)
+        let rows = try XCTUnwrap(SpokenCaption(caption("one two three four five six seven", .rows), size: LayerRenderTests.size, times: times))
+        XCTAssertEqual(rows.shown(at: 1.2), 0..<3)
+        XCTAssertEqual(rows.shown(at: 2), 0..<5)
+        XCTAssertEqual(rows.shown(at: 2.6), 5..<6, "the sixth starts over")
+        XCTAssertEqual(rows.shown(at: nil), 0..<5)
+    }
+
+    func testWordsComeWhenTheyAreSaid() throws {
+        let heard = [Word(text: " So", start: 1, end: 1.2), Word(text: " money,", start: 2, end: 2.4), Word(text: " never", start: 3, end: 3.2), Word(text: " sleeps", start: 3.5, end: 3.9)]
+        var l = Layer(.caption, start: 1, end: 4.5)
+        l.words = "so money *never* sleeps"
+        XCTAssertEqual(SpokenCaption.said(l, in: heard), [1, 2, 3, 3.5])
+        l.words = "so cash never sleeps"
+        XCTAssertEqual(SpokenCaption.said(l, in: heard), [1, 2, 3, 3.5], "a fixed word comes between its neighbors")
+        l.words = "something else entirely here"
+        XCTAssertNil(SpokenCaption.said(l, in: heard))
+        // 2.2 to 3 is cut, so what comes after it comes sooner.
+        let clock = Timeline.clock([.init(.init(start: 0, end: 2.2)), .init(.init(start: 3, end: 6))])
+        for (a, b) in zip(clock(l, [1, 2, 3, 3.5]), [0, 1, 1.2, 1.7]) { XCTAssertEqual(a, b, accuracy: 0.001) }
+    }
+
+    func testCaptionsForAWholeTake() {
+        let text = ["One", "two", "three.", "Four", "five", "six", "seven", "eight", "nine", "gone", "ten"]
+        let said = text.enumerated().map { Word(text: " " + $1, start: Double($0), end: Double($0) + 0.8) }
+        let all = Timeline().captions(from: said, look: .init(show: .rows, size: .large, style: "Magazine"), aspect: 1, length: 11) { $0.text == " gone" }
+        XCTAssertEqual(all.map(\.words), ["One two three.", "Four five six seven eight", "nine", "ten"])
+        XCTAssertEqual(all[0].end, 3, "stays until the next")
+        XCTAssertTrue(all.allSatisfy { $0.show == .rows && $0.textSize == .large && $0.style == "Magazine" && $0.by == Layer.you })
+        XCTAssertTrue(zip(all, all.dropFirst()).allSatisfy { $0.end <= $1.start })
+    }
+
+    func testOldCaptionsStayAsTheyWere() throws {
+        var l = Layer(.caption, start: 0, end: 1)
+        l.words = "as it was"
+        XCTAssertNil(l.showsWords)
+        l.style = "Clean"
+        XCTAssertNil(SpokenCaption(l, size: LayerRenderTests.size))
+        XCTAssertNotNil(LayerDraw.words(l, size: LayerRenderTests.size))
+        l.show = .rows
+        l.textSize = .large
+        let back = try JSONDecoder().decode(Layer.self, from: JSONEncoder().encode(l))
+        XCTAssertEqual(back, l)
+        XCTAssertNotNil(SpokenCaption(back, size: LayerRenderTests.size), "an older style can show words too")
+    }
+
+    /// Each size is larger, in every style, shape and way of showing, and nothing touches the edge of its box.
+    func testEverySizeInEveryStyleAndShape() throws {
+        let c = CIContext()
+        func inked(_ i: CIImage) throws -> CGRect {
+            let g = try XCTUnwrap(c.createCGImage(i, from: i.extent)), w = g.width, h = g.height
+            var p = [UInt8](repeating: 0, count: w * h * 4)
+            CGContext(data: &p, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(g, in: CGRect(x: 0, y: 0, width: w, height: h))
+            var (x1, y1, x2, y2) = (w, h, -1, -1)
+            for y in 0..<h { for x in 0..<w where p[(y * w + x) * 4 + 3] > 200 { (x1, y1, x2, y2) = (min(x1, x), min(y1, y), max(x2, x), max(y2, y)) } }
+            return CGRect(x: x1, y: y1, width: x2 - x1 + 1, height: y2 - y1 + 1)
+        }
+        for size in [CGSize(width: 640, height: 360), .init(width: 360, height: 640)] { for style in CaptionStyle.allCases where style.accent != nil { for show in CaptionShow.allCases {
+            var last = 0.0
+            for s in CaptionSize.allCases {
+                var l = Layer(.caption, start: 0, end: 2)
+                l.words = "you can make $10 today"
+                CaptionLook(show: show, size: s, style: style.rawValue).put(on: &l, aspect: size.width / size.height, keepPlace: false)
+                let image = try XCTUnwrap(LayerDraw.words(l, size: size)), ink = try inked(image), what = "\(style) \(show) \(s) \(size)"
+                XCTAssertGreaterThan(ink.height, last * 1.15, what)
+                XCTAssertTrue(ink.minX > 0 && ink.minY > 0 && ink.maxX < image.extent.width - 1 && ink.maxY < image.extent.height - 1, "\(what) \(ink) in \(image.extent)")
+                last = ink.height
+            }
+        } } }
+    }
+}

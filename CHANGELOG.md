@@ -2,12 +2,20 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.91 (2026-12-17)
+## 1.92 (2026-12-17)
 
 - Ask for a sound in a note, like a line someone is known for, and Claude gets the real one from Myinstants, YouTube or a link. OpenCam fetches it, keeps only the words you asked for, and listens to it to check (ARI-722).
 - Sounds come at an even loudness, without silence around them. Claude measures how loud one is against your voice in the finished video before it can finish.
 - A job no longer stops when Claude Code's sign-in has to be renewed, which happens every few hours. OpenCam renews it and the job goes on. The same goes for questions on Home.
 - `scripts/setup-ai.sh` gets `yt-dlp`, which takes the sound out of a video on YouTube and other places.
+
+## 1.91 (2026-12-17)
+
+- Captions come one word at a time, as you say them, and never as a sentence. Or pick Rows: up to five, one word each, that build up as you talk (ARI-721).
+- Small, Medium or Large, in four styles with their own fonts: Editorial, Magazine, Soft pill and Warm serif.
+- Words that matter are larger: numbers, power words, and the ones you put between *stars*.
+- Add Captions, in the Overlays tab, puts them on everything you say. Change All gives them another look in one click.
+- For agents: `show` and `size` on a caption.
 
 ## 1.90 (2026-12-17)
 

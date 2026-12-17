@@ -45,6 +45,12 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - It comes from a note with the tag Transition. The styles are on the note's card, where the places are for other notes, with Use now beside them. A style that wasn't picked is read from the note's words. A note with no end makes it 2 seconds long.
 - Its panel has the four styles.
 
+- Captions are never a sentence. They come one word at a time, or as rows of one word each, five at most. Rows build up as they are said and don't move, and the sixth word starts over.
+- A word shows when it is said, from the transcript, also after cuts. Without a transcript the words share the time by their length.
+- Words that matter are larger and in the style's accent: starred ones and numbers. With no stars, also a short list of power words, and in five words without any, the longest real one. It's a basic pick for now. Claude's stars are better.
+- Small, Medium and Large are shares of the picture's shorter side, so they look alike in a wide and a tall video. A word that is too wide gets smaller, and is never broken.
+- The styles: Editorial (Inter with gold Instrument Serif Italic), Magazine (Plus Jakarta Sans with white Playfair Display Italic), Soft pill (Manrope on a yellow pill) and Warm serif (DM Sans with peach Fraunces Italic). A caption from before 1.91 in an older style stays as it was.
+
 ## How to
 
 1. Ask Claude for what you want over your take, for example captions and a few zooms. It needs Let agents edit directly, in Settings, AI, Overlays.
@@ -57,6 +63,10 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 8. To put another clip there, select it and click Swap Clip.
 9. To open the film with a transition, write a note where it starts, pick Transition and a style, end the note where the film should be open, and click Use now.
 10. If nothing fits, click the sparkles beside the search, say what it should show, and check the cost.
+11. For captions, open the Overlays tab, pick Show, Size and Style, and click Add Captions. To give them all another look, pick again and click Change All.
+12. To change one, click it. Put stars around a word, like `*this*`, to make that the large one.
+
+    ![Caption styles](caption-styles.png)
 
 ## Decisions
 
@@ -75,6 +85,8 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 | 2026-12-17 | The help, the tags, what is covered and Make one left a sliver for the clips, and the panel could not be made wider. | All of that is behind a ?, on one row or on the clip. Handles resize the words, the video and the panel (ARI-713). |
 | 2026-12-17 | A transition could only be a clip somebody made, so it had a shape of its own and left the sides of the film open. | Transition is a kind the app draws itself, on the finished frame (ARI-715). |
 | 2026-12-17 | Ariel: "Where is room expansion...." The handles were there and too faint to find, and in a small window the Footage panel lay over its own. | One clear handle everywhere, and the panel is never narrower than what is in it (ARI-718). |
+| 2026-12-17 | Captions only had system fonts and looked plain next to our edits. | Caption font kits come from the AI jobs reel edit (Dec 15): elegant open fonts, sentence case, soft shadow, accent only on numbers and the key word. |
+| 2026-12-17 | Ariel: "Well, I never wanted it to be a sentence." Captions were whole sentences, with a Stacked checkbox that put up to three words on a line. | One word at a time, or up to five rows of one word each, in three sizes, with the words that matter larger. Add Captions does the whole video (ARI-721). |
 
 ## Not yet
 

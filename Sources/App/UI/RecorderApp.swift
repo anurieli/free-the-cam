@@ -3,6 +3,7 @@ import Capture
 import Document
 import Editing
 import Interop
+import Render
 import SwiftUI
 
 struct RecorderApp: App {
@@ -65,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
         Training.migrate()
+        CaptionFonts.register()
         Task { await AgentClient.moveOver(to: AgentSettings.program) }
     }
 
