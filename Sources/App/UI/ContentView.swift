@@ -111,7 +111,8 @@ struct MainView: View {
     private var recorder: some View {
         let edit = model.over == nil ? nil : model.edit
         let kind = edit.map { EditorView.kind($0) } ?? .record
-        return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: edit == nil ? max(230, 400 * fit) : EditorView.column(kind, fit)) {
+        return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: edit == nil ? max(230, 400 * fit) : EditorView.column(kind, fit),
+                           picked: edit == nil ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
             // Recording into a take looks like the editor, with the camera where the video was.
             if let edit { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model, prompter: prompter).stage(.top) }
             PreviewArea(model: model, prompter: prompter)
@@ -408,13 +409,10 @@ private struct Notices: View {
                     Button("Copy details") { model.copyCameraReport() }.focusable(false).howTo("No picture", "Copies what the camera was asked for and what it sends.")
                 }
             }
-            if let format = model.format, format.width < 3840, !model.ownCard {
-                notice(model.formats.contains { $0.width >= 3840 }
-                    ? "Recording at \(format.width)x\(format.height). Your camera also has 4K."
-                    : "Camera is offering only \(format.width)x\(format.height)", .careful) {
-                    if model.formats.contains(where: { $0.width >= 3840 }) {
-                        Button("Camera settings") { model.showCamera = true }.focusable(false).disabled(model.state != .idle).howTo("Camera settings")
-                    }
+            // Only where something can be done about it: the camera has 4K, and you are at the camera.
+            if model.room == .record, model.edit == nil, let format = model.format, format.width < 3840, !model.ownCard, model.formats.contains(where: { $0.width >= 3840 }) {
+                notice("Recording at \(format.width)x\(format.height). Your camera also has 4K.", .careful) {
+                    Button("Camera settings") { model.showCamera = true }.focusable(false).disabled(model.state != .idle).howTo("Camera settings")
                 }
             }
         }
