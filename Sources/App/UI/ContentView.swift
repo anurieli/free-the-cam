@@ -85,7 +85,8 @@ struct MainView: View {
         .coordinateSpace(name: WindowSpace.name)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .overlay { if model.showHelp { HowToOverlay(model: model).environment(\.windowSize, size) } }
-        .tourLayer(model.tour, hidden: model.showHelp) { model.explain($0) }
+        .overlay { if model.showWhatsNew { WhatsNewOverlay(model: model).environment(\.windowSize, size) } }
+        .tourLayer(model.tour, hidden: model.showHelp || model.showWhatsNew) { model.explain($0) }
         .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }
         .overlay { if let asked = model.asked { AskedOverlay(asked: asked) { model.asked = nil } } }
         .confirmationDialog(model.asking?.question ?? "", isPresented: Binding(get: { model.asking != nil }, set: { if !$0 { model.asking = nil } }),

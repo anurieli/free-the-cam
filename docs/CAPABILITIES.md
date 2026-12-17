@@ -91,6 +91,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Each stop has Learn more, which opens the How to card at that entry | Learn more | Links tested |
 | Search the How to card by name, words or key | Search field in the card | Tested |
 | Open the How to card from Settings | General, How to | Built |
+| What's new guide: a page and a small picture for each recent change, and how to plan an edit with notes. Opens once per edition, after the tour, never while recording. Arrow keys page, Esc closes | Opens by itself, then Help, What's New in OpenCam, Settings, General, or the How to card's What's new | Words and once-per-edition tested, drawing built |
 
 ## Teleprompter
 

@@ -43,6 +43,7 @@ enum HelpCatalog {
             .init(name: "4. Get help with the cuts", text: "In the take, click Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back."),
             .init(name: "5. Send it off", text: "Click Export. Final video is ready to post. Raw package is for an editor."),
             .init(name: "Show the tour", text: "Under Help, choose Show Tour. It points at each part of the window and says what it does. There is one for recording and one for editing a take. Show Notes Tour is only about notes."),
+            .init(name: "What's new guide", text: "Under Help, choose What's New in OpenCam. A few pages with pictures: what changed, the new shape of the app, and how to plan and finish a video with notes. It opens by itself once after an update, and Settings, General has it too."),
             .init(name: "Not sure what something does?", keys: ["?"], text: "Rest the mouse on it to find out. Then press ? to read more about it here."),
         ]),
         .init(title: "The window", group: "Start here", entries: [
@@ -406,6 +407,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.92", text: "A What's new guide, in the Help menu: a page with a picture for each change, from project folders and the Footage panel to notes, Make Overlays and captions, and how to plan an edit with notes. It opens by itself once.", go: "What's new guide"),
             .init(name: "Version 1.91", text: "Captions, one word at a time. Or up to five rows, one word each. Small, medium or large, in four styles with their own fonts, and the words that matter are larger. Add Captions, in the Overlays tab, puts them on your whole video.", go: "Captions"),
             .init(name: "Version 1.90", text: "Drop a clip where your take is split and it goes in between, and the rest plays later. Anywhere else it lies on top. While you drag, the timeline shows which one it will be.", go: "Drop between two parts"),
             .init(name: "Version 1.89", text: "Ask for a GIF in a note, and Claude puts the real one on your video, moving. Say what to change on a job takes your clicks again, and changes the overlays on your take. Jobs and Home show a frame with the overlays on it.", go: "Change what a job made"),
