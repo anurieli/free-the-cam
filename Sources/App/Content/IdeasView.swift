@@ -253,7 +253,7 @@ private struct IdeaPage: View {
             Flow(spacing: 10, line: 10) {
                 ForEach(clips, id: \.0) { id, clip in
                     Button { content.library?.open(id) } label: { Tile(file: clip?.picture, width: 150, height: 84, bottom: clip?.seconds.map(Home.time)) }
-                        .buttonStyle(.plain).disabled(clip == nil).help(clip?.title ?? "This clip isn't in the library now.").contextMenu { unlink(.clips, id) }
+                        .buttonStyle(.plain).disabled(clip == nil).help(clip?.title ?? "This clip isn't in the library now, or its drive isn't connected.").contextMenu { unlink(.clips, id) }
                 }
                 ForEach(takes, id: \.0) { name, take in
                     let tall = (take?.height ?? 0) > (take?.width ?? 1)

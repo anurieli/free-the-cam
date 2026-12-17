@@ -11,11 +11,14 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 - The title and the description look like boxes to type in. Return, or a click somewhere else, saves.
 - Describe Again asks Claude for one clip at a time, and other changes can go on. What was typed by hand stays. If Claude doesn't answer, the old words stay and a line says so.
 - What the AI does with footage by itself is set in Settings, AI, Footage. See [AI instructions](editing/ai-instructions.md).
-- Every clip Footage lists is in the grid, and the counts are the length of that list.
-- A clip plays from its file. If the drive is out, it plays the small preview on this Mac. With neither, its picture shows and says which drive to plug in.
+- The grid has every clip that can be opened now and isn't in an archive. The counts, sections, filters and search are about those.
+- An archive is never mixed in. It is one line above the clips, and opens with a click. Inside it, the same grid shows only what is in it.
+- Anything on a drive or card that isn't plugged in doesn't show, also when a small copy of it is on this Mac. Its drive is one line, marked Not connected, that can't be opened and gives no count. It comes back by itself.
+- These hold everywhere footage is listed: the rooms, the Cutting room's panel, Home, clips linked to an idea, Import from Footage, and Claude's search.
+- A clip plays from its file, or from the small preview on this Mac if the file can't be read. A video that uses a clip still shows its small copy with the drive out.
 - The Library is rooms in the sidebar: All footage, B-roll, Finished videos and Photos, each with its count. B-roll and Photos come from Footage, so without it they have no row.
 - Opening a take, starting a recording or importing leaves the Library, and what played there stops. The camera rests while you are in it, and only a click or `R` brings it back.
-- The drive line at the bottom of the sidebar says everything still opens from previews only when every clip has something that plays.
+- The drive line at the bottom of the sidebar says if the library drive is plugged in, and to plug it in when clips are on it.
 - Search looks in titles, tags and what was said. A clip found by its words opens at that moment.
 - With no Footage, the Library has your own takes and finished videos. That is not an error. An older Footage shows what it can. If Footage is slow or fails, what was there stays and a line says what happened.
 - Pictures are read off the main thread and kept, and only for the cards on screen.
@@ -47,6 +50,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 | 2026-12-15 | New instructions only counted for new clips, so there was no way to try them. | Describe Again with Claude, for a clip or several (ARI-653). |
 | 2026-12-16 | Ariel: "The whole point is that they have access to footage". The app was public and Footage was not, so nobody else had a Library of their camera's clips. | Footage is in this repository, in `Footage/`, and the setup script installs it. When it is missing, Settings, AI, Footage links to how to get it. |
 | 2026-12-16 | Footage always deleted a clip from the card once its copy checked out. That suits someone who asked for it, not someone trying it for the first time. | `clear_cards` in Footage's settings, off at first. |
+| 2026-12-17 | Ariel: "If the archive that's holding all the photos is not plugged in, then it shouldn't show the photos inside of the footage. It should show that it's an archive, but it should show that it's inaccessible." 30 of 43 clips had a picture and nothing to play. | Archives and drives that are out stand apart, each on its own line. Before, clips of a drive that was out stayed in the grid and played small copies (ARI-716). |
 
 ## Code
 

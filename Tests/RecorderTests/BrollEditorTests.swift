@@ -158,6 +158,18 @@ final class BrollEditorTests: XCTestCase {
                     try await shoot(view, panel, "\(out)/broll-\(what).png")
                 }
             }
+            if name == "tall" {
+                e.cover(Cover(.library("z"), name: "Old harvest", length: 7), word: 2)
+                for (what, archive) in [("archive", true), ("archive-out", false)] {
+                    let l = LibraryModel(find: { FakeFootage.archived(library: archive, archive: archive) }, old: { [] }, patience: 5)
+                    l.reload()
+                    await l.settle()
+                    for tab in [FootagePanel.Tab.all, .mine] {
+                        let view = FootagePanel(model: model, edit: e, library: l, jobs: model.jobs, tab: tab).padding(14).buttonStyle(.pill).background(Color(hex: 0x2b4a63))
+                        try await shoot(view, CGSize(width: 320, height: 620), "\(out)/broll-\(what)-\(tab).png")
+                    }
+                }
+            }
             model.edit = nil
             e.close()
         }

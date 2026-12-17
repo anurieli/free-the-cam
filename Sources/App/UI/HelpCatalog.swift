@@ -364,7 +364,8 @@ enum HelpCatalog {
             .init(name: "Not used yet", text: "Shows only clips that are in none of your videos. When you lay a clip over a take, that take is added to its Used in, and taken off when the last one goes."),
             .init(name: "Finished videos", text: "Every video exported from your takes, newest first. Play it, copy its caption, or show it in Finder."),
             .init(name: "Photos", text: "Photos from your cameras, by day. Click one to see it large. Select some to save the originals to Downloads, or to delete them."),
-            .init(name: "Drives and cards", text: "At the bottom left: your library drive, and if everything still plays without it. Click it for every drive and card, and how much is free."),
+            .init(name: "Drives and cards", text: "At the bottom left: your library drive, and if it is plugged in. Click it for every drive and card, and how much is free."),
+            .init(name: "Archives", text: "An archive is never mixed in with your footage. It has its own line above the clips: click it to see what is in it, and All footage to go back. A drive that isn't plugged in says Not connected and can't be opened, and nothing on it shows, also not in search or in the counts. Plug it in and it can be opened. One that is in a video already says Not connected under In this video."),
             .init(name: "Plug in a camera's card", text: "OpenCam opens on the Library and says how many new clips there are and what is being copied. While you record, nothing changes: it waits until your take is done. This needs Footage, with its automatic import on."),
             .init(name: "Choose what to keep from a card", keys: ["K", "D"], text: "If Footage is set to ask, the card's takes show when you plug it in. Keep or delete each one, or press K or D. Nothing happens until you click the button at the bottom, and you're asked before anything is deleted."),
         ]),
@@ -396,6 +397,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.84", text: "Your archive has its own line above your footage, and opens with a click. If its drive isn't plugged in it says Not connected, and nothing on it shows.", go: "Archives"),
             .init(name: "Version 1.83", text: "More room for your clips in the Footage panel, with the tags in one row and the help behind a ?. Drag the handles between the words, the video and the footage to resize them.", go: "Resize the editor's parts"),
             .init(name: "Version 1.82", text: "When Claude has made an overlay, its note goes away, so you see the overlay. Before, the note stayed right on top of it.", go: "Overlays"),
             .init(name: "Version 1.80", text: "Make Overlays makes only what your notes ask for, right on your take. Before it starts, you see every note Claude will get.", go: "Overlays"),

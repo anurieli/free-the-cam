@@ -112,11 +112,16 @@ struct FootagePanel: View {
                 .howTo("Make a clip with AI", "Nothing fits? Make one with AI. You see what it costs first.").accessibilityLabel("Nothing fits? Make one")
         }
         if making { MakeClip(model: model, edit: edit, jobs: jobs, open: $making) }
+        ArchiveBar(library: library, small: true)
         SectionPills(library: library, place: .all, small: true).controlSize(.small)
         // Your own takes have no id without Footage, and this take can't cover itself.
         let rows = library.rows(.all).filter { $0.clip.cover() != nil && $0.clip.take != edit.take.name }
-        if rows.isEmpty { empty } else {
+        if rows.isEmpty {
+            ApartDrives(library: library, place: .all, small: true)
+            empty
+        } else {
             ScrollView {
+                ApartDrives(library: library, place: .all, small: true).padding(.bottom, 6)
                 LazyVGrid(columns: Self.columns, spacing: 12) {
                     ForEach(rows, id: \.clip.id) { hit in
                         CoverTile(clip: hit.clip, under: hit.moment.map { "\(clockText($0.start))  \u{201C}\($0.text.trimmingCharacters(in: .whitespaces))\u{201D}" }, button: swaps ? "Use this" : "Cover", edit: edit) {
@@ -147,6 +152,8 @@ struct FootagePanel: View {
                 Text("Nothing matches \u{201C}\(library.query)\u{201D}. Try a word you said in the clip, or what it shows.")
             } else if !library.hasFootage {
                 Text("B-roll comes from Footage, which sorts what your cameras film. It isn't on this Mac.")
+            } else if library.filter == LibraryFilter(), !library.apart(.all).isEmpty {
+                Text("Nothing here outside the drives above.")
             } else {
                 Text("No clips like that.")
             }
@@ -168,7 +175,7 @@ struct FootagePanel: View {
                     ForEach(used) { u in
                         // One that left the library still has its place here.
                         let clip = library.clip(u.id) ?? edit.assets.first { $0.clip.id == u.id }?.clip ?? LibraryClip(id: u.id)
-                        CoverTile(clip: clip, name: u.name, under: u.layers.map { Layer.clock($0.start) }.joined(separator: ", "), button: "Show", edit: edit) { edit.selectLayer(u.layers[0].id) }
+                        CoverTile(clip: clip, name: u.name, under: u.layers.map { Layer.clock($0.start) }.joined(separator: ", "), button: "Show", edit: edit, isOut: library.isOut(clip)) { edit.selectLayer(u.layers[0].id) }
                     }
                 }
                 .padding(.bottom, 6)
@@ -181,9 +188,10 @@ struct FootagePanel: View {
 extension LibraryModel {
     /// The Cutting room's panel starts at B-roll, with no words typed. The same list as the Library, so nothing is read twice.
     func offerBroll() {
+        closeArchive()
         query = ""
         filter = LibraryFilter()
-        if clips.contains(where: { $0.sections.contains(Self.broll) }) { filter.section = Self.broll }
+        if here.contains(where: { $0.sections.contains(Self.broll) }) { filter.section = Self.broll }
         if state == .empty { reload() }
     }
 }
@@ -195,12 +203,14 @@ private struct CoverTile: View {
     let under: String?
     let button: String
     let edit: EditorModel
+    /// Its drive isn't plugged in.
+    var isOut = false
     let go: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Color.clear.aspectRatio(16 / 9, contentMode: .fit)
-                .overlay { Thumb(url: clip.picture ?? clip.plays, size: 320) }
+                .overlay { if isOut { NotConnected().padding(.bottom, 14).background(Kit.fill) } else { Thumb(url: clip.picture ?? clip.plays, size: 320) } }
                 .overlay(alignment: .topLeading) { if clip.isMade { CornerPill("Made by AI").padding(5) } }
                 .overlay(alignment: .bottomLeading) { Button(button, action: go).buttonStyle(OnPicture()).focusable(false).accessibilityLabel("\(button): \(name ?? clip.label)").padding(5) }
                 .overlay(alignment: .bottomTrailing) { if clip.length > 0 { CornerPill(clockText(clip.length)).padding(5) } }
@@ -210,7 +220,7 @@ private struct CoverTile: View {
             Text(under ?? (clip.usedIn.isEmpty ? "Not used yet" : "Used in \(clip.usedIn.count)")).font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1)
         }
         .contentShape(Rectangle())
-        .help([name ?? clip.label, clip.summary, clip.usedIn.isEmpty ? nil : "Used in \(clip.usedIn.joined(separator: ", "))"].compactMap { $0 }.joined(separator: "\n"))
+        .help([name ?? clip.label, isOut ? "\(clip.drive ?? "Its drive") isn't connected. Plug it in to export this video." : nil, clip.summary, clip.usedIn.isEmpty ? nil : "Used in \(clip.usedIn.joined(separator: ", "))"].compactMap { $0 }.joined(separator: "\n"))
     }
 }
 

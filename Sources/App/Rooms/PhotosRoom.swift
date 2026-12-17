@@ -26,6 +26,8 @@ struct PhotosRoom: View {
             }
             LibraryNotes(library: library)
             if !picked.isEmpty { bar }
+            ArchiveBar(library: library)
+            ApartDrives(library: library, place: .photos)
             if n == 0 { LibraryEmpty(library: library, place: .photos) } else { grid }
         }
     }

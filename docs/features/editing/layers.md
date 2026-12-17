@@ -19,6 +19,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 - B-roll holds the library clip's id, never a path or a copy.
 - B-roll lies over a whole sentence, and the voice goes on underneath. **Footage**, at the top, opens the library beside them: the same list as the Library, with search, sections and Not used yet, and In this video for what is there already. In a small window it takes the words' place until it's closed.
 - The Footage panel has All footage, Assets and In this video. It stays open from take to take until Footage is clicked again. Selecting a layer shows its settings in the same place, and the panel comes back after.
+- An archive is one line above the clips there, and opens with a click. One that isn't plugged in says Not connected. A clip in this video whose drive isn't plugged in says so under In this video.
 - A picture or a video can be dropped from Finder on the picture, the timeline or the panel. On the picture it shows where it was dropped, from the playhead. On the timeline it starts where it was dropped, in the middle of the picture. On the panel, or beside the picture, it is only kept.
 - A picture shows for 10 seconds of the finished video, also when there are cuts in between. A video shows for its own length, with its sound off.
 - What is dropped is copied into the project's assets, once, also when it has another name. The original stays. Undo takes it off the video and leaves it in the assets.

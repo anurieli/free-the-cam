@@ -63,7 +63,7 @@ final class CoverTests: XCTestCase {
     // MARK: search_footage
 
     func testAnAIProgramSeesWhatIsInTheClipsAndNotWhereTheyAre() async throws {
-        let f = FakeFootage.made(), room = FootageRoom(f)
+        let f = FakeFootage.archived(archive: false), room = FootageRoom(f)
         let hits = try await room.search(.init(words: "tomatoes"))
         let hit = try XCTUnwrap(hits.first)
         XCTAssertEqual(hits.map(\.id), ["a"])
@@ -76,7 +76,7 @@ final class CoverTests: XCTestCase {
     }
 
     func testSearchBySectionNotUsedAndHalfOfTheWords() async throws {
-        let room = FootageRoom(FakeFootage.made())
+        let room = FootageRoom(FakeFootage.archived(archive: false))
         func ids(_ q: FootageQuestion) async throws -> [String] { try await room.search(q).map(\.id) }
         var r = try await ids(.init(words: "", section: "b-roll"))
         XCTAssertEqual(Set(r), ["b", "c"])
@@ -84,6 +84,8 @@ final class CoverTests: XCTestCase {
         XCTAssertEqual(r, ["b"])
         r = try await ids(.init(words: "cafe window at night"))
         XCTAssertEqual(r.first, "b", "the one with the most words, when none has them all")
+        r = try await ids(.init(words: "old harvest"))
+        XCTAssertFalse(r.contains("z"), "Its drive isn't plugged in, so it would show nothing")
         r = try await ids(.init(words: "submarine"))
         XCTAssertEqual(r, [])
         r = try await ids(.init(words: "", limit: 1))
