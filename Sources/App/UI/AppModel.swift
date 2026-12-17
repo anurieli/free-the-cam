@@ -77,6 +77,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var cameraOn = false
     /// Record was pressed while they were off.
     @Published private(set) var warming = false
+    /// What is asked about a version of the open take.
+    @Published var versionAsk: VersionAsk?
     private var warmUp: Task<Void, Never>?
     private var lastUse = Date()
     private var useMonitor: Any?
@@ -1236,7 +1238,7 @@ final class AppModel: ObservableObject {
         use(EditorModel(take))
     }
 
-    private func use(_ new: EditorModel) {
+    func use(_ new: EditorModel) {
         tour.cancel()
         stopWarming()
         restCamera()
@@ -1250,6 +1252,7 @@ final class AppModel: ObservableObject {
         tour.cancel()
         if let edit { tellUses(of: edit) }
         usesWatch = nil
+        versionAsk = nil
         edit?.close()
         edit = nil
     }

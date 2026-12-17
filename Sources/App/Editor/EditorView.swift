@@ -164,18 +164,27 @@ struct EditorHeader: View {
             title
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { kept; footage; send; overlays; export }
-                HStack(spacing: 10) { kept; footage; send; export }
-                HStack(spacing: 10) { footage; send; export }
+                HStack(spacing: 10) { kept; footage; send; overlays; versions; export }
+                HStack(spacing: 10) { kept; footage; send; versions; export }
+                HStack(spacing: 10) { footage; send; versions; export }
                 // An export's progress, its Cancel and what went wrong always show.
-                HStack(spacing: 10) { status; footage; export }
+                HStack(spacing: 10) { status; footage; versionsMenu; export }
+                HStack(spacing: 10) { status; versionsMenu; export }
                 HStack(spacing: 10) { status; export }
             }
         }
         .padding(.leading, 8).padding(.trailing, 11)
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
         .glass(25)
+        .modifier(VersionQuestions(model: model))
     }
+
+    @ViewBuilder private var versions: some View {
+        SaveVersionButton(model: model, edit: edit)
+        if !edit.versions.versions.isEmpty { versionsMenu }
+    }
+
+    private var versionsMenu: some View { VersionsMenu(model: model, edit: edit) }
 
     private var kept: some View {
         Text("\(clockText(edit.editedLength)) kept of \(clockText(edit.length))").font(.system(size: 12, design: .monospaced)).foregroundStyle(.quiet).fixedSize()

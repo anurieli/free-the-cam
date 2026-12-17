@@ -184,7 +184,7 @@ final class LibraryModel: ObservableObject {
     private let find: () -> FootageAsking?
     private let old: () async -> [FootageClip]
     private let patience: Double
-    private var takes: [TakeItem] = []
+    @Published private var takes: [TakeItem] = []
     /// Clips that AI made for jobs. They stay with their job, and are B-roll here like any other.
     @Published private(set) var made: [LibraryClip] = []
     /// This Footage can't keep which videos a clip is in.

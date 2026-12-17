@@ -16,7 +16,7 @@ Find, name, sort and trash what you recorded.
 - If Footage has copies of takes that are being deleted, the person picks: only from OpenCam, which is the default, or everywhere. The question lists what goes and how much space it takes, with a warning in red.
 - Everywhere runs Footage's own `footage trash`, which checks that each copy is byte for byte the same, and moves it to the Trash. Footage's copies go first. If one can't, nothing is deleted. Put it back brings back both.
 - Nothing on a camera's card is touched. Only the person's click does this, never an agent. A Footage that can't do it isn't asked, and then this isn't offered.
-- Takes are cards in the Cutting room: the picture fills the card, the length is in a corner, and the version of the finished video (v2) in another once there is one. Nothing else lies on the picture until the mouse is on it.
+- Takes are cards in the Cutting room: the picture fills the card, the length is in a corner, the version of the finished video (v2) in another once there is one, and how many [versions](../editing/versions.md) you saved in a third. Nothing else lies on the picture until the mouse is on it.
 - Parts recorded into a take are not takes of their own.
 - Right-clicking a take and its "..." button show the same menu. With several selected, it applies to all of them. A project has one too.
 - Moving takes to another project moves their parts, edits and exports, also what another program exported from them, like a reel from Claude. Files are renamed, never copied, all or nothing. If the Mac stops halfway, the next start puts them back. Move back undoes it.
