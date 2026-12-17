@@ -17,6 +17,8 @@ package struct RawPackage {
         var heard: [Timeline.Range]
         /// Another camera's picture or sound, lined up: its times are this much later.
         var videoShift: Double?, audioShift: Double?
+        /// Camera 2, where it shows beside the first camera.
+        var camera2: String?, camera2Shift: Double?
     }
 
     package struct CutList: Codable {
@@ -301,7 +303,7 @@ package struct RawPackage {
         /// In the file.
         let heard: [(from: Int, length: Int)]
         /// Added to get times in the video and sound files.
-        let video: Int, audio: Int
+        let video: Int, audio: Int, second: Int
     }
 
     private var clips: [Clip] {
@@ -312,7 +314,7 @@ package struct RawPackage {
                 let a = max(from, frames(r.start)), b = min(from + length, r.end >= p.end - 0.001 ? from + length : frames(r.end))
                 return b > a ? (a, b - a) : nil
             }
-            return Clip(part: p, at: at, length: length, from: from, heard: heard, video: frames(p.start + (p.videoShift ?? 0)) - from, audio: frames(p.start + (p.audioShift ?? 0)) - from)
+            return Clip(part: p, at: at, length: length, from: from, heard: heard, video: frames(p.start + (p.videoShift ?? 0)) - from, audio: frames(p.start + (p.audioShift ?? 0)) - from, second: frames(p.start + (p.camera2Shift ?? 0)) - from)
         }
     }
 
@@ -386,6 +388,7 @@ package struct RawPackage {
                 guard let id = ids[key] else { return }
                 out += "              <asset-clip ref=\"\(id)\" lane=\"\(lane)\" name=\"\(Self.xml(name))\" offset=\"\(t(from + c.video))\" start=\"\(t(from + shift))\" duration=\"\(t(length))\"/>\n"
             }
+            if let two = c.part.camera2 { over("Video/\(two)", two, 2, c.from, c.length, c.second) }
             if let s = c.part.screen { over("Screen/\(s)", s, 1, c.from, c.length) }
             if let a = c.part.audio { for h in c.heard { over("Audio/\(a)", a, -1, h.from, h.length, c.audio) } }
             out += marks(in: c, local: c.from + c.video) + "            </asset-clip>\n"
@@ -418,10 +421,11 @@ package struct RawPackage {
             return "          <clipitem id=\"c\(count)\"><name>\(Self.xml(name))</name><duration>\(frames(f.length))</duration>\(rate)"
                 + "<start>\(at)</start><end>\(at + length)</end><in>\(from)</in><out>\(from + length)</out>\(file(place, f, picture: picture))\(scale)\(track)</clipitem>\n"
         }
-        var camera = "", screen = "", voice = ""
+        var camera = "", screen = "", second = "", voice = ""
         for c in clips {
             camera += item("Video", videos, c.part.video, at: c.at, from: c.from + c.video, length: c.length, picture: true)
             screen += item("Screen", screens, c.part.screen, at: c.at, from: c.from, length: c.length, picture: true)
+            second += item("Video", videos, c.part.camera2, at: c.at, from: c.from + c.second, length: c.length, picture: true)
             for h in c.heard { voice += item("Audio", audios, c.part.audio, at: c.at + h.from - c.from, from: h.from + c.audio, length: h.length, picture: false) }
         }
         let frame = "<format><samplecharacteristics>\(rate)<width>\(Int(size.width))</width><height>\(Int(size.height))</height></samplecharacteristics></format>"
@@ -436,7 +440,7 @@ package struct RawPackage {
                 <track>
         \(camera)        </track>
                 <track>
-        \(screen)        </track>
+        \(screen)        </track>\(second.isEmpty ? "" : "\n        <track>\n\(second)        </track>")
               </video>
               <audio>
                 <track>
@@ -489,6 +493,7 @@ package struct RawPackage {
         ]
         if transcript != nil { lines.append("transcript.txt is what was said. Words in [brackets] were cut.") }
         if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
+        if parts.contains(where: { $0.camera2 != nil }) { lines.append("Where camera 2 shows beside the first camera, it's on a track of its own, above both. Arrange them as you like: the layout is in cuts.json.") }
         if !notes.isEmpty { lines.append("notes.json and shot-list.md are what was written on the picture while editing, with times in the edited video. The notes are also markers in edit.fcpxml.") }
         if !general.isEmpty { lines.append(notes.isEmpty ? "notes.json and shot-list.md hold notes about editing the whole video. Read them first." : "They also begin with notes about editing the whole video. Read them first.") }
         if edit.hasColor {

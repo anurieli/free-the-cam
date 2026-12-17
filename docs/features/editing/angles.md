@@ -14,6 +14,7 @@ Filmed with two cameras? Keep the second camera's file, and say which camera sho
 - The preview, the export and the raw package, with its FCPXML, follow the angle.
 - A part that was moved, copied or put in plays the same moment of the same recording, so it shows the same camera there.
 - Where camera 2's file doesn't reach, or can't be found, camera 1 shows.
+- Where both cameras show, in a layout like Side by Side, camera 1 stays in its own place and the Angle lane has no say. See [Layouts](../recording/layouts.md).
 - Metadata only. Nothing is re-encoded, overwritten or moved. Each switch is one Undo step.
 - Camera 2's files count as used: they aren't offered as unused parts, and deleting a take counts them.
 
@@ -33,6 +34,7 @@ Filmed with two cameras? Keep the second camera's file, and say which camera sho
 | 2026-12-08 | A switch kept as one list for the whole take broke when parts were moved. | Times are kept per recording, in that recording's time, so moved parts follow. |
 
 | 2026-12-08 | Lining up by sound is needed only when the second camera filmed on its own. | A second camera chosen in Picture records with the take. Its place is worked out from the first frames of both, on one clock, so pauses are kept in step. |
+| 2026-12-16 | Only one camera could show at a time. | Layouts put both in one picture. Removing camera 2 takes it out of them. |
 | 2026-12-08 | A second camera that fails must not hurt the take. | The take goes on, a message says so, and what camera 2 filmed is kept and added. |
 
 Not done yet: showing the lane for a part recorded over by another take. Live recording of camera 2 works for new takes, continued parts and recorded-over parts, and is skipped when the camera records to its own card.

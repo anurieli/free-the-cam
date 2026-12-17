@@ -35,6 +35,7 @@ struct PictureMenu: View {
         Toggle("Flip Picture", isOn: Binding(get: { edit.timeline.flipped == true }, set: { _ in edit.flip() })).help(HelpCatalog.tip("Flip the picture"))
         Button("Replace Picture with Camera File...") { model.startLineUp(edit.take) }.help(HelpCatalog.tip("Replace the picture"))
         Button("Add Second Camera...") { model.startLineUp(edit.take, second: true) }.help(HelpCatalog.tip("Second camera"))
+        if edit.hasLayouts { Menu("Layout") { LayoutChoicesMenu(edit: edit, time: edit.head.recorded) }.help(HelpCatalog.tip("Layout row")) }
         if edit.hasSecondCamera { Button("Remove Second Camera") { edit.removeSecondCamera() }.help(HelpCatalog.tip("Second camera")) }
         if shape { ShapeMenu(edit: edit) }
         if edit.timeline.pictures != nil {

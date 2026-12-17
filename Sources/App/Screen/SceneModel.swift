@@ -17,6 +17,11 @@ final class SceneModel: ObservableObject {
         }
     }
     @Published private(set) var mode = SceneLayout.Mode.camera
+    /// How the cards share the picture. nil: what `mode` says.
+    @Published private(set) var arrangement: Arrangement?
+    @Published private(set) var cards: [Card]?
+    /// Camera 2's picture, when it is on. Only its shape matters.
+    @Published private(set) var secondSize: CGSize?
     /// How far the camera's picture is zoomed in, from the middle or from where pan says. 1 is not at all. The recording is never cropped.
     @Published private(set) var zoom = 1.0
     @Published private(set) var panX = 0.0
@@ -45,13 +50,15 @@ final class SceneModel: ObservableObject {
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
-    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], file: SceneFile }
-    var saved: Saved { .init(mode: mode, boxes: boxes, file: file) }
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], arrangement: Arrangement?, cards: [Card]?, file: SceneFile }
+    var saved: Saved { .init(mode: mode, boxes: boxes, arrangement: arrangement, cards: cards, file: file) }
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
         guard old.mode == .camera || screenSize != nil else { return }
         mode = old.mode
+        arrangement = old.arrangement
+        cards = old.cards
         boxes = old.boxes
         file = old.file
         let last = old.file.changes.last?.at ?? 0
@@ -80,8 +87,53 @@ final class SceneModel: ObservableObject {
     }
 
     var scene: SceneLayout {
-        SceneLayout(mode: mode, box: box, crop: crop, fill: mode == .background && fill ? true : nil, source: source,
-                    zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil)
+        SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source,
+                    zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil,
+                    arrangement: arrangement, cards: cards)
+    }
+    /// What there is to lay out.
+    var sources: [CardSource] { [.me] + (secondSize == nil ? [] : [.camera2]) + (screenSize == nil ? [] : [.screen(0)]) }
+    /// Camera 2 shows in the picture.
+    var showsSecond: Bool { secondSize != nil && arrangement != nil && scene.shows(.camera2) }
+    func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
+
+    /// A layout from a menu.
+    func use(_ new: SceneLayout) {
+        guard new.look != scene.look else { return }
+        willChange?(false)
+        lay(new)
+        changed()
+        if arrangement != nil { onArranged?() }
+    }
+
+    private func lay(_ new: SceneLayout) {
+        mode = new.mode
+        arrangement = new.arrangement
+        cards = new.cards
+    }
+
+    /// Faces are found a moment after a layout is picked. Not a change of its own to undo.
+    var onArranged: (() -> Void)?
+    func knows(_ face: CGRect, in source: CardSource) {
+        let new = scene.knowing(face, in: source)
+        guard arrangement != nil, new != scene else { return }
+        cards = new.cards
+        changed()
+    }
+
+    /// Camera 2 came, went or changed shape. Its card stays in the layout, so it's back when the camera is.
+    func secondChanged(_ size: CGSize?) {
+        guard size != secondSize else { return }
+        secondSize = size
+        onLayout?()
+    }
+
+    /// No second camera is picked any more.
+    func secondRemoved() {
+        if secondSize != nil { secondSize = nil }
+        guard arrangement != nil, cards?.contains(where: { $0.source == .camera2 }) == true else { return }
+        lay(scene.hiding(.camera2, has: sources + [.camera2], frame))
+        changed()
     }
     /// How big the screen is in its video.
     var recorded: CGSize? { screenSize.map { scene.visible($0).size } }
@@ -99,7 +151,7 @@ final class SceneModel: ObservableObject {
     }
 
     func resetSize() {
-        guard mode != .camera else { return }
+        guard arrangement == nil, mode != .camera else { return }
         willChange?(false)
         boxes[mode] = nil
         changed()
@@ -108,7 +160,7 @@ final class SceneModel: ObservableObject {
     var box: SceneLayout.Box { boxes[mode] ?? SceneLayout.box(for: mode, frame) }
 
     func move(_ new: SceneLayout.Box) {
-        guard mode != .camera else { return }
+        guard arrangement == nil, mode != .camera else { return }
         willChange?(true)
         boxes[mode] = new
         changed()
@@ -120,27 +172,29 @@ final class SceneModel: ObservableObject {
             screen.choose()
             return
         }
-        guard mode != new else { return }
+        guard !isMode(new) else { return }
         willChange?(false)
-        mode = new
+        lay(SceneLayout(mode: new))
         changed()
     }
 
     func chooseScreen() {
-        wanted = mode == .camera ? .overlay : mode
+        wanted = arrangement != nil ? nil : mode == .camera ? .overlay : mode
         screen.choose()
     }
 
     private func screenChanged(_ size: CGSize?, _ new: CGRect?) {
         if size != screenSize { resized = time?() }
+        if size == nil, arrangement != nil { lay(scene.hiding(.screen(0), has: sources, frame)) }
         crop = new
+        let first = screenSize == nil
         screenSize = size
         if let t = time?() { switches.append((t, source, new)) }
         if size == nil {
-            mode = .camera
+            if arrangement == nil { mode = .camera }
             keys = nil
         } else {
-            if let wanted { mode = wanted }
+            if let wanted { lay(SceneLayout(mode: wanted)) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
             wanted = nil
             // So they work while you are in the app you are showing.
             if keys == nil {
@@ -252,7 +306,7 @@ struct SceneBar: View {
                 layout("Just me", "1", .camera)
                 layout("Screen over me", "2", .overlay)
                 layout("Me over screen", "3", .background)
-                if scene.mode == .background { Button("Fill") { scene.fill.toggle() }.buttonStyle(.pill(on: scene.fill)).howTo("Fill") }
+                if LayoutChoices.canFill(scene.scene) { Button("Fill") { scene.fill.toggle() }.buttonStyle(.pill(on: scene.fill)).howTo("Fill") }
             }
             if let size = scene.recorded {
                 Text("Screen \(Int(size.width))x\(Int(size.height))").font(.system(size: 12, design: .monospaced)).foregroundStyle(.quiet)
@@ -267,7 +321,7 @@ struct SceneBar: View {
         Button { scene.set(mode) } label: {
             HStack(spacing: 6) { Text(title); KeyCap(key) }
         }
-        .buttonStyle(.pill(on: scene.mode == mode))
+        .buttonStyle(.pill(on: scene.isMode(mode)))
         .howTo(title)
     }
 }

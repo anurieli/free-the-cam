@@ -173,19 +173,39 @@ package struct EditMedia {
         package let sound: Bool
     }
 
-    /// Whose picture shows during `r` of `from`, which is this or one of its parts.
+    /// Whose picture shows during `r` of `from`, which is this or one of its parts. Where camera 2 has a card of its own, this is the first camera.
     package func shots(_ t: Timeline, of from: EditMedia, in r: Timeline.Range) -> [Shot] {
-        let all = t.playing(from.movie.lastPathComponent).reversed().compactMap { p -> Shot? in
+        let file = from.movie.lastPathComponent
+        func main(_ pictures: [Timeline.Picture], _ r: Timeline.Range) -> [Shot] { shots(pictures, in: r, else: Shot(range: r, media: from, shift: 0, sound: false)) }
+        guard t.angleRanges?[file]?.isEmpty == false else { return main(t.playing(file), r) }
+        var out: [Shot] = [], at = r.start
+        for both in from.layouts(t).ranges(with: .camera2, in: r) {
+            if both.start > at { out += main(t.playing(file), .init(start: at, end: both.start)) }
+            out += main(t.pictures?[file] ?? [], both)
+            at = both.end
+        }
+        return r.end > at ? out + main(t.playing(file), .init(start: at, end: r.end)) : out
+    }
+
+    /// Camera 2's picture where its card shows, during `r` of `from`.
+    package func secondShots(_ t: Timeline, of from: EditMedia, in r: Timeline.Range) -> [Shot] {
+        guard let two = t.angles?[from.movie.lastPathComponent], !two.isEmpty else { return [] }
+        return from.layouts(t).ranges(with: .camera2, in: r).flatMap { shots(two, in: $0, else: nil) }
+    }
+
+    /// The last of `pictures` that covers each moment of `r`, and `other` where none does.
+    private func shots(_ pictures: [Timeline.Picture], in r: Timeline.Range, else other: Shot?) -> [Shot] {
+        let all = pictures.reversed().compactMap { p -> Shot? in
             guard let m = fills[p.file], m.hasPicture else { return nil }
             let a = max(r.start, p.start ?? 0, m.videoRange.start.seconds - p.offset), b = min(r.end, p.end ?? .infinity, m.videoRange.end.seconds - p.offset)
             return b - a > 0.001 ? Shot(range: .init(start: a, end: b), media: m, shift: p.offset, sound: p.sound && m.hasVoice) : nil
         }
-        guard !all.isEmpty else { return [Shot(range: r, media: from, shift: 0, sound: false)] }
+        guard !all.isEmpty else { return other.map { [$0] } ?? [] }
         let points = ([r.start, r.end] + all.flatMap { [$0.range.start, $0.range.end] }).sorted()
         var out: [Shot] = []
         for (a, b) in zip(points, points.dropFirst()) where b > a {
-            let one = all.first { $0.range.start <= a && $0.range.end >= b } ?? Shot(range: r, media: from, shift: 0, sound: false)
-            if let last = out.last, last.media.movie == one.media.movie, last.shift == one.shift, last.sound == one.sound {
+            guard let one = all.first(where: { $0.range.start <= a && $0.range.end >= b }) ?? other else { continue }
+            if let last = out.last, last.range.end == a, last.media.movie == one.media.movie, last.shift == one.shift, last.sound == one.sound {
                 out[out.count - 1] = Shot(range: .init(start: last.range.start, end: b), media: one.media, shift: one.shift, sound: one.sound)
             } else {
                 out.append(Shot(range: .init(start: a, end: b), media: one.media, shift: one.shift, sound: one.sound))
@@ -212,6 +232,9 @@ package struct EditMedia {
         let everything = [self] + Array(fills.values) + more.compactMap(\.media)
         let hasScreen = everything.contains(where: \.hasScreen)
         let screenOut = videoOut != nil && hasScreen ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
+        /// Camera 2 on a track of its own, where its card shows.
+        var twoOut: AVMutableCompositionTrack?, twoTurns: [(at: Double, transform: CGAffineTransform)] = [], twoColors: [(at: Double, grade: Grade?)] = []
+        func turned(_ m: EditMedia) -> CGAffineTransform { t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform }
         var scenes: [SceneFile.Change] = []
         var colors: [(at: Double, grade: Grade?)] = []
         var stretched: [ShapeRun] = []
@@ -247,7 +270,7 @@ package struct EditMedia {
                         // Camera 2: graded with its own color, and drawn without a room.
                         let two = from.map { t.angles?[$0.movie.lastPathComponent]?.contains { $0.file == m.movie.lastPathComponent } == true } ?? false
                         if two { second.append((begin, begin + shot.range.length)) }
-                        turns.append((begin, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
+                        turns.append((begin, turned(m)))
                         if t.flipped == true || m.size != base.size || m.transform != base.transform { mixed = true }
                         // Only the recording's own frames: they are in its file's time. Another camera's file is not stretched.
                         if let from, m.movie == from.movie, let fixes = t.shapes?[from.movie.lastPathComponent], !fixes.isEmpty {
@@ -257,6 +280,19 @@ package struct EditMedia {
                     }
                 }
                 let plan = from?.layouts(t) ?? SceneFile()
+                if videoOut != nil, let from {
+                    for shot in secondShots(t, of: from, in: r) {
+                        guard let track = shot.media.video else { continue }
+                        if twoOut == nil { twoOut = out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) }
+                        let moved = Self.time(shot.shift), start = Self.time(shot.range.start)
+                        let part = CMTimeRange(start: start + moved, end: Self.time(shot.range.end) + moved).intersection(shot.media.videoRange)
+                        guard part.isValid, !part.isEmpty else { continue }
+                        try twoOut?.insertTimeRange(part, of: track, at: at + (part.start - moved - range.start))
+                        let begin = total + shot.range.start - r.start
+                        twoTurns.append((begin, turned(shot.media)))
+                        twoColors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: true, in: shot.range, at: begin)
+                    }
+                }
                 if let screenOut, let from {
                     for run in plan.sources(in: r) where from.screens.indices.contains(run.source) {
                         guard let screen = from.screens[run.source] else { continue }
@@ -274,9 +310,10 @@ package struct EditMedia {
         let colored = colors.contains { $0.grade != nil }
         let room = room(t)
         stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
-        let zoomed = scenes.contains { $0.scene.isZoomed }
+        let zoomed = scenes.contains { $0.scene.isZoomed }, arranged = scenes.contains { $0.scene.arrangement != nil }
+        let cards = twoOut.map { [CardTrack(source: .camera2, track: $0.trackID, turns: twoTurns, cubes: twoColors.map { ($0.at, $0.grade.flatMap { GradeTools.cube($0) }) })] } ?? []
         let laid = videoOut == nil ? LaidLayers() : try layLayers(t, pieces: pieces, in: out, size: frameSize(t))
-        if let videoOut, !laid.draws.isEmpty || hasScreen || zoomed || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil {
+        if let videoOut, !laid.draws.isEmpty || hasScreen || zoomed || arranged || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = frameSize(t)
@@ -284,10 +321,11 @@ package struct EditMedia {
             let end = max(out.duration, Self.time(total))
             func instruction(_ range: CMTimeRange, passthrough: Bool = false, layers: [LayerDraw] = []) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces,
-                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers)
+                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers,
+                                 cards: cards, flipped: t.flipped == true)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
-            let plain = !hasScreen && !zoomed && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity
+            let plain = !hasScreen && !zoomed && !arranged && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity
             if plain, !stretched.isEmpty || !laid.draws.isEmpty {
                 var parts = laid.draws.map { CMTimeRange(start: Self.time($0.start), end: Self.time($0.end)) }
                 for run in stretched {

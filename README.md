@@ -39,6 +39,7 @@ Every version is in the [changelog](CHANGELOG.md).
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
 - **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record.
+- **Layouts.** You, a second camera and your screen in one picture: side by side, stacked, one big with the rest small, or the screen as a stage. Change it while you record, or later.
 - **Two cameras.** Record both at once and choose later which one shows.
 - **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
 

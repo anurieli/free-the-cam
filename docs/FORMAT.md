@@ -36,7 +36,7 @@ While a take is being recorded, a hidden `.recording_<take>.json` is in the reco
 | `media` | Each file: `role` (camera, mic or screen), `file`, `bytes`, `fingerprint` |
 | `recording` | What happened while recording, as it was. `schema` is `recorder.take/1` |
 | `edit` | What was changed later. `schema` is `recorder.edit/1` |
-| `scene` | Frame shape and layout changes. `schema` is `recorder.scene/1` |
+| `scene` | Frame shape and layout changes. `schema` is `recorder.scene/1`, or `recorder.scene/2` with an `arrangement` in it |
 
 Any of them can be missing.
 
@@ -64,7 +64,7 @@ Any of them can be missing.
 - `timeline.gradeParts`: for each recording's file name, a list of `range` (`start` and `end`, in that recording's own seconds) and `grade`: a part's own color, which wins over `grade` and `grade2` there, whichever camera plays. A part that was moved or copied follows the recording it was made from, like `angleRanges`. A `grade` that changes nothing there means as recorded. New in 1.29.
 - `timeline.shapes`: for each recording's file name, a list of stretches whose frames were stretched to the file's size, because the camera was switched to another shape while it was filmed. Each has `from` (seconds, in that file's own time, not the edited video's), `to` (seconds, missing: to the end of the file), and `width` and `height`: the shape the frames really had, such as 16 and 9, or 4 and 3. From `from` on, the frames are drawn at that shape and fill the frame. Missing: nothing is stretched. Left out when empty. An entry whose `width` or `height` isn't above zero is ignored, and so are keys it doesn't know. The recording is never changed. New in 1.31. Older versions ignore it and show the stretched picture.
 - `timeline.room`: the room the take sits in: `id` (the room's id, see **Rooms**), `name` (its name when it was put on, shown if the room is gone) and `at` (the camera 1 time, in recording seconds, of the frame the room's light is matched to). Missing: no room. A room whose folder is missing is not applied. New in 1.38. Older versions ignore it and show the picture as before, and drop it when they save.
-- `timeline.scenes`: layouts changed after recording. For each video's file name, a list of `changes` like those in **scene**, used in place of them.
+- `timeline.scenes`: layouts changed after recording. For each video's file name, a list of `changes` like those in **scene**, used in place of them, `arrangement` and `cards` included.
 - `history`: `past` and `future`, the steps that can be undone and redone. Each has a `name` and the `state` (`timeline` and `more`) on the other side of it.
 - `waiting`: recordings, as `file` and `length`, whose real picture is on a camera's own card. They need it until `timeline.pictures` covers them. New in 1.8.
 - `partOf`: the name of the take this was recorded into.
@@ -72,6 +72,8 @@ Any of them can be missing.
 - With no `timeline`, the cuts and stars are the marks in `recording`.
 
 **scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left. If `crop` is there (`[[x, y], [width, height]]`), only that part of the screen's video is shown, as fractions from its top left. `source` says which screen file it is: 0, or missing, is `.screen.mov`, 1 is `.2.screen.mov`, and so on. With `fill` true, a screen behind the camera covers the frame and its edges are cut off.
+
+A `scene` can have an `arrangement` (new in 1.80): `solo`, `side`, `stack`, `speaker` or `stage`. Then `cards` lists what shares the picture, the first one being the big one in `speaker`. Each has a `source`: `me` (camera 1), `camera2`, `screen:0`, or `guest:<id>` (kept for guests, not written yet). `hidden` is true for one that isn't shown. `face` is where the face is in that camera's picture as filmed, as fractions from the top left, so it is kept when the picture is cut to fit. `mode` is still there, as what older versions show instead. Without an `arrangement`, a scene is what it was in 1.79, and the file is written exactly as before.
 
 ## Layers
 

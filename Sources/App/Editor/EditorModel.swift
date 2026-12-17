@@ -294,8 +294,8 @@ final class EditorModel: ObservableObject {
         timeline.axis(in: length, files: Set(media?.fills.keys.map { $0 } ?? []), hide: hidesCuts)
     }
 
-    /// A stretch of the take where the screen shows.
-    struct ScreenPart: Equatable {
+    /// A stretch of the take that shows more than camera 1.
+    struct LayoutPart: Equatable {
         let file: String
         /// Where that file starts in the take, and how long it is.
         let offset: Double, length: Double
@@ -303,48 +303,104 @@ final class EditorModel: ObservableObject {
         var range: Timeline.Range { .init(start: shown.range.start + offset, end: shown.range.end + offset) }
     }
 
-    /// The files in this take that have a screen, and where they start.
-    private var screens: [(media: EditMedia, offset: Double, length: Double)] {
+    /// The files in this take with something to lay out, and where they start.
+    private var laid: [(media: EditMedia, offset: Double, length: Double)] {
         var at = 0.0, out: [(media: EditMedia, offset: Double, length: Double)] = []
         for part in media?.files(in: .init(start: 0, end: length)) ?? [] {
-            if let m = part.media, m.hasScreen { out.append((m, at, part.range.length)) }
+            if let m = part.media, cards(m).count > 1 { out.append((m, at, part.range.length)) }
             at += part.range.length
         }
         return out
     }
 
-    var hasScreen: Bool { !screens.isEmpty }
-
-    var screenParts: [ScreenPart] {
-        screens.flatMap { s in s.media.layouts(timeline).shown(in: s.length).map { .init(file: s.media.movie.lastPathComponent, offset: s.offset, length: s.length, shown: $0) } }
+    private func cards(_ m: EditMedia) -> [CardSource] {
+        [.me] + (timeline.angles?[m.movie.lastPathComponent]?.isEmpty == false ? [.camera2] : []) + (m.hasScreen ? [.screen(0)] : [])
     }
 
-    func dragScreen(_ part: ScreenPart, start: Bool, to t: Double) {
+    private func laid(at t: Double) -> (media: EditMedia, offset: Double, length: Double)? { laid.first { t >= $0.offset && t < $0.offset + $0.length } }
+
+    var hasScreen: Bool { laid.contains { $0.media.hasScreen } }
+    /// There is a screen or a second camera, so there is a Layout row.
+    var hasLayouts: Bool { !laid.isEmpty }
+
+    var layoutParts: [LayoutPart] {
+        laid.flatMap { s in s.media.layouts(timeline).shown(in: s.length).map { .init(file: s.media.movie.lastPathComponent, offset: s.offset, length: s.length, shown: $0) } }
+    }
+
+    func layoutPart(at t: Double) -> LayoutPart? { layoutParts.first { $0.range.contains(t) } }
+
+    /// What there is to lay out at `t`.
+    func cards(at t: Double) -> [CardSource] { laid(at: t).map { cards($0.media) } ?? [] }
+
+    func dragLayout(_ part: LayoutPart, start: Bool, to t: Double) {
         drag { new in self.relayout(&new, part.file) { $0.move(part.shown, start: start, to: t - part.offset, in: part.length) } }
     }
 
-    func setScreen(_ part: ScreenPart, _ mode: SceneLayout.Mode) {
-        change(mode == .camera ? "Hide Screen" : "Screen Layout") { relayout(&$0, part.file) { $0.set(mode, in: part.shown) } }
+    /// The ways to lay out `t`, in menu groups.
+    func layoutChoices(at t: Double) -> [[LayoutChoice]] {
+        guard let s = laid(at: t) else { return [] }
+        return LayoutChoices.all(s.media.layouts(timeline).scene(at: t - s.offset), has: cards(s.media), frame)
     }
 
-    func canShowScreen(at t: Double) -> Bool { screens.contains { t >= $0.offset && t < $0.offset + $0.length } && !screenParts.contains { $0.range.contains(t) } }
+    /// The stretch at `t` becomes `scene`. Where there is only camera 1, it shows from `t` until the next stretch, or for 5 seconds. One undo step.
+    func lay(_ scene: SceneLayout, at t: Double, faces: [CardSource: CGRect] = [:]) {
+        guard let s = laid(at: t) else { return }
+        let name = s.media.movie.lastPathComponent, part = layoutPart(at: t)
+        if part == nil, scene.isJustMe { return }
+        let next = layoutParts.map(\.range.start).filter { $0 > t }.min() ?? .infinity
+        func placed(_ was: SceneLayout) -> SceneLayout {
+            // Its own crop, file and zoom, as they were at that moment.
+            var new = was
+            (new.mode, new.box, new.arrangement, new.cards) = (scene.mode, scene.box, scene.arrangement, scene.cards)
+            if new.arrangement == nil, new.mode != .background { new.fill = nil }
+            for (source, face) in faces { new = new.knowing(face, in: source) }
+            return new
+        }
+        change(scene.isJustMe ? "Just Me" : "Layout") { new in
+            relayout(&new, name) { file in
+                if let part { file.change(part.shown, placed) } else {
+                    let at = t - s.offset
+                    file.put(placed(file.scene(at: at)), from: at, to: min(t + 5, s.offset + s.length, next) - s.offset)
+                }
+            }
+        }
+        if hasSecondCamera { Task { await loadPictures() } }
+    }
 
-    /// Until the next place it shows, or for 5 seconds.
-    func showScreen(at t: Double, _ mode: SceneLayout.Mode) {
-        guard let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }) else { return }
-        let next = screenParts.map(\.range.start).filter { $0 > t }.min() ?? .infinity
-        let end = min(t + 5, s.offset + s.length, next)
-        change("Show Screen") { new in
-            relayout(&new, s.media.movie.lastPathComponent) { file in
-                // Its shape, as recorded there.
-                let was = file.scene(at: t - s.offset)
-                file.put(SceneLayout(mode: mode, box: SceneLayout.box(for: mode, file.frame), crop: was.crop, source: was.source), from: t - s.offset, to: end - s.offset)
+    /// The same, after looking where the faces are, so none is cut off.
+    func lay(_ choice: LayoutChoice, at t: Double) {
+        guard choice.scene.arrangement != nil, let media, let s = laid(at: t) else { return lay(choice.scene, at: t) }
+        let file = s.media.movie.lastPathComponent, start = layoutPart(at: t)?.range.start ?? t, before = timeline
+        Task {
+            let faces = await media.faces(before, file: file, at: max(0, start - s.offset) + 0.1)
+            guard !closed, timeline == before else { return }
+            lay(choice.scene, at: t, faces: faces)
+        }
+    }
+
+    /// A screen that isn't floating covers its place, edges cut off.
+    func fills(at t: Double) -> Bool? {
+        guard let s = laid(at: t), let part = layoutPart(at: t), LayoutChoices.canFill(part.shown.scene) else { return nil }
+        return s.media.layouts(timeline).scene(at: t - s.offset).fill == true
+    }
+
+    func toggleFill(at t: Double) {
+        guard let on = fills(at: t), let part = layoutPart(at: t) else { return }
+        change("Fill") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.fill = on ? nil : true; return new } } }
+    }
+
+    /// Without camera 2, its card goes from every layout.
+    func layOutWithoutSecondCamera(_ t: inout Timeline) {
+        for s in laid where s.media.layouts(t).changes.contains(where: { $0.scene.arrangement != nil && $0.scene.shows(.camera2) }) {
+            let has = cards(s.media)
+            relayout(&t, s.media.movie.lastPathComponent) { file in
+                for i in file.changes.indices where file.changes[i].scene.arrangement != nil { file.changes[i].scene = file.changes[i].scene.hiding(.camera2, has: has, file.frame) }
             }
         }
     }
 
     private func relayout(_ t: inout Timeline, _ name: String, _ body: (inout SceneFile) -> Void) {
-        guard let s = screens.first(where: { $0.media.movie.lastPathComponent == name }) else { return }
+        guard let s = laid.first(where: { $0.media.movie.lastPathComponent == name }) else { return }
         var file = s.media.layouts(t)
         body(&file)
         t.scenes = (t.scenes ?? [:]).merging([name: file.changes]) { $1 }
@@ -1071,7 +1127,7 @@ final class EditorModel: ObservableObject {
         history = edit.history ?? History()
         let before = timeline
         timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
-        if timeline.pictures != before.pictures || timeline.angles != before.angles || timeline.angleRanges != before.angleRanges { Task { await loadPictures() } }
+        if timeline.pictures != before.pictures || timeline.angles != before.angles || timeline.angleRanges != before.angleRanges || hasSecondCamera && timeline.scenes != before.scenes { Task { await loadPictures() } }
         let other = edit.more ?? [], moreChanged = other != more
         if moreChanged {  // the take is longer or shorter now
             more = other
@@ -1335,8 +1391,10 @@ final class EditorModel: ObservableObject {
     // MARK: Another camera's picture
 
     func flip() {
-        let check = hasScreen && !(timeline.blurs ?? []).isEmpty
-        change("Flip Picture") { $0.flip(blurs: !hasScreen) }
+        // Cards stay where they are when their pictures are flipped, so blurs do too.
+        let placed = hasScreen || layoutParts.contains { $0.shown.scene.arrangement != nil }
+        let check = placed && !(timeline.blurs ?? []).isEmpty
+        change("Flip Picture") { $0.flip(blurs: !placed) }
         if check { problem = "The picture is flipped. Check that your blurs still hide what they should." }
     }
 
@@ -1745,12 +1803,23 @@ final class EditorModel: ObservableObject {
     /// The layout at the playhead, and the size of the screen there. Without a screen, Camera and no screen.
     var sceneAtHead: (scene: SceneLayout, screen: CGSize?) {
         let t = head.recorded
-        guard let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }) else { return (SceneLayout(), nil) }
+        guard let s = laid(at: t) else { return (SceneLayout(), nil) }
         return (s.media.layouts(timeline).scene(at: t - s.offset), s.media.screens.compactMap { $0 }.first?.size)
     }
 
+    /// Where camera 1's whole picture is in a frame of `frame` at the playhead.
+    func cameraPlace(in frame: CGSize, camera: CGSize) -> CGRect {
+        let here = sceneAtHead
+        guard here.scene.arrangement != nil else { return here.scene.place(in: frame, camera: camera, screen: here.screen).camera }
+        let s = laid(at: head.recorded)
+        let two = s.flatMap { timeline.angles?[$0.media.movie.lastPathComponent]?.first }.flatMap { media?.fills[$0.file] }.map { $0.uprightSize(timeline) }
+        let places = here.scene.places(in: frame, mirrored: timeline.flipped == true ? [.me, .camera2] : []) { $0 == .me ? camera : $0 == .camera2 ? two : here.screen }
+        // Not in the picture: nothing drawn there is on it.
+        return places.first { $0.source == .me }?.picture ?? CGRect(x: -frame.width * 2, y: 0, width: frame.width, height: frame.height)
+    }
+
     /// Blurs at the playhead are drawn on the take's own picture inside a room: a room is on, camera 1 plays there, and the layout isn't Background.
-    var blursInRoom: Bool { media?.room(timeline) != nil && cameraAtHead != 2 && sceneAtHead.scene.mode != .background }
+    var blursInRoom: Bool { media?.room(timeline) != nil && cameraAtHead != 2 && sceneAtHead.scene.takesRoom }
 
     /// The camera's upright size at the playhead, in its true shape when the stretch there was fixed.
     var cameraShapeAtHead: CGSize {

@@ -3,6 +3,12 @@ import Document
 import Render
 
 extension EditMedia {
+    /// `r` divided where a shot begins or ends, with the one that plays there.
+    private static func split(_ r: Timeline.Range, by shots: [Shot]) -> [(Timeline.Range, Shot?)] {
+        let points = Set([r.start, r.end] + shots.flatMap { [$0.range.start, $0.range.end] }.filter { $0 > r.start && $0 < r.end }).sorted()
+        return zip(points, points.dropFirst()).map { a, b in (.init(start: a, end: b), shots.first { $0.range.start <= a && $0.range.end >= b }) }
+    }
+
     /// Every recording, and how they are cut together.
     package func raw(_ t: Timeline, name: String, title: String, fileTitle: String? = nil, words: [Word]?, kit: NoteKit = .standard) -> RawPackage {
         // Parts that are switched off too.
@@ -23,7 +29,9 @@ extension EditMedia {
             for (m, r) in (piece.fill?.parts ?? [piece.span]).flatMap({ from.files(in: $0) }) {
                 let layouts = m?.layouts(t).sources(in: r) ?? [(0, r)]
                 let runs = layouts.flatMap { source, r -> [(Int, Timeline.Range, Shot?)] in m.map { shots(t, of: $0, in: r).map { (source, $0.range, $0) } } ?? [(source, r, nil)] }
-                for (source, r, shot) in runs {
+                // Camera 2 is a clip of its own where its card shows.
+                let seconds = m.map { secondShots(t, of: $0, in: r) } ?? []
+                for (source, r, shot, two) in runs.flatMap({ source, r, shot in Self.split(r, by: seconds).map { (source, $0, shot, $1) } }) {
                     let shift = r.start - at
                     let screen = m.flatMap { $0.screens.indices.contains(source) ? $0.screens[source] : nil }
                     let heard = audible.compactMap { h -> Timeline.Range? in
@@ -37,6 +45,10 @@ extension EditMedia {
                     if let shot, shot.shift != 0 {
                         part.videoShift = shot.shift
                         if shot.sound { part.audioShift = shot.shift }
+                    }
+                    if let two {
+                        part.camera2 = two.media.movie.lastPathComponent
+                        if two.shift != 0 { part.camera2Shift = two.shift }
                     }
                     parts.append(part)
                     at += r.length

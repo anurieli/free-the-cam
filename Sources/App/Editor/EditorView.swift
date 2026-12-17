@@ -336,9 +336,11 @@ struct EditTimeline: View {
     @AppStorage("timelineSize") private var scale = 1.0
     @State private var scaleStart: Double?
 
-    fileprivate enum Drag: Equatable { case head, section(Timeline.Section), trim(Timeline.Section, Bool), edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), note(UUID), noteEnd(UUID, Bool), screen(EditorModel.ScreenPart), screenEnd(EditorModel.ScreenPart, Bool), screenRow(Double) }
+    fileprivate enum Drag: Equatable { case head, section(Timeline.Section), trim(Timeline.Section, Bool), edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), note(UUID), noteEnd(UUID, Bool), layout(EditorModel.LayoutPart), layoutEnd(EditorModel.LayoutPart, Bool), layoutRow(Double) }
     private static let ruler = 22.0, gap = 4.0, blurRow = 20.0
     @Environment(\.fit) private var fit
+    /// Where the Layout row was clicked.
+    @State private var laying: LayoutSpot?
     private var tall: Double { max(34, 62 * fit * min(max(scale, 0.6), 2)) }
     private var blurTop: Double { Self.ruler + tall * 2 + Self.gap * 2 }
     private var noteRows: [(note: Note, row: Int)] { Note.rows(edit.timeline.notes ?? [], length: edit.length) }
@@ -350,7 +352,7 @@ struct EditTimeline: View {
     private var height: Double {
         let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
         return blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0)
-            + (noteLines > 0 ? Self.gap + Double(noteLines) * Self.blurRow : 0) + (edit.hasScreen ? Self.gap + Self.blurRow : 0)
+            + (noteLines > 0 ? Self.gap + Double(noteLines) * Self.blurRow : 0) + (edit.hasLayouts ? Self.gap + Self.blurRow : 0)
             + (edit.hasSecondCamera ? Self.gap + Self.blurRow : 0)
     }
     /// Several rows of notes have one label.
@@ -358,14 +360,14 @@ struct EditTimeline: View {
     /// Several rows of blurs have one label.
     private var rowsGap: Double { Double(max(0, edit.timeline.blurRows.map(\.row).max() ?? 0)) * Self.blurRow }
     private var angleTop: Double { edit.hasSecondCamera ? height - Self.blurRow : .infinity }
-    private var screenTop: Double { edit.hasScreen ? angleTop.isFinite ? angleTop - Self.gap - Self.blurRow : height - Self.blurRow : .infinity }
+    private var layoutTop: Double { edit.hasLayouts ? angleTop.isFinite ? angleTop - Self.gap - Self.blurRow : height - Self.blurRow : .infinity }
 
-    private func screen(at p: CGPoint, _ per: Double) -> Drag? {
-        guard p.y >= screenTop, p.y < screenTop + Self.blurRow else { return nil }
+    private func layout(at p: CGPoint, _ per: Double) -> Drag? {
+        guard p.y >= layoutTop, p.y < layoutTop + Self.blurRow else { return nil }
         let t = edit.recorded(at: edit.left + p.x * per), slack = 6 * per
-        guard let part = edit.screenParts.last(where: { t >= $0.range.start - slack && t <= $0.range.end + slack }) else { return .screenRow(t) }
-        if abs(t - part.range.end) <= slack { return .screenEnd(part, false) }
-        return abs(t - part.range.start) <= slack ? .screenEnd(part, true) : .screen(part)
+        guard let part = edit.layoutParts.last(where: { t >= $0.range.start - slack && t <= $0.range.end + slack }) else { return .layoutRow(t) }
+        if abs(t - part.range.end) <= slack { return .layoutEnd(part, false) }
+        return abs(t - part.range.start) <= slack ? .layoutEnd(part, true) : .layout(part)
     }
 
     var body: some View {
@@ -435,13 +437,8 @@ struct EditTimeline: View {
                     if let id = overBlur { BlurMenu(edit: edit, id: id) }
                     if let id = overNote { NoteMenu(edit: edit, id: id) }
                     switch over {
-                    case let .screen(part)?, let .screenEnd(part, _)?:
-                        Button("Screen Over Me") { edit.setScreen(part, .overlay) }
-                        Button("Me Over Screen") { edit.setScreen(part, .background) }
-                        Button("Just Me") { edit.setScreen(part, .camera) }
-                    case let .screenRow(t)?:
-                        Button("Show Screen Over Me Here") { edit.showScreen(at: t, .overlay) }.disabled(!edit.canShowScreen(at: t))
-                        Button("Show Me Over Screen Here") { edit.showScreen(at: t, .background) }.disabled(!edit.canShowScreen(at: t))
+                    case let .layout(part)?, let .layoutEnd(part, _)?: LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
+                    case let .layoutRow(t)?: LayoutChoicesMenu(edit: edit, time: t)
                     case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
                     case let .edge(id, _)?: Button("Don't Cut") { edit.restore(id) }
                     default: Button(edit.hidesCuts ? "Show Cuts" : "Hide Cuts") { edit.toggleCuts() }
@@ -458,6 +455,9 @@ struct EditTimeline: View {
                 .clipped()
                 .modifier(DropOnTime(edit: edit, perPoint: perPoint(width)))
                 .overlay(alignment: .topLeading) { noteTip(width) }
+                .popover(item: $laying, attachmentAnchor: .rect(.rect(CGRect(x: laying?.x ?? 0, y: layoutTop.isFinite ? layoutTop : 0, width: 1, height: Self.blurRow))), arrowEdge: .top) {
+                    LayoutPicker(edit: edit, time: $0.time).kitSheet()
+                }
             }
             .frame(height: height)
             Button { more() } label: {
@@ -532,8 +532,8 @@ struct EditTimeline: View {
             .frame(height: tall)
             if !edit.timeline.hidden.isEmpty { Text("Masking").frame(height: Self.blurRow).howTo("When it shows") }
             if noteLines > 0 { Text("Notes").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Note") }
-            if edit.hasScreen { Text("Screen").frame(height: Self.blurRow).padding(.top, noteLines > 0 ? noteGap : rowsGap).howTo("Change it later") }
-            if edit.hasSecondCamera { Text("Angle").frame(height: Self.blurRow).padding(.top, edit.hasScreen ? 0 : noteLines > 0 ? noteGap : rowsGap).howTo("Switch cameras") }
+            if edit.hasLayouts { Text("Layout").frame(height: Self.blurRow).padding(.top, noteLines > 0 ? noteGap : rowsGap).howTo("Layout row") }
+            if edit.hasSecondCamera { Text("Angle").frame(height: Self.blurRow).padding(.top, edit.hasLayouts ? 0 : noteLines > 0 ? noteGap : rowsGap).howTo("Switch cameras") }
             Spacer(minLength: 0)
         }
         .font(.system(size: tall < 60 ? 11 : 13)).controlSize(tall < 60 ? .small : .regular)
@@ -542,7 +542,7 @@ struct EditTimeline: View {
     }
 
     private func grab(_ p: CGPoint, _ per: Double) -> Drag? {
-        if let hit = screen(at: p, per) ?? note(at: p, per) ?? blur(at: p, per) { return hit }
+        if let hit = layout(at: p, per) ?? note(at: p, per) ?? blur(at: p, per) { return hit }
         guard p.y >= Self.ruler, p.y < blurTop else { return nil }  // above the blurs
         let v = edit.left + p.x * per, axis = edit.axis
         if let b = edit.section(at: v) {
@@ -559,9 +559,9 @@ struct EditTimeline: View {
 
     private var pointer: Pointer? {
         switch held {
-        case .edge?, .blurEnd?, .noteEnd?, .screenEnd?, .trim?: return .sideways
+        case .edge?, .blurEnd?, .noteEnd?, .layoutEnd?, .trim?: return .sideways
         case .blur? where drag != nil || armed, .note? where drag != nil || armed, .section? where moving || armed: return .move
-        case .blur?, .note?, .head?, .section?, .screen?, .screenRow?, nil: return nil
+        case .blur?, .note?, .head?, .section?, .layout?, .layoutRow?, nil: return nil
         }
     }
 
@@ -599,9 +599,9 @@ struct EditTimeline: View {
             return nil
         case let .note(id)?:
             return drag != nil ? time(edit.note(id)?.start) : nil
-        case let .screenEnd(_, start)?: return start ? "Drag to change when the screen shows up" : "Drag to change when the screen goes away"
-        case .screen?: return "Right-click to change how the screen shows"
-        case .screenRow?: return "Right-click to show the screen here"
+        case let .layoutEnd(_, start)?: return start ? "Drag to change when this layout starts" : "Drag to change when this layout ends"
+        case .layout?: return "Click to change the layout"
+        case .layoutRow?: return "Click to pick a layout from here"
         case .trim?:
             if drag == nil || abs(trimmed) < 0.005 { return "Drag to make this part shorter or longer" }
             return String(format: "%@%.2f s", trimmed > 0 ? "+" : "\u{2212}", abs(trimmed))
@@ -646,8 +646,8 @@ struct EditTimeline: View {
         mouse = now
         let at = { (x: CGFloat) in axis.time(edit.left + Double(x) * per) }
         if drag == nil {
-            if let hit = screen(at: press, per) {
-                if case .screenEnd = hit { drag = hit } else { drag = .head }
+            if let hit = layout(at: press, per) {
+                if case .layoutEnd = hit { drag = hit } else { drag = .head }
                 edit.pause()
             } else if let hit = note(at: press, per) {
                 drag = hit
@@ -694,7 +694,7 @@ struct EditTimeline: View {
             }
         case let .blur(id)? where abs(now.x - press.x) >= 2:
             edit.drag { $0.changeBlur(id) { $0.shift(Double(now.x - press.x) * per, in: edit.length) } }
-        case let .screenEnd(part, start)? where abs(now.x - press.x) >= 2: edit.dragScreen(part, start: start, to: edit.recorded(at: edit.left + Double(now.x) * per))
+        case let .layoutEnd(part, start)? where abs(now.x - press.x) >= 2: edit.dragLayout(part, start: start, to: edit.recorded(at: edit.left + Double(now.x) * per))
         case let .trim(s, start)? where abs(now.x - press.x) >= 2 || trimmed != 0:
             let by = Double(now.x - press.x) * per
             trimmed = start ? -by : by
@@ -712,6 +712,8 @@ struct EditTimeline: View {
         defer { moving = false; trimmed = 0 }
         switch drag {
         case .head? where abs(now.x - press.x) < 3 && (note(at: press, per) ?? blur(at: press, per)) != nil: break  // it was selected by the press
+        case .head? where abs(now.x - press.x) < 3 && layout(at: press, per) != nil:  // a click on the Layout row
+            laying = .init(time: edit.recorded(at: v), x: now.x)
         case .head? where abs(now.x - press.x) < 3, .section? where !moving: edit.select(view: v)
         case .trim? where trimmed == 0:
             edit.scrub(to: v)
@@ -719,7 +721,7 @@ struct EditTimeline: View {
         case let .section(s)?: if let to = edit.drop(s, at: v) { edit.move(s, before: to.before) }
         default: break
         }
-        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .screenEnd? = drag { edit.endDrag("Move Screen") } else if case .note? = drag { edit.endDrag("Move Note") } else if case .noteEnd? = drag { edit.endDrag("Move Note") } else { edit.endDrag("Move Masking") }
+        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .layoutEnd? = drag { edit.endDrag("Move Layout") } else if case .note? = drag { edit.endDrag("Move Note") } else if case .noteEnd? = drag { edit.endDrag("Move Note") } else { edit.endDrag("Move Masking") }
         drag = nil
     }
 
@@ -980,12 +982,13 @@ struct EditTimeline: View {
             }
           }
         }
-        if edit.hasScreen {
-            for part in edit.screenParts { for r in spans(part.range.start, part.range.end, screenTop, Self.blurRow - 2) {
-                c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(part.shown.scene.mode == .overlay ? .teal.opacity(0.8) : .indigo.opacity(0.8)))
+        if edit.hasLayouts {
+            c.fill(Path(roundedRect: CGRect(x: 0, y: layoutTop, width: width, height: Self.blurRow - 2), cornerRadius: 4), with: .color(.gray.opacity(0.18)))
+            for part in edit.layoutParts { for r in spans(part.range.start, part.range.end, layoutTop, Self.blurRow - 2) {
+                c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((part.shown.scene.arrangement != nil ? Color.blue : part.shown.scene.mode == .overlay ? .teal : .indigo).opacity(0.8)))
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 if seen.width > 100 {
-                    c.draw(Text(part.shown.scene.mode == .overlay ? "Screen over me" : "Me over screen").font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
+                    c.draw(Text(part.shown.scene.label).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
                 }
             } }
         }
@@ -999,8 +1002,8 @@ struct EditTimeline: View {
             } }
         }
         switch held {  // the edge that would move
-        case let .screenEnd(part, start)?:
-            c.fill(Path(roundedRect: CGRect(x: x(drag == nil ? (start ? part.range.start : part.range.end) : axis.time(shownLeft + mouse.x * per)) - 3, y: screenTop, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
+        case let .layoutEnd(part, start)?:
+            c.fill(Path(roundedRect: CGRect(x: x(drag == nil ? (start ? part.range.start : part.range.end) : axis.time(shownLeft + mouse.x * per)) - 3, y: layoutTop, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
         case let .trim(s, start)? where drag == nil:
             if let b = edit.sections.first(where: { $0.section == s }) {
                 c.fill(Path(roundedRect: CGRect(x: ((start ? b.view : b.end) - shownLeft) / per - (start ? 0 : 6), y: top, width: 6, height: both), cornerRadius: 3), with: .color(.yellow))

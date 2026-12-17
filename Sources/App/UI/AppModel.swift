@@ -420,8 +420,13 @@ final class AppModel: ObservableObject {
             camera.onPictureChange = { [weak self] text in DispatchQueue.main.async { MainActor.assumeIsolated { self?.pictureNotice = text } } }
             camera.onTurned = { [weak self] text in DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(text) } } }
             camera.onSecondProblem = { [weak self] why in DispatchQueue.main.async { MainActor.assumeIsolated { self?.problem = why } } }
-            camera.secondPicture = { [weak self] image in
-                DispatchQueue.main.async { MainActor.assumeIsolated { if let self, self.isTaking { self.secondPicture = image } } }
+            camera.secondPicture = { [weak self, weak camera] image in
+                guard let camera else { return }
+                DispatchQueue.main.async { MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if self.isTaking { self.secondPicture = image }
+                    if camera.secondOn { self.scene.secondChanged(CGSize(width: image.width, height: image.height)) }
+                } }
             }
         }
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
@@ -430,6 +435,7 @@ final class AppModel: ObservableObject {
         scene.onProblem = { [weak self] in self?.problem = $0 }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
+        scene.onArranged = { [weak self] in self?.findFaces() }
         scene.onPauseKey = { [weak self] in self?.togglePause() }
         handoff.onStatus = { [weak self] id, status in self?.handoffChanged(id, status) }
         lister.onStatus = { [weak self] _, status in self?.listingChanged(status) }
@@ -623,7 +629,9 @@ final class AppModel: ObservableObject {
         attempt {
             var edit = try Edit.load(for: take.movie)
             var new = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
-            let screen = !SceneFile.screenURLs(for: take.movie).isEmpty
+            let layouts = new.scenes?[take.movie.lastPathComponent] ?? SceneFile.load(for: take.movie)?.changes ?? []
+            // Cards stay where they are when their pictures are flipped.
+            let screen = !SceneFile.screenURLs(for: take.movie).isEmpty || layouts.contains { $0.scene.arrangement != nil }
             new.flip(blurs: !screen)
             edit.step("Flip Picture")
             edit.timeline = new
@@ -649,10 +657,29 @@ final class AppModel: ObservableObject {
         if cameraID != engine.selectedVideoID { cameraID = engine.selectedVideoID; loadZoom() }
         refreshLook()
         secondID = (engine as? CaptureEngine)?.secondID
+        if let camera = engine as? CaptureEngine {
+            if camera.secondID == nil { scene.secondRemoved() } else if !camera.secondOn { scene.secondChanged(nil) }
+        }
         micID = engine.selectedAudioID
         formats = engine.formats
         if format != engine.activeFormat { lastFrame = Date() }
         format = engine.activeFormat
+    }
+
+    /// So what is cut off a camera's picture to fit its place is never the face. Looked for once, when a layout is picked.
+    private func findFaces() {
+        guard let camera = engine as? CaptureEngine else { return }
+        func found(_ source: CardSource) -> (CVPixelBuffer) -> Void {
+            { [weak self] pixels in
+                nonisolated(unsafe) let frame = pixels
+                DispatchQueue.global(qos: .userInitiated).async {
+                    guard let face = Faces.find(frame) else { return }
+                    DispatchQueue.main.async { MainActor.assumeIsolated { self?.scene.knows(face, in: source) } }
+                }
+            }
+        }
+        camera.nextFrame(found(.me))
+        if camera.secondOn { camera.nextSecondFrame(found(.camera2)) }
     }
 
     /// Zoom is kept for each camera, like Mirror.

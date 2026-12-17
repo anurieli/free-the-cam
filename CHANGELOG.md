@@ -2,6 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.81 (not released)
+
+- Two cameras, or you and your screen, can share the picture: Side by Side, Stacked, Speaker (one big, the rest small in the corner) and Screen Stage (people on top, the screen below). Right-click a picture while you film, or use Layout in the Take menu. It can change at any time, also while recording (ARI-501).
+- Full Screen shows only the one you clicked, and Hide and Show take one away or bring it back.
+- The Screen row in the editor is now the Layout row, and it is there with a second camera too. Click a stretch to pick another layout, drag an end to change when it starts or stops. Each is one Undo step.
+- A camera cut to fit its place keeps the face in it.
+- A raw package has camera 2 as a track of its own where both show.
+- `swift run Recorder --selftest layouts <folder>` exports every layout in every frame and checks the pixels.
+
 ## 1.80 (2026-12-16)
 
 - Make Overlays has one way: Claude makes only what your notes ask for, as layers on the take. The choice between that and a message with the finished video is gone (ARI-710).

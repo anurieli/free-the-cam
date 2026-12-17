@@ -152,9 +152,11 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
 | The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
 | Let the screen cover the whole picture behind you | Fill | Tested |
+| You, camera 2 and the screen together: Side by Side, Stacked, Speaker, Screen Stage, or one alone | Right-click a picture, or Take, Layout | Every layout exported in every frame and its pixels checked. Not tried with live cameras |
+| Keep the face when a camera is cut to fit | Automatic | The sums tested, finding a live face not |
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
-| Change when and how the screen shows, after recording | Screen row in the editor | Changes and export tested, dragging built |
+| Change what shows and how, after recording | Layout row in the editor | Changes, undo and export tested, clicking and dragging built |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
