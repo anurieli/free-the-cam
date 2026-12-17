@@ -10,6 +10,13 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Captions that are there already stay where they are until you pick a place.
 - For agents: `place_captions` moves all captions or some, and OpenCam works out where they go.
 
+## 1.95 (2026-12-17)
+
+- Jobs can use the whole public internet. Claude can open any page and download any picture, video or sound for your video, and tries another site when one doesn't work (ARI-734).
+- Nothing can be sent: no uploads, posts, forms or sign-ins. OpenCam does every download itself, without your cookies, and keeps a list of every address. Your recordings stay on this Mac.
+- Films can be taken from YouTube, X, TikTok, Instagram, Vimeo and Reddit, with `yt-dlp`.
+- For agents in a job: `download`.
+
 ## 1.94 (2026-12-17)
 
 - Make a note as small as you like and put it at the side: drag a corner, or now a side too. Words that don't fit scroll in the box. Its size is saved with the note (ARI-735).

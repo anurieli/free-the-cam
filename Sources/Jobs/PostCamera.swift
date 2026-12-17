@@ -89,7 +89,7 @@ package extension JobDesk {
     func capturePost(_ address: String, with camera: PostCamera) async throws -> String {
         guard mine != nil else { throw JobTrouble("Only a job that OpenCam runs can do that.") }
         let found = try open(nil), link = try PostLink(address)
-        if case .page = link, !Self.knows(address, found) { throw JobTrouble("You can only open a page that the person named, or that your own web search found. Search for it first, and give the address exactly as the search gave it.") }
+        if case .page = link, !Self.knows(address, found) { throw JobTrouble("You can only open a page that the person named, that your own web search found, or that you downloaded. Download it first, and give the address exactly as you did there.") }
         let step = UUID().uuidString, began = Date()
         try JobLog.add(.init(.tool, "Taking a picture of \(link.site)", step: step, asked: address, open: true), to: found.log)
         do {
@@ -111,6 +111,8 @@ package extension JobDesk {
         if says(job.sentence) || job.changes.contains(where: { says($0.text) }) { return true }
         // Only what came back, and never what it asked: the app wrote these lines down, not the job.
         return JobLog.merged(JobLog.read(found.log).steps).contains { s in
+            // What the app downloaded for it was already asked for.
+            (s.kind == .tool && s.source == .measured && s.wrong != true && s.title.hasPrefix("Downloaded from") && s.from == a) ||
             s.kind == .search && s.source == .measured && s.title.hasPrefix("Searched the web") && s.asked?.contains(a) != true && (s.got?.replacingOccurrences(of: "\\/", with: "/").contains("\"url\":\"\(a)\"") ?? false)
         }
     }
