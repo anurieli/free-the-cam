@@ -109,6 +109,8 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     /// The words of a caption.
     package var words: String? { get { text("text") } set { set("text", newValue) } }
     package var style: String? { get { text("style") } set { set("style", newValue) } }
+    /// A caption built line by line as it is said, big on numbers and the key word. Off unless it says so.
+    package var stacked: Bool { get { if case let .bool(v)? = fields["stacked"] { return v } else { return false } } set { fields["stacked"] = newValue ? .bool(true) : nil } }
     /// Where in its own clip it starts.
     package var from: Double { get { max(0, fields["from"]?.number ?? 0) } set { set("from", newValue) } }
     /// How far a zoom goes. 1 is none.

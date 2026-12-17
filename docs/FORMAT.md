@@ -84,6 +84,7 @@ Any of them can be missing.
 | `asset` | all but zoom | `job` and `file`: a file in that job's `jobs/<job>/assets/` folder, in the project, or beside a take in an ordinary folder. Never a full path, `..` or a link. `job` is `you` for what the person added: a file in the project's `assets/` folder, or in `assets/` beside a take in an ordinary folder. Since 1.79. Its name is the original one, `-`, the first 12 hex digits of the file's SHA-256, and its ending, like `Logo-1a2b3c4d5e6f.png`, so the same file is there once. Earlier versions show it as missing |
 | `amount`, `x`, `y` | zoom | How far, 1 to 4, around a point in shares of the picture |
 | `text`, `style` | caption | Its words and the name of its style. `asset` then also has `text` and `style`: what its clip was made with. If they differ, the clip isn't used and the app writes the words |
+| `stacked` | caption | `true` for a stacked phrase block: lines sized by importance, accent words in the serif, upcoming words ghosted and filling in as spoken. A boolean, default `false`; missing is `false` |
 | `clip` | broll | The clip's id in the footage library (`id` in `footage clips --json`), in place of `asset`. Never a path. A clip that isn't in the library any more shows as missing |
 | `from` | broll, graphic, sound | Seconds into its own clip where it starts. How long it runs is `end` less `start`. Past the clip's end, its last frame holds |
 | `volume` | broll, sound | 0 to 1. Missing: 1 for a sound, 0 for the rest |

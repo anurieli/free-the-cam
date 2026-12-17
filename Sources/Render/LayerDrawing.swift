@@ -5,7 +5,7 @@ import Document
 
 /// One layer to draw over the picture, for one stretch of the edited video.
 package struct LayerDraw {
-    enum Source { case track(CMPersistentTrackID, CGAffineTransform), still(CIImage), words(CIImage), missing(CIImage), zoom }
+    enum Source { case track(CMPersistentTrackID, CGAffineTransform), still(CIImage), words(CIImage), stack(StackedCaption), missing(CIImage), zoom }
     let layer: Layer, source: Source
     let start: Double, end: Double
     /// How much of it played before `start`: it only comes in once.
@@ -48,6 +48,9 @@ extension LayerDraw {
                 image = SceneCompositor.upright(CIImage(cvPixelBuffer: buffer), turn)
                 image = placed(image, in: target, fill: l.kind == .broll)
             case let .still(still): image = placed(still, in: target, fill: l.kind == .broll)
+            case let .stack(stack):
+                guard let made = stack.image(at: t - d.start + d.played) else { continue }
+                image = made.transformed(by: .init(translationX: target.minX, y: target.minY))
             case let .words(made), let .missing(made): image = made.transformed(by: .init(translationX: target.minX, y: target.minY))
             }
             let k = d.arrived(at: t)
@@ -98,7 +101,9 @@ extension LayerDraw {
     // MARK: Words
 
     /// A caption the app writes itself, because it has no clip or its clip says something else.
-    package static func words(_ l: Layer, size: CGSize) -> CIImage? {
+    /// `t`: seconds into a stacked caption, for how many words are lit. nil: all of them.
+    package static func words(_ l: Layer, size: CGSize, at t: Double? = nil) -> CIImage? {
+        if let stack = StackedCaption(l, size: size) { return stack.image(at: t) }
         let box = CGSize(width: l.box.width * size.width, height: l.box.height * size.height)
         let style = CaptionStyle(l.style)
         return text(l.words ?? "", in: box, font: style.font, glow: style.glow, color: .init(red: 1, green: 1, blue: 1, alpha: 1), accent: style.accent, markup: true)

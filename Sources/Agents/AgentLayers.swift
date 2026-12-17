@@ -49,6 +49,13 @@ enum LayerReader {
     zoom: amount (1 to 4) around x and y (0 to 1). caption: text and style, and asset {file, text, style} saying what its clip was made with; without a clip the app writes the words itself. \
     Caption styles: Editorial (default: white sans, accents in gold italic serif), Magazine (white sans, accents in white italic serif), Soft pill (bold sans, accents dark on a yellow pill), Warm serif (white sans, accents in peach italic serif), and the older Clean, Glow serif and Big, which have no accents. \
     In a style with accents, wrap the one or two words to stress in single stars, like "a video *editor* makes $10"; numbers are accented by themselves, and stars are never drawn. Write in sentence case. \
+    How to caption, from our best edits. Use Editorial unless the person picked another style. Set "stacked": true on a caption for short punchy lines (a hook, a number, the key claim); the app then builds the words line by line as they are spoken, big on numbers and the key word. Other captions stay flat, unless the person turned stacked on for the video. \
+    Sentence case, never all caps. Accent only numbers and the one key word of a phrase, in *stars*. 2 to 3 words a line, broken by meaning, not by count; never leave 1 or 2 words alone on a caption page, merge them into the phrase before. \
+    One thought is one caption. A caption holds until the next one starts, or up to 1.2 seconds after its last word, with no blank gaps. \
+    Never cover the face: put captions just under the chin, on the chest. Keep one position for the whole phrase, at the lowest chin across it, and never move it from frame to frame. Watch where the person points or gestures and keep the text out of the way. \
+    Never show on-screen text that repeats a caption already showing, such as the same words at the top and the bottom. \
+    Over full-screen B-roll, captions keep running, centered in the lower middle. For 2 or 3 lines that should land alone, a text-only card is fine. \
+    Visuals back the words: when a company, number, article or event is named, prefer its real logo or a screenshot of the real source, never a rebuilt fake. \
     broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide.
     """
 
@@ -71,6 +78,7 @@ enum LayerReader {
                 guard let v = raw[key] else { continue }
                 guard let x = (v as? NSNumber)?.doubleValue, x >= low, x <= high else { throw wrong("\(key) is a number\(high.isFinite ? " from \(Int(low)) to \(Int(high))" : ", 0 or more").") }
             }
+            if let v = raw["stacked"], !(v is Bool || (v as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } == true) { throw wrong("stacked is true or false.") }
             if let e = raw["enter"], (e as? String).flatMap(Layer.Enter.init) == nil { throw wrong("enter is \(Layer.Enter.allCases.map(\.rawValue).joined(separator: ", ")).") }
             if raw["asset"] != nil {
                 guard let file = l.asset?.file else { throw wrong("asset needs file, the name of a file in this job's assets folder.") }

@@ -367,4 +367,60 @@ final class CaptionKitTests: XCTestCase {
             XCTAssertEqual(image?.extent.width, 1024, style.rawValue)
         }
     }
+
+    func testStackedLinesPutAccentsAloneAndLeaveNoOrphans() {
+        let lines = StackedCaption.lines("a video *editor* makes more than $10 an hour")
+        XCTAssertEqual(lines.map(\.text), ["a video", "editor", "makes more than", "$10", "an hour"])
+        XCTAssertEqual(lines.map(\.weight), [.plain, .key, .plain, .number, .plain])
+        for line in lines where line.words.contains(where: \.accent) { XCTAssertEqual(line.words.count, 1) }
+        let long = StackedCaption.lines("one two three four five six seven")
+        XCTAssertEqual(long.map(\.text), ["one two three", "four five", "six seven"])
+        XCTAssertEqual(StackedCaption.lines("a *big* deal").map(\.weight), [.connector, .key, .plain])
+        XCTAssertEqual(StackedCaption.lines("of the *big*").first?.weight, .connector)
+    }
+
+    func testStackedRendersForEveryKitAtStartMiddleAndEnd() {
+        let size = CGSize(width: 1280, height: 720)
+        for style in CaptionStyle.allCases where style.accent != nil {
+            var l = Layer(.caption, start: 1, end: 3, by: "j1")
+            l.box = .init(x: 0.1, y: 0.5, width: 0.8, height: 0.4)
+            l.words = "a video *editor* makes more than $10 an hour"
+            l.style = style.rawValue
+            l.stacked = true
+            for t in [0, 1, 2] as [Double] {
+                let image = LayerDraw.words(l, size: size, at: t)
+                XCTAssertNotNil(image, "\(style.rawValue) at \(t)")
+                XCTAssertEqual(image?.extent.width, 1024)
+            }
+            XCTAssertNotNil(LayerDraw.words(l, size: size))
+        }
+        var plain = Layer(.caption, start: 0, end: 1)
+        plain.words = "x"
+        plain.style = "Clean"
+        plain.stacked = true
+        XCTAssertNil(StackedCaption(plain, size: size))
+    }
+
+    func testWordsLightAsTheyAreSaid() throws {
+        var l = Layer(.caption, start: 0, end: 4)
+        l.words = "one *two* three"
+        l.style = "Editorial"
+        l.stacked = true
+        let s = try XCTUnwrap(StackedCaption(l, size: CGSize(width: 1280, height: 720)))
+        XCTAssertEqual(s.lit(at: 0), 1)
+        XCTAssertEqual(s.lit(at: 4 * 0.85), 3)
+        XCTAssertEqual(s.lit(at: nil), 3)
+        XCTAssertLessThan(s.lit(at: 1), 3)
+    }
+
+    func testStackedRoundTrips() throws {
+        var l = Layer(.caption, start: 0, end: 1)
+        XCTAssertFalse(l.stacked)
+        l.stacked = true
+        let back = try JSONDecoder().decode(Layer.self, from: JSONEncoder().encode(l))
+        XCTAssertTrue(back.stacked)
+        XCTAssertEqual(back, l)
+        l.stacked = false
+        XCTAssertFalse(try JSONDecoder().decode(Layer.self, from: JSONEncoder().encode(l)).stacked)
+    }
 }

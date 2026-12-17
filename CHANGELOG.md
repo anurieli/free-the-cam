@@ -4,7 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.80 (2026-12-16)
 
-- Captions: four font kits from our edits (Editorial, Magazine, Soft pill, Warm serif), fonts bundled in the app. Wrap a word in *stars* to give it the accent.
+- Captions: four font kits from our edits (Editorial, Magazine, Soft pill, Warm serif), fonts bundled in the app. Wrap a word in *stars* to give it the accent. A Stacked checkbox builds a caption line by line as you say it, big on numbers and the key word. Claude now follows our caption rules: Editorial by default, stacked for short punchy lines, sentence case, text clear of the face.
 - Make Overlays has one way: Claude makes only what your notes ask for, as layers on the take. The choice between that and a message with the finished video is gone (ARI-710).
 - Before it starts, What Claude will get shows every note with its time, tag, words, link and place, and the notes for the whole video. Notes with nothing on them, or in a part you cut, are marked and not sent. Exact Message shows the words that are sent.
 - A note's tag, link and place are now in the message itself. Before, only its time and words were, and an unfilled notes template was sent as if you wrote it.

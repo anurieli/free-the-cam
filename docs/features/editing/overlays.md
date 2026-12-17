@@ -34,6 +34,8 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 6. Tell Claude what to change. It adds each note to your lessons, so the next video starts from them.
 7. To change how Claude makes overlays for every video, open Settings, AI, Overlays, then Open beside Your instructions.
 
+Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; stacked for short punchy lines; sentence case, accents only on numbers and the one key word; 2 to 3 words a line, never 1 or 2 alone on a page; one thought per caption, held until the next, no gaps; text just under the chin on the chest, fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
@@ -42,6 +44,7 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 | 2026-12-15 | What Claude made was one finished video, so a small change meant another round. | The tab is the way to start a job. Claude can lay what it makes over the take as [layers](layers.md), each changed or deleted on its own. Finished videos still show in Exports. |
 | 2026-12-15 | Making overlays meant leaving the app, pasting a message and waiting there. | When jobs are on, the button starts one. The old way stays for when they're off. |
 | 2026-12-16 | With jobs off, the button made a video, copied a message and said "Copied" for a second. The person looked in Jobs and found nothing. | It asks, with Turn On and Make first. What it did stays at the top, and a job is one click away. |
+| 2026-12-17 | Claude's captions covered faces, jumped around, repeated words on screen and left 1 or 2 words alone. | Ariel's edit rules for captions are now in what Claude reads with `set_layers`: Editorial by default, stacked for punchy lines, text under the chin and fixed per phrase, no duplicates. |
 
 ## Code
 

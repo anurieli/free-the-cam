@@ -55,6 +55,7 @@ extension EditMedia {
             func add(_ source: LayerDraw.Source) { laid.draws.append(.init(layer: l, source: source, start: r.start, end: r.end, played: r.played)) }
             if l.kind == .zoom { add(.zoom); continue }
             if LayerMedia.key(l) == nil {
+                if let stack = StackedCaption(l, size: size) { add(.stack(stack)); continue }
                 if let words = LayerDraw.words(l, size: size) { add(.words(words)) }
                 continue
             }

@@ -230,6 +230,11 @@ private struct LayerSettings: View {
                         }
                     }
                 }
+                if CaptionStyle(layer.style).accent != nil {
+                    Toggle("Stacked", isOn: Binding(get: { layer.stacked }, set: { on in edit.changeLayer(layer.id, "Change Stacked") { $0.stacked = on } }))
+                        .toggleStyle(.checkbox).focusable(false)
+                        .howTo("Layers", "Builds the words line by line as you say them, big on numbers and the key word.")
+                }
                 size
                 enter
                 if layer.asset != nil, !layer.clipIsCurrent { note("The app writes these words itself now, since they changed. Ask Claude to make its animation again if you want it back.") }
