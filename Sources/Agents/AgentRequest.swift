@@ -5,7 +5,7 @@ import Foundation
 package struct AgentRequest: Codable, Equatable {
     package static let schemaName = "freethecam.request/1"
 
-    package enum What: String, Codable { case start, pause, resume, stop, status, bring, attach }
+    package enum What: String, Codable { case start, pause, resume, stop, status, bring, attach, saveVersion = "save_version", openVersion = "open_version" }
 
     package var schema = schemaName
     package var id = UUID()
@@ -19,8 +19,11 @@ package struct AgentRequest: Codable, Equatable {
     package var camera: String?
     package var take: String?
     package var path: String?
+    /// Which version of the take to open.
+    package var version: UUID?
 
-    package init(from: String, what: What, until: Date, project: String? = nil, title: String? = nil, camera: String? = nil, take: String? = nil, path: String? = nil) {
+    package init(from: String, what: What, until: Date, project: String? = nil, title: String? = nil, camera: String? = nil, take: String? = nil, path: String? = nil, version: UUID? = nil) {
+        self.version = version
         self.from = from
         self.what = what
         self.until = until
@@ -90,7 +93,10 @@ package struct AgentAnswer: Codable, Equatable {
     package var mayRecord: Bool?
     package var applied: Bool?
     package var pieces: [Piece]?
-    enum CodingKeys: String, CodingKey { case ok, message, state, seconds, project, take, camera, mayRecord = "agents_may_record", applied, pieces }
+    package var version: String?
+    /// Saved first, so nothing was lost.
+    package var savedFirst: String?
+    enum CodingKeys: String, CodingKey { case ok, message, state, seconds, project, take, camera, mayRecord = "agents_may_record", applied, pieces, version, savedFirst = "saved_first" }
 
     package init(_ message: String, ok: Bool = true) {
         self.message = message

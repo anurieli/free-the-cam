@@ -105,6 +105,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Timeline and playing](features/editing/basics.md) | Play with the cuts skipped, show the original, move the playhead, zoom, an overview strip, and a handle to change its height | Built |
 | [Cut, split and delete](features/editing/basics.md) | Cut from here to there, split, delete a part, or keep a cut with Don't cut | Built |
 | [Undo history](features/editing/basics.md) | Undo and redo everything, 10 steps or as many as you set, kept after you quit | Built |
+| [Save a version](features/editing/versions.md) | Save version, or `Cmd+S`, keeps the whole edit under a name: cuts, notes, layers, color, sound, frame and parts | Built |
+| [Go to another version](features/editing/versions.md) | The menu beside it opens any version, and saves what you changed first. Rename and delete there. A take says "3 versions" in All footage and the Cutting room | Built |
 | [Move and duplicate parts](features/editing/arrange.md) | Hold Cmd or Shift and drag a part, or use the right-click menu. Duplicate with `Cmd+D` | Built |
 | [Trim a part](features/editing/arrange.md) | Drag a part's edges to make it shorter or longer | Built |
 | [Show or hide cuts](features/editing/arrange.md) | Hide the red cuts so the timeline shows only what is in the video | Built |
@@ -214,6 +216,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch, on Settings, AI, Learning | Built |
 | [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
 | [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
+| [Versions through Claude](features/editing/versions.md) | `list_versions`, `save_version` and `switch_version`. The last two need Let agents edit directly and the app open | Built, not run from Claude itself |
 | [Agents add layers](features/editing/agents.md) | `get_layers` and `set_layers`: Claude lays what it made over your take, only from its own job's folder | Built |
 | [Agents show real posts](features/editing/overlays.md) | `capture_post`: a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, for a job's overlays. No account | Built, tested on one real post of each |
 | [Agents look at their work](features/editing/overlays.md) | `check_layers`: the finished video's own frames with the layers on them, and what the app finds wrong | Built, tested |

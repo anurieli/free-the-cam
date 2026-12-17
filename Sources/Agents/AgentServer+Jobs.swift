@@ -7,7 +7,7 @@ extension AgentServer {
     /// What a job in the app may use. Anything that isn't here is refused and isn't shown to it, so a new tool is shut until someone puts it here.
     /// true: it changes a take, so a job can only use it on its own ones. Some of these come with other parts of the app.
     static let inAJob: [String: Bool] = [
-        "list_projects": false, "list_takes": false, "get_transcript": false, "get_notes": false, "get_color": false, "get_layers": false, "search_footage": false, "list_ideas": false, "get_idea": false,
+        "list_projects": false, "list_takes": false, "get_transcript": false, "get_notes": false, "get_color": false, "get_layers": false, "list_versions": false, "search_footage": false, "list_ideas": false, "get_idea": false,
         "suggest_cuts": true, "apply_cuts": true, "restore": true, "add_stars": true, "rename_take": true, "add_note": true, "set_color": true, "set_layers": true,
         "make_clip": false, "capture_post": false, "check_layers": false, "log_step": false, "may_spend": false, "ask_person": false, "finish_job": false, "get_job": false, "show_clips": false,
     ]
