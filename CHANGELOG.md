@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.86 (2026-12-17)
+
+- Projects are folders across the top of the Cutting room: All Takes, Unsorted and each project, with how many takes are in it. Click one to see its takes. The small project button there is gone; Record still has it.
+- All Takes lists every take in every project, newest first, and each card says which project it is in. New takes still go to the project you picked.
+- Drag a take onto a folder to move it there. With several selected, dragging one of them moves them all. Move back undoes it.
+- Right-click a folder to rename it, show it in Finder or move it to the Trash. New Project is at the end of the row.
+
 ## 1.85 (2026-12-17)
 
 - Transition is a tag for notes, with four styles: Bar door, Fade, Blur and Push in. OpenCam draws it over the whole finished frame, in any shape, on top of everything, for exactly as long as the note. Use now puts it on at once, and Make Overlays does it with the rest (ARI-715).
