@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.86 (2026-12-17)
+
+- The handles that resize the editor are easy to see: between the words and the video, between the video and Footage, and above the timeline. They light up under the mouse and while you drag, and there is more room to grab them (ARI-718).
+- Double-click the handle above the timeline for its usual height, as with the others.
+- In a small window the Footage panel covered its own handle. It no longer does.
+
 ## 1.85 (2026-12-17)
 
 - Transition is a tag for notes, with four styles: Bar door, Fade, Blur and Push in. OpenCam draws it over the whole finished frame, in any shape, on top of everything, for exactly as long as the note. Use now puts it on at once, and Make Overlays does it with the rest (ARI-715).
