@@ -305,7 +305,7 @@ final class NoteUITests: XCTestCase {
             let words = kit.label(t) + kit.tip(t)
             XCTAssertFalse(words.contains(";") || words.contains("\u{2014}") || words.contains("\u{2013}"), t.rawValue)
         }
-        XCTAssertEqual(Set(Note.Tag.allCases.map { kit.tip($0) }).count, 9)
+        XCTAssertEqual(Set(Note.Tag.allCases.map { kit.tip($0) }).count, 10)
         XCTAssertEqual(kit.tip(nil), noTagTip)
         XCTAssertEqual(kit.tip(.photo), "Put a photo here.")
         // A bar's words are one line that fits, with an ellipsis.

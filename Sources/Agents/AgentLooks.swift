@@ -30,6 +30,7 @@ extension AgentServer {
     }
 
     func checkLayers(_ given: [String: Any]) async throws -> [[String: Any]] {
+        try mayUse("check_layers")
         _ = try jobs("check_layers", given)
         guard isInAJob, let desk, let job = desk.mine?.lastPathComponent, let opened else { throw Wrong(text: "Only a job that OpenCam runs can do that.") }
         let (_, take) = try find(given)

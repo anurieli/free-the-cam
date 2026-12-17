@@ -156,8 +156,12 @@ package final class AgentServer {
         ]
     }
 
-    private func call(_ name: String, _ given: [String: Any]) async throws -> String {
+    func mayUse(_ name: String) throws {
         if answering != nil, !QuickAsk.tools.contains(name) { throw Wrong(text: "A quick answer can only look. They can click Make it a job.") }
+    }
+
+    private func call(_ name: String, _ given: [String: Any]) async throws -> String {
+        try mayUse(name)
         if let done = try jobs(name, given) { return done }
         switch name {
         case "search_footage": return try await searchFootage(given)
