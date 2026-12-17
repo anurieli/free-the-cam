@@ -2,10 +2,17 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.92 (2026-12-17)
+## 1.94 (2026-12-17)
 
 - What's new in OpenCam: a guide with a page and a small picture for each change of the last versions, and how to work now. Project folders, the editor's handles and folding side panel, the Footage panel and dropping in between or on top, the archive, versions, notes while recording, how to plan an edit with notes, Make Overlays, reviewing and changing a job, and one-word captions with your own style.
 - It opens by itself once, after the tour, in place of the How to card. Help, What's New in OpenCam, Settings, General and the How to card's What's new open it again. The arrow keys page through it, and Esc closes it.
+
+## 1.92 (2026-12-17)
+
+- Ask for a sound in a note, like a line someone is known for, and Claude gets the real one from Myinstants, YouTube or a link. OpenCam fetches it, keeps only the words you asked for, and listens to it to check (ARI-722).
+- Sounds come at an even loudness, without silence around them. Claude measures how loud one is against your voice in the finished video before it can finish.
+- A job no longer stops when Claude Code's sign-in has to be renewed, which happens every few hours. OpenCam renews it and the job goes on. The same goes for questions on Home.
+- `scripts/setup-ai.sh` gets `yt-dlp`, which takes the sound out of a video on YouTube and other places.
 
 ## 1.91 (2026-12-17)
 

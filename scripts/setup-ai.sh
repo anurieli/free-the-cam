@@ -60,6 +60,7 @@ echo "What OpenCam can use on this Mac:"
 echo
 line "Footage" "$(check has footage)" "copies your camera's card and fills the Library" "small, from this project"
 line "ffmpeg" "$(check has ffmpeg)" "takes the still pictures out of a clip" "from Homebrew"
+line "yt-dlp" "$(check has yt-dlp)" "takes the sound out of a video for your overlays, and the words out of a reel" "from Homebrew"
 line "uv" "$(check has uv)" "gets Python for Footage and Whisper" "from Homebrew"
 line "faster-whisper" "$(check whisper_python)" "runs Whisper on your Mac" "about 190 MB"
 line "Whisper $MODEL" "$(check has_model)" "writes down what is said in your footage" "about 480 MB"
@@ -74,11 +75,12 @@ if [ ${#MISSING[@]} -gt 0 ]; then
     read -r -p "Get what is missing? [y/N] " answer </dev/tty || answer=n
     case "$answer" in [yY]*) ;; *) echo "Nothing was changed."; exit 0 ;; esac
   fi
-  if ! has brew && { ! has ffmpeg || ! has uv || ! has claude; }; then
+  if ! has brew && { ! has ffmpeg || ! has yt-dlp || ! has uv || ! has claude; }; then
     echo "Homebrew is needed first. Get it at https://brew.sh, then run this again." >&2
     exit 1
   fi
   has ffmpeg || brew install ffmpeg
+  has yt-dlp || brew install yt-dlp
   has uv || brew install uv
   has footage || uv tool install --quiet --python 3.12 "$FOOTAGE"
   if ! whisper_python >/dev/null; then

@@ -19,6 +19,17 @@ extension AgentServer {
         "annotations": ["readOnlyHint": false, "destructiveHint": false, "openWorldHint": true],
     ]
 
+    static let findSound: [String: Any] = [
+        "name": "find_sound",
+        "description": "Finds a real sound on the internet, like a line someone is known for, a meme's sound or an effect, and puts it in this job's assets folder, ready to lay. Use it whenever the person asks for a sound, a voice or the audio of something. First with words, which lists short sounds and videos. Then with the url of the one that fits. Only the part you want is kept: give says for words that are spoken, or start and end. A url may also be a page, a sound file or a video on YouTube, X, TikTok or another site, that the person gave or your web search found. It checks by listening, and tells you what it heard.",
+        "inputSchema": ["type": "object", "properties": [
+            "words": ["type": "string", "description": "What to look for, like: shia labeouf just do it."], "url": ["type": "string", "description": "The one to fetch, exactly as a search gave it."],
+            "says": ["type": "string", "description": "The exact words that have to be heard, like: just do it. Only they are kept."],
+            "start": ["type": "number", "description": "Seconds into it where to start, or to start listening for says."], "end": ["type": "number", "description": "Seconds into it where to end."],
+        ] as [String: Any]] as [String: Any],
+        "annotations": ["readOnlyHint": false, "destructiveHint": false, "openWorldHint": true],
+    ]
+
     static let checkLayers: [String: Any] = [
         "name": "check_layers",
         "description": "Shows you the finished video's own frames with your layers on them: for each layer its middle large, and its first and last moment small. Also lists what OpenCam found wrong by itself. Always after set_layers, and again after each change. You can't finish before you looked at all of them.",
@@ -42,6 +53,23 @@ extension AgentServer {
             if let url = given["url"] as? String, !url.isEmpty { return try await desk.getGif(url, with: gifs) }
             return try await desk.findGifs(given["words"] as? String ?? "", with: gifs)
         } catch let t as JobTrouble { throw Wrong(text: t.text) }
+    }
+
+    func findSound(_ given: [String: Any]) async throws -> String {
+        guard let desk, let sounds else { throw Wrong(text: "Only a job that OpenCam runs can do that.") }
+        func number(_ key: String) -> Double? { (given[key] as? NSNumber)?.doubleValue ?? (given[key] as? String).flatMap(Double.init) }
+        do {
+            if let url = given["url"] as? String, !url.isEmpty { return try await desk.getSound(url, .init(says: given["says"] as? String, start: number("start"), end: number("end")), with: sounds) }
+            return try await desk.findSounds(given["words"] as? String ?? "", with: sounds)
+        } catch let t as JobTrouble { throw Wrong(text: t.text) }
+    }
+
+    /// A sound can't be seen, so it's measured.
+    static func heard(_ level: LayerCheck.Level?) -> String {
+        guard let level else { return "It is a sound, and nothing of it is heard there. Its file is silent, its volume is 0, or that part is cut." }
+        guard let a = level.against else { return "It is a sound. Nothing else is heard there, so it stands alone." }
+        let how = abs(a) < 1 ? "as loud as" : String(format: "%.0f dB %@ than", abs(a), a > 0 ? "louder" : "quieter")
+        return "It is a sound, measured in the finished video: \(how) everything else that is heard there." + (a > 3 ? " They can hardly be understood over it. Lower its volume, unless the note wants that." : a < -18 ? " That can hardly be heard. Raise its volume." : "")
     }
 
     func checkLayers(_ given: [String: Any]) async throws -> [[String: Any]] {
@@ -78,6 +106,10 @@ extension AgentServer {
             for (n, l) in some.enumerated() {
                 var line = "\(from + n + 1) of \(mine.count): \(l.kind?.rawValue ?? "") \u{201C}\(l.label)\u{201D}, \(s(l.start)) to \(s(l.end)) seconds in the recording."
                 if let a = l.answered { line += "\nThe note it is for: \u{201C}\(a.text)\u{201D}" + (a.end.map { ", from \(s(a.start)) to \(s($0)) seconds" } ?? "") + ". Is this what that asks?" }
+                if l.kind == .sound {
+                    out.append(["type": "text", "text": line + "\n" + Self.heard(try await LayerCheck.level(l.id, t, media))])
+                    continue
+                }
                 out.append(["type": "text", "text": line])
                 if let sheet = check.sheets.first(where: { $0.layer.id == l.id }) { out.append(["type": "image", "data": sheet.jpeg.base64EncodedString(), "mimeType": "image/jpeg"]) } else { out.append(["type": "text", "text": "There is no picture of it. What OpenCam found wrong says why."]) }
             }

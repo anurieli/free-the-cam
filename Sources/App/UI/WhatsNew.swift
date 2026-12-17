@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.92"
+    static let edition = "1.94"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
