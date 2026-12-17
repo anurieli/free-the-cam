@@ -279,6 +279,52 @@ final class AgentTests: XCTestCase {
         }
     }
 
+    /// A note stays on top of the picture, so one that is done would hide the layer that was made for it.
+    @MainActor
+    func testANoteGoesWhenItsLayerLands() async throws {
+        let first = Note("Logo", tag: .screenshot, start: 1, end: 3, x: 0.1, y: 0.1), second = Note("Quotes", start: 4, end: 8, x: 0.5, y: 0.2), third = Note("Not possible", start: 9, x: 0, y: 0)
+        var t = Timeline()
+        t.notes = [first, second, third]
+        try Edit(timeline: t, more: [.init(file: "REC_more.mov", length: 12)]).save(for: movie)
+        func set(_ layers: [[String: Any]]) async throws {
+            let r = try await call(server(mayCut: true), "set_layers", ["take": id, "job": "job-1", "layers": layers])
+            XCTAssertFalse(r.wrong, r.text)
+            _ = AppModel.takeNotes(in: notes, for: [item], open: nil, mayCut: true)
+        }
+        func now() throws -> Timeline { try XCTUnwrap(try Edit.load(for: movie).timeline) }
+        func layer(_ start: Double, _ note: UUID?) -> [String: Any] {
+            var l: [String: Any] = ["kind": "caption", "text": "x", "start": start, "end": start + 1]
+            l["note"] = note?.uuidString
+            return l
+        }
+        let given = try await call(server(), "get_notes", ["take": id])
+        XCTAssertTrue(given.text.contains(first.id.uuidString), given.text)
+
+        // Two layers can be for one note. A note nobody names stays, and so does one with a layer over it.
+        try await set([layer(1, first.id), layer(4, second.id), layer(6, second.id), layer(9, nil)])
+        XCTAssertEqual(try now().notes, [third])
+        var edit = try Edit.load(for: movie)
+        XCTAssertEqual(edit.undo(), "An AI: Add 4 Layers")
+        XCTAssertEqual(edit.timeline?.notes, [first, second, third])
+        XCTAssertEqual(edit.timeline?.layers ?? [], [])
+
+        // The job sends them again, also what get_layers gave it: the same notes are done, and one it no longer names is back.
+        try await set([layer(1, first.id)])
+        XCTAssertEqual(try now().notes, [third, second])
+        try await set([layer(1, first.id), layer(4, UUID()).merging(["answered": ["text": "made up"]]) { $1 }])
+        XCTAssertEqual(try now().notes, [third, second])
+        XCTAssertEqual(try now().layers?.map(\.answered), [first, nil])
+
+        // Taking the job's layers back, once for each note.
+        try await set([layer(4, second.id), layer(6, second.id), layer(9, third.id), layer(1, first.id)])
+        XCTAssertNil(try now().notes)
+        var back = try now()
+        back.removeLayers(by: "job-1")
+        XCTAssertEqual(Set(back.notes?.map(\.text) ?? []), ["Logo", "Quotes", "Not possible"])
+        XCTAssertEqual(back.notes?.count, 3)
+        XCTAssertEqual(back.notes?.first { $0.id == first.id }, first)
+    }
+
     @MainActor
     func testLayers() async throws {
         let project = try XCTUnwrap(Package.of(movie)), assets = project.appendingPathComponent("jobs/job-1/assets")
@@ -307,6 +353,8 @@ final class AgentTests: XCTestCase {
             let r = try await set([caption, bad])
             XCTAssertTrue(r.wrong && r.text.contains(why) && r.text.hasPrefix("Layer 2"), r.text)
         }
+        let unsure = try await set([["kind": "zoom", "start": 1, "end": 2, "note": "the first one"]])
+        XCTAssertTrue(unsure.wrong && unsure.text.contains("get_notes"), unsure.text)
         for job in ["", "you", "../job-1", ".hidden"] { let r = try await set([caption], job: job); XCTAssertTrue(r.wrong, job) }
         XCTAssertEqual(try now(), [])
 

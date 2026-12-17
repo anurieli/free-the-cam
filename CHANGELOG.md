@@ -2,12 +2,19 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.81 (2026-12-17)
+## 1.83 (2026-12-17)
 
 - The Footage panel is mostly clips. The help is behind a ? at its top, the tags are one row that scrolls sideways, and the line that said what is covered is gone. Cover is on the clip's picture, and a running job is one line (ARI-713).
 - Nothing fits? Make one is the sparkles button beside the search.
 - Drag the handles between the words, the video and the Footage panel to resize them. The sizes stay from take to take. Double-click a handle for the usual size.
 - The warning that the camera offers less than 4K is gone. If the camera does have 4K and isn't using it, only Record says so.
+
+## 1.82 (2026-12-16)
+
+- When Claude makes an overlay for a note, that note goes away. Before, it stayed on the picture, right on top of the overlay, so a finished job looked like it had done nothing (ARI-714).
+- A note Claude didn't do stays. Undo, or Take back all, brings the others back.
+- The Overlays tab stays when all notes are done, and says how many became overlays.
+- For agents: `get_notes` gives each note's id, and a layer in `set_layers` can say which `note` it was made for.
 
 ## 1.80 (2026-12-16)
 

@@ -140,8 +140,8 @@ struct ItemsPanel: View {
 
     /// Room is there only while the take has a room, or once Frame: room opened it.
     private var showsRoom: Bool { edit.timeline.room != nil || panel == "room" }
-    /// Only once there is a note, or it was opened from the Note button or the Export menu.
-    private var showsOverlays: Bool { edit.timeline.notes?.isEmpty == false || panel == "overlays" }
+    /// Only once there is a note or an overlay a job made, or it was opened from the Note button or the Export menu.
+    private var showsOverlays: Bool { edit.timeline.notes?.isEmpty == false || edit.timeline.layers?.contains { $0.by != Layer.you } == true || panel == "overlays" }
     private var tabs: [(tag: String, name: String)] {
         var all = [("transcript", "Transcript"), ("cuts", "Items"), ("color", "Color")]
         if edit.take.wav != nil { all.append(("sound", "Sound")) }

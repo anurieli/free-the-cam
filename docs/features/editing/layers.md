@@ -12,7 +12,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 - The panel is beside the words on a vertical take and beside the picture on a horizontal one. It has only what that kind can change.
 - What's inside a graphic was made by Claude, and the app says so: to change it, ask Claude, which makes that one clip again.
 - A caption has its words beside its clip. Once its words or style are changed, the clip is out of date, and the app writes the words itself in a plain version of the style.
-- Layers are listed by who added them, in Items and in the panel. Take back all removes everything one job added, in one Undo. Cuts, and what anyone else added, stay.
+- Layers are listed by who added them, in Items and in the panel. Take back all removes everything one job added, in one Undo, and brings back the notes it was made for. Cuts, and what anyone else added, stay.
 - Layers follow the recording, as notes and masks do: a cut hides the part it covers, and moving, copying, inserting and recording over carry them along.
 - The preview and the export are drawn by the same code.
 - A file that isn't there shows as Missing, with the reason and what to do. Export stops and says which layer it is. It never puts a small preview copy in a video.
