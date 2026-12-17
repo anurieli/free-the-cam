@@ -25,6 +25,8 @@ package final class JobEngine: @unchecked Sendable {
         package var home = FileManager.default.homeDirectoryForCurrentUser
         /// How long Claude gets to end its turn after it asked or finished.
         package var patience = 45.0
+        /// Downloads from any place on the internet. nil: only the short list.
+        package var web: JobWeb?
         /// Has Claude Code sign in anew with what it has. Waits for it. false: it couldn't, so the person has to.
         package var renew: @Sendable () -> Bool = { false }
         /// Only for tests: another place than Anthropic's.
@@ -462,7 +464,20 @@ package final class JobEngine: @unchecked Sendable {
             try? JobLog.add(.init(.tool, "Tried to reach \(JobStep.clipped(place, 80)), which jobs can't", wrong: true), to: found.log)
             self?.changed(run.id)
         }
-        let front = try JobDoor(JobDoor.claude, refused: { _ in }), back = try JobDoor(JobDoor.pictures, refused: refused)
+        let got = Seen(), more = setup.web
+        let web: JobDoor.Web? = more.map { more in
+            { [weak self] url in
+                let began = Date(), file = try await more.get(url)
+                // Every address is kept. In the steps one for each place is enough.
+                try? JobLines.add(Data((url.absoluteString + "\n").utf8), to: app.appendingPathComponent("web.txt"))
+                if got.isNew(url.host ?? "") {
+                    try? JobLog.add(.init(.tool, "Downloaded from \(url.host ?? "the web")", asked: url.absoluteString, got: "\(file.type), \(file.size) bytes", seconds: Date().timeIntervalSince(began), from: url.absoluteString), to: found.log)
+                    self?.changed(run.id)
+                }
+                return file
+            }
+        }
+        let front = try JobDoor(JobDoor.claude, refused: { _ in }), back = try JobDoor(JobDoor.pictures, web: web, refused: refused)
         defer { front.close(); back.close() }
         let ports = JobDoor.free(4), port = setup.instead?.port ?? front.port
 

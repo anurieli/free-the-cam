@@ -19,6 +19,13 @@ extension AgentServer {
         "annotations": ["readOnlyHint": false, "destructiveHint": false, "openWorldHint": true],
     ]
 
+    static let download: [String: Any] = [
+        "name": "download",
+        "description": "Gets any public web page, picture, video, sound or other file from the internet into this job's folder. Use it whenever you need something from a site. A page comes back as its words, and whole in work/, with its links and the addresses of its pictures. A file goes into assets/. For the film of a post or a video on YouTube, X, TikTok, Instagram, Vimeo or Reddit, set video. OpenCam asks for it without the person's sign-ins, so a page behind a login can't be had, and it only downloads: nothing can be sent.",
+        "inputSchema": ["type": "object", "properties": ["url": ["type": "string", "description": "The whole web address."], "video": ["type": "boolean", "description": "Take the film out of a post or a video page."]] as [String: Any], "required": ["url"]] as [String: Any],
+        "annotations": ["readOnlyHint": false, "destructiveHint": false, "openWorldHint": true],
+    ]
+
     static let findSound: [String: Any] = [
         "name": "find_sound",
         "description": "Finds a real sound on the internet, like a line someone is known for, a meme's sound or an effect, and puts it in this job's assets folder, ready to lay. Use it whenever the person asks for a sound, a voice or the audio of something. First with words, which lists short sounds and videos. Then with the url of the one that fits. Only the part you want is kept: give says for words that are spoken, or start and end. A url may also be a page, a sound file or a video on YouTube, X, TikTok or another site, that the person gave or your web search found. It checks by listening, and tells you what it heard.",
@@ -53,6 +60,11 @@ extension AgentServer {
             if let url = given["url"] as? String, !url.isEmpty { return try await desk.getGif(url, with: gifs) }
             return try await desk.findGifs(given["words"] as? String ?? "", with: gifs)
         } catch let t as JobTrouble { throw Wrong(text: t.text) }
+    }
+
+    func download(_ given: [String: Any]) async throws -> String {
+        guard let desk, let web else { throw Wrong(text: "Only a job that OpenCam runs can do that.") }
+        do { return try await desk.download(given["url"] as? String ?? "", video: given["video"] as? Bool ?? false, with: web) } catch let t as JobTrouble { throw Wrong(text: t.text) }
     }
 
     func findSound(_ given: [String: Any]) async throws -> String {

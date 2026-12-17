@@ -28,6 +28,8 @@ package final class AgentServer {
     let gifs: GifFinder?
     /// The same: finds and fetches sounds.
     let sounds: SoundFinder?
+    /// The same: downloads from any place on the internet, and sends nothing.
+    let web: JobWeb?
     /// The same: opens a take as it is now, to look at its layers.
     let opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))?
     /// Set for a quick answer: it may use only `QuickAsk.tools`, and what it shows goes here.
@@ -37,10 +39,11 @@ package final class AgentServer {
 
     /// `patience`: seconds to wait for the app to pick a note up.
     package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil,
-                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, posts: PostCamera? = nil, gifs: GifFinder? = nil, sounds: SoundFinder? = nil, opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))? = nil, answering: QuickAsk.Show? = nil) {
+                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, posts: PostCamera? = nil, gifs: GifFinder? = nil, sounds: SoundFinder? = nil, web: JobWeb? = nil, opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))? = nil, answering: QuickAsk.Show? = nil) {
         self.posts = posts
         self.gifs = gifs
         self.sounds = sounds
+        self.web = web
         self.opened = opened
         self.answering = answering
         desks = desk
@@ -97,7 +100,7 @@ package final class AgentServer {
     static let instructions = """
     OpenCam is a recording app on this Mac. Its takes are videos of someone talking. Read a take's transcript with get_transcript, then cut with apply_cuts, or put it forward with suggest_cuts if the person wants to decide, or if cutting is turned off. \
     What you cut is listed in the app with your reasons, and the person can undo it. For fillers, ask for words and point at them with first_word and last_word. Judge each by what's around it. Times are seconds in the recording. Recordings are never changed. \
-    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Captions, zooms, B-roll, pictures, graphics and sounds go on a take with set_layers, so the person can change each one. For B-roll, search the person's own footage first with search_footage, if it is there, then lay it with set_layers. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in OpenCam's AI settings. That switch is theirs: never turn it on for them. \
+    Notes written with add_note are for whoever edits the video later, and never in an export's picture. Color from set_color is only in the preview and in exports, never in the recording. Captions, zooms, B-roll, pictures, graphics and sounds go on a take with set_layers, so the person can change each one. To move captions, all at once or some, use place_captions. For B-roll, search the person's own footage first with search_footage, if it is there, then lay it with set_layers. Start, pause or stop a recording, import a video or attach a camera file only when the person asks you to, and only with a file they name. Starting one works only if they turned it on in OpenCam's AI settings. That switch is theirs: never turn it on for them. \
     list_takes gives each take's video, and its exports folder with what is already in it. A finished edit you make from a take goes in that folder as one new folder named `<take>_<kind>_vN`, like `REC_20261212_121318_reel_v1`, optionally followed by ` - ` and the take's title. Count N up from the highest there for that kind, and never replace or change one that is there. Put the videos in it, and the post's caption in a Markdown file with caption in its name. The person sees it under Exports on the take.
     """
 
@@ -147,6 +150,10 @@ package final class AgentServer {
             tool("get_layers", "What is laid over a take: zooms, captions, B-roll, pictures, graphics and sounds, each with when, where, its file and by, the job that added it or you for the person.", ["take": take], ["take"]),
             tool("set_layers", "Lays zooms, captions, B-roll, pictures, graphics and sounds over a take, each one a layer the person can move, trim or delete. It replaces everything this job laid over the take before, and nothing else. To change one, read get_layers first, so what the person changed stays. The person can undo it. Doesn't work if they turned off Let agents edit directly in OpenCam's Settings. " + LayerReader.about,
                  ["take": take, "job": about(string, "The job's id. Its files are in the project's jobs/<job>/assets folder."), "layers": ["type": "array", "items": ["type": "object"]] as [String: Any]], ["take", "job", "layers"], reads: false),
+            tool("place_captions", "Moves the captions on a take, all of them or only some. OpenCam does the math, so never work out boxes yourself. Give place, or x and y. Works only while the app is open, and can take a minute on a long take. The person can undo it in one step. Doesn't work if they turned off Let agents edit directly in OpenCam's Settings.",
+                 ["take": take, "place": ["type": "string", "enum": CaptionPlace.allCases.map(\.rawValue), "description": "smart: OpenCam finds the person's face in the video and puts the words just under the chin, or beside the head if there is no room, and off other pictures. This is the best one unless the person asked for another. left and right are beside the head, as seen in the picture. " + CaptionPlace.allCases.filter { !$0.needsFace }.map(\.rawValue).joined(separator: ", ") + ": one fixed place."] as [String: Any],
+                  "x": about(number, "Instead of place, with y: the middle of every caption, 0 to 1 from the picture's left."), "y": about(number, "0 to 1 from the picture's top."),
+                  "ids": ["type": "array", "items": string, "description": "Only the captions with these ids, from get_layers. Every caption on the take if left out, also the person's own."] as [String: Any]], ["take"], reads: false),
             tool("list_versions", "The versions of a take the person can go back to, oldest first: each one's id, name and when it was saved, and which was saved or opened last. A version is the whole edit: cuts, notes, layers, color, sound and parts.", ["take": take], ["take"]),
             tool("save_version", "Saves the take's edit as it is now as a version. Works only while the app is open. Doesn't work if they turned off Let agents edit directly in OpenCam's Settings.",
                  ["take": take, "name": about(string, "What to call it. Version and the next number if left out.")], ["take"], reads: false),
@@ -180,6 +187,7 @@ package final class AgentServer {
         case "capture_post": return try await capturePost(given)
         case "get_gif": return try await getGif(given)
         case "find_sound": return try await findSound(given)
+        case "download": return try await download(given)
         case "show_clips": return try showClips(given)
         case "list_projects": return text(["projects": library().projects()], pretty: true)
         case "list_takes":
@@ -255,6 +263,21 @@ package final class AgentServer {
                 guard let id = r.version, (try? FilmVersions.load(for: take.movie))?.versions.contains(where: { $0.id == id }) == true else { throw Wrong(text: "There is no such version. Use list_versions to find its id.") }
             }
             return try await ask(r, wait: 20)
+        case "place_captions":
+            guard mayCut() else { throw Wrong(text: "Editing without asking is off. The person can turn on Let agents edit directly in OpenCam's Settings.") }
+            var r = request(.placeCaptions)
+            let (_, take) = try find(given), all = take.timeline.layers(.caption), ids = given["ids"] as? [String]
+            (r.take, r.ids, r.place, r.x, r.y) = (take.id, ids, given["place"] as? String, Self.double(given["x"]), Self.double(given["y"]))
+            guard (r.place == nil) != (r.x == nil && r.y == nil) else { throw Wrong(text: "Give place, or x and y. One of them.") }
+            if let place = r.place { guard CaptionPlace(rawValue: place) != nil else { throw Wrong(text: "place is \(CaptionPlace.allCases.map(\.rawValue).joined(separator: ", ")).") } } else {
+                guard let x = r.x, let y = r.y, (0...1).contains(x), (0...1).contains(y) else { throw Wrong(text: "x and y are both needed, each a share of the picture from 0 to 1.") }
+            }
+            guard !all.isEmpty else { throw Wrong(text: "There are no captions on this take. Lay them with set_layers first. If you just did, OpenCam may still be taking them in: try again in a moment.") }
+            if let no = ids?.first(where: { id in !all.contains { $0.id == id } }) { throw Wrong(text: "There is no caption \(no) on this take. Use get_layers to find its id. Nothing was moved.") }
+            if ids?.isEmpty == true { throw Wrong(text: "ids is empty. Leave it out for every caption.") }
+            let said = try await ask(r, wait: 300)
+            do { try desk?.moved(on: take.id) } catch let t as JobTrouble { throw Wrong(text: t.text) }
+            return isInAJob ? said + "\nNow call check_layers and look at them on the video." : said
         case "recording_status": return try await ask(request(.status), wait: 5)
         case "import_video":
             var r = request(.bring)

@@ -84,6 +84,16 @@ package extension JobDesk {
         }
     }
 
+    /// Captions on this take were moved, so what the job laid there has to be looked at again.
+    func moved(on take: String) throws {
+        guard mine != nil else { return }
+        try JobStore.change(open(nil).folder) { job in
+            guard var o = job.overlays, let laid = o.laid[take] else { return }
+            (o.unseen[take], o.problems[take]) = (laid, nil)
+            job.overlays = o
+        }
+    }
+
     /// Claude was given the pictures of these layers. Returns how many it still has to look at.
     func looked(at ids: [String], on take: String, problems: [String]) throws -> Int {
         guard mine != nil else { return 0 }
