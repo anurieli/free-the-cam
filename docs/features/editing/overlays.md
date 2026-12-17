@@ -19,6 +19,7 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 - A note about how the film looks is an effect on the whole picture, never a title or a card about it. A [Transition](layers.md#transitions) note is the app's own work: Start lays it at once, as long as the note, without asking Claude.
 - Claude lays only what a note asks for. A layer that names no open note is refused, unless the person wrote notes for the whole video. If it can't do a note, it leaves it and says so under Could not do.
 - A post is the real one. `capture_post` takes a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, in no window and without an account. A post that is gone, or behind a login, gives no picture, and nothing is made up in its place.
+- A sound is the real one, never a person's voice made by AI. `find_sound` searches Myinstants and YouTube or takes a link, cuts out the words asked for, and listens again before Claude gets it. It comes at -16 LUFS without silence around it. Claude lays it at about 0.4 while the person talks, and louder in a pause.
 - A still picture has at least twice the pixels it shows with, counted on a video 1080 pixels on its short side. A moving graphic has at least the pixels it shows with.
 - Claude can't finish before it has looked. `check_layers` sends back the real frames of the finished video, with the start, middle and end of every layer, after the last change to any of them. The app checks by itself for pictures that are too small, graphics for the whole frame that leave the sides open, files that can't be drawn, and notes that lie on top of an overlay. What is still wrong, or not done, goes in the job's summary, whatever Claude wrote.
 - The job's page plays the take with the overlays on it and says how many there are, with Open in Cutting room.
@@ -43,7 +44,7 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 6. Tell Claude what to change. It adds each note to your lessons, so the next video starts from them.
 7. To change how Claude makes overlays for every video, open Settings, AI, Overlays, then Open beside Your instructions.
 
-Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; one word at a time, or rows for a hook or the key claim, and at most five words in one caption; sentence case, stars only on the power word or the main idea; one thought per caption, held until the next, no gaps; text just under the chin on the chest, fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
+Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; one word at a time, or rows for a hook or the key claim, and at most five words in one caption; sentence case, stars only on the power word or the main idea; one thought per caption, held until the next, no gaps; `place_captions` with smart after laying them, so the app puts the text just under the chin, on the chest, and off the face; fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
 
 ## Decisions
 
@@ -57,6 +58,7 @@ Caption rules Claude follows (they are in `LayerReader.about`, which it reads wi
 | 2026-12-16 | The first real job made every overlay, and none could be seen. Each lay exactly where and when its note was, under the note's dark box. | Each layer says which note it was made for, and that note goes away as the layer lands. |
 | 2026-12-17 | The first real evening of overlays went wrong in eight ways. | Below, one by one (ARI-715). |
 | 2026-12-17 | A job couldn't get a GIF that a note asked for, and a GIF stood still on the video. | The app fetches it for the job, and plays it (ARI-715). |
+| 2026-12-17 | A job could get a GIF of someone saying a line, but not the line. | `find_sound`: the app fetches it, keeps only the words asked for, and listens to the result (ARI-722). |
 | 2026-12-17 | Claude's captions covered faces, jumped around, repeated words on screen and left 1 or 2 words alone. | Ariel's edit rules for captions are now in what Claude reads with `set_layers`: Editorial by default, one word at a time, text under the chin and fixed per phrase, no duplicates. |
 
 ## What went wrong on 2026-12-16, and why it can't again
@@ -74,6 +76,7 @@ The first evening that Make Overlays was used on a real take. Each line has a te
 | The first bar door covered a box in the middle, and the sides stayed open | It was made in the shape of the recording, 4:3, and the finished frame was wider | The app draws transitions on the finished frame. Every style is tested in every shape, at each corner and edge. Any other graphic for the whole frame is measured against it |
 | The job's page said "No video was made" | The page only knew jobs that make a video file. This one laid its work on the take | The page plays the take with the overlays on it |
 | "Get the whole GIF of Shia LaBeouf" came back as "I couldn't get it" | Jobs are shut off from the internet, and there was no door for GIFs. Behind that was a second fault: OpenCam showed a GIF as its first picture | `get_gif` (`GifTests`, on the real sites too). A GIF is played as a film, and again when it ends |
+| A sound from the internet couldn't be had at all | There was a door for posts and one for GIFs, and none for sound | `find_sound` (`SoundFinderTests`, on the real sites too). A sound can't be seen, so `check_layers` measures it against the voice |
 | Say what to change did nothing | The thin line around the box was drawn over it, and took every click. Typing was only ever tested in code, never with a click | No line around a box takes clicks. `JobChangeTests` clicks in the box and on the arrow, as a person does |
 
 One thing lay behind most of them: the job said it was done, and nobody had looked. Now it can't finish until it has, and what the app finds by itself isn't left to its word.

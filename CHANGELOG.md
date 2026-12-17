@@ -2,6 +2,21 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.93 (2026-12-17)
+
+- Captions go where you want them. Pick a Place in the Overlays tab: Smart, Bottom, Middle, Top, Left of me or Right of me. It works with Add Captions and Change All (ARI-732).
+- Smart finds your face in the video, on this Mac. The words go just under your chin, or beside your head where there is more room, and never over your face or another picture.
+- Put All Captions Here: drag one caption where you want it, right-click it, and every caption goes there. One Undo takes it back. Place, in the same menu, moves only that one.
+- Captions that are there already stay where they are until you pick a place.
+- For agents: `place_captions` moves all captions or some, and OpenCam works out where they go.
+
+## 1.92 (2026-12-17)
+
+- Ask for a sound in a note, like a line someone is known for, and Claude gets the real one from Myinstants, YouTube or a link. OpenCam fetches it, keeps only the words you asked for, and listens to it to check (ARI-722).
+- Sounds come at an even loudness, without silence around them. Claude measures how loud one is against your voice in the finished video before it can finish.
+- A job no longer stops when Claude Code's sign-in has to be renewed, which happens every few hours. OpenCam renews it and the job goes on. The same goes for questions on Home.
+- `scripts/setup-ai.sh` gets `yt-dlp`, which takes the sound out of a video on YouTube and other places.
+
 ## 1.91 (2026-12-17)
 
 - Captions come one word at a time, as you say them, and never as a sentence. Or pick Rows: up to five, one word each, that build up as you talk (ARI-721).

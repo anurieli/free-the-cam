@@ -40,6 +40,13 @@ enum ClaudeRun {
         if !left.isEmpty { try line(left) }
     }
 
+    /// The pass Claude Code signs in with lasts some hours, and then it gets a new one. Inside the walls it can't: it saves it through a shell, and no shell may go near the keychain there.
+    /// It's still signed in, so it only has to be started once outside, where it does nothing but that.
+    static func ranOut(_ text: String?) -> Bool {
+        guard let l = text?.lowercased() else { return false }
+        return l.contains("401") && (l.contains("expired") || l.contains("authenticat"))
+    }
+
     /// What went wrong, in words that say what to do. `then`: what to click after signing in.
     static func plain(_ text: String, then: String = "Then click Continue.") -> String {
         let l = text.lowercased()

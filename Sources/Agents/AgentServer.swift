@@ -26,6 +26,8 @@ package final class AgentServer {
     let posts: PostCamera?
     /// The same: finds and fetches GIFs.
     let gifs: GifFinder?
+    /// The same: finds and fetches sounds.
+    let sounds: SoundFinder?
     /// The same: opens a take as it is now, to look at its layers.
     let opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))?
     /// Set for a quick answer: it may use only `QuickAsk.tools`, and what it shows goes here.
@@ -35,9 +37,10 @@ package final class AgentServer {
 
     /// `patience`: seconds to wait for the app to pick a note up.
     package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil,
-                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, posts: PostCamera? = nil, gifs: GifFinder? = nil, opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))? = nil, answering: QuickAsk.Show? = nil) {
+                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, posts: PostCamera? = nil, gifs: GifFinder? = nil, sounds: SoundFinder? = nil, opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))? = nil, answering: QuickAsk.Show? = nil) {
         self.posts = posts
         self.gifs = gifs
+        self.sounds = sounds
         self.opened = opened
         self.answering = answering
         desks = desk
@@ -180,6 +183,7 @@ package final class AgentServer {
         case "make_clip": return try await makeClip(given)
         case "capture_post": return try await capturePost(given)
         case "get_gif": return try await getGif(given)
+        case "find_sound": return try await findSound(given)
         case "show_clips": return try showClips(given)
         case "list_projects": return text(["projects": library().projects()], pretty: true)
         case "list_takes":

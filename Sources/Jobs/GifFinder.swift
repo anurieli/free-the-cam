@@ -92,8 +92,8 @@ package struct GifFinder: Sendable {
 
     private static func plain(_ s: String) -> String { s.replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(of: "\\u002F", with: "/").replacingOccurrences(of: "\\/", with: "/").replacingOccurrences(of: "\\u0026", with: "&") }
 
-    private struct Match { var whole: String, parts: [String], at: NSRange }
-    private static func matches(_ pattern: String, _ text: String, _ range: NSRange? = nil) -> [Match] {
+    struct Match { var whole: String, parts: [String], at: NSRange }
+    static func matches(_ pattern: String, _ text: String, _ range: NSRange? = nil) -> [Match] {
         guard let r = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return [] }
         let t = text as NSString
         return r.matches(in: text, range: range ?? NSRange(location: 0, length: t.length)).map { m in

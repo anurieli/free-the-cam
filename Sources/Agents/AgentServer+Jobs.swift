@@ -9,7 +9,7 @@ extension AgentServer {
     static let inAJob: [String: Bool] = [
         "list_projects": false, "list_takes": false, "get_transcript": false, "get_notes": false, "get_color": false, "get_layers": false, "list_versions": false, "search_footage": false, "list_ideas": false, "get_idea": false,
         "suggest_cuts": true, "apply_cuts": true, "restore": true, "add_stars": true, "rename_take": true, "add_note": true, "set_color": true, "set_layers": true, "place_captions": true,
-        "make_clip": false, "capture_post": false, "get_gif": false, "check_layers": false, "log_step": false, "may_spend": false, "ask_person": false, "finish_job": false, "get_job": false, "show_clips": false,
+        "make_clip": false, "capture_post": false, "get_gif": false, "find_sound": false, "check_layers": false, "log_step": false, "may_spend": false, "ask_person": false, "finish_job": false, "get_job": false, "show_clips": false,
     ]
 
     var isInAJob: Bool { desk?.mine != nil }
@@ -28,6 +28,7 @@ extension AgentServer {
             case "make_clip": isInAJob && clips != nil
             case "capture_post": isInAJob && posts != nil
             case "get_gif": isInAJob && gifs != nil
+            case "find_sound": isInAJob && sounds != nil
             case "check_layers": isInAJob && opened != nil
             default: true
             }
@@ -64,7 +65,7 @@ extension AgentServer {
                   "kind": about("string", "One word for what it is, like reel, short or carousel."), "title": about("string", "Its title, a few words.")].merging(inside ? [:] : ["folder": about("string", "Full path of the new folder in the take's exports that you made.")]) { $1 }, ["job", "summary", "kind"]),
             tool("get_job", "A job: what was asked, its state, the question or the answer, what it made and cost, and its last steps.", ["job": job], ["job"], reads: true),
             tool("list_jobs", "Lists jobs, newest first.", ["state": ["type": "string", "enum": Job.State.allCases.map(\.rawValue)] as [String: Any]], reads: true),
-        ] + (inside ? [Self.makeClip, Self.showClips, Self.capturePost, Self.getGif, Self.checkLayers] : [])
+        ] + (inside ? [Self.makeClip, Self.showClips, Self.capturePost, Self.getGif, Self.findSound, Self.checkLayers] : [])
     }
 
     /// nil: it's another tool.
