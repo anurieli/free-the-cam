@@ -345,7 +345,7 @@ final class CallModel: ObservableObject {
         later { [weak self] in
             guard let self, let offset = await self.offset() else { return }
             let parts = self.takes[id.take]?.parts ?? []
-            try? await store.change(take: id.take, guest: id.guest) { r in
+            _ = try? await store.change(take: id.take, guest: id.guest) { r in
                 if r.parts.isEmpty { r.parts = parts }
                 r.segment(id.part, id.segment) { g in if g.at == nil { g.at = (at - offset) / 1000 } }
             }
@@ -421,7 +421,7 @@ final class CallModel: ObservableObject {
         let store = storage(for: t.movie), guests = t.guests
         later { [weak self] in
             guard let parts = self?.takes[take]?.parts else { return }
-            for guest in guests { try? await store.change(take: take, guest: guest) { $0.parts = parts } }
+            for guest in guests { _ = try? await store.change(take: take, guest: guest) { $0.parts = parts } }
         }
     }
 

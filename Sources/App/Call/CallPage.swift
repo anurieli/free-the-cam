@@ -16,7 +16,7 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
     var onMessage: ((ToApp) -> Void)?
 
     /// In the app, or beside the sources when run from the repo. A release never looks there.
-    static var folder: URL? {
+    nonisolated static var folder: URL? {
         var all = [Bundle.main.resourceURL?.appendingPathComponent("Call")].compactMap { $0 }
         #if DEBUG
         all.append(URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/Call"))
@@ -25,8 +25,8 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
     }
 
     /// nil: the page isn't in the app.
-    init?() {
-        guard let folder = Self.folder else { return nil }
+    init?(files: URL? = CallPage.folder) {
+        guard let folder = files else { return nil }
         let config = WKWebViewConfiguration()
         // Guests play without a click.
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -88,7 +88,7 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
     // MARK: WKUIDelegate
 
     /// The camera and mic, for this page only.
-    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+    func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo,
                  type: WKMediaCaptureType) async -> WKPermissionDecision {
         frame.isMainFrame && origin.protocol == PageFiles.scheme && origin.host == PageFiles.host ? .grant : .deny
     }

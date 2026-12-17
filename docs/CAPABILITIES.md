@@ -177,7 +177,7 @@ A room of its own for two people. The Record room has none of this.
 
 | What | How | Status |
 |---|---|---|
-| Invite a guest with a link: each of you recorded on your own computer, picture and voice apart, theirs sent here during the call and put in the take, lined up by the Mac's clock | Add your guest, Invite With a Link. Settings, Calls | Links, passes, saving the pieces and lining them up tested. The call page tested in Chrome with a made-up camera, through a LiveKit server. Not built on a Mac yet, and not tried with a real call |
+| Invite a guest with a link: each of you recorded on your own computer, picture and voice apart, theirs sent here during the call and put in the take, lined up by the Mac's clock | Add your guest, Invite With a Link. Settings, Calls | Links, passes, saving the pieces and lining them up tested. The call page tested in Chrome with a made-up camera, through a LiveKit server. On a Mac, the page starts inside OpenCam and may use the camera. Not tried with a real call |
 | Record a Zoom, Meet or FaceTime call with the guest's voice as its own track | Add your guest, Share a Call's Window, in the Podcast room | Writing it in time with the mic through pauses tested with made-up sound. Not tried with a real call |
 | Keep the camera's settings when a call uses the same camera | By itself, from Record to Stop | Holding and letting go tested with a made-up camera. Not tried with a real call |
 | Add the video a guest recorded, lined up by sound or by a clap | Guest, Add Guest | Adding, removing and undo tested with made-up video. The panel not tried by hand |
