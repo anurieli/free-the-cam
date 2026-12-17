@@ -1,7 +1,7 @@
 import Foundation
 
 /// Downloads for a job, from any place on the internet. The app asks for each one itself, and only ever asks: it never sends a file, a form, a sign-in or a cookie.
-/// The job can't do this alone. What a program sends over a secure connection can't be seen from outside, so a door that let it through couldn't tell getting from sending. New in 1.93.
+/// The job can't do this alone. What a program sends over a secure connection can't be seen from outside, so a door that let it through couldn't tell getting from sending. New in 1.95.
 package struct JobWeb: Sendable {
     package struct Got: Sendable {
         /// The caller's to move or delete.

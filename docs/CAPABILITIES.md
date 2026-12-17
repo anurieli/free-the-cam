@@ -251,7 +251,8 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Duplicate or delete a blur | Right-click it | Duplicating tested, menu built |
 | Show which edges can be dragged, and the time while dragging | Mouse over a cut's edge or a blur | Built |
 | Write a note on the picture at the playhead, with an optional tag | Double-click the picture, `W`, or Note | Adding, undo and the empty and Esc cases tested, typing on the picture built |
-| Drag a note, resize it by a corner, or drag its edges on the Notes row | Drag it, or a dot, or its bar | Tested through the editor, mouse handling built |
+| Drag a note, also while typing it or recording, resize it by a corner or side, or drag its edges on the Notes row | Drag it, its edge or grip while typing, a dot, or its bar | On the picture tested with made-up mouse events in a window nobody sees. The bar tested through the editor |
+| Make a note smaller than its words and scroll in it. It never grows past 45% of the picture's height by itself | Drag a dot, then the wheel | Tested the same way, and looked at in pictures |
 | End a note at the playhead, or remove one just started | X on the note, or Delete | Tested |
 | Clear every showing note at once | Clear screen | Tested |
 | Tag a note, with a tooltip on each tag | Chips under the note, or right-click it | Tagging tested, chips and menu built |
@@ -429,7 +430,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 Write on the picture the moment you think of it. Recording goes on. The notes are in the take when you open it.
 
-- **Add a note while recording**: While you record, or while the take is paused, double-click the picture where the note should go. Type it and press Enter. Option or Shift Enter starts a new line, and Esc drops it. The note starts at the moment you double-clicked, however long you type. Under it you can pick a tag and where it goes. The recording keys wait while you type. Notes are only on your screen, never in the video.
+- **Add a note while recording**: While you record, or while the take is paused, double-click the picture where the note should go. Type it and press Enter. Option or Shift Enter starts a new line, and Esc drops it. The note starts at the moment you double-clicked, however long you type. Drag its edge, or the grip at its top, to move it. Under it you can pick a tag and where it goes. The recording keys wait while you type. Notes are only on your screen, never in the video.
 - **End a note while recording**: A note you wrote stays on the picture as a small label. Click End now on it, and the note stops at that moment. Recording goes on. If you don't, the note lasts until the take ends, and you can end it later in the editor.
 
 #### Marking mistakes
@@ -613,11 +614,11 @@ Write on the picture for whoever edits the video later. A note is never in the e
 - **Add a note, step by step**: 1. Open the take and go to where the note should show.
 2. Press W, or double-click the picture.
 3. Type what should go there, then press Enter.
-4. Drag it to move it. Drag a corner to resize it.
+4. Drag it to move it. Drag a dot to make it smaller or larger, and scroll in it if the words don't fit.
 5. Under it, click a tag like Photo, and where it goes, like Full screen.
 6. Play or move to where it should stop, and click End here under it.
 A note is never in the exported picture.
-- **Note** (`W`): Double-click the picture, press W, or click Note. Type what should go there, like “photo of my dog”, then press Enter. Long words wrap and the box grows, so you see it all. Option or Shift Enter starts a new line. Esc drops it. It shows from where you are, and you can drag it or its corners. Double-click a note to change its words.
+- **Note** (`W`): Double-click the picture, press W, or click Note. Type what should go there, like “photo of my dog”, then press Enter. The box grows with your words, up to about half the picture, and then they scroll. Option or Shift Enter starts a new line. Esc drops it. It shows from where you are. Drag it to move it, also while you type: by its edge, or the small grip at its top. Drag its dots to make it any size, as small as you like, and scroll in it to read the rest. Double-click a note to change its words.
 - **End a note** (`Delete`): A note lasts until the take ends, or until you end it. Play or move to where it should stop, click the note, and click End here in the strip under it. Or click the X on a note, or select it and press Delete. It stops at the playhead and stays on its bar under the timeline. Right after it starts, the X removes it instead. Right-click a note and choose End Here to stop it at the playhead without ever removing it.
 - **Tag a note**: Tell whoever edits what to put there. Click a tag under the note while you type or after, or right-click it and pick one. Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound, Zoom or Transition, or tags you made in Notes Settings. Hover a tag to see what it means. None is just a note: it still comes with the export, and whoever edits decides.
 - **Transition**: Opens your film with an effect over the whole picture, whatever its shape. Write a note where it should start, pick the Transition tag, then a style: Bar door, Fade, Blur or Push in. End the note where the film should be fully open. Click Use now, or let Make Overlays do it with the rest. OpenCam draws it, so it is as long as your note, to the frame. After that it is a layer: drag its ends, change its style or delete it.
@@ -843,7 +844,8 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.93**: Jobs can use the whole internet. Claude can open any public page and download pictures, videos and sounds for your video. It can only download, never upload, post or sign in.
+- **Version 1.95**: Jobs can use the whole internet. Claude can open any public page and download pictures, videos and sounds for your video. It can only download, never upload, post or sign in.
+- **Version 1.94**: Make a note as small as you like and put it at the side. Words that don't fit scroll. And you can drag a note right after you place it, while you type.
 - **Version 1.92**: Ask for a sound in a note, like Shia LaBeouf saying just do it, and Claude puts the real one on your video. Jobs no longer stop when Claude's sign-in has to be renewed.
 - **Version 1.91**: Captions, one word at a time. Or up to five rows, one word each. Small, medium or large, in four styles with their own fonts, and the words that matter are larger. Add Captions, in the Overlays tab, puts them on your whole video.
 - **Version 1.90**: Drop a clip where your take is split and it goes in between, and the rest plays later. Anywhere else it lies on top. While you drag, the timeline shows which one it will be.
