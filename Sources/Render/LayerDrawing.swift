@@ -175,6 +175,10 @@ extension LayerDraw {
             if let accent {
                 let look: [NSAttributedString.Key: Any] = [.init(kCTFontAttributeName as String): CTFontCreateWithName(accent.font as CFString, size * accent.scale, nil), .init(kCTForegroundColorAttributeName as String): accent.color]
                 for r in marks { made.addAttributes(look, range: r) }
+                // Room for the pill's sides, so it never touches the words beside it.
+                if accent.pill != nil {
+                    for r in marks { for i in [r.location - 1, r.location + r.length - 1] where i >= 0 { made.addAttribute(.init(kCTKernAttributeName as String), value: size * pillPad, range: NSRange(location: i, length: 1)) } }
+                }
             }
             return CTFramesetterCreateWithAttributedString(made)
         }
@@ -192,7 +196,6 @@ extension LayerDraw {
         let s = setter(low), need = CTFramesetterSuggestFrameSizeWithConstraints(s, CFRange(location: 0, length: 0), nil, CGSize(width: room.width, height: .greatestFiniteMagnitude), nil)
         let place = CGRect(x: (Double(w) - room.width) / 2, y: (Double(h) - need.height) / 2, width: room.width, height: need.height + 1)
         let frame = CTFramesetterCreateFrame(s, CFRange(location: 0, length: 0), CGPath(rect: place, transform: nil), nil)
-        if let pill = accent?.pill { pills(marks, in: frame, at: place.origin, size: low, color: pill, on: c) }
         // A soft shadow keeps it readable on a bright picture, and the glow is a second, light one.
         c.setShadow(offset: .init(width: 0, height: -low * 0.03), blur: low * 0.18, color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.75))
         CTFrameDraw(frame, c)
@@ -200,16 +203,54 @@ extension LayerDraw {
             c.setShadow(offset: .zero, blur: low * 0.3, color: CGColor(red: 1, green: 1, blue: 1, alpha: 0.55))
             CTFrameDraw(frame, c)
         }
+        if let pill = accent?.pill { onPills(pills(marks, in: frame, at: place.origin, size: low), color: pill, on: c) { CTFrameDraw(frame, c) } }
         return c.makeImage().map { CIImage(cgImage: $0) }
     }
 
-    /// A rounded rectangle behind each accent, drawn without a shadow, before the words.
-    private static func pills(_ accents: [NSRange], in frame: CTFrame, at origin: CGPoint, size: Double, color: CGColor, on c: CGContext) {
+    /// How far a pill goes past its word on each side, in shares of the text's size.
+    static let pillPad = 0.2
+
+    /// Fills `rects` as pills over the words already drawn, then `words` again only inside them: dark words on a pill have no shadow.
+    static func onPills(_ rects: [CGRect], color: CGColor, on c: CGContext, words: () -> Void) {
+        guard !rects.isEmpty else { return }
+        c.saveGState()
+        defer { c.restoreGState() }
+        c.setShadow(offset: .zero, blur: 0, color: nil)
+        c.setFillColor(color)
+        let path = CGMutablePath()
+        for r in rects { path.addPath(CGPath(roundedRect: r, cornerWidth: min(r.height * 0.3, r.width / 2), cornerHeight: r.height * 0.3, transform: nil)) }
+        c.addPath(path)
+        c.fillPath()
+        c.addPath(path)
+        c.clip()
+        words()
+    }
+
+    /// Where the letters of `range` start and end in `line`, without the room added around them. CTLine's own offsets land in the middle of that room.
+    private static func letters(_ range: NSRange, in line: CTLine) -> ClosedRange<Double>? {
+        var from = Double.infinity, to = -Double.infinity
+        for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+            let n = CTRunGetGlyphCount(run), all = CFRange(location: 0, length: 0)
+            guard n > 0, let value = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] else { continue }
+            var glyphs = [CGGlyph](repeating: 0, count: n), places = [CGPoint](repeating: .zero, count: n), index = [CFIndex](repeating: 0, count: n), wide = [CGSize](repeating: .zero, count: n)
+            CTRunGetGlyphs(run, all, &glyphs)
+            CTRunGetPositions(run, all, &places)
+            CTRunGetStringIndices(run, all, &index)
+            CTFontGetAdvancesForGlyphs(value as! CTFont, .horizontal, glyphs, &wide, n)
+            for i in 0..<n where NSLocationInRange(index[i], range) {
+                from = min(from, places[i].x)
+                to = max(to, places[i].x + wide[i].width)
+            }
+        }
+        return from < to ? from...to : nil
+    }
+
+    /// The rectangle behind each accent.
+    private static func pills(_ accents: [NSRange], in frame: CTFrame, at origin: CGPoint, size: Double) -> [CGRect] {
         let lines = CTFrameGetLines(frame) as! [CTLine]
         var origins = [CGPoint](repeating: .zero, count: lines.count)
         CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
-        c.setShadow(offset: .zero, blur: 0, color: nil)
-        c.setFillColor(color)
+        var out: [CGRect] = []
         for (line, at) in zip(lines, origins) {
             let span = CTLineGetStringRange(line), whole = NSRange(location: span.location, length: span.length)
             var ascent: CGFloat = 0, descent: CGFloat = 0, gap: CGFloat = 0
@@ -217,13 +258,12 @@ extension LayerDraw {
             for r in accents {
                 let part = NSIntersectionRange(r, whole)
                 guard part.length > 0 else { continue }
-                let x1 = CTLineGetOffsetForStringIndex(line, part.location, nil), x2 = CTLineGetOffsetForStringIndex(line, part.location + part.length, nil)
-                let padX = size * 0.2, padY = size * 0.02
-                let rect = CGRect(x: origin.x + at.x + min(x1, x2) - padX, y: origin.y + at.y - descent - padY, width: abs(x2 - x1) + padX * 2, height: ascent + descent + padY * 2)
-                c.addPath(CGPath(roundedRect: rect, cornerWidth: rect.height * 0.3, cornerHeight: rect.height * 0.3, transform: nil))
-                c.fillPath()
+                guard let span = letters(part, in: line) else { continue }
+                let padX = size * pillPad, padY = size * 0.02
+                out.append(CGRect(x: origin.x + at.x + span.lowerBound - padX, y: origin.y + at.y - descent - padY, width: span.upperBound - span.lowerBound + padX * 2, height: ascent + descent + padY * 2))
             }
         }
+        return out
     }
 }
 
@@ -237,7 +277,7 @@ package enum CaptionStyle: String, CaseIterable {
     package init(_ name: String?) { self = name.flatMap(CaptionStyle.init(rawValue:)) ?? .clean }
 
     /// How the accent words look in a kit.
-    struct Accent {
+    package struct Accent {
         let font: String, color: CGColor, scale: Double
         /// A rounded rectangle behind the accent.
         var pill: CGColor?
@@ -260,7 +300,7 @@ package enum CaptionStyle: String, CaseIterable {
         CGColor(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: 1)
     }
 
-    var accent: Accent? {
+    package var accent: Accent? {
         switch self {
         case .editorial: Accent(font: "InstrumentSerif-Italic", color: Self.rgb(0xE8C27A), scale: 1.15)
         case .magazine: Accent(font: "PlayfairDisplay-Italic", color: Self.rgb(0xFFFFFF), scale: 1.05)

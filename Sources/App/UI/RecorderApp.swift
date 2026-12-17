@@ -3,6 +3,7 @@ import Capture
 import Document
 import Editing
 import Interop
+import Render
 import SwiftUI
 
 struct RecorderApp: App {

@@ -165,24 +165,24 @@ final class StackedCaption: @unchecked Sendable {
             places.append((b, CGPoint(x: (Double(w) - b.width) / 2, y: top - b.ascent)))
             top -= b.ascent + b.descent + base * k * 0.1
         }
-        if let pill = accent.pill {
-            c.setShadow(offset: .zero, blur: 0, color: nil)
-            c.setFillColor(pill)
-            for (b, at) in places {
-                for r in b.accents {
-                    let x1 = CTLineGetOffsetForStringIndex(b.line, r.location, nil), x2 = CTLineGetOffsetForStringIndex(b.line, r.location + r.length, nil)
-                    let size = base * k, padX = size * 0.2, padY = size * 0.02
-                    let rect = CGRect(x: at.x + min(x1, x2) - padX, y: at.y - b.descent - padY, width: abs(x2 - x1) + padX * 2, height: b.ascent + b.descent + padY * 2)
-                    c.addPath(CGPath(roundedRect: rect, cornerWidth: rect.height * 0.3, cornerHeight: rect.height * 0.3, transform: nil))
-                    c.fillPath()
-                }
-            }
-        }
         // Only a soft shadow, to keep it readable on a bright picture.
         c.setShadow(offset: .init(width: 0, height: -base * k * 0.03), blur: base * k * 0.18, color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.75))
-        for (b, at) in places {
-            c.textPosition = at
-            CTLineDraw(b.line, c)
+        func draw() {
+            for (b, at) in places {
+                c.textPosition = at
+                CTLineDraw(b.line, c)
+            }
+        }
+        draw()
+        if let pill = accent.pill {
+            let size = base * k, padX = size * LayerDraw.pillPad, padY = size * 0.02
+            let rects = places.flatMap { b, at in
+                b.accents.map { r in
+                    let x1 = CTLineGetOffsetForStringIndex(b.line, r.location, nil), x2 = CTLineGetOffsetForStringIndex(b.line, r.location + r.length, nil)
+                    return CGRect(x: at.x + min(x1, x2) - padX, y: at.y - b.descent - padY, width: abs(x2 - x1) + padX * 2, height: b.ascent + b.descent + padY * 2)
+                }
+            }
+            LayerDraw.onPills(rects, color: pill, on: c, words: draw)
         }
         return c.makeImage().map { CIImage(cgImage: $0) }
     }
