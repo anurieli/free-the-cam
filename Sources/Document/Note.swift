@@ -66,8 +66,10 @@ package struct Note: Codable, Equatable, Identifiable {
     package var start: Double, end: Double?
     /// Shares of the frame, from its top left.
     package var x: Double, y: Double, width: Double, height: Double
+    /// The person set its size by dragging. Then the box stays that size and longer words scroll in it. Saved under `sized`, and left out when false. New in 1.92.
+    package var sized = false
 
-    private enum Keys: String, CodingKey { case id, text, tag, newTag, link, placement, style, start, end, x, y, width, height }
+    private enum Keys: String, CodingKey { case id, text, tag, newTag, link, placement, style, start, end, x, y, width, height, sized }
 
     package init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -85,6 +87,7 @@ package struct Note: Codable, Equatable, Identifiable {
         y = try c.decode(Double.self, forKey: .y)
         width = try c.decode(Double.self, forKey: .width)
         height = try c.decode(Double.self, forKey: .height)
+        sized = (try? c.decodeIfPresent(Bool.self, forKey: .sized)).flatMap { $0 } ?? false
     }
 
     package func encode(to encoder: Encoder) throws {
@@ -101,6 +104,7 @@ package struct Note: Codable, Equatable, Identifiable {
         try c.encode(y, forKey: .y)
         try c.encode(width, forKey: .width)
         try c.encode(height, forKey: .height)
+        if sized { try c.encode(true, forKey: .sized) }
     }
 
     package init(_ text: String = "", tag: Tag? = nil, start: Double, end: Double? = nil, x: Double, y: Double, width: Double = 0.3, height: Double = 0.12) {
@@ -114,11 +118,16 @@ package struct Note: Codable, Equatable, Identifiable {
         self.height = height
     }
 
-    /// Taller if the words need it, and still inside the frame. `height` is a share of the frame.
+    /// Taller if the words need it, and still inside the frame. `height` is a share of the frame. One the person sized stays as it is.
     package mutating func fit(height needed: Double?) {
-        guard let needed else { return }
+        guard let needed, !sized else { return }
         height = min(max(height, needed), 1)
         y = min(y, 1 - height)
+    }
+
+    /// Where another one is, and how big.
+    package mutating func take(box n: Note) {
+        (x, y, width, height, sized) = (n.x, n.y, n.width, n.height, n.sized)
     }
 
     /// A note typed while a take was recorded, once the take is `length` long. It still starts inside the take if Stop came right after it.

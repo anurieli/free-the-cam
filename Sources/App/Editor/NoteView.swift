@@ -22,6 +22,17 @@ enum NoteText {
         return lines * one + padding.height * 2 + 2
     }
 
+    /// A box grows with its words up to this much of the picture's height. Longer words scroll in it, so the picture stays in view.
+    static let most = 0.45
+
+    /// How tall a note's box is on a picture this tall: the size the person gave it, or what its words need, up to `most`.
+    static func box(_ note: Note, _ words: String, width: CGFloat, picture: CGFloat) -> CGFloat {
+        let one = height("A", width: width, picture: picture)
+        if note.sized { return min(max(note.height * picture, one), picture) }
+        let need = height(words, width: width, picture: picture), most = max(picture * most, one)
+        return need > most ? most : min(max(note.height * picture, need), picture)
+    }
+
     /// One line that fits, with an ellipsis if it doesn't.
     static func line(_ text: String, width: CGFloat, size: CGFloat = 11) -> String {
         let one = text.replacingOccurrences(of: "\n", with: " ")
@@ -99,12 +110,23 @@ extension Note {
 
     static let smallest = 0.04
 
-    /// A corner (0 or 1 across, 0 or 1 down) dragged to a place in the frame.
-    mutating func resize(corner gx: Int, _ gy: Int, to p: CGPoint) {
+    /// The smallest box a person can make, in points on the screen.
+    static let least = CGSize(width: 120, height: 60)
+
+    /// A corner (0 or 1 across, 0 or 1 down) or the middle of a side (0.5 for the way it doesn't move) dragged to a place in the frame.
+    /// `least` is the smallest it gets, as shares of the frame. One that is smaller already doesn't grow for it.
+    mutating func resize(corner gx: Double, _ gy: Double, to p: CGPoint, least: CGSize = CGSize(width: smallest, height: smallest)) {
         let px = min(max(Double(p.x), 0), 1), py = min(max(Double(p.y), 0), 1)
-        let x2 = x + width, y2 = y + height
-        if gx == 0 { x = min(px, x2 - Self.smallest); width = x2 - x } else { width = max(px - x, Self.smallest) }
-        if gy == 0 { y = min(py, y2 - Self.smallest); height = y2 - y } else { height = max(py - y, Self.smallest) }
+        let x2 = x + width, y2 = y + height, lw = min(Double(least.width), width), lh = min(Double(least.height), height)
+        if gx == 0 { x = min(px, x2 - lw); width = x2 - x } else if gx == 1 { width = max(px - x, lw) }
+        if gy == 0 { y = min(py, y2 - lh); height = y2 - y } else if gy == 1 { height = max(py - y, lh) }
+        sized = true
+    }
+
+    /// Moved this far, as shares of the frame, and still inside it.
+    mutating func move(_ dx: Double, _ dy: Double) {
+        x = min(max(x + dx, 0), max(0, 1 - width))
+        y = min(max(y + dy, 0), max(0, 1 - height))
     }
 }
 
@@ -205,6 +227,8 @@ private struct NoteBox: View {
     @State private var over = false
     /// What is typed so far. The box is as tall as it needs to be for it.
     @State private var draft: String
+    /// Where the box is in the window. A click on its edge while typing leaves it open.
+    @State private var place = CGRect.zero
 
     init(edit: EditorModel, note: Note, v: CGRect, typing: Bool, canEnd: Bool) {
         self.edit = edit
@@ -226,18 +250,39 @@ private struct NoteBox: View {
     /// No room under it for the tags.
     private var above: Bool { rect.maxY + chips.height > v.maxY }
 
-    /// Taller if the words need it, and inside the picture.
-    private var rect: CGRect {
-        let w = note.width * v.width
-        var h = note.height * v.height, y = v.minY + note.y * v.height
-        h = min(max(h, NoteText.height(typing ? draft : note.text, width: w, picture: v.height)), v.height)
-        y = max(v.minY, min(y, v.maxY - h))
-        return CGRect(x: v.minX + note.x * v.width, y: y, width: w, height: h)
+    private var rect: CGRect { box(note) }
+
+    /// As tall as it was made, or as its words need, and inside the picture.
+    private func box(_ n: Note) -> CGRect {
+        let w = n.width * v.width, h = NoteText.box(n, typing ? draft : n.text, width: w, picture: v.height)
+        return CGRect(x: v.minX + n.x * v.width, y: max(v.minY, min(v.minY + n.y * v.height, v.maxY - h)), width: w, height: h)
+    }
+
+    /// A drag starts from the box as it is seen. One that was saved taller than that could not move.
+    private func drag(_ change: (inout Note) -> Void) {
+        edit.dragNote(note.id) {
+            let r = box($0)
+            $0.y = (r.minY - v.minY) / v.height
+            $0.height = r.height / v.height
+            change(&$0)
+        }
+    }
+
+    private var moving: some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .named("notes"))
+            .onChanged { g in
+                if !typing { edit.selection = .note(note.id) }
+                drag { $0.move(g.translation.width / v.width, g.translation.height / v.height) }
+            }
+            .onEnded { _ in edit.endNoteDrag("Move Note") }
     }
     private var color: Color { kits.kit.color(note.tag) }
-    private static let corners = [(0, 0), (1, 0), (0, 1), (1, 1)]
+    /// The corners and the middles of the sides. A box too small for them all has only its corners.
+    static func grips(_ size: CGSize) -> [(Double, Double)] {
+        [(0, 0), (1, 0), (0, 1), (1, 1)] + (size.height >= 56 ? [(0, 0.5), (1, 0.5)] : []) + (size.width >= 100 ? [(0.5, 1)] : [])
+    }
 
-    private func place(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - v.minX) / v.width, y: (p.y - v.minY) / v.height) }
+    private func share(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - v.minX) / v.width, y: (p.y - v.minY) / v.height) }
 
     var body: some View {
         let r = rect
@@ -245,12 +290,9 @@ private struct NoteBox: View {
             RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.8))
             RoundedRectangle(cornerRadius: 6).stroke(on || typing ? .white : color, style: StrokeStyle(lineWidth: on ? 2 : 1.5, dash: on ? [] : [5, 3]))
             if typing {
-                NoteField(text: $draft, picture: v.height) { edit.finishNote(draft, height: r.height / v.height) } drop: { edit.cancelNote() }
+                NoteField(text: $draft, picture: v.height, stays: { place.insetBy(dx: -NoteFrame.outside, dy: -NoteFrame.outside).contains($0) }) { edit.finishNote(draft, height: r.height / v.height) } drop: { edit.cancelNote() }
             } else {
-                Text(note.text).font(.system(size: NoteText.size(v.height), weight: .semibold)).foregroundStyle(.white)
-                    .padding(.horizontal, NoteText.padding.width).padding(.vertical, NoteText.padding.height)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .clipped()
+                NoteWords(text: note.text, size: r.size, picture: v.height)
             }
             HStack(spacing: 3) {
                 if let tag = note.tag {
@@ -271,7 +313,9 @@ private struct NoteBox: View {
         }
         .frame(width: r.width, height: r.height)
         .contentShape(Rectangle())
-        .overlay { if on, !typing { handles(r) } }
+        .background { GeometryReader { geo in Color.clear.onAppear { place = geo.frame(in: .global) }.onChange(of: geo.frame(in: .global)) { _, now in place = now } } }
+        .overlay { if typing { NoteFrame(inside: r.minY - v.minY < NoteFrame.outside).gesture(moving) } }
+        .overlay { if on || typing { handles(r) } }
         .overlay(alignment: .topTrailing) {
             if (on || over) && !typing {
                 Button { edit.endNote(note.id) } label: {
@@ -307,15 +351,7 @@ private struct NoteBox: View {
         }
         .position(x: r.midX, y: r.midY)
         .onHover { over = $0 }
-        .gesture(typing ? nil : DragGesture(minimumDistance: 3, coordinateSpace: .named("notes"))
-            .onChanged { g in
-                edit.selection = .note(note.id)
-                edit.dragNote(note.id) {
-                    $0.x = min(max($0.x + g.translation.width / v.width, 0), 1 - $0.width)
-                    $0.y = min(max($0.y + g.translation.height / v.height, 0), 1 - $0.height)
-                }
-            }
-            .onEnded { _ in edit.endDrag("Move Note") })
+        .gesture(typing ? nil : moving)
         .onTapGesture(count: 2) { if !typing { edit.editNote(note.id) } }
         .onTapGesture { if !typing { edit.selection = .note(note.id) } }
         .pointer(typing ? nil : .move)
@@ -324,20 +360,113 @@ private struct NoteBox: View {
     }
 
     private func handles(_ r: CGRect) -> some View {
-        ZStack {
-            ForEach(Self.corners.indices, id: \.self) { i in
-                let (gx, gy) = Self.corners[i]
+        let grips = Self.grips(r.size)
+        return ZStack {
+            ForEach(grips.indices, id: \.self) { i in
+                let (gx, gy) = grips[i]
                 Circle().fill(.white).frame(width: 10, height: 10).shadow(radius: 2)
                     .frame(width: 18, height: 18).contentShape(Rectangle())
-                    .highPriorityGesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("notes"))
+                    .highPriorityGesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("notes"))
                         .onChanged { g in
-                            let p = place(g.location)
-                            edit.dragNote(note.id) { $0.resize(corner: gx, gy, to: p) }
+                            let p = share(g.location), least = CGSize(width: Note.least.width / v.width, height: Note.least.height / v.height)
+                            drag { $0.resize(corner: gx, gy, to: p, least: least) }
                         }
-                        .onEnded { _ in edit.endDrag("Resize Note") })
-                    .pointer(.resize(Double(gx), Double(gy)))
-                    .position(x: gx == 0 ? 0 : r.width, y: gy == 0 ? 0 : r.height)
+                        .onEnded { _ in edit.endNoteDrag("Resize Note") })
+                    .pointer(.resize(gx, gy))
+                    .position(x: gx * r.width, y: gy * r.height)
             }
+        }
+    }
+}
+
+/// A note's words. More than its box has room for scroll with the wheel, with a bar that shows there is more.
+/// Not a ScrollView: that keeps the mouse to itself, and the note could not be dragged by its words.
+private struct NoteWords: View {
+    let text: String
+    let size: CGSize
+    let picture: CGFloat
+    @StateObject private var wheel = NoteWheel()
+
+    var body: some View {
+        let tall = NoteText.height(text, width: size.width, picture: picture), most = tall > size.height + 1 ? tall - size.height : 0, at = min(wheel.at, most)
+        Text(text).font(.system(size: NoteText.size(picture), weight: .semibold)).foregroundStyle(.white)
+            .padding(.horizontal, NoteText.padding.width).padding(.vertical, NoteText.padding.height)
+            .frame(width: size.width, alignment: .topLeading)
+            .fixedSize(horizontal: false, vertical: true)
+            .offset(y: -at)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(alignment: .topTrailing) {
+                if most > 0 {
+                    let room = size.height - 16, bar = max(12, room * size.height / tall)
+                    Capsule().fill(.white.opacity(0.55)).frame(width: 3, height: bar)
+                        .offset(x: -2, y: 8 + (room - bar) * at / most).allowsHitTesting(false)
+                }
+            }
+            .background { GeometryReader { geo in Color.clear.onAppear { wheel.place = geo.frame(in: .global) }.onChange(of: geo.frame(in: .global)) { _, now in wheel.place = now } } }
+            .onAppear { wheel.most = most; wheel.listen() }
+            .onChange(of: most) { _, now in wheel.most = now }
+            .onDisappear { wheel.stop() }
+    }
+}
+
+/// Takes the wheel while the mouse is over a note with more words than fit.
+@MainActor
+final class NoteWheel: ObservableObject {
+    @Published private(set) var at: CGFloat = 0
+    var most: CGFloat = 0 { didSet { if at > most { at = most } } }
+    /// In the window, from its top left.
+    var place = CGRect.zero
+    private var events: Any?
+
+    func listen() {
+        guard events == nil else { return }
+        events = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let self, let tall = event.window?.contentView?.bounds.height else { return event }
+            let p = event.locationInWindow, lines = event.hasPreciseScrollingDeltas ? 1.0 : 12.0
+            return self.scroll(event.scrollingDeltaY * lines, at: CGPoint(x: p.x, y: tall - p.y)) ? nil : event
+        }
+    }
+
+    func stop() {
+        if let events { NSEvent.removeMonitor(events) }
+        events = nil
+    }
+
+    /// Whether it was this note's to take.
+    func scroll(_ by: CGFloat, at p: CGPoint) -> Bool {
+        guard most > 0, place.contains(p) else { return false }
+        at = min(max(at - by, 0), most)
+        return true
+    }
+}
+
+/// Around a note while it is typed, where the words take the mouse: a band to drag it by, with a small grip at the top that shows it.
+struct NoteFrame: View {
+    /// How far the band reaches outside the box. It takes a little of the inside too.
+    static let outside: CGFloat = 9
+    /// At the top of the picture there is no room over the box, so the grip is in its edge.
+    var inside = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let out = CGRect(origin: .zero, size: geo.size).insetBy(dx: -Self.outside, dy: -Self.outside)
+            ZStack {
+                Capsule().fill(.white).frame(width: 36, height: 6).shadow(radius: 2).position(x: geo.size.width / 2, y: inside ? 3 : -3)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Band(out: out), eoFill: true)
+        }
+        .pointer(.move)
+        .help("Drag to move the note")
+    }
+
+    private struct Band: Shape {
+        let out: CGRect
+        func path(in rect: CGRect) -> Path {
+            var p = Path(out)
+            p.addRect(rect.insetBy(dx: 3, dy: 3))
+            return p
         }
     }
 }
@@ -355,27 +484,55 @@ struct NoteField: View {
     @State private var clicks: Any?
 
     var body: some View {
-        TextField("Write a note", text: $text, axis: .vertical)
-            .lineLimit(1...40)
-            .textFieldStyle(.plain).font(.system(size: NoteText.size(picture), weight: .semibold)).foregroundStyle(.white)
-            .focused($focused)
-            .padding(.horizontal, NoteText.padding.width).padding(.vertical, NoteText.padding.height)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .onSubmit(keep)
-            .onExitCommand(perform: drop)
-            .onChange(of: focused) { _, now in if !now { keep() } }
-            .onAppear {
-                focused = true
-                clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { event in
-                    if event.type == .keyDown { return Self.newLine(event) ? nil : event }
-                    let hit = event.window?.contentView.flatMap { $0.hitTest($0.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) }
-                    let at = event.locationInWindow, tall = event.window?.contentView?.bounds.height ?? 0
-                    if !(hit is NSText || hit is NSTextField), !stays(CGPoint(x: at.x, y: tall - at.y)) { DispatchQueue.main.async(execute: keep) }
-                    return event
-                }
+        // Longer words than the box has room for scroll in it.
+        ScrollView(.vertical) {
+            TextField("Write a note", text: $text, axis: .vertical)
+                .lineLimit(1...)
+                .textFieldStyle(.plain).font(.system(size: NoteText.size(picture), weight: .semibold)).foregroundStyle(.white)
+                .focused($focused)
+                .padding(.horizontal, NoteText.padding.width).padding(.vertical, NoteText.padding.height)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        // A bar would take room from the words, and they would wrap another way than in the finished note.
+        .scrollIndicators(.never)
+        .onSubmit(keep)
+        .onExitCommand(perform: drop)
+        .onChange(of: focused) { _, now in if !now { keep() } }
+        .onAppear {
+            focused = true
+            clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { event in
+                if event.type == .keyDown { return Self.newLine(event) ? nil : event }
+                let hit = event.window?.contentView.flatMap { $0.hitTest($0.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) }
+                let at = event.locationInWindow, tall = event.window?.contentView?.bounds.height ?? 0
+                if !(hit is NSText || hit is NSTextField), !stays(CGPoint(x: at.x, y: tall - at.y)) { DispatchQueue.main.async(execute: keep) }
+                return event
             }
-            .onDisappear { if let clicks { NSEvent.removeMonitor(clicks) } }
-            .howTo(help)
+        }
+        .onDisappear { if let clicks { NSEvent.removeMonitor(clicks) } }
+        .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)) { note in
+            guard let words = note.object as? NSTextView else { return }
+            // Once the field is as tall as its words.
+            DispatchQueue.main.async { if focused, words.window?.firstResponder === words { Self.showCaret(words) } }
+        }
+        .howTo(help)
+    }
+
+    /// Scrolls the box so the caret is in it. The field grows with its words, so it never scrolls by itself.
+    static func showCaret(_ words: NSTextView) {
+        guard let scroll = words.enclosingScrollView, let layout = words.layoutManager, let box = words.textContainer else { return }
+        let range = words.selectedRange(), length = (words.string as NSString).length
+        guard range.length == 0 else { return }
+        layout.ensureLayout(for: box)
+        var line = range.location >= length && layout.extraLineFragmentTextContainer != nil ? layout.extraLineFragmentRect
+            : layout.numberOfGlyphs == 0 ? .zero : layout.lineFragmentRect(forGlyphAt: min(layout.glyphIndexForCharacter(at: range.location), layout.numberOfGlyphs - 1), effectiveRange: nil)
+        guard line.height > 0, let page = scroll.documentView else { return }
+        line = page.convert(line.offsetBy(dx: words.textContainerOrigin.x, dy: words.textContainerOrigin.y), from: words).insetBy(dx: 0, dy: -NoteText.padding.height)
+        let seen = scroll.contentView.bounds
+        let top = line.minY < seen.minY ? line.minY : line.maxY > seen.maxY ? line.maxY - seen.height : seen.minY
+        guard top != seen.minY else { return }
+        scroll.contentView.scroll(to: NSPoint(x: seen.minX, y: max(0, min(top, page.frame.height - seen.height))))
+        scroll.reflectScrolledClipView(scroll.contentView)
     }
 
     /// Shift Enter makes a new line. macOS only does it with Option, and would keep the note.
