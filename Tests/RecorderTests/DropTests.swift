@@ -262,7 +262,7 @@ final class DropTests: XCTestCase {
     }
 }
 
-private final class MadeUpDrag: NSObject, NSDraggingInfo {
+final class MadeUpDrag: NSObject, NSDraggingInfo {
     let draggingPasteboard: NSPasteboard, draggingLocation: NSPoint
     weak var draggingDestinationWindow: NSWindow?
     init(_ board: NSPasteboard, _ at: NSPoint, _ window: NSWindow) { (draggingPasteboard, draggingLocation, draggingDestinationWindow) = (board, at, window) }

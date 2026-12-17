@@ -50,7 +50,7 @@ extension EditorModel {
 
     /// Each recording in `media`, in the order of `voiceFiles`, with its own mic file when it has one.
     private nonisolated static func recordings(_ media: EditMedia) -> [(media: EditMedia, wav: URL?)] {
-        ([media] + media.fills.keys.sorted().compactMap { media.fills[$0] } + media.more.compactMap(\.media)).filter(\.hasVoice).map { ($0, EditMedia.wav(of: $0.movie)) }
+        ([media] + media.fills.keys.sorted().compactMap { media.fills[$0] } + media.more.compactMap(\.media)).filter(\.hasVoice).map { ($0, $0.wav) }
     }
 
     /// The voice each recording in `media` would have with `choice`, in the order of `voiceFiles`.
@@ -335,7 +335,7 @@ extension EditorModel {
     func prepareClean() {
         guard canSound, !closed, let media else { return }
         let wavs = ([media] + media.fills.keys.sorted().compactMap { media.fills[$0] } + media.more.compactMap(\.media))
-            .filter(\.hasVoice).compactMap { EditMedia.wav(of: $0.movie) }
+            .filter(\.hasVoice).compactMap(\.wav)
         let before = voicePrep, making = voiceWork
         voicePrep = Task.detached(priority: .utility) {
             await before?.value

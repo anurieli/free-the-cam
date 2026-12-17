@@ -109,7 +109,7 @@ package struct LayerMedia {
     }
 
     /// A picture file, upright and decoded, at most as wide as a 4K frame. nil: it isn't one.
-    private static func picture(_ url: URL) -> CIImage? {
+    static func picture(_ url: URL) -> CIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
@@ -140,6 +140,34 @@ package extension EditMedia {
     }
 
     func layerMedia(_ l: Layer) -> LayerMedia? { LayerMedia.key(l).flatMap { layers[$0] } }
+
+    /// Opens footage that was put in. `original`: for an export, only the real file will do. Throws why not, in words for the person.
+    static func openFootage(_ name: String, near movie: URL, original: Bool, assets: any LayerAssets = LayerLibrary.assets) async throws -> EditMedia {
+        let place = Timeline.Fill.footage(name)
+        var url: URL?, small = false, why = "Its file is not in the project any more. Drop it in again, or delete it."
+        if let id = place.clip {
+            switch await assets.clip(id, original: original) {
+            case let .file(file, light): (url, small) = (file, light)
+            case let .missing(reason): why = reason
+            }
+        } else if let asset = place.asset { url = Layer.find(asset, near: movie) }
+        guard var url, FileManager.default.fileExists(atPath: url.path) else { throw LayerProblem(label: name, why: why) }
+        if original, small { throw LayerProblem(label: name, why: "Only a small copy of it is here. Connect the drive its original is on.") }
+        if ProjectAssets.kind(url) == .picture { url = try await StillMovie.make(from: url) }
+        var media = try await EditMedia.open(movie: url, wav: nil)
+        guard media.hasPicture else { throw LayerProblem(label: name, why: "Its file, \(url.lastPathComponent), can't be opened.") }
+        media.isFootage = true
+        media.isSmall = small
+        return media
+    }
+
+    /// Footage in the video that can't be exported as it is. Left out, everything after it would play earlier.
+    func footageProblems(_ t: Timeline) -> [LayerProblem] {
+        t.cuts.filter { $0.on && $0.gone != true }.compactMap { cut in
+            guard let file = cut.fill?.file, Timeline.Fill.isFootage(file), fills[file]?.isSmall != false else { return nil }
+            return .init(label: cut.why, why: fills[file] == nil ? "Its file can't be found. Connect the drive it is on, or delete it." : "Only a small copy of it is here. Connect the drive its original is on.")
+        }
+    }
 
     /// Layers that can't be exported as they are, by start. Nothing is ever left out of a video, or shown small, without a word.
     func layerProblems(_ t: Timeline) -> [LayerProblem] {

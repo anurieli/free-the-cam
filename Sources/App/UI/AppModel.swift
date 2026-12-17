@@ -1439,7 +1439,11 @@ final class AppModel: ObservableObject {
     }
 
     private func raw(_ elsewhere: Bool, _ done: ((URL) -> Void)?) {
-        guard let edit, let raw = edit.raw, !exporting else { return }
+        guard let edit, edit.media != nil, !exporting else { return }
+        if edit.hasFootage, !edit.hasOriginals { return edit.openOriginals { [weak self] in self?.raw(elsewhere, done) } }
+        let media = edit.hasFootage ? edit.takeOriginals() : edit.media
+        if let lost = media?.footageProblems(edit.timeline).first { return problem = lost.localizedDescription }
+        guard let raw = edit.raw(media) else { return }
         var place = Package.of(edit.take.movie)?.appendingPathComponent("exports") ?? edit.take.folder
         if elsewhere {
             guard let chosen = pickFolder() else { return }
