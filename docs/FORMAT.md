@@ -285,7 +285,7 @@ One JSON object on each line with `at` (time), `action` (`cleanUp`, `repeats`, `
 
 ### Overlays, `overlays/`
 
-Two Markdown files the message from Make Overlays with Claude points Claude at. `instructions.md` is how the person wants overlays made; `lessons.md` is every note given on a result, one dated line each, newest first, added by Claude. The app writes each only when it is missing, with a starting text, and never writes over one. New in 1.53.
+Two Markdown files Make Overlays and Copy Finished Video for Claude point Claude at. `instructions.md` is how the person wants overlays made; `lessons.md` is every note given on a result, one dated line each, newest first, added by Claude. The app writes each only when it is missing, with a starting text, and never writes over one. New in 1.53.
 
 ### Jobs, `jobs/`
 

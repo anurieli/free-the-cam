@@ -165,7 +165,7 @@ struct EditorHeader: View {
 
     @ViewBuilder private var overlays: some View {
         if edit.timeline.notes?.isEmpty == false {
-            Button(model.jobs.block == nil ? "Make Overlays" : "Make Overlays with Claude") { model.makeOverlays() }
+            Button("Make Overlays") { model.makeOverlays() }
                 .buttonStyle(.pill).fixedSize().focusable(false).disabled(model.exporting).help(HelpCatalog.tip("Overlays"))
         }
     }
@@ -236,7 +236,8 @@ private struct ExportMenu: View {
                 Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")
             }
             Section("For an AI agent") {
-                Button(model.jobs.block == nil ? "Make Overlays" : "Make Overlays with Claude") { model.makeOverlays() }.help(HelpCatalog.tip("Overlays"))
+                Button("Make Overlays") { model.makeOverlays() }.help(HelpCatalog.tip("Overlays"))
+                Button("Copy Finished Video for Claude") { model.copyFinishedHandoff() }.help(HelpCatalog.tip("Copy finished video for Claude"))
                 Button("Copy Raw Files for Claude") { model.copyRawHandoff() }.help(HelpCatalog.tip("Copy raw files for Claude"))
                 AISettingsButton(page: .overlays) { Text("AI Settings...") }
             }

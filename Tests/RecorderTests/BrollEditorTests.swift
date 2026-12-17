@@ -131,18 +131,6 @@ final class BrollEditorTests: XCTestCase {
         XCTAssertEqual(MakeClip.seconds(.over(.init(start: 1, end: 60), ""), 3...15), 15)
     }
 
-    func testTheOverlayJobHasTheNotesInRecordingTimes() throws {
-        var t = Timeline()
-        t.cuts = [.init(start: 0, end: 10, why: "Mine")]
-        t.notes = [Note("Second", start: 20.25, x: 0, y: 0), Note("Logo of the shop", start: 12.5, end: 15, x: 0, y: 0), Note("", start: 1, x: 0, y: 0)]
-        let s = AppModel.overlaySentence(t, general: "Keep it calm", length: 30)
-        XCTAssertTrue(s.contains("12.5 to 15.0 seconds: Logo of the shop"), "in the recording, whatever is cut: \(s)")
-        XCTAssertLessThan(try XCTUnwrap(s.range(of: "Logo")).lowerBound, try XCTUnwrap(s.range(of: "Second")).lowerBound)
-        XCTAssertTrue(s.contains("set_layers"))
-        XCTAssertTrue(s.contains("Keep it calm"))
-        XCTAssertFalse(AppModel.overlaySentence(Timeline(), general: "", length: 30).contains("notes"))
-    }
-
     // MARK: Pictures
 
     /// Pictures of the panel when BROLL_UI names a folder. Never on the screen.

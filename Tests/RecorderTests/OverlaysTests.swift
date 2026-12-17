@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Document
 @testable import Recorder
@@ -22,14 +23,79 @@ final class OverlaysTests: XCTestCase {
         for text in [TrainingFolder.instructionsText, TrainingFolder.lessonsText] { XCTAssertNil(text.rangeOfCharacter(from: CharacterSet(charactersIn: "\u{2013}\u{2014}"))) }
     }
 
-    /// A click never goes quiet: it says why not, asks, says it copied, or starts.
+    /// A click never goes quiet, and never makes a finished video instead.
     func testWhatAClickDoes() {
-        let step = AppModel.overlayStep
-        XCTAssertEqual(step(nil, true, false), .start)
-        XCTAssertEqual(step(nil, false, false), .ask, "off is never a quiet copy")
-        XCTAssertEqual(step(nil, true, true), .copy)
-        XCTAssertEqual(step(nil, false, true), .copy, "turning jobs on wouldn't help without Claude Code")
-        for isOn in [true, false] { for noClaude in [true, false] { XCTAssertEqual(step("Later", isOn, noClaude), .wait("Later")) } }
+        XCTAssertEqual(AppModel.overlayStep(wait: nil, noClaude: false), .check)
+        XCTAssertEqual(AppModel.overlayStep(wait: nil, noClaude: true), .noClaude)
+        for noClaude in [true, false] { XCTAssertEqual(AppModel.overlayStep(wait: "Later", noClaude: noClaude), .wait("Later")) }
+    }
+
+    private var movie: URL { URL(fileURLWithPath: "/tmp/REC_1.mov") }
+
+    private var noted: Timeline {
+        var t = Timeline()
+        t.cuts = [.init(start: 0, end: 10, why: "Mine")]
+        var logo = Note(" Logo of the shop ", start: 12.5, end: 15, x: 0.02, y: 0.02)
+        logo.tag = .logo
+        logo.link = "https://example.com/logo"
+        logo.placement = .beside
+        var bare = Note("", start: 18, end: 19, x: 0, y: 0)
+        bare.tag = .zoom
+        t.notes = [Note("Second", start: 20.25, x: 0, y: 0), logo, bare, Note("", start: 25, x: 0, y: 0), Note("Gone", start: 1, end: 3, x: 0, y: 0)]
+        t.generalNotes = "Keep it calm"
+        return t
+    }
+
+    func testClaudeGetsEveryPartOfEveryNote() throws {
+        let brief = OverlayBrief(noted, take: movie, length: 30), s = brief.sentence
+        XCTAssertTrue(s.contains("12.5 to 15.0 seconds: Logo of the shop\n"), "in the recording, whatever is cut: \(s)")
+        XCTAssertEqual(brief.sent.count, 3)
+        for item in brief.sent {
+            for part in [item.times, item.text, item.tagName, item.meaning, item.link, item.placement?.name, item.place].compactMap({ $0 }) where !part.isEmpty { XCTAssertTrue(s.contains(part), part) }
+        }
+        for part in ["Tag: Logo. Show a logo here.", "Link: https://example.com/logo", "Beside me", "top left (x 0.02", "Tag: Zoom", "20.2", "Keep it calm", "set_layers", "only what is asked for"] { XCTAssertTrue(s.contains(part), part) }
+        XCTAssertLessThan(try XCTUnwrap(s.range(of: "Logo of")).lowerBound, try XCTUnwrap(s.range(of: "Second")).lowerBound)
+    }
+
+    func testNotesClaudeCantUseAreShownAndNotSent() {
+        let brief = OverlayBrief(noted, take: movie, length: 30)
+        XCTAssertEqual(brief.items.map(\.skip), [.cut, nil, nil, nil, .empty])
+        XCTAssertFalse(brief.sentence.contains("Gone"))
+        XCTAssertTrue(brief.sentence.contains("Leave those"))
+    }
+
+    func testNothingWrittenIsNothingToStart() {
+        // The template nobody filled in isn't words of the person's.
+        let none = OverlayBrief(Timeline(), take: movie, length: 30)
+        XCTAssertTrue(none.isEmpty)
+        XCTAssertFalse(none.sentence.contains("Captions:"))
+        var t = Timeline()
+        t.generalNotes = "Captions all the way through"
+        let whole = OverlayBrief(t, take: movie, length: 30)
+        XCTAssertFalse(whole.isEmpty)
+        XCTAssertTrue(whole.sentence.contains("For the whole video:\nCaptions all the way through"))
+    }
+
+    /// Pictures of the page, when a folder for them is given. No window is ever shown.
+    @MainActor func testPicturesOfThePage() async throws {
+        guard let out = ProcessInfo.processInfo.environment["OVERLAY_SHOTS"] else { throw XCTSkip("OVERLAY_SHOTS is not set") }
+        for (name, brief) in [("notes", OverlayBrief(noted, take: movie, length: 30)), ("none", OverlayBrief(Timeline(), take: movie, length: 30))] {
+            let view = OverlaySheet(brief: brief, kit: .standard, turnsOn: name == "notes", start: {}, close: {})
+                .foregroundStyle(.white).buttonStyle(.pill).background(Color(white: 0.13)).fixedSize()
+            let host = NSHostingView(rootView: view)
+            host.frame = NSRect(origin: .zero, size: host.fittingSize)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(500))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("overlays-\(name).png"))
+            XCTAssertFalse(window.isVisible)
+            window.close()
+        }
     }
 
     func testPromptPointsAtTheFilesAndWhereTheResultGoes() throws {

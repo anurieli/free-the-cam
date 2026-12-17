@@ -78,7 +78,7 @@ package struct FinishedPackage {
     }
 
     /// Where on the picture, in words.
-    static func place(_ n: Note) -> String {
+    package static func place(_ n: Note) -> String {
         func part(_ c: Double, _ low: String, _ middle: String, _ high: String) -> String { c < 1.0 / 3 ? low : c > 2.0 / 3 ? high : middle }
         let across = part(n.x + n.width / 2, "left", "middle", "right"), down = part(n.y + n.height / 2, "top", "middle", "bottom")
         let where_ = across == "middle" && down == "middle" ? "middle" : [down == "middle" ? nil : down, across == "middle" ? nil : across].compactMap { $0 }.joined(separator: " ")
