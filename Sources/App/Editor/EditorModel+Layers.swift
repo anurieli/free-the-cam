@@ -13,6 +13,9 @@ final class Laying {
     /// The same for footage that was put in between parts, and which of it was looked for.
     fileprivate var footage: [String: EditMedia] = [:], sought = Set<String>()
     fileprivate var shown = Date.distantPast, next: Task<Void, Never>?
+    /// Where faces are in this take, and captions being placed by them.
+    let faces = FaceFinder()
+    var placing: Task<Void, Never>?
     /// The clip that is being dragged from the library.
     var carried: Cover?
     /// The same for something in the project's assets, also a picture.

@@ -256,9 +256,12 @@ private struct LayerSettings: View {
                         }
                     }
                     if edit.captions.count > 1 {
-                        Button("Use for All \(edit.captions.count) Captions") { edit.lookOfAllCaptions(edit.look(of: layer)) }.focusable(false).help("Gives every caption this style, size and way of showing. Undo takes it back.")
+                        Button("Use for All \(edit.captions.count) Captions") { edit.lookOfAllCaptions(edit.look(of: layer)) }.focusable(false).help("Gives every caption this style, size and way of showing. Each stays where it is. Undo takes it back.")
                     }
                 } else { size }
+                if edit.captions.count > 1 {
+                    Button("Put All Captions Here") { edit.putAllCaptions(where: layer.id) }.focusable(false).howTo("Where captions go", "Drag this one where you want it, then click this. Every caption goes to the same place. Undo takes it back.")
+                }
                 enter
                 if layer.asset != nil, !layer.clipIsCurrent { note("The app writes these words itself now, since they changed. Ask Claude to make its animation again if you want it back.") }
             case .broll:

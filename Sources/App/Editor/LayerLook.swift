@@ -47,6 +47,11 @@ struct LayerMenu: View {
     let id: String
 
     var body: some View {
+        if edit.timeline.layer(id)?.kind == .caption {
+            if edit.captions.count > 1 { Button("Put All Captions Here") { edit.putAllCaptions(where: id) } }
+            Menu("Place") { ForEach(CaptionPlace.allCases, id: \.self) { p in Button(p.name) { edit.placeCaption(id, at: p) } } }
+            Divider()
+        }
         Button("Duplicate") { edit.duplicateLayer(id) }
         Button("Delete") { edit.deleteLayer(id) }
     }

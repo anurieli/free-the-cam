@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.96 (2026-12-17)
+
+- Captions go where you want them. Pick a Place in the Overlays tab: Smart, Bottom, Middle, Top, Left of me or Right of me. It works with Add Captions and Change All (ARI-732).
+- Smart finds your face in the video, on this Mac. The words go just under your chin, or beside your head where there is more room, and never over your face or another picture.
+- Put All Captions Here: drag one caption where you want it, right-click it, and every caption goes there. One Undo takes it back. Place, in the same menu, moves only that one.
+- Captions that are there already stay where they are until you pick a place.
+- For agents: `place_captions` moves all captions or some, and OpenCam works out where they go.
+
 ## 1.95 (2026-12-17)
 
 - Jobs can use the whole public internet. Claude can open any page and download any picture, video or sound for your video, and tries another site when one doesn't work (ARI-734).
