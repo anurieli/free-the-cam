@@ -2,6 +2,29 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.89 (2026-12-17)
+
+- Ask for a GIF or a meme in a note, and Claude gets the real one from GIPHY, Tenor or the web. It moves on your video, and plays again until the note ends (ARI-715).
+- A GIF you add yourself moves too. Before, it stood still on its first picture. See-through parts stay see-through.
+- Say what to change works again: clicks in the box and on its arrow never got through. The same went for the box where you answer Claude. If Claude can't start, it says why under the box, and what you typed stays.
+- A change to overlays is made on your take: Claude moves or remakes what you said, and leaves the rest.
+- In Jobs and on Home, a job with overlays shows a frame of your video with them on it, with a short title like "Overlays on Return in motion". Jobs from before this version do too.
+- Home shows the whole frame of a wide video under To review. It used to cut the sides off, and the overlays with them.
+- For agents: `get_gif`.
+
+## 1.87 (2026-12-17)
+
+- The handles that resize the editor are easy to see: between the words and the video, between the video and Footage, and above the timeline. They light up under the mouse and while you drag, and there is more room to grab them (ARI-718).
+- Double-click the handle above the timeline for its usual height, as with the others.
+- In a small window the Footage panel covered its own handle. It no longer does.
+
+## 1.86 (2026-12-17)
+
+- Projects are folders across the top of the Cutting room: All Takes, Unsorted and each project, with how many takes are in it. Click one to see its takes. The small project button there is gone; Record still has it.
+- All Takes lists every take in every project, newest first, and each card says which project it is in. New takes still go to the project you picked.
+- Drag a take onto a folder to move it there. With several selected, dragging one of them moves them all. Move back undoes it.
+- Right-click a folder to rename it, show it in Finder or move it to the Trash. New Project is at the end of the row.
+
 ## 1.85 (2026-12-17)
 
 - Transition is a tag for notes, with four styles: Bar door, Fade, Blur and Push in. OpenCam draws it over the whole finished frame, in any shape, on top of everything, for exactly as long as the note. Use now puts it on at once, and Make Overlays does it with the rest (ARI-715).
@@ -9,12 +32,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - A job can't finish before it has looked at your video with its overlays on it. OpenCam also checks by itself for soft pictures, graphics that don't cover the frame and overlays that a note hides. What is left over is in the job's summary, whatever Claude says.
 - Claude can't lay anything that no note asked for, unless you wrote notes for the whole video.
 - The job's page plays your take with the overlays on it and says how many there are, with Open in Cutting room. It no longer says that no video was made.
-- Ask for a GIF or a meme in a note, and Claude gets the real one from GIPHY, Tenor or the web. It moves on your video, and plays again until the note ends (ARI-715).
-- A GIF you add yourself moves too. Before, it stood still on its first picture. See-through parts stay see-through.
-- Say what to change works again: clicks in the box and on its arrow never got through. The same went for the box where you answer Claude. If Claude can't start, it says why under the box, and what you typed stays.
-- A change to overlays is made on your take: Claude moves or remakes what you said, and leaves the rest.
-- In Jobs and on Home, a job with overlays shows a frame of your video with them on it, with a short title like "Overlays on Return in motion". Jobs from before this version do too.
-- For agents: `check_layers`, `capture_post` and `get_gif`, and the layer kind `transition`.
+- For agents: `check_layers` and `capture_post`, and the layer kind `transition`.
 
 ## 1.84 (2026-12-17)
 
