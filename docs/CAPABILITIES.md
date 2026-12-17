@@ -53,6 +53,7 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Finish the take before quitting | Automatic | Built |
 | Warn under 10 GB free, stop under 2 GB | Automatic | Built |
 | Pick size, frames a second and type, reconnect, see the USB speed | Camera settings | Choosing tested, panel and reconnecting built |
+| See a dismissible reminder when the camera offers 4K but a smaller size is selected | Recording room | Built |
 | Zoom in on any camera, 1x to 4x, and move the zoomed picture left, right, up and down. Kept for each camera. The recording keeps the whole picture; only the finished video is zoomed, in the preview, the editor and every export | Picture, Zoom | Placement, the picture drawn, and a whole export checked by pixels with generated video. Real camera not tried by hand |
 | Set an iPhone with two lenses to 0.5x, its wider lens, or back to 1x. Not during a take | Picture, Zoom | Names and lens choice tested with made-up cameras. The lens switch checked on an iPhone 15 Pro. Uses a macOS call that is not public |
 | Tell that iPhone its lens again after the camera starts, after a pause on the phone, and when the filled-in button is clicked, so the picture matches it. Not during a take, or with Center Stage | On its own, and Picture, Zoom | When to say it tested with a made-up clock. Not yet tried on a real iPhone |

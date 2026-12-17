@@ -40,7 +40,7 @@ Every version is in the [changelog](CHANGELOG.md).
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
 - **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record.
 - **Two cameras.** Record both at once and choose later which one shows.
-- **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
+- **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit. If the camera offers 4K while you pick a smaller size, a dismissible reminder points to Camera settings.
 
 ### Cut it without hunting for mistakes
 

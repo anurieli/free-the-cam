@@ -309,6 +309,15 @@ private struct LeftOutQuestion: View {
 
 private struct Notices: View {
     @ObservedObject var model: AppModel
+    @State private var dismissedFourKKey: String?
+
+    private var fourKNotice: (key: String, message: String)? {
+        guard model.room == .record, model.edit == nil, let format = model.format,
+              format.width < 3840, !model.ownCard,
+              model.formats.contains(where: { $0.width >= 3840 }) else { return nil }
+        let key = "\(model.cameraID ?? ""):\(format.width)x\(format.height)"
+        return (key, "Recording at \(format.width)x\(format.height). Your camera also has 4K.")
+    }
 
     var body: some View {
         // Each has its own gap under it, so with none there is no gap.
@@ -415,12 +424,15 @@ private struct Notices: View {
                     Button("Copy details") { model.copyCameraReport() }.focusable(false).howTo("No picture", "Copies what the camera was asked for and what it sends.")
                 }
             }
-            // Only where something can be done about it: the camera has 4K, and you are at the camera.
-            if model.room == .record, model.edit == nil, let format = model.format, format.width < 3840, !model.ownCard, model.formats.contains(where: { $0.width >= 3840 }) {
-                notice("Recording at \(format.width)x\(format.height). Your camera also has 4K.", .careful) {
+            if let fourKNotice, dismissedFourKKey != fourKNotice.key {
+                notice(fourKNotice.message, .careful) {
                     Button("Camera settings") { model.showCamera = true }.focusable(false).disabled(model.state != .idle).howTo("Camera settings")
+                    Button("Dismiss") { dismissedFourKKey = fourKNotice.key }.focusable(false).help("Hides this message until the camera or picture size changes.")
                 }
             }
+        }
+        .onChange(of: fourKNotice?.key) { old, new in
+            if new == nil || old != new { dismissedFourKKey = nil }
         }
     }
 
