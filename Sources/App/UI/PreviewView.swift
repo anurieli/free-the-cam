@@ -190,8 +190,33 @@ final class PreviewNSView: NSView {
 
     override func menu(for event: NSEvent) -> NSMenu? { menu(at: point(event)) }
 
-    /// For the card there. nil: there is only you, so nothing to lay out.
-    func menu(at p: CGPoint) -> NSMenu? {
+    /// nil: nothing to lay out there.
+    func menu(at p: CGPoint) -> NSMenu? { model.scene.podcast ? cardMenu(p) : screenMenu(p) }
+
+    /// The Record room's: only the shared screen has one.
+    private func screenMenu(_ p: CGPoint) -> NSMenu? {
+        guard let screenArea, screenArea.contains(p) else { return nil }
+        let scene = model.scene, menu = NSMenu()
+        menu.autoenablesItems = false
+        func add(_ title: String, on: Bool = false, _ action: @escaping () -> Void) {
+            let item = ActionItem(title, action)
+            item.state = on ? .on : .off
+            menu.addItem(item)
+        }
+        add("Change Screen...") { scene.chooseScreen() }
+        add("Remove Screen") { scene.screen.stop() }
+        menu.addItem(.separator())
+        add("Just Me") { scene.set(.camera) }
+        add("Screen Over Me", on: scene.mode == .overlay) { scene.set(.overlay) }
+        add("Me Over Screen", on: scene.mode == .background) { scene.set(.background) }
+        menu.addItem(.separator())
+        if scene.mode == .background { add("Fill", on: scene.fill) { scene.fill.toggle() } }
+        add("Reset Size") { scene.resetSize() }
+        return menu
+    }
+
+    /// The Podcast room's, for the card there.
+    private func cardMenu(_ p: CGPoint) -> NSMenu? {
         let scene = model.scene
         guard scene.sources.count > 1, let card = cards.last(where: { $0.box.contains(p) })?.source else { return nil }
         let menu = NSMenu()

@@ -20,6 +20,19 @@ final class SceneModel: ObservableObject {
     /// How the cards share the picture. nil: what `mode` says.
     @Published private(set) var arrangement: Arrangement?
     @Published private(set) var cards: [Card]?
+    /// The Podcast room: more than one person can share the picture. In the Record room there is only what `mode` says.
+    @Published var podcast = false {
+        didSet {
+            guard podcast != oldValue else { return }
+            if podcast { if let kept, time?() == nil { lay(kept) } } else if arrangement != nil {
+                kept = scene
+                lay(SceneLayout(mode: screenSize == nil || mode == .camera ? .camera : mode))
+            } else { kept = nil }
+            onLayout?()
+        }
+    }
+    /// The Podcast room's layout, while another room is on.
+    private var kept: SceneLayout?
     /// Camera 2's picture, when it is on. Only its shape matters.
     @Published private(set) var secondSize: CGSize?
     /// How far the camera's picture is zoomed in, from the middle or from where pan says. 1 is not at all. The recording is never cropped.
@@ -92,7 +105,7 @@ final class SceneModel: ObservableObject {
                     arrangement: arrangement, cards: cards)
     }
     /// What there is to lay out.
-    var sources: [CardSource] { [.me] + (secondSize == nil ? [] : [.camera2]) + (screenSize == nil ? [] : [.screen(0)]) }
+    var sources: [CardSource] { [.me] + (podcast && secondSize != nil ? [.camera2] : []) + (screenSize == nil ? [] : [.screen(0)]) }
     /// Camera 2 shows in the picture.
     var showsSecond: Bool { secondSize != nil && arrangement != nil && scene.shows(.camera2) }
     func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
@@ -306,6 +319,15 @@ struct SceneBar: View {
                 layout("Just me", "1", .camera)
                 layout("Screen over me", "2", .overlay)
                 layout("Me over screen", "3", .background)
+            }
+            if scene.podcast, scene.sources.count > 1 {
+                PillMenu { LiveLayoutItems(scene: scene) } face: {
+                    Image(systemName: "rectangle.split.2x1")
+                    Text(scene.arrangement == nil ? "Layout" : scene.scene.label)
+                }
+                .fixedSize().howTo("Side by side")
+            }
+            if scene.screenSize != nil {
                 if LayoutChoices.canFill(scene.scene) { Button("Fill") { scene.fill.toggle() }.buttonStyle(.pill(on: scene.fill)).howTo("Fill") }
             }
             if let size = scene.recorded {

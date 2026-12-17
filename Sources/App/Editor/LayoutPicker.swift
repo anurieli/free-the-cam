@@ -104,22 +104,15 @@ struct LayoutSketch: View {
     }
 }
 
-/// The ways to lay out what is live, in the Take menu.
-struct LiveLayoutMenu: View {
+/// The ways to lay out what is live, in the Podcast room.
+struct LiveLayoutItems: View {
     @ObservedObject var scene: SceneModel
 
     var body: some View {
-        Menu("Layout") {
-            let groups = LayoutChoices.all(scene.scene, has: scene.sources, scene.frame)
-            ForEach(groups.indices, id: \.self) { i in
-                if i > 0 { Divider() }
-                ForEach(groups[i]) { choice in Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in scene.use(choice.scene) })) }
-            }
-            if LayoutChoices.canFill(scene.scene) {
-                Divider()
-                Toggle("Fill", isOn: $scene.fill)
-            }
+        let groups = LayoutChoices.all(scene.scene, has: scene.sources, scene.frame)
+        ForEach(groups.indices, id: \.self) { i in
+            if i > 0 { Divider() }
+            ForEach(groups[i]) { choice in Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in scene.use(choice.scene) })) }
         }
-        .disabled(scene.sources.count < 2)
     }
 }

@@ -525,6 +525,7 @@ struct ControlBar: View {
             .disabled(!model.cutting)
             .settings(.cutOut, model.markSettings)
         ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { model.keeper() }
+        if model.scene.podcast { ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() } }
         ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { model.undo() }
     }
 

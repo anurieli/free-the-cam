@@ -437,6 +437,13 @@ struct EditTimeline: View {
                     if let id = overBlur { BlurMenu(edit: edit, id: id) }
                     if let id = overNote { NoteMenu(edit: edit, id: id) }
                     switch over {
+                    case let .layout(part)? where !edit.podcast, let .layoutEnd(part, _)? where !edit.podcast:
+                        Button("Screen Over Me") { edit.setScreen(part, .overlay) }
+                        Button("Me Over Screen") { edit.setScreen(part, .background) }
+                        Button("Just Me") { edit.setScreen(part, .camera) }
+                    case let .layoutRow(t)? where !edit.podcast:
+                        Button("Show Screen Over Me Here") { edit.showScreen(at: t, .overlay) }.disabled(!edit.canShowScreen(at: t))
+                        Button("Show Me Over Screen Here") { edit.showScreen(at: t, .background) }.disabled(!edit.canShowScreen(at: t))
                     case let .layout(part)?, let .layoutEnd(part, _)?: LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
                     case let .layoutRow(t)?: LayoutChoicesMenu(edit: edit, time: t)
                     case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
@@ -532,7 +539,7 @@ struct EditTimeline: View {
             .frame(height: tall)
             if !edit.timeline.hidden.isEmpty { Text("Masking").frame(height: Self.blurRow).howTo("When it shows") }
             if noteLines > 0 { Text("Notes").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Note") }
-            if edit.hasLayouts { Text("Layout").frame(height: Self.blurRow).padding(.top, noteLines > 0 ? noteGap : rowsGap).howTo("Layout row") }
+            if edit.hasLayouts { Text(edit.podcast ? "Layout" : "Screen").frame(height: Self.blurRow).padding(.top, noteLines > 0 ? noteGap : rowsGap).howTo(edit.podcast ? "Layout row" : "Change it later") }
             if edit.hasSecondCamera { Text("Angle").frame(height: Self.blurRow).padding(.top, edit.hasLayouts ? 0 : noteLines > 0 ? noteGap : rowsGap).howTo("Switch cameras") }
             Spacer(minLength: 0)
         }
@@ -599,6 +606,9 @@ struct EditTimeline: View {
             return nil
         case let .note(id)?:
             return drag != nil ? time(edit.note(id)?.start) : nil
+        case let .layoutEnd(_, start)? where !edit.podcast: return start ? "Drag to change when the screen shows up" : "Drag to change when the screen goes away"
+        case .layout? where !edit.podcast: return "Right-click to change how the screen shows"
+        case .layoutRow? where !edit.podcast: return "Right-click to show the screen here"
         case let .layoutEnd(_, start)?: return start ? "Drag to change when this layout starts" : "Drag to change when this layout ends"
         case .layout?: return "Click to change the layout"
         case .layoutRow?: return "Click to pick a layout from here"
@@ -712,7 +722,7 @@ struct EditTimeline: View {
         defer { moving = false; trimmed = 0 }
         switch drag {
         case .head? where abs(now.x - press.x) < 3 && (note(at: press, per) ?? blur(at: press, per)) != nil: break  // it was selected by the press
-        case .head? where abs(now.x - press.x) < 3 && layout(at: press, per) != nil:  // a click on the Layout row
+        case .head? where edit.podcast && abs(now.x - press.x) < 3 && layout(at: press, per) != nil:  // a click on the Layout row
             laying = .init(time: edit.recorded(at: v), x: now.x)
         case .head? where abs(now.x - press.x) < 3, .section? where !moving: edit.select(view: v)
         case .trim? where trimmed == 0:
@@ -721,7 +731,7 @@ struct EditTimeline: View {
         case let .section(s)?: if let to = edit.drop(s, at: v) { edit.move(s, before: to.before) }
         default: break
         }
-        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .layoutEnd? = drag { edit.endDrag("Move Layout") } else if case .note? = drag { edit.endDrag("Move Note") } else if case .noteEnd? = drag { edit.endDrag("Move Note") } else { edit.endDrag("Move Masking") }
+        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .layoutEnd? = drag { edit.endDrag(edit.podcast ? "Move Layout" : "Move Screen") } else if case .note? = drag { edit.endDrag("Move Note") } else if case .noteEnd? = drag { edit.endDrag("Move Note") } else { edit.endDrag("Move Masking") }
         drag = nil
     }
 
@@ -983,7 +993,7 @@ struct EditTimeline: View {
           }
         }
         if edit.hasLayouts {
-            c.fill(Path(roundedRect: CGRect(x: 0, y: layoutTop, width: width, height: Self.blurRow - 2), cornerRadius: 4), with: .color(.gray.opacity(0.18)))
+            if edit.podcast { c.fill(Path(roundedRect: CGRect(x: 0, y: layoutTop, width: width, height: Self.blurRow - 2), cornerRadius: 4), with: .color(.gray.opacity(0.18))) }
             for part in edit.layoutParts { for r in spans(part.range.start, part.range.end, layoutTop, Self.blurRow - 2) {
                 c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((part.shown.scene.arrangement != nil ? Color.blue : part.shown.scene.mode == .overlay ? .teal : .indigo).opacity(0.8)))
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
@@ -1052,6 +1062,7 @@ struct EditTimeline: View {
         }
         if let s = selected, s.length > 0 { c.stroke(Path(roundedRect: rect(s.start, s.end, top, both), cornerRadius: 3), with: .color(.white), lineWidth: 3) }
         if let start = edit.cutIn { c.fill(Path(CGRect(x: x(start) + edit.cutInside / per - 1, y: 0, width: 3, height: height)), with: .color(.orange)) }
+        for at in edit.take.markers { c.draw(Text(Image(systemName: "bookmark.fill")).font(.system(size: 11)).foregroundColor(.teal), at: CGPoint(x: x(at), y: Self.ruler - 6)) }
         for s in t.stars {
             // With the part it is in, if that was moved.
             let moved = axis.gone.contains { $0.contains(s) } ? edit.views(.init(start: s, end: s + 0.02), axis).first.map { ($0.start - shownLeft) / per } : nil

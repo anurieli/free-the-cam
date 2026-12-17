@@ -303,6 +303,9 @@ final class EditorModel: ObservableObject {
         var range: Timeline.Range { .init(start: shown.range.start + offset, end: shown.range.end + offset) }
     }
 
+    /// For two people: recorded in the Podcast room, or with a guest added. Only then the Layout row takes the place of the Screen row.
+    var podcast: Bool { take.podcast }
+
     /// The files in this take with something to lay out, and where they start.
     private var laid: [(media: EditMedia, offset: Double, length: Double)] {
         var at = 0.0, out: [(media: EditMedia, offset: Double, length: Double)] = []
@@ -314,7 +317,7 @@ final class EditorModel: ObservableObject {
     }
 
     private func cards(_ m: EditMedia) -> [CardSource] {
-        [.me] + (timeline.angles?[m.movie.lastPathComponent]?.isEmpty == false ? [.camera2] : []) + (m.hasScreen ? [.screen(0)] : [])
+        [.me] + (podcast && timeline.angles?[m.movie.lastPathComponent]?.isEmpty == false ? [.camera2] : []) + (m.hasScreen ? [.screen(0)] : [])
     }
 
     private func laid(at t: Double) -> (media: EditMedia, offset: Double, length: Double)? { laid.first { t >= $0.offset && t < $0.offset + $0.length } }
@@ -334,6 +337,26 @@ final class EditorModel: ObservableObject {
 
     func dragLayout(_ part: LayoutPart, start: Bool, to t: Double) {
         drag { new in self.relayout(&new, part.file) { $0.move(part.shown, start: start, to: t - part.offset, in: part.length) } }
+    }
+
+    func setScreen(_ part: LayoutPart, _ mode: SceneLayout.Mode) {
+        change(mode == .camera ? "Hide Screen" : "Screen Layout") { relayout(&$0, part.file) { $0.set(mode, in: part.shown) } }
+    }
+
+    func canShowScreen(at t: Double) -> Bool { laid(at: t) != nil && layoutPart(at: t) == nil }
+
+    /// Until the next place it shows, or for 5 seconds.
+    func showScreen(at t: Double, _ mode: SceneLayout.Mode) {
+        guard let s = laid(at: t) else { return }
+        let next = layoutParts.map(\.range.start).filter { $0 > t }.min() ?? .infinity
+        let end = min(t + 5, s.offset + s.length, next)
+        change("Show Screen") { new in
+            relayout(&new, s.media.movie.lastPathComponent) { file in
+                // Its shape, as recorded there.
+                let was = file.scene(at: t - s.offset)
+                file.put(SceneLayout(mode: mode, box: SceneLayout.box(for: mode, file.frame), crop: was.crop, source: was.source), from: t - s.offset, to: end - s.offset)
+            }
+        }
     }
 
     /// The ways to lay out `t`, in menu groups.

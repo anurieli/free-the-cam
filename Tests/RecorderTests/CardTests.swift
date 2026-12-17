@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import SwiftUI
 import XCTest
+@testable import Capture
 @testable import Document
 @testable import Editing
 @testable import Interop
@@ -163,22 +164,24 @@ final class CardTests: XCTestCase {
     }
 
     /// 8 seconds with a camera 2, open in the editor.
-    @MainActor private func open(screen: Bool = false) async throws -> (EditorModel, URL) {
+    @MainActor private func open(screen: Bool = false, podcast: Bool = true) async throws -> (EditorModel, URL) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let url = dir.appendingPathComponent("Test.ftc/media/REC_1.mov")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Package.create(dir.appendingPathComponent("Test.ftc"))
         try await movie(url, .red)
         try await movie(url.deletingLastPathComponent().appendingPathComponent("REC_2.mov"), .green)
         if screen {
             try await movie(SceneFile.screenURL(for: url), .blue)
             try SceneFile(changes: [.init(at: 0, scene: SceneLayout()), .init(at: 1, scene: SceneLayout(mode: .overlay)), .init(at: 3, scene: SceneLayout())]).save(for: url)
         }
-        try Package.create(dir.appendingPathComponent("Test.ftc"))
         var file = try Edit.load(for: url), t = Timeline()
         t.angles = ["REC_1.mov": [.init(file: "REC_2.mov", offset: 0)]]
         file.timeline = t
         try file.save(for: url)
-        let edit = EditorModel(await TakeLibrary.item(url))
+        var item = await TakeLibrary.item(url)
+        item.podcast = podcast
+        let edit = EditorModel(item)
         XCTAssertTrue(edit.player.isMuted, "tests make no sound")
         for _ in 0..<100 where edit.media == nil { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertNotNil(edit.media)
@@ -251,6 +254,7 @@ final class CardTests: XCTestCase {
 
     @MainActor func testLive() {
         let scene = SceneModel()
+        scene.podcast = true
         var at: Double? = 0, steps = 0
         scene.time = { at }
         scene.willChange = { _ in steps += 1 }
@@ -282,7 +286,8 @@ final class CardTests: XCTestCase {
         let model = AppModel.shared, scene = model.scene
         let view = PreviewNSView(model: model)
         view.frame = NSRect(x: 0, y: 0, width: 800, height: 450)
-        defer { scene.secondRemoved(); scene.set(.camera) }
+        model.room = .podcast
+        defer { scene.secondRemoved(); scene.set(.camera); model.room = .record }
         view.layout()
         XCTAssertNil(view.menu(at: CGPoint(x: 400, y: 225)), "Only you")
         scene.secondChanged(CGSize(width: 1280, height: 720))
@@ -291,5 +296,52 @@ final class CardTests: XCTestCase {
         let me = view.menu(at: CGPoint(x: 100, y: 225))?.items.map(\.title) ?? [], two = view.menu(at: CGPoint(x: 700, y: 225))?.items.map(\.title) ?? []
         XCTAssertTrue(me.contains("Just Me") && me.contains("Hide Me") && !me.contains("Remove Camera 2"), "\(me)")
         XCTAssertTrue(two.contains("Full Screen") && two.contains("Hide Camera 2") && two.contains("Remove Camera 2"), "\(two)")
+
+        // The Record room is as it was: only you, and no menu. Back in the Podcast room, both are there again.
+        model.room = .record
+        view.layout()
+        XCTAssertNil(scene.arrangement)
+        XCTAssertEqual(scene.sources, [.me])
+        XCTAssertFalse(scene.showsSecond)
+        XCTAssertNil(view.menu(at: CGPoint(x: 400, y: 225)))
+        model.room = .cutting
+        XCTAssertFalse(model.inPodcast, "Another room keeps the last one with the camera")
+        model.room = .podcast
+        XCTAssertEqual(scene.arrangement, .side)
+        XCTAssertTrue(scene.showsSecond)
+    }
+
+    /// Markers and the room are saved in the take. A take from the Record room is saved as before.
+    func testMarkers() throws {
+        let info = TakeSession.Info(startedAt: Date(timeIntervalSince1970: 0), movieFile: "a.mov", wavFile: "a.wav", width: 1920, height: 1080, fps: 30, codec: "hevc", droppedFrames: 0, camera: "C", mic: "M", sampleRate: 48000)
+        let s = TakeSession(info: info, script: nil)
+        let plain = try XCTUnwrap(String(data: s.take(at: 9).jsonData(), encoding: .utf8))
+        XCTAssertFalse(plain.contains("markers") || plain.contains("studio"))
+        s.podcast = true
+        XCTAssertTrue(s.marker(at: 5))
+        let before = s.saved
+        XCTAssertTrue(s.marker(at: 2))
+        XCTAssertFalse(s.marker(at: 2.1), "Pressed twice")
+        let back = try JSONDecoder().decode(Take.self, from: s.take(at: 9).jsonData())
+        XCTAssertTrue(back.podcast)
+        XCTAssertEqual(back.markers, [2, 5])
+        s.saved = before
+        XCTAssertEqual(s.markers, [5], "Undone")
+    }
+
+    /// A take from the Record room with a second camera has no Layout row, as before.
+    @MainActor func testRecordTakeIsAsBefore() async throws {
+        let (edit, dir) = try await open(screen: true, podcast: false)
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        XCTAssertTrue(edit.hasScreen)
+        XCTAssertFalse(edit.layoutChoices(at: 2).joined().contains { $0.title.contains("Camera 2") })
+        let part = try XCTUnwrap(edit.layoutParts.first)
+        edit.setScreen(part, .background)
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.mode, .background)
+        XCTAssertNil(edit.layoutParts.first?.shown.scene.arrangement)
+        XCTAssertFalse(edit.canShowScreen(at: 2))
+        XCTAssertTrue(edit.canShowScreen(at: 5))
+        edit.showScreen(at: 5, .overlay)
+        XCTAssertEqual(edit.layoutParts.count, 2)
     }
 }

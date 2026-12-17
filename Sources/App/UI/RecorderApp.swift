@@ -43,7 +43,6 @@ struct RecorderApp: App {
             }
             CommandMenu("Take") {
                 Button("Stop") { model.stop() }.keyboardShortcut(".")
-                LiveLayoutMenu(scene: model.scene)
             }
         }
 

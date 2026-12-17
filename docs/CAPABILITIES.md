@@ -152,11 +152,9 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
 | The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
 | Let the screen cover the whole picture behind you | Fill | Tested |
-| You, camera 2 and the screen together: Side by Side, Stacked, Speaker, Screen Stage, or one alone | Right-click a picture, or Take, Layout | Every layout exported in every frame and its pixels checked. Not tried with live cameras |
-| Keep the face when a camera is cut to fit | Automatic | The sums tested, finding a live face not |
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
-| Change what shows and how, after recording | Layout row in the editor | Changes, undo and export tested, clicking and dragging built |
+| Change when and how the screen shows, after recording | Screen row in the editor | Changes and export tested, dragging built |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
@@ -172,6 +170,17 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Rooms in the raw package | Export, Raw package | Built |
 
 The recorder's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use a second screen.
+
+## Podcast
+
+A room of its own for two people. The Record room has none of this.
+
+| What | How | Status |
+|---|---|---|
+| You, camera 2 and the screen together: Side by Side, Stacked, Speaker, Screen Stage, or one alone | Layout, or right-click a picture | Every layout exported in every frame and its pixels checked. Not tried with live cameras |
+| Keep the face when a camera is cut to fit | Automatic | The sums tested, finding a live face not |
+| Mark a moment to come back to | `D`, or Marker | Saving and undo tested |
+| Change the layout after recording | Layout row in the editor | Changes, undo and export tested, clicking and dragging built |
 
 ## Edit a take
 
@@ -472,6 +481,16 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **From another app** (`Control Option 1`, `2`, `3`): Switches while you're in the app you're showing. Control Option Space pauses.
 - **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows, or right-click for the layout.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
+
+#### Podcast
+
+Record two people. Everything in the Record room works here too.
+
+- **Podcast room**: A room of its own for recording two people. Click Podcast on the left. It records like the Record room, with the same camera and mic, and the picture can show both of you.
+- **Side by side**: With a second camera or a screen, click Layout above the picture, or right-click the picture. Side by Side and Stacked share it between two. Speaker makes one big, with the rest small in the corner. Screen Stage puts people on top and the screen below. You can change it while recording, and your face is kept in the picture.
+- **Show only one**: Right-click a picture and choose Full Screen to show only that one, or Hide to take it away. Show brings it back. Everything is still recorded.
+- **Marker** (`D`): Marks this moment while you record, to find it again when you edit. It cuts nothing. Cmd Z takes it back.
+- **Layout row**: Open a podcast take. Click the Layout row of the timeline to pick another layout for that stretch. Drag the ends of a bar to change when it starts and stops. Each change can be undone.
 
 ### Editing
 
@@ -809,6 +828,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.81**: The Podcast room, for recording two people. Both of you share the picture, and D marks a moment to come back to.
 - **Version 1.80**: Make Overlays makes only what your notes ask for, right on your take. Before it starts, you see every note Claude will get.
 - **Version 1.79**: Footage beside the editor. Drop a picture or a video on the picture or the timeline, and it shows there. Everything you drop is kept in the project's assets, in the Footage panel. The side panel on the left folds to icons.
 - **Version 1.78**: Make Overlays asks if Claude should work here, in the background, when that is off. When a job starts, a line at the top opens it in Jobs.

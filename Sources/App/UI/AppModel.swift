@@ -237,17 +237,24 @@ final class AppModel: ObservableObject {
     var jobTicks = 0
     @Published var room = AppRoom.record {
         // However a room is left, by a take, the editor or the sidebar, the Library stops playing.
-        didSet { if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() } }
+        didSet {
+            if room.films { studio = room }
+            if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() }
+        }
     }
+    /// The room with the camera that was used last: Record or Podcast.
+    private(set) var studio = AppRoom.record { didSet { scene.podcast = inPodcast } }
+    /// What is recorded now is for two people: the Podcast room, or a part that goes into a podcast.
+    var inPodcast: Bool { over.map { $0.take.podcast } ?? (studio == .podcast) }
     /// The Cutting room's takes are on screen.
     var showTakes: Bool {
         get { room == .cutting && edit == nil && over == nil }
         set {
-            if !newValue { room = .record } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
+            if !newValue { room = studio } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
         }
     }
     /// A room without the camera is on screen, and no take is open.
-    private var elsewhere: Bool { room != .record && edit == nil && over == nil }
+    private var elsewhere: Bool { !room.films && edit == nil && over == nil }
     @Published var codec = VideoCodecChoice(rawValue: UserDefaults.standard.string(forKey: "codec") ?? "") ?? .hevc {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
@@ -300,6 +307,7 @@ final class AppModel: ObservableObject {
                 dropOver = false
                 edit?.stopGrowing()
             }
+            scene.podcast = inPodcast
         }
     }
     /// 3, 2, 1 before recording into a take.
@@ -591,7 +599,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Nobody sees its picture: a take is open, or another room is.
-    var cameraUnseen: Bool { edit != nil || room != .record || footageRoom.shown != nil }
+    var cameraUnseen: Bool { edit != nil || !room.films || footageRoom.shown != nil }
 
     private func checkCamera() {
         guard engine.isOn else { return }
@@ -755,7 +763,7 @@ final class AppModel: ObservableObject {
             return
         }
         if warming { return stopWarming() }
-        if over == nil { room = .record }
+        if over == nil { room = studio }
         if over == nil, !engine.isReady {
             closeEditor()
             warming = true
@@ -818,6 +826,7 @@ final class AppModel: ObservableObject {
                     fps: format?.fps ?? 0, codec: codec.jsonName, droppedFrames: 0,
                     camera: cameraName ?? "Camera", mic: micName ?? "Mic", sampleRate: 48000),
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
+            session.podcast = inPodcast
             livePast = []
             liveFuture = []
             liveNotes = []
@@ -1288,9 +1297,9 @@ final class AppModel: ObservableObject {
         if new == room, edit == nil { return footageRoom.closeClip() }
         guard state == .idle, over == nil, !warming, !placing, asked == nil else { return show("Stop the take first") }
         guard new.content.map(content.shows) ?? true else { return }
-        guard new == .record || prompter.draft == nil || endScriptEdit(keep: true) else { return }
+        guard new.films || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
-        if new != .record, room == .record {
+        if !new.films, room.films {
             // Nobody sees the picture there, so the camera rests. It never comes on by itself: that takes a click or R.
             if voice.isOn { voice.toggle() }
             restCamera()
@@ -1368,7 +1377,7 @@ final class AppModel: ObservableObject {
     }
 
     /// The recorder is on screen, also when it records into the take that is open.
-    var recording: Bool { over != nil || edit == nil && room == .record }
+    var recording: Bool { over != nil || edit == nil && room.films }
     /// How much of the take there is already, when recording more of it.
     var before: Double { over?.kind == .more ? over?.start ?? 0 : 0 }
 
@@ -1858,6 +1867,11 @@ final class AppModel: ObservableObject {
             // A cut shorter than the trim keeps its full length.
             return s.markOut(at: end > (s.cutIn ?? 0) ? end : t) ? "Cut marked" : nil
         }
+    }
+    /// In the Podcast room: a moment to come back to when it's edited.
+    func marker() {
+        guard scene.podcast else { return }
+        mark { s, t in s.marker(at: t) ? "Marker" : nil }
     }
     func keeper() { addMark { s, t in s.keeper(at: t); return "Starred" } }
     /// While typing, Cmd+Z is the usual text undo.
@@ -2527,6 +2541,7 @@ final class AppModel: ObservableObject {
         case "b": action = back
         case "e": action = over == nil ? editNow : stop
         case "k": action = keeper
+        case "d" where scene.podcast: action = marker
         case "t": action = nextLayout
         case "v": action = voice.toggle
         default: return false

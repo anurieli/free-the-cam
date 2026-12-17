@@ -68,6 +68,9 @@ package final class TakeSession {
     /// Cuts and keepers taken away: kept, switched off, never thrown away.
     package private(set) var removed: [Mark] = []
     package private(set) var removedSplits: [Double] = []
+    /// Recorded in the Podcast room, and the moments marked there, sorted.
+    package var podcast = false
+    package private(set) var markers: [Double] = []
     private(set) var lineTimes: [Take.LineTime] = []
     package private(set) var cutIn: Double?
 
@@ -262,19 +265,27 @@ package final class TakeSession {
         return addCut(from: first.at, to: now, .retake, lines: [first.line, numbers[line].last ?? line])
     }
 
+    /// A moment to come back to. False right beside another one.
+    package func marker(at t: Double) -> Bool {
+        guard t.isFinite, t >= 0, !markers.contains(where: { abs($0 - t) < 0.3 }) else { return false }
+        markers.append(t)
+        markers.sort()
+        return true
+    }
+
     package func keeper(at t: Double) { marks.append(.keeper(at: t)) }
 
     /// Everything undo can change.
     package struct Marks: Equatable {
         var marks: [Mark], cutIn: Double?, count: Int
-        var splits: [Double] = [], removed: [Mark] = [], removedSplits: [Double] = []
+        var splits: [Double] = [], removed: [Mark] = [], removedSplits: [Double] = [], markers: [Double] = []
     }
 
     package var saved: Marks {
-        get { .init(marks: marks, cutIn: cutIn, count: marksWhenCutOpened, splits: splits, removed: removed, removedSplits: removedSplits) }
+        get { .init(marks: marks, cutIn: cutIn, count: marksWhenCutOpened, splits: splits, removed: removed, removedSplits: removedSplits, markers: markers) }
         set {
             marks = newValue.marks; cutIn = newValue.cutIn; marksWhenCutOpened = newValue.count
-            splits = newValue.splits; removed = newValue.removed; removedSplits = newValue.removedSplits
+            splits = newValue.splits; removed = newValue.removed; removedSplits = newValue.removedSplits; markers = newValue.markers
         }
     }
 
@@ -442,7 +453,7 @@ package final class TakeSession {
         var all = marks
         if let start = cutIn { all.append(.cut(start: start, end: now, reason: .manual, lines: nil)) }
 
-        return Take(
+        var take = Take(
             id: nil, startedAt: info.startedAt, duration: r(now),
             video: .init(
                 file: info.movieFile, width: info.width, height: info.height,
@@ -470,6 +481,9 @@ package final class TakeSession {
                 }
             },
             removedSplits: removedSplits.map(r))
+        take.podcast = podcast
+        take.markers = markers.map(r)
+        return take
     }
 }
 

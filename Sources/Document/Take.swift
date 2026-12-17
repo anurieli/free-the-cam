@@ -123,9 +123,13 @@ package struct Take: Codable, Equatable {
     package var removed: [Mark] = []
     /// Splits taken away while recording. New in 1.47.
     package var removedSplits: [Double] = []
+    /// Recorded in the Podcast room. New in 1.81.
+    package var podcast = false
+    /// Moments marked while recording a podcast, in seconds, sorted. New in 1.81.
+    package var markers: [Double] = []
 
     package enum CodingKeys: String, CodingKey {
-        case schema, id, video, audio, camera, script, segments, mutes, marks, splits
+        case schema, id, video, audio, camera, script, segments, mutes, marks, splits, studio, markers
         case removed = "removed_marks"
         case removedSplits = "removed_splits"
         case startedAt = "started_at"
@@ -169,6 +173,8 @@ extension Take {
         if !splits.isEmpty { try c.encode(splits, forKey: .splits) }
         if !removed.isEmpty { try c.encode(removed, forKey: .removed) }
         if !removedSplits.isEmpty { try c.encode(removedSplits, forKey: .removedSplits) }
+        if podcast { try c.encode("podcast", forKey: .studio) }
+        if !markers.isEmpty { try c.encode(markers, forKey: .markers) }
     }
 
     package init(from decoder: Decoder) throws {
@@ -195,6 +201,8 @@ extension Take {
             splits: try c.decodeIfPresent([Double].self, forKey: .splits) ?? [],
             removed: try c.decodeIfPresent([Mark].self, forKey: .removed) ?? [],
             removedSplits: try c.decodeIfPresent([Double].self, forKey: .removedSplits) ?? [])
+        podcast = try c.decodeIfPresent(String.self, forKey: .studio) == "podcast"
+        markers = try c.decodeIfPresent([Double].self, forKey: .markers) ?? []
     }
 
     package func jsonData() throws -> Data {

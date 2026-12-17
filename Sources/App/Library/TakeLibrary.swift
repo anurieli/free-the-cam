@@ -36,6 +36,9 @@ struct TakeItem: Identifiable, Equatable {
     /// Split while recording, and the marks taken away then (kept, switched off).
     var splits: [Double] = []
     var removed: [Mark] = []
+    /// Recorded in the Podcast room, or with a guest added, and the moments marked while recording.
+    var podcast = false
+    var markers: [Double] = []
 
     var folder: URL { movie.deletingLastPathComponent() }
 }
@@ -195,6 +198,8 @@ final class TakeLibrary: ObservableObject {
             imported: take?.camera == "Imported")
         item.splits = take?.splits ?? []
         item.removed = take?.removed ?? []
+        item.podcast = take?.podcast == true
+        item.markers = take?.markers ?? []
         return item
     }
 
