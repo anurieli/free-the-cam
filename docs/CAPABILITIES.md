@@ -766,7 +766,8 @@ Everything you filmed, in one place. Most of it comes from Footage, the free par
 - **Not used yet**: Shows only clips that are in none of your videos. When you lay a clip over a take, that take is added to its Used in, and taken off when the last one goes.
 - **Finished videos**: Every video exported from your takes, newest first. Play it, copy its caption, or show it in Finder.
 - **Photos**: Photos from your cameras, by day. Click one to see it large. Select some to save the originals to Downloads, or to delete them.
-- **Drives and cards**: At the bottom left: your library drive, and if everything still plays without it. Click it for every drive and card, and how much is free.
+- **Drives and cards**: At the bottom left: your library drive, and if it is plugged in. Click it for every drive and card, and how much is free.
+- **Archives**: An archive is never mixed in with your footage. It has its own line above the clips: click it to see what is in it, and All footage to go back. A drive that isn't plugged in says Not connected and can't be opened, and nothing on it shows, also not in search or in the counts. Plug it in and it can be opened. One that is in a video already says Not connected under In this video.
 - **Plug in a camera's card**: OpenCam opens on the Library and says how many new clips there are and what is being copied. While you record, nothing changes: it waits until your take is done. This needs Footage, with its automatic import on.
 - **Choose what to keep from a card** (`K`, `D`): If Footage is set to ask, the card's takes show when you plug it in. Keep or delete each one, or press K or D. Nothing happens until you click the button at the bottom, and you're asked before anything is deleted.
 
@@ -816,6 +817,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 The last few versions. The full list is in the changelog on GitHub.
 
 - **Version 1.85**: Transitions: tag a note Transition, pick Bar door, Fade, Blur or Push in, and it opens the whole film. Claude shows the real post when you ask for a tweet, and has to look at your video with its overlays before it can say it is done.
+- **Version 1.84**: Your archive has its own line above your footage, and opens with a click. If its drive isn't plugged in it says Not connected, and nothing on it shows.
 - **Version 1.83**: More room for your clips in the Footage panel, with the tags in one row and the help behind a ?. Drag the handles between the words, the video and the footage to resize them.
 - **Version 1.82**: When Claude has made an overlay, its note goes away, so you see the overlay. Before, the note stayed right on top of it.
 - **Version 1.80**: Make Overlays makes only what your notes ask for, right on your take. Before it starts, you see every note Claude will get.

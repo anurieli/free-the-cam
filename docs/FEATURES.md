@@ -77,11 +77,12 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [All footage](features/library.md) | Every clip Footage has, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
-| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac when the drive is out | Built, tested |
+| [All footage](features/library.md) | Every clip that can be opened now and isn't in an archive, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
+| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac if the file can't be read | Built, tested |
 | [Describe a clip again](features/library.md) | Claude writes its title, description and sections again. What you typed stays | Built, tested |
 | [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
 | [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash | Built, tested |
+| [Archives apart](features/library.md) | An archive is one line above the footage, and opens with a click. A drive that isn't plugged in says Not connected, and nothing on it shows anywhere | Built, tested, not tried with a real drive |
 | [B-roll](features/library.md) | Only B-roll, and what isn't used yet. The clips Claude made for you are here too, marked Made by AI. Used in follows the takes a clip lies over | Written, not built yet |
 | [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
 | [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
