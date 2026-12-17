@@ -27,7 +27,7 @@ struct EditorView: View {
                             video
                             if edit.showsInspector {
                                 InspectorPanel(model: model, edit: edit)
-                                    .frame(width: EditorColumns.panel(panel, usual: max(220, 320 * fit), room: geo.size.width, gap: gap))
+                                    .frame(width: EditorColumns.panel(panel, usual: max(EditorColumns.least, 320 * fit), room: geo.size.width, gap: gap))
                                     .modifier(ColumnGrip(EditorColumns.panel, edge: .leading, gap: gap))
                             }
                         }
@@ -35,7 +35,7 @@ struct EditorView: View {
                 }
             }
             .stage(.picture)
-            EditTimeline(edit: edit) { model.recordMore() }.glass().tourStop(.timeline).stage(.lane)
+            EditTimeline(edit: edit) { model.recordMore() }.glass().tourStop(.timeline).modifier(TimelineGrip(gap: gap)).stage(.lane)
             EditorBar(model: model, edit: edit).stage(.tools)
         }
         .foregroundStyle(.white)
@@ -362,7 +362,6 @@ struct EditTimeline: View {
     }
 
     @AppStorage("timelineSize") private var scale = 1.0
-    @State private var scaleStart: Double?
 
     fileprivate enum Drag: Equatable { case head, section(Timeline.Section), trim(Timeline.Section, Bool), edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), note(UUID), noteEnd(UUID, Bool), screen(EditorModel.ScreenPart), screenEnd(EditorModel.ScreenPart, Bool), screenRow(Double) }
     private static let ruler = 22.0, gap = 4.0, blurRow = 20.0
@@ -403,18 +402,6 @@ struct EditTimeline: View {
             LayerStrip(edit: edit)
         }
         .padding(12)
-        .overlay(alignment: .top) {
-            Capsule().fill(.white.opacity(0.25)).frame(width: 44, height: 4).frame(maxWidth: .infinity).frame(height: 10)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { g in
-                        if scaleStart == nil { scaleStart = scale }
-                        scale = min(max((scaleStart ?? 1) - g.translation.height / (124 * fit), 0.6), 2)
-                    }
-                    .onEnded { _ in scaleStart = nil })
-                .pointer(.upDown)
-                .howTo("Zoom", "Drag up for a taller timeline, or down for a bigger picture.")
-        }
     }
 
     private var rows: some View {

@@ -50,12 +50,19 @@ final class TakeLibrary: ObservableObject {
     /// Takes Footage has on this Mac.
     @Published private(set) var footage: Set<String> = []
     var shownName: String { current ?? Self.unsorted }
+    /// What the Cutting room lists: one project, or every take.
+    var viewName: String { all ? Self.allTakes : shownName }
+    nonisolated static let allTakes = "All Takes"
 
     @Published private(set) var takes: [TakeItem] = []
     @Published private(set) var projects: [String] = []
     /// Where new takes go, and which takes are listed. nil is the Inbox.
     @Published var current: String? = UserDefaults.standard.string(forKey: "project") {
         didSet { UserDefaults.standard.set(current, forKey: "project") }
+    }
+    /// The Cutting room lists every take, in every project. New takes still go to `current`.
+    @Published var all = UserDefaults.standard.bool(forKey: "allTakes") {
+        didSet { UserDefaults.standard.set(all, forKey: "allTakes") }
     }
     @Published private(set) var pictures: [String: NSImage] = [:]
 
@@ -90,12 +97,20 @@ final class TakeLibrary: ObservableObject {
     var live: String?
 
     /// Parts recorded into another take belong to that take.
-    var shown: [TakeItem] { shown(in: current) }
+    var shown: [TakeItem] { all ? everyTake : shown(in: current) }
 
-    func shown(in project: String?) -> [TakeItem] {
+    func shown(in project: String?) -> [TakeItem] { listed { $0.project == project } }
+
+    /// Every take in every project, newest first.
+    var everyTake: [TakeItem] { listed { _ in true } }
+
+    /// How many takes each project lists. The key for Unsorted is "".
+    var counts: [String: Int] { Dictionary(grouping: everyTake) { $0.project ?? "" }.mapValues(\.count) }
+
+    private func listed(_ keep: (TakeItem) -> Bool) -> [TakeItem] {
         let parts = Set(takes.flatMap(\.parts)), names = Set(takes.map(\.name))
         return takes.filter { take in
-            take.project == project && take.name != live && !parts.contains(take.movie.lastPathComponent)
+            keep(take) && take.name != live && !parts.contains(take.movie.lastPathComponent)
                 && !(take.partOf.map { $0 != take.name && names.contains($0) } ?? false)
         }
     }
@@ -114,7 +129,7 @@ final class TakeLibrary: ObservableObject {
     }
 
     func unusedInProject() -> [TakeItem] { unused(in: takes.filter { $0.project == current }.map(\.name)) }
-    var bytes: Int64 { takes.filter { $0.project == current && $0.name != live }.reduce(0) { $0 + $1.bytes } }
+    var bytes: Int64 { takes.filter { (all || $0.project == current) && $0.name != live }.reduce(0) { $0 + $1.bytes } }
     /// Where new takes go.
     var folder: URL { Package.url(current ?? Self.inbox, in: root).appendingPathComponent("media") }
 

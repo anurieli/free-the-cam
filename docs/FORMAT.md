@@ -99,7 +99,7 @@ A clip with a see-through background is ProRes 4444 or HEVC with alpha. A kind o
 
 ## Saved versions of a film
 
-In `<take>.versions/`, a folder beside the take's document (`takes/`), or beside the recording in an ordinary folder. New in 1.86. It moves and goes to the Trash with the take.
+In `<take>.versions/`, a folder beside the take's document (`takes/`), or beside the recording in an ordinary folder. New in 1.88. It moves and goes to the Trash with the take.
 
 - `versions.json`: `schema` (`freethecam.versions/1`), `current` (the `id` of the version that was saved or opened last, missing if it was deleted) and `versions`, oldest first. Each has `id`, `name`, `created_at` (ISO 8601), `auto` (true when the app saved it before opening another one) and `files` (the names of the recordings it needs, its undo steps included).
 - `<id>.json`: the whole **edit** as it was, with `timeline`, `more`, `history` and `finds`, as in the take's document. Its layers are always in it.

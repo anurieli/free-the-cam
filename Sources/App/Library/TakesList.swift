@@ -47,12 +47,12 @@ struct TakesList: View {
                     RoomTitle("Cutting room")
                 }
                 Spacer(minLength: 8)
-                ProjectPill(model: model, library: library)
                 PillMenu { ImportMenu(model: model) } face: { Text("Import") }.fixedSize().focusable(false).howTo("Import a video")
                 Menu { projectMenu } label: { Image(systemName: "ellipsis") }
                     .menuStyle(.button).buttonStyle(.round).menuIndicator(.hidden).fixedSize().focusable(false)
                     .howTo("Project menu").accessibilityLabel("More for this project")
             }
+            ProjectFolders(model: model, library: library, newProject: { ask(.newProject, "") }, rename: { ask(.renameProject($0), $0) })
             if !model.pickedTakes.isEmpty { pickedBar }
         }
         .disabled(model.state != .idle)
@@ -77,7 +77,7 @@ struct TakesList: View {
     private var empty: some View {
         VStack(spacing: 12) {
             Image(systemName: "film.stack").font(.system(size: 34, weight: .light)).foregroundStyle(.quiet)
-            Text("No takes in \(library.shownName) yet").font(.system(size: 22, weight: .light))
+            Text(library.all ? "No takes yet" : "No takes in \(library.shownName) yet").font(.system(size: 22, weight: .light))
             Text("Record one and it shows up here, ready to cut. Or drag a video in.").font(.kit(.body)).foregroundStyle(.quiet)
             HStack(spacing: 8) {
                 Button { model.go(.record) } label: { Label("Go to Record", systemImage: "record.circle") }.buttonStyle(.pill(on: true))
@@ -92,7 +92,8 @@ struct TakesList: View {
     private var pickedBar: some View {
         Flow {
             Text("\(model.pickedTakes.count) selected").font(.kit(.row)).fixedSize()
-            Button("Select all") { model.pickAll() }.howTo("Select several takes", "Selects every take in this project.")
+            Button("Select all") { model.pickAll() }.howTo("Select several takes", "Selects every take listed here.")
+            Text("Drag onto a project to move them").font(.system(size: 11)).foregroundStyle(.quiet).fixedSize()
             Button { model.askTrash(model.pickedTakes) } label: { Label("Trash", systemImage: "trash") }.howTo("Trash a take", "Moves the selected takes to the Trash. Asks first.")
             PillMenu { takeMenu(model.pickedTakes) } face: { Text("More") }.fixedSize().howTo("Take menu").accessibilityLabel("More for the selected takes")
             Button { model.pickNone() } label: { HStack(spacing: 6) { Text("Select none"); KeyCap("Esc") } }.howTo("Select several takes", "Selects none.")
@@ -285,21 +286,21 @@ struct TakesList: View {
     }
 
     @ViewBuilder private var projectMenu: some View {
-        let name = library.current
+        let name = library.all ? nil : library.current
         ImportMenu(model: model)
         Divider()
-        Button("Reveal in Finder") { model.revealProject(name) }
+        if library.all { Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([library.root]) } } else { Button("Reveal in Finder") { model.revealProject(name) } }
         SaveToMenu(model: model, takes: library.shown, title: "Save All Videos To").disabled(library.shown.isEmpty)
         Menu("Move All Takes to") {
-            Button(TakeLibrary.unsorted) { model.move(library.shown, to: nil) }.disabled(name == nil)
-            ForEach(library.projects, id: \.self) { other in Button(other) { model.move(library.shown, to: other) }.disabled(other == name) }
+            Button(TakeLibrary.unsorted) { model.move(library.shown, to: nil) }.disabled(!library.all && name == nil)
+            ForEach(library.projects, id: \.self) { other in Button(other) { model.move(library.shown, to: other) }.disabled(!library.all && other == name) }
             Divider()
             Button("New Project...") { ask(.projectFor(library.shown), "") }
         }
-        .disabled(library.shown.isEmpty)
+        .disabled(library.shown.isEmpty || library.all)
         Divider()
         Button("New Project...") { ask(.newProject, "") }
-        if let name {
+        if !library.all, let name {
             Button("Rename Project...") { ask(.renameProject(name), name) }
             Divider()
             Button("Move Project to Trash...") { model.askTrash(project: name) }
@@ -320,7 +321,8 @@ struct TakesList: View {
     }
 
     private func facts(_ take: TakeItem) -> String {
-        var out = [sizeText(take.bytes)]
+        var out = library.all ? [take.project ?? TakeLibrary.unsorted] : []
+        out.append(sizeText(take.bytes))
         if take.width > 0 { out.append("\(take.width)x\(take.height)") }
         if take.cuts > 0 { out.append("\(take.cuts) \(take.cuts == 1 ? "cut" : "cuts")") }
         if take.stars > 0 { out.append("\(take.stars) \(take.stars == 1 ? "star" : "stars")") }

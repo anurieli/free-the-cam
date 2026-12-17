@@ -2,13 +2,26 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.86 (2026-12-17)
+## 1.88 (2026-12-17)
 
 - Versions of a film. Click Save version at the top of an open take, or press Cmd S, and everything you did is kept: cuts, notes, layers, color, sound, the frame and added parts (ARI-717).
 - The menu beside it lists your versions with their names and times. Click one to open it. What you changed since is saved first, so nothing is lost. Rename and delete are there too.
 - A take says how many versions it has, like 3 versions, in All footage and in the Cutting room.
 - Clean up unused parts leaves every recording that a saved version needs.
 - For agents: `list_versions`, `save_version` and `switch_version`.
+
+## 1.87 (2026-12-17)
+
+- The handles that resize the editor are easy to see: between the words and the video, between the video and Footage, and above the timeline. They light up under the mouse and while you drag, and there is more room to grab them (ARI-718).
+- Double-click the handle above the timeline for its usual height, as with the others.
+- In a small window the Footage panel covered its own handle. It no longer does.
+
+## 1.86 (2026-12-17)
+
+- Projects are folders across the top of the Cutting room: All Takes, Unsorted and each project, with how many takes are in it. Click one to see its takes. The small project button there is gone; Record still has it.
+- All Takes lists every take in every project, newest first, and each card says which project it is in. New takes still go to the project you picked.
+- Drag a take onto a folder to move it there. With several selected, dragging one of them moves them all. Move back undoes it.
+- Right-click a folder to rename it, show it in Finder or move it to the Trash. New Project is at the end of the row.
 
 ## 1.85 (2026-12-17)
 

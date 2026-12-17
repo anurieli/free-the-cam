@@ -27,7 +27,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - A clip from the library that is dropped keeps its id and isn't copied.
 - Cover lays a clip over the words that are selected, takes the place of the B-roll that is selected, or else covers the sentence at the playhead. A part that was cut or added can't be covered, and a click says so.
 - The clips get the panel. Nothing explains itself in a line that is always there: the help is behind the ? at the top, the tags are one row that scrolls sideways, Cover is on the clip's picture, and a running job is one line.
-- The words, the video and the panel are resized with a handle between them, like the one above the timeline. Sizes stay from take to take, no part gets too narrow to use, and a double-click puts back the usual size.
+- The words, the video and the panel are resized with a handle in the gap between them, and the timeline with the one above it. All of them look the same: a white bar that shows on any wallpaper, brighter and thicker under the mouse and while it is dragged. Sizes stay from take to take, no part gets too narrow to use, and a double-click puts back the usual size.
 - Dragging a clip onto the words marks the sentence it would cover. Nothing else that is dragged there is taken.
 - One sentence has one clip over the same seconds: another takes its place. A clip that is shorter than the sentence covers its first part, and the app says so. It never loops or slows down.
 - A clip that was found by its words starts at the moment they were said.
@@ -73,6 +73,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 | 2026-12-16 | Only Claude could put a picture or a file over a take, and the footage panel closed with each take. | Drop files on the picture, the timeline or the panel, with the project's own assets. The panel opens from the top bar and stays (ARI-705). |
 | 2026-12-17 | The help, the tags, what is covered and Make one left a sliver for the clips, and the panel could not be made wider. | All of that is behind a ?, on one row or on the clip. Handles resize the words, the video and the panel (ARI-713). |
 | 2026-12-17 | A transition could only be a clip somebody made, so it had a shape of its own and left the sides of the film open. | Transition is a kind the app draws itself, on the finished frame (ARI-715). |
+| 2026-12-17 | Ariel: "Where is room expansion...." The handles were there and too faint to find, and in a small window the Footage panel lay over its own. | One clear handle everywhere, and the panel is never narrower than what is in it (ARI-718). |
 
 ## Not yet
 
