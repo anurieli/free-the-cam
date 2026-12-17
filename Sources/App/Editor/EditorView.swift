@@ -471,7 +471,7 @@ struct EditTimeline: View {
                     wheel(x, y, pinch, at, width)
                 })
                 .clipped()
-                .modifier(DropOnTime(edit: edit, perPoint: perPoint(width)))
+                .modifier(DropOnTime(edit: edit, perPoint: perPoint(width), rows: Self.ruler...Self.ruler + tall * 2 + Self.gap))
                 .overlay(alignment: .topLeading) { noteTip(width) }
             }
             .frame(height: height)

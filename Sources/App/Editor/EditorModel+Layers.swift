@@ -10,6 +10,8 @@ final class Laying {
     fileprivate var opening: Task<Void, Never>?
     /// The real files, opened for one export.
     fileprivate var originals: [String: LayerMedia]?
+    /// The same for footage that was put in between parts, and which of it was looked for.
+    fileprivate var footage: [String: EditMedia] = [:], sought = Set<String>()
     fileprivate var shown = Date.distantPast, next: Task<Void, Never>?
     /// The clip that is being dragged from the library.
     var carried: Cover?
@@ -43,22 +45,38 @@ extension EditorModel {
             await open.openLayers(timeline)
             guard !closed else { return }
             setLayers(open.layers)
+            let found = await Self.footage(footage(timeline).subtracting(open.fills.keys), near: take.movie, original: false)
+            guard !closed else { return }
+            addFootage(found)
             rebuild()
         }
+    }
+
+    /// Footage plays between its parts.
+    var hasFootage: Bool { !footage(timeline).isEmpty }
+
+    /// The footage that plays between the take's parts.
+    private func footage(_ t: Timeline) -> Set<String> { Set(t.cuts.filter { $0.on && $0.gone != true }.compactMap { $0.fill?.file }.filter(Timeline.Fill.isFootage)) }
+
+    private nonisolated static func footage(_ names: Set<String>, near movie: URL, original: Bool) async -> [String: EditMedia] {
+        var out: [String: EditMedia] = [:]
+        for name in names { out[name] = try? await EditMedia.openFootage(name, near: movie, original: original) }
+        return out
     }
 
     /// nil: its file is fine, or still being opened.
     func missing(_ l: Layer) -> String? { media?.layerMedia(l)?.missing }
 
     /// An export never uses a light copy, so the real files are opened for each one.
-    var hasOriginals: Bool { keys(timeline).isSubset(of: (laying.originals ?? [:]).keys) }
+    var hasOriginals: Bool { keys(timeline).isSubset(of: (laying.originals ?? [:]).keys) && footage(timeline).isSubset(of: laying.sought) }
 
     func openOriginals(then go: @escaping () -> Void) {
         Task {
             guard var open = media else { return }
             await open.openLayers(timeline, original: true)
+            let names = footage(timeline), found = await Self.footage(names, near: take.movie, original: true)
             guard !closed else { return }
-            laying.originals = open.layers
+            (laying.originals, laying.footage, laying.sought) = (open.layers, found, names)
             go()
         }
     }
@@ -67,7 +85,9 @@ extension EditorModel {
     func takeOriginals() -> EditMedia? {
         var out = media
         if let originals = laying.originals { out?.layers = originals }
-        laying.originals = nil
+        // One whose real file isn't here is left out, and then the export says so and stops.
+        for name in laying.sought { out?.fills[name] = laying.footage[name] }
+        (laying.originals, laying.footage, laying.sought) = (nil, [:], [])
         return out
     }
 

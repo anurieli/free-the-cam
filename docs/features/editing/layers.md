@@ -20,7 +20,8 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - B-roll lies over a whole sentence, and the voice goes on underneath. **Footage**, at the top, opens the library beside them: the same list as the Library, with search, sections and Not used yet, and In this video for what is there already. In a small window it takes the words' place until it's closed.
 - The Footage panel has All footage, Assets and In this video. It stays open from take to take until Footage is clicked again. Selecting a layer shows its settings in the same place, and the panel comes back after.
 - An archive is one line above the clips there, and opens with a click. One that isn't plugged in says Not connected. A clip in this video whose drive isn't plugged in says so under In this video.
-- A picture or a video can be dropped from Finder on the picture, the timeline or the panel. On the picture it shows where it was dropped, from the playhead. On the timeline it starts where it was dropped, in the middle of the picture. On the panel, or beside the picture, it is only kept.
+- A picture or a video can be dropped from Finder on the picture, the timeline or the panel. On the picture it shows where it was dropped, from the playhead. On the timeline it starts where it was dropped, in the middle of the picture. Where the take is split, it goes in between instead: see [Arrange](arrange.md). On the panel, or beside the picture, it is only kept.
+- While something is dragged over the timeline, a dashed outline and Lies on top show where it would cover the take. How long a file from Finder is isn't known until it is dropped, so then there is only a line.
 - A picture shows for 10 seconds of the finished video, also when there are cuts in between. A video shows for its own length, with its sound off.
 - What is dropped is copied into the project's assets, once, also when it has another name. The original stays. Undo takes it off the video and leaves it in the assets.
 - Files dropped together come one after another, in one Undo. What the app can't show is left out, and it says so.
@@ -48,7 +49,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - A word shows when it is said, from the transcript, also after cuts. Without a transcript the words share the time by their length.
 - Words that matter are larger and in the style's accent: starred ones and numbers. With no stars, also a short list of power words, and in five words without any, the longest real one. It's a basic pick for now. Claude's stars are better.
 - Small, Medium and Large are shares of the picture's shorter side, so they look alike in a wide and a tall video. A word that is too wide gets smaller, and is never broken.
-- The styles: Editorial (Inter with gold Instrument Serif Italic), Magazine (Plus Jakarta Sans with white Playfair Display Italic), Soft pill (Manrope on a yellow pill) and Warm serif (DM Sans with peach Fraunces Italic). A caption from before 1.90 in an older style stays as it was.
+- The styles: Editorial (Inter with gold Instrument Serif Italic), Magazine (Plus Jakarta Sans with white Playfair Display Italic), Soft pill (Manrope on a yellow pill) and Warm serif (DM Sans with peach Fraunces Italic). A caption from before 1.91 in an older style stays as it was.
 
 ## How to
 

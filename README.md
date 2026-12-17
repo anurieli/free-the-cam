@@ -81,7 +81,7 @@ Your recording is never changed. Every cut can come back.
 - **Notes.** Write on the picture what should go there, also while you record. Your editor gets a shot list, and the notes never show in the video.
 - **Overlays.** Claude follows your notes and puts the captions, logos, graphics and sound effects on top of your cut.
 - **Layers.** What Claude puts over your take stays in pieces. Click one to move, trim, change or delete it, or take back everything Claude added.
-- **Drop it in.** Drag a picture or a video onto your take and it shows there. Move it, resize it or trim it. Everything you drop is kept with the project.
+- **Drop it in.** Drag a picture or a video onto your take and it shows there. Move it, resize it or trim it. Drop it where the take is split and it goes in between instead. Everything you drop is kept with the project.
 - **B-roll.** Open your library beside the words and drag a clip onto a sentence to cover it. If nothing fits, have one made with AI. You see the likely cost first, and your own KIE key pays it.
 
 ### Use the AI you already have

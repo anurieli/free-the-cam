@@ -50,6 +50,8 @@ extension EditorModel {
         case picture(x: Double, y: Double)
         /// On the timeline, in the recording.
         case time(Double)
+        /// Where the take is split, before this part. It goes in between, and what follows plays later. nil: at the end.
+        case between(Timeline.Section?)
         case playhead
     }
 
@@ -86,7 +88,14 @@ extension EditorModel {
         // Where the playhead is now, not where it is once a long video was copied.
         let t = time(of: spot), new = await bringIn(urls)
         guard !new.isEmpty, !closed else { return }
-        lay(new, at: spot, from: t)
+        await put(new, at: spot, from: t)
+    }
+
+    /// Between two parts, or on top.
+    func put(_ all: [EditorAsset], at spot: Spot, from t: Double? = nil) async {
+        guard case let .between(target) = spot else { return lay(all, at: spot, from: t) }
+        guard takesDrops else { return onSay?("Wait until the take is ready, then drop it again") ?? () }
+        await insert(all.map { ($0.item.name, Timeline.Fill.name($0.asset), 0, $0.item.kind == .picture ? Self.pictureSeconds : nil) }, before: target)
     }
 
     /// Copies them in. What it can't use is said, and left out.
@@ -127,6 +136,14 @@ extension EditorModel {
 
     /// A clip from the library. It keeps the clip's id, and nothing is copied.
     func lay(_ c: Cover, at spot: Spot) async {
+        if case let .between(target) = spot {
+            guard takesDrops else { return onSay?("Wait until the take is ready, then drop it again") ?? () }
+            let file = switch c.source {
+            case let .library(id): Timeline.Fill.name(clip: id)
+            case let .made(asset): Timeline.Fill.name(asset)
+            }
+            return await insert([(c.name, file, c.from, nil)], before: target)
+        }
         let t = time(of: spot)
         var size = CGSize(width: 16, height: 9), length = c.length
         if case let .library(id) = c.source, case let .file(url, _) = await LayerLibrary.assets.clip(id, original: false), let l = await EditorAsset.look(url, .video) {
@@ -195,10 +212,12 @@ enum DroppedThings {
         let asset = edit.laying.carriedAsset, cover = edit.laying.carried
         (edit.laying.carriedAsset, edit.laying.carried) = (nil, nil)
         Task {
-            if !files.isEmpty { return await edit.drop(await Self.files(files), at: spot) }
+            // Words can be handed over as if they were a file too. Only a real file is one.
+            let urls = await Self.files(files)
+            if !urls.isEmpty { return await edit.drop(urls, at: spot) }
             // Only what left the panel, and nothing else that happens to be text.
             let name = await words(text)
-            if let asset, asset.item.name == name { edit.lay([asset], at: spot) } else if let cover, cover.name == name { await edit.lay(cover, at: spot) }
+            if let asset, asset.item.name == name { await edit.put([asset], at: spot) } else if let cover, cover.name == name { await edit.lay(cover, at: spot) }
         }
         return true
     }
@@ -261,18 +280,62 @@ struct DropOnPicture: ViewModifier {
     }
 }
 
-/// On a row of the timeline: what is dropped starts there.
+/// On the timeline: near a split it goes in between, anywhere else it lies on top from there. What is drawn while dragging says which.
 struct DropOnTime: ViewModifier {
     @ObservedObject var edit: EditorModel
     let perPoint: Double
+    /// Where the Picture and Voice rows are. nil: these rows only take what lies on top.
+    var rows: ClosedRange<Double>?
     @State private var at: CGPoint?
     @State private var landed = false
+    static let reach = 10.0
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .topLeading) {
-                if let at { Rectangle().fill(.white).frame(width: 2).offset(x: at.x - 1).allowsHitTesting(false) }
+            .overlay(alignment: .topLeading) { if let at { mark(at).allowsHitTesting(false) } }
+            .onDrop(of: [.fileURL, .plainText], delegate: Dropping(edit: edit, spot: { spot($0) }, at: $at, landed: $landed))
+    }
+
+    private func gap(_ p: CGPoint) -> (before: Timeline.Section?, view: Double)? {
+        guard let rows, rows.contains(p.y) else { return nil }
+        return edit.gap(at: edit.left + p.x * perPoint, reach: Self.reach * perPoint)
+    }
+
+    func spot(_ p: CGPoint) -> EditorModel.Spot {
+        if let gap = gap(p) { return .between(gap.before) }
+        return .time(edit.recorded(at: edit.left + p.x * perPoint))
+    }
+
+    private func mark(_ p: CGPoint) -> some View {
+        GeometryReader { geo in
+            let width = geo.size.width, top = rows?.lowerBound ?? 0, tall = rows.map { $0.upperBound - $0.lowerBound } ?? geo.size.height
+            if let gap = gap(p) {
+                let x = min(max((gap.view - edit.left) / perPoint, 4), width - 4)
+                // As while a part is moved.
+                RoundedRectangle(cornerRadius: 3).fill(.yellow).frame(width: 6, height: tall + 8).position(x: x, y: top + tall / 2)
+                if rows != nil { says("Goes in between", x, width) }
+            } else {
+                let place = shown(p), x = place.lowerBound, w = min(place.upperBound, width) - max(x, 0)
+                if w > 4 {
+                    RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.18))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.white, style: StrokeStyle(lineWidth: 2, dash: [6])))
+                        .frame(width: w, height: tall).offset(x: max(x, 0), y: top)
+                }
+                Rectangle().fill(.white).frame(width: 2).offset(x: p.x - 1)
+                if rows != nil { says("Lies on top", p.x, width) }
             }
-            .onDrop(of: [.fileURL, .plainText], delegate: Dropping(edit: edit, spot: { .time(edit.recorded(at: edit.left + $0.x * perPoint)) }, at: $at, landed: $landed))
+        }
+    }
+
+    private func says(_ text: String, _ x: Double, _ width: Double) -> some View {
+        DragHint(text: text).position(x: min(max(x, 70), max(70, width - 70)), y: 11)
+    }
+
+    /// From where to where it would show, in points. A file from Finder isn't read until it is dropped, so how long it is isn't known yet.
+    private func shown(_ p: CGPoint) -> ClosedRange<Double> {
+        let carried = edit.laying.carried.map { $0.length - $0.from } ?? edit.laying.carriedAsset.map { _ in EditorModel.pictureSeconds } ?? 0
+        guard carried > 0, let r = edit.timeline.place(for: carried, from: edit.recorded(at: edit.left + p.x * perPoint), edit.pieces) else { return p.x...p.x }
+        let axis = edit.axis, a = (axis.view(r.start) + axis.added(at: r.start) - edit.left) / perPoint, b = (axis.view(r.end) - edit.left) / perPoint
+        return a...max(a, b)
     }
 }

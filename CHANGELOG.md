@@ -2,13 +2,21 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.90 (2026-12-17)
+## 1.91 (2026-12-17)
 
 - Captions come one word at a time, as you say them, and never as a sentence. Or pick Rows: up to five, one word each, that build up as you talk (ARI-721).
 - Small, Medium or Large, in four styles with their own fonts: Editorial, Magazine, Soft pill and Warm serif.
 - Words that matter are larger: numbers, power words, and the ones you put between *stars*.
 - Add Captions, in the Overlays tab, puts them on everything you say. Change All gives them another look in one click.
 - For agents: `show` and `size` on a caption.
+
+## 1.90 (2026-12-17)
+
+- Drop footage where your take is split, or at its start or end, and it goes in between. Everything after it plays later. Anywhere else on the timeline it lies on top, as before (ARI-720).
+- While you drag, the timeline shows which one it will be: a yellow line with Goes in between, or a dashed outline with Lies on top.
+- What goes in between plays for its own length with its own sound, and a picture for 10 seconds. A GIF plays through once. Trim, move, split or delete it like any part. One Undo takes it out again.
+- It shows as it is: the take's color, mirroring and expanded frame are not put on it, and its silences are not cut as pauses.
+- An export stops and says so when the real file of such a part isn't there, as it does for layers.
 
 ## 1.89 (2026-12-17)
 

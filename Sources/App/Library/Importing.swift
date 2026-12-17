@@ -355,7 +355,7 @@ final class LineUpModel: ObservableObject, Identifiable {
         for _ in 0..<100 where edit.media == nil && edit.problem == nil { try await Task.sleep(for: .milliseconds(100)) }
         guard let media = edit.media else { throw TakeLibrary.Problem("This take couldn't be opened.") }
         // Everything recorded for this take, not just the first recording.
-        let hosts = media.files(in: .init(start: 0, end: media.length)).compactMap(\.media) + Set(edit.timeline.parts).sorted().compactMap { media.fills[$0] }
+        let hosts = media.files(in: .init(start: 0, end: media.length)).compactMap(\.media) + Set(edit.timeline.parts).sorted().compactMap { media.fills[$0] }.filter { !$0.isFootage }
         let found = try await Task.detached { () -> ([Part], Double) in
             let asset = AVURLAsset(url: url)
             guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw TakeLibrary.Problem("That isn't a video this Mac can open.") }

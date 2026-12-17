@@ -8,14 +8,25 @@ extension EditMedia {
         // Parts that are switched off too.
         var all = [self] + more.compactMap(\.media), missing: [String] = []
         for file in Set(t.files).sorted() {
-            if let m = fills[file] { all.append(m) } else { missing.append(file) }
+            if let m = fills[file] { all.append(m) } else { missing.append(t.cuts.first { $0.fill?.file == file && $0.fill?.isFootage == true }?.why ?? file) }
         }
         var seen: Set<URL> = []
         all = all.filter { seen.insert($0.movie).inserted }
+        // Two cameras can call their clips the same. Each needs a name of its own in the folder.
+        var names: [URL: String] = [:], taken: Set<String> = []
+        for m in all.filter({ !$0.isFootage }) + all.filter(\.isFootage) {
+            var name = m.movie.lastPathComponent, n = 2
+            while m.isFootage, taken.contains(name.lowercased()) {
+                name = "\(m.movie.deletingPathExtension().lastPathComponent)-\(n).\(m.movie.pathExtension)"
+                n += 1
+            }
+            taken.insert(name.lowercased())
+            names[m.movie] = name
+        }
         func source(_ url: URL, _ length: Double, _ size: CGSize = .zero, sound: Bool = false) -> RawPackage.Source {
             .init(file: url.lastPathComponent, url: url, length: length, width: Int(abs(size.width)), height: Int(abs(size.height)), hasSound: sound)
         }
-        func audio(_ m: EditMedia) -> String? { Self.wav(of: m.movie)?.lastPathComponent }
+        func audio(_ m: EditMedia) -> String? { m.wav?.lastPathComponent }
         let pieces = self.pieces(t), audible = t.audible(pieces, in: length)
         var parts: [RawPackage.Part] = [], at = 0.0
         for piece in pieces {
@@ -32,7 +43,7 @@ extension EditMedia {
                     }
                     let voice: EditMedia? = shot?.sound == true ? shot?.media : m
                     var part = RawPackage.Part(
-                        video: shot?.media.movie.lastPathComponent ?? "", audio: voice.flatMap(audio), screen: screen?.url.lastPathComponent,
+                        video: shot.flatMap { names[$0.media.movie] } ?? "", audio: voice.flatMap(audio), screen: screen?.url.lastPathComponent,
                         start: r.start, end: r.end, at: at, heard: heard)
                     if let shot, shot.shift != 0 {
                         part.videoShift = shot.shift
@@ -46,8 +57,12 @@ extension EditMedia {
         return RawPackage(
             // The camera's frame, as without a room: the recordings go as they are, and the room is a folder beside them.
             name: name, title: title, fps: Double(base(t).fps), size: frameSize(t, room: false),
-            videos: all.map { source($0.movie, $0.ownLength, $0.size.applying($0.transform), sound: $0.hasVoice) },
-            audios: all.compactMap { m in Self.wav(of: m.movie).map { source($0, m.ownLength) } },
+            videos: all.map { m in
+                var one = source(m.movie, m.ownLength, m.size.applying(m.transform), sound: m.hasVoice)
+                one.file = names[m.movie] ?? one.file
+                return one
+            },
+            audios: all.compactMap { m in m.wav.map { source($0, m.ownLength) } },
             screens: all.flatMap { $0.screens.compactMap { $0 } }.map { source($0.url, $0.range.end.seconds, $0.size) },
             parts: parts, edit: t, transcript: words.map { RawPackage.transcript($0, t, pieces) }, missing: missing,
             notes: t.placedNotes(in: length, files: Set(fills.keys), minimum: kit.minimumNoteLength), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle)

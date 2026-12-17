@@ -35,6 +35,12 @@ package struct EditMedia {
     package var said: [Word] = []
     /// The room made ready for this take. Drawn only while the timeline names it.
     package var room: RoomLook?
+    /// Footage that was put in, not a recording: drawn as it is, with no room, color or mirroring, and nobody's voice is looked for in it.
+    package var isFootage = false
+    /// A light copy of the real file. Never exported.
+    package var isSmall = false
+    /// Its own mic file.
+    package var wav: URL? { isFootage ? nil : Self.wav(of: movie) }
     /// The files of the layers, by `LayerMedia.key`. See `openLayers`.
     package var layers: [String: LayerMedia] = [:]
 
@@ -206,7 +212,7 @@ package struct EditMedia {
     package func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool, live: LiveVoice? = nil) throws -> Built {
         let out = AVMutableComposition()
         let videoOut = picture && video != nil ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
-        let voiceOut = wantsVoice && voice != nil ? out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
+        let voiceOut = wantsVoice && (voice != nil || pieces.contains { $0.fill.flatMap { fills[$0.file] }.map { $0.isFootage && $0.hasVoice } ?? false }) ? out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         let base = base(t)
         videoOut?.preferredTransform = base.transform
         var turns: [(at: Double, transform: CGAffineTransform)] = [], mixed = false
@@ -237,7 +243,7 @@ package struct EditMedia {
                         try track.insertTimeRange(part, of: source, at: at + (part.start - moved - range.start))
                         if track === voiceOut, live != nil {
                             var wav = -1
-                            if let url = Self.wav(of: voice.movie) {
+                            if let url = voice.wav {
                                 if let i = wavs.firstIndex(of: url) { wav = i } else { wavs.append(url); wav = wavs.count - 1 }
                             }
                             let begin = samples(at + (part.start - moved - range.start))
@@ -248,14 +254,14 @@ package struct EditMedia {
                         let begin = total + shot.range.start - r.start
                         // Camera 2: graded with its own color, and drawn without a room.
                         let two = from.map { t.angles?[$0.movie.lastPathComponent]?.contains { $0.file == m.movie.lastPathComponent } == true } ?? false
-                        if two { second.append((begin, begin + shot.range.length)) }
-                        turns.append((begin, t.flipped == true ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
+                        if two || m.isFootage { second.append((begin, begin + shot.range.length)) }
+                        turns.append((begin, t.flipped == true && !m.isFootage ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
                         if t.flipped == true || m.size != base.size || m.transform != base.transform { mixed = true }
                         // Only the recording's own frames: they are in its file's time. Another camera's file is not stretched.
                         if let from, m.movie == from.movie, let fixes = t.shapes?[from.movie.lastPathComponent], !fixes.isEmpty {
                             stretched.append(ShapeRun(at: begin, end: begin + shot.range.length, fileStart: shot.range.start, fixes: fixes))
                         }
-                        if t.hasColor, let from { colors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: two, in: shot.range, at: begin) }
+                        if t.hasColor, m.isFootage { colors.append((begin, nil)) } else if t.hasColor, let from { colors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: two, in: shot.range, at: begin) }
                     }
                 }
                 let plan = from?.layouts(t) ?? SceneFile()
@@ -437,6 +443,7 @@ package enum ExportKind: CaseIterable {
 
     package func session(_ media: EditMedia, _ t: Timeline) throws -> AVAssetExportSession {
         let pieces = media.pieces(t)
+        if let first = media.footageProblems(t).first { throw first }
         if self != .voice, t.pictureOn, let first = media.layerProblems(t).first { throw first }
         let built = try media.build(t, pieces: pieces, picture: self != .voice && t.pictureOn, voice: self == .voice || t.voiceOn)
         guard !pieces.isEmpty, !built.asset.tracks.isEmpty, let session = AVAssetExportSession(asset: built.asset, presetName: preset) else {
