@@ -73,13 +73,14 @@ final class JobCenter: ObservableObject, JobStarter {
     /// Looks in this recordings folder from now on. What was working in the one before is stopped, and can be continued there.
     func use(_ root: URL, training: TrainingFolder = .standard, notes: URL = AgentNote.folder) {
         guard engine?.store.root != root else { return }
-        let old = engine, defaults = Defaults(defaults), clips = clips, footage = footage
+        let old = engine, defaults = Defaults(defaults), clips = clips, footage = footage, claude = claude
         close()
         all = []
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), opened: { try await EditorModel.laidOut($0) })
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), sounds: .web(), opened: { try await EditorModel.laidOut($0) })
             return { await server.answer($0) }
         })
+        setup.renew = { ClaudeCode.renewed(claude()) }
         setup.atOnce = { Self.atOnce(defaults.now) }
         setup.model = { ClaudeCode.model }
         setup.skills = { ContentFolders.folder(ContentFolders.skills, defaults.now).map(KnowHow.skills)?.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) } ?? [] }
@@ -92,10 +93,12 @@ final class JobCenter: ObservableObject, JobStarter {
         let engine = JobEngine(store: JobStore(root: root), setup: setup)
         quick?.stop()
         // Only to look: it can't cut, and its tools are a short list of their own.
-        quick = QuickAsk(.init(claude: claude, tools: { show in
+        var asking = QuickAsk.Setup(claude: claude, tools: { show in
             let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { false }, kit: { NoteKit.load(defaults.now) }, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, answering: show)
             return { await server.answer($0) }
-        }))
+        })
+        asking.renew = { ClaudeCode.renewed(claude()) }
+        quick = QuickAsk(asking)
         engine.changed = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh() } } }
         engine.recording(wasRecording)
         self.engine = engine

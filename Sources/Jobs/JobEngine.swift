@@ -25,6 +25,8 @@ package final class JobEngine: @unchecked Sendable {
         package var home = FileManager.default.homeDirectoryForCurrentUser
         /// How long Claude gets to end its turn after it asked or finished.
         package var patience = 45.0
+        /// Has Claude Code sign in anew with what it has. Waits for it. false: it couldn't, so the person has to.
+        package var renew: @Sendable () -> Bool = { false }
         /// Only for tests: another place than Anthropic's.
         package var instead: (port: UInt16, environment: [String: String])?
 
@@ -332,7 +334,20 @@ package final class JobEngine: @unchecked Sendable {
 
     private func work(_ found: JobStore.Found, _ run: Run) {
         var end: End?, trouble: String?
-        do { end = try round(found, run) } catch { trouble = error.localizedDescription }
+        do {
+            end = try round(found, run)
+            if let first = end, ClaudeRun.ranOut(first.wrong), !stoppedEarly(run), setup.renew(), !stoppedEarly(run), JobProcess.end(run.id) {
+                try? JobLog.add(.init(.state, "Claude Code's sign-in had run out. OpenCam renewed it and went on"), to: found.log)
+                var again = found
+                // It had begun, so it goes on from there.
+                if first.dollars > 0, let now = JobStore.read(found.folder) {
+                    again = now
+                    again.job.next = .init(.carryOn)
+                }
+                end = try round(again, run)
+                end?.dollars += first.dollars
+            }
+        } catch { trouble = error.localizedDescription }
         // Nothing of it may be left before the app touches what it made.
         let gone = JobProcess.end(run.id)
         settle(found, run, end, gone ? trouble : "A part of the job didn't end. Restart your Mac to be sure.", gone)
