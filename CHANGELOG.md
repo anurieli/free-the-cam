@@ -2,9 +2,60 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.90 (2026-12-17)
+
+- Captions come one word at a time, as you say them, and never as a sentence. Or pick Rows: up to five, one word each, that build up as you talk (ARI-721).
+- Small, Medium or Large, in four styles with their own fonts: Editorial, Magazine, Soft pill and Warm serif.
+- Words that matter are larger: numbers, power words, and the ones you put between *stars*.
+- Add Captions, in the Overlays tab, puts them on everything you say. Change All gives them another look in one click.
+- For agents: `show` and `size` on a caption.
+
+## 1.89 (2026-12-17)
+
+- Ask for a GIF or a meme in a note, and Claude gets the real one from GIPHY, Tenor or the web. It moves on your video, and plays again until the note ends (ARI-715).
+- A GIF you add yourself moves too. Before, it stood still on its first picture. See-through parts stay see-through.
+- Say what to change works again: clicks in the box and on its arrow never got through. The same went for the box where you answer Claude. If Claude can't start, it says why under the box, and what you typed stays.
+- A change to overlays is made on your take: Claude moves or remakes what you said, and leaves the rest.
+- In Jobs and on Home, a job with overlays shows a frame of your video with them on it, with a short title like "Overlays on Return in motion". Jobs from before this version do too.
+- Home shows the whole frame of a wide video under To review. It used to cut the sides off, and the overlays with them.
+- For agents: `get_gif`.
+
+## 1.88 (2026-12-17)
+
+- Versions of a film. Click Save version at the top of an open take, or press Cmd S, and everything you did is kept: cuts, notes, layers, color, sound, the frame and added parts (ARI-717).
+- The menu beside it lists your versions with their names and times. Click one to open it. What you changed since is saved first, so nothing is lost. Rename and delete are there too.
+- A take says how many versions it has, like 3 versions, in All footage and in the Cutting room.
+- Clean up unused parts leaves every recording that a saved version needs.
+- For agents: `list_versions`, `save_version` and `switch_version`.
+
+## 1.87 (2026-12-17)
+
+- The handles that resize the editor are easy to see: between the words and the video, between the video and Footage, and above the timeline. They light up under the mouse and while you drag, and there is more room to grab them (ARI-718).
+- Double-click the handle above the timeline for its usual height, as with the others.
+- In a small window the Footage panel covered its own handle. It no longer does.
+
+## 1.86 (2026-12-17)
+
+- Projects are folders across the top of the Cutting room: All Takes, Unsorted and each project, with how many takes are in it. Click one to see its takes. The small project button there is gone; Record still has it.
+- All Takes lists every take in every project, newest first, and each card says which project it is in. New takes still go to the project you picked.
+- Drag a take onto a folder to move it there. With several selected, dragging one of them moves them all. Move back undoes it.
+- Right-click a folder to rename it, show it in Finder or move it to the Trash. New Project is at the end of the row.
+
+## 1.85 (2026-12-17)
+
+- Transition is a tag for notes, with four styles: Bar door, Fade, Blur and Push in. OpenCam draws it over the whole finished frame, in any shape, on top of everything, for exactly as long as the note. Use now puts it on at once, and Make Overlays does it with the rest (ARI-715).
+- Claude shows real posts. It takes a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, without an account. It says so when a post is gone, and makes no stand-in.
+- A job can't finish before it has looked at your video with its overlays on it. OpenCam also checks by itself for soft pictures, graphics that don't cover the frame and overlays that a note hides. What is left over is in the job's summary, whatever Claude says.
+- Claude can't lay anything that no note asked for, unless you wrote notes for the whole video.
+- The job's page plays your take with the overlays on it and says how many there are, with Open in Cutting room. It no longer says that no video was made.
+- For agents: `check_layers` and `capture_post`, and the layer kind `transition`.
+
 ## 1.84 (2026-12-17)
 
-- Captions: four font kits from our edits (Editorial, Magazine, Soft pill, Warm serif), fonts bundled in the app. Wrap a word in *stars* to give it the accent. A Stacked checkbox builds a caption line by line as you say it, big on numbers and the key word. Claude now follows our caption rules: Editorial by default, stacked for short punchy lines, sentence case, text clear of the face.
+- An archive is never mixed in with your footage. It has its own line above the clips in All footage, B-roll, Photos, the editor's Footage panel and Import from Footage. Click it to see what is in it (ARI-716).
+- A drive that isn't plugged in says Not connected and can't be opened. Nothing on it shows: no clips, photos, tags or counts, also not in search or on Home. Plug it in and it comes back by itself.
+- A clip that is in a video already, on a drive that isn't plugged in, says Not connected under In this video.
+- Claude's search of your footage leaves out clips on a drive that isn't plugged in, since they would lay an empty picture over the video.
 
 ## 1.83 (2026-12-17)
 

@@ -13,6 +13,9 @@ struct JobPageView: View {
     @State private var playing = false
 
     private var job: Job { page.job }
+    private var title: String { JobRow.title(job, page.onTake) }
+    /// What it made is on the take, and no file.
+    private var onTake: Bool { job.results.isEmpty && (job.isOnTake || page.laid > 0) }
 
     var body: some View {
         VStack(spacing: Kit.gap) {
@@ -43,16 +46,17 @@ struct JobPageView: View {
     private var bar: some View {
         HStack(spacing: 10) {
             Button { jobs.close() } label: { Image(systemName: "chevron.left") }.buttonStyle(.round).help("Back to all jobs, or Esc").accessibilityLabel("Back to all jobs")
-            Text(job.sentence).font(.kit(.title)).lineLimit(1).help(job.sentence)
+            Text(title).font(.kit(.title)).lineLimit(1).help(job.sentence)
             StatePill(state: job.state)
             Spacer(minLength: 8)
             TimelineView(.periodic(from: .now, by: job.state == .working ? 1 : 3600)) { t in
                 Text("\(JobRow.time(job.seconds(t.date), exact: true)), \(JobRow.money(job.money.total))").font(.kit(.small)).monospacedDigit().foregroundStyle(.quiet).lineLimit(1).fixedSize()
             }
             if fit > 0.8 { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([page.found.folder]) }.buttonStyle(.pill) }
-            if job.state == .toReview { Button("Looks good") { jobs.approve(job.id) }.buttonStyle(.pill).help("Moves it from To review to Done.") }
+            if job.state == .toReview { Button("Looks good") { jobs.approve(job.id) }.buttonStyle(.pill).help(onTake ? "Keeps the overlays on your take, and moves this from To review to Done." : "Moves it from To review to Done.") }
             if !job.outside, job.state == .stopped || job.state == .failed { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.mainPill).help("Goes on where it was.") }
-            if let take = model.take(of: job) { Button(fit > 0.8 ? "Open in Cutting room" : "Open take") { model.openEditor(take) }.buttonStyle(.mainPill) }
+            // When it laid things on the take, the button is beside the picture of it.
+            if !(job.results.isEmpty && page.laid > 0), let take = model.take(of: job) { Button(fit > 0.8 ? "Open in Cutting room" : "Open take") { model.openEditor(take) }.buttonStyle(.mainPill) }
             if !job.state.isOver { StopButton(job: job) { jobs.stop(job.id) } }
             Menu { JobMenu(model: model, jobs: jobs, found: page.found) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.button).buttonStyle(.round).menuIndicator(.hidden).fixedSize().accessibilityLabel("More for this job")
@@ -66,13 +70,13 @@ struct JobPageView: View {
     private func result(_ height: Double, fills: Bool = true) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
-                if page.video != nil { PlayerView(player: page.player) } else { still }
+                if page.video != nil || page.playsTake { PlayerView(player: page.player) } else { still }
                 if let s = page.length { CornerPill(clockText(s)).padding(8) }
             }
-            .frame(maxWidth: .infinity).frame(height: max(160, min(560, height - 150)))
+            .modifier(Screen(shape: page.playsTake ? page.shape : nil, height: max(160, min(560, height - 150))))
             .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous))
             HStack(spacing: 7) {
-                if page.video != nil {
+                if page.video != nil || page.playsTake {
                     Button { play() } label: {
                         Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 13)).foregroundStyle(Color(hex: 0x112233)).frame(width: 36, height: 36).background(.white.opacity(0.92), in: Circle())
                     }
@@ -87,6 +91,11 @@ struct JobPageView: View {
                     .padding(1)
                 }
             }
+            if job.results.isEmpty, page.laid > 0 {
+                Text(page.onTake.map { "\($0.words) on your take now" } ?? JobRow.laid(page.laid)).font(.kit(.title)).fixedSize(horizontal: false, vertical: true)
+                Text(job.state.isOver ? "This is your take with them on it. Each one can be moved, changed or deleted in the Cutting room." : "Each one can be moved, changed or deleted in the Cutting room.").font(.system(size: 12.5)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                if let take = model.take(of: job) { Button("Open in Cutting room") { model.openEditor(take) }.buttonStyle(.mainPill) }
+            }
             if let r = job.results.first(where: { $0.version == page.version }) {
                 if let note = r.note { Text("Version \(r.version) came from your note: \u{201C}\(note)\u{201D}").font(.system(size: 12.5)).foregroundStyle(.quiet).lineLimit(5).textSelection(.enabled) }
                 if let place = page.place { Button("Show this version in Finder") { NSWorkspace.shared.activateFileViewerSelecting([place]) }.buttonStyle(.pill).controlSize(.small) }
@@ -96,19 +105,24 @@ struct JobPageView: View {
         .padding(16).frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .top).readingGlass()
     }
 
+    /// A wide film as wide as there is room, without black above and below.
+    private struct Screen: ViewModifier {
+        let shape: Double?, height: Double
+        func body(content: Content) -> some View {
+            if let shape { content.aspectRatio(shape, contentMode: .fit).frame(maxWidth: height * shape).frame(maxWidth: .infinity) } else { content.frame(maxWidth: .infinity).frame(height: height) }
+        }
+    }
+
     /// Nothing to play yet: the take it works from.
     private var still: some View {
         ZStack {
             Color.black.opacity(0.35).overlay { if let take = model.take(of: job), let picture = library.pictures[take.id] { Image(nsImage: picture).resizable().scaledToFill().opacity(0.35) } }
-            Text(job.state.isOver ? "No video was made" : "The video shows here when it's ready").font(.kit(.body)).multilineTextAlignment(.center).padding(20)
+            Text(page.cantShow ? "Your take can't be shown here. Open it in the Cutting room to see why." : JobRow.empty(job, laid: page.laid)).font(.kit(.body)).multilineTextAlignment(.center).padding(20)
         }
         .clipped()
     }
 
-    private func play() { if playing { page.player.pause() } else {
-        if let item = page.player.currentItem, item.currentTime().seconds >= (page.length ?? .infinity) - 0.05 { page.player.seek(to: .zero) }
-        page.player.play()
-    } }
+    private func play() { if playing { page.player.pause() } else { Task { await page.play() } } }
 
     // MARK: The log
 
@@ -134,7 +148,7 @@ struct JobPageView: View {
                 }
                 .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Kit.amber.opacity(0.16), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Kit.amber.opacity(0.6)))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Kit.amber.opacity(0.6)).allowsHitTesting(false))
             } else if job.state.isOver { if job.outside { Text("This job ran in a session of your own. Ask for changes there.").font(.kit(.small)).foregroundStyle(.quiet) } else { say } } else {
                 Text(JobRow.now(job)).font(.kit(.body)).foregroundStyle(.quiet).lineLimit(2)
             }
@@ -147,21 +161,21 @@ struct JobPageView: View {
         return VStack(alignment: .leading, spacing: 8) {
             if let why = job.doing, job.state == .failed || job.state == .stopped { Text(why).font(.kit(.body)).foregroundStyle(job.state == .failed ? Kit.amber : Kit.quiet).textSelection(.enabled) }
             HStack(spacing: 10) {
-                TextField("", text: $change, prompt: Text("Say what to change. Claude makes version \(next).").foregroundStyle(Kit.quiet), axis: .vertical).textFieldStyle(.plain).font(.system(size: 13.5)).lineLimit(1...4).onSubmit(send).accessibilityLabel("Say what to change")
+                TextField("", text: $change, prompt: Text(onTake ? "Say what to change. Claude changes it on your take." : "Say what to change. Claude makes version \(next).").foregroundStyle(Kit.quiet), axis: .vertical).textFieldStyle(.plain).font(.system(size: 13.5)).lineLimit(1...4).onSubmit(send).accessibilityLabel("Say what to change")
                 Button(action: send) { Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(hex: 0x1a5d86)).frame(width: 28, height: 28).background(.white.opacity(0.92), in: Circle()) }
-                    .buttonStyle(.plain).disabled(empty).opacity(empty ? 0.6 : 1).accessibilityLabel("Make a new version")
+                    .buttonStyle(.plain).disabled(empty).opacity(empty ? 0.6 : 1).accessibilityLabel(onTake ? "Change the overlays" : "Make a new version")
             }
             .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 11)
             .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.3)))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.3)).allowsHitTesting(false))
             .help(job.skill.map { "It's also kept as a lesson for \($0.name), so you don't have to say it again." } ?? "Claude goes on from what it made.")
+            if let no = jobs.refused, no.id == job.id { Text("Claude didn't start. \(no.why)").font(.kit(.body)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
         }
     }
 
     private func send() {
         guard !change.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        jobs.change(job.id, change)
-        if jobs.problem == nil { change = "" }
+        if jobs.change(job.id, change) { change = "" }
     }
 
     // MARK: The facts
@@ -183,7 +197,7 @@ struct JobPageView: View {
                 JobFound(model: model, shown: shown, footage: model.footageRoom)
             }
             heading("Files", page.files.isEmpty ? nil : "\(page.files.count), \(JobRow.size(page.bytes))").padding(.top, 10).help("Everything in the job's folder. The size is the whole folder, with the log.")
-            if page.files.isEmpty { Text("None yet. Finished videos go to the take's exports.").font(.kit(.small)).foregroundStyle(.quiet) }
+            if page.files.isEmpty { Text(onTake ? "None. What it made is on your take." : "None yet. Finished videos go to the take's exports.").font(.kit(.small)).foregroundStyle(.quiet) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 7) {
                 ForEach(page.files) { file in
                     Button { NSWorkspace.shared.activateFileViewerSelecting([file.url]) } label: {
@@ -334,7 +348,7 @@ private struct StepRow: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 13, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.14)))
+        .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 13, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.14)).allowsHitTesting(false))
         .padding(.top, 6)
     }
 

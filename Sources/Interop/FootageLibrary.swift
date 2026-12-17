@@ -16,8 +16,10 @@ package struct FootageClip: Identifiable, Equatable {
     package let preview: URL?
     /// OpenCam's own name for it, when it started as a take here.
     package let take: String?
+    /// On the archive drive.
+    package let archived: Bool
 
-    package init(id: String, name: String, filmed: Date?, imported: Date?, length: Double, camera: String, file: URL?, drive: String?, picture: URL?, preview: URL? = nil, take: String? = nil) {
+    package init(id: String, name: String, filmed: Date?, imported: Date?, length: Double, camera: String, file: URL?, drive: String?, picture: URL?, preview: URL? = nil, take: String? = nil, archived: Bool = false) {
         self.id = id
         self.name = name
         self.filmed = filmed
@@ -29,6 +31,7 @@ package struct FootageClip: Identifiable, Equatable {
         self.picture = picture
         self.preview = preview
         self.take = take
+        self.archived = archived
     }
 }
 
@@ -48,13 +51,13 @@ package enum FootageLibrary {
         struct Row: Decodable {
             let id: String, name: String
             let take: String?, file: String?, drive: String?, captured_at: String?, imported_at: String?
-            let duration: Double?, camera: String?, thumbnail: String?, preview: String?
+            let duration: Double?, camera: String?, thumbnail: String?, preview: String?, `where`: String?
         }
         guard let list = try? JSONDecoder().decode(List.self, from: data), list.schema.hasPrefix("footage.clips/1") else { return nil }
         func url(_ path: String?) -> URL? { path.map { URL(fileURLWithPath: $0) } }
         return list.clips.filter { isVideo($0.name) }.map {
             .init(id: $0.id, name: $0.name, filmed: date($0.captured_at), imported: date($0.imported_at), length: $0.duration ?? 0, camera: $0.camera ?? "",
-                  file: url($0.file), drive: $0.drive, picture: url($0.thumbnail), preview: url($0.preview), take: $0.take)
+                  file: url($0.file), drive: $0.drive, picture: url($0.thumbnail), preview: url($0.preview), take: $0.take, archived: $0.where == "archive")
         }
     }
 
@@ -114,7 +117,7 @@ package enum FootageLibrary {
             let found = ["Footage Library", "Footage Archive", "Footage", ""].map { volumes.appendingPathComponent(drive).appendingPathComponent($0).appendingPathComponent(path) }
                 .first { fm.fileExists(atPath: $0.path) }
             out.append(.init(id: id, name: row["original_name"] ?? (path as NSString).lastPathComponent, filmed: date(row["captured_at"]), imported: date(row["imported_at"]),
-                             length: Double(row["duration"] ?? "") ?? 0, camera: camera(row["device"] ?? ""), file: found, drive: drive, picture: picture(id)))
+                             length: Double(row["duration"] ?? "") ?? 0, camera: camera(row["device"] ?? ""), file: found, drive: drive, picture: picture(id), archived: row["location"] == "archive"))
         }
         return out.sorted { ($0.filmed ?? .distantPast) > ($1.filmed ?? .distantPast) }
     }

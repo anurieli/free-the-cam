@@ -31,6 +31,8 @@ package struct EditMedia {
     private let assets: [AVAsset]
     /// The takes recorded over parts of this one, by movie file name.
     package var fills: [String: EditMedia] = [:]
+    /// The main recording's transcript, so captions come when their words are said. Empty: they come by the length of the words.
+    package var said: [Word] = []
     /// The room made ready for this take. Drawn only while the timeline names it.
     package var room: RoomLook?
     /// The files of the layers, by `LayerMedia.key`. See `openLayers`.

@@ -12,14 +12,11 @@ package struct LayerRun: Equatable, Sendable {
     package init(layer: Layer, start: Double, end: Double, played: Double) { self.layer = layer; self.start = start; self.end = end; self.played = played }
 }
 
-package extension Timeline {
-    /// Every stretch where a layer shows, by start. Like blurs, a layer stays on what it was put on: it goes along with a part that was moved or copied,
-    /// and a layer whose part was cut has none.
-    func layerRuns(_ pieces: [Piece]) -> [LayerRun] {
-        let all = (layers ?? []).filter(\.isUsable)
-        guard !all.isEmpty else { return [] }
-        /// A stretch of the edited video, and what it stands for in the recording.
-        struct Stretch { var at: Double, length: Double, from: Double, to: Double }
+/// A stretch of the edited video, and what it stands for in the recording.
+private struct Stretch { var at: Double, length: Double, from: Double, to: Double }
+
+private extension Timeline {
+    static func stretches(_ pieces: [Piece]) -> (all: [Stretch], once: [Stretch]) {
         var stretches: [Stretch] = [], at = 0.0
         for p in pieces {
             if let fill = p.fill, fill.isHere {
@@ -40,14 +37,33 @@ package extension Timeline {
                 once.append(s)
             }
         }
-        /// `after`: what was put in at exactly `t` is counted too.
-        func played(_ l: Layer, before t: Double, after: Bool) -> Double {
-            once.reduce(0) { sum, s in
+        return (stretches, once)
+    }
+
+    /// `after`: what was put in at exactly `t` is counted too.
+    static func played(_ l: Layer, before t: Double, after: Bool, _ once: [Stretch]) -> Double {
+        once.reduce(0) { sum, s in
                 if s.to <= s.from { return s.from > l.start && (after ? s.from <= t : s.from < t) ? sum + s.length : sum }
                 let a = max(s.from, l.start), b = min(s.to, t)
                 return b > a ? sum + s.length * (b - a) / (s.to - s.from) : sum
             }
-        }
+    }
+}
+
+package extension Timeline {
+    /// Tells how much of a layer has played when each of some times, in the recording, comes. Made once for all the layers.
+    static func clock(_ pieces: [Piece]) -> (Layer, [Double]) -> [Double] {
+        let once = stretches(pieces).once
+        return { l, times in times.map { played(l, before: $0, after: true, once) } }
+    }
+
+    /// Every stretch where a layer shows, by start. Like blurs, a layer stays on what it was put on: it goes along with a part that was moved or copied,
+    /// and a layer whose part was cut has none.
+    func layerRuns(_ pieces: [Piece]) -> [LayerRun] {
+        let all = (layers ?? []).filter(\.isUsable)
+        guard !all.isEmpty else { return [] }
+        let (stretches, once) = Self.stretches(pieces)
+        func played(_ l: Layer, before t: Double, after: Bool) -> Double { Self.played(l, before: t, after: after, once) }
         var out: [LayerRun] = []
         for l in all {
             var runs: [LayerRun] = []

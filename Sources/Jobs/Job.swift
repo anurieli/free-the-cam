@@ -198,13 +198,15 @@ package struct Job: Codable, Equatable, Identifiable {
     package var clips: [Clip]?
     /// What it found in the person's footage, to look at on its page.
     package var shown: [Shown]?
+    /// What it lays over takes. nil: nothing was laid, and no notes were sent.
+    package var overlays: Overlays?
     package var next: Next? = .init(.start)
     /// Claude Code's own name for the conversation, to go on with it.
     package var session: String?
     package var owner: Owner?
 
     package enum CodingKeys: String, CodingKey {
-        case schema, id, sentence, skill, inputs, group, state, by, outside, created = "created_at", queued = "queued_at", started = "started_at", ended = "ended_at", worked, money, question, doing, progress, results, changes, clips, shown, next, session, owner
+        case schema, id, sentence, skill, inputs, group, state, by, outside, created = "created_at", queued = "queued_at", started = "started_at", ended = "ended_at", worked, money, question, doing, progress, results, changes, clips, shown, overlays, next, session, owner
     }
 
     package init(sentence: String, skill: Skill? = nil, inputs: [Input] = [], group: String? = nil, by: String = "You", outside: Bool = false, now: Date = Date()) {
@@ -260,7 +262,9 @@ package struct JobRequest: Equatable {
     package var inputs: [Job.Input]
     package var group: String?
     package var limit: Double?
-    package init(sentence: String, project: URL, skill: Job.Skill? = nil, inputs: [Job.Input] = [], group: String? = nil, limit: Double? = nil) {
+    package var overlays: Job.Overlays?
+    package init(sentence: String, project: URL, skill: Job.Skill? = nil, inputs: [Job.Input] = [], group: String? = nil, limit: Double? = nil, overlays: Job.Overlays? = nil) {
+        self.overlays = overlays
         self.sentence = sentence
         self.project = project
         self.skill = skill

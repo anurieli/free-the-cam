@@ -9,7 +9,7 @@ import Transcription
 /// Speaks MCP, one JSON message per line, so an AI program on this Mac can read transcripts, edit, record and import.
 package final class AgentServer {
     let library: () -> AgentLibrary
-    private let folder: URL
+    let folder: URL
     private let mayCut: () -> Bool
     private let mayRecord: () -> Bool
     private let patience: Double
@@ -22,6 +22,12 @@ package final class AgentServer {
     let footage: FootageSearching?
     /// Only for jobs the app runs. nil: it isn't shown.
     let clips: ClipMaker?
+    /// The same: takes real pictures of posts.
+    let posts: PostCamera?
+    /// The same: finds and fetches GIFs.
+    let gifs: GifFinder?
+    /// The same: opens a take as it is now, to look at its layers.
+    let opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))?
     /// Set for a quick answer: it may use only `QuickAsk.tools`, and what it shows goes here.
     let answering: QuickAsk.Show?
     private let ideas: () -> IdeaStore?
@@ -29,7 +35,10 @@ package final class AgentServer {
 
     /// `patience`: seconds to wait for the app to pick a note up.
     package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil,
-                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, answering: QuickAsk.Show? = nil) {
+                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, posts: PostCamera? = nil, gifs: GifFinder? = nil, opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))? = nil, answering: QuickAsk.Show? = nil) {
+        self.posts = posts
+        self.gifs = gifs
+        self.opened = opened
         self.answering = answering
         desks = desk
         self.footage = footage
@@ -67,6 +76,7 @@ package final class AgentServer {
         case "tools/call":
             let name = params["name"] as? String ?? "", given = params["arguments"] as? [String: Any] ?? [:]
             do {
+                if name == "check_layers" { return reply(["content": try await checkLayers(given)]) }
                 return reply(["content": [["type": "text", "text": try await call(name, given)]]])
             } catch {
                 return reply(["content": [["type": "text", "text": (error as? Wrong)?.text ?? error.localizedDescription]], "isError": true])
@@ -120,6 +130,7 @@ package final class AgentServer {
                  ["take": take, "text": about(string, "What it says, at most 300 characters."), "start": about(number, "When it shows, in seconds in the recording."), "end": about(number, "When it goes. Until the take ends if left out."),
                   "tag": ["type": "string", "enum": kit.tags.map(\.id), "description": "What it asks for. " + kit.tags.map { "\($0.id): \($0.name). \($0.meaning)" }.joined(separator: " ")] as [String: Any],
                   "link": about(string, "A web address (http or https): the article or photo to show."),
+                  "style": ["type": "string", "enum": FilmTransition.allCases.map(\.rawValue), "description": "Only with the tag transition: which one."] as [String: Any],
                   "placement": ["type": "string", "enum": Note.Placement.allCases.map(\.rawValue), "description": "Where on the screen the picture goes. " + Note.Placement.allCases.map { "\($0.rawValue): \($0.name). \($0.meaning)" }.joined(separator: " ") + " Leave it out if whoever edits decides."] as [String: Any],
                   "x": about(number, "Left edge, from 0 to 1 of the frame's width."), "y": about(number, "Top edge, from 0 to 1 of the frame's height."),
                   "w": about(number, "Width, from 0 to 1. 0.3 if left out."), "h": about(number, "Height, from 0 to 1. 0.12 if left out.")], ["take", "text", "start"], reads: false),
@@ -133,6 +144,11 @@ package final class AgentServer {
             tool("get_layers", "What is laid over a take: zooms, captions, B-roll, pictures, graphics and sounds, each with when, where, its file and by, the job that added it or you for the person.", ["take": take], ["take"]),
             tool("set_layers", "Lays zooms, captions, B-roll, pictures, graphics and sounds over a take, each one a layer the person can move, trim or delete. It replaces everything this job laid over the take before, and nothing else. To change one, read get_layers first, so what the person changed stays. The person can undo it. Doesn't work if they turned off Let agents edit directly in OpenCam's Settings. " + LayerReader.about,
                  ["take": take, "job": about(string, "The job's id. Its files are in the project's jobs/<job>/assets folder."), "layers": ["type": "array", "items": ["type": "object"]] as [String: Any]], ["take", "job", "layers"], reads: false),
+            tool("list_versions", "The versions of a take the person can go back to, oldest first: each one's id, name and when it was saved, and which was saved or opened last. A version is the whole edit: cuts, notes, layers, color, sound and parts.", ["take": take], ["take"]),
+            tool("save_version", "Saves the take's edit as it is now as a version. Works only while the app is open. Doesn't work if they turned off Let agents edit directly in OpenCam's Settings.",
+                 ["take": take, "name": about(string, "What to call it. Version and the next number if left out.")], ["take"], reads: false),
+            tool("switch_version", "Opens another version of a take, in place of the edit it has now, when the person asks for it. Changes that aren't in a version are saved as one first, so nothing is lost. Works only while the app is open. Doesn't work if they turned off Let agents edit directly in OpenCam's Settings.",
+                 ["take": take, "version": about(string, "The version's id, from list_versions.")], ["take", "version"], reads: false),
             searchFootage,
             tool("start_recording", "Starts a recording in OpenCam, when the person asks for it. The app comes to the front and counts 3, 2, 1, and they can cancel. Works only while the app is open and they turned on Let agents start recordings.",
                  ["project": about(string, "Which project it goes in, from list_projects. The one that's open if left out."), "title": about(string, "The take's name."),
@@ -148,12 +164,18 @@ package final class AgentServer {
         ]
     }
 
-    private func call(_ name: String, _ given: [String: Any]) async throws -> String {
+    func mayUse(_ name: String) throws {
         if answering != nil, !QuickAsk.tools.contains(name) { throw Wrong(text: "A quick answer can only look. They can click Make it a job.") }
+    }
+
+    private func call(_ name: String, _ given: [String: Any]) async throws -> String {
+        try mayUse(name)
         if let done = try jobs(name, given) { return done }
         switch name {
         case "search_footage": return try await searchFootage(given)
         case "make_clip": return try await makeClip(given)
+        case "capture_post": return try await capturePost(given)
+        case "get_gif": return try await getGif(given)
         case "show_clips": return try showClips(given)
         case "list_projects": return text(["projects": library().projects()], pretty: true)
         case "list_takes":
@@ -185,6 +207,7 @@ package final class AgentServer {
                 let job = desk?.mine?.lastPathComponent ?? given["job"] as? String ?? ""
                 guard AgentNote.LayerChange.isJob(job) else { throw Wrong(text: "job is the job's id: letters, numbers, - and _.") }
                 do { note.layers = .init(job: job, layers: try LayerReader.layers(given["layers"], job: job, length: take.length, near: take.movie)) } catch let e as LayerReader.Wrong { throw Wrong(text: e.text) }
+                do { try desk?.mayLay(Self.names(note.layers?.layers)) } catch let t as JobTrouble { throw Wrong(text: t.text) }
             case "restore": note.keep = try await ranges(given["parts"], all, take)
             case "add_note": note.notes = [try newNote(given, length: take.length)]
             case "set_color": note.color = try newColor(given, take.timeline)
@@ -195,7 +218,12 @@ package final class AgentServer {
                 note.title = given["title"] as? String
                 guard note.name != nil else { throw Wrong(text: "Give a title.") }
             }
-            return try await send(note) ? (name == "rename_take" ? "Renamed." : name == "add_note" ? "Added. The person can undo it in OpenCam." : name == "set_color" ? "Changed. The person can undo it in OpenCam." : "Done. The person can undo it in OpenCam.") : Self.later
+            let sent = try await send(note)
+            if name == "set_layers" {
+                do { try desk?.laid(Self.names(note.layers?.layers), on: take.id) } catch let t as JobTrouble { throw Wrong(text: t.text) }
+                if sent, isInAJob, note.layers?.layers.isEmpty == false { return "Done. Now call check_layers and look at them on the video. You can't finish before you did." }
+            }
+            return sent ? (name == "rename_take" ? "Renamed." : name == "add_note" ? "Added. The person can undo it in OpenCam." : name == "set_color" ? "Changed. The person can undo it in OpenCam." : "Done. The person can undo it in OpenCam.") : Self.later
         case "start_recording", "pause_recording", "resume_recording", "stop_recording":
             guard mayRecord() else { throw Wrong(text: "Recording is off for agents. Only the person can turn on Let agents start recordings, in OpenCam's AI settings.") }
             let what: [String: AgentRequest.What] = ["start_recording": .start, "pause_recording": .pause, "resume_recording": .resume, "stop_recording": .stop]
@@ -207,6 +235,22 @@ package final class AgentServer {
                 guard r.camera == nil || ["app", "own_card"].contains(r.camera) else { throw Wrong(text: "camera_mode is app or own_card.") }
             }
             return try await ask(r, wait: 40)
+        case "list_versions":
+            let (_, take) = try find(given), format = ISO8601DateFormatter()
+            guard let all = try? FilmVersions.load(for: take.movie) else { throw Wrong(text: "This take's versions can't be read.") }
+            return text(["take": take.id, "versions": all.versions.map { v -> [String: Any] in
+                ["id": v.id.uuidString, "name": v.name, "saved": format.string(from: v.createdAt), "current": v.id == all.current]
+            }], pretty: true)
+        case "save_version", "switch_version":
+            guard mayCut() else { throw Wrong(text: "Editing without asking is off. The person can turn on Let agents edit directly in OpenCam's Settings.") }
+            var r = request(name == "save_version" ? .saveVersion : .openVersion)
+            let (_, take) = try find(given)
+            r.take = take.id
+            if name == "save_version" { r.title = given["name"] as? String } else {
+                r.version = (given["version"] as? String).flatMap(UUID.init)
+                guard let id = r.version, (try? FilmVersions.load(for: take.movie))?.versions.contains(where: { $0.id == id }) == true else { throw Wrong(text: "There is no such version. Use list_versions to find its id.") }
+            }
+            return try await ask(r, wait: 20)
         case "recording_status": return try await ask(request(.status), wait: 5)
         case "import_video":
             var r = request(.bring)
@@ -306,6 +350,7 @@ package final class AgentServer {
             if let tag = n.tag { out["tag"] = tag.rawValue }
             if let link = n.link { out["link"] = link }
             if let place = n.placement { out["placement"] = place.rawValue }
+            if n.isTransition { out["style"] = n.look.rawValue }
             return out
         }], pretty: true)
     }
@@ -386,11 +431,15 @@ package final class AgentServer {
         var note = Note(words, tag: tag, start: start, end: end, x: min(x, 1 - w), y: min(y, 1 - h), width: w, height: h)
         note.link = link
         note.placement = placement
+        if let given = given["style"] {
+            guard let s = (given as? String).flatMap(FilmTransition.init) else { throw Wrong(text: "style is " + FilmTransition.allCases.map(\.rawValue).joined(separator: ", ") + ".") }
+            note.transition = s
+        }
         return note
     }
 
     private static func double(_ x: Any?) -> Double? { (x as? NSNumber)?.doubleValue }
-    private static func int(_ x: Any?) -> Int? { double(x).flatMap { $0.isFinite && abs($0) < 1e9 && $0 == $0.rounded() ? Int($0) : nil } }
+    static func int(_ x: Any?) -> Int? { double(x).flatMap { $0.isFinite && abs($0) < 1e9 && $0 == $0.rounded() ? Int($0) : nil } }
 
     private func leave(_ given: [String: Any], apply: Bool) async throws -> String {
         let (all, take) = try find(given), cuts = try await ranges(given["cuts"], all, take)

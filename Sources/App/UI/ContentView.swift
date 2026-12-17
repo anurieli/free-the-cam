@@ -69,7 +69,7 @@ struct MainView: View {
                     } else if !model.recording, let room = model.room.content {
                         ContentRoomView(model: model, room: room, go: { model.go(AppRoom($0)) }, toRecord: { model.go(.record) }, toTake: { model.openEditor($0) })
                     } else if model.room == .jobs, !model.recording {
-                        JobsRoom(model: model, jobs: model.jobs, library: model.library)
+                        JobsRoom(model: model)
                             .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
                     } else if !model.recording, let place = model.room.place {
                         LibraryRoom(model: model, library: model.footageRoom, place: place)

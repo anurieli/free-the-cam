@@ -124,7 +124,7 @@ private struct AttachedChip: View {
                 .buttonStyle(.plain).help("Takes it off. The file stays.").accessibilityLabel("Take off \(attached.title)")
         }
         .padding(.leading, 11).padding(.trailing, 5).frame(height: 26)
-        .background(Kit.on, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
+        .background(Kit.on, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
     }
 }
 

@@ -44,14 +44,15 @@ enum LayerReader {
     struct Wrong: Error { let text: String }
 
     static let about = """
-    Each layer: kind (zoom, caption, broll, picture, graphic, sound), start and end in seconds in the recording (not in the cut video), and an optional id, to keep it the same layer next time, and name. \
-    box {x, y, width, height}, each 0 to 1 from the picture's top left, for everything but zoom and sound; the whole picture if left out. \
+    Each layer: kind (transition, zoom, caption, broll, picture, graphic, sound), start and end in seconds in the recording (not in the cut video), and an optional id, to keep it the same layer next time, and name. \
+    box {x, y, width, height}, each 0 to 1 from the picture's top left, for everything but transition, zoom and sound; the whole picture if left out. \
     asset {file}: a file in this job's assets folder, such as graphics/list.mov. Never a path, a link or .. . A caption, graphic or picture can be a video with a see-through background (ProRes 4444 or HEVC with alpha) or a picture. \
+    transition: style (\(FilmTransition.allCases.map { "\($0.rawValue): \($0.meaning)" }.joined(separator: " "))). OpenCam draws it itself over the whole finished frame, whatever its shape, for exactly as long as the layer is. Never make one as a graphic. \
     zoom: amount (1 to 4) around x and y (0 to 1). caption: text and style, and asset {file, text, style} saying what its clip was made with; without a clip the app writes the words itself. \
     Caption styles: Editorial (default: white sans, accents in gold italic serif), Magazine (white sans, accents in white italic serif), Soft pill (bold sans, accents dark on a yellow pill), Warm serif (white sans, accents in peach italic serif), and the older Clean, Glow serif and Big, which have no accents. \
     In a style with accents, wrap the one or two words to stress in single stars, like "a video *editor* makes $10"; numbers are accented by themselves, and stars are never drawn. Write in sentence case. \
-    How to caption, from our best edits. Use Editorial unless the person picked another style. Set "stacked": true on a caption for short punchy lines (a hook, a number, the key claim); the app then builds the words line by line as they are spoken, big on numbers and the key word. Other captions stay flat, unless the person turned stacked on for the video. \
-    Sentence case, never all caps. Accent only numbers and the one key word of a phrase, in *stars*. 2 to 3 words a line, broken by meaning, not by count; never leave 1 or 2 words alone on a caption page, merge them into the phrase before. \
+    How to caption, from our best edits. Use Editorial unless the person picked another style. A caption is never shown as a sentence. show is "word" (the default: one word at a time, as it is said) or "rows" (up to five rows of one word each that build up as they are said; for a hook, a number or the key claim). size is small, medium (the default) or large. The app times every word from the transcript, so give the caption the words that are said, from the first word's start. \
+    Sentence case, never all caps. Accented words are also larger: star only the power word or the important idea of a phrase, in *stars*. Put at most five words in one caption, broken by meaning. \
     One thought is one caption. A caption holds until the next one starts, or up to 1.2 seconds after its last word, with no blank gaps. \
     Never cover the face: put captions just under the chin, on the chest. Keep one position for the whole phrase, at the lowest chin across it, and never move it from frame to frame. Watch where the person points or gestures and keep the text out of the way. \
     Never show on-screen text that repeats a caption already showing, such as the same words at the top and the bottom. \
@@ -80,7 +81,10 @@ enum LayerReader {
                 guard let v = raw[key] else { continue }
                 guard let x = (v as? NSNumber)?.doubleValue, x >= low, x <= high else { throw wrong("\(key) is a number\(high.isFinite ? " from \(Int(low)) to \(Int(high))" : ", 0 or more").") }
             }
-            if let v = raw["stacked"], !(v is Bool || (v as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } == true) { throw wrong("stacked is true or false.") }
+            if kind == .caption {
+                if let v = raw["show"], (v as? String).flatMap(CaptionShow.init) == nil { throw wrong("show is \(CaptionShow.allCases.map(\.rawValue).joined(separator: " or ")).") }
+                if let v = raw["size"], (v as? String).flatMap(CaptionSize.init) == nil { throw wrong("size is \(CaptionSize.allCases.map(\.rawValue).joined(separator: ", ")).") }
+            }
             if let e = raw["enter"], (e as? String).flatMap(Layer.Enter.init) == nil { throw wrong("enter is \(Layer.Enter.allCases.map(\.rawValue).joined(separator: ", ")).") }
             if raw["asset"] != nil {
                 guard let file = l.asset?.file else { throw wrong("asset needs file, the name of a file in this job's assets folder.") }
@@ -91,6 +95,7 @@ enum LayerReader {
             }
             switch kind {
             case .zoom: break
+            case .transition: if let s = raw["style"], (s as? String).flatMap(FilmTransition.init) == nil { throw wrong("style is \(FilmTransition.allCases.map(\.rawValue).joined(separator: ", ")).") }
             case .caption:
                 guard l.words?.isEmpty == false else { throw wrong("a caption needs text, also when it has a clip.") }
                 // New captions Claude writes without a style get the default kit. One with a clip keeps its style, which says what the clip was made with.

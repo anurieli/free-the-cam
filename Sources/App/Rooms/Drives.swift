@@ -40,6 +40,88 @@ struct DriveBox: View {
     }
 }
 
+/// The archives and the drives that are out, each on a line of its own, apart from the clips. An archive opens with a click. One that isn't plugged in does nothing.
+struct ApartDrives: View {
+    @ObservedObject var library: LibraryModel
+    let place: LibraryPlace
+    /// In the Cutting room's panel.
+    var small = false
+
+    var body: some View {
+        let all = library.apart(place)
+        if !all.isEmpty { VStack(spacing: 6) { ForEach(all) { DriveRow(name: $0.name, kind: $0.kind, count: $0.count.map(count), icon: $0.isCard ? "sdcard" : $0.kind == "Archive" ? "archivebox" : "externaldrive", small: small, open: library.openArchive) } } }
+    }
+
+    private func count(_ n: Int) -> String { "\(n) \(place == .photos ? "photo" : "clip")\(n == 1 ? "" : "s")" }
+}
+
+struct DriveRow: View {
+    let name: String, kind: String
+    /// nil: it isn't plugged in.
+    let count: String?
+    var icon = "archivebox", small = false
+    let open: (String) -> Void
+
+    var body: some View {
+        if let count {
+            Button { open(name) } label: { row(count) }.buttonStyle(.plain).focusable(false)
+                .howTo("Archives", "Opens \(name).").accessibilityLabel("\(title), \(count). Opens it.")
+        } else {
+            row(nil).howTo("Archives", "\(name) isn't connected, so it can't be opened. Plug it in and it can.")
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(title), not connected")
+        }
+    }
+
+    /// The kind only when the name doesn't say it already.
+    private var title: String { kind.lowercased() == name.lowercased() ? name : "\(name), \(kind.lowercased())" }
+
+    private func row(_ count: String?) -> some View {
+        HStack(spacing: small ? 8 : 11) {
+            Image(systemName: icon).font(.system(size: small ? 13 : 17)).foregroundStyle(count == nil ? Kit.quiet : .white).frame(width: small ? 18 : 24)
+            Text(title).font(small ? .kit(.small) : .kit(.row)).foregroundStyle(count == nil ? Kit.quiet : .white).lineLimit(1)
+            Spacer(minLength: 6)
+            if let count {
+                Text(count).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1).fixedSize()
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.quiet)
+            } else {
+                Circle().fill(Kit.amber).frame(width: 7, height: 7)
+                Text("Not connected").font(.kit(.small)).foregroundStyle(Kit.amber).lineLimit(1).fixedSize()
+            }
+        }
+        .padding(.horizontal, small ? 10 : 14).frame(height: small ? 32 : 44).plate(small ? Kit.Corner.small : Kit.Corner.card).contentShape(Rectangle())
+    }
+}
+
+/// At the top while an archive is open: which one, and the way back.
+struct ArchiveBar: View {
+    @ObservedObject var library: LibraryModel
+    var small = false
+
+    var body: some View {
+        if let name = library.inside {
+            HStack(spacing: 8) {
+                Button { library.closeArchive() } label: { HStack(spacing: 5) { Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold)); Text(library.shown?.label ?? "All footage") } }
+                    .buttonStyle(.pill).focusable(false).help("Leaves the archive.")
+                Image(systemName: "archivebox").font(.system(size: small ? 12 : 14))
+                Text(name).font(.kit(.row)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
+
+/// Where a picture would be, when its drive isn't plugged in.
+struct NotConnected: View {
+    var body: some View {
+        VStack(spacing: 3) {
+            Image(systemName: "externaldrive").font(.system(size: 15))
+            Text("Not connected").font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(Kit.amber).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 /// Every drive and card.
 struct DrivesCard: View {
     @ObservedObject var library: LibraryModel
@@ -79,7 +161,7 @@ struct DrivesCard: View {
 
     private func about(_ d: LibraryDrive) -> String {
         var out = [Self.kind(d.role), d.mounted ? "plugged in" : "not plugged in"]
-        if d.role == .card { if d.mounted { out.append("\(d.takes.count) video\(d.takes.count == 1 ? "" : "s") on it") } } else if d.role != .drive { out.append("\(d.clips) clip\(d.clips == 1 ? "" : "s")") }
+        if d.role == .card { if d.mounted { out.append("\(d.takes.count) video\(d.takes.count == 1 ? "" : "s") on it") } } else if d.role != .drive, d.mounted { out.append("\(d.clips) clip\(d.clips == 1 ? "" : "s")") }
         if d.mounted, let free = d.free { out.append("\(sizeText(free)) free") }
         return out.joined(separator: ", ")
     }

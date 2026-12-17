@@ -211,7 +211,7 @@ final class NoteUITests: XCTestCase {
     func testBarsAndMenu() async throws {
         let (edit, dir) = try await open()
         defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
-        let words = ["Photo of the beach with the whole family in it", "Screenshot of the article", "Logo", "Chart of the numbers going up", "Big words: it works", "Name and title of the guest", "Other video", "Music swells", "Move in on the screen", "No tag, just a note to whoever edits this, with many words that run on and on"]
+        let words = ["Photo of the beach with the whole family in it", "Screenshot of the article", "Logo", "Chart of the numbers going up", "Big words: it works", "Name and title of the guest", "Other video", "Music swells", "Move in on the screen", "No tag, just a note to whoever edits this, with many words that run on and on", "Open it with a bar door"]
         for (i, t) in ([nil] + Note.Tag.allCases.map { Optional($0) }).enumerated() {
             edit.addNote(x: 0.5, y: 0.5)
             edit.finishNote(words[i])
@@ -220,7 +220,7 @@ final class NoteUITests: XCTestCase {
             edit.dragNote(id) { $0.start = Double(i) * 0.45; $0.end = Double(i) * 0.45 + (i % 3 == 0 ? 0.12 : 1.4) }
             edit.endDrag("Move Note")
         }
-        XCTAssertEqual(edit.timeline.notes?.count, 10)
+        XCTAssertEqual(edit.timeline.notes?.count, 11)
         edit.seek(1)
         let wide = edit.timeline.notes![0].id
         try await shot(EditTimeline(edit: edit).background(Color.black), CGSize(width: 800, height: 330), "notes-row")
@@ -305,7 +305,7 @@ final class NoteUITests: XCTestCase {
             let words = kit.label(t) + kit.tip(t)
             XCTAssertFalse(words.contains(";") || words.contains("\u{2014}") || words.contains("\u{2013}"), t.rawValue)
         }
-        XCTAssertEqual(Set(Note.Tag.allCases.map { kit.tip($0) }).count, 9)
+        XCTAssertEqual(Set(Note.Tag.allCases.map { kit.tip($0) }).count, 10)
         XCTAssertEqual(kit.tip(nil), noTagTip)
         XCTAssertEqual(kit.tip(.photo), "Put a photo here.")
         // A bar's words are one line that fits, with an ellipsis.

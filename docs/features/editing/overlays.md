@@ -16,6 +16,12 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 - The tab stays while the take has overlays a job made, also with no notes left.
 - The page and the message to Claude are made from the same thing (`OverlayBrief`), so what is shown is what is sent. Exact Message shows it word for word.
 - The instructions and lessons say how things look and sound, never what else to add.
+- A note about how the film looks is an effect on the whole picture, never a title or a card about it. A [Transition](layers.md#transitions) note is the app's own work: Start lays it at once, as long as the note, without asking Claude.
+- Claude lays only what a note asks for. A layer that names no open note is refused, unless the person wrote notes for the whole video. If it can't do a note, it leaves it and says so under Could not do.
+- A post is the real one. `capture_post` takes a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, in no window and without an account. A post that is gone, or behind a login, gives no picture, and nothing is made up in its place.
+- A still picture has at least twice the pixels it shows with, counted on a video 1080 pixels on its short side. A moving graphic has at least the pixels it shows with.
+- Claude can't finish before it has looked. `check_layers` sends back the real frames of the finished video, with the start, middle and end of every layer, after the last change to any of them. The app checks by itself for pictures that are too small, graphics for the whole frame that leave the sides open, files that can't be drawn, and notes that lie on top of an overlay. What is still wrong, or not done, goes in the job's summary, whatever Claude wrote.
+- The job's page plays the take with the overlays on it and says how many there are, with Open in Cutting room.
 - With background work off, the page says Start turns it on for all jobs, and that what Claude reads goes to Anthropic.
 - Without Claude Code on the Mac it says so, and nothing starts.
 - Copy Finished Video for Claude, under Export, is the way outside the app: it saves the finished video in a new `<take>_for-claude_vN` folder in the exports folder, with the notes, what is said and a picture at each note, and copies a message to paste into Claude. It reuses the last folder when the take hasn't changed.
@@ -37,7 +43,7 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 6. Tell Claude what to change. It adds each note to your lessons, so the next video starts from them.
 7. To change how Claude makes overlays for every video, open Settings, AI, Overlays, then Open beside Your instructions.
 
-Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; stacked for short punchy lines; sentence case, accents only on numbers and the one key word; 2 to 3 words a line, never 1 or 2 alone on a page; one thought per caption, held until the next, no gaps; text just under the chin on the chest, fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
+Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; one word at a time, or rows for a hook or the key claim, and at most five words in one caption; sentence case, stars only on the power word or the main idea; one thought per caption, held until the next, no gaps; text just under the chin on the chest, fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
 
 ## Decisions
 
@@ -49,8 +55,29 @@ Caption rules Claude follows (they are in `LayerReader.about`, which it reads wi
 | 2026-12-16 | With jobs off, the button made a video, copied a message and said "Copied" for a second. The person looked in Jobs and found nothing. | It asks, with Turn On and Make first. What it did stays at the top, and a job is one click away. |
 | 2026-12-16 | The choice between making it here and getting the whole video was one more thing to decide, and nothing showed whether Claude had read the notes, tags and links. | One way: only the edits the notes ask for. The page before it starts shows every note as Claude gets it, and marks those it can't use. The whole video is its own line under Export. |
 | 2026-12-16 | The first real job made every overlay, and none could be seen. Each lay exactly where and when its note was, under the note's dark box. | Each layer says which note it was made for, and that note goes away as the layer lands. |
-| 2026-12-17 | Claude's captions covered faces, jumped around, repeated words on screen and left 1 or 2 words alone. | Ariel's edit rules for captions are now in what Claude reads with `set_layers`: Editorial by default, stacked for punchy lines, text under the chin and fixed per phrase, no duplicates. |
+| 2026-12-17 | The first real evening of overlays went wrong in eight ways. | Below, one by one (ARI-715). |
+| 2026-12-17 | A job couldn't get a GIF that a note asked for, and a GIF stood still on the video. | The app fetches it for the job, and plays it (ARI-715). |
+| 2026-12-17 | Claude's captions covered faces, jumped around, repeated words on screen and left 1 or 2 words alone. | Ariel's edit rules for captions are now in what Claude reads with `set_layers`: Editorial by default, one word at a time, text under the chin and fixed per phrase, no duplicates. |
+
+## What went wrong on 2026-12-16, and why it can't again
+
+The first evening that Make Overlays was used on a real take. Each line has a test in `OverlayGuardTests`, unless it names another.
+
+| What happened | Why | What holds it now |
+|---|---|---|
+| Make Overlays made no job. It copied a message, and Jobs was empty | With background work off, the button quietly did the older thing | There is one way. It starts a job, or it says what is missing (`testNoSilentFallback`, `OverlaysTests`) |
+| The overlays were made, and none could be seen | A note is drawn over the picture, and each overlay lay exactly under the note it was made for | The note goes away as its overlay lands. The app also finds an overlay that any other note hides |
+| A black bar door transition came back as a small title card that said "Return in motion" | There was no such thing as a transition, so the job made the nearest thing it could, a graphic. The note's place, On me, made it small. Nothing compared the result with the note | Transition is its own tag and its own layer, drawn by the app. The job is told that a look is an effect, and it sees the frame beside the words of the note |
+| It said it couldn't open X, TikTok or LinkedIn, and made cards out of text | Jobs are shut off from the internet, apart from a list of places for icons and pictures. The job had found the real posts by search, and had no way to show them | `capture_post` (`PostShotTests`, on the real sites) |
+| A card quoted a person about something else | The note gave that name as an example, and the job filled the time with more cards instead of one that fit | Layers that no note asked for are refused. Examples are examples, and one strong one is better than several. Whether a quote fits is still Claude's judgment: no test can hold that |
+| The cards were soft | They were pictures of made-up cards. Why they looked soft in the preview was never found: the one that was measured had enough pixels | Real posts at twice the size or more, and the app measures every picture |
+| The first bar door covered a box in the middle, and the sides stayed open | It was made in the shape of the recording, 4:3, and the finished frame was wider | The app draws transitions on the finished frame. Every style is tested in every shape, at each corner and edge. Any other graphic for the whole frame is measured against it |
+| The job's page said "No video was made" | The page only knew jobs that make a video file. This one laid its work on the take | The page plays the take with the overlays on it |
+| "Get the whole GIF of Shia LaBeouf" came back as "I couldn't get it" | Jobs are shut off from the internet, and there was no door for GIFs. Behind that was a second fault: OpenCam showed a GIF as its first picture | `get_gif` (`GifTests`, on the real sites too). A GIF is played as a film, and again when it ends |
+| Say what to change did nothing | The thin line around the box was drawn over it, and took every click. Typing was only ever tested in code, never with a click | No line around a box takes clicks. `JobChangeTests` clicks in the box and on the arrow, as a person does |
+
+One thing lay behind most of them: the job said it was done, and nobody had looked. Now it can't finish until it has, and what the app finds by itself isn't left to its word.
 
 ## Code
 
-`OverlaysPanel.swift` (the tab), `OverlayJob.swift` (what a click does, the job and what it's asked; tests in `BrollEditorTests`), `OverlaySettings.swift` and the Overlays page in `AIPages.swift`, `Handoff.finishedPrompt` and `overlaysLines` in `TakeActions.swift`, the overlays files in `TrainingFolder.swift`. Tests: `OverlaysTests`.
+`OverlaysPanel.swift` (the tab), `OverlayJob.swift` (what a click does, the job and what it's asked; tests in `BrollEditorTests`), `OverlaySettings.swift` and the Overlays page in `AIPages.swift`, `Handoff.finishedPrompt` and `overlaysLines` in `TakeActions.swift`, the overlays files in `TrainingFolder.swift`. Tests: `OverlaysTests` and `OverlayGuardTests`. What a job must do before it finishes is `JobOverlays.swift` in `Jobs`, what it looks at is `AgentLooks.swift` in `Agents` and `LayerCheck.swift` in `Render`, and real posts are `PostCamera.swift` in `Jobs` and `PostShot.swift` in the app.

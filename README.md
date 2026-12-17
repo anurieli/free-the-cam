@@ -46,9 +46,11 @@ Every version is in the [changelog](CHANGELOG.md).
 
 ![The Cutting room, with every take as a card](docs/images/cutting-room.jpg)
 
+- **Projects.** Your takes sit in project folders across the top: a series, a client, a theme. Drag takes onto one to file them, or look at All Takes.
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
 - **Transcript.** Delete the words and they're gone from the video.
 - **Timeline.** Cut, split, move, trim and duplicate parts. Undo anything, even after you quit.
+- **Versions.** Save the film as it is, try another cut, and go back and forth. Switching never loses anything.
 - **Insert and record over.** Forgot a line? Add it where it belongs, without filming the whole thing again.
 - **Bring in other footage.** Filmed on a real camera? Drop the file in. It's lined up by sound with the mic you recorded here.
 
@@ -144,6 +146,7 @@ Click a saved take to edit it:
 | `H` | Hide or show the cuts |
 | `Cmd++`, `Cmd+-`, `Cmd+0` | Zoom in, zoom out, show the whole take |
 | `Cmd+Z`, `Shift+Cmd+Z` | Undo and redo |
+| `Cmd+S` | Save a version |
 | `?` | Explain what the mouse is on |
 | `M` | Silence the voice and keep the picture |
 | `N` | Record over it from where you are |

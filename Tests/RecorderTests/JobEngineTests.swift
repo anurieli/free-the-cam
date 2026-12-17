@@ -307,7 +307,7 @@ final class JobEngineTests: XCTestCase {
 
     /// A new tool has to be put on one side by someone who thought about it. What a job may use is `AgentServer.inAJob`. What it may not is here.
     func testEveryToolIsAllowedOrRefused() async throws {
-        let refused: Set<String> = ["start_job", "list_jobs", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file", "add_idea", "update_idea"]
+        let refused: Set<String> = ["start_job", "list_jobs", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file", "save_version", "switch_version", "add_idea", "update_idea"]
         let all = Set((AgentServer.tools(.standard) + IdeaTools.list() + AgentServer.jobTools(inside: false) + AgentServer.jobTools(inside: true)).compactMap { $0["name"] as? String }), allowed = Set(AgentServer.inAJob.keys)
         XCTAssertGreaterThan(all.count, 20)
         XCTAssertEqual(all.subtracting(allowed).subtracting(refused), [], "Put these in AgentServer.inAJob, or in the list here of what a job can't use")
@@ -320,7 +320,7 @@ final class JobEngineTests: XCTestCase {
         // And a job is really held to it.
         let store = store, root = root!, found = try store.make(Job(sentence: "x"), in: project)
         let server = AgentServer(library: { AgentLibrary(root: root) }, folder: root.appendingPathComponent("notes"), mayCut: { true }, desk: { JobDesk(store: store, mine: found.folder, isOn: { true }) }, onlyTakes: ["Course/REC_1"],
-                                 footage: { _ in [] }, clips: ClipMaker(name: "x", lengths: 3...15, shapes: ["1:1"], price: { _ in nil }, missing: { nil }, start: { _ in "" }, finish: { _ in .init(data: Data(), dollars: nil) }))
+                                 footage: { _ in [] }, clips: ClipMaker(name: "x", lengths: 3...15, shapes: ["1:1"], price: { _ in nil }, missing: { nil }, start: { _ in "" }, finish: { _ in .init(data: Data(), dollars: nil) }), posts: PostCamera { _ in throw JobTrouble("No") }, gifs: GifFinder(find: { _ in [] }, fetch: { _ in throw JobTrouble("x") }), opened: { _ in throw JobTrouble("No") })
         XCTAssertEqual(Set(server.tools(.standard).compactMap { $0["name"] as? String }), all.intersection(allowed))
         for name in refused.union(["a_tool_from_tomorrow"]) { XCTAssertThrowsError(try server.jobs(name, ["take": "Course/REC_1"]), name) }
         for (name, changes) in AgentServer.inAJob where changes {

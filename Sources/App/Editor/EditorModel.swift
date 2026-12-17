@@ -189,6 +189,8 @@ final class EditorModel: ObservableObject {
     private(set) var notedAt = Date.distantPast
 
     @Published private(set) var history = History()
+    /// The versions of this take the person saved.
+    @Published var versions = FilmVersions()
     private var dragStart: Timeline?
     private var canSave = true
     private var more: [Edit.More] = []
@@ -224,6 +226,7 @@ final class EditorModel: ObservableObject {
         self.take = take
         self.kits = kits
         self.rooming = rooming ?? RoomJob()
+        versions = (try? FilmVersions.load(for: take.movie)) ?? FilmVersions()
         do {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
@@ -378,6 +381,7 @@ final class EditorModel: ObservableObject {
             if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(missing.sorted().joined(separator: ", "))" }
             await media.openLayers(timeline)
             guard !closed else { return }
+            media.said = take.wav.flatMap(Transcript.saved) ?? []
             replaceMedia(media)
             rebuild()
             if timeline.room != nil { prepareRoomSoon() }
@@ -401,10 +405,24 @@ final class EditorModel: ObservableObject {
         let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         let voice = try take.wav.flatMap { try cleaned($0, voice: t.voiceChoice, main: $0) }
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
+        media.said = take.wav.flatMap(Transcript.saved) ?? []
         media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice)
         media.more = try await openMore(edit.more ?? [], near: take.movie, voice: t.voiceChoice)
         if withRoom { await media.openLayers(t, original: true) }
         if withRoom, let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
+        return (media, t)
+    }
+
+    /// The same, only to look at: with light copies if that is what is here, and the voice as recorded.
+    nonisolated static func laidOut(_ movie: URL) async throws -> (EditMedia, Timeline) {
+        let take = await TakeLibrary.item(movie), edit = try Edit.load(for: movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
+        var media = try await EditMedia.open(movie: movie, wav: take.wav)
+        media.said = take.wav.flatMap(Transcript.saved) ?? []
+        let plain = VoiceChoice(clean: false, sound: nil)
+        media.fills = try await openFills(Set(t.files), near: movie, voice: plain)
+        media.more = try await openMore(edit.more ?? [], near: movie, voice: plain)
+        await media.openLayers(t)
+        if let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
         return (media, t)
     }
 
@@ -1022,7 +1040,10 @@ final class EditorModel: ObservableObject {
         if case let .layer(id)? = selection, timeline.layer(id) == nil { selection = nil }
         openNewLayers()
         if case let .clip(r)? = selection, !clips.contains(r) { selection = nil }
-        if onlyNotes { return save() }  // the picture and sound are the same, so playback goes on
+        if onlyNotes {  // the picture and sound are the same, so playback goes on
+            save()
+            return
+        }
         if onlyVoice, media != nil, player.currentItem != nil, !original {
             // Heard at once (the preview and the stretches), while the whole voice is made under it.
             save()
@@ -1040,8 +1061,8 @@ final class EditorModel: ObservableObject {
         scroll(to: left)
     }
 
-    private func save() {
-        guard canSave else { return }
+    @discardableResult private func save() -> Bool {
+        guard canSave else { return false }
         do {
             var edit = try Edit.load(for: take.movie)  // the title may have changed
             edit.timeline = timeline
@@ -1050,10 +1071,21 @@ final class EditorModel: ObservableObject {
             edit.finds = finds
             try edit.save(for: take.movie)
             onSaved?()
+            return true
         } catch {
             problem = "Could not save the edit: \(error.localizedDescription)"
+            return false
         }
     }
+
+    /// Everything that was typed or changed, as it goes into a version. nil: it can't be read or saved now, and `problem` says why.
+    func settled() -> Edit? {
+        endGeneral()
+        return save() ? try? Edit.load(for: take.movie) : nil
+    }
+
+    /// Another version was put in place of this edit, so nothing that still ends here may save over it.
+    func stopSaving() { canSave = false }
 
     /// What was undone.
     @discardableResult func undo() -> String? {
@@ -1482,6 +1514,7 @@ final class EditorModel: ObservableObject {
 
     private func useSavedWords() {
         hearSaved()
+        setSaid(mainWords)
         words = .ready(timeline.transcript(mainWords, parts: partWords))
         autoFind()
     }
@@ -1526,6 +1559,7 @@ final class EditorModel: ObservableObject {
         let new = timeline.transcript(mainWords, parts: partWords)
         guard new != old else { return }
         wordPick = nil
+        setSaid(mainWords)
         words = .ready(new)
     }
 
@@ -1764,10 +1798,12 @@ final class EditorModel: ObservableObject {
     func replaceMedia(_ new: EditMedia) {
         var new = new
         new.room = media?.room
+        if new.said.isEmpty { new.said = media?.said ?? [] }
         if new.layers.isEmpty { new.layers = media?.layers ?? [:] }
         media = new
     }
 
+    func setSaid(_ words: [Word]) { media?.said = words }
     func setLayers(_ layers: [String: LayerMedia]) { media?.layers = layers }
 
     /// The room made ready for this take, from `prepareRoom`. Plays and exports from the next build on.
@@ -1897,7 +1933,9 @@ final class EditorModel: ObservableObject {
         guard var n = typing else { return }
         typing = nil
         notedAt = Date()
-        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Its tag and style say it all.
+        if words.isEmpty, typingNew, n.isTransition { words = n.look.name }
         if typingNew {
             if !words.isEmpty {
                 n.text = words
@@ -1908,11 +1946,12 @@ final class EditorModel: ObservableObject {
         } else if let was = note(n.id) {
             let now = words.isEmpty ? was.text : words
             let tall = height.map { $0 > was.height + 0.0005 } ?? false
-            if now != was.text || n.tag != was.tag || n.placement != was.placement || n.link != was.link || tall {
+            if now != was.text || n.tag != was.tag || n.placement != was.placement || n.link != was.link || n.transition != was.transition || tall {
                 changeNote(n.id, "Change Note") {
                     $0.text = now
                     $0.tag = n.tag
                     $0.placement = n.placement
+                    $0.transition = n.transition
                     $0.link = n.link
                     $0.fit(height: height)
                 }
@@ -1984,6 +2023,20 @@ final class EditorModel: ObservableObject {
     /// Where on the screen the picture goes. nil: whoever edits decides. A note being typed keeps it with the words, as one step.
     func placeNote(_ id: UUID, _ placement: Note.Placement?) {
         if typing?.id == id { typing?.placement = placement } else { changeNote(id, "Place Note") { $0.placement = placement } }
+    }
+
+    /// Which transition a Transition note asks for.
+    func styleNote(_ id: UUID, _ style: FilmTransition) {
+        if typing?.id == id { typing?.transition = style } else { changeNote(id, "Change Transition") { $0.transition = style } }
+    }
+
+    /// The app makes these itself, so they are exactly as long as their notes: nothing to guess, and no job. One undo brings the notes back.
+    @discardableResult func useTransitions(_ ids: [UUID]) -> [UUID] {
+        let new = ids.compactMap { note($0)?.transitionLayer(in: length) }
+        guard !new.isEmpty else { return [] }
+        change(new.count == 1 ? "Add Transition" : "Add Transitions") { $0.addLayers(new) }
+        if new.count == 1 { selectLayer(new[0].id) }
+        return new.compactMap(\.note)
     }
 
     /// Opens the small field for the note's link, with the note on the picture and selected.

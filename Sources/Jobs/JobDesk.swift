@@ -118,7 +118,10 @@ package struct JobDesk {
     package func finish(_ id: String?, summary: String, couldNot: String?, kind: String, title: String?, folder: String?) throws -> String {
         let found = try open(id)
         guard !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw JobTrouble("Give a summary: what was cut and why, what was added where, and which skills and lessons were followed.") }
-        try Self.write(summary: summary, couldNot: couldNot, to: found)
+        let said = couldNot?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if mine != nil, let why = Self.unfinished(found.job, said: !said.isEmpty) { throw JobTrouble(why) }
+        let all = [said, mine == nil ? "" : Self.leftOver(found.job) ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        try Self.write(summary: summary, couldNot: all.isEmpty ? nil : all, to: found)
         if mine != nil {
             signal(.finish(kind: kind, title: title))
             return "Finished. End your turn now, with one short sentence."

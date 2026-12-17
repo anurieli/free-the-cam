@@ -26,23 +26,45 @@ struct JobRow: Identifiable, Equatable {
     }
 
     /// The smaller line: what is going on, in words.
-    var now: String {
-        let one = Self.now(face.job)
+    var now: String { now([:]) }
+    /// `laid`: what each job has on its take now.
+    func now(_ laid: [String: JobLaid]) -> String {
+        let one = Self.now(face.job, laid[face.id])
         guard isGroup else { return one }
         let n = (jobs.firstIndex { $0.id == face.id } ?? 0) + 1, ready = jobs.filter { $0.job.state == .toReview && $0.id != face.id }.count
         return "\(n) of \(jobs.count): \(one)" + (ready == 0 ? "" : one.hasSuffix(".") || one.hasSuffix("?") ? " \(ready) ready to review" : ". \(ready) ready to review")
     }
 
-    static func now(_ job: Job) -> String {
+    /// What it's called. One from Make Overlays was asked in many lines that nobody wrote, so it's called after its take.
+    static func title(_ job: Job, _ laid: JobLaid? = nil) -> String {
+        guard job.isFromOverlays else { return job.sentence }
+        let take = (laid?.title ?? job.inputs.first { $0.kind == .take }?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ".")))
+        return "Overlays on " + (take.isEmpty ? "your take" : short(take, 60))
+    }
+
+    static func now(_ job: Job, _ laid: JobLaid? = nil) -> String {
         switch job.state {
         case .waiting: return "Waits for its turn"
         case .working: return job.doing ?? (job.outside ? "Works in a session of your own" : "Working")
         case .needsYou: return job.question?.text ?? "Needs an answer"
         case .stopped, .failed: return job.doing ?? (job.state == .failed ? "It didn't work" : "Stopped")
         case .toReview, .done:
-            guard let v = job.results.last else { return "Done. No video was made" }
+            guard let v = job.results.last else {
+                if let laid { return "\(laid.words) on your take" }
+                return job.overlays.map { $0.count > 0 ? Self.laid($0.count) : "Nothing was laid on your take. Open it to see why" } ?? "Done. Open it to read what Claude says"
+            }
             return "Version \(v.version)" + (v.note.map { ". You said: \u{201C}\($0)\u{201D}" } ?? "")
         }
+    }
+
+    static func laid(_ n: Int) -> String { "\(Job.Overlays.words(n)) laid on your take" }
+
+    /// Where the video would be, when there is nothing to play.
+    static func empty(_ job: Job, laid n: Int) -> String {
+        if n > 0 { return job.state.isOver ? "Opening your take" : "\(laid(n)) so far" }
+        if job.overlays == nil, job.isOnTake { return job.state.isOver ? "Its overlays aren't on the take any more" : "Your take shows here with the overlays on it" }
+        if let o = job.overlays { return o.count > 0 ? "Its overlays aren't on the take any more" : job.state.isOver ? "Nothing was laid on your take" : "Your take shows here with the overlays on it" }
+        return job.state.isOver ? "There is no video for this one. Claude's answer is beside it." : "The video shows here when it's ready"
     }
 
     // MARK: The list
@@ -71,7 +93,7 @@ struct JobRow: Identifiable, Equatable {
             if let take, !job.inputs.contains(where: { $0.kind == .take && $0.url.lastPathComponent == take }) { return false }
             let words = text.split(whereSeparator: \.isWhitespace)
             guard !words.isEmpty else { return true }
-            let all = ([job.sentence, job.skill?.name ?? ""] + job.changes.map(\.text) + job.inputs.compactMap(\.title)).joined(separator: "\n")
+            let all = ([job.sentence, title(job), job.skill?.name ?? ""] + job.changes.map(\.text) + job.inputs.compactMap(\.title)).joined(separator: "\n")
             return words.allSatisfy { all.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
         }
     }
