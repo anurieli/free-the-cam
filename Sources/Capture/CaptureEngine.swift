@@ -49,6 +49,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     var root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Recordings/Recorder")
 
     private let sessionQueue = DispatchQueue(label: "recorder.session")
+    private let hold = CameraHold()  // sessionQueue
     private let work = DispatchQueue(label: "recorder.work", qos: .userInteractive)
     private let videoOut = AVCaptureVideoDataOutput()
     private let audioOut = AVCaptureAudioDataOutput()
@@ -271,13 +272,13 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         CameraReport.note("Setting \(choice.info.label) again (try \(number) of \(PictureWatch.maxTries))")
         sessionQueue.async { [self] in
             guard let device = videoInput?.device else { return }
-            do { try device.lockForConfiguration() } catch {
-                return CameraReport.note("Could not set it again: \(error.localizedDescription)")
-            }
-            defer { device.unlockForConfiguration() }
-            if device.activeFormat != choice.format { device.activeFormat = choice.format }
-            device.activeVideoMinFrameDuration = choice.duration
-            device.activeVideoMaxFrameDuration = choice.duration
+            do {
+                try hold.with(device) {
+                    if device.activeFormat != choice.format { device.activeFormat = choice.format }
+                    device.activeVideoMinFrameDuration = choice.duration
+                    device.activeVideoMaxFrameDuration = choice.duration
+                }
+            } catch { CameraReport.note("Could not set it again: \(error.localizedDescription)") }
         }
     }
 
@@ -561,6 +562,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         guard isOn else { return }
         sessionQueue.async { [self] in
             lock.withLock { arriving = (0, 0); camera = CameraReport() }
+            hold.release()
             // Holding the device lock until the session runs stops macOS swapping the format back to a preset.
             let locked = device.map { (try? $0.lockForConfiguration()) != nil } ?? false
             defer { if locked { device?.unlockForConfiguration() } }
@@ -609,7 +611,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         guard isOn else { return }
         sessionQueue.async { [self] in
             lock.withLock { micChannels = 0 }
-            let camera = videoInput?.device
+            let camera = hold.isHeld ? nil : videoInput?.device  // a take holds it already
             let locked = camera.map { (try? $0.lockForConfiguration()) != nil } ?? false
             defer { if locked { camera?.unlockForConfiguration() } }
             session.beginConfiguration()
@@ -659,6 +661,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         currentFiles = files
         lock.withLock { liveWriter = take }
         beginSecond(for: files, main: take)
+        // Until the take ends, through pauses: a call that opens this camera can't change its picture.
+        sessionQueue.async { [self] in if let said = hold.take(videoInput?.device) { CameraReport.note(said) } }
         state = .recording
         return files
     }
@@ -702,6 +706,13 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     package func stop() { end(problem: nil) }
 
+    /// Writes someone else's voice on the timeline of the take in progress. nil: there is none.
+    package func voiceWriter(to url: URL) -> VoiceWriter? {
+        guard let take = lock.withLock({ liveWriter }) else { return nil }
+        let main = session.synchronizationClock ?? CMClockGetHostTimeClock()
+        return VoiceWriter(url: url, take: take) { CMSyncConvertTime($0, from: CMClockGetHostTimeClock(), to: main) }
+    }
+
     /// The second camera's file in the take in progress, once it has a picture.
     package var secondFile: (file: URL, offset: Double)? {
         guard let two = lock.withLock({ liveSecond }), let offset = two.offset else { return nil }
@@ -715,6 +726,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private func end(problem: String?) {
         guard isTaking, let take = writer, let files = currentFiles else { return }
         take.pause(at: now)  // nothing after this moment is kept
+        sessionQueue.async { [self] in hold.release() }
         watch = nil
         onPictureChange?(nil)
         endingProblem = problem

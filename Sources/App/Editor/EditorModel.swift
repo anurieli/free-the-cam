@@ -142,6 +142,14 @@ final class EditorModel: ObservableObject {
     var soundWarmStop: VoiceSound.Stop?
     /// Removing voices made with sounds the take no longer has. Tests wait for it.
     private(set) var pruning: Task<Void, Never>?
+    /// The guests' files that were asked for, and the ones that play, with the voice each has.
+    var guestsAsked: [String: VoiceChoice] = [:], guestsMade: [String: VoiceChoice] = [:]
+    var guestTicket = 0
+    var guestWork: Task<Void, Never>?
+    var guestStop: VoiceSound.Stop?
+    /// The guest whose name is being typed.
+    @Published var renaming: Guest?
+    private(set) var turns: [String: [Turn]]?
     @Published var problem: String?
     @Published var selection: Selection? { didSet { selected() } }
     /// What the Items panel shows, and what is selected in it.
@@ -192,6 +200,8 @@ final class EditorModel: ObservableObject {
     private var dragStart: Timeline?
     private var canSave = true
     private var more: [Edit.More] = []
+    /// What was recorded on after it.
+    var parts: [Edit.More] { more }
     private var firstSeek: Double?
     private(set) var pieces: [Timeline.Piece] = []
     private var pauseKey: PauseKey?
@@ -230,6 +240,7 @@ final class EditorModel: ObservableObject {
             more = edit.more ?? []
             history = edit.history ?? History()
             finds = edit.finds
+            turns = edit.turns
         } catch {
             timeline = Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
             canSave = false
@@ -266,6 +277,8 @@ final class EditorModel: ObservableObject {
         rooming.cancel()
         voiceWork?.cancel()
         voiceStop?.stop()
+        guestWork?.cancel()
+        guestStop?.stop()
         stopStretches()
         soundWarmStop?.stop()
         soundWarm?.cancel()
@@ -316,8 +329,10 @@ final class EditorModel: ObservableObject {
         return out
     }
 
-    private func cards(_ m: EditMedia) -> [CardSource] {
-        [.me] + (podcast && timeline.angles?[m.movie.lastPathComponent]?.isEmpty == false ? [.camera2] : []) + (m.hasScreen ? [.screen(0)] : [])
+    func cards(_ m: EditMedia, _ t: Timeline? = nil) -> [CardSource] {
+        let t = t ?? timeline, file = m.movie.lastPathComponent
+        let people: [CardSource] = podcast ? (t.guests ?? []).filter { $0.pictures?[file]?.isEmpty == false }.map { .guest($0.id) } : []
+        return [.me] + people + (podcast && t.angles?[file]?.isEmpty == false ? [.camera2] : []) + (m.hasScreen ? [.screen(0)] : [])
     }
 
     private func laid(at t: Double) -> (media: EditMedia, offset: Double, length: Double)? { laid.first { t >= $0.offset && t < $0.offset + $0.length } }
@@ -456,22 +471,38 @@ final class EditorModel: ObservableObject {
             for (part, open) in zip(more, media.more) where open.media == nil { missing.insert(part.file) }
             if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(missing.sorted().joined(separator: ", "))" }
             await media.openLayers(timeline)
+            // Theirs as recorded first too. `syncGuests` then makes the voice they should have.
+            let theirs = Self.guestVoices(timeline).mapValues { _ in VoiceChoice(clean: false, sound: nil) }
+            if !theirs.isEmpty { media.guests = try await Self.openGuests(theirs, near: take.movie) }
+            let lost = Set(theirs.keys).subtracting(media.guests.keys)
+            if !lost.isEmpty { problem = "Your guest's file can't be found, so it won't play: \(lost.sorted().joined(separator: ", "))" }
             guard !closed else { return }
+            guestWork?.cancel()
+            guestTicket &+= 1
+            guestsAsked = theirs
+            guestsMade = theirs
             replaceMedia(media)
             rebuild()
+            syncGuests()
+            if turns == nil, !guests.isEmpty { hearTurns() }
             if timeline.room != nil { prepareRoomSoon() }
             if let t = firstSeek { seek(t) }
             warmSound()
-            let opened = media
-            if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
-            for (file, part) in media.fills where part.hasVoice && !closed {
-                if let found = try? await Task.detached(operation: { try EditMedia.peaks(of: part.voiceURL) }).value { partPeaks[file] = found }
-            }
+            await hearPeaks(media)
             await loadWords()
             await loadPictures()
             await loadPartPictures()
         } catch {
             problem = "Could not open this take: \(error.localizedDescription)"
+        }
+    }
+
+    func hearPeaks(_ opened: EditMedia? = nil) async {
+        guard let media = opened ?? media else { return }
+        let t = timeline, some = t.guests?.isEmpty == false
+        if media.hasVoice || some, let found = try? await Task.detached(operation: { try Self.peaks(media, t) }).value { peaks = found }
+        for (file, part) in media.fills where (part.hasVoice || some) && !closed {
+            if let found = try? await Task.detached(operation: { try Self.peaks(of: part, media, t) }).value { partPeaks[file] = found }
         }
     }
 
@@ -482,6 +513,7 @@ final class EditorModel: ObservableObject {
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice)
         media.more = try await openMore(edit.more ?? [], near: take.movie, voice: t.voiceChoice)
+        media.guests = try await openGuests(guestVoices(t), near: take.movie)
         if withRoom { await media.openLayers(t, original: true) }
         if withRoom, let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
         return (media, t)
@@ -721,6 +753,7 @@ final class EditorModel: ObservableObject {
     var notReady: String? {
         if media == nil { return "This take is still opening. Try again in a moment." }
         if cleaning { return "The voice is still being cleaned up. Try again when that's done." }
+        if !guestsReady { return "Your guest's voice is still being made. Try again when that's done." }
         return peeking ? "You're listening without your sound changes. Let go of that first, then try again." : nil
     }
 
@@ -862,6 +895,8 @@ final class EditorModel: ObservableObject {
             timeline = edit.timeline ?? timeline
             more = edit.more ?? []
             history = edit.history ?? history
+            syncGuests()
+            hearTurns()
         } catch {
             growing = nil
             problem = "Could not show the new part: \(error.localizedDescription) Open the take again."
@@ -876,8 +911,9 @@ final class EditorModel: ObservableObject {
         growing = nil
         shown()
         if let media, media.hasVoice {
-            if let found = try? await Task.detached(operation: { try media.allPeaks() }).value { peaks = found }
-            if let part = media.fills[file], part.hasVoice, let found = try? await Task.detached(operation: { try EditMedia.peaks(of: part.voiceURL) }).value { partPeaks[file] = found }
+            let t = timeline
+            if let found = try? await Task.detached(operation: { try Self.peaks(media, t) }).value { peaks = found }
+            if let part = media.fills[file], part.hasVoice, let found = try? await Task.detached(operation: { try Self.peaks(of: part, media, t) }).value { partPeaks[file] = found }
         }
         await loadPartPictures()
         if more.contains(where: { $0.file == file }) { await loadPictures() }
@@ -1102,6 +1138,7 @@ final class EditorModel: ObservableObject {
         openNewLayers()
         if case let .clip(r)? = selection, !clips.contains(r) { selection = nil }
         if onlyNotes { return save() }  // the picture and sound are the same, so playback goes on
+        syncGuests()
         if onlyVoice, media != nil, player.currentItem != nil, !original {
             // Heard at once (the preview and the stretches), while the whole voice is made under it.
             save()
@@ -1127,6 +1164,7 @@ final class EditorModel: ObservableObject {
             edit.more = more.isEmpty ? nil : more
             edit.history = history
             edit.finds = finds
+            edit.turns = turns
             try edit.save(for: take.movie)
             onSaved?()
         } catch {
@@ -1141,6 +1179,12 @@ final class EditorModel: ObservableObject {
         return name
     }
     @discardableResult func redo() -> String? { travel { $0.redo() } }
+
+    func keep(turns new: [String: [Turn]]?) {
+        guard !closed, turns != new else { return }
+        turns = new
+        save()
+    }
 
     private func travel(_ body: (inout Edit) -> String?) -> String? {
         guard dragStart == nil else { return nil }
@@ -1472,6 +1516,7 @@ final class EditorModel: ObservableObject {
         }
         var edit = try Edit.load(for: take.movie)
         var t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
+        let call = Guest.voiceURLs(for: movie).first
         var after = edit.more
         let length = (edit.more ?? []).reduce(old.length) { $0 + $1.length }
         if over.kind == .more {
@@ -1479,7 +1524,9 @@ final class EditorModel: ObservableObject {
             t.splits.append(length)  // a part of its own
             after = (edit.more ?? []) + [.init(file: movie.lastPathComponent, length: new.length)]
         } else {
-            let peaks = try EditMedia.peaks(of: new.voiceURL)
+            var peaks = try EditMedia.peaks(of: new.voiceURL)
+            // Nothing is taken for silence while the guest talks.
+            if let call { for (i, p) in try EditMedia.peaks(of: call).enumerated() where i < peaks.count { peaks[i] = max(peaks[i], p) } }
             var parts = Timeline.fillParts(marks: marks, peaks: peaks, rate: EditMedia.peakRate, length: new.length)
             if parts.isEmpty { parts = [.init(start: 0, end: new.length)] }
             let fill = Timeline.Fill(file: movie.lastPathComponent, parts: parts)
@@ -1516,6 +1563,7 @@ final class EditorModel: ObservableObject {
         }
         if !added.isEmpty { t.notes = (t.notes ?? []) + added }
         if let second { t.angles = (t.angles ?? [:]).merging([movie.lastPathComponent: [second.picture]]) { $1 } }
+        if let call { t.addCall(call.lastPathComponent, for: movie.lastPathComponent, length: new.length) }
         edit.step(over.kind.name)
         edit.timeline = t
         edit.more = after
@@ -1531,6 +1579,8 @@ final class EditorModel: ObservableObject {
 
     /// As the speech model gave them, and then moved onto the sound. Never saved: the saved transcript keeps its own times.
     private var heardMain: [Word]?, heardParts: [String: [Word]] = [:]
+    /// The same for the guests, in the take's time and in each part's.
+    private var heardGuests: [Word] = [], heardGuestParts: [String: [Word]] = [:]
     private var mainWords: [Word] = [], partWords: [String: [Word]] = [:]
     var said: [Word] { if case let .ready(words) = words { return words } else { return [] } }
 
@@ -1546,11 +1596,11 @@ final class EditorModel: ObservableObject {
 
     private var wavs: [URL] {
         let files = Set(timeline.parts)
-        return voices.compactMap(\.wav) + (media?.fills.filter { files.contains($0.key) }.values.compactMap { EditMedia.wav(of: $0.movie) } ?? [])
+        return voices.compactMap(\.wav) + (media?.fills.filter { files.contains($0.key) }.values.compactMap { EditMedia.wav(of: $0.movie) } ?? []) + guestWavs
     }
 
     /// Uses what is saved. Listens only if nothing has to be downloaded.
-    private func loadWords() async {
+    func loadWords() async {
         let wavs = wavs
         guard !wavs.isEmpty else { words = .failed("This take has no separate mic file to listen to."); return }
         if wavs.allSatisfy({ Transcript.saved(for: $0) != nil }) { return useSavedWords() }
@@ -1577,6 +1627,12 @@ final class EditorModel: ObservableObject {
             }
         }
         heardParts = media?.fills.compactMapValues { EditMedia.wav(of: $0.movie).flatMap(saved) } ?? [:]
+        var at = 0.0
+        heardGuests = guests.isEmpty ? [] : (media?.files(in: .init(start: 0, end: length)) ?? []).flatMap { part -> [Word] in
+            defer { at += part.range.length }
+            return part.media.map { guestWords($0, length: part.range.length, saved) }?.map { Word(text: $0.text, start: $0.start + at, end: $0.end + at, who: $0.who) } ?? []
+        }
+        heardGuestParts = guests.isEmpty ? [:] : media?.fills.mapValues { guestWords($0, length: $0.ownLength, saved) } ?? [:]
         settleWords()
     }
 
@@ -1593,6 +1649,13 @@ final class EditorModel: ObservableObject {
         let rate = EditMedia.peakRate
         mainWords = WordTimes.settled(heard, peaks: peaks, rate: rate)
         partWords = heardParts.reduce(into: [:]) { out, part in out[part.key] = WordTimes.settled(part.value, peaks: partPeaks[part.key] ?? [], rate: rate) }
+        // Each person's words by themselves, then together in the order they were said.
+        guard !guests.isEmpty else { return }
+        func both(_ mine: [Word], _ theirs: [Word], _ peaks: [Float]) -> [Word] {
+            (mine + guests.flatMap { g in WordTimes.settled(theirs.filter { $0.who == g.id }, peaks: peaks, rate: rate).map { var w = $0; w.who = g.id; return w } }).sorted { $0.start < $1.start }
+        }
+        mainWords = both(mainWords, heardGuests, peaks)
+        for (file, words) in heardGuestParts { partWords[file] = both(partWords[file] ?? [], words, partPeaks[file] ?? []) }
     }
 
     private func resettleWords() {
@@ -1836,7 +1899,15 @@ final class EditorModel: ObservableObject {
         guard here.scene.arrangement != nil else { return here.scene.place(in: frame, camera: camera, screen: here.screen).camera }
         let s = laid(at: head.recorded)
         let two = s.flatMap { timeline.angles?[$0.media.movie.lastPathComponent]?.first }.flatMap { media?.fills[$0.file] }.map { $0.uprightSize(timeline) }
-        let places = here.scene.places(in: frame, mirrored: timeline.flipped == true ? [.me, .camera2] : []) { $0 == .me ? camera : $0 == .camera2 ? two : here.screen }
+        func size(_ source: CardSource) -> CGSize? {
+            switch source {
+            case .me: camera
+            case .camera2: two
+            case .screen: here.screen
+            case let .guest(id): s.flatMap { timeline.guest(id)?.pictures?[$0.media.movie.lastPathComponent]?.first }.flatMap { media?.guests[$0.file] }.map { $0.uprightSize(Timeline()) }
+            }
+        }
+        let places = here.scene.places(in: frame, mirrored: timeline.flipped == true ? [.me, .camera2] : [], size: size)
         // Not in the picture: nothing drawn there is on it.
         return places.first { $0.source == .me }?.picture ?? CGRect(x: -frame.width * 2, y: 0, width: frame.width, height: frame.height)
     }
@@ -1857,8 +1928,11 @@ final class EditorModel: ObservableObject {
         var new = new
         new.room = media?.room
         if new.layers.isEmpty { new.layers = media?.layers ?? [:] }
+        if new.guests.isEmpty { new.guests = media?.guests ?? [:] }
         media = new
     }
+
+    func setGuests(_ guests: [String: EditMedia]) { media?.guests = guests }
 
     func setLayers(_ layers: [String: LayerMedia]) { media?.layers = layers }
 

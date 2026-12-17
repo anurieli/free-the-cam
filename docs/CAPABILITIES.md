@@ -177,6 +177,12 @@ A room of its own for two people. The Record room has none of this.
 
 | What | How | Status |
 |---|---|---|
+| Record a Zoom, Meet or FaceTime call with the guest's voice as its own track | Add your call, in the Podcast room | Writing it in time with the mic through pauses tested with made-up sound. Not tried with a real call |
+| Keep the camera's settings when a call uses the same camera | By itself, from Record to Stop | Holding and letting go tested with a made-up camera. Not tried with a real call |
+| Add the video a guest recorded, lined up by sound or by a clap | Guest, Add Guest | Adding, removing and undo tested with made-up video. The panel not tried by hand |
+| Change the guest's name, volume, silence and voice by themselves | Guest, under the editor's picture | Volume, silence, voice off and cuts tested in exported sound. Remove Noise and Sound built |
+| See who said what in the transcript, and each voice as its own file, track and role in a raw package | Transcript, Export Raw Package | The package tested. Two people's real speech not tried |
+| Save who talks when, for editing later | By itself when a podcast take ends | Tested with made-up sound |
 | You, camera 2 and the screen together: Side by Side, Stacked, Speaker, Screen Stage, or one alone | Layout, or right-click a picture | Every layout exported in every frame and its pixels checked. Not tried with live cameras |
 | Keep the face when a camera is cut to fit | Automatic | The sums tested, finding a live face not |
 | Mark a moment to come back to | `D`, or Marker | Saving and undo tested |
@@ -490,6 +496,9 @@ Record two people. Everything in the Record room works here too.
 - **Side by side**: With a second camera or a screen, click Layout above the picture, or right-click the picture. Side by Side and Stacked share it between two. Speaker makes one big, with the rest small in the corner. Screen Stage puts people on top and the screen below. You can change it while recording, and your face is kept in the picture.
 - **Show only one**: Right-click a picture and choose Full Screen to show only that one, or Hide to take it away. Show brings it back. Everything is still recorded.
 - **Marker** (`D`): Marks this moment while you record, to find it again when you edit. It cuts nothing. Cmd Z takes it back.
+- **Record a call**: Start your Zoom, Meet or FaceTime call first, with the same camera if you like. In the Podcast room, click Add your call and pick the call's window. The two of you share the picture, and the call's sound is recorded as your guest's own voice, apart from yours. Wear headphones, or your mic hears them too. To turn that sound off, or on for another app, right-click the call's picture and click Record Its Sound. Tell your guest you are recording.
+- **Your guest's voice**: In a podcast take, click Guest under the picture. Rename them, change how loud they are, remove noise, pick a sound, turn them off, or silence them in the part you selected. None of it changes your own voice. A cut takes both of you.
+- **Add a guest**: Did your guest record themselves? Open the podcast take, click Guest and choose Add Guest, then pick their video. It's copied into the project and lined up by sound. If it can't tell, drag their waveform until the two fit, or click Line up the clap. If they were on a call, their own video and voice take the call's place. Remove Guest takes it away, and Undo brings it back.
 - **Layout row**: Open a podcast take. Click the Layout row of the timeline to pick another layout for that stretch. Drag the ends of a bar to change when it starts and stops. Each change can be undone.
 
 ### Editing
@@ -828,7 +837,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.81**: The Podcast room, for recording two people. Both of you share the picture, and D marks a moment to come back to.
+- **Version 1.81**: The Podcast room, for recording two people. Record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both of you share the picture, and D marks a moment to come back to.
 - **Version 1.80**: Make Overlays makes only what your notes ask for, right on your take. Before it starts, you see every note Claude will get.
 - **Version 1.79**: Footage beside the editor. Drop a picture or a video on the picture or the timeline, and it shows there. Everything you drop is kept in the project's assets, in the Footage panel. The side panel on the left folds to icons.
 - **Version 1.78**: Make Overlays asks if Claude should work here, in the background, when that is off. When a job starts, a line at the top opens it in Jobs.

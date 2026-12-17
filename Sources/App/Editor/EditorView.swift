@@ -99,7 +99,12 @@ private struct PlayBar: View {
     }
 
     // A menu of actions, not a picker: Frame: expanded opens Expansion every time, also when it is the one shown.
-    private var shape: some View {
+    @ViewBuilder private var shape: some View {
+        if edit.podcast { GuestPill(edit: edit) }
+        frame
+    }
+
+    private var frame: some View {
         PillMenu {
             ForEach(FrameShape.allCases) { shape in
                 Toggle(shape.label, isOn: Binding(get: { edit.room == nil && edit.frame == shape }, set: { _ in edit.pickFrame(shape) }))

@@ -816,7 +816,8 @@ final class AppModel: ObservableObject {
             let files = try engine.start(codec: codec, small: small)
             library.live = files.baseName
             scene.begin()
-            scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }) { [engine] in engine.fileTime }
+            let voice = inPodcast ? (engine as? CaptureEngine)?.voiceWriter(to: Guest.voiceURL(for: files.movie)) : nil
+            scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }, voice: voice) { [engine] in engine.fileTime }
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
             let session = TakeSession(
                 info: .init(
@@ -920,7 +921,7 @@ final class AppModel: ObservableObject {
         guard let current = active else { return }
         active?.lastSave = Date()
         saveScene(current.files.movie)
-        let files = [current.files.movie, current.files.wav] + SceneFile.screenURLs(for: current.files.movie) + [(engine as? CaptureEngine)?.secondFile?.file, current.note?.url].compactMap { $0 }
+        let files = [current.files.movie, current.files.wav] + SceneFile.screenURLs(for: current.files.movie) + Guest.voiceURLs(for: current.files.movie) + [(engine as? CaptureEngine)?.secondFile?.file, current.note?.url].compactMap { $0 }
         current.writer.saveSoon(current.session.take(at: engine.currentTime))
         Disk.flushSoon(files)
     }
@@ -966,8 +967,10 @@ final class AppModel: ObservableObject {
                 try second.attach(to: one.movie, marks: take.marks, splits: take.splits, removed: take.removed)
             }
         }
+        attempt { try Guest.attach(to: one.movie, length: take.duration, marks: take.marks, splits: take.splits, removed: take.removed) }
         let missing = problem
         takeProblems[one.name] = "Cut short. Saved up to here."
+        hearTurns(one.movie)
         sendAfter(one.movie, json: one.json)
         one.note.done()
         return missing
@@ -1022,6 +1025,9 @@ final class AppModel: ObservableObject {
         if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks, splits: take.splits, removed: take.removed) }
         if over == nil, !throwAway, result.durationSeconds > 0 { SoundDefaults.apply(to: result.files.movie, marks: take.marks, splits: take.splits, removed: take.removed) }
         if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks, splits: take.splits, removed: take.removed) }
+        if over == nil, !throwAway, result.durationSeconds > 0 {
+            attempt { try Guest.attach(to: result.files.movie, length: result.durationSeconds, marks: take.marks, splits: take.splits, removed: take.removed) }
+        }
         var notesKept = true
         if over == nil, !throwAway, result.durationSeconds > 0 {
             do { try Edit.keep(notes, in: result.files.movie, of: take) } catch {
@@ -1029,6 +1035,7 @@ final class AppModel: ObservableObject {
                 problem = "Could not save your notes: \(error.localizedDescription) They are tried again the next time OpenCam opens."
             }
         }
+        if over == nil, !throwAway, result.durationSeconds > 0 { hearTurns(result.files.movie) }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
         if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
         askedTitle = nil
@@ -1082,7 +1089,7 @@ final class AppModel: ObservableObject {
                 } catch {
                     self.over = nil
                     problem = "Could not record over the take: \(error.localizedDescription) Your new recording is in the Takes list."
-                    attempt { try Edit.keep(notes, in: movie, of: take) }
+                    attempt { try Edit.keep(notes, in: movie, of: take); try Guest.attach(to: movie, length: length, marks: marks) }
                     if let second { attempt { try second.keep(partOf: id, startedAt: result.startedAt, camera: "Second camera"); try second.attach(to: movie, marks: marks) } }
                 }
             }
@@ -1113,7 +1120,7 @@ final class AppModel: ObservableObject {
         let words = afterTake.words(
             movie: movie, wav: sound, take: json, project: TakeLibrary.project(of: movie),
             folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
-            extras: ([TakeStore.url(for: movie) ?? SceneFile.url(for: movie)] + SceneFile.screenURLs(for: movie)).filter { fm.fileExists(atPath: $0.path) })
+            extras: ([TakeStore.url(for: movie) ?? SceneFile.url(for: movie)] + SceneFile.screenURLs(for: movie) + Guest.voiceURLs(for: movie)).filter { fm.fileExists(atPath: $0.path) })
         if let words {
             takeAfter[id] = afterTake
             handoff.enqueue(.init(id: id, movie: movie, wav: sound, take: json, words: words))
@@ -1154,6 +1161,19 @@ final class AppModel: ObservableObject {
             }
             edit.timeline = timeline
             try edit.save(for: result.files.movie)
+        }
+    }
+
+    /// Who talked when, saved with a take of two people for editing later. Nothing is cut by it.
+    private func hearTurns(_ movie: URL) {
+        guard let heard = try? Edit.load(for: movie), heard.timeline?.guests?.isEmpty == false else { return }
+        Task {
+            guard let turns = await Task.detached(priority: .utility, operation: { Turns.hear(heard, movie) }).value else { return }
+            // Opened meanwhile: the editor saves them, or its next save would drop them.
+            if let edit, edit.take.movie == movie { return edit.keep(turns: turns) }
+            guard FileManager.default.fileExists(atPath: movie.path), var now = try? Edit.load(for: movie), now.timeline?.guests == heard.timeline?.guests else { return }
+            now.turns = turns
+            attempt { try now.save(for: movie) }
         }
     }
 
@@ -2707,9 +2727,10 @@ extension AppModel: CaptureEngineDelegate {
 
     nonisolated func engine(didFinishTake result: TakeResult) {
         MainActor.assumeIsolated {
-            scene.screen.finish(at: result.durationSeconds) { [self] why in
+            scene.screen.finish(at: result.durationSeconds) { [self] why, unheard in
                 MainActor.assumeIsolated {
                     finished(result)
+                    if let unheard { problem = unheard + " Your own voice and video are fine." }
                     if let why { problem = "The screen was not saved: \(why) The camera video is fine." }
                 }
             }

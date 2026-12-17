@@ -54,6 +54,10 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Screen sharing](features/recording/screen-sharing.md) | Record a screen, window or app while you talk. Just you, screen over you, or you over the screen, switched while recording. Fill, move and resize | Built |
 | [Podcast room](features/recording/podcast.md) | A room of its own for recording two people, with the same camera, mic and keys | Built, not merged |
 | [Podcast layouts](features/recording/podcast.md) | Side by side, stacked, one big with the rest small, or the screen as a stage. While recording, and later on the Layout row | Built, not merged |
+| [Record a call](features/recording/podcast.md) | Records a Zoom, Meet or FaceTime window with its sound as your guest's own voice track | Built, not merged |
+| [Add a guest's video](features/recording/podcast.md) | Adds the video your guest recorded, lined up by sound, as their picture and voice | Built, not merged |
+| [Your guest's voice](features/recording/podcast.md) | Name, volume, silence, Remove Noise and Sound for your guest only | Built, not merged |
+| [Who talks when](features/recording/podcast.md) | Saved with a podcast take, for editing later | Built, not merged |
 | [Markers](features/recording/podcast.md) | D marks a moment of a podcast to come back to | Built, not merged |
 | [Words as you talk](features/recording/marks.md) | Your words show on the recording bar as you speak, on macOS 26 | Built |
 

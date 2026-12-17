@@ -28,9 +28,20 @@ final class SceneModel: ObservableObject {
                 kept = scene
                 lay(SceneLayout(mode: screenSize == nil || mode == .camera ? .camera : mode))
             } else { kept = nil }
+            if podcast { callCame() }
+            soundChanged()
             onLayout?()
         }
     }
+    /// What is shared, as far as macOS says.
+    private var pick = ScreenPick()
+    /// Its sound is recorded as a guest's voice: by itself for a call, or because the person said so. Only in the Podcast room.
+    @Published private(set) var wantsSound = false
+    var recordsSound: Bool { podcast && wantsSound && screenSize != nil }
+    /// The Mac's own speakers play, so the mic hears the guest too.
+    @Published private(set) var onSpeakers = false
+    /// The call was laid out beside you. Once, so it never undoes what the person picks after.
+    private var laidCall = false
     /// The Podcast room's layout, while another room is on.
     private var kept: SceneLayout?
     /// Camera 2's picture, when it is on. Only its shape matters.
@@ -96,6 +107,7 @@ final class SceneModel: ObservableObject {
     init() {
         screen.onChange = { [weak self] size, crop in MainActor.assumeIsolated { self?.screenChanged(size, crop) } }
         screen.onSource = { [weak self] n, t, crop in MainActor.assumeIsolated { self?.sourceChanged(n, t, crop) } }
+        screen.onPicked = { [weak self] pick in MainActor.assumeIsolated { self?.picked(pick) } }
         screen.onProblem = { [weak self] why in MainActor.assumeIsolated { self?.onProblem?(why) } }
     }
 
@@ -196,6 +208,37 @@ final class SceneModel: ObservableObject {
         screen.choose()
     }
 
+    private func picked(_ new: ScreenPick) {
+        pick = new
+        laidCall = false
+        wantsSound = new.isCall
+        soundChanged()
+    }
+
+    func toggleSound() {
+        wantsSound.toggle()
+        soundChanged()
+    }
+
+    private func soundChanged() {
+        screen.sound = podcast && wantsSound
+        if screen.sound { speakersChanged() }
+    }
+
+    /// Asked while it matters: headphones can come and go.
+    func speakersChanged() {
+        let now = Speakers.builtIn
+        if now != onSpeakers { onSpeakers = now }
+    }
+
+    /// You and your guest share the picture.
+    private func callCame() {
+        guard podcast, pick.isCall, screenSize != nil, !laidCall else { return }
+        laidCall = true
+        lay(scene.arranged(frame == .tall ? .stack : .side, has: sources, main: .screen(0), frame))
+        onArranged?()
+    }
+
     private func screenChanged(_ size: CGSize?, _ new: CGRect?) {
         if size != screenSize { resized = time?() }
         if size == nil, arrangement != nil { lay(scene.hiding(.screen(0), has: sources, frame)) }
@@ -206,9 +249,14 @@ final class SceneModel: ObservableObject {
         if size == nil {
             if arrangement == nil { mode = .camera }
             keys = nil
+            pick = ScreenPick()
+            laidCall = false
+            wantsSound = false
+            soundChanged()
         } else {
             if let wanted { lay(SceneLayout(mode: wanted)) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
             wanted = nil
+            callCame()
             // So they work while you are in the app you are showing.
             if keys == nil {
                 keys = GlobalKeys([kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_Space]) { [weak self] i in
@@ -295,12 +343,29 @@ final class GlobalKeys {
     }
 }
 
+/// In the Podcast room, while a call is shared.
+private struct CallLine: View {
+    @ObservedObject var scene: SceneModel
+
+    var body: some View {
+        Text("Recording the call's sound as your guest's voice." + (scene.onSpeakers ? " Use headphones so their voice stays off your mic." : ""))
+            .font(.system(size: 12)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            .howTo("Record a call")
+            .task { while !Task.isCancelled { scene.speakersChanged(); try? await Task.sleep(for: .seconds(2)) } }
+    }
+}
+
 /// Frame, screen and layout, above the picture.
 struct SceneBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var scene: SceneModel
 
     var body: some View {
+        bar
+        if scene.recordsSound { CallLine(scene: scene) }
+    }
+
+    private var bar: some View {
         Flow(spacing: 8) {
             PillMenu {
                 Picker("Frame", selection: $scene.frame) { ForEach(FrameShape.allCases) { Text($0.label).tag($0) } }
@@ -312,8 +377,11 @@ struct SceneBar: View {
             .fixedSize()
             .disabled(model.state != .idle)
             .howTo("Frame")
-            Button { scene.chooseScreen() } label: { Label(scene.screenSize == nil ? "Add screen..." : "Change screen...", systemImage: "display") }
-                .buttonStyle(.pill).howTo("Add screen")
+            Button { scene.chooseScreen() } label: {
+                // The other person's place, until there is one.
+                Label(scene.screenSize != nil ? "Change screen..." : scene.podcast ? "Add your call..." : "Add screen...", systemImage: scene.podcast && scene.screenSize == nil ? "person.crop.rectangle.badge.plus" : "display")
+            }
+                .buttonStyle(.pill).howTo(scene.podcast ? "Record a call" : "Add screen")
             if scene.screenSize != nil {
                 Button("Remove screen") { scene.screen.stop() }.buttonStyle(.pill).howTo("Remove screen")
                 layout("Just me", "1", .camera)

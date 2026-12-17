@@ -16,6 +16,9 @@ extension EditMedia {
         for file in Set(t.files).sorted() {
             if let m = fills[file] { all.append(m) } else { missing.append(file) }
         }
+        for file in Set(t.guestFiles).sorted() where guests[file] == nil { missing.append(file) }
+        // One voice file each, and the video they sent if there is one.
+        let theirs = Set(t.guestFiles).sorted().compactMap { guests[$0] }
         var seen: Set<URL> = []
         all = all.filter { seen.insert($0.movie).inserted }
         func source(_ url: URL, _ length: Double, _ size: CGSize = .zero, sound: Bool = false) -> RawPackage.Source {
@@ -31,13 +34,19 @@ extension EditMedia {
                 let runs = layouts.flatMap { source, r -> [(Int, Timeline.Range, Shot?)] in m.map { shots(t, of: $0, in: r).map { (source, $0.range, $0) } } ?? [(source, r, nil)] }
                 // Camera 2 is a clip of its own where its card shows.
                 let seconds = m.map { secondShots(t, of: $0, in: r) } ?? []
-                for (source, r, shot, two) in runs.flatMap({ source, r, shot in Self.split(r, by: seconds).map { (source, $0, shot, $1) } }) {
+                let people = t.guests ?? []
+                // Nor does a part go past where one of a guest's files starts or ends.
+                let theirs = m.map { m in people.flatMap { guestVoice($0, of: m, in: r) + guestShots($0, t, of: m, in: r) } } ?? []
+                for (source, r, shot, two) in runs.flatMap({ source, r, shot in Self.split(r, by: seconds).flatMap { r, two in Self.split(r, by: theirs).map { (source, $0.0, shot, two) } } }) {
                     let shift = r.start - at
                     let screen = m.flatMap { $0.screens.indices.contains(source) ? $0.screens[source] : nil }
-                    let heard = audible.compactMap { h -> Timeline.Range? in
-                        let a = max(h.start, at), b = min(h.end, at + r.length)
-                        return b > a ? .init(start: a + shift, end: b + shift) : nil
+                    func here(_ audible: [Timeline.Range]) -> [Timeline.Range] {
+                        audible.compactMap { h in
+                            let a = max(h.start, at), b = min(h.end, at + r.length)
+                            return b > a ? .init(start: a + shift, end: b + shift) : nil
+                        }
                     }
+                    let heard = here(audible)
                     let voice: EditMedia? = shot?.sound == true ? shot?.media : m
                     var part = RawPackage.Part(
                         video: shot?.media.movie.lastPathComponent ?? "", audio: voice.flatMap(audio), screen: screen?.url.lastPathComponent,
@@ -50,6 +59,15 @@ extension EditMedia {
                         part.camera2 = two.media.movie.lastPathComponent
                         if two.shift != 0 { part.camera2Shift = two.shift }
                     }
+                    if let m {
+                        let all = people.compactMap { g -> RawPackage.GuestPart? in
+                            let voice = guestVoice(g, of: m, in: r).first, shot = guestShots(g, t, of: m, in: r).first
+                            guard voice != nil || shot != nil else { return nil }
+                            return .init(id: g.id, name: g.name, audio: voice.flatMap { audio($0.media) }, audioShift: voice.flatMap { $0.shift == 0 ? nil : $0.shift },
+                                         heard: voice == nil ? [] : here(self.audible(g, t, pieces)), video: shot?.media.movie.lastPathComponent, videoShift: shot.flatMap { $0.shift == 0 ? nil : $0.shift })
+                        }
+                        if !all.isEmpty { part.guests = all }
+                    }
                     parts.append(part)
                     at += r.length
                 }
@@ -58,8 +76,8 @@ extension EditMedia {
         return RawPackage(
             // The camera's frame, as without a room: the recordings go as they are, and the room is a folder beside them.
             name: name, title: title, fps: Double(base(t).fps), size: frameSize(t, room: false),
-            videos: all.map { source($0.movie, $0.ownLength, $0.size.applying($0.transform), sound: $0.hasVoice) },
-            audios: all.compactMap { m in Self.wav(of: m.movie).map { source($0, m.ownLength) } },
+            videos: (all + theirs.filter(\.hasPicture)).map { source($0.movie, $0.ownLength, $0.size.applying($0.transform), sound: $0.hasVoice) },
+            audios: (all + theirs).compactMap { m in Self.wav(of: m.movie).map { source($0, m.ownLength) } },
             screens: all.flatMap { $0.screens.compactMap { $0 } }.map { source($0.url, $0.range.end.seconds, $0.size) },
             parts: parts, edit: t, transcript: words.map { RawPackage.transcript($0, t, pieces) }, missing: missing,
             notes: t.placedNotes(in: length, files: Set(fills.keys), minimum: kit.minimumNoteLength), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle)

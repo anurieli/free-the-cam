@@ -230,6 +230,7 @@ final class PreviewNSView: NSView {
         if card.isScreen {
             add("Change Screen...") { scene.chooseScreen() }
             add("Remove Screen") { scene.screen.stop() }
+            add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() }
             menu.addItem(.separator())
         }
         if card == .camera2 {

@@ -6,6 +6,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - A new room, Podcast, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
 - In it, two cameras, or you and your screen, can share the picture: Side by Side, Stacked, Speaker (one big, the rest small in the corner) and Screen Stage (people on top, the screen below). Click Layout, or right-click a picture. It can change at any time, also while recording.
+- Record a Zoom, Meet or FaceTime call: share its window in the Podcast room, and its sound is recorded as your guest's own voice, apart from yours. The two of you are laid out side by side. Record Its Sound on the picture's menu turns it on or off for any app (ARI-711).
+- Your camera can be used by the call at the same time. Its settings are held from Record to Stop, in every room, so the call can't make your picture smaller.
+- Add Guest puts in a video your guest recorded themselves, lined up by sound, by hand or by a clap (ARI-502).
+- Guest, under the editor's picture: name, volume, voice off, silence in one part, Remove Noise and Sound, for them only. Remove Guest puts the take back.
+- The transcript says who said what, and no pause is cut while somebody talks. A raw package has each voice as its own file, track and role.
+- Who talks when is saved with the take, for editing later. Nothing uses it yet.
 - Full Screen shows only the one you clicked, and Hide and Show take one away or bring it back.
 - D, or Marker, marks a moment while you record a podcast. It shows on the bar and above the editor's timeline, and is saved in the take.
 - A podcast take has a Layout row in the editor. Click a stretch to pick another layout, drag an end to change when it starts or stops. Each is one Undo step. Other takes keep their Screen row.
