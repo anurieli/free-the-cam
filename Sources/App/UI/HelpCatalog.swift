@@ -347,9 +347,9 @@ enum HelpCatalog {
         ]),
         .init(title: "Projects", group: "Saving", entries: [
             .init(name: "What a project is", text: "A folder for takes that belong together. In Finder its name ends in .ftc. It has your recordings in media and your exports in exports."),
-            .init(name: "Projects", text: "Pick a project at the top of Record or the Cutting room. New takes are saved in it. Each project is a folder."),
+            .init(name: "Projects", text: "Your projects are folders across the top of the Cutting room, with how many takes each has. Click one to see its takes, or All Takes for every take. New takes are saved in the project you picked, here or at the top of Record. Right-click a folder to rename it or delete it."),
             .init(name: "Project menu", text: "Click the three dots at the top of the Cutting room. Show it in Finder, save or move all its takes, or move the project to the Trash."),
-            .init(name: "Move to a project", text: "Right-click a take and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it."),
+            .init(name: "Move to a project", text: "Drag a take onto a project folder at the top of the Cutting room. To move several, select them with Cmd-click and drag one of them. Or right-click and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it."),
             .init(name: "Unsorted", text: "Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc."),
             .init(name: "The exports folder", text: "Finished videos and raw packages go here, inside each project. A new export never replaces an older one."),
         ]),
@@ -398,6 +398,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.86", text: "Projects are folders at the top of the Cutting room. All Takes shows everything you filmed, and you drag takes onto a folder to move them.", go: "Projects"),
             .init(name: "Version 1.85", text: "Transitions: tag a note Transition, pick Bar door, Fade, Blur or Push in, and it opens the whole film. Claude shows the real post when you ask for a tweet, and has to look at your video with its overlays before it can say it is done.", go: "Transition"),
             .init(name: "Version 1.84", text: "Your archive has its own line above your footage, and opens with a click. If its drive isn't plugged in it says Not connected, and nothing on it shows.", go: "Archives"),
             .init(name: "Version 1.83", text: "More room for your clips in the Footage panel, with the tags in one row and the help behind a ?. Drag the handles between the words, the video and the footage to resize them.", go: "Resize the editor's parts"),

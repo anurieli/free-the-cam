@@ -46,6 +46,7 @@ Every version is in the [changelog](CHANGELOG.md).
 
 ![The Cutting room, with every take as a card](docs/images/cutting-room.jpg)
 
+- **Projects.** Your takes sit in project folders across the top: a series, a client, a theme. Drag takes onto one to file them, or look at All Takes.
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
 - **Transcript.** Delete the words and they're gone from the video.
 - **Timeline.** Cut, split, move, trim and duplicate parts. Undo anything, even after you quit.
