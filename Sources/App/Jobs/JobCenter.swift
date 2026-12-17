@@ -77,9 +77,10 @@ final class JobCenter: ObservableObject, JobStarter {
         close()
         all = []
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), sounds: .web(), opened: { try await EditorModel.laidOut($0) })
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), sounds: .web(), web: .live(), opened: { try await EditorModel.laidOut($0) })
             return { await server.answer($0) }
         })
+        setup.web = .live()
         setup.renew = { ClaudeCode.renewed(claude()) }
         setup.atOnce = { Self.atOnce(defaults.now) }
         setup.model = { ClaudeCode.model }

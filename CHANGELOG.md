@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.93 (2026-12-17)
+
+- Jobs can use the whole public internet. Claude can open any page and download any picture, video or sound for your video, and tries another site when one doesn't work (ARI-734).
+- Nothing can be sent: no uploads, posts, forms or sign-ins. OpenCam does every download itself, without your cookies, and keeps a list of every address. Your recordings stay on this Mac.
+- Films can be taken from YouTube, X, TikTok, Instagram, Vimeo and Reddit, with `yt-dlp`.
+- For agents in a job: `download`.
+
 ## 1.92 (2026-12-17)
 
 - Ask for a sound in a note, like a line someone is known for, and Claude gets the real one from Myinstants, YouTube or a link. OpenCam fetches it, keeps only the words you asked for, and listens to it to check (ARI-722).

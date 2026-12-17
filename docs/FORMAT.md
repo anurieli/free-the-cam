@@ -154,7 +154,7 @@ jobs/<id>/
   work/             its own working files
   result/           what is finished, until the app moves it to the exports
   results/          where finished work goes when there is no take
-  .app/             what the app made for Claude Code: its settings and tools. clips/ has what was paid for and isn't here yet
+  .app/             what the app made for Claude Code: its settings and tools. clips/ has what was paid for and isn't here yet. web.txt: every address a program of the job downloaded from, since 1.93
   .session/ .home/ .tmp/   Claude Code's own, so a job can go on later
 ```
 
