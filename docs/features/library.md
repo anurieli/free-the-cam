@@ -16,6 +16,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 - Anything on a drive or card that isn't plugged in doesn't show, also when a small copy of it is on this Mac. Its drive is one line, marked Not connected, that can't be opened and gives no count. It comes back by itself.
 - These hold everywhere footage is listed: the rooms, the Cutting room's panel, Home, clips linked to an idea, Import from Footage, and Claude's search.
 - A clip plays from its file, or from the small preview on this Mac if the file can't be read. A video that uses a clip still shows its small copy with the drive out.
+- An original OpenCam take with continuations shows the combined recorded duration and plays every part in order, before the cuts. A filed copy and a clip used as footage in another video play the source file.
 - The Library is rooms in the sidebar: All footage, B-roll, Finished videos and Photos, each with its count. B-roll and Photos come from Footage, so without it they have no row.
 - Opening a take, starting a recording or importing leaves the Library, and what played there stops. The camera rests while you are in it, and only a click or `R` brings it back.
 - The drive line at the bottom of the sidebar says if the library drive is plugged in, and to plug it in when clips are on it.
@@ -32,7 +33,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 ## How to
 
 1. Choose Library in the File menu, press `Cmd+L`, or click All footage on the left.
-2. Click a clip to play it. Click a line of what was said to jump there, and right-click one to correct it.
+2. Click a clip to play it. A take you continued plays its full recording, including the parts recorded later. Click a line of what was said to jump there, and right-click one to correct it.
 3. Type in Title or Description to change it. The round arrow has Claude write them again, and the gear opens what Claude is told. Sections, tags, status and idea are beside the picture. `Cmd`-click several clips to change them together.
 4. To move, archive or delete, right-click a clip or open Change on its page. Deleting original takes uses the same question as the Cutting room. If you see a filed copy, delete its original in the Cutting room. You can also select original takes and press Delete.
 5. Click the drive at the bottom of the sidebar for every drive and card.
@@ -52,6 +53,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 | 2026-12-16 | Footage always deleted a clip from the card once its copy checked out. That suits someone who asked for it, not someone trying it for the first time. | `clear_cards` in Footage's settings, off at first. |
 | 2026-12-17 | Ariel: "If the archive that's holding all the photos is not plugged in, then it shouldn't show the photos inside of the footage. It should show that it's an archive, but it should show that it's inaccessible." 30 of 43 clips had a picture and nothing to play. | Archives and drives that are out stand apart, each on its own line. Before, clips of a drive that was out stayed in the grid and played small copies (ARI-716). |
 | 2026-12-17 | All footage offered Delete on an original take, but clicking it only sent the person to the Cutting room. | Delete opens the same OpenCam question for the original, with its choice of copies and Put it back. |
+| 2026-12-17 | Ariel continued an 8-minute take to 24 minutes, but All footage showed only the first file. | All footage shows and plays the whole original recording, including continuations. |
 
 ## Code
 

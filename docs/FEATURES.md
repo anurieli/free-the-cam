@@ -78,7 +78,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [All footage](features/library.md) | Every clip that can be opened now and isn't in an archive, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
-| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac if the file can't be read | Built, tested |
+| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. An original take shows and plays its full recorded duration, including continuations. Other clips play the preview on this Mac if their file can't be read | Built, tested |
 | [Describe a clip again](features/library.md) | Claude writes its title, description and sections again. What you typed stays | Built, tested |
 | [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
 | [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash. Original takes use OpenCam's Trash question | Built, tested |
@@ -216,7 +216,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [AI that runs by itself](features/editing/ai-instructions.md) | Every AI step that runs without a click, with its switch, in Settings, AI, By itself | Built, tested |
 | [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch, on Settings, AI, Learning | Built |
 | [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
-| [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
+| [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it. Claude app settings changes keep distinct backups | Built |
 | [Versions through Claude](features/editing/versions.md) | `list_versions`, `save_version` and `switch_version`. The last two need Let agents edit directly and the app open | Built, not run from Claude itself |
 | [Agents add layers](features/editing/agents.md) | `get_layers` and `set_layers`: Claude lays what it made over your take, only from its own job's folder. `place_captions` moves the captions | Built |
 | [Agents show real posts](features/editing/overlays.md) | `capture_post`: a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, for a job's overlays. No account | Built, tested on one real post of each |

@@ -657,6 +657,52 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertFalse(m.player.playing)
     }
 
+    func testContinuedTakeShowsAndPlaysItsWholeRecording() async throws {
+        let movie = try await Self.movie(dir.appendingPathComponent("REC_1.mov"), seconds: 2, shade: 80)
+        let part = try await Self.movie(dir.appendingPathComponent("REC_2.mov"), seconds: 3, shade: 160)
+        let f = FakeFootage.made()
+        f.answer("clips", """
+            {"schema":"footage.clips/1","sections":[],"clips":[
+            {"id":"t","name":"REC_1.mov","take":"REC_1","where":"recorder","file":"\(movie.path)","duration":2,"title":"My take"},
+            {"id":"c","name":"c.MP4","duration":4,"file":"/c.mp4"}]}
+            """)
+        let m = await room(f)
+        m.use([await TakeLibrary.item(movie)])
+        XCTAssertEqual(m.rows(.all).first { $0.clip.id == "t" }?.clip.length ?? 0, 2, accuracy: 0.05)
+        try Edit(more: [.init(file: part.lastPathComponent, length: 3)]).save(for: movie)
+        let combined = await TakeLibrary.item(movie)
+        m.use([combined])
+        m.sort = .longest
+        XCTAssertEqual(m.rows(.all).first?.clip.id, "t")
+        XCTAssertEqual(m.rows(.all).first?.clip.length ?? 0, 5, accuracy: 0.05)
+        XCTAssertEqual(m.rows(.all, asSources: true).first?.clip.id, "c")
+        XCTAssertEqual(m.rows(.all, asSources: true).first { $0.clip.id == "t" }?.clip.length, 2)
+
+        m.openClip("t", at: 4, play: false)
+        for _ in 0..<100 where m.player.loading { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNil(m.player.problem)
+        let item = try XCTUnwrap(m.player.player.currentItem)
+        let duration = try await item.asset.load(.duration).seconds
+        XCTAssertEqual(duration, 5, accuracy: 0.05)
+        XCTAssertEqual(m.player.length, 5, accuracy: 0.05)
+        XCTAssertEqual(m.player.time, 4, accuracy: 0.05)
+        m.closeClip()
+
+        let alone = await room(nil)
+        alone.use([combined])
+        XCTAssertEqual(alone.rows(.all).first?.clip.length ?? 0, 5, accuracy: 0.05)
+        alone.openClip(combined.id, play: false)
+        for _ in 0..<100 where alone.player.loading { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(alone.player.length, 5, accuracy: 0.05)
+        alone.closeClip()
+
+        m.openClip("t", play: false)
+        m.closeClip()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertNil(m.player.player.currentItem, "Opening a take can be cancelled")
+        XCTAssertFalse(m.player.loading)
+    }
+
     static func movie(_ url: URL, seconds: Int, shade: UInt8) async throws -> URL {
         let writer = try AVAssetWriter(url: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 180])
