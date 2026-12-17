@@ -1,0 +1,286 @@
+// Everything the guest page, the host page and OpenCam say to each other. Three hops:
+//
+// - The link: what the guest page reads after `#` in its address.
+// - The call: the guest page and the host page, over LiveKit (RPC, data messages and byte streams).
+// - The bridge: the host page and OpenCam's Swift code, inside the app's window.
+//
+// Times are milliseconds on the sender's own clock, `now()` below. Only the host page turns a
+// guest's time into its own, with the offset its clock checks measured. docs/features/recording/guests.md
+// has the whole design; README.md in this folder has the messages as a table.
+
+/** Bump when a message changes in a way an older page can't read. */
+export const VERSION = 1;
+
+/** Milliseconds since 1970, from the page's steady clock, with fractions. */
+export function now(): number {
+  return performance.timeOrigin + performance.now();
+}
+
+// ---------------------------------------------------------------- The link
+
+export interface Invite {
+  /** The call server, `wss://…`. */
+  url: string;
+  /** The guest's LiveKit token. */
+  token: string;
+  /** The host's first name, shown to the guest. Can be empty. */
+  host: string;
+}
+
+export type InviteProblem = 'missing' | 'version' | 'server' | 'token' | 'expired';
+
+/** Reads `#v=1&u=…&t=…&h=…`. */
+export function parseInvite(fragment: string, at = Date.now()): Invite | { problem: InviteProblem } {
+  const params = new URLSearchParams(fragment.replace(/^#/, ''));
+  const url = params.get('u') ?? '', token = params.get('t') ?? '';
+  if (!url || !token) return { problem: 'missing' };
+  const version = Number(params.get('v') ?? '1');
+  if (!Number.isInteger(version) || version > VERSION) return { problem: 'version' };
+  if (!serverAllowed(url)) return { problem: 'server' };
+  const claims = readToken(token);
+  if (!claims) return { problem: 'token' };
+  if (claims.expires !== undefined && claims.expires < at) return { problem: 'expired' };
+  return { url, token, host: (params.get('h') ?? '').trim().slice(0, 40) };
+}
+
+/** What goes after `#` in a guest link. The app makes these; this is here for tests and for reading. */
+export function inviteFragment(invite: Invite): string {
+  const params = new URLSearchParams({ v: String(VERSION), u: invite.url, t: invite.token });
+  if (invite.host) params.set('h', invite.host);
+  return params.toString();
+}
+
+/** Only `wss://`, or `ws://` to this same computer for tests. */
+export function serverAllowed(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'wss:') return true;
+    return u.protocol === 'ws:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+  } catch {
+    return false;
+  }
+}
+
+export interface TokenClaims {
+  identity: string;
+  room: string;
+  name?: string;
+  /** Milliseconds since 1970. */
+  expires?: number;
+}
+
+/** What a LiveKit token says about itself. It is not checked here: the call server does that. */
+export function readToken(token: string): TokenClaims | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const json = JSON.parse(base64UrlDecode(parts[1]));
+    const identity = typeof json.sub === 'string' ? json.sub : '';
+    const room = typeof json.video?.room === 'string' ? json.video.room : '';
+    if (!identity || !room) return null;
+    return {
+      identity,
+      room,
+      name: typeof json.name === 'string' ? json.name : undefined,
+      expires: typeof json.exp === 'number' ? json.exp * 1000 : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function base64UrlDecode(text: string): string {
+  const b64 = text.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((text.length + 3) % 4);
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+// ---------------------------------------------------------------- The call
+
+export const HOST_IDENTITY = 'host';
+
+/** Guests are `guest-` and a few letters the app picks. OpenCam names a folder after it, so nothing else counts. */
+export function guestAllowed(identity: unknown): identity is string {
+  return typeof identity === 'string' && /^guest-[A-Za-z0-9_-]{1,40}$/.test(identity);
+}
+/** Data messages, JSON, both ways. */
+export const TOPIC = 'oc';
+/** Byte streams: the guest's own recording, one chunk each. */
+export const TOPIC_FULL = 'oc.full';
+
+export const RPC = {
+  /** Host to guest: what time is it on your clock? Answers `now()` as text. */
+  time: 'oc.time',
+  /** Host to guest: record this part. Payload `RecordOrder`. */
+  record: 'oc.record',
+  /** Host to guest: stop that part. Payload `StopOrder`. */
+  stop: 'oc.stop',
+  /** Guest to host: here I am. Payload `Hello`, answer `HelloReply`. */
+  hello: 'oc.hello',
+} as const;
+
+export interface RecordOrder {
+  /** The take, as OpenCam names it. Opaque here. */
+  take: string;
+  /** Which part of the take: a part ends when the take pauses or stops. */
+  part: number;
+  /** Bitrate of the guest's own copy, in kbit/s. The guest picks one for its size when missing. */
+  videoKbps?: number;
+}
+
+export interface StopOrder {
+  take: string;
+  part: number;
+}
+
+export interface Hello {
+  version: number;
+  name: string;
+  /** Whether this browser can make the full quality copy (an MP4). */
+  canRecord: boolean;
+  /** What it records, like `video/mp4;codecs=avc1,mp4a.40.2`. Empty when it can't. */
+  mime: string;
+  /** What it still has to send from before. */
+  pending: { chunks: number; bytes: number };
+}
+
+export interface HelloReply {
+  version: number;
+  /** The part being recorded now, so a guest who joins or comes back mid-part starts at once. */
+  recording: RecordOrder | null;
+  /** True once the host ended the call: the guest only sends what is left. */
+  ended: boolean;
+}
+
+/** What a guest tells the host, as a data message. */
+export type GuestNote =
+  | { t: 'started'; take: string; part: number; segment: number; at: number; mime: string; width: number; height: number }
+  | { t: 'stopped'; take: string; part: number; segment: number; at: number; chunks: number; bytes: number; why: string }
+  | { t: 'failed'; take: string; part: number; why: string }
+  | { t: 'progress'; chunks: number; bytes: number; sent: number };
+
+/** What the host tells a guest, as a data message. */
+export type HostNote = { t: 'ack'; keys: string[] } | { t: 'end' };
+
+/**
+ * One piece of a guest's own recording. A segment is one run of the guest's recorder: normally a
+ * part has one, and it has more when the guest's page was reloaded or rejoined in the middle.
+ * Pieces of a segment in order, joined, are one MP4 file.
+ */
+export interface ChunkInfo {
+  take: string;
+  part: number;
+  segment: number;
+  seq: number;
+  /** The last piece of its segment. */
+  final: boolean;
+  mime: string;
+  /** When the segment started, on the guest's clock. */
+  at: number;
+}
+
+export function chunkKey(c: Pick<ChunkInfo, 'take' | 'part' | 'segment' | 'seq'>): string {
+  return `${c.take}/${c.part}/${c.segment}/${c.seq}`;
+}
+
+/** Byte stream attributes are text only. */
+export function chunkAttributes(c: ChunkInfo): Record<string, string> {
+  return {
+    take: c.take,
+    part: String(c.part),
+    segment: String(c.segment),
+    seq: String(c.seq),
+    final: c.final ? '1' : '0',
+    mime: c.mime,
+    at: String(c.at),
+  };
+}
+
+const TAKE = /^[A-Za-z0-9._-]{1,120}$/;
+
+export function takeAllowed(take: unknown): take is string {
+  return typeof take === 'string' && TAKE.test(take) && take !== '.' && take !== '..';
+}
+
+function count(text: string | undefined, max: number): number | null {
+  if (text === undefined || !/^\d{1,9}$/.test(text)) return null;
+  const n = Number(text);
+  return n <= max ? n : null;
+}
+
+/** Checks what a guest sent. Anything odd is dropped: OpenCam turns these into file names. */
+export function readChunkAttributes(a: Record<string, string> | undefined): ChunkInfo | null {
+  if (!a || !takeAllowed(a.take)) return null;
+  const part = count(a.part, 100_000), segment = count(a.segment, 10_000), seq = count(a.seq, 10_000_000);
+  const at = Number(a.at);
+  if (part === null || segment === null || seq === null || !Number.isFinite(at)) return null;
+  if (a.final !== '0' && a.final !== '1') return null;
+  const mime = typeof a.mime === 'string' && a.mime.length <= 120 && /^video\/mp4/.test(a.mime) ? a.mime : null;
+  if (!mime) return null;
+  return { take: a.take, part, segment, seq, final: a.final === '1', mime, at };
+}
+
+/** A whole chunk is at most this big. A two second chunk at 20 Mbit/s is 5 MB. */
+export const MAX_CHUNK_BYTES = 64 * 1024 * 1024;
+
+// ---------------------------------------------------------------- The bridge
+
+/** Where the host page gets the picture it sends to the guests. */
+export type CameraSource =
+  /** A camera, picked by its name. With width, height and fps, the page asks for exactly the size OpenCam set. */
+  | { kind: 'device'; label?: string; width?: number; height?: number; fps?: number }
+  /** Pictures OpenCam serves at `url`, one JPEG or PNG per request. */
+  | { kind: 'frames'; url: string; fps?: number; width?: number; height?: number }
+  | { kind: 'none' };
+
+export interface MicSource {
+  /** A mic, picked by its name. The system's mic when missing or not found. */
+  label?: string;
+}
+
+/** What OpenCam tells the host page, with `window.opencam.receive(message)`. */
+export type FromApp =
+  | { type: 'connect'; url: string; token: string; camera: CameraSource; mic: MicSource | null; fit?: Fit; name?: string }
+  | { type: 'record'; take: string; part: number; videoKbps?: number }
+  | { type: 'stop'; take: string; part: number }
+  | { type: 'ack'; guest: string; key: string }
+  | { type: 'mute'; mic?: boolean; camera?: boolean }
+  | { type: 'volume'; value: number }
+  | { type: 'fit'; fit: Fit }
+  /** The call is over: guests are told, the host's camera and mic stop, and what guests still have keeps coming. */
+  | { type: 'end' }
+  /** Leave the call now. */
+  | { type: 'leave' };
+
+export type Fit = 'cover' | 'contain';
+
+export type RoomState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
+export interface GuestState {
+  identity: string;
+  name: string;
+  camera: boolean;
+  mic: boolean;
+  /** Whether the guest's browser makes the full quality copy. */
+  canRecord: boolean;
+  /** LiveKit's view of the guest's connection: excellent, good, poor, lost or unknown. */
+  quality: string;
+}
+
+/** What the host page tells OpenCam, through `window.webkit.messageHandlers.opencam`. */
+export type ToApp =
+  | { type: 'ready'; version: number }
+  | { type: 'state'; room: RoomState; guests: GuestState[]; mic: boolean; camera: boolean; why?: string }
+  /** How the guest's clock relates to this page's: host time = guest time + offset, give or take error. */
+  | { type: 'clock'; guest: string; offset: number; error: number }
+  /** A guest's recorder started a segment. `at` is on this page's clock. */
+  | { type: 'guestRecording'; guest: string; take: string; part: number; segment: number; at: number; error: number; mime: string; width: number; height: number }
+  | { type: 'guestStopped'; guest: string; take: string; part: number; segment: number; chunks: number; bytes: number; why: string }
+  /** One chunk of a guest's own recording. Write it, then answer `ack` with its key. */
+  | ({ type: 'full'; guest: string; key: string; data: string } & ChunkInfo)
+  /** One chunk of the call quality copy this page records of a guest. `at` is on this page's clock. */
+  | { type: 'backup'; guest: string; take: string; part: number; segment: number; seq: number; final: boolean; mime: string; at: number; width: number; height: number; data: string }
+  /** What a guest still has to send. */
+  | { type: 'upload'; guest: string; chunks: number; bytes: number; sent: number }
+  | { type: 'error'; code: string; message: string; guest?: string }
+  | { type: 'log'; message: string };

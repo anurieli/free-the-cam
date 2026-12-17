@@ -1,0 +1,54 @@
+# Publishes the guest link page (Web/) to GitHub Pages: https://theopencam.github.io/opencam/guest/
+# Pages must be turned on once, with GitHub Actions as its source. Web/README.md has the rest.
+name: Guest page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Web/**'
+      - 'Resources/Icon/AppIcon.svg'
+      - '.github/workflows/guest-page.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guest-page
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Web/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:unit
+      - run: npm run build
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: Web/dist/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
