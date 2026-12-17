@@ -344,6 +344,62 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(touched().last, ["photos", "--confirmed", "--json", "--delete", "p1"])
     }
 
+    func testDeletingATakeAsksOpenCamRatherThanFootage() async throws {
+        let f = FakeFootage.made(), m = await room(f)
+        let local = take("REC_1", "Unnamed take", project: URL(fileURLWithPath: "/r"))
+        var presented = local
+        presented.title = "My take"
+        m.use([local])
+        var asked: [TakeItem]?
+        m.askTrashTakes = { asked = $0 }
+        let clip = try XCTUnwrap(m.clip("t")), other = try XCTUnwrap(m.clip("k"))
+
+        m.askDelete([clip, other])
+        XCTAssertNil(asked)
+        XCTAssertNotNil(m.problem, "A mixed selection is never partially deleted")
+        XCTAssertNil(m.question)
+
+        m.use([take("REC_1", "An unrelated file in another project")])
+        m.askDelete([clip])
+        XCTAssertNil(asked)
+        XCTAssertNotNil(m.problem, "An original take must match the file, not merely its name")
+
+        m.use([local])
+        m.askDelete([clip])
+        XCTAssertEqual(asked, [presented], "The confirmation uses the name shown in All footage")
+        XCTAssertNil(m.problem)
+        XCTAssertNil(m.question, "OpenCam asks its own confirmation question")
+        XCTAssertEqual(f.calls("delete"), [])
+        asked = nil
+        m.pick("t", range: false)
+        XCTAssertTrue(m.key(51, ""))
+        XCTAssertEqual(asked, [presented], "Delete on a selected take uses the same question")
+
+        var filed = clip
+        filed.place = "library"
+        filed.file = URL(fileURLWithPath: "/library/REC_1.mov")
+        asked = nil
+        m.askDelete([filed])
+        XCTAssertNil(asked, "A filed copy must be deleted from the original take")
+        XCTAssertNotNil(m.problem)
+        m.use([local, take("REC_1", "An unrelated file in another project")])
+        m.askDelete([clip])
+        XCTAssertEqual(asked, [presented], "Two takes with the same name are safe when the original path matches")
+        XCTAssertNil(m.problem)
+        XCTAssertEqual(f.calls("delete"), [])
+
+        let alone = LibraryModel(find: { nil }, old: { [] })
+        let second = take("REC_2", "Second")
+        alone.use([local, second])
+        alone.show(.all)
+        await alone.settle()
+        alone.askTrashTakes = { asked = $0 }
+        alone.askDelete(alone.rows(.all).map(\.clip))
+        XCTAssertEqual(Set(asked?.map(\.id) ?? []), Set([local.id, second.id]), "Takes can be selected and trashed without Footage")
+        XCTAssertNil(alone.problem)
+        XCTAssertNil(alone.question)
+    }
+
     /// Only the dialog's own button can say yes. AI programs and the rest of the app have no way to.
     func testOnlyTheDialogSaysYes() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
@@ -917,6 +973,8 @@ final class LibraryRoomTests: XCTestCase {
         try await shot("arrival-cutting", m, in: .cutting)
         m = await made(nil)
         try await shot("no-footage", m)
+        m.pick(try XCTUnwrap(m.rows(.all).first?.clip.id), range: false)
+        try await shot("selected-take-no-footage", m)
         m.show(.photos)
         try await shot("no-footage-photos", m)
     }

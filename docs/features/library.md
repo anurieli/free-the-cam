@@ -6,7 +6,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 
 - Footage copies, describes and keeps the clips. The Library only runs the `footage` command. It never reads Footage's database or settings. What Footage's own page does can be done here too, and that page stays.
 - Moving or deleting takes a click and then a click on the question. The question says what happens to which clips, and where they go. No key answers it, and no agent can ask it. Footage refuses both without `--confirmed`.
-- Takes are never moved, changed or deleted from here. They open in the editor.
+- Takes open in the editor. Deleting an original take here opens OpenCam's own Trash question, with Put it back and the choice to delete copies in Footage if it has any. If the clip is a filed copy, open its original in the Cutting room to delete it. Select takes and other clips separately to delete them.
 - Everything that is deleted goes to the macOS Trash.
 - The title and the description look like boxes to type in. Return, or a click somewhere else, saves.
 - Describe Again asks Claude for one clip at a time, and other changes can go on. What was typed by hand stays. If Claude doesn't answer, the old words stay and a line says so.
@@ -34,7 +34,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 1. Choose Library in the File menu, press `Cmd+L`, or click All footage on the left.
 2. Click a clip to play it. Click a line of what was said to jump there, and right-click one to correct it.
 3. Type in Title or Description to change it. The round arrow has Claude write them again, and the gear opens what Claude is told. Sections, tags, status and idea are beside the picture. `Cmd`-click several clips to change them together.
-4. To move, archive or delete, right-click a clip or open Change on its page.
+4. To move, archive or delete, right-click a clip or open Change on its page. Deleting original takes uses the same question as the Cutting room. If you see a filed copy, delete its original in the Cutting room. You can also select original takes and press Delete.
 5. Click the drive at the bottom of the sidebar for every drive and card.
 
 ## Decisions
@@ -51,6 +51,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 | 2026-12-16 | Ariel: "The whole point is that they have access to footage". The app was public and Footage was not, so nobody else had a Library of their camera's clips. | Footage is in this repository, in `Footage/`, and the setup script installs it. When it is missing, Settings, AI, Footage links to how to get it. |
 | 2026-12-16 | Footage always deleted a clip from the card once its copy checked out. That suits someone who asked for it, not someone trying it for the first time. | `clear_cards` in Footage's settings, off at first. |
 | 2026-12-17 | Ariel: "If the archive that's holding all the photos is not plugged in, then it shouldn't show the photos inside of the footage. It should show that it's an archive, but it should show that it's inaccessible." 30 of 43 clips had a picture and nothing to play. | Archives and drives that are out stand apart, each on its own line. Before, clips of a drive that was out stayed in the grid and played small copies (ARI-716). |
+| 2026-12-17 | All footage offered Delete on an original take, but clicking it only sent the person to the Cutting room. | Delete opens the same OpenCam question for the original, with its choice of copies and Put it back. |
 
 ## Code
 

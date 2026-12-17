@@ -335,7 +335,7 @@ struct ClipMenu: View {
             MoveMenu(library: library, clips: clips)
         }
         if clips.count == 1, let file = clips[0].plays { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) } }
-        if can {
+        if can || clips.allSatisfy(\.isTake) {
             Divider()
             Button("Delete...", role: .destructive) { library.askDelete(clips) }
         }
@@ -378,6 +378,8 @@ private struct PickedBar: View {
                         Task { await library.edit(ids, e) }
                     }
                 PillMenu { ClipMenu(library: library, clips: clips) } face: { Text("Change") }.fixedSize()
+            }
+            if library.hasFootage && !library.isOld || clips.allSatisfy(\.isTake) {
                 Button("Delete...") { library.askDelete(clips) }.buttonStyle(.pill(tint: Kit.stop))
             }
             Button("Done") { library.pickNone() }.buttonStyle(.pill)
