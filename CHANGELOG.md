@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.84 (2026-12-17)
+
+- An archive is never mixed in with your footage. It has its own line above the clips in All footage, B-roll, Photos, the editor's Footage panel and Import from Footage. Click it to see what is in it (ARI-716).
+- A drive that isn't plugged in says Not connected and can't be opened. Nothing on it shows: no clips, photos, tags or counts, also not in search or on Home. Plug it in and it comes back by itself.
+- A clip that is in a video already, on a drive that isn't plugged in, says Not connected under In this video.
+- Claude's search of your footage leaves out clips on a drive that isn't plugged in, since they would lay an empty picture over the video.
+
 ## 1.83 (2026-12-17)
 
 - The Footage panel is mostly clips. The help is behind a ? at its top, the tags are one row that scrolls sideways, and the line that said what is covered is gone. Cover is on the clip's picture, and a running job is one line (ARI-713).

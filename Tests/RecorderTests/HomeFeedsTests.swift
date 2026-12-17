@@ -191,6 +191,16 @@ import XCTest
         feed.open("b")
         XCTAssertEqual(opened, ["b"])
 
+        // Nothing from an archive is new, and nothing from a drive that is out.
+        for archive in [true, false] {
+            let apart = LibraryModel(find: { FakeFootage.archived(library: archive, archive: archive) }, old: { [] })
+            let feed = HomeLibrary(apart, now: { at("2026-03-10") }) { _, _ in }
+            apart.reload()
+            await apart.settle()
+            XCTAssertEqual(feed.newest.map(\.id), archive ? ["b", "a", "c"] : ["c"])
+            XCTAssertEqual(feed.clip("z") == nil, !archive)
+        }
+
         let later = HomeLibrary(library, now: { at("2026-06-01") }) { _, _ in }
         XCTAssertEqual(later.newest, [])
         XCTAssertNil(later.since)
