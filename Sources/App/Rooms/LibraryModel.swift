@@ -395,6 +395,11 @@ final class LibraryModel: ObservableObject {
     /// The video a clip is, when it is one of your own takes.
     func take(_ clip: LibraryClip) -> TakeItem? { clip.take.flatMap { name in takes.first { $0.name == name } } }
 
+    /// Only the original can play all of its recorded parts. A filed copy is a file of its own.
+    func originalTake(_ clip: LibraryClip) -> TakeItem? {
+        takes.first { $0.name == clip.take && $0.movie == clip.file }
+    }
+
     func reload() {
         loads += 1
         let mine = loads
@@ -573,8 +578,17 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The clips a room shows, in order.
-    func rows(_ place: LibraryPlace) -> [LibrarySearch.Hit] {
-        LibraryFilter.sorted(inRoom(place).filter { filter.keeps($0.clip) }, sort)
+    func rows(_ place: LibraryPlace, asSources: Bool = false) -> [LibrarySearch.Hit] {
+        var rows = inRoom(place).filter { filter.keeps($0.clip) }
+        if !asSources {
+            rows = rows.map { hit in
+                guard let take = originalTake(hit.clip), !take.more.isEmpty else { return hit }
+                var clip = hit.clip
+                clip.length = take.length
+                return .init(clip: clip, moment: hit.moment)
+            }
+        }
+        return LibraryFilter.sorted(rows, sort)
     }
 
     private func inRoom(_ place: LibraryPlace) -> [LibrarySearch.Hit] { place == .broll ? hits.filter { $0.clip.sections.contains(Self.broll) } : hits }
@@ -634,7 +648,11 @@ final class LibraryModel: ObservableObject {
         }
         start = time
         open = id
-        player.load(clip.plays, spare: clip.preview, length: clip.length, at: time, play: play)
+        if let take = originalTake(clip), !take.more.isEmpty {
+            player.load(take, at: time, play: play)
+        } else {
+            player.load(clip.plays, spare: clip.preview, length: clip.length, at: time, play: play)
+        }
     }
 
     func closeClip() { closeAll() }
@@ -825,7 +843,7 @@ final class LibraryModel: ObservableObject {
             guard clips.allSatisfy(\.isTake) else { return problem = "Select takes and other footage separately to delete them." }
             let found = clips.compactMap { clip -> TakeItem? in
                 // Only the actual original can be matched safely. A filed copy has another path.
-                guard var take = takes.first(where: { $0.name == clip.take && $0.movie == clip.file }) else { return nil }
+                guard var take = originalTake(clip) else { return nil }
                 // Say the name shown on the card in the Trash question, even if Footage named it.
                 take.title = clip.label
                 return take

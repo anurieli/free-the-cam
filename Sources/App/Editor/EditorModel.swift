@@ -447,7 +447,7 @@ final class EditorModel: ObservableObject {
         return out
     }
 
-    private nonisolated static func openMore(_ more: [Edit.More], near movie: URL, voice: VoiceChoice, stop: VoiceSound.Stop? = nil) async throws -> [(length: Double, media: EditMedia?)] {
+    nonisolated static func openMore(_ more: [Edit.More], near movie: URL, voice: VoiceChoice, stop: VoiceSound.Stop? = nil) async throws -> [(length: Double, media: EditMedia?)] {
         let open = try await openFills(Set(more.map(\.file)), near: movie, voice: voice, stop: stop)
         return more.map { ($0.length, open[$0.file]) }
     }

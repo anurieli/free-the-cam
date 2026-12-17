@@ -4,6 +4,8 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.99 (2026-12-17)
 
+- All footage shows the full recorded length of a take you continued, and plays all its recorded parts in order.
+- Claude app settings backups have unique names, so rapid connection changes keep every backup.
 - Delete an original OpenCam take right from All footage. It asks the same question as the Cutting room, with Put it back and the choice to delete copies in Footage too.
 - Frame expansion now asks the AI to follow your position, scale and perspective. It can close, crop or skip the laptop and show only the part of the mic that fits the shot.
 - Split a caption, and take a word out. Right-click a caption, on the picture, its bar or its chip (or open Split in its panel): Split at Playhead, Split Before a word, or Delete Word. Each part is a caption of its own, and the rest stays. Undo joins them again. Your recording is never changed.

@@ -22,6 +22,8 @@ struct TakeItem: Identifiable, Equatable {
     let cuts: Int, stars: Int
     /// Movies recorded into it.
     var parts: Set<String> = []
+    /// Recordings that continue this one, in playback order.
+    var more: [Edit.More] = []
     /// Movies it needs, now or after an undo. nil: unknown, so nothing may be thrown away.
     var needs: Set<String>?
     /// The take it was recorded into.
@@ -212,6 +214,7 @@ final class TakeLibrary: ObservableObject {
             misfit: (take?.segments.count ?? 0) > 1 ? edit?.timeline?.pictures?[movie.lastPathComponent]?.last { $0.start == nil && $0.end == nil } : nil,
             imported: take?.camera == "Imported")
         item.versions = versions?.versions.count ?? 0
+        item.more = edit?.more ?? []
         item.splits = take?.splits ?? []
         item.removed = take?.removed ?? []
         return item
