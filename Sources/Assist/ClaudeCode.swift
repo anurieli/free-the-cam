@@ -130,6 +130,21 @@ package enum ClaudeCode {
         }
     }
 
+    /// Starts it once, with no tools and nothing to do, so that it renews its sign-in if that has run out. It waits, so never call it on the main thread. false: it isn't signed in.
+    package static func renewed(_ program: URL?) -> Bool {
+        guard let program else { return false }
+        final class Box: @unchecked Sendable { var good = false }
+        let box = Box(), done = DispatchSemaphore(value: 0)
+        Task.detached {
+            defer { done.signal() }
+            let schema = #"{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]}"#
+            guard let out = try? await output(of: program, arguments(system: "Answer ok: true.", schema: schema, model: "haiku"), input: Data("ok?".utf8), limit: 60), out.status == 0 else { return }
+            box.good = (try? answer(out.data)) != nil
+        }
+        done.wait()
+        return box.good
+    }
+
     // MARK: What it's asked
 
     private struct Cuts: Decodable { let cuts: [Tidy.Pick] }

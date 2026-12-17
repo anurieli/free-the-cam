@@ -57,9 +57,27 @@ final class RealJobTests: XCTestCase {
                     try NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.8])!.write(to: root.appendingPathComponent("\(name)-\(i).jpg"))
                 }
                 print("SHOWS", run.layer.label, run.start, run.end)
+                guard run.layer.kind == .sound else { continue }
+                print("HEARD", AgentServer.heard(try await LayerCheck.level(run.layer.id, t, media)))
+                // That stretch as an export has it, and only ever as a file.
+                let all = try media.build(t, pieces: media.pieces(t), picture: true, voice: true), to = root.appendingPathComponent("\(name)-sound.m4a")
+                try? FileManager.default.removeItem(at: to)
+                let out = try XCTUnwrap(AVAssetExportSession(asset: all.asset, presetName: AVAssetExportPresetAppleM4A))
+                (out.outputURL, out.outputFileType, out.audioMix) = (to, .m4a, all.mix)
+                out.timeRange = CMTimeRange(start: EditMedia.time(max(0, run.start - 1)), end: EditMedia.time(run.end + 1))
+                await out.export()
+                XCTAssertEqual(out.status, .completed)
+                print("IN THE EXPORT:", try await ReelWords.words(ofVideo: to))
             }
         }
 
+        // REAL_NOTE="from,to,the words" writes one more note first.
+        if let own = env["REAL_NOTE"]?.split(separator: ",", maxSplits: 2).map(String.init), own.count == 3, let a = Double(own[0]), let b = Double(own[1]) {
+            var e = try Edit.load(for: movie), t = e.timeline ?? Timeline()
+            t.notes = (t.notes ?? []) + [Note(own[2], start: a, end: b, x: 0.05, y: 0.05)]
+            e.timeline = t
+            try e.save(for: movie)
+        }
         let t = try Edit.load(for: movie).timeline ?? Timeline(), brief = OverlayBrief(t, take: movie, length: length)
         let id = try jobs.start(brief.sentence, takes: [movie], more: [], skill: nil, project: nil, group: nil, limit: nil, overlays: brief.overlays)
         let made = try await run(id)
