@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
         Training.migrate()
+        CaptionFonts.register()
         Task { await AgentClient.moveOver(to: AgentSettings.program) }
     }
 

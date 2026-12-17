@@ -101,7 +101,7 @@ extension LayerDraw {
     package static func words(_ l: Layer, size: CGSize) -> CIImage? {
         let box = CGSize(width: l.box.width * size.width, height: l.box.height * size.height)
         let style = CaptionStyle(l.style)
-        return text(l.words ?? "", in: box, font: style.font, glow: style.glow, color: .init(red: 1, green: 1, blue: 1, alpha: 1))
+        return text(l.words ?? "", in: box, font: style.font, glow: style.glow, color: .init(red: 1, green: 1, blue: 1, alpha: 1), accent: style.accent, markup: true)
     }
 
     /// What shows in the editor where a file is missing.
@@ -113,10 +113,49 @@ extension LayerDraw {
         return words.transformed(by: .init(translationX: (box.width - room.width) / 2, y: (box.height - room.height) / 2)).composited(over: back)
     }
 
-    /// As large as fits in `box`, in the middle.
-    private static func text(_ string: String, in box: CGSize, font: String, glow: Bool, color: CGColor) -> CIImage? {
+    /// `string` with its `*accent*` stars taken out, and where the accents are: the starred words, and in a kit every word with a digit in it.
+    static func accents(in string: String, numbers: Bool = true) -> (plain: String, ranges: [NSRange]) {
+        var out: [UInt16] = [], open: Int?
+        var mask: [Bool] = []
+        for c in string.utf16 {
+            if c == 42 {
+                if let o = open { for i in o..<out.count { mask[i] = true }; open = nil } else { open = out.count }
+            } else { out.append(c); mask.append(false) }
+        }
+        if numbers {
+            var i = 0
+            while i < out.count {
+                guard ![9, 10, 32].contains(out[i]) else { i += 1; continue }
+                var j = i
+                while j < out.count, ![9, 10, 32].contains(out[j]) { j += 1 }
+                // Quotes and punctuation around a number are not part of it.
+                var from = i, to = j
+                let edge = Set("\"'()[],.;:!?".utf16)
+                while from < to, edge.contains(out[from]) { from += 1 }
+                while to > from, edge.contains(out[to - 1]) { to -= 1 }
+                if (from..<to).contains(where: { (48...57).contains(out[$0]) }) { for k in from..<to { mask[k] = true } }
+                i = j
+            }
+        }
+        var ranges: [NSRange] = [], i = 0
+        while i < mask.count {
+            guard mask[i] else { i += 1; continue }
+            var j = i
+            while j < mask.count, mask[j] { j += 1 }
+            ranges.append(NSRange(location: i, length: j - i))
+            i = j
+        }
+        return (String(decoding: out, as: UTF16.self), ranges)
+    }
+
+    /// As large as fits in `box`, in the middle. `markup`: `*stars*` mark accents, and are never drawn. Without an `accent` look they are plain.
+    private static func text(_ string: String, in box: CGSize, font: String, glow: Bool, color: CGColor, accent: CaptionStyle.Accent? = nil, markup: Bool = false) -> CIImage? {
+        CaptionFonts.register()
+        var plain = string, marks: [NSRange] = []
+        if markup { (plain, marks) = accents(in: string, numbers: accent != nil) }
+        if accent == nil { marks = [] }
         let w = Int(box.width.rounded(.up)), h = Int(box.height.rounded(.up))
-        guard !string.isEmpty, w > 4, h > 4, w < 10000, h < 10000,
+        guard !plain.isEmpty, w > 4, h > 4, w < 10000, h < 10000,
               let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         var align = CTTextAlignment.center
         let style = withUnsafePointer(to: &align) { p in
@@ -124,10 +163,15 @@ extension LayerDraw {
         }
         let room = CGSize(width: Double(w) * 0.94, height: Double(h) * 0.9)
         func setter(_ size: Double) -> CTFramesetter {
-            CTFramesetterCreateWithAttributedString(NSAttributedString(string: string, attributes: [
+            let made = NSMutableAttributedString(string: plain, attributes: [
                 .init(kCTFontAttributeName as String): CTFontCreateWithName(font as CFString, size, nil), .init(kCTForegroundColorAttributeName as String): color,
                 .init(kCTParagraphStyleAttributeName as String): style,
-            ]))
+            ])
+            if let accent {
+                let look: [NSAttributedString.Key: Any] = [.init(kCTFontAttributeName as String): CTFontCreateWithName(accent.font as CFString, size * accent.scale, nil), .init(kCTForegroundColorAttributeName as String): accent.color]
+                for r in marks { made.addAttributes(look, range: r) }
+            }
+            return CTFramesetterCreateWithAttributedString(made)
         }
         func fits(_ size: Double) -> Bool {
             let s = setter(size), all = CFRange(location: 0, length: 0)
@@ -135,7 +179,7 @@ extension LayerDraw {
             guard need.height <= room.height else { return false }
             // A word is never broken in two.
             let lines = CTFrameGetLines(CTFramesetterCreateFrame(s, all, CGPath(rect: CGRect(x: 0, y: 0, width: room.width, height: 100_000), transform: nil), nil)) as! [CTLine]
-            let text = Array(string.utf16)
+            let text = Array(plain.utf16)
             return lines.dropLast().allSatisfy { let r = CTLineGetStringRange($0), i = r.location + r.length; return i <= 0 || i >= text.count || text[i - 1] == 32 || text[i - 1] == 10 || text[i - 1] == 45 }
         }
         var low = 4.0, high = Double(h)
@@ -143,6 +187,7 @@ extension LayerDraw {
         let s = setter(low), need = CTFramesetterSuggestFrameSizeWithConstraints(s, CFRange(location: 0, length: 0), nil, CGSize(width: room.width, height: .greatestFiniteMagnitude), nil)
         let place = CGRect(x: (Double(w) - room.width) / 2, y: (Double(h) - need.height) / 2, width: room.width, height: need.height + 1)
         let frame = CTFramesetterCreateFrame(s, CFRange(location: 0, length: 0), CGPath(rect: place, transform: nil), nil)
+        if let pill = accent?.pill { pills(marks, in: frame, at: place.origin, size: low, color: pill, on: c) }
         // A soft shadow keeps it readable on a bright picture, and the glow is a second, light one.
         c.setShadow(offset: .init(width: 0, height: -low * 0.03), blur: low * 0.18, color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.75))
         CTFrameDraw(frame, c)
@@ -152,13 +197,71 @@ extension LayerDraw {
         }
         return c.makeImage().map { CIImage(cgImage: $0) }
     }
+
+    /// A rounded rectangle behind each accent, drawn without a shadow, before the words.
+    private static func pills(_ accents: [NSRange], in frame: CTFrame, at origin: CGPoint, size: Double, color: CGColor, on c: CGContext) {
+        let lines = CTFrameGetLines(frame) as! [CTLine]
+        var origins = [CGPoint](repeating: .zero, count: lines.count)
+        CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
+        c.setShadow(offset: .zero, blur: 0, color: nil)
+        c.setFillColor(color)
+        for (line, at) in zip(lines, origins) {
+            let span = CTLineGetStringRange(line), whole = NSRange(location: span.location, length: span.length)
+            var ascent: CGFloat = 0, descent: CGFloat = 0, gap: CGFloat = 0
+            _ = CTLineGetTypographicBounds(line, &ascent, &descent, &gap)
+            for r in accents {
+                let part = NSIntersectionRange(r, whole)
+                guard part.length > 0 else { continue }
+                let x1 = CTLineGetOffsetForStringIndex(line, part.location, nil), x2 = CTLineGetOffsetForStringIndex(line, part.location + part.length, nil)
+                let padX = size * 0.2, padY = size * 0.02
+                let rect = CGRect(x: origin.x + at.x + min(x1, x2) - padX, y: origin.y + at.y - descent - padY, width: abs(x2 - x1) + padX * 2, height: ascent + descent + padY * 2)
+                c.addPath(CGPath(roundedRect: rect, cornerWidth: rect.height * 0.3, cornerHeight: rect.height * 0.3, transform: nil))
+                c.fillPath()
+            }
+        }
+    }
 }
 
 /// The looks the app can write a caption in. Any other style name is Claude's, and is written plainly until its clip is made.
+/// The kits (Editorial, Magazine, Soft pill, Warm serif) set the `*accent*` words and numbers in a second font. The first three are older and ignore accents.
 package enum CaptionStyle: String, CaseIterable {
+    case editorial = "Editorial", magazine = "Magazine", softPill = "Soft pill", warmSerif = "Warm serif"
     case glowSerif = "Glow serif", clean = "Clean", big = "Big"
 
+    /// A saved caption with no style stays Clean, so nothing made before the kits changes its look. New ones are given Editorial where they are made.
     package init(_ name: String?) { self = name.flatMap(CaptionStyle.init(rawValue:)) ?? .clean }
-    var font: String { switch self { case .glowSerif: "Georgia-Bold"; case .clean: "HelveticaNeue-Medium"; case .big: "HelveticaNeue-CondensedBlack" } }
+
+    /// How the accent words look in a kit.
+    struct Accent {
+        let font: String, color: CGColor, scale: Double
+        /// A rounded rectangle behind the accent.
+        var pill: CGColor?
+    }
+
+    var font: String {
+        switch self {
+        case .editorial: "Inter-SemiBold"
+        case .magazine: "PlusJakartaSans-SemiBold"
+        case .softPill: "Manrope-Bold"
+        case .warmSerif: "DMSans-SemiBold"
+        case .glowSerif: "Georgia-Bold"
+        case .clean: "HelveticaNeue-Medium"
+        case .big: "HelveticaNeue-CondensedBlack"
+        }
+    }
     var glow: Bool { self == .glowSerif }
+
+    private static func rgb(_ hex: Int) -> CGColor {
+        CGColor(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: 1)
+    }
+
+    var accent: Accent? {
+        switch self {
+        case .editorial: Accent(font: "InstrumentSerif-Italic", color: Self.rgb(0xE8C27A), scale: 1.15)
+        case .magazine: Accent(font: "PlayfairDisplay-Italic", color: Self.rgb(0xFFFFFF), scale: 1.05)
+        case .softPill: Accent(font: "Manrope-Bold", color: Self.rgb(0x16161A), scale: 1, pill: Self.rgb(0xFFD43B))
+        case .warmSerif: Accent(font: "Fraunces-Italic", color: Self.rgb(0xFFB38A), scale: 1.05)
+        case .glowSerif, .clean, .big: nil
+        }
+    }
 }

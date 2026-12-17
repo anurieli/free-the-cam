@@ -323,3 +323,48 @@ final class LayerRenderTests: XCTestCase {
         XCTAssertEqual(try media.build(t, pieces: media.pieces(t), picture: true, voice: false).asset.tracks(withMediaType: .video).count, 3)
     }
 }
+
+final class CaptionKitTests: XCTestCase {
+    private func ranges(in plain: String, _ found: [NSRange]) -> [String] { found.map { (plain as NSString).substring(with: $0) } }
+
+    func testAccentsAreStarredWordsAndNumbers() {
+        let (plain, found) = LayerDraw.accents(in: "a video *editor* makes $10 an hour")
+        XCTAssertEqual(plain, "a video editor makes $10 an hour")
+        XCTAssertEqual(ranges(in: plain, found), ["editor", "$10"])
+        XCTAssertEqual(found.first, NSRange(location: 8, length: 6))
+        let (more, other) = LayerDraw.accents(in: "Up 30% in 2026, 1.5M views. *Wow*!")
+        XCTAssertEqual(ranges(in: more, other), ["30%", "2026", "1.5M", "Wow"])
+    }
+
+    func testStarsAreNeverDrawnAndOldStylesKeepNoAccents() {
+        let (plain, found) = LayerDraw.accents(in: "an *open star and 5", numbers: false)
+        XCTAssertEqual(plain, "an open star and 5")
+        XCTAssertEqual(found, [])
+        XCTAssertEqual(LayerDraw.accents(in: "no marks").ranges, [])
+        XCTAssertNil(CaptionStyle.clean.accent)
+        XCTAssertNil(CaptionStyle.glowSerif.accent)
+        XCTAssertNil(CaptionStyle.big.accent)
+    }
+
+    func testSavedStyleNamesStillMap() {
+        XCTAssertEqual(CaptionStyle("Glow serif"), .glowSerif)
+        XCTAssertEqual(CaptionStyle("Clean"), .clean)
+        XCTAssertEqual(CaptionStyle("Big"), .big)
+        XCTAssertEqual(CaptionStyle(nil), .clean)
+        XCTAssertEqual(CaptionStyle("Claude's own"), .clean)
+        for (name, style) in [("Editorial", CaptionStyle.editorial), ("Magazine", .magazine), ("Soft pill", .softPill), ("Warm serif", .warmSerif)] { XCTAssertEqual(CaptionStyle(name), style) }
+    }
+
+    func testEveryStyleDrawsASampleBox() {
+        let size = CGSize(width: 1280, height: 720)
+        for style in CaptionStyle.allCases {
+            var l = Layer(.caption, start: 0, end: 2, by: "j1")
+            l.box = .init(x: 0.1, y: 0.7, width: 0.8, height: 0.2)
+            l.words = "a video *editor* makes $10 an hour"
+            l.style = style.rawValue
+            let image = LayerDraw.words(l, size: size)
+            XCTAssertNotNil(image, style.rawValue)
+            XCTAssertEqual(image?.extent.width, 1024, style.rawValue)
+        }
+    }
+}

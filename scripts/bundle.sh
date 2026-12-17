@@ -12,6 +12,8 @@ cp scripts/Info.plist "$APP/Contents/Info.plist"
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIcon.iconset
 # The sheet with the laptop, the mug and the bookshelf every room is made with.
 cp -R Resources/Room "$APP/Contents/Resources/Room"
+# The open fonts captions are drawn with, and their licenses.
+cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 codesign --force --deep -s "${SIGN_IDENTITY:--}" "$APP"
 if pgrep -f "$HOME/Applications/(OpenCam|Free the Cam|Recorder).app/Contents/MacOS/Recorder" >/dev/null; then
   echo "OpenCam is open. Quit it first, then run this again. (Built in $APP)" >&2

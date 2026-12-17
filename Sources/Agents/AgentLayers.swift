@@ -1,6 +1,7 @@
 import Document
 import Editing
 import Foundation
+import Render
 
 /// What a job wants laid over a take. Its layers from before go, and nobody else's are touched.
 package extension AgentNote {
@@ -46,6 +47,8 @@ enum LayerReader {
     box {x, y, width, height}, each 0 to 1 from the picture's top left, for everything but zoom and sound; the whole picture if left out. \
     asset {file}: a file in this job's assets folder, such as graphics/list.mov. Never a path, a link or .. . A caption, graphic or picture can be a video with a see-through background (ProRes 4444 or HEVC with alpha) or a picture. \
     zoom: amount (1 to 4) around x and y (0 to 1). caption: text and style, and asset {file, text, style} saying what its clip was made with; without a clip the app writes the words itself. \
+    Caption styles: Editorial (default: white sans, accents in gold italic serif), Magazine (white sans, accents in white italic serif), Soft pill (bold sans, accents dark on a yellow pill), Warm serif (white sans, accents in peach italic serif), and the older Clean, Glow serif and Big, which have no accents. \
+    In a style with accents, wrap the one or two words to stress in single stars, like "a video *editor* makes $10"; numbers are accented by themselves, and stars are never drawn. Write in sentence case. \
     broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide.
     """
 
@@ -78,7 +81,10 @@ enum LayerReader {
             }
             switch kind {
             case .zoom: break
-            case .caption: guard l.words?.isEmpty == false else { throw wrong("a caption needs text, also when it has a clip.") }
+            case .caption:
+                guard l.words?.isEmpty == false else { throw wrong("a caption needs text, also when it has a clip.") }
+                // New captions Claude writes without a style get the default kit. One with a clip keeps its style, which says what the clip was made with.
+                if l.style == nil, l.asset == nil { l.style = CaptionStyle.editorial.rawValue }
             case .broll: guard (l.clip?.isEmpty == false) != (l.asset != nil) else { throw wrong("B-roll needs clip, the library's id, or asset. One of them.") }
             default: guard l.asset != nil else { throw wrong("a \(kind.rawValue) needs asset.") }
             }

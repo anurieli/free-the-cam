@@ -44,6 +44,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 7. To cover a sentence, click Footage at the top, then drag a clip onto the sentence. Or click a word, then Cover.
 8. To put another clip there, select it and click Swap Clip.
 9. If nothing fits, click Nothing fits? Make one, say what it should show, and check the cost.
+10. A caption's Style row offers Editorial (the default for new captions: Inter SemiBold with a warm gold Instrument Serif Italic accent), Magazine (Plus Jakarta Sans with Playfair Display Italic), Soft pill (Manrope Bold, the accent word on a yellow pill) and Warm serif (DM Sans with peach Fraunces Italic), plus the old Clean, Big and Glow serif. Numbers get the accent by themselves, and `*word*` marks the one key word. Sentence case, a soft shadow only.
 
 ## Decisions
 
@@ -59,6 +60,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 | 2026-12-15 | Nobody could see which clips were already in a video. | In this video, Not used yet, and Used in, which Footage keeps in the clip's own note. |
 | 2026-12-15 | A made clip could cost money by surprise, or be taken for real footage. | The cost before the click, the job's limit checked by the app and not by Claude, and Made by AI wherever it shows. |
 | 2026-12-16 | Only Claude could put a picture or a file over a take, and the footage panel closed with each take. | Drop files on the picture, the timeline or the panel, with the project's own assets. The panel opens from the top bar and stays (ARI-705). |
+| 2026-12-17 | Captions only had system fonts and looked plain next to our edits. | Caption font kits come from the AI jobs reel edit (Dec 15): elegant open fonts, sentence case, soft shadow, accent only on numbers and the key word. |
 
 ## Not yet
 
