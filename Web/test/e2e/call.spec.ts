@@ -4,9 +4,11 @@
 
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
+import { makeCode } from '../../src/server/invite.ts';
 import { token } from '../token.ts';
 
 const SERVER = 'ws://127.0.0.1:7880';
@@ -291,4 +293,40 @@ test('a link that is broken or expired says so', async ({ browser }) => {
   await page.reload();
   await expect(page.locator('#message-title')).toHaveText('This link does not look right');
   await context.close();
+});
+
+test('a guest joins from a short link and is recorded the same way', async ({ browser }) => {
+  const room = 'oc-' + randomBytes(8).toString('hex');
+  const guestId = 'guest-' + randomBytes(6).toString('base64url');
+  const host = await openHost(browser, room);
+  // Made the way OpenCam makes them, with the test server's secret.
+  const code = makeCode({ room, guest: guestId, expires: Math.floor(Date.now() / 1000) + 3600, host: 'Ariel' }, 'secret');
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`${BASE}/j/${code}`);
+  await expect(page.locator('#lobby-title')).toHaveText("Join Ariel's call");
+  await join(page);
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.identity).toBe(guestId);
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.canRecord).toBe(true);
+
+  await toPage(host.page, { type: 'record', take: 'REC_5', part: 0 });
+  await expect(page.locator('#rec')).toHaveClass(/on/);
+  await host.page.waitForTimeout(4000);
+  await toPage(host.page, { type: 'stop', take: 'REC_5', part: 0 });
+  await expect.poll(async () => (await messages(host.page, 'full')).some((m) => m.final), { timeout: 30_000 }).toBe(true);
+  const full = joinPieces(await messages(host.page, 'full'), 'short.mp4');
+  expect(complete(full.seqs)).toBe(true);
+  expect(probe(full.file).video).toBe('h264');
+  expect((await messages(host.page, 'full')).every((m) => m.guest === guestId)).toBe(true);
+
+  // A code that was changed, or has expired, says so.
+  const changed = await context.newPage();
+  await changed.goto(`${BASE}/j/${code.slice(0, 10)}${code[10] === 'A' ? 'B' : 'A'}${code.slice(11)}`);
+  await expect(changed.locator('#message-title')).toHaveText('This link does not look right');
+  const old = makeCode({ room, guest: guestId, expires: Math.floor(Date.now() / 1000) - 60, host: 'Ariel' }, 'secret');
+  await changed.goto(`${BASE}/j/${old}`);
+  await expect(changed.locator('#message-title')).toHaveText('This link has expired');
+
+  await context.close();
+  await host.context.close();
 });

@@ -27,7 +27,13 @@ export interface Invite {
   host: string;
 }
 
-export type InviteProblem = 'missing' | 'version' | 'server' | 'token' | 'expired';
+/** `setup`: the site's call settings are missing. `offline`: the site couldn't be asked about a short link. */
+export type InviteProblem = 'missing' | 'version' | 'server' | 'token' | 'expired' | 'setup' | 'offline';
+
+/** A short link's code: `/j/<code>`, anywhere in the path. */
+export function shortCode(path: string): string | null {
+  return /\/j\/([A-Za-z0-9_-]{20,200})\/?$/.exec(path)?.[1] ?? null;
+}
 
 /** Reads `#v=1&u=…&t=…&h=…`. */
 export function parseInvite(fragment: string, at = Date.now()): Invite | { problem: InviteProblem } {

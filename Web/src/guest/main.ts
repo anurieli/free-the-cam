@@ -28,9 +28,11 @@ import {
   VERSION,
   chunkAttributes,
   chunkKey,
+  inviteFragment,
   now,
   parseInvite,
   readToken,
+  shortCode,
   takeAllowed,
   type GuestNote,
   type Hello,
@@ -147,13 +149,32 @@ const problems: Record<InviteProblem, [string, string]> = {
   server: ['This link does not look right', 'Ask for a new link.'],
   token: ['This link does not look right', 'Part of the link is missing. Ask for it again, and open all of it.'],
   expired: ['This link has expired', 'Ask for a new one.'],
+  setup: ["This call link isn't set up yet", 'Let the host know: the site still needs its call settings.'],
+  offline: ["Couldn't open this link", 'Check your connection, then try again.'],
 };
 
+/** A long link carries everything after `#`. A short one, `/j/<code>`, is checked by the site, which answers the same. */
+async function readInvite(): Promise<Invite | { problem: InviteProblem }> {
+  const code = shortCode(location.pathname);
+  if (!code) return parseInvite(location.hash);
+  let reply: { url?: unknown; token?: unknown; host?: unknown; problem?: unknown };
+  try {
+    const response = await fetch(`/api/join?c=${encodeURIComponent(code)}`, { cache: 'no-store', credentials: 'omit' });
+    reply = await response.json();
+  } catch {
+    return { problem: 'offline' };
+  }
+  if (typeof reply?.url === 'string' && typeof reply.token === 'string') {
+    return parseInvite('#' + inviteFragment({ url: reply.url, token: reply.token, host: typeof reply.host === 'string' ? reply.host : '' }));
+  }
+  return { problem: reply?.problem === 'expired' ? 'expired' : reply?.problem === 'setup' ? 'setup' : 'token' };
+}
+
 async function start(): Promise<void> {
-  const invite = parseInvite(location.hash);
+  const invite = await readInvite();
   if ('problem' in invite) {
     const [title, text] = problems[invite.problem];
-    tell(title, text);
+    tell(title, text, invite.problem === 'offline' ? { label: 'Try again', run: () => location.reload() } : undefined);
     return;
   }
   page.invite = invite;

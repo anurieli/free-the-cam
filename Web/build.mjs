@@ -1,7 +1,10 @@
-// Builds the two pages.
+// Builds the two pages, and the site that serves short guest links.
 //
-//   node build.mjs          dist/site (the guest page, for GitHub Pages) and dist/host (the call inside OpenCam)
-//   node build.mjs --app    the same, then copies dist/host into ../Resources/Call, where the app finds it
+//   node build.mjs          dist/site     the guest page alone, for long links (GitHub Pages or any static host)
+//                           dist/vercel   the guest page at /j/ and its one function at /api/join, for short links
+//                           dist/host     the call inside OpenCam
+//   node build.mjs --app    the same, then copies dist/host into ../Resources/Call, where the app finds it,
+//                           with the guest page in Resources/Call/guest, for trying a call on one Mac
 
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,10 +46,50 @@ await build({ ...common, entryPoints: [join(here, 'src/host/main.ts')], outfile:
 cpSync(join(here, 'src/host/index.html'), join(host, 'index.html'));
 cpSync(join(here, 'src/host/host.css'), join(host, 'host.css'));
 
+// dist/vercel: short links, `/j/<code>`, open the guest page, which asks `/api/join` for the call.
+const vercel = join(dist, 'vercel'), vercelPage = join(vercel, 'j');
+mkdirSync(vercelPage, { recursive: true });
+for (const file of ['app.js', 'index.html', 'style.css', 'icon.svg']) cpSync(join(guest, file), join(vercelPage, file));
+cpSync(join(site, 'index.html'), join(vercel, 'index.html'));
+await build({
+  ...common,
+  entryPoints: [join(here, 'src/server/join.ts')],
+  outfile: join(vercel, 'api', 'join.mjs'),
+  platform: 'node',
+  target: ['node20'],
+  minify: false,
+});
+const everywhere = [
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), display-capture=(), geolocation=()' },
+];
+writeFileSync(
+  join(vercel, 'vercel.json'),
+  JSON.stringify(
+    {
+      cleanUrls: false,
+      trailingSlash: false,
+      rewrites: [{ source: '/j/:code([A-Za-z0-9_-]{20,200})', destination: '/j/index.html' }],
+      headers: [
+        { source: '/(.*)', headers: everywhere },
+        { source: '/j/(.*)', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
+      ],
+    },
+    null,
+    2,
+  ) + '\n',
+);
+
 if (app) {
   const into = join(here, '../Resources/Call');
   rmSync(into, { recursive: true, force: true });
   cpSync(host, into, { recursive: true });
-  console.log(`Copied the call page into ${into}`);
+  const intoGuest = join(into, 'guest');
+  mkdirSync(intoGuest, { recursive: true });
+  for (const file of ['app.js', 'index.html', 'style.css', 'icon.svg']) cpSync(join(guest, file), join(intoGuest, file));
+  console.log(`Copied the call page and the guest page into ${into}`);
 }
-console.log('Built dist/site and dist/host');
+console.log('Built dist/site, dist/vercel and dist/host');

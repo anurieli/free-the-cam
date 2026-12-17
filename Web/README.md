@@ -2,10 +2,10 @@
 
 The web half of the Podcast studio's guest link. Two pages, built from the same code:
 
-- **The guest page.** What a guest opens from the link Ariel sends. It runs in their browser (Chrome, Edge or Safari; Firefox can join but not record), installs nothing, and is a static page on GitHub Pages: `https://theopencam.github.io/opencam/guest/`.
+- **The guest page.** What a guest opens from the link Ariel sends. It runs in their browser (Chrome, Edge or Safari; Firefox can join but not record) and installs nothing. It is a static page, with one small function beside it for short links: on Vercel, a link looks like `https://<site>.vercel.app/j/<code>`. The same page also reads long links, which carry everything after `#` and need no function at all.
 - **The host page.** The same call, run by OpenCam inside the Podcast room's guest card (a `WKWebView`). It is bundled with the app, in `Resources/Call/`, and never loaded from the web.
 
-The call itself goes through [LiveKit](https://livekit.io) (LiveKit Cloud's free plan, or any LiveKit server). There is no server of our own: OpenCam makes the tokens itself, from the API key and secret kept in its Settings.
+The call itself goes through [LiveKit](https://livekit.io) (LiveKit Cloud's free plan, or any LiveKit server). There is no server of our own for the call: OpenCam makes its own token from the API key and secret kept in its Settings. A short link's one function makes the guest's token from the same key and secret, set on the site, and keeps nothing.
 
 While both talk, each guest's browser records the guest at full quality, on their own computer, and sends the file to OpenCam in two second pieces during the call. A dropped connection, a reload or a closed tab loses nothing: pieces wait in the guest's browser until OpenCam says it has written them. The host page also records a call quality copy of each guest, as a spare.
 
@@ -20,14 +20,15 @@ While both talk, each guest's browser records the guest at full quality, on thei
 | `src/core/uploader.ts` | Sends the pieces to the host, paced, and sends again what had no answer. |
 | `src/guest/` | The guest page: lobby, call, recording, sending. |
 | `src/host/` | The host page: the call inside OpenCam, the bridge to Swift, the spare copy. |
-| `build.mjs` | Builds both pages into `dist/` (and, with `--app`, copies the host page into `../Resources/Call`). |
+| `src/server/` | The site's one function, `/api/join`: reads a short link's code and makes the guest's token. |
+| `build.mjs` | Builds `dist/site` (the guest page alone), `dist/vercel` (the guest page and its function, for short links) and `dist/host`. With `--app` it copies the host page into `../Resources/Call`, and the guest page into `../Resources/Call/guest`. |
 | `test/unit/` | Unit tests (Node's own test runner). |
 | `test/e2e/` | End to end tests: host and guests in real Chrome, through a LiveKit server on this computer. |
 | `test/token.ts` | Makes LiveKit tokens the way OpenCam does. The reference for the Swift code. |
 
 ## How a call goes
 
-1. Ariel opens the Podcast room and makes a guest link. OpenCam picks a room name and a guest name, makes two tokens (one for itself, one for the guest) and puts the guest's in the link.
+1. Ariel opens the Podcast room and makes a guest link. OpenCam picks a room name for the call and a new guest name for each link, and makes its own token. A short link carries a signed code that the site turns into the guest's token; a long link carries the guest's token itself.
 2. The guest opens the link. The page checks the link, shows their camera and mic, asks their name, and they press Join.
 3. OpenCam's host page joins the same room. Both see and hear each other.
 4. The host page asks each guest the time every second for ten seconds, then every ten seconds, to know how their clock relates to its own.
@@ -39,9 +40,31 @@ While both talk, each guest's browser records the guest at full quality, on thei
 
 ## The link
 
-`https://theopencam.github.io/opencam/guest/#v=1&u=<server>&t=<token>&h=<host first name>`
+There are two kinds. Both open the same page and end in the same call.
 
-Everything is after `#`, so it never reaches GitHub's servers or any log. Values are URL encoded.
+### Short links
+
+`https://<site>/j/<code>`, about 90 characters, made by OpenCam. The page sends the code to `/api/join` on the same site, which checks it and answers with what a long link carries (the server, a guest token and the host's name), or with what is wrong: `setup` (the site has no call settings yet), `link` (not a code, or not signed with this secret) or `expired`. The page shows each in plain words.
+
+The code is bytes, then base64url without padding (`src/server/invite.ts`):
+
+| Bytes | What they are |
+| --- | --- |
+| 0 | Version, `1` |
+| 1 to 8 | The room: the 16 hex digits after `oc-` |
+| 9 to 14 | The guest: what follows `guest-`, as base64url (8 letters) |
+| 15 to 18 | When the link stops working: seconds since 1970, big-endian |
+| 19 | n: the length of the host's first name in UTF-8 bytes, at most 40 |
+| 20 to 19+n | The host's first name, cut between letters |
+| the last 12 | The first 12 bytes of HMAC-SHA256 over everything before them, with the key HMAC-SHA256(API secret, `opencam invite 1`) |
+
+Nothing is stored anywhere: the code is the invite. Only something holding the API secret can make one, and a code changed anywhere is refused. `test/unit/invite.test.ts` has a fixed example for OpenCam's Swift code to match.
+
+### Long links
+
+`https://<guest page>#v=1&u=<server>&t=<token>&h=<host first name>`
+
+Everything is after `#`, so it never reaches the site's server or any log. Values are URL encoded. They need no function, so any static host works, and so does `http://127.0.0.1` on the host's own Mac.
 
 | Key | What it is |
 | --- | --- |
@@ -54,7 +77,7 @@ The page reads the token's room, name and expiry (without checking its signature
 
 ## Tokens
 
-A LiveKit token is a JWT signed with HS256 by the API secret. `test/token.ts` makes them exactly as OpenCam should. The secret stays in OpenCam (Keychain) and never goes in a link, a page or a log.
+A LiveKit token is a JWT signed with HS256 by the API secret. `test/token.ts` makes them exactly as OpenCam should, and `src/server/livekit.ts` makes a short link's guest token the same way. The secret is kept in OpenCam (Keychain) and, for short links, in the site's settings. It never goes in a link, a page or a log.
 
 | Claim | Host (OpenCam) | Guest |
 | --- | --- | --- |
@@ -196,10 +219,10 @@ The free plan (as of December 2026) gives 5,000 participant minutes and 50 GB of
 ```
 npm ci
 npm run check        # types
-npm run test:unit    # 30 tests, no browser
-npm run build        # dist/site (guest page) and dist/host (host page)
-npm run test:e2e     # 6 tests: real Chrome and a LiveKit server on this computer
-npm run build -- --app   # also copies the host page into ../Resources/Call
+npm run test:unit    # 42 tests, no browser
+npm run build        # dist/site (guest page), dist/vercel (short links) and dist/host (host page)
+npm run test:e2e     # 7 tests: real Chrome and a LiveKit server on this computer
+npm run build -- --app   # also copies the host and guest pages into ../Resources/Call
 ```
 
 The end to end tests need Google Chrome and `livekit-server` (from [LiveKit's releases](https://github.com/livekit/livekit/releases)) on the PATH, or `LIVEKIT_SERVER` set to it. They start both themselves. Chrome runs headless, with a fake camera and mic, and muted: nothing plays out loud.
@@ -208,7 +231,11 @@ After changing anything in `src/host` or `src/core`, run `npm run build -- --app
 
 ## Publishing the guest page
 
-`.github/workflows/guest-page.yml` builds this folder and publishes `dist/site` to GitHub Pages when `Web/` changes on main. Pages has to be turned on once, with GitHub Actions as its source (Settings, Pages, or `gh api -X POST repos/theopencam/opencam/pages -f build_type=workflow`). The page has no analytics, no cookies and no third party scripts, and sends its address to no one (`no-referrer`).
+The page has no analytics, no cookies and no third party scripts, and sends its address to no one (`no-referrer`). Nothing publishes it by itself: it goes online only when someone deploys it.
+
+**Short links, on Vercel.** Deploy the folder `dist/vercel` as it is (no build step, no packages): the page in `j/`, the function in `api/join.mjs`, and `vercel.json`, which sends `/j/<code>` to the page and sets the headers. Then give the project three environment variables: `LIVEKIT_URL` (`wss://<project>.livekit.cloud`), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, the secret as Sensitive. Until they are set, short links say the site isn't set up. OpenCam needs the site's address (`https://<site>.vercel.app`) and the same key and secret.
+
+**Long links, on GitHub Pages.** `.github/workflows/guest-page.yml` builds this folder and publishes `dist/site` when `Web/` changes on main, once Pages is turned on with GitHub Actions as its source. Until then the workflow fails without publishing anything.
 
 ## Still to check on a Mac
 
@@ -220,4 +247,4 @@ After changing anything in `src/host` or `src/core`, run `npm run build -- --app
 
 ## Trying it before the page is online
 
-`npm run build && node test/serve.mjs` serves the guest page at `http://127.0.0.1:4173/guest/`, which a browser on the same Mac treats as secure, so camera and mic work. A link made with that address instead of the GitHub Pages one joins the same call, which is enough to try everything with a second browser window on one Mac.
+`npm run build && node test/serve.mjs` serves the guest page at `http://127.0.0.1:4173/guest/`, which a browser on the same Mac treats as secure, so camera and mic work. A long link made with that address joins the same call, which is enough to try everything with a second browser window on one Mac. It also serves short links at `http://127.0.0.1:4173/j/<code>`, the way Vercel would, with `/api/join` set up for `livekit-server --dev` (key `devkey`, secret `secret`), or for the server in `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` when they are set.
