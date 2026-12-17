@@ -294,6 +294,8 @@ private struct LayerSettings: View {
             HStack(spacing: 8) {
                 Button("Delete") { edit.deleteLayer(layer.id) }.help("Removes it from the video. Undo brings it back.")
                 Button("Duplicate") { edit.duplicateLayer(layer.id) }.help("A copy right after it.")
+                if kind.isPlaced { LayerOrderMenu(edit: edit, id: layer.id) }
+                if kind == .caption { Menu("Split") { CaptionCutMenus(edit: edit, id: layer.id) }.help("Cuts the caption in two at a word, or takes one word out. The recording stays as it is.") }
             }
             .focusable(false)
         }

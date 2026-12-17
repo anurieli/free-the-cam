@@ -111,6 +111,8 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     package var style: String? { get { text("style") } set { set("style", newValue) } }
     /// How a caption's words come. nil: it doesn't say.
     package var show: CaptionShow? { get { text("show").flatMap(CaptionShow.init) } set { set("show", newValue?.rawValue) } }
+    /// Where it lies in the stack of placed layers (B-roll, pictures, graphics and captions): a higher number is drawn over a lower one. nil: where its kind goes by itself, see `depth`. New in 1.98.
+    package var z: Double? { get { fields["z"]?.number } set { set("z", newValue) } }
     package var textSize: CaptionSize { get { text("size").flatMap(CaptionSize.init) ?? .medium } set { set("size", newValue.rawValue) } }
     /// How the app writes it. A caption saved before 1.91, in an older style, says nothing about it and stays as it was: nil.
     package var showsWords: CaptionShow? { show ?? (["Editorial", "Magazine", "Soft pill", "Warm serif"].contains(style) ? .word : nil) }

@@ -75,7 +75,7 @@ Any of them can be missing.
 
 ## Layers
 
-`timeline.layers` is a list, drawn in order within a kind. Every layer has `id`, `kind`, `start` and `end` (seconds in the recording, like notes) and `by`: `you`, or the id of the job that added it. `name` is optional.
+`timeline.layers` is a list. Zooms are drawn first, then B-roll, pictures, graphics and captions by their `z` (or their kind), and a transition last. Every layer has `id`, `kind`, `start` and `end` (seconds in the recording, like notes) and `by`: `you`, or the id of the job that added it. `name` is optional.
 
 | Key | For | What it is |
 |---|---|---|
@@ -86,11 +86,14 @@ Any of them can be missing.
 | `style` | transition | `bar-door`, `fade`, `blur` or `push-in`. It covers the whole frame, over every other layer, from `start` to `end`. It has no `box`. Since 1.85 |
 | `text`, `style` | caption | Its words and the name of its style. `asset` then also has `text` and `style`: what its clip was made with. If they differ, the clip isn't used and the app writes the words |
 | `show`, `size` | caption | `show`: `word` (one word at a time) or `rows` (up to five rows of one word each). `size`: `small`, `medium` or `large`; missing is `medium`. The words are timed from the transcript, which is not saved here. With no `show`, the styles Editorial, Magazine, Soft pill and Warm serif show one word, and any other style stays a line of text, as before. A caption with `show` is written by the app, also when it has a clip. Since 1.91 |
+| `z` | caption, broll, picture, graphic | Where it lies in the stack of those four kinds: a higher number is drawn over a lower one, in the preview and the export. Missing: by its kind, B-roll under pictures under graphics under captions, as before. The app writes it for every one of the four when the person changes the order. A zoom is always under them and a transition over them. Older versions ignore it, and keep it in the copy beside the take. Since 1.98 |
 | `clip` | broll | The clip's id in the footage library (`id` in `footage clips --json`), in place of `asset`. Never a path. A clip that isn't in the library any more shows as missing |
 | `from` | broll, graphic, sound | Seconds into its own clip where it starts. How long it runs is `end` less `start`. Past the clip's end, its last frame holds |
 | `volume` | broll, sound | 0 to 1. Missing: 1 for a sound, 0 for the rest |
 | `note` | any | The id of the note it was made for, as its job said. Since 1.82 |
 | `answered` | any | That note as it was, in the same form as in `notes`, from when the layer took its place. Written by the app, and put back in `notes` when the job's layers are taken back. Since 1.82 |
+
+A caption cut in two at a word is two layers: the first keeps the `id`, `start` and everything else, with the words before the cut and `end` at the cut. The second has a new `id`, the rest of the words and `start` at the cut. Both keep `box`, `style`, `show`, `size` and `by`. A `*starred*` stretch that is cut is closed in the first and opened again in the second. A word taken out of a caption is gone from its `text`. Nothing else is saved for either, and the recording is not changed. Since 1.98.
 
 A clip with a see-through background is ProRes 4444 or HEVC with alpha. A kind or a key this version doesn't know is kept as it was and not drawn, also after a save.
 

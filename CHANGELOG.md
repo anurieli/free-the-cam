@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.98 (2026-12-17)
+
+- Split a caption, and take a word out. Right-click a caption, on the picture, its bar or its chip (or open Split in its panel): Split at Playhead, Split Before a word, or Delete Word. Each part is a caption of its own, and the rest stays. Undo joins them again. Your recording is never changed.
+- Pictures can go over captions. Right-click a picture, B-roll, graphic or caption (or open Order in its panel): Bring Forward, Send Backward, Bring to Front, Send to Back. B-roll, pictures, graphics and captions now share one order, saved as `z` on each layer. Zooms stay under all and a transition over all. The preview and the export use the same order.
+- Layers made before this one are drawn as they were.
+
 ## 1.97 (2026-12-17)
 
 - What's new in OpenCam: a guide with a page and a small picture for each change of the last versions, and how to work now. Project folders, the editor's handles and folding side panel, the Footage panel and dropping in between or on top, the archive, versions, notes while recording, how to plan an edit with notes, Make Overlays, reviewing and changing a job, and one-word captions with your own style.
