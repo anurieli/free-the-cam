@@ -106,7 +106,7 @@ struct JobPageView: View {
     private struct Screen: ViewModifier {
         let shape: Double?, height: Double
         func body(content: Content) -> some View {
-            if let shape { content.aspectRatio(shape, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: height) } else { content.frame(maxWidth: .infinity).frame(height: height) }
+            if let shape { content.aspectRatio(shape, contentMode: .fit).frame(maxWidth: height * shape).frame(maxWidth: .infinity) } else { content.frame(maxWidth: .infinity).frame(height: height) }
         }
     }
 
