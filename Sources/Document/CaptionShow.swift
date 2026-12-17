@@ -21,8 +21,8 @@ package enum CaptionShow: String, CaseIterable, Sendable {
     }
 
     /// The place such a caption needs, around a middle, in a picture `aspect` times as wide as it is high. Kept inside the picture.
-    package func box(_ s: CaptionSize, aspect: Double, x: Double = 0.5, y: Double? = nil) -> Layer.Box {
-        let side = min(aspect, 1), w = 0.9, h = min(0.94, letter(s) * side * (self == .word ? 3 : 8.6))
+    package func box(_ s: CaptionSize, aspect: Double, x: Double = 0.5, y: Double? = nil, width w: Double = 0.9) -> Layer.Box {
+        let side = min(aspect, 1), h = min(0.94, letter(s) * side * (self == .word ? 3 : 8.6))
         let mid = y ?? (self == .word ? 0.76 : 0.64)
         return .init(x: min(max(x - w / 2, 0.02), 0.98 - w), y: min(max(mid - h / 2, 0.03), 0.97 - h), width: w, height: h)
     }
@@ -43,7 +43,9 @@ package struct CaptionLook: Equatable, Sendable {
         l.show = show
         l.textSize = size
         l.style = style
-        l.box = keepPlace ? show.box(size, aspect: aspect, x: b.x + b.width / 2, y: b.y + b.height / 2) : show.box(size, aspect: aspect)
+        // One beside the person stays narrow, or it would move to the middle and cover them.
+        let x = b.midX, w = abs(x - 0.5) < 0.04 ? 0.9 : min(0.9, max(b.width, 0.2), max(0.2, 2 * min(x, 1 - x) - 0.04))
+        l.box = keepPlace ? show.box(size, aspect: aspect, x: x, y: b.midY, width: w) : show.box(size, aspect: aspect)
     }
 }
 

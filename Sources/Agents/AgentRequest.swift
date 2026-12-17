@@ -5,7 +5,7 @@ import Foundation
 package struct AgentRequest: Codable, Equatable {
     package static let schemaName = "freethecam.request/1"
 
-    package enum What: String, Codable { case start, pause, resume, stop, status, bring, attach, saveVersion = "save_version", openVersion = "open_version" }
+    package enum What: String, Codable { case start, pause, resume, stop, status, bring, attach, saveVersion = "save_version", openVersion = "open_version", placeCaptions = "place_captions" }
 
     package var schema = schemaName
     package var id = UUID()
@@ -21,6 +21,8 @@ package struct AgentRequest: Codable, Equatable {
     package var path: String?
     /// Which version of the take to open.
     package var version: UUID?
+    /// Where captions go: a `CaptionPlace`, or the middle every one gets, as shares of the picture. `ids`: only these.
+    package var place: String?, x: Double?, y: Double?, ids: [String]?
 
     package init(from: String, what: What, until: Date, project: String? = nil, title: String? = nil, camera: String? = nil, take: String? = nil, path: String? = nil, version: UUID? = nil) {
         self.version = version

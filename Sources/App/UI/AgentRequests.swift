@@ -2,6 +2,7 @@ import Agents
 import AppKit
 import Capture
 import Document
+import Render
 import SwiftUI
 
 /// What an AI program asks the app to do now: record, import, or attach a camera file.
@@ -29,6 +30,7 @@ extension AppModel {
         case .bring: return await bring(r)
         case .attach: return await attach(r, mayCut)
         case .saveVersion, .openVersion: return version(r, mayCut)
+        case .placeCaptions: return await placeCaptions(r, mayCut)
         case .start, .pause, .resume, .stop:
             // Checked by the program that asks too. This is the one that counts.
             guard mayRecord else { return .no("Recording is off for agents. Only the person can turn on Let agents start recordings, in OpenCam's AI settings.") }
@@ -197,6 +199,47 @@ extension AppModel {
                 out.version = id.uuidString
                 out.savedFirst = kept?.id.uuidString
             }
+            out.take = r.take
+            return out
+        } catch { return .no(error.localizedDescription) }
+    }
+
+    /// Works out where they go, then changes the take the same way as any other edit an agent asks for, as one undo.
+    private func placeCaptions(_ r: AgentRequest, _ mayCut: Bool) async -> AgentAnswer {
+        guard mayCut else { return .no("Editing without asking is off. The person can turn on Let agents edit directly in OpenCam's Settings.") }
+        guard state == .idle, liveMovie == nil, !warming else { return .no("OpenCam is recording. Place them when that's done.") }
+        guard let take = library.takes.first(where: { AgentLibrary.id($0.movie) == r.take }) else { return .no("OpenCam hasn't listed that take yet. Try again in a moment.") }
+        return await Self.placeCaptions(r, on: take, open: { [weak self] in self?.edit })
+    }
+
+    static func placeCaptions(_ r: AgentRequest, on take: TakeItem, open: () -> EditorModel?, faces: FaceFinder? = nil) async -> AgentAnswer {
+        do {
+            let shown = open().flatMap { $0.take.movie == take.movie ? $0 : nil }
+            let media: EditMedia, t: Timeline
+            if let shown, let its = shown.media { (media, t) = (its, shown.timeline) } else { (media, t) = try await EditorModel.laidOut(take.movie) }
+            let some = t.layers(.caption).filter { r.ids?.contains($0.id) ?? true }, frame = media.frameSize(t)
+            guard !some.isEmpty else { return .no("None of those captions are on the take. Use get_layers to find their ids.") }
+            var boxes: [String: Layer.Box] = [:], seen = true
+            if let place = r.place.flatMap(CaptionPlace.init) {
+                let scenes = place.needsFace ? try await (faces ?? shown?.laying.faces ?? FaceFinder()).scenes(for: some, in: t, media) : [:]
+                seen = !place.needsFace || scenes.values.contains { $0.head != nil }
+                boxes = Timeline.boxes(place, for: some, aspect: frame.width / max(frame.height, 1), scenes: scenes)
+            } else if let x = r.x, let y = r.y, x.isFinite, y.isFinite {
+                for l in some { boxes[l.id] = l.box.centered(x, y) }
+            } else { return .no("Give place, or x and y.") }
+            var note = AgentNote(take: AgentLibrary.id(take.movie), from: r.from, apply: true)
+            note.places = boxes.mapValues(AgentNote.Place.init)
+            let fm = FileManager.default, folder = fm.temporaryDirectory.appendingPathComponent("places-\(r.id.uuidString)")
+            defer { try? fm.removeItem(at: folder) }
+            let file = try note.leave(in: folder)
+            // Not while something is dragged.
+            for _ in 0..<100 {
+                _ = takeNotes(in: folder, for: [take], open: open(), mayCut: true)
+                if !fm.fileExists(atPath: file.path) { break }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            guard !fm.fileExists(atPath: file.path) else { return .no("The person is in the middle of something in OpenCam. Try again later.") }
+            var out = AgentAnswer("Placed \(some.count) \(some.count == 1 ? "caption" : "captions"). The person can undo it in OpenCam." + (seen ? "" : " No face was found in the video where they show, so they are where they go without one."))
             out.take = r.take
             return out
         } catch { return .no(error.localizedDescription) }
