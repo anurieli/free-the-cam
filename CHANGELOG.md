@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.98 (2026-12-17)
+
+- A new caption style, Fun, from the designer page: handwriting (Caveat) in white, and the words that matter in a gold marker (Permanent Marker) (ARI-744).
+- Change the colors of any caption style: one color for most words, one for the words that matter. In the Overlays tab for new captions and Change All, and in a caption's own panel. In Soft pill the second one is the pill's.
+- Reset to Style Colors goes back. Captions that are there already look as they did.
+- For agents: `set_layers` takes `textColor` and `accentColor`.
+
 ## 1.97 (2026-12-17)
 
 - What's new in OpenCam: a guide with a page and a small picture for each change of the last versions, and how to work now. Project folders, the editor's handles and folding side panel, the Footage panel and dropping in between or on top, the archive, versions, notes while recording, how to plan an edit with notes, Make Overlays, reviewing and changing a job, and one-word captions with your own style.
