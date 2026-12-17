@@ -109,6 +109,11 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     /// The words of a caption.
     package var words: String? { get { text("text") } set { set("text", newValue) } }
     package var style: String? { get { text("style") } set { set("style", newValue) } }
+    /// How a caption's words come. nil: it doesn't say.
+    package var show: CaptionShow? { get { text("show").flatMap(CaptionShow.init) } set { set("show", newValue?.rawValue) } }
+    package var textSize: CaptionSize { get { text("size").flatMap(CaptionSize.init) ?? .medium } set { set("size", newValue.rawValue) } }
+    /// How the app writes it. A caption saved before 1.91, in an older style, says nothing about it and stays as it was: nil.
+    package var showsWords: CaptionShow? { show ?? (["Editorial", "Magazine", "Soft pill", "Warm serif"].contains(style) ? .word : nil) }
     /// Which transition it is. One a newer version made, which this one doesn't know, is a plain fade.
     package var transition: FilmTransition { get { style.map { FilmTransition(rawValue: $0) ?? .fade } ?? .barDoor } set { style = newValue.rawValue } }
     /// Where in its own clip it starts.
@@ -170,7 +175,8 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     /// A caption whose clip still says what the caption says.
     package var clipIsCurrent: Bool {
         guard kind == .caption, asset != nil else { return asset != nil }
-        return madeWith.words == words && madeWith.style == style
+        // A clip is one whole phrase, so picking how the words come makes it out of date too.
+        return madeWith.words == words && madeWith.style == style && show == nil
     }
 
     /// This version can draw or play it.

@@ -1,6 +1,7 @@
 import Document
 import Editing
 import Foundation
+import Render
 
 /// What a job wants laid over a take. Its layers from before go, and nobody else's are touched.
 package extension AgentNote {
@@ -48,6 +49,15 @@ enum LayerReader {
     asset {file}: a file in this job's assets folder, such as graphics/list.mov. Never a path, a link or .. . A caption, graphic or picture can be a video with a see-through background (ProRes 4444 or HEVC with alpha) or a picture. \
     transition: style (\(FilmTransition.allCases.map { "\($0.rawValue): \($0.meaning)" }.joined(separator: " "))). OpenCam draws it itself over the whole finished frame, whatever its shape, for exactly as long as the layer is. Never make one as a graphic. \
     zoom: amount (1 to 4) around x and y (0 to 1). caption: text and style, and asset {file, text, style} saying what its clip was made with; without a clip the app writes the words itself. \
+    Caption styles: Editorial (default: white sans, accents in gold italic serif), Magazine (white sans, accents in white italic serif), Soft pill (bold sans, accents dark on a yellow pill), Warm serif (white sans, accents in peach italic serif), and the older Clean, Glow serif and Big, which have no accents. \
+    In a style with accents, wrap the one or two words to stress in single stars, like "a video *editor* makes $10"; numbers are accented by themselves, and stars are never drawn. Write in sentence case. \
+    How to caption, from our best edits. Use Editorial unless the person picked another style. A caption is never shown as a sentence. show is "word" (the default: one word at a time, as it is said) or "rows" (up to five rows of one word each that build up as they are said; for a hook, a number or the key claim). size is small, medium (the default) or large. The app times every word from the transcript, so give the caption the words that are said, from the first word's start. \
+    Sentence case, never all caps. Accented words are also larger: star only the power word or the important idea of a phrase, in *stars*. Put at most five words in one caption, broken by meaning. \
+    One thought is one caption. A caption holds until the next one starts, or up to 1.2 seconds after its last word, with no blank gaps. \
+    Never cover the face: put captions just under the chin, on the chest. Keep one position for the whole phrase, at the lowest chin across it, and never move it from frame to frame. Watch where the person points or gestures and keep the text out of the way. \
+    Never show on-screen text that repeats a caption already showing, such as the same words at the top and the bottom. \
+    Over full-screen B-roll, captions keep running, centered in the lower middle. For 2 or 3 lines that should land alone, a text-only card is fine. \
+    Visuals back the words: when a company, number, article or event is named, prefer its real logo or a screenshot of the real source, never a rebuilt fake. \
     broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide. \
     note: the id of the person's note it was made for, as given to you or by get_notes. That note then leaves the picture, since the layer takes its place. Say it on every layer made for a note, and only when the note is fully done.
     """
@@ -71,6 +81,10 @@ enum LayerReader {
                 guard let v = raw[key] else { continue }
                 guard let x = (v as? NSNumber)?.doubleValue, x >= low, x <= high else { throw wrong("\(key) is a number\(high.isFinite ? " from \(Int(low)) to \(Int(high))" : ", 0 or more").") }
             }
+            if kind == .caption {
+                if let v = raw["show"], (v as? String).flatMap(CaptionShow.init) == nil { throw wrong("show is \(CaptionShow.allCases.map(\.rawValue).joined(separator: " or ")).") }
+                if let v = raw["size"], (v as? String).flatMap(CaptionSize.init) == nil { throw wrong("size is \(CaptionSize.allCases.map(\.rawValue).joined(separator: ", ")).") }
+            }
             if let e = raw["enter"], (e as? String).flatMap(Layer.Enter.init) == nil { throw wrong("enter is \(Layer.Enter.allCases.map(\.rawValue).joined(separator: ", ")).") }
             if raw["asset"] != nil {
                 guard let file = l.asset?.file else { throw wrong("asset needs file, the name of a file in this job's assets folder.") }
@@ -82,7 +96,10 @@ enum LayerReader {
             switch kind {
             case .zoom: break
             case .transition: if let s = raw["style"], (s as? String).flatMap(FilmTransition.init) == nil { throw wrong("style is \(FilmTransition.allCases.map(\.rawValue).joined(separator: ", ")).") }
-            case .caption: guard l.words?.isEmpty == false else { throw wrong("a caption needs text, also when it has a clip.") }
+            case .caption:
+                guard l.words?.isEmpty == false else { throw wrong("a caption needs text, also when it has a clip.") }
+                // New captions Claude writes without a style get the default kit. One with a clip keeps its style, which says what the clip was made with.
+                if l.style == nil, l.asset == nil { l.style = CaptionStyle.editorial.rawValue }
             case .broll: guard (l.clip?.isEmpty == false) != (l.asset != nil) else { throw wrong("B-roll needs clip, the library's id, or asset. One of them.") }
             default: guard l.asset != nil else { throw wrong("a \(kind.rawValue) needs asset.") }
             }

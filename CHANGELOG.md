@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.91 (2026-12-17)
+
+- Captions come one word at a time, as you say them, and never as a sentence. Or pick Rows: up to five, one word each, that build up as you talk (ARI-721).
+- Small, Medium or Large, in four styles with their own fonts: Editorial, Magazine, Soft pill and Warm serif.
+- Words that matter are larger: numbers, power words, and the ones you put between *stars*.
+- Add Captions, in the Overlays tab, puts them on everything you say. Change All gives them another look in one click.
+- For agents: `show` and `size` on a caption.
+
 ## 1.90 (2026-12-17)
 
 - Drop footage where your take is split, or at its start or end, and it goes in between. Everything after it plays later. Anywhere else on the timeline it lies on top, as before (ARI-720).
