@@ -546,7 +546,7 @@ struct LinkField: View {
         .padding(.horizontal, 10).padding(.vertical, 6)
         .frame(width: Self.width)
         .background(.black.opacity(0.85), in: Capsule())
-        .overlay(Capsule().stroke(bad ? Color.red : Color.white.opacity(0.6), lineWidth: 1))
+        .overlay(Capsule().stroke(bad ? Color.red : Color.white.opacity(0.6), lineWidth: 1).allowsHitTesting(false))
         .onAppear { focused = true }
     }
 

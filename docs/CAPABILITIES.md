@@ -279,7 +279,9 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Claude reads and sets a take's layers | `get_layers`, `set_layers` | Tested, also that paths, links and other jobs' files are refused. Not run from Claude itself |
 | Open the film with a transition over the whole frame: Bar door, Fade, Blur or Push in | Tag a note Transition, pick a style, Use now. Or Make Overlays | Every style drawn in every frame shape, with its corners and edges measured. The card looked at in pictures, not clicked through |
 | Take a sharp picture of a post on X, TikTok or LinkedIn, or of a web page | By itself, in a job (`capture_post`) | Tested on one real post of each and a page, and on posts that don't exist. Not run from Claude itself |
-| A job looks at the video with its overlays before it can finish | By itself (`check_layers`) | Tested through the same tools Claude gets. Not run from Claude itself |
+| Get a real GIF or meme from GIPHY, Tenor or a page | By itself, in a job (`get_gif`) | Tested on the real sites, and once with the real Claude on a copy of a real take |
+| A GIF moves on the video, plays again when it ends, and keeps its see-through parts | By itself | Tested in the finished frames |
+| A job looks at the video with its overlays before it can finish | By itself (`check_layers`) | Tested, also with the real Claude on a copy of a real take |
 | A job's page plays the take with its overlays | Jobs, click one | What it plays and says is tested |
 | Write notes about editing the whole video, one for each take, with a template for new videos | Right-click Note, then Notes for the Whole Video | Saving, template and own copy, one undo step, nothing lost on close and the exports tested. The page is built |
 | Change what the tags are called and mean, add, delete, reorder, reset, and edit the template | Right-click Note, then Notes Settings, or Settings, Notes | Tag rules, saved settings and the exports tested. The tab is built |
@@ -673,7 +675,7 @@ Claude makes something from your takes in the background, and you can see everyt
 - **Jobs**: On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Clips a job found are on its page, and a click opens one. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu.
 - **Answer a question**: A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile.
 - **A job's page**: Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost.
-- **Change what a job made**: Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Your words are kept as a lesson for that skill, so you don't say them twice.
+- **Change what a job made**: Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Overlays are changed on your take itself. If Claude can't start, it says why there. Your words are kept as a lesson for that skill, so you don't say them twice.
 - **Stop a job**: Click the red button. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting OpenCam stops jobs too.
 - **What a job costs**: Claude's part is measured. With a plan you don't pay it. Paid tools are listed as the skill reported them, and a job asks you before they go over $5.
 
@@ -831,6 +833,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.89**: Ask for a GIF in a note, and Claude puts the real one on your video, moving. Say what to change on a job takes your clicks again, and changes the overlays on your take. Jobs and Home show a frame with the overlays on it.
 - **Version 1.88**: Versions of a film. Click Save version, try something else, and go back whenever you want. Nothing is lost when you switch, and All footage says how many versions a take has.
 - **Version 1.87**: The handles between the parts of the editor are easy to see now: between the words and the video, beside the Footage panel, and above the timeline. They light up under the mouse. Drag one to resize, double-click it for the usual size.
 - **Version 1.86**: Projects are folders at the top of the Cutting room. All Takes shows everything you filmed, and you drag takes onto a folder to move them.

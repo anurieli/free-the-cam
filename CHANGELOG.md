@@ -2,6 +2,16 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.89 (2026-12-17)
+
+- Ask for a GIF or a meme in a note, and Claude gets the real one from GIPHY, Tenor or the web. It moves on your video, and plays again until the note ends (ARI-715).
+- A GIF you add yourself moves too. Before, it stood still on its first picture. See-through parts stay see-through.
+- Say what to change works again: clicks in the box and on its arrow never got through. The same went for the box where you answer Claude. If Claude can't start, it says why under the box, and what you typed stays.
+- A change to overlays is made on your take: Claude moves or remakes what you said, and leaves the rest.
+- In Jobs and on Home, a job with overlays shows a frame of your video with them on it, with a short title like "Overlays on Return in motion". Jobs from before this version do too.
+- Home shows the whole frame of a wide video under To review. It used to cut the sides off, and the overlays with them.
+- For agents: `get_gif`.
+
 ## 1.88 (2026-12-17)
 
 - Versions of a film. Click Save version at the top of an open take, or press Cmd S, and everything you did is kept: cuts, notes, layers, color, sound, the frame and added parts (ARI-717).

@@ -335,7 +335,7 @@ enum HelpCatalog {
             .init(name: "Jobs", text: "On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Clips a job found are on its page, and a click opens one. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu."),
             .init(name: "Answer a question", text: "A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile."),
             .init(name: "A job's page", text: "Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost."),
-            .init(name: "Change what a job made", text: "Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Your words are kept as a lesson for that skill, so you don't say them twice."),
+            .init(name: "Change what a job made", text: "Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Overlays are changed on your take itself. If Claude can't start, it says why there. Your words are kept as a lesson for that skill, so you don't say them twice."),
             .init(name: "Stop a job", text: "Click the red button. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting OpenCam stops jobs too."),
             .init(name: "What a job costs", text: "Claude's part is measured. With a plan you don't pay it. Paid tools are listed as the skill reported them, and a job asks you before they go over $5."),
         ]),
@@ -404,6 +404,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.89", text: "Ask for a GIF in a note, and Claude puts the real one on your video, moving. Say what to change on a job takes your clicks again, and changes the overlays on your take. Jobs and Home show a frame with the overlays on it.", go: "Change what a job made"),
             .init(name: "Version 1.88", text: "Versions of a film. Click Save version, try something else, and go back whenever you want. Nothing is lost when you switch, and All footage says how many versions a take has.", go: "Save a version"),
             .init(name: "Version 1.87", text: "The handles between the parts of the editor are easy to see now: between the words and the video, beside the Footage panel, and above the timeline. They light up under the mouse. Drag one to resize, double-click it for the usual size.", go: "Resize the editor's parts"),
             .init(name: "Version 1.86", text: "Projects are folders at the top of the Cutting room. All Takes shows everything you filmed, and you drag takes onto a folder to move them.", go: "Projects"),

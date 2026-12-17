@@ -36,6 +36,8 @@ package struct LayerCheck {
         if l.box.x <= 0.01, l.box.y <= 0.01, l.box.x + l.box.width >= 0.99, l.box.y + l.box.height >= 0.99, at.width < frame.width * 0.98 || at.height < frame.height * 0.98 {
             return "\(name) is meant for the whole frame, but its shape is another one, so \(at.width < frame.width * 0.98 ? "the sides stay" : "the top and bottom stay") open. The frame is \(Int(frame.width)) by \(Int(frame.height)). Make it in that shape."
         }
+        // One from the internet is as large as it was ever made. Asking for more only leaves it out.
+        if l.asset?.file.split(separator: "/").last?.hasPrefix("gif-") == true { return nil }
         // A moving one can't be shown larger than the video it's in, so it needs what the video has. A still one is often looked at, zoomed and reused.
         // Pictures are opened at most 3840 long, so more than that can't be asked.
         let k = min(moves ? 1 : sharp * min(1, 1080 / min(frame.width, frame.height)), 3840 / max(at.width, at.height)), need = CGSize(width: at.width * k, height: at.height * k)

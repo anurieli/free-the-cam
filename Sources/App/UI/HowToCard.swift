@@ -47,7 +47,7 @@ struct HowToOverlay: View {
                             }
                         }
                         .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
+                        .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
                         Button("Show Tour") { model.showTour() }
                             .buttonStyle(.pill).focusable(false).help("A short walk around the window. It points at each part and says what it does.")
                     }

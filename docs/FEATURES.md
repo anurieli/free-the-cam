@@ -219,6 +219,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Versions through Claude](features/editing/versions.md) | `list_versions`, `save_version` and `switch_version`. The last two need Let agents edit directly and the app open | Built, not run from Claude itself |
 | [Agents add layers](features/editing/agents.md) | `get_layers` and `set_layers`: Claude lays what it made over your take, only from its own job's folder | Built |
 | [Agents show real posts](features/editing/overlays.md) | `capture_post`: a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, for a job's overlays. No account | Built, tested on one real post of each |
+| [Agents get real GIFs](features/editing/overlays.md) | `get_gif`: finds a GIF or a meme on GIPHY and Tenor, or takes the one on a page, for a job's overlays. It moves, and plays again when it ends | Built, tested on the real sites |
 | [Agents look at their work](features/editing/overlays.md) | `check_layers`: the finished video's own frames with the layers on them, and what the app finds wrong | Built, tested |
 | [Agents search your footage](features/editing/agents.md) | `search_footage`: Claude looks through your own clips first, by title, tag and what was said. It never gets a file's place | Built, tested |
 | [Agents edit](features/editing/agents.md) | Let agents edit directly. What Claude cut is in Items, with one button to undo it all | Built |

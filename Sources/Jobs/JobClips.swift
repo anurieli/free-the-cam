@@ -169,7 +169,7 @@ package extension JobDesk {
         throw JobTrouble("The file couldn't be saved in the job's folder.")
     }
 
-    private static func slug(_ text: String, or other: String) -> String {
+    internal static func slug(_ text: String, or other: String) -> String {
         let words = text.lowercased().folding(options: .diacriticInsensitive, locale: nil).unicodeScalars.split { !($0.isASCII && CharacterSet.alphanumerics.contains($0)) }.prefix(5).map(String.init).joined(separator: "-")
         return words.isEmpty ? other : String(words.prefix(40))
     }
