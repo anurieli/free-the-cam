@@ -13,6 +13,10 @@ Change the order of a take, copy a part of it, or make a part shorter.
 - Cuts can be hidden (`H`). They take no room then, on the timeline only. The video is the same.
 - The timeline keeps its scale while an edge is dragged.
 - Blurs, silences, shared screens and words go with the part they are in.
+- A clip, a video or a picture that is dropped on the Picture or Voice row within about 10 points of a split goes in between, and what follows plays later. The start and the end of the take count too. Further away, and on the rows below, it lies on top, as a [layer](layers.md). In a narrow part only the outer thirds count as near, so there is always room to lie on top.
+- While dragging, a yellow line and Goes in between show the place, as when a part is moved.
+- What goes in plays for its own length with its own sound, and a picture for 10 seconds, up to a minute. A GIF that moves plays through once. It fills the frame. It gets no color, mirroring or expanded frame from the take, and its silence is never a pause.
+- A clip from the library keeps its id and isn't copied. A file is copied into the project's assets. If the real file isn't there, an export stops and says which one.
 - The recording itself is never changed, and everything can be undone.
 
 ## How to
@@ -20,7 +24,8 @@ Change the order of a take, copy a part of it, or make a part shorter.
 1. Hold `Cmd` or `Shift` and drag a part to move it. The yellow line shows where it lands.
 2. Click a part and press `Cmd+D` to duplicate it. The copy goes right after it.
 3. Drag a part's left or right edge to make it shorter or longer.
-4. Press `H` to hide the red cuts so the timeline shows only what is in the video.
+4. To put a clip in between, press `S` where it should go, then drag the clip from Footage or Finder onto the split.
+5. Press `H` to hide the red cuts so the timeline shows only what is in the video.
 
 ## Decisions
 
@@ -32,7 +37,10 @@ Change the order of a take, copy a part of it, or make a part shorter.
 | 2026-12-07 | Red cuts were always in the way. | Show cuts, or `H`. |
 | 2026-12-07 | A part could only be made shorter where it met a cut. | Every edge can be dragged. |
 | 2026-12-07 | Zooming was two small buttons. | A slider, `Cmd +`, `Cmd -` and `Cmd 0`. The handle above the timeline changes its height. |
+| 2026-12-17 | Footage dropped on the timeline always lay on top, also when it was dropped exactly where the take was split. | On a split it goes in between. Anywhere else it lies on top. What is drawn while dragging says which (ARI-720). |
 
 ## Code
 
 `Sections.swift` in the `Editing` target. A moved part is a deleted stretch, and an added part that plays that stretch of the same take. Its `fill.file` is `.`, see [FORMAT.md](../../FORMAT.md). `EditTimeline` handles the mouse.
+
+Footage between parts: `DropOnTime` in `EditorModel+Assets.swift` decides and draws the marks, `EditorModel.gap` finds the split, `EditorModel.insert` puts it in. `EditMedia.openFootage` finds its file, and `StillMovie.swift` makes a picture into a short video in the caches. Tests: `InsertFootageTests`.

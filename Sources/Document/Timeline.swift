@@ -71,6 +71,19 @@ package struct Timeline: Codable, Equatable {
         package var file: String
         /// What plays, in that take's own time.
         package var parts: [Range]
+        /// Footage that was put in, not a recording of this take: a clip from the library, or a file in the project. Its `file` names where to look.
+        /// No file can have such a name, so versions from before this leave the part out.
+        package var isFootage: Bool { Self.isFootage(file) }
+        package static func isFootage(_ file: String) -> Bool { file.hasPrefix(library) || file.hasPrefix(made) }
+        private static let library = "library/", made = "made/"
+        package static func name(clip id: String) -> String { library + id }
+        package static func name(_ asset: Layer.Asset) -> String { "\(made)\(asset.job)/\(asset.file)" }
+        /// The library's clip it names, or the project's file.
+        package static func footage(_ file: String) -> (clip: String?, asset: Layer.Asset?) {
+            if file.hasPrefix(library) { return (String(file.dropFirst(library.count)), nil) }
+            let parts = file.split(separator: "/", maxSplits: 2).map(String.init)
+            return parts.count == 3 && file.hasPrefix(made) ? (nil, .init(job: parts[1], file: parts[2])) : (nil, nil)
+        }
         /// Only words said in here belong to it. nil: all of them.
         package var whole: Range?
         package var length: Double { parts.reduce(0) { $0 + $1.length } }
