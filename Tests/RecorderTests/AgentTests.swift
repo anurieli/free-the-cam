@@ -347,7 +347,7 @@ final class AgentTests: XCTestCase {
             (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "../../../secret.mov"]], "no .."), (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "link.mov"]], "no links"),
             (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "/etc/hosts"]], "real file"), (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "nope.mov"]], "there is no nope.mov"),
             (["kind": "broll", "start": 1, "end": 2, "clip": "/Volumes/x/a.mov"], "not a path"), (["kind": "broll", "start": 1, "end": 2], "needs clip"), (["kind": "hologram", "start": 1, "end": 2], "kind is"),
-            (["kind": "zoom", "start": 5, "end": 2], "later end"), (["kind": "zoom", "start": 50, "end": 60], "later end"), (["kind": "zoom", "start": 1, "end": 2, "amount": 9], "amount"), (["kind": "caption", "start": 1, "end": 2], "needs text"),
+            (["kind": "zoom", "start": 5, "end": 2], "later end"), (["kind": "zoom", "start": 50, "end": 60], "later end"), (["kind": "zoom", "start": 1, "end": 2, "amount": 9], "amount"), (["kind": "caption", "start": 1, "end": 2], "needs text"), (["kind": "caption", "start": 1, "end": 2, "text": "x", "accentColor": "gold"], "accentColor is a color"), (["kind": "caption", "start": 1, "end": 2, "text": "x", "textColor": 5], "textColor is a color"),
             (["kind": "caption", "start": 1, "end": 2, "text": "x", "box": ["x": 120, "y": 800, "width": 800, "height": 200]], "not in pixels"),
         ] as [([String: Any], String)] {
             let r = try await set([caption, bad])

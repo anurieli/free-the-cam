@@ -241,6 +241,12 @@ private struct LayerSettings: View {
                         }
                     }
                 }
+                HStack(alignment: .top, spacing: 10) {
+                    name("Color").frame(height: 28)
+                    CaptionColors(style: .init(layer.style), text: layer.textColor, accent: layer.accentColor) { text, accent in
+                        edit.changeLayer(layer.id, "Change Caption Color") { ($0.textColor, $0.accentColor) = (text, accent) }
+                    }
+                }
                 HStack(spacing: 10) {
                     name("Show")
                     ForEach(CaptionShow.allCases, id: \.self) { s in
@@ -256,7 +262,7 @@ private struct LayerSettings: View {
                         }
                     }
                     if edit.captions.count > 1 {
-                        Button("Use for All \(edit.captions.count) Captions") { edit.lookOfAllCaptions(edit.look(of: layer)) }.focusable(false).help("Gives every caption this style, size and way of showing. Each stays where it is. Undo takes it back.")
+                        Button("Use for All \(edit.captions.count) Captions") { edit.lookOfAllCaptions(edit.look(of: layer)) }.focusable(false).help("Gives every caption this style, size, way of showing and colors. Each stays where it is. Undo takes it back.")
                     }
                 } else { size }
                 if edit.captions.count > 1 {

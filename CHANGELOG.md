@@ -2,11 +2,18 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.98 (2026-12-17)
+## 1.99 (2026-12-17)
 
 - Split a caption, and take a word out. Right-click a caption, on the picture, its bar or its chip (or open Split in its panel): Split at Playhead, Split Before a word, or Delete Word. Each part is a caption of its own, and the rest stays. Undo joins them again. Your recording is never changed.
 - Pictures can go over captions. Right-click a picture, B-roll, graphic or caption (or open Order in its panel): Bring Forward, Send Backward, Bring to Front, Send to Back. B-roll, pictures, graphics and captions now share one order, saved as `z` on each layer. Zooms stay under all and a transition over all. The preview and the export use the same order.
 - Layers made before this one are drawn as they were.
+
+## 1.98 (2026-12-17)
+
+- A new caption style, Fun, from the designer page: handwriting (Caveat) in white, and the words that matter in a gold marker (Permanent Marker) (ARI-744).
+- Change the colors of any caption style: one color for most words, one for the words that matter. In the Overlays tab for new captions and Change All, and in a caption's own panel. In Soft pill the second one is the pill's.
+- Reset to Style Colors goes back. Captions that are there already look as they did.
+- For agents: `set_layers` takes `textColor` and `accentColor`.
 
 ## 1.97 (2026-12-17)
 

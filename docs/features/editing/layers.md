@@ -54,7 +54,10 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - Where a clip or picture covers the person, and where no face is found, captions go to the bottom.
 - Captions that are there keep their place, also when their look changes, until a Place is picked or one is dragged.
 - Put All Captions Here gives every caption the place of one. Ones in another size or an older style keep their size, with the same middle.
-- The styles: Editorial (Inter with gold Instrument Serif Italic), Magazine (Plus Jakarta Sans with white Playfair Display Italic), Soft pill (Manrope on a yellow pill) and Warm serif (DM Sans with peach Fraunces Italic). A caption from before 1.91 in an older style stays as it was.
+- The styles: Editorial (Inter with gold Instrument Serif Italic), Magazine (Plus Jakarta Sans with white Playfair Display Italic), Soft pill (Manrope on a yellow pill) Warm serif (DM Sans with peach Fraunces Italic) and Fun (Caveat Bold with gold Permanent Marker). A caption from before 1.91 in an older style stays as it was.
+- Every style can have your own two colors: most words, and the words that matter. With none picked, the style's own are used, so a caption that was there looks as it did. A color that was picked stays when the style changes, until Reset to Style Colors.
+- On a pill, the second color is the pill's. Its words stay dark, and are white only on a pill too dark to read them on.
+- The older styles have no accents, until the words that matter are given a color.
 
 - A caption can be cut in two at a word, or have one word taken out. A part is a caption of its own: it keeps the look, the place and who added it, and can be moved, trimmed, ordered or deleted. A cut is only two layers where there was one: no recording is touched, and Undo joins them again. The second part comes in at once, as a continuation.
 - Where a word is said comes from the transcript, or from the length of the words when there is none. Split at Playhead cuts between the words on each side of the playhead, and Split Before cuts at the word picked. A starred word that is cut in two stays starred in both parts. Taking out a word never changes the time.
@@ -77,7 +80,8 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 12. To change one, click it. Put stars around a word, like `*this*`, to make that the large one.
 
     ![Caption styles](caption-styles.png)
-13. To put them somewhere else, pick another Place and click Change All. Or drag one caption on the picture, right-click it, and click Put All Captions Here. Place, in the same menu, moves only that one.
+13. To change the colors, click the box beside Most words or Words that matter, in the Overlays tab for all of them or in a caption's panel for one. Reset to Style Colors goes back.
+14. To put them somewhere else, pick another Place and click Change All. Or drag one caption on the picture, right-click it, and click Put All Captions Here. Place, in the same menu, moves only that one.
 
     ![Caption places](caption-places.jpg)
 14. To take a word out of a caption, or cut a caption in two, right-click it and pick Delete Word or Split Before, or Split at Playhead where you paused. They are also under Split in its panel. Right-click a part to delete it.
@@ -104,6 +108,8 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 | 2026-12-17 | Captions only had system fonts and looked plain next to our edits. | Caption font kits come from the AI jobs reel edit (Dec 15): elegant open fonts, sentence case, soft shadow, accent only on numbers and the key word. |
 | 2026-12-17 | Ariel: "Well, I never wanted it to be a sentence." Captions were whole sentences, with a Stacked checkbox that put up to three words on a line. | One word at a time, or up to five rows of one word each, in three sizes, with the words that matter larger. Add Captions does the whole video (ARI-721). |
 | 2026-12-17 | Ariel: "My head is in different spots. What if I want them on the right of me, on the left of me? What if I want to move them all?" Every caption went to the lower middle, and each had to be dragged by itself. | Place, with Smart first, and Put All Captions Here. The app does it all by itself, with Apple's face finder on the Mac and fixed rules, so it is the same each time and costs nothing. Claude only says which place (ARI-732). |
+| 2026-12-17 | Ariel, with a style he made on the designer page: "I like this style, let's call it fun style." | Fun: white Caveat Bold, and gold Permanent Marker for the words that matter, in the sizes and the gold of his design. Caveat is drawn 1.25 times as large, as on the page, since its letters are small for their size. Its rows have a little more room under them, or the tails of a g or y touch the next word. |
+| 2026-12-17 | Ariel: "And I should always be able to change the color." Only another style changed it. | Two colors in every style, for all captions or one. Dragging in the color panel is one change once it rests, so Undo takes it back at once and not shade by shade. |
 
 ## Not yet
 
