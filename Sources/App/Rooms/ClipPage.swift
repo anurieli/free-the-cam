@@ -156,7 +156,7 @@ private struct ClipDetails: View {
             }
             TextField("", text: $tag, prompt: Text("Add a tag").foregroundColor(Kit.quiet)).textFieldStyle(.plain).font(.kit(.small))
                 .padding(.horizontal, 12).frame(width: 100, height: 28)
-                .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
+                .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
                 .onSubmit {
                     var e = ClipEdit()
                     e.addTags = [tag.trimmingCharacters(in: .whitespaces)].filter { !$0.isEmpty }
@@ -215,7 +215,7 @@ private extension View {
     func typingBox(_ on: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         return textFieldStyle(.plain).padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.black.opacity(0.2), in: shape).overlay(shape.strokeBorder(on ? Color.white.opacity(0.6) : Kit.line))
+            .background(.black.opacity(0.2), in: shape).overlay(shape.strokeBorder(on ? Color.white.opacity(0.6) : Kit.line).allowsHitTesting(false))
     }
 }
 

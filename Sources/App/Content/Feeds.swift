@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import Ideas
@@ -119,6 +120,10 @@ struct HomeResult: Identifiable, Equatable {
     var seconds: Double?
     /// A picture or a video.
     var picture: URL?
+    /// A frame, when what was made isn't a file.
+    var frame: NSImage?
+
+    var isWide: Bool { frame.map { $0.size.width > $0.size.height * 1.1 } ?? false }
 }
 
 struct PastJob: Identifiable, Equatable {

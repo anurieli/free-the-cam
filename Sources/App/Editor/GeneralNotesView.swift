@@ -56,7 +56,7 @@ struct GeneralNotesPage: View {
             .padding(6)
             .frame(height: height)
             .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Kit.line))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Kit.line).allowsHitTesting(false))
     }
 
     /// Drag to make the box taller or shorter.
@@ -109,7 +109,7 @@ struct NotesSettings: View {
                     .font(.system(size: 13)).scrollContentBackground(.hidden).padding(6)
                     .frame(height: 150)
                     .background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Kit.line))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Kit.line).allowsHitTesting(false))
                     .accessibilityLabel("Template for notes about the whole video")
                 HStack {
                     Button("Use the Starter Again") { kits.setTemplate(nil) }.disabled(kits.kit.templateIsStarter)

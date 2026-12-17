@@ -44,6 +44,8 @@ package struct LayerMedia {
     let content: Content
     /// A light copy of the real file. Never exported.
     package let isSmall: Bool
+    /// A GIF or one from the internet: it plays again when it ends. Anything else stays on its last frame.
+    package private(set) var loops = false
     /// Which fields this was opened for, so a layer that now shows something else is opened again.
     package let key: String
     // Tracks do not keep their assets alive.
@@ -80,7 +82,8 @@ package struct LayerMedia {
     }
 
     static func open(_ l: Layer, key: String, near movie: URL, original: Bool, assets: any LayerAssets) async -> LayerMedia {
-        let url: URL, small: Bool
+        var url: URL, small: Bool
+        var loops = false
         if l.kind == .broll, let id = l.clip {
             switch await assets.clip(id, original: original) {
             case let .file(file, light): (url, small) = (file, light)
@@ -93,6 +96,10 @@ package struct LayerMedia {
             (url, small) = (file, false)
         }
         let broken = LayerMedia(.missing("Its file, \(url.lastPathComponent), can't be opened."), key: key)
+        if l.kind != .sound, l.kind != .broll || l.clip == nil {
+            loops = url.lastPathComponent.hasPrefix("gif-")
+            if let film = await MovingPicture.film(of: url) { (url, loops) = (film, true) }
+        }
         if l.kind != .sound, let image = picture(url) { return .init(.still(image), small: small, key: key) }
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let sound = try? await asset.loadTracks(withMediaType: .audio).first
@@ -104,6 +111,7 @@ package struct LayerMedia {
         guard let track = try? await asset.loadTracks(withMediaType: .video).first, let range = try? await track.load(.timeRange), !range.isEmpty,
               let transform = try? await track.load(.preferredTransform) else { return broken }
         var out = LayerMedia(.video(track, range: range, transform: transform, sound: sound, soundRange: soundRange), small: small, key: key, asset: asset)
+        out.loops = loops
         if let size = try? await track.load(.naturalSize).applying(transform) { out.size = CGSize(width: abs(size.width), height: abs(size.height)) }
         return out
     }
@@ -153,7 +161,11 @@ package extension EditMedia {
         } else if let asset = place.asset { url = Layer.find(asset, near: movie) }
         guard var url, FileManager.default.fileExists(atPath: url.path) else { throw LayerProblem(label: name, why: why) }
         if original, small { throw LayerProblem(label: name, why: "Only a small copy of it is here. Connect the drive its original is on.") }
-        if ProjectAssets.kind(url) == .picture { url = try await StillMovie.make(from: url) }
+        if let film = await MovingPicture.film(of: url) {
+            url = film
+        } else if ProjectAssets.kind(url) == .picture {
+            url = try await StillMovie.make(from: url)
+        }
         var media = try await EditMedia.open(movie: url, wav: nil)
         guard media.hasPicture else { throw LayerProblem(label: name, why: "Its file, \(url.lastPathComponent), can't be opened.") }
         media.isFootage = true

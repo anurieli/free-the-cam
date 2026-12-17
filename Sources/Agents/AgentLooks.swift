@@ -12,6 +12,13 @@ extension AgentServer {
         "annotations": ["readOnlyHint": false, "destructiveHint": false, "openWorldHint": true],
     ]
 
+    static let getGif: [String: Any] = [
+        "name": "get_gif",
+        "description": "Finds a real GIF, meme or reaction on the internet and puts it in this job's assets folder, so it plays on the video. Use it whenever the person asks for a GIF or a meme. First with words, which lists what GIPHY and Tenor have. Then with the url of the one that fits. A url may also be a page or a file that the person gave or your web search found, such as on gifdb.com.",
+        "inputSchema": ["type": "object", "properties": ["words": ["type": "string", "description": "What to look for, like: shia labeouf just do it."], "url": ["type": "string", "description": "The one to fetch, exactly as a search gave it."]] as [String: Any]] as [String: Any],
+        "annotations": ["readOnlyHint": false, "destructiveHint": false, "openWorldHint": true],
+    ]
+
     static let checkLayers: [String: Any] = [
         "name": "check_layers",
         "description": "Shows you the finished video's own frames with your layers on them: for each layer its middle large, and its first and last moment small. Also lists what OpenCam found wrong by itself. Always after set_layers, and again after each change. You can't finish before you looked at all of them.",
@@ -27,6 +34,14 @@ extension AgentServer {
     func capturePost(_ given: [String: Any]) async throws -> String {
         guard let desk, let posts else { throw Wrong(text: "Only a job that OpenCam runs can do that.") }
         do { return try await desk.capturePost(given["url"] as? String ?? "", with: posts) } catch let t as JobTrouble { throw Wrong(text: t.text) }
+    }
+
+    func getGif(_ given: [String: Any]) async throws -> String {
+        guard let desk, let gifs else { throw Wrong(text: "Only a job that OpenCam runs can do that.") }
+        do {
+            if let url = given["url"] as? String, !url.isEmpty { return try await desk.getGif(url, with: gifs) }
+            return try await desk.findGifs(given["words"] as? String ?? "", with: gifs)
+        } catch let t as JobTrouble { throw Wrong(text: t.text) }
     }
 
     func checkLayers(_ given: [String: Any]) async throws -> [[String: Any]] {

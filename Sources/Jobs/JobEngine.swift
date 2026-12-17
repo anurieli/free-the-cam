@@ -189,9 +189,12 @@ package final class JobEngine: @unchecked Sendable {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw JobTrouble("Say what to change.") }
         var skill: String?
+        // A job from before the app kept count, or one that was asked for something else and laid things anyway.
+        let laid = store.find(id).flatMap { $0.job.results.isEmpty ? store.laid($0.job) : nil }
         try again(id, from: [.toReview, .done, .stopped, .failed], { job in
             skill = job.skill?.name
             job.changes.append(.init(text))
+            if job.results.isEmpty, job.overlays == nil, laid != nil || job.isFromOverlays { job.overlays = .init() }
             return .init(.change, text)
         }, log: .init(.note, "You said: \(JobStep.clipped(text))", asked: text))
         if let skill { setup.learn(skill, text) }

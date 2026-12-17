@@ -71,7 +71,7 @@ struct SearchField: View {
             }
         }
         .padding(.horizontal, 16).frame(height: 40)
-        .background(.white.opacity(0.14), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.28)))
+        .background(.white.opacity(0.14), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.28)).allowsHitTesting(false))
     }
 }
 

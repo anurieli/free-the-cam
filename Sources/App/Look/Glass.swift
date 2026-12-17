@@ -329,7 +329,7 @@ struct KitTabs<Tag: Hashable>: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(2).background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.16)))
+        .padding(2).background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.16)).allowsHitTesting(false))
     }
 }
 
@@ -343,7 +343,7 @@ struct KitField: ViewModifier {
             content.textFieldStyle(.plain).font(.kit(.body))
         }
         .padding(.horizontal, 12).frame(height: 30)
-        .background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
+        .background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
     }
 }
 
@@ -356,7 +356,7 @@ struct KitBoxStyle: TextFieldStyle {
     func _body(configuration: TextField<Self._Label>) -> some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         return configuration.textFieldStyle(.plain).padding(.horizontal, 9).padding(.vertical, 5)
-            .background(.black.opacity(0.2), in: shape).overlay(shape.strokeBorder(Kit.line))
+            .background(.black.opacity(0.2), in: shape).overlay(shape.strokeBorder(Kit.line).allowsHitTesting(false))
     }
 }
 

@@ -54,6 +54,7 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 | 2026-12-16 | The choice between making it here and getting the whole video was one more thing to decide, and nothing showed whether Claude had read the notes, tags and links. | One way: only the edits the notes ask for. The page before it starts shows every note as Claude gets it, and marks those it can't use. The whole video is its own line under Export. |
 | 2026-12-16 | The first real job made every overlay, and none could be seen. Each lay exactly where and when its note was, under the note's dark box. | Each layer says which note it was made for, and that note goes away as the layer lands. |
 | 2026-12-17 | The first real evening of overlays went wrong in eight ways. | Below, one by one (ARI-715). |
+| 2026-12-17 | A job couldn't get a GIF that a note asked for, and a GIF stood still on the video. | The app fetches it for the job, and plays it (ARI-715). |
 
 ## What went wrong on 2026-12-16, and why it can't again
 
@@ -69,6 +70,8 @@ The first evening that Make Overlays was used on a real take. Each line has a te
 | The cards were soft | They were pictures of made-up cards. Why they looked soft in the preview was never found: the one that was measured had enough pixels | Real posts at twice the size or more, and the app measures every picture |
 | The first bar door covered a box in the middle, and the sides stayed open | It was made in the shape of the recording, 4:3, and the finished frame was wider | The app draws transitions on the finished frame. Every style is tested in every shape, at each corner and edge. Any other graphic for the whole frame is measured against it |
 | The job's page said "No video was made" | The page only knew jobs that make a video file. This one laid its work on the take | The page plays the take with the overlays on it |
+| "Get the whole GIF of Shia LaBeouf" came back as "I couldn't get it" | Jobs are shut off from the internet, and there was no door for GIFs. Behind that was a second fault: OpenCam showed a GIF as its first picture | `get_gif` (`GifTests`, on the real sites too). A GIF is played as a film, and again when it ends |
+| Say what to change did nothing | The thin line around the box was drawn over it, and took every click. Typing was only ever tested in code, never with a click | No line around a box takes clicks. `JobChangeTests` clicks in the box and on the arrow, as a person does |
 
 One thing lay behind most of them: the job said it was done, and nobody had looked. Now it can't finish until it has, and what the app finds by itself isn't left to its word.
 

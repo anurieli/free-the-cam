@@ -125,18 +125,39 @@ private struct ReviewStrip: View {
         let all = jobs.toReview
         VStack(alignment: .leading, spacing: 12) {
             PartTitle(text: "To review", count: "\(all.count)")
-            HStack(alignment: .top, spacing: 10) {
-                ForEach(all.prefix(2)) { r in
-                    Button { jobs.open(r.id) } label: { Tile(file: r.picture, width: 118, height: 210, top: r.version.map { "Version \($0)" }, bottom: r.seconds.map(Home.time)) }
-                        .buttonStyle(.plain).help(r.title).accessibilityLabel("Review \(r.title)")
-                }
-                if let first = all.first {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(first.note ?? first.title).font(.kit(.small)).lineLimit(7)
-                        Button("Review") { jobs.open(first.id) }.buttonStyle(.pill(on: true))
+            // A wide frame in a tall tile would lose its sides, and with them the overlays.
+            if all.prefix(2).contains(where: \.isWide) { rows(all.prefix(2)) } else { tall(all) }
+        }
+    }
+
+    private func rows(_ two: ArraySlice<HomeResult>) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(two) { r in
+                HStack(alignment: .top, spacing: 12) {
+                    Button { jobs.open(r.id) } label: { Tile(picture: r.frame, file: r.picture, width: r.isWide ? 170 : 56, height: 96, bottom: r.seconds.map(Home.time)) }
+                        .buttonStyle(.plain).help(r.title).accessibilityLabel("Show \(r.title)")
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text(r.note ?? r.title).font(.kit(.small)).lineLimit(3)
+                        Button("Review") { jobs.open(r.id) }.buttonStyle(.pill(on: true)).accessibilityLabel("Review \(r.title)")
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 2)
                 }
+            }
+        }
+    }
+
+    private func tall(_ all: [HomeResult]) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            ForEach(all.prefix(2)) { r in
+                Button { jobs.open(r.id) } label: { Tile(picture: r.frame, file: r.picture, width: 118, height: 210, top: r.version.map { "Version \($0)" }, bottom: r.seconds.map(Home.time)) }
+                    .buttonStyle(.plain).help(r.title).accessibilityLabel("Review \(r.title)")
+            }
+            if let first = all.first {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(first.note ?? first.title).font(.kit(.small)).lineLimit(7)
+                    Button("Review") { jobs.open(first.id) }.buttonStyle(.pill(on: true))
+                }
+                .padding(.top, 4)
             }
         }
     }

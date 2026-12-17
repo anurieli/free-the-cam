@@ -94,6 +94,77 @@ final class OverlayGuardTests: XCTestCase {
         } }
     }
 
+    /// The very job of that evening: from before the app kept count, so nothing in it says that it laid anything.
+    @MainActor func testAnOldJobShowsTheTakeToo() async throws {
+        var t = Timeline()
+        t.notes = [note("Like a bar door", 0, 4)]
+        try make(t)
+        try JobStore.change(job.folder) { $0.overlays = nil; $0.state = .toReview; $0.inputs[0].title = "Return in motion." }
+        let id = job.id
+        XCTAssertTrue(now.isOnTake)
+        // Nothing of it there any more.
+        XCTAssertEqual(JobRow.empty(now, laid: 0), "Its overlays aren't on the take any more")
+        XCTAssertNil(JobStore(root: root).laid(now))
+        t.notes = nil
+        var words = Layer(.caption, start: 1, end: 3, by: id)
+        words.box = .init(x: 0.1, y: 0.7, width: 0.8, height: 0.2)
+        words.words = "Hello"
+        var door = Layer(.transition, start: 0, end: 2, by: id)
+        door.transition = .barDoor
+        var other = words
+        (other.id, other.by) = ("theirs", "you")
+        t.layers = [words, other, door]
+        var e = try Edit.load(for: movie)
+        (e.timeline, e.title) = (t, nil)
+        try e.save(for: movie)
+        let laid = try XCTUnwrap(JobStore(root: root).laid(now))
+        XCTAssertEqual(laid.words, "1 transition, 1 caption")
+        XCTAssertEqual(laid.face?.kind, .caption, "The door covers all of it, so it says less")
+        XCTAssertEqual(JobRow.title(now, laid), "Overlays on Return in motion")
+        XCTAssertEqual(JobRow.now(now, laid), "1 transition, 1 caption on your take")
+        XCTAssertEqual(JobStore(root: root).laid(now, had: laid), laid)
+        // The list has a frame of the finished video.
+        let look = JobLook()
+        look.isPaused = true
+        look.take([id: laid])
+        look.want(id)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertNil(look.pictures[id], "Not while recording")
+        look.isPaused = false
+        for _ in 0..<200 where look.pictures[id] == nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNotNil(look.pictures[id])
+        look.take([:])
+        XCTAssertNil(look.pictures[id])
+        // Its page plays it.
+        let page = JobPage(try XCTUnwrap(JobStore.read(job.folder)))
+        await page.read(page.found)
+        await page.showing?.value
+        XCTAssertTrue(page.playsTake)
+        XCTAssertEqual(page.onTake?.words, "1 transition, 1 caption")
+    }
+
+    /// Saying what to change goes to the layers. Claude isn't told to make a video.
+    func testAChangeIsMadeOnTheTake() throws {
+        var t = Timeline()
+        t.notes = [note("A bar door", 0, 4)]
+        try make(t)
+        try JobStore.change(job.folder) { $0.overlays = nil; $0.state = .toReview; $0.session = "s" }
+        let engine = JobEngine(store: JobStore(root: root), setup: .init(isOn: { true }, claude: { URL(fileURLWithPath: "/usr/bin/false") }, tools: { _, _ in { _ in nil } }))
+        try engine.change(job.id, "Make the door slower")
+        engine.quit()
+        XCTAssertNotNil(now.overlays, "Held to looking from now on")
+        XCTAssertEqual(now.overlays?.whole, true)
+        XCTAssertEqual(now.changes.map(\.text), ["Make the door slower"])
+        var asked = now
+        asked.next = .init(.change, "Make the door slower")
+        let said = JobPrompt.text(asked, folder: job.folder, lessons: [], ports: [])
+        for s in ["Make the door slower", "get_layers", "check_layers", "Don't make a video"] { XCTAssertTrue(said.contains(s), s) }
+        XCTAssertFalse(said.contains("new version"))
+        // One that made a video still makes another.
+        asked.results = [.init(version: 1, path: "exports/x")]
+        XCTAssertTrue(JobPrompt.text(asked, folder: job.folder, lessons: [], ports: []).contains("Make a new version"))
+    }
+
     @MainActor func testThePageShowsTheTakeWithThem() async throws {
         var t = Timeline()
         let n = note("A red card", 1, 3)

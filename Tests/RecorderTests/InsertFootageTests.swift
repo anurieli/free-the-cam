@@ -312,3 +312,28 @@ final class InsertFootageTests: XCTestCase {
         try shoot("after")
     }
 }
+
+extension InsertFootageTests {
+    /// A GIF that moves plays through, once. It isn't its first picture for ten seconds.
+    func testAGifMoves() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("insert-\(UUID().uuidString).gif")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let to = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "com.compuserve.gif" as CFString, 4, nil))
+        for i in 0..<4 {
+            let c = try XCTUnwrap(CGContext(data: nil, width: 200, height: 200, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            c.setFillColor(i < 2 ? NSColor.red.cgColor : NSColor.blue.cgColor)
+            c.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+            CGImageDestinationAddImage(to, try XCTUnwrap(c.makeImage()), [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFUnclampedDelayTime: 0.5]] as CFDictionary)
+        }
+        XCTAssertTrue(CGImageDestinationFinalize(to))
+        let e = try await open()
+        defer { e.close() }
+        split(e, at: 10)
+        let total = e.axis.total
+        await e.drop([url], at: .between(e.sections[1].section))
+        XCTAssertEqual(e.axis.total, total + 2, accuracy: 0.05)
+        let media = try XCTUnwrap(e.media), first = try await middle(media, e.timeline, at: 10.3), last = try await middle(media, e.timeline, at: 11.7)
+        XCTAssertGreaterThan(first[0], 180, "\(first)")
+        XCTAssertGreaterThan(last[2], 180, "\(last)")
+    }
+}

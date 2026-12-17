@@ -2,13 +2,23 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.89 (2026-12-17)
+## 1.90 (2026-12-17)
 
 - Drop footage where your take is split, or at its start or end, and it goes in between. Everything after it plays later. Anywhere else on the timeline it lies on top, as before (ARI-720).
 - While you drag, the timeline shows which one it will be: a yellow line with Goes in between, or a dashed outline with Lies on top.
-- What goes in between plays for its own length with its own sound, and a picture for 10 seconds. Trim, move, split or delete it like any part. One Undo takes it out again.
+- What goes in between plays for its own length with its own sound, and a picture for 10 seconds. A GIF plays through once. Trim, move, split or delete it like any part. One Undo takes it out again.
 - It shows as it is: the take's color, mirroring and expanded frame are not put on it, and its silences are not cut as pauses.
 - An export stops and says so when the real file of such a part isn't there, as it does for layers.
+
+## 1.89 (2026-12-17)
+
+- Ask for a GIF or a meme in a note, and Claude gets the real one from GIPHY, Tenor or the web. It moves on your video, and plays again until the note ends (ARI-715).
+- A GIF you add yourself moves too. Before, it stood still on its first picture. See-through parts stay see-through.
+- Say what to change works again: clicks in the box and on its arrow never got through. The same went for the box where you answer Claude. If Claude can't start, it says why under the box, and what you typed stays.
+- A change to overlays is made on your take: Claude moves or remakes what you said, and leaves the rest.
+- In Jobs and on Home, a job with overlays shows a frame of your video with them on it, with a short title like "Overlays on Return in motion". Jobs from before this version do too.
+- Home shows the whole frame of a wide video under To review. It used to cut the sides off, and the overlays with them.
+- For agents: `get_gif`.
 
 ## 1.88 (2026-12-17)
 

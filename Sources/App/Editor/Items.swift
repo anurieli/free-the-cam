@@ -321,7 +321,7 @@ struct ItemRow: View {
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .plate(10)
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(picked ? Color.white : waiting ? .orange : .clear, style: .init(lineWidth: 2, dash: waiting && !picked ? [5, 4] : [])))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(picked ? Color.white : waiting ? .orange : .clear, style: .init(lineWidth: 2, dash: waiting && !picked ? [5, 4] : [])).allowsHitTesting(false))
         .contentShape(Rectangle())
         .onTapGesture {
             let keys = NSEvent.modifierFlags

@@ -15,7 +15,7 @@ Change the order of a take, copy a part of it, or make a part shorter.
 - Blurs, silences, shared screens and words go with the part they are in.
 - A clip, a video or a picture that is dropped on the Picture or Voice row within about 10 points of a split goes in between, and what follows plays later. The start and the end of the take count too. Further away, and on the rows below, it lies on top, as a [layer](layers.md). In a narrow part only the outer thirds count as near, so there is always room to lie on top.
 - While dragging, a yellow line and Goes in between show the place, as when a part is moved.
-- What goes in plays for its own length with its own sound, and a picture for 10 seconds, up to a minute. It fills the frame. It gets no color, mirroring or expanded frame from the take, and its silence is never a pause.
+- What goes in plays for its own length with its own sound, and a picture for 10 seconds, up to a minute. A GIF that moves plays through once. It fills the frame. It gets no color, mirroring or expanded frame from the take, and its silence is never a pause.
 - A clip from the library keeps its id and isn't copied. A file is copied into the project's assets. If the real file isn't there, an export stops and says which one.
 - The recording itself is never changed, and everything can be undone.
 
