@@ -1,3 +1,4 @@
+import Document
 import Interop
 import SwiftUI
 
@@ -235,7 +236,13 @@ struct ClipCard: View {
                 Color.clear.aspectRatio(16 / 9, contentMode: .fit)
                     .overlay { Thumb(url: clip.picture ?? clip.plays) }
                     .overlay(alignment: .topLeading) { if clip.isMade { CornerPill("Made by AI").padding(7) } else if library.hasFootage { CornerPill(clip.sections.first ?? (clip.isTake ? "Take" : "Unsorted")).padding(7) } }
-                    .overlay(alignment: .bottomLeading) { if !clip.usedIn.isEmpty { CornerPill("Used in \(clip.usedIn.count)").padding(7) } }
+                    .overlay(alignment: .bottomLeading) {
+                        HStack(spacing: 5) {
+                            if let n = library.take(clip)?.versions, n > 0 { CornerPill(FilmVersions.label(n)) }
+                            if !clip.usedIn.isEmpty { CornerPill("Used in \(clip.usedIn.count)") }
+                        }
+                        .padding(7)
+                    }
                     .overlay(alignment: .bottomTrailing) { if clip.length > 0 { CornerPill(clockText(clip.length)).padding(7) } }
                     .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous).strokeBorder(.white.opacity(on ? 1 : over ? 0.55 : 0.2), lineWidth: on ? 2 : 1) }

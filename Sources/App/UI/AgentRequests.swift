@@ -28,6 +28,7 @@ extension AppModel {
         case .status: return status(mayRecord)
         case .bring: return await bring(r)
         case .attach: return await attach(r, mayCut)
+        case .saveVersion, .openVersion: return version(r, mayCut)
         case .start, .pause, .resume, .stop:
             // Checked by the program that asks too. This is the one that counts.
             guard mayRecord else { return .no("Recording is off for agents. Only the person can turn on Let agents start recordings, in OpenCam's AI settings.") }
@@ -172,6 +173,31 @@ extension AppModel {
             var out = AgentAnswer("Copied. The original is where it was.")
             out.take = AgentLibrary.id(movie)
             out.project = project ?? AgentLibrary.unsorted
+            return out
+        } catch { return .no(error.localizedDescription) }
+    }
+
+    private func version(_ r: AgentRequest, _ mayCut: Bool) -> AgentAnswer {
+        guard mayCut else { return .no("Editing without asking is off. The person can turn on Let agents edit directly in OpenCam's Settings.") }
+        guard versionAsk == nil, lineUp == nil, window?.attachedSheet == nil, NSApp.modalWindow == nil else { return .no("The person is in the middle of something in OpenCam. Try again later.") }
+        guard let take = library.takes.first(where: { AgentLibrary.id($0.movie) == r.take }) else { return .no("OpenCam hasn't listed that take yet. Try again in a moment.") }
+        let by = String(r.from.prefix(40))
+        do {
+            var out: AgentAnswer
+            if r.what == .saveVersion {
+                let new = try saveVersion(take, name: r.title)
+                say("\(by) saved \(new.name) of \(take.title)")
+                out = AgentAnswer("Saved as \(new.name).")
+                out.version = new.id.uuidString
+            } else {
+                guard let id = r.version, let name = try FilmVersions.load(for: take.movie).versions.first(where: { $0.id == id })?.name else { throw FilmVersions.Problem.gone }
+                let kept = try openVersion(id, of: take)
+                say("\(by) opened \(name) of \(take.title)")
+                out = AgentAnswer("Opened \(name)." + (kept == nil ? "" : " What was there is saved as a version too."))
+                out.version = id.uuidString
+                out.savedFirst = kept?.id.uuidString
+            }
+            out.take = r.take
             return out
         } catch { return .no(error.localizedDescription) }
     }

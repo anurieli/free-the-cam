@@ -189,6 +189,8 @@ final class EditorModel: ObservableObject {
     private(set) var notedAt = Date.distantPast
 
     @Published private(set) var history = History()
+    /// The versions of this take the person saved.
+    @Published var versions = FilmVersions()
     private var dragStart: Timeline?
     private var canSave = true
     private var more: [Edit.More] = []
@@ -224,6 +226,7 @@ final class EditorModel: ObservableObject {
         self.take = take
         self.kits = kits
         self.rooming = rooming ?? RoomJob()
+        versions = (try? FilmVersions.load(for: take.movie)) ?? FilmVersions()
         do {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
@@ -1034,7 +1037,10 @@ final class EditorModel: ObservableObject {
         if case let .layer(id)? = selection, timeline.layer(id) == nil { selection = nil }
         openNewLayers()
         if case let .clip(r)? = selection, !clips.contains(r) { selection = nil }
-        if onlyNotes { return save() }  // the picture and sound are the same, so playback goes on
+        if onlyNotes {  // the picture and sound are the same, so playback goes on
+            save()
+            return
+        }
         if onlyVoice, media != nil, player.currentItem != nil, !original {
             // Heard at once (the preview and the stretches), while the whole voice is made under it.
             save()
@@ -1052,8 +1058,8 @@ final class EditorModel: ObservableObject {
         scroll(to: left)
     }
 
-    private func save() {
-        guard canSave else { return }
+    @discardableResult private func save() -> Bool {
+        guard canSave else { return false }
         do {
             var edit = try Edit.load(for: take.movie)  // the title may have changed
             edit.timeline = timeline
@@ -1062,10 +1068,21 @@ final class EditorModel: ObservableObject {
             edit.finds = finds
             try edit.save(for: take.movie)
             onSaved?()
+            return true
         } catch {
             problem = "Could not save the edit: \(error.localizedDescription)"
+            return false
         }
     }
+
+    /// Everything that was typed or changed, as it goes into a version. nil: it can't be read or saved now, and `problem` says why.
+    func settled() -> Edit? {
+        endGeneral()
+        return save() ? try? Edit.load(for: take.movie) : nil
+    }
+
+    /// Another version was put in place of this edit, so nothing that still ends here may save over it.
+    func stopSaving() { canSave = false }
 
     /// What was undone.
     @discardableResult func undo() -> String? {

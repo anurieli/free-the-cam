@@ -230,6 +230,12 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Make its text smaller or larger | Buttons beside Search | Tested |
 | Find fillers by what is around them, and ums in the sound | Items, under Fillers | Tested, and counted on one real 17-minute take with Claude. Cutting them by ear not checked yet |
 | Undo and redo everything, 10 steps or as many as you set, after quitting too | `Cmd+Z`, `Shift+Cmd+Z` | Tested with a copy of a real take |
+| Save a version of the whole edit, under a name | Save version, or `Cmd+S` | Tested in the editor and on disk. The question for the name not clicked by hand |
+| Open another version, with what was changed saved first, and the playhead where it was | The versions menu in an open take | Tested, pictures of it looked at, the menu not clicked by hand |
+| Rename or delete a version. Deleting asks first, and it goes to the Trash | The same menu | Saving tested, menu and question built |
+| See how many versions a take has | Its card in All footage and the Cutting room | Counting tested, a picture of All footage looked at |
+| Keep every recording a version needs when unused parts are cleaned up | By itself | Tested |
+| Claude lists, saves and opens versions | `list_versions`, `save_version`, `switch_version` | Listing and refusing tested. Not run from Claude itself |
 | Delete a part outright | `Delete` | Tested |
 | Move unused parts to the Trash | Clean up unused parts | Finding them tested, button built |
 | Export a raw package for an editor | Export | Files tested, also that they fill a vertical frame, not yet opened in other editing programs |
@@ -499,6 +505,15 @@ Open a take to edit it. Edits save themselves, and your recording is never chang
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
 - **Switch cameras** (`1`, `2`): With a second camera added, an Angle lane shows which one plays. Click a part of the timeline and press 1 or 2 to choose its camera. With nothing selected, 1 or 2 switches from the playhead until the next switch. Your voice always stays the mic OpenCam recorded.
 - **Back to recording** (`R`): Goes back to the camera. Press it again to start a new take.
+
+#### Versions
+
+Keep the film as it is now, then try something else. You can go back and forth. Your recording is never copied or changed.
+
+- **Save a version** (`Cmd S`): Click Save version at the top of an open take, and give it a name if you like. It keeps everything you did: cuts, cuts in the transcript, notes, layers, color, sound, the frame and added parts.
+- **Go to another version**: Click 3 versions at the top, then the one you want. If you changed something since you last saved, that is saved first, as Autosave before switching. Each version has its own undo steps. The take keeps its name.
+- **Rename or delete a version**: In the same menu, under Rename and Delete. A deleted version goes to the Trash. The film you have open and your other versions stay.
+- **Where you see versions**: A take with versions says how many, like 3 versions, on its picture in All footage and in the Cutting room. The v2 in the other corner is something else: the newest video you exported.
 
 #### Add and move parts
 
@@ -819,6 +834,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 The last few versions. The full list is in the changelog on GitHub.
 
 - **Version 1.89**: Ask for a GIF in a note, and Claude puts the real one on your video, moving. Say what to change on a job takes your clicks again, and changes the overlays on your take. Jobs and Home show a frame with the overlays on it.
+- **Version 1.88**: Versions of a film. Click Save version, try something else, and go back whenever you want. Nothing is lost when you switch, and All footage says how many versions a take has.
 - **Version 1.87**: The handles between the parts of the editor are easy to see now: between the words and the video, beside the Footage panel, and above the timeline. They light up under the mouse. Drag one to resize, double-click it for the usual size.
 - **Version 1.86**: Projects are folders at the top of the Cutting room. All Takes shows everything you filmed, and you drag takes onto a folder to move them.
 - **Version 1.85**: Transitions: tag a note Transition, pick Bar door, Fade, Blur or Push in, and it opens the whole film. Claude shows the real post when you ask for a tweet, and has to look at your video with its overlays before it can say it is done.

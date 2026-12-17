@@ -12,6 +12,14 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Home shows the whole frame of a wide video under To review. It used to cut the sides off, and the overlays with them.
 - For agents: `get_gif`.
 
+## 1.88 (2026-12-17)
+
+- Versions of a film. Click Save version at the top of an open take, or press Cmd S, and everything you did is kept: cuts, notes, layers, color, sound, the frame and added parts (ARI-717).
+- The menu beside it lists your versions with their names and times. Click one to open it. What you changed since is saved first, so nothing is lost. Rename and delete are there too.
+- A take says how many versions it has, like 3 versions, in All footage and in the Cutting room.
+- Clean up unused parts leaves every recording that a saved version needs.
+- For agents: `list_versions`, `save_version` and `switch_version`.
+
 ## 1.87 (2026-12-17)
 
 - The handles that resize the editor are easy to see: between the words and the video, between the video and Footage, and above the timeline. They light up under the mouse and while you drag, and there is more room to grab them (ARI-718).

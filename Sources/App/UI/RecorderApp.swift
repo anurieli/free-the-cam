@@ -30,6 +30,7 @@ struct RecorderApp: App {
                 ImportMenu(model: model)
                 Button("Library") { model.go(.all) }.keyboardShortcut("l").help(HelpCatalog.tip("The Library"))
             }
+            CommandGroup(replacing: .saveItem) { SaveVersionItem(model: model) }
             CommandGroup(replacing: .undoRedo) {
                 UndoMenu(model: model)
             }
@@ -114,6 +115,15 @@ private struct TimelineMenu: View {
             if let edit { Divider(); PictureMenu(model: model, edit: edit) }
         }
         .disabled(edit == nil && !model.isTaking)
+    }
+}
+
+/// Edits save themselves, so Cmd S keeps a version.
+private struct SaveVersionItem: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Button("Save Version...") { model.askToSaveVersion() }.keyboardShortcut("s").disabled(model.edit == nil || model.isTaking).help(HelpCatalog.tip("Save a version"))
     }
 }
 

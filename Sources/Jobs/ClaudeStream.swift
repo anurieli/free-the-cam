@@ -137,7 +137,7 @@ package struct ClaudeStream {
                 "apply_cuts": "Cut \(parts(n("cuts")))", "restore": "Put back \(parts(n("parts")))", "add_stars": "Marked good moments", "rename_take": "Renamed the take", "get_notes": "Read your notes", "add_note": "Wrote a note on the picture",
                 "get_color": "Looked at the color", "set_color": "Changed the color", "get_job": "Looked at this job", "list_jobs": "Looked at your jobs",
                 "get_layers": "Looked at what lies over the take", "set_layers": n("layers") == 0 ? "Took its layers off the take" : "Laid \(n("layers") == 1 ? "1 layer" : "\(n("layers")) layers") over the take",
-                "check_layers": "Looked at its overlays on your video", "capture_post": "Took a picture of a post or page", "get_gif": "Looked for a GIF",
+                "list_versions": "Looked at the take's versions", "check_layers": "Looked at its overlays on your video", "capture_post": "Took a picture of a post or page", "get_gif": "Looked for a GIF",
                 "make_clip": "Asked for a clip made with AI", "show_clips": "Showed you \(clips(n("clips")))", "list_ideas": "Looked at your ideas", "get_idea": "Read one of your ideas",
             ]
             return step(.command, titles[name] ?? "Used \(name.replacingOccurrences(of: "_", with: " "))", Self.json(input))
