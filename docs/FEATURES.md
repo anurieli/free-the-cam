@@ -222,6 +222,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Agents show real posts](features/editing/overlays.md) | `capture_post`: a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, for a job's overlays. No account | Built, tested on one real post of each |
 | [Agents get real GIFs](features/editing/overlays.md) | `get_gif`: finds a GIF or a meme on GIPHY and Tenor, or takes the one on a page, for a job's overlays. It moves, and plays again when it ends | Built, tested on the real sites |
 | [Agents get real sounds](features/editing/overlays.md) | `find_sound`: finds a line or an effect on Myinstants and YouTube, or takes it from a link, and keeps only the words asked for. `check_layers` measures it against your voice | Built, tested on the real sites and in a real job |
+| [Agents get anything from the web](features/jobs.md) | `download`: any public page, picture, video or sound, fetched by the app. Nothing can be sent | Built, tested |
 | [Agents look at their work](features/editing/overlays.md) | `check_layers`: the finished video's own frames with the layers on them, and what the app finds wrong | Built, tested |
 | [Agents search your footage](features/editing/agents.md) | `search_footage`: Claude looks through your own clips first, by title, tag and what was said. It never gets a file's place | Built, tested |
 | [Agents edit](features/editing/agents.md) | Let agents edit directly. What Claude cut is in Items, with one button to undo it all | Built |

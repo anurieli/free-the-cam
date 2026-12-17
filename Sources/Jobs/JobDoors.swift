@@ -2,6 +2,7 @@ import Foundation
 
 /// The only way out of a job to the internet: a small go-between in the app, that a job's processes must use because the sandbox refuses everything else.
 /// It passes on secure connections to the places on its list, and nothing else. It can't see what is in them.
+/// For any other place it asks itself: a program that wants `http://…` gets what the app downloaded from there, safely. So anything can be fetched, and nothing can be sent.
 package final class JobDoor: @unchecked Sendable {
     /// Claude itself: thinking, and keeping its sign-in. Only Claude Code's own process can reach this door.
     package static let claude = ["api.anthropic.com", "platform.claude.com"]
@@ -13,15 +14,19 @@ package final class JobDoor: @unchecked Sendable {
     private let allowed: Set<String>
     private let refused: @Sendable (String) -> Void
     private let reach: @Sendable (String) -> Int32
+    private let web: Web?
     private let lock = NSLock()
     private var open: Set<Int32> = []
     private var shut = false
 
-    /// `refused` hears which place was asked for. `reach` connects; tests give another.
-    package init(_ allowed: [String], refused: @escaping @Sendable (String) -> Void = { _ in }, reach: @escaping @Sendable (String) -> Int32 = JobDoor.connect) throws {
+    package typealias Web = @Sendable (URL) async throws -> JobWeb.Got
+
+    /// `refused` hears which place was asked for. `reach` connects; tests give another. `web` downloads from any place. nil: only the list.
+    package init(_ allowed: [String], web: Web? = nil, refused: @escaping @Sendable (String) -> Void = { _ in }, reach: @escaping @Sendable (String) -> Int32 = JobDoor.connect) throws {
         self.allowed = Set(allowed.map { $0.lowercased() })
         self.refused = refused
         self.reach = reach
+        self.web = web
         let listener = socket(AF_INET, SOCK_STREAM, 0)
         self.listener = listener
         var here = sockaddr_in(sin_len: UInt8(MemoryLayout<sockaddr_in>.size), sin_family: sa_family_t(AF_INET), sin_port: 0, sin_addr: in_addr(s_addr: inet_addr("127.0.0.1")), sin_zero: (0, 0, 0, 0, 0, 0, 0, 0))
@@ -81,9 +86,10 @@ package final class JobDoor: @unchecked Sendable {
         }
         let first = String(decoding: head.prefix { $0 != 13 }, as: UTF8.self).split(separator: " ")
         func say(_ text: String) { _ = text.withCString { send(s, $0, strlen($0), 0) } }
+        if let web, first.count >= 2, first[0] != "CONNECT" { return download(String(first[0]), String(first[1]), head, web, s) }
         guard first.count >= 2, let place = Self.place(String(first[1]), connect: first[0] == "CONNECT"), first[0] == "CONNECT", allowed.contains(place) else {
             if first.count >= 2 { refused(Self.place(String(first[1]), connect: first[0] == "CONNECT") ?? String(first[1].prefix(200))) }
-            return say("HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nA background job can't reach this place. Don't try other ways. Go on without it, and say so in the summary.\n")
+            return say("HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n\(web == nil ? "A background job can't reach this place. Don't try other ways. Go on without it, and say so in the summary." : "Only downloads, and only through OpenCam. Ask for the same address with http:// in place of https://, or use the download tool. OpenCam gets it over a secure connection. Nothing can be sent, uploaded or posted.")\n")
         }
         let far = reach(place)
         guard far >= 0 else { return say("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n") }
@@ -97,6 +103,47 @@ package final class JobDoor: @unchecked Sendable {
         }
         Self.pass(s, far)
         back.wait()
+    }
+
+    /// The app asks for it, with a request of its own. Of what the program wrote only the address counts: no body, no headers, no other method.
+    private func download(_ method: String, _ address: String, _ head: Data, _ web: @escaping Web, _ s: Int32) {
+        func say(_ status: String, _ text: String) { _ = "HTTP/1.1 \(status)\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n\(text)\n".withCString { send(s, $0, strlen($0), 0) } }
+        let lines = String(decoding: head, as: UTF8.self).lowercased().components(separatedBy: "\r\n").dropFirst()
+        let carries = lines.contains { $0.hasPrefix("transfer-encoding:") || ($0.hasPrefix("content-length:") && Int($0.dropFirst(15).trimmingCharacters(in: .whitespaces)) != 0) }
+        guard method == "GET" || method == "HEAD", !carries else {
+            refused("\(URL(string: address)?.host ?? "a place") to send something")
+            return say("405 Method Not Allowed", "Only downloads. Nothing can be sent, uploaded or posted.")
+        }
+        guard address.lowercased().hasPrefix("http://"), let url = try? JobWeb.place(address) else {
+            refused(Self.place(address, connect: false) ?? String(address.prefix(200)))
+            return say("403 Forbidden", "Only a place on the internet can be opened, with an address under \(JobWeb.longest) characters.")
+        }
+        final class Box: @unchecked Sendable { var got: Result<JobWeb.Got, Error>? }
+        let box = Box(), done = DispatchSemaphore(value: 0)
+        Task.detached {
+            do { box.got = .success(try await web(url)) } catch { box.got = .failure(error) }
+            done.signal()
+        }
+        done.wait()
+        switch box.got {
+        case let .success(got):
+            defer { try? FileManager.default.removeItem(at: got.file) }
+            guard let file = try? FileHandle(forReadingFrom: got.file) else { return say("502 Bad Gateway", "It couldn't be opened.") }
+            defer { try? file.close() }
+            let type = got.type.filter { $0.isASCII && !$0.isNewline }
+            _ = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(got.size)\r\nConnection: close\r\n\r\n".withCString { send(s, $0, strlen($0), 0) }
+            guard method == "GET" else { return }
+            while let part = try? file.read(upToCount: 262_144), !part.isEmpty {
+                var sent = 0
+                while sent < part.count {
+                    let n = part.withUnsafeBytes { send(s, $0.baseAddress! + sent, part.count - sent, 0) }
+                    guard n > 0 else { return }
+                    sent += n
+                }
+            }
+        case let .failure(e): say("502 Bad Gateway", (e as? JobTrouble)?.text ?? e.localizedDescription)
+        case nil: say("502 Bad Gateway", "It didn't work.")
+        }
     }
 
     /// `name:443`, or the place in a web address that isn't secure, which is never passed on.

@@ -158,7 +158,6 @@ package extension JobDesk {
     func getSound(_ address: String, _ part: SoundFinder.Part, with finder: SoundFinder) async throws -> String {
         guard mine != nil else { throw JobTrouble("Only a job that OpenCam runs can do that.") }
         let found = try open(nil), url = try GifFinder.place(address)
-        guard Self.knows(address, found) else { throw JobTrouble("You can only fetch what the person named, or what a search found. Call find_sound with words first, and give the url exactly as it came back.") }
         if let a = part.start, let b = part.end, b <= a { throw JobTrouble("end has to be after start.") }
         let site = url.host ?? "the web", step = UUID().uuidString, began = Date(), asked = address + (part.says.map { "\nsays: \($0)" } ?? "")
         try JobLog.add(.init(.tool, "Getting a sound from \(site)", step: step, asked: asked, open: true), to: found.log)
