@@ -15,6 +15,8 @@ struct StageLayout: Layout {
     var kind: Kind, gap = Kit.gap
     /// How wide the side is, or the picture when it's tall.
     var column: Double
+    /// The width the person dragged it to. It stays within the window.
+    var picked: Double?
 
     private func frames(_ views: Subviews, _ size: CGSize) -> [(LayoutSubview, CGRect)] {
         func height(_ slot: Slot, _ width: Double) -> Double {
@@ -25,7 +27,7 @@ struct StageLayout: Layout {
         let w = Double(size.width), h = Double(size.height)
         let top = has(.top) ? height(.top, w) : 0, y = top > 0 ? top + gap : 0
         out[.top] = CGRect(x: 0, y: 0, width: w, height: top)
-        let side = has(.side) ? min(column, w / 2) : 0, rest = side > 0 ? w - side - gap : w
+        let side = has(.side) ? kind == .wide ? min(max(picked ?? column, EditorColumns.least), w / 2) : min(column, w / 2) : 0, rest = side > 0 ? w - side - gap : w
         switch kind {
         case .record, .wide:
             let tools = has(.tools) ? height(.tools, w) : 0, bottom = h - (tools > 0 ? tools + gap : 0)
@@ -42,7 +44,8 @@ struct StageLayout: Layout {
             }
         case .tall:
             // As tall as there is room for, with the play bar under it, so a big window has a big picture.
-            let picture = min(max(column, (h - y - 56) * 9 / 16), w * (column < 300 ? 0.5 : 0.4)), left = w - picture - gap
+            let usual = min(max(column, (h - y - 56) * 9 / 16), w * (column < 300 ? 0.5 : 0.4))
+            let picture = picked.map { min(max($0, EditorColumns.least), w * 0.6) } ?? usual, left = w - picture - gap
             let tools = has(.tools) ? height(.tools, left) : 0, lane = has(.lane) ? height(.lane, left) : 0
             let bottom = h - (tools > 0 ? tools + gap : 0)
             out[.picture] = CGRect(x: left + gap, y: y, width: picture, height: max(0, h - y))
