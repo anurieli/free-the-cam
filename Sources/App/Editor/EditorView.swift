@@ -9,18 +9,30 @@ struct EditorView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var edit: EditorModel
     @Environment(\.fit) private var fit
+    @AppStorage(EditorColumns.words) private var words = 0.0
+    @AppStorage(EditorColumns.tall) private var tall = 0.0
+    @AppStorage(EditorColumns.panel) private var panel = 0.0
 
     var body: some View {
-        let kind = Self.kind(edit)
-        StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: Self.column(kind, fit)) {
+        let kind = Self.kind(edit), picked = kind == .tall ? tall : words
+        StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: Self.column(kind, fit), picked: picked > 0 ? picked : nil) {
             EditorHeader(model: model, edit: edit).stage(.top)
             side(kind).stage(.side)
-            HStack(spacing: gap) {
-                VStack(spacing: 8) {
-                    picture.tourStop(.editorPicture)
-                    PlayBar(edit: edit)
+            Group {
+                if kind == .tall {
+                    video.modifier(ColumnGrip(EditorColumns.tall, edge: .leading, gap: gap))
+                } else {
+                    GeometryReader { geo in
+                        HStack(spacing: gap) {
+                            video
+                            if edit.showsInspector {
+                                InspectorPanel(model: model, edit: edit)
+                                    .frame(width: EditorColumns.panel(panel, usual: max(220, 320 * fit), room: geo.size.width, gap: gap))
+                                    .modifier(ColumnGrip(EditorColumns.panel, edge: .leading, gap: gap))
+                            }
+                        }
+                    }
                 }
-                if kind == .wide, edit.showsInspector { InspectorPanel(model: model, edit: edit).frame(width: max(220, 320 * fit)) }
             }
             .stage(.picture)
             EditTimeline(edit: edit) { model.recordMore() }.glass().tourStop(.timeline).stage(.lane)
@@ -31,11 +43,18 @@ struct EditorView: View {
 
     private var gap: Double { Kit.gap * max(fit, 0.7) }
 
+    private var video: some View {
+        VStack(spacing: 8) {
+            picture.tourStop(.editorPicture)
+            PlayBar(edit: edit)
+        }
+    }
+
     @ViewBuilder private func side(_ kind: StageLayout.Kind) -> some View {
         if kind == .tall {
             WithInspector(model: model, edit: edit, gap: gap) { ItemsPanel(model: model, edit: edit).tourStop(.panel) }
         } else {
-            ItemsPanel(model: model, edit: edit).tourStop(.panel)
+            ItemsPanel(model: model, edit: edit).tourStop(.panel).modifier(ColumnGrip(EditorColumns.words, edge: .trailing, gap: gap))
         }
     }
 

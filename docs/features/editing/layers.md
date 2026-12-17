@@ -12,7 +12,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 - The panel is beside the words on a vertical take and beside the picture on a horizontal one. It has only what that kind can change.
 - What's inside a graphic was made by Claude, and the app says so: to change it, ask Claude, which makes that one clip again.
 - A caption has its words beside its clip. Once its words or style are changed, the clip is out of date, and the app writes the words itself in a plain version of the style.
-- Layers are listed by who added them, in Items and in the panel. Take back all removes everything one job added, in one Undo. Cuts, and what anyone else added, stay.
+- Layers are listed by who added them, in Items and in the panel. Take back all removes everything one job added, in one Undo, and brings back the notes it was made for. Cuts, and what anyone else added, stay.
 - Layers follow the recording, as notes and masks do: a cut hides the part it covers, and moving, copying, inserting and recording over carry them along.
 - The preview and the export are drawn by the same code.
 - A file that isn't there shows as Missing, with the reason and what to do. Export stops and says which layer it is. It never puts a small preview copy in a video.
@@ -24,13 +24,15 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 - What is dropped is copied into the project's assets, once, also when it has another name. The original stays. Undo takes it off the video and leaves it in the assets.
 - Files dropped together come one after another, in one Undo. What the app can't show is left out, and it says so.
 - A clip from the library that is dropped keeps its id and isn't copied.
-- The panel says what the next clip will cover before anything is clicked: the words that are selected, the B-roll that is selected (then it's swapped), or the sentence at the playhead. A part that was cut or added can't be covered.
+- Cover lays a clip over the words that are selected, takes the place of the B-roll that is selected, or else covers the sentence at the playhead. A part that was cut or added can't be covered, and a click says so.
+- The clips get the panel. Nothing explains itself in a line that is always there: the help is behind the ? at the top, the tags are one row that scrolls sideways, Cover is on the clip's picture, and a running job is one line.
+- The words, the video and the panel are resized with a handle between them, like the one above the timeline. Sizes stay from take to take, no part gets too narrow to use, and a double-click puts back the usual size.
 - Dragging a clip onto the words marks the sentence it would cover. Nothing else that is dragged there is taken.
 - One sentence has one clip over the same seconds: another takes its place. A clip that is shorter than the sentence covers its first part, and the app says so. It never loops or slows down.
 - A clip that was found by its words starts at the moment they were said.
 - The panel plays from the small preview when the drive is out. An export wants the original, and names the drive before it starts.
 - Laying a clip over a take adds the take to the clip's Used in. When the last one goes, or the take is trashed, it's taken off. If Footage is too old for that, or isn't there, the layer works all the same.
-- **Nothing fits? Make one** comes after the person's own footage, never before it. It shows the likely cost before the click, and that the person's KIE credits pay it. It starts a [job](../jobs.md), so it's off until Let Claude work in the background is on. With no KIE key it says where to set one.
+- **Nothing fits? Make one**, the sparkles beside the search, comes after the person's own footage, never before it. It shows the likely cost before the click, and that the person's KIE credits pay it. It starts a [job](../jobs.md), so it's off until Let Claude work in the background is on. With no KIE key it says where to set one.
 - A clip made with AI always says Made by AI, in the panel and in the Library. Make Another makes a new one in the same place, and the old one stays in the Library.
 
 ## How to
@@ -43,7 +45,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 6. To show a picture or a video of your own, drag it from Finder onto the picture or the timeline. Drag it to move it. It is also under Footage, Assets.
 7. To cover a sentence, click Footage at the top, then drag a clip onto the sentence. Or click a word, then Cover.
 8. To put another clip there, select it and click Swap Clip.
-9. If nothing fits, click Nothing fits? Make one, say what it should show, and check the cost.
+9. If nothing fits, click the sparkles beside the search, say what it should show, and check the cost.
 10. A caption's Style row offers Editorial (the default for new captions: Inter SemiBold with a warm gold Instrument Serif Italic accent), Magazine (Plus Jakarta Sans with Playfair Display Italic), Soft pill (Manrope Bold, the accent word on a yellow pill) and Warm serif (DM Sans with peach Fraunces Italic), plus the old Clean, Big and Glow serif. Numbers get the accent by themselves, and `*word*` marks the one key word. Sentence case, a soft shadow only.
 11. A caption's Stacked checkbox builds its words line by line as you say them: big on numbers and the key word, the rest smaller, and the words still to come faded until spoken. Editorial stays the default style.
 
@@ -61,6 +63,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 | 2026-12-15 | Nobody could see which clips were already in a video. | In this video, Not used yet, and Used in, which Footage keeps in the clip's own note. |
 | 2026-12-15 | A made clip could cost money by surprise, or be taken for real footage. | The cost before the click, the job's limit checked by the app and not by Claude, and Made by AI wherever it shows. |
 | 2026-12-16 | Only Claude could put a picture or a file over a take, and the footage panel closed with each take. | Drop files on the picture, the timeline or the panel, with the project's own assets. The panel opens from the top bar and stays (ARI-705). |
+| 2026-12-17 | The help, the tags, what is covered and Make one left a sliver for the clips, and the panel could not be made wider. | All of that is behind a ?, on one row or on the clip. Handles resize the words, the video and the panel (ARI-713). |
 | 2026-12-17 | Captions only had system fonts and looked plain next to our edits. | Caption font kits come from the AI jobs reel edit (Dec 15): elegant open fonts, sentence case, soft shadow, accent only on numbers and the key word. |
 | 2026-12-17 | Flat captions did not give the short, punchy lines of our edits their weight. | Stacked captions from the AI jobs reel edit (Ariel, Dec 15 and 17): a checkbox per caption, Editorial stays the default. |
 
@@ -81,5 +84,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics and sou
 B-roll: `Cover.swift` in `Editing` is a clip laid over a sentence. In the app, `EditorModel+Broll.swift` decides what it covers, `FootagePanel.swift` is the panel and what a job that makes a clip is asked, and the drop is in `TranscriptView.swift`. `AppModel+Covers.swift` gives layers their files and keeps Used in, and `MadeClips.swift` reads the jobs' clips. Tests: `CoverTests`, `LibraryCoverTests`, `BrollEditorTests`.
 
 Dropping: `ProjectAssets.swift` in `Document` keeps the files, `EditorModel+Assets.swift` is the drops and where each thing goes, and `Timeline.place` in `Layers.swift` finds the 10 seconds. Tests: `DropTests`.
+
+Sizes: `EditorColumns.swift` has the widths and the handle, and `StageLayout` keeps them within the window. Tests: `ColumnTests`.
 
 Tests of layers: `LayerTests`, `LayerRenderTests`, `LayerEditorTests`, `AgentTests.testLayers`, and `LayerSpeedTests`, which prints numbers when `LAYER_SPEED` is set.

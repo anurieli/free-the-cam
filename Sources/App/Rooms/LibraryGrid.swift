@@ -135,19 +135,21 @@ private struct FilterMenu: View {
 struct SectionPills: View {
     @ObservedObject var library: LibraryModel
     let place: LibraryPlace
-    /// In the Cutting room's panel: fewer, and Not used yet is always there.
+    /// In the Cutting room's panel: one row that scrolls sideways, and Not used yet is always there.
     var small = false
 
     var body: some View {
-        let sections = library.sections(place, most: small ? 3 : 7)
+        let sections = library.sections(place, most: small ? 40 : 7)
         if library.hasFootage, !library.isOld, !library.clips.isEmpty {
-            Flow(spacing: 6, line: 6) {
-                pill("All", library.total(place), on: library.filter.section == nil) { library.filter.section = nil }
-                if place == .broll || small { Button("Not used yet") { library.filter.unused.toggle() }.buttonStyle(.pill(on: library.filter.unused)).howTo("Not used yet") }
-                ForEach(sections, id: \.name) { s in
-                    pill(s.name, s.count, on: library.filter.section == s.name) { library.filter.section = library.filter.section == s.name ? nil : s.name }
-                }
-            }
+            if small { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) { pills(sections) } } } else { Flow(spacing: 6, line: 6) { pills(sections) } }
+        }
+    }
+
+    @ViewBuilder private func pills(_ sections: [(name: String, count: Int)]) -> some View {
+        pill("All", library.total(place), on: library.filter.section == nil) { library.filter.section = nil }
+        if place == .broll || small { Button("Not used yet") { library.filter.unused.toggle() }.buttonStyle(.pill(on: library.filter.unused)).howTo("Not used yet") }
+        ForEach(sections, id: \.name) { s in
+            pill(s.name, s.count, on: library.filter.section == s.name) { library.filter.section = library.filter.section == s.name ? nil : s.name }
         }
     }
 

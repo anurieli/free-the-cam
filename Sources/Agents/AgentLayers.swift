@@ -27,7 +27,8 @@ package extension AgentNote {
                 new.append(l)
             }
             guard !new.isEmpty || others.count != (t.layers ?? []).count else { return 0 }
-            t.layers = others + new
+            t.removeLayers(by: job)
+            t.addLayers(new)
             return max(new.count, 1)
         }
 
@@ -56,7 +57,8 @@ enum LayerReader {
     Never show on-screen text that repeats a caption already showing, such as the same words at the top and the bottom. \
     Over full-screen B-roll, captions keep running, centered in the lower middle. For 2 or 3 lines that should land alone, a text-only card is fine. \
     Visuals back the words: when a company, number, article or event is named, prefer its real logo or a screenshot of the real source, never a rebuilt fake. \
-    broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide.
+    broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide. \
+    note: the id of the person's note it was made for, as given to you or by get_notes. That note then leaves the picture, since the layer takes its place. Say it on every layer made for a note, and only when the note is fully done.
     """
 
     static func layers(_ given: Any?, job: String, length: Double, near movie: URL) throws -> [Layer] {
@@ -96,6 +98,7 @@ enum LayerReader {
             case .broll: guard (l.clip?.isEmpty == false) != (l.asset != nil) else { throw wrong("B-roll needs clip, the library's id, or asset. One of them.") }
             default: guard l.asset != nil else { throw wrong("a \(kind.rawValue) needs asset.") }
             }
+            if raw["note"] != nil, l.note == nil { throw wrong("note is the id of the note it was made for, from get_notes.") }
             if let clip = l.clip, clip.contains("/") { throw wrong("clip is the library's id, not a path.") }
             l.by = job
             return l

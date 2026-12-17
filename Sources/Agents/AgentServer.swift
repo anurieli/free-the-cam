@@ -301,7 +301,7 @@ package final class AgentServer {
         let words = kit(), placed = (take.timeline.notes ?? []).sorted { $0.start < $1.start }
         let used = words.used(by: placed.compactMap { $0.tag?.rawValue }).map { ["id": $0.id, "name": words.name($0.id), "meaning": $0.meaning] }
         return text(["take": take.id, "general": words.exportedGeneral(take.timeline), "tags": used, "notes": placed.map { n -> [String: Any] in
-            var out: [String: Any] = ["text": n.text, "start": r(n.start), "x": r(n.x), "y": r(n.y), "w": r(n.width), "h": r(n.height)]
+            var out: [String: Any] = ["id": n.id.uuidString, "text": n.text, "start": r(n.start), "x": r(n.x), "y": r(n.y), "w": r(n.width), "h": r(n.height)]
             if let end = n.end { out["end"] = r(end) }
             if let tag = n.tag { out["tag"] = tag.rawValue }
             if let link = n.link { out["link"] = link }

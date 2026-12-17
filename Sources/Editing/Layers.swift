@@ -87,8 +87,22 @@ package extension Timeline {
 
     mutating func removeLayers(_ ids: Set<String>) { layers?.removeAll { ids.contains($0.id) } }
 
-    /// Everything one job added that is still there.
-    mutating func removeLayers(by job: String) { layers?.removeAll { $0.by == job } }
+    /// Everything one job added that is still there. The notes its layers took the place of come back.
+    mutating func removeLayers(by job: String) {
+        for note in (layers ?? []).filter({ $0.by == job }).compactMap(\.answered) where !(notes ?? []).contains(where: { $0.id == note.id }) { addNote(note) }
+        layers?.removeAll { $0.by == job }
+    }
+
+    /// Adds a job's layers. A note one of them was made for has done its work, and would cover it: the layer keeps it, and it leaves the picture.
+    mutating func addLayers(_ new: [Layer]) {
+        let old = notes ?? [], done = Set(new.compactMap(\.note))
+        layers = (layers ?? []) + new.map { l in
+            var l = l
+            l.answered = old.first { $0.id == l.note }
+            return l
+        }
+        for n in old where done.contains(n.id) { removeNote(n.id) }
+    }
 
     /// Who added layers, the person first, then jobs in the order their first layer comes.
     var layerOwners: [(by: String, layers: [Layer])] {

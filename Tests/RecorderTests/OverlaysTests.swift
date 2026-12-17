@@ -51,7 +51,7 @@ final class OverlaysTests: XCTestCase {
         XCTAssertTrue(s.contains("12.5 to 15.0 seconds: Logo of the shop\n"), "in the recording, whatever is cut: \(s)")
         XCTAssertEqual(brief.sent.count, 3)
         for item in brief.sent {
-            for part in [item.times, item.text, item.tagName, item.meaning, item.link, item.placement?.name, item.place].compactMap({ $0 }) where !part.isEmpty { XCTAssertTrue(s.contains(part), part) }
+            for part in [item.times, item.text, item.id.uuidString, item.tagName, item.meaning, item.link, item.placement?.name, item.place].compactMap({ $0 }) where !part.isEmpty { XCTAssertTrue(s.contains(part), part) }
         }
         for part in ["Tag: Logo. Show a logo here.", "Link: https://example.com/logo", "Beside me", "top left (x 0.02", "Tag: Zoom", "20.2", "Keep it calm", "set_layers", "only what is asked for"] { XCTAssertTrue(s.contains(part), part) }
         XCTAssertLessThan(try XCTUnwrap(s.range(of: "Logo of")).lowerBound, try XCTUnwrap(s.range(of: "Second")).lowerBound)

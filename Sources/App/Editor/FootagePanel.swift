@@ -14,30 +14,42 @@ struct FootagePanel: View {
     @State private var tab: Tab
     @State private var over = false
     @State private var making: Bool
+    @State private var tipping: Bool
 
     enum Tab { case all, assets, mine }
 
-    /// `tab` and `making`: for pictures of the panel.
-    init(model: AppModel, edit: EditorModel, library: LibraryModel, jobs: JobCenter, tab: Tab = .all, making: Bool = false) {
+    /// `tab`, `making` and `tipping`: for pictures of the panel.
+    init(model: AppModel, edit: EditorModel, library: LibraryModel, jobs: JobCenter, tab: Tab = .all, making: Bool = false, tipping: Bool = false) {
         self.model = model
         self.edit = edit
         self.library = library
         self.jobs = jobs
         _tab = State(initialValue: tab)
         _making = State(initialValue: making)
+        _tipping = State(initialValue: tipping)
     }
 
     var body: some View {
         let used = edit.usedClips
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("Footage").font(.kit(.title))
+                Text("Footage").font(.kit(.title)).howTo("Footage beside the editor")
+                // The help is out of the clips' way, and shows at once.
+                Button { model.explain("Footage beside the editor") } label: { Image(systemName: "questionmark") }.buttonStyle(.round(20)).focusable(false)
+                    .onHover { tipping = $0 }.accessibilityLabel("How this works").accessibilityHint(tip)
                 if edit.copying > 0 { ProgressView().controlSize(.mini).help("Copying into the project's assets.") }
                 Spacer(minLength: 0)
                 Button { edit.toggleFootage() } label: { Image(systemName: "xmark") }.buttonStyle(.round(22)).focusable(false).help("Closes the library.").accessibilityLabel("Close")
             }
-            .howTo("Footage beside the editor")
-            if tab != .assets { CoverLine(edit: edit, head: edit.playing ? .still : edit.head) }
+            .zIndex(1)
+            .overlay(alignment: .topLeading) {
+                if tipping {
+                    Text(tip).font(.kit(.small)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                        .background(Color(hex: 0x1a1c22), in: RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous).strokeBorder(Kit.line) }
+                        .offset(y: 30).allowsHitTesting(false)
+                }
+            }
             KitTabs(tabs: [(.all, "All footage"), (.assets, "Assets \(edit.assets.count)"), (.mine, "In this video \(used.count)")], picked: $tab)
             switch tab {
             case .all: all
@@ -45,8 +57,6 @@ struct FootagePanel: View {
             case .mine: inThisVideo(used)
             }
             TakeJobs(model: model, jobs: jobs, take: edit.take, active: true)
-            KitLine()
-            MakeClip(model: model, edit: edit, jobs: jobs, open: $making)
         }
         .onAppear { library.offerBroll() }
         .task { await edit.readAssets() }
@@ -58,6 +68,14 @@ struct FootagePanel: View {
         }
         // What was just dropped shows.
         .onChange(of: edit.assets.count) { old, new in if new > old, edit.copying > 0 { tab = .assets } }
+    }
+
+    private var tip: String {
+        switch tab {
+        case .all: return "Drag a clip onto a sentence, the picture or the timeline. Or click \(swaps ? "Use this" : "Cover") to lay it over the sentence at the playhead, or the words you selected. Nothing is copied: the video points at the clip in your library."
+        case .assets: return "Drag one onto the picture or the timeline, or click Add to put it at the playhead. A picture shows for 10 seconds. Drop files here to keep them in this project."
+        case .mine: return "What lies over this video already. Show goes to it."
+        }
     }
 
     // MARK: Assets
@@ -81,14 +99,19 @@ struct FootagePanel: View {
                 .padding(.bottom, 6)
             }
             .scrollIndicators(.never)
-            Text("Drag one onto the picture or the timeline, or click Add to put it at the playhead. A picture shows for 10 seconds.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     // MARK: All footage
 
     @ViewBuilder private var all: some View {
-        LibrarySearchField(library: library)
+        HStack(spacing: 6) {
+            LibrarySearchField(library: library)
+            Button { making.toggle() } label: { Image(systemName: "sparkles") }.buttonStyle(.round(28)).focusable(false)
+                .background { if making { Circle().fill(.white.opacity(0.26)) } }
+                .howTo("Make a clip with AI", "Nothing fits? Make one with AI. You see what it costs first.").accessibilityLabel("Nothing fits? Make one")
+        }
+        if making { MakeClip(model: model, edit: edit, jobs: jobs, open: $making) }
         SectionPills(library: library, place: .all, small: true).controlSize(.small)
         // Your own takes have no id without Footage, and this take can't cover itself.
         let rows = library.rows(.all).filter { $0.clip.cover() != nil && $0.clip.take != edit.take.name }
@@ -111,7 +134,6 @@ struct FootagePanel: View {
             }
             .scrollIndicators(.never)
         }
-        Text("Drag a clip onto a sentence, the picture or the timeline, or click \(swaps ? "Use this" : "Cover"). The video points at the clip in your library, so nothing is copied.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
     }
 
     private static let columns = [GridItem(.adaptive(minimum: 104, maximum: 190), spacing: 10, alignment: .top)]
@@ -166,27 +188,6 @@ extension LibraryModel {
     }
 }
 
-/// What the next clip would cover.
-private struct CoverLine: View {
-    @ObservedObject var edit: EditorModel
-    @ObservedObject var head: Playhead
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            switch edit.coverPlace {
-            case let .swap(l): line("Swaps", l.label, l.when)
-            case let .over(r, words): line("Covers", words.isEmpty ? "the next seconds" : "\u{201C}\(words)\u{201D}", "\(Layer.clock(r.start)) to \(Layer.clock(r.end))")
-            case let .nowhere(why): Text(why).foregroundStyle(.quiet)
-            }
-        }
-        .font(.kit(.small)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func line(_ what: String, _ which: String, _ when: String) -> some View {
-        (Text("\(what) ").foregroundColor(Kit.quiet) + Text(which) + Text("  \(when)").foregroundColor(Kit.quiet)).help(which)
-    }
-}
-
 /// A clip, small, with the one thing to do with it.
 private struct CoverTile: View {
     let clip: LibraryClip
@@ -201,19 +202,27 @@ private struct CoverTile: View {
             Color.clear.aspectRatio(16 / 9, contentMode: .fit)
                 .overlay { Thumb(url: clip.picture ?? clip.plays, size: 320) }
                 .overlay(alignment: .topLeading) { if clip.isMade { CornerPill("Made by AI").padding(5) } }
+                .overlay(alignment: .bottomLeading) { Button(button, action: go).buttonStyle(OnPicture()).focusable(false).accessibilityLabel("\(button): \(name ?? clip.label)").padding(5) }
                 .overlay(alignment: .bottomTrailing) { if clip.length > 0 { CornerPill(clockText(clip.length)).padding(5) } }
                 .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous).strokeBorder(Kit.line) }
             Text(name ?? clip.label).font(.kit(.small)).lineLimit(1)
             Text(under ?? (clip.usedIn.isEmpty ? "Not used yet" : "Used in \(clip.usedIn.count)")).font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1)
-            Button(button, action: go).controlSize(.small).focusable(false).accessibilityLabel("\(button): \(name ?? clip.label)")
         }
         .contentShape(Rectangle())
         .help([name ?? clip.label, clip.summary, clip.usedIn.isEmpty ? nil : "Used in \(clip.usedIn.joined(separator: ", "))"].compactMap { $0 }.joined(separator: "\n"))
     }
 }
 
-/// The jobs that work from this take. `active`: only the ones that aren't done.
+/// On a clip's own small picture, so the button takes no room under it.
+private struct OnPicture: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize().foregroundStyle(Color(hex: 0x1a1c22))
+            .padding(.horizontal, 9).frame(height: 20).background(.white.opacity(configuration.isPressed ? 0.75 : 0.92), in: Capsule()).contentShape(Capsule())
+    }
+}
+
+/// The jobs that work from this take. `active`: only the ones that aren't done, on one line.
 struct TakeJobs: View {
     let model: AppModel
     @ObservedObject var jobs: JobCenter
@@ -222,6 +231,24 @@ struct TakeJobs: View {
 
     var body: some View {
         let all = jobs.of(take.movie).filter { !active || !$0.job.state.isOver }
+        if active { if let f = all.first(where: { $0.job.state == .needsYou }) ?? all.first { line(f, all.count) } } else { list(all) }
+    }
+
+    private func line(_ f: JobStore.Found, _ count: Int) -> some View {
+        let state = f.job.state == .working ? f.job.doing ?? "Working" : StatePill.name(f.job.state)
+        return Button { model.openJob(f.id) } label: {
+            HStack(spacing: 6) {
+                if f.job.state == .working { ProgressView().controlSize(.mini) }
+                Text(count == 1 ? state : "\(count) jobs: \(state)").font(.kit(.small)).foregroundStyle(f.job.state == .needsYou ? Kit.amber : .white).lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.quiet)
+            }
+            .padding(.horizontal, 10).frame(height: 24).plate(Kit.Corner.small).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusable(false).help("\(JobRow.short(f.job.sentence))\nOpens the job.")
+    }
+
+    private func list(_ all: [JobStore.Found]) -> some View {
         ForEach(all.prefix(4)) { f in
             Button { model.openJob(f.id) } label: {
                 HStack(spacing: 8) {
@@ -240,7 +267,7 @@ struct TakeJobs: View {
     }
 }
 
-/// "Nothing fits? Make one": the likely cost first, then a job.
+/// What opens from "Nothing fits? Make one": the likely cost first, then a job.
 struct MakeClip: View {
     let model: AppModel
     @ObservedObject var edit: EditorModel
@@ -253,21 +280,15 @@ struct MakeClip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button { open.toggle(); typing = open } label: { HStack(spacing: 6) { Image(systemName: "sparkles"); Text("Nothing fits? Make one") } }
-                .buttonStyle(.pill(on: open)).focusable(false).howTo("Make a clip with AI")
-            if open {
-                if let block = jobs.block { BlockNote(block: block) } else if let missing { noKey(missing) } else { form }
-            }
+            if let block = jobs.block { BlockNote(block: block) } else if let missing { noKey(missing) } else { form }
+            KitLine()
         }
         .onAppear {
             look()
             fit()
+            typing = true
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in look() }
-        .onChange(of: open) {
-            look()
-            fit()
-        }
     }
 
     private func look() { missing = jobs.clips.missing() }

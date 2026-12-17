@@ -11,6 +11,9 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 - Make Overlays has one way. It shows What Claude will get, and Start starts a job on this take ([Let Claude work in the background](../jobs.md)). Claude makes only what the notes ask for, and lays each piece on the take as a [layer](layers.md). It makes no video. Cuts and timing stay. Who added a layer links to its job.
 - A click always says what it did. When the job starts, a line at the top of the room says so, with Open in Jobs. While the take is opening or its voice is being cleaned, it says what it waits for.
 - What Claude will get lists every note with its time, tag, words, link, placement and place, then the notes for the whole video, with Your Instructions and Lessons to open. A note with nothing on it, or in a part that is cut, is marked and not sent. A note with only a tag or a link is marked and sent. With nothing to make, Start is off.
+- A note that is done goes away as its overlay lands, in the same Undo. Notes are drawn over the picture, so one that stayed would cover its overlay. Claude says which note each layer is for, by its id. A note no layer names stays, and the app never guesses by time or place.
+- Take back all brings back the notes those layers were made for. Deleting one layer doesn't: that is the person's choice, and Undo is there.
+- The tab stays while the take has overlays a job made, also with no notes left.
 - The page and the message to Claude are made from the same thing (`OverlayBrief`), so what is shown is what is sent. Exact Message shows it word for word.
 - The instructions and lessons say how things look and sound, never what else to add.
 - With background work off, the page says Start turns it on for all jobs, and that what Claude reads goes to Anthropic.
@@ -28,7 +31,7 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 
 1. Edit the take: cuts, color, sound.
 2. Press `W` on the picture wherever something should go and write what: a logo, a photo, a headline. Tag it if you like. Right-click Note for notes about the whole video, such as the caption style.
-3. Open the Overlays tab at the right and click Make Overlays. Check the notes it shows, then click Start. Claude works in the background, and each overlay lands on the take. Click one to change it.
+3. Open the Overlays tab at the right and click Make Overlays. Check the notes it shows, then click Start. Claude works in the background, and each overlay lands on the take in place of its note. Click one to change it. A note that stays wasn't done: the job says why.
 4. A note marked in the list isn't sent. Click Cancel, write on it or delete it, and click Make Overlays again. Open in Jobs at the top shows Claude working.
 5. To work with Claude yourself instead, choose Copy Finished Video for Claude under Export and paste the message. That result is in the Overlays tab and in the take's Exports. Click it to play it, and Copy Caption to post.
 6. Tell Claude what to change. It adds each note to your lessons, so the next video starts from them.
@@ -44,9 +47,10 @@ Caption rules Claude follows (they are in `LayerReader.about`, which it reads wi
 | 2026-12-15 | What Claude made was one finished video, so a small change meant another round. | The tab is the way to start a job. Claude can lay what it makes over the take as [layers](layers.md), each changed or deleted on its own. Finished videos still show in Exports. |
 | 2026-12-15 | Making overlays meant leaving the app, pasting a message and waiting there. | When jobs are on, the button starts one. The old way stays for when they're off. |
 | 2026-12-16 | With jobs off, the button made a video, copied a message and said "Copied" for a second. The person looked in Jobs and found nothing. | It asks, with Turn On and Make first. What it did stays at the top, and a job is one click away. |
+| 2026-12-16 | The choice between making it here and getting the whole video was one more thing to decide, and nothing showed whether Claude had read the notes, tags and links. | One way: only the edits the notes ask for. The page before it starts shows every note as Claude gets it, and marks those it can't use. The whole video is its own line under Export. |
+| 2026-12-16 | The first real job made every overlay, and none could be seen. Each lay exactly where and when its note was, under the note's dark box. | Each layer says which note it was made for, and that note goes away as the layer lands. |
 | 2026-12-17 | Claude's captions covered faces, jumped around, repeated words on screen and left 1 or 2 words alone. | Ariel's edit rules for captions are now in what Claude reads with `set_layers`: Editorial by default, stacked for punchy lines, text under the chin and fixed per phrase, no duplicates. |
 
 ## Code
 
 `OverlaysPanel.swift` (the tab), `OverlayJob.swift` (what a click does, the job and what it's asked; tests in `BrollEditorTests`), `OverlaySettings.swift` and the Overlays page in `AIPages.swift`, `Handoff.finishedPrompt` and `overlaysLines` in `TakeActions.swift`, the overlays files in `TrainingFolder.swift`. Tests: `OverlaysTests`.
-| 2026-12-16 | The choice between making it here and getting the whole video was one more thing to decide, and nothing showed whether Claude had read the notes, tags and links. | One way: only the edits the notes ask for. The page before it starts shows every note as Claude gets it, and marks those it can't use. The whole video is its own line under Export. |

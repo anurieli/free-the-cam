@@ -2,9 +2,26 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.80 (2026-12-16)
+## 1.84 (2026-12-17)
 
 - Captions: four font kits from our edits (Editorial, Magazine, Soft pill, Warm serif), fonts bundled in the app. Wrap a word in *stars* to give it the accent. A Stacked checkbox builds a caption line by line as you say it, big on numbers and the key word. Claude now follows our caption rules: Editorial by default, stacked for short punchy lines, sentence case, text clear of the face.
+
+## 1.83 (2026-12-17)
+
+- The Footage panel is mostly clips. The help is behind a ? at its top, the tags are one row that scrolls sideways, and the line that said what is covered is gone. Cover is on the clip's picture, and a running job is one line (ARI-713).
+- Nothing fits? Make one is the sparkles button beside the search.
+- Drag the handles between the words, the video and the Footage panel to resize them. The sizes stay from take to take. Double-click a handle for the usual size.
+- The warning that the camera offers less than 4K is gone. If the camera does have 4K and isn't using it, only Record says so.
+
+## 1.82 (2026-12-16)
+
+- When Claude makes an overlay for a note, that note goes away. Before, it stayed on the picture, right on top of the overlay, so a finished job looked like it had done nothing (ARI-714).
+- A note Claude didn't do stays. Undo, or Take back all, brings the others back.
+- The Overlays tab stays when all notes are done, and says how many became overlays.
+- For agents: `get_notes` gives each note's id, and a layer in `set_layers` can say which `note` it was made for.
+
+## 1.80 (2026-12-16)
+
 - Make Overlays has one way: Claude makes only what your notes ask for, as layers on the take. The choice between that and a message with the finished video is gone (ARI-710).
 - Before it starts, What Claude will get shows every note with its time, tag, words, link and place, and the notes for the whole video. Notes with nothing on them, or in a part you cut, are marked and not sent. Exact Message shows the words that are sent.
 - A note's tag, link and place are now in the message itself. Before, only its time and words were, and an unfilled notes template was sent as if you wrote it.
