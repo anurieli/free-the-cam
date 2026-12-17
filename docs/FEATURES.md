@@ -81,7 +81,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac if the file can't be read | Built, tested |
 | [Describe a clip again](features/library.md) | Claude writes its title, description and sections again. What you typed stays | Built, tested |
 | [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
-| [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash | Built, tested |
+| [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash. Original takes use OpenCam's Trash question | Built, tested |
 | [Archives apart](features/library.md) | An archive is one line above the footage, and opens with a click. A drive that isn't plugged in says Not connected, and nothing on it shows anywhere | Built, tested, not tried with a real drive |
 | [B-roll](features/library.md) | Only B-roll, and what isn't used yet. The clips Claude made for you are here too, marked Made by AI. Used in follows the takes a clip lies over | Written, not built yet |
 | [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
@@ -246,7 +246,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). Takes with no project are Unsorted. Move takes between them, with Move back | Built |
 | [Project folders](features/saving/takes.md) | Across the top of the Cutting room: All Takes, Unsorted and each project, with counts. Click to see one, drag one or several takes onto a folder to move them | Built |
-| [Delete](features/saving/takes.md) | Trash a take, several, or a project. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
+| [Delete](features/saving/takes.md) | Trash a take or several from the Cutting room or original takes from All footage, or a project from the Cutting room. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |

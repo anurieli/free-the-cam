@@ -7,7 +7,7 @@ Find, name, sort and trash what you recorded.
 - A take is renamed by clicking its name above the picture. In the list, double-click it or right-click.
 - The name is always visible.
 - The video file keeps its own name, so nothing that points to it breaks.
-- Trashing always asks first. It names the takes, and says how much space they use and whether Footage has copies.
+- Trashing from the Cutting room or All footage always asks first. It names the takes, and says how much space they use and whether Footage has copies.
 - Cmd-click selects one more take, Shift-click everything up to it, Cmd A all in the project. A plain click opens a take and selects none.
 - Delete trashes the selected takes, unless something is selected in the editor. Put it back brings all of them back.
 - Trash means the macOS Trash. Put it back works.
@@ -37,7 +37,7 @@ Find, name, sort and trash what you recorded.
 2. Cmd-click or Shift-click to pick several takes.
 3. Click a project folder at the top to see its takes, or All Takes to see everything. New takes are saved in the project you picked.
 4. To move takes, drag one onto a folder. Cmd-click several first to move them together.
-5. To trash a take, click the trash can. You are asked first, and Put it back brings it back.
+5. To trash a take, click the trash can in the Cutting room or right-click an original take in All footage and choose Delete. You are asked first, and Put it back brings it back. For a filed copy in All footage, open the original in the Cutting room to delete it.
 
 ## Decisions
 
@@ -55,6 +55,7 @@ Find, name, sort and trash what you recorded.
 | 2026-12-13 | The take menu had Fix Stretched Picture, a rare repair that did nothing on a click, and Send to Footage, which most people can't use. | Fix Stretched Picture is only on the picture in the editor. Send to Footage is only the switch in Settings. |
 | 2026-12-15 | Takes were missing from Footage unless every one was copied there, and copying had filled the disk. | Footage lists them where they are, with no second copy. Copying is a separate switch, still off (ARI-639). |
 | 2026-12-17 | Ariel wanted folders to organize what he filmed, and didn't know projects existed: they were hidden behind one small button. | Projects are a row of folders with counts, All Takes shows everything, and takes are dragged onto a folder. One project per take, Ariel's pick. |
+| 2026-12-17 | Deleting an original take from All footage was refused even though its menu had Delete. | All footage opens the usual OpenCam Trash question for one or several original takes. |
 | 2026-12-12 | A reel Claude left in a take's exports stayed behind when the take moved or went to the Trash. | Any export of the take, by its name, goes with it. |
 
 ## Code

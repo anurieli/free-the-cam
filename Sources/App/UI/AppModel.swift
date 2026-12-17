@@ -440,6 +440,7 @@ final class AppModel: ObservableObject {
         handoff.onStatus = { [weak self] id, status in self?.handoffChanged(id, status) }
         lister.onStatus = { [weak self] _, status in self?.listingChanged(status) }
         describer.onStatus = { [weak self] _, status in self?.describingChanged(status) }
+        footageRoom.askTrashTakes = { [weak self] takes in self?.askTrash(takes) }
     }
 
     /// Called once the window (and its preview layer) exists.
@@ -1154,6 +1155,7 @@ final class AppModel: ObservableObject {
         var message = message + " Empty the Trash to free \(sizeText(bytes))."
         if !copies.isEmpty { message += Self.footage(copies) }
         library.reload()
+        if footageRoom.shown != nil { footageRoom.reload() }
         clock.take = nil
         clock.time = 0
         guard !moved.isEmpty || receipt != nil else { return }
@@ -1186,6 +1188,7 @@ final class AppModel: ObservableObject {
         }
         pickNone()
         library.reload()
+        if footageRoom.shown != nil { footageRoom.reload() }
     }
 
     private func stopClock() {
@@ -1589,6 +1592,10 @@ final class AppModel: ObservableObject {
         guard !all.isEmpty else { return false }
         if let why = busy(all) { show(why); return false }
         if let edit, all.contains(where: { $0.id == edit.take.id }) { closeEditor() }
+        if let clip = footageRoom.clip(footageRoom.open), all.contains(where: { $0.movie == clip.file }) {
+            footageRoom.closeClip()
+        }
+        footageRoom.pickNone()
         pickNone()
         // What was already copied or sent stays there.
         let copied = takes.contains { takeStatus[$0.name] == .saved && takeAfter[$0.name] == .copy }

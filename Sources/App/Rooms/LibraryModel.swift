@@ -144,6 +144,8 @@ final class LibraryModel: ObservableObject {
     /// What went wrong with the last change. Stays until it is closed.
     @Published var problem: String?
     @Published var question: LibraryQuestion?
+    /// OpenCam owns takes and asks its usual Trash question for them.
+    var askTrashTakes: (([TakeItem]) -> Void)?
 
     /// The archive that is open. nil: none, and nothing from one is listed.
     @Published private(set) var inside: String?
@@ -819,7 +821,19 @@ final class LibraryModel: ObservableObject {
         guard !clips.isEmpty else { return }
         problem = nil
         if clips.contains(where: \.isMade) { return problem = "A clip made by AI belongs to its job, and goes to the Trash with it, in Jobs. Nothing was deleted." }
-        if clips.contains(where: \.isTake) { return problem = "A take is deleted in the Cutting room, not here. Nothing was deleted." }
+        if clips.contains(where: \.isTake) {
+            guard clips.allSatisfy(\.isTake) else { return problem = "Select takes and other footage separately to delete them." }
+            let found = clips.compactMap { clip -> TakeItem? in
+                // Only the actual original can be matched safely. A filed copy has another path.
+                guard var take = takes.first(where: { $0.name == clip.take && $0.movie == clip.file }) else { return nil }
+                // Say the name shown on the card in the Trash question, even if Footage named it.
+                take.title = clip.label
+                return take
+            }
+            guard found.count == clips.count, let askTrashTakes else { return problem = "Open the original take in the Cutting room to delete it and its copies." }
+            askTrashTakes(found)
+            return
+        }
         if clips.contains(where: { $0.place == "inbox" }) { return problem = "A clip that is still waiting to be filed can't be deleted yet. Nothing was deleted." }
         let out = Set(clips.filter { $0.file == nil }.map { $0.drive ?? "its drive" }).sorted()
         if !out.isEmpty { return problem = "\(out.joined(separator: " and ")) \(out.count == 1 ? "is" : "are") not plugged in. Plug it in to delete these clips. Nothing was deleted." }

@@ -106,7 +106,10 @@ extension AppModel {
         case .waiting, .running: return
         case .saved, .failed, .local:
             listing = false
-            if status == .saved { describeTakes() }
+            if status == .saved {
+                if footageRoom.shown != nil { footageRoom.reload() }
+                describeTakes()
+            }
             listTakes()  // what changed meanwhile
         }
     }
