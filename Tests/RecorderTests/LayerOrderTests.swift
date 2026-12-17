@@ -74,6 +74,18 @@ final class LayerOrderTests: XCTestCase {
         XCTAssertEqual(places, places.sorted())
     }
 
+    func testALayerAddedAfterAReorderStillGoesWhereItsKindGoes() {
+        var t = timeline(make(.caption, "cap"), make(.picture, "pic"))
+        t.restack("pic", .front)
+        t.layers?.append(make(.broll, "new roll"))
+        t.layers?.append(make(.picture, "new pic"))
+        XCTAssertEqual(ids(t), ["new roll", "new pic", "cap", "pic"], "new footage doesn't cover the captions")
+        // Again and again, the numbers don't drift up.
+        for _ in 0..<50 { t.restack("pic", .backward); t.restack("pic", .front) }
+        XCTAssertEqual(ids(t), ["new roll", "new pic", "cap", "pic"])
+        XCTAssertLessThan(t.layer("pic")!.depth, 4010)
+    }
+
     func testTheDrawOrderIsTheStackOrder() {
         // What the preview and the export draw is `depth`, by the same sort. A picture over a caption is drawn after it, a zoom first and a transition last.
         var t = timeline(make(.transition, "t"), make(.caption, "cap"), make(.picture, "pic"), make(.zoom, "z"))

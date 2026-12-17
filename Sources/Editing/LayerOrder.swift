@@ -63,8 +63,12 @@ package extension Timeline {
         }
         all.remove(at: i)
         all.insert(one, at: to)
-        for (place, layer) in all.enumerated() where layer.z != Double(place + 1) {
-            changeLayer(layer.id) { $0.z = Double(place + 1) }
+        // Each place is at least where its kind goes by itself, so a layer added later still lands as it always did: new B-roll under the captions, not over them.
+        var under = -Double.infinity
+        for layer in all {
+            let place = max(layer.kindDepth, under + 1)
+            under = place
+            if layer.z != place { changeLayer(layer.id) { $0.z = place } }
         }
         return true
     }

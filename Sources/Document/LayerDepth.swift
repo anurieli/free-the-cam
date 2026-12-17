@@ -6,6 +6,11 @@ package extension Layer {
     /// by their kind: B-roll, then pictures, graphics and captions, as it always was.
     var depth: Double {
         if kind?.isPlaced == true, let z = self.z, z.isFinite { return z }
+        return kindDepth
+    }
+
+    /// Where its kind goes by itself, with no order picked.
+    var kindDepth: Double {
         switch kind {
         case .zoom: return -1_000_000
         case .broll: return 1000

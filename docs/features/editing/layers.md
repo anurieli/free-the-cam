@@ -80,7 +80,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 13. To put them somewhere else, pick another Place and click Change All. Or drag one caption on the picture, right-click it, and click Put All Captions Here. Place, in the same menu, moves only that one.
 
     ![Caption places](caption-places.jpg)
-14. To take a word out of a caption, or cut a caption in two, right-click it and pick Split, then Delete Word or Split Before, or Split at Playhead where you paused. Right-click a part to delete it.
+14. To take a word out of a caption, or cut a caption in two, right-click it and pick Delete Word or Split Before, or Split at Playhead where you paused. They are also under Split in its panel. Right-click a part to delete it.
 15. To put a picture over a caption, right-click the picture and pick Order, then Bring Forward or Bring to Front. Send Backward puts it under again.
 
 ## Decisions
