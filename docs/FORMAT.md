@@ -87,8 +87,8 @@ Any of them can be missing.
 | `clip` | broll | The clip's id in the footage library (`id` in `footage clips --json`), in place of `asset`. Never a path. A clip that isn't in the library any more shows as missing |
 | `from` | broll, graphic, sound | Seconds into its own clip where it starts. How long it runs is `end` less `start`. Past the clip's end, its last frame holds |
 | `volume` | broll, sound | 0 to 1. Missing: 1 for a sound, 0 for the rest |
-| `note` | any | The id of the note it was made for, as its job said. Since 1.81 |
-| `answered` | any | That note as it was, in the same form as in `notes`, from when the layer took its place. Written by the app, and put back in `notes` when the job's layers are taken back. Since 1.81 |
+| `note` | any | The id of the note it was made for, as its job said. Since 1.82 |
+| `answered` | any | That note as it was, in the same form as in `notes`, from when the layer took its place. Written by the app, and put back in `notes` when the job's layers are taken back. Since 1.82 |
 
 A clip with a see-through background is ProRes 4444 or HEVC with alpha. A kind or a key this version doesn't know is kept as it was and not drawn, also after a save.
 

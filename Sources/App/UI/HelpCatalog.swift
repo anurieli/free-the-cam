@@ -395,7 +395,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
-            .init(name: "Version 1.81", text: "When Claude has made an overlay, its note goes away, so you see the overlay. Before, the note stayed right on top of it.", go: "Overlays"),
+            .init(name: "Version 1.82", text: "When Claude has made an overlay, its note goes away, so you see the overlay. Before, the note stayed right on top of it.", go: "Overlays"),
             .init(name: "Version 1.80", text: "Make Overlays makes only what your notes ask for, right on your take. Before it starts, you see every note Claude will get.", go: "Overlays"),
             .init(name: "Version 1.79", text: "Footage beside the editor. Drop a picture or a video on the picture or the timeline, and it shows there. Everything you drop is kept in the project's assets, in the Footage panel. The side panel on the left folds to icons.", go: "Drop a picture or a video"),
             .init(name: "Version 1.78", text: "Make Overlays asks if Claude should work here, in the background, when that is off. When a job starts, a line at the top opens it in Jobs.", go: "Overlays"),

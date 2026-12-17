@@ -808,7 +808,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.81**: When Claude has made an overlay, its note goes away, so you see the overlay. Before, the note stayed right on top of it.
+- **Version 1.82**: When Claude has made an overlay, its note goes away, so you see the overlay. Before, the note stayed right on top of it.
 - **Version 1.80**: Make Overlays makes only what your notes ask for, right on your take. Before it starts, you see every note Claude will get.
 - **Version 1.79**: Footage beside the editor. Drop a picture or a video on the picture or the timeline, and it shows there. Everything you drop is kept in the project's assets, in the Footage panel. The side panel on the left folds to icons.
 - **Version 1.78**: Make Overlays asks if Claude should work here, in the background, when that is off. When a job starts, a line at the top opens it in Jobs.

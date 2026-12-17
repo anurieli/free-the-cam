@@ -121,7 +121,7 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     package var enter: Enter { get { text("enter").flatMap(Enter.init) ?? .cut } set { set("enter", newValue.rawValue) } }
     /// The clip's id in the library.
     package var clip: String? { get { text("clip") } set { set("clip", newValue) } }
-    /// The note it was made for, as its job says. New in 1.81.
+    /// The note it was made for, as its job says. New in 1.82.
     package var note: UUID? { text("note").flatMap(UUID.init) }
     /// That note as it was when this layer took its place, so it can come back.
     package var answered: Note? {
