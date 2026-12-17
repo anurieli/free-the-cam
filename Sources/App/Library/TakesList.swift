@@ -203,6 +203,7 @@ struct TakesList: View {
                     .overlay { if let picture { Image(nsImage: picture).resizable().scaledToFill() } }
                     .clipped()
                     .overlay(alignment: .topLeading) { if let version { CornerPill("v\(version)").help("The newest video you exported.").padding(6) } }
+                    .overlay(alignment: .bottomLeading) { if take.versions > 0 { CornerPill(FilmVersions.label(take.versions)).help("Versions you saved. Open the take to go from one to another.").padding(6) } }
                     .overlay(alignment: .bottomTrailing) { CornerPill(clockText(take.length)).padding(6) }
                     // Always there for VoiceOver and for a click, seen when the mouse is on the card.
                     .overlay(alignment: .topTrailing) { corner.padding(6).opacity(over || picked ? 1 : 0) }

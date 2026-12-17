@@ -156,6 +156,12 @@ enum HelpCatalog {
             .init(name: "Switch cameras", keys: ["1", "2"], text: "With a second camera added, an Angle lane shows which one plays. Click a part of the timeline and press 1 or 2 to choose its camera. With nothing selected, 1 or 2 switches from the playhead until the next switch. Your voice always stays the mic OpenCam recorded."),
             .init(name: "Back to recording", keys: ["R"], text: "Goes back to the camera. Press it again to start a new take."),
         ]),
+        .init(title: "Versions", group: "Editing", note: "Keep the film as it is now, then try something else. You can go back and forth. Your recording is never copied or changed.", entries: [
+            .init(name: "Save a version", keys: ["Cmd S"], text: "Click Save version at the top of an open take, and give it a name if you like. It keeps everything you did: cuts, cuts in the transcript, notes, layers, color, sound, the frame and added parts."),
+            .init(name: "Go to another version", text: "Click 3 versions at the top, then the one you want. If you changed something since you last saved, that is saved first, as Autosave before switching. Each version has its own undo steps. The take keeps its name."),
+            .init(name: "Rename or delete a version", text: "In the same menu, under Rename and Delete. A deleted version goes to the Trash. The film you have open and your other versions stay."),
+            .init(name: "Where you see versions", text: "A take with versions says how many, like 3 versions, on its picture in All footage and in the Cutting room. The v2 in the other corner is something else: the newest video you exported."),
+        ]),
         .init(title: "Add and move parts", group: "Editing", note: "Forgot something, or want to say it better? To move a part, split the take with S first.", entries: [
             .init(name: "Record over", keys: ["N"],
                   text: "Replaces the take from where you are, for as long as you record. It asks first. You stay in the editor, hear the last 2 seconds, and see the new part grow on the timeline. "
@@ -398,6 +404,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.86", text: "Versions of a film. Click Save version, try something else, and go back whenever you want. Nothing is lost when you switch, and All footage says how many versions a take has.", go: "Save a version"),
             .init(name: "Version 1.85", text: "Transitions: tag a note Transition, pick Bar door, Fade, Blur or Push in, and it opens the whole film. Claude shows the real post when you ask for a tweet, and has to look at your video with its overlays before it can say it is done.", go: "Transition"),
             .init(name: "Version 1.84", text: "Your archive has its own line above your footage, and opens with a click. If its drive isn't plugged in it says Not connected, and nothing on it shows.", go: "Archives"),
             .init(name: "Version 1.83", text: "More room for your clips in the Footage panel, with the tags in one row and the help behind a ?. Drag the handles between the words, the video and the footage to resize them.", go: "Resize the editor's parts"),

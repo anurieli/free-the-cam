@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.86 (2026-12-17)
+
+- Versions of a film. Click Save version at the top of an open take, or press Cmd S, and everything you did is kept: cuts, notes, layers, color, sound, the frame and added parts (ARI-717).
+- The menu beside it lists your versions with their names and times. Click one to open it. What you changed since is saved first, so nothing is lost. Rename and delete are there too.
+- A take says how many versions it has, like 3 versions, in All footage and in the Cutting room.
+- Clean up unused parts leaves every recording that a saved version needs.
+- For agents: `list_versions`, `save_version` and `switch_version`.
+
 ## 1.85 (2026-12-17)
 
 - Transition is a tag for notes, with four styles: Bar door, Fade, Blur and Push in. OpenCam draws it over the whole finished frame, in any shape, on top of everything, for exactly as long as the note. Use now puts it on at once, and Make Overlays does it with the rest (ARI-715).

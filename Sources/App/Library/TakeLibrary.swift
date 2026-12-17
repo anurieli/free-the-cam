@@ -26,6 +26,8 @@ struct TakeItem: Identifiable, Equatable {
     var needs: Set<String>?
     /// The take it was recorded into.
     var partOf: String?
+    /// How many versions of it the person can go back to.
+    var versions = 0
     /// Recordings in it that still need the file from a camera's card, and the camera files it has.
     var waiting: [Edit.More] = []
     var cameraFiles: Set<String> = []
@@ -172,7 +174,7 @@ final class TakeLibrary: ObservableObject {
         let name = movie.deletingPathExtension().lastPathComponent
         let wav = files.first { $0.lastPathComponent == name + ".WAV" }
         let take = Take.load(for: movie)
-        let edit = try? Edit.load(for: movie)
+        let edit = try? Edit.load(for: movie), versions = try? FilmVersions.load(for: movie)
         let bytes = ([movie, wav].compactMap { $0 } + SceneFile.screenURLs(for: movie)).reduce(Int64(0)) {
             $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
@@ -189,10 +191,12 @@ final class TakeLibrary: ObservableObject {
             width: take?.video.width ?? 0, height: take?.video.height ?? 0, marks: take?.marks ?? [],
             cuts: timeline.cuts.filter { $0.on && $0.gone != true }.count, stars: timeline.stars.count,
             parts: Set((edit?.more ?? []).map(\.file) + timeline.files).subtracting([movie.lastPathComponent]),
-            needs: edit?.files, partOf: edit?.partOf,
+            // A saved version needs its recordings as much as the edit does.
+            needs: edit.flatMap { e in versions.map { e.files.union($0.files) } }, partOf: edit?.partOf,
             waiting: edit?.missing(movie.lastPathComponent) ?? [], cameraFiles: cameras,
             misfit: (take?.segments.count ?? 0) > 1 ? edit?.timeline?.pictures?[movie.lastPathComponent]?.last { $0.start == nil && $0.end == nil } : nil,
             imported: take?.camera == "Imported")
+        item.versions = versions?.versions.count ?? 0
         item.splits = take?.splits ?? []
         item.removed = take?.removed ?? []
         return item

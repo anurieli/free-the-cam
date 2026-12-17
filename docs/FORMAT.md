@@ -97,6 +97,15 @@ A clip with a see-through background is ProRes 4444 or HEVC with alpha. A kind o
 
 **Used in.** Where a library clip is used is kept by Footage, in the clip's own note, not by the app. The app runs `footage used <clip id>... --video <take> --title <title> --on` (or `--off`) `--json`. An older Footage doesn't know the command, and nothing else depends on it.
 
+## Saved versions of a film
+
+In `<take>.versions/`, a folder beside the take's document (`takes/`), or beside the recording in an ordinary folder. New in 1.86. It moves and goes to the Trash with the take.
+
+- `versions.json`: `schema` (`freethecam.versions/1`), `current` (the `id` of the version that was saved or opened last, missing if it was deleted) and `versions`, oldest first. Each has `id`, `name`, `created_at` (ISO 8601), `auto` (true when the app saved it before opening another one) and `files` (the names of the recordings it needs, its undo steps included).
+- `<id>.json`: the whole **edit** as it was, with `timeline`, `more`, `history` and `finds`, as in the take's document. Its layers are always in it.
+
+Opening a version copies its edit into the take's document. `title`, `partOf` and `waiting` stay as the take has them now. Media is never copied. A program that removes recordings must also keep the ones in `files`, and remove none if `versions.json` is there and can't be read.
+
 ## Journals
 
 A `.journal` file beside a take's document or `.edit.json` is a save that did not finish. If it is whole, and the file itself is broken or older, it is used instead. The next save removes it.

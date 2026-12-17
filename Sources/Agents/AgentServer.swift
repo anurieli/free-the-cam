@@ -141,6 +141,11 @@ package final class AgentServer {
             tool("get_layers", "What is laid over a take: zooms, captions, B-roll, pictures, graphics and sounds, each with when, where, its file and by, the job that added it or you for the person.", ["take": take], ["take"]),
             tool("set_layers", "Lays zooms, captions, B-roll, pictures, graphics and sounds over a take, each one a layer the person can move, trim or delete. It replaces everything this job laid over the take before, and nothing else. To change one, read get_layers first, so what the person changed stays. The person can undo it. Doesn't work if they turned off Let agents edit directly in OpenCam's Settings. " + LayerReader.about,
                  ["take": take, "job": about(string, "The job's id. Its files are in the project's jobs/<job>/assets folder."), "layers": ["type": "array", "items": ["type": "object"]] as [String: Any]], ["take", "job", "layers"], reads: false),
+            tool("list_versions", "The versions of a take the person can go back to, oldest first: each one's id, name and when it was saved, and which was saved or opened last. A version is the whole edit: cuts, notes, layers, color, sound and parts.", ["take": take], ["take"]),
+            tool("save_version", "Saves the take's edit as it is now as a version. Works only while the app is open. Doesn't work if they turned off Let agents edit directly in OpenCam's Settings.",
+                 ["take": take, "name": about(string, "What to call it. Version and the next number if left out.")], ["take"], reads: false),
+            tool("switch_version", "Opens another version of a take, in place of the edit it has now, when the person asks for it. Changes that aren't in a version are saved as one first, so nothing is lost. Works only while the app is open. Doesn't work if they turned off Let agents edit directly in OpenCam's Settings.",
+                 ["take": take, "version": about(string, "The version's id, from list_versions.")], ["take", "version"], reads: false),
             searchFootage,
             tool("start_recording", "Starts a recording in OpenCam, when the person asks for it. The app comes to the front and counts 3, 2, 1, and they can cancel. Works only while the app is open and they turned on Let agents start recordings.",
                  ["project": about(string, "Which project it goes in, from list_projects. The one that's open if left out."), "title": about(string, "The take's name."),
@@ -226,6 +231,22 @@ package final class AgentServer {
                 guard r.camera == nil || ["app", "own_card"].contains(r.camera) else { throw Wrong(text: "camera_mode is app or own_card.") }
             }
             return try await ask(r, wait: 40)
+        case "list_versions":
+            let (_, take) = try find(given), format = ISO8601DateFormatter()
+            guard let all = try? FilmVersions.load(for: take.movie) else { throw Wrong(text: "This take's versions can't be read.") }
+            return text(["take": take.id, "versions": all.versions.map { v -> [String: Any] in
+                ["id": v.id.uuidString, "name": v.name, "saved": format.string(from: v.createdAt), "current": v.id == all.current]
+            }], pretty: true)
+        case "save_version", "switch_version":
+            guard mayCut() else { throw Wrong(text: "Editing without asking is off. The person can turn on Let agents edit directly in OpenCam's Settings.") }
+            var r = request(name == "save_version" ? .saveVersion : .openVersion)
+            let (_, take) = try find(given)
+            r.take = take.id
+            if name == "save_version" { r.title = given["name"] as? String } else {
+                r.version = (given["version"] as? String).flatMap(UUID.init)
+                guard let id = r.version, (try? FilmVersions.load(for: take.movie))?.versions.contains(where: { $0.id == id }) == true else { throw Wrong(text: "There is no such version. Use list_versions to find its id.") }
+            }
+            return try await ask(r, wait: 20)
         case "recording_status": return try await ask(request(.status), wait: 5)
         case "import_video":
             var r = request(.bring)
