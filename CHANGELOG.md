@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.87 (2026-12-17)
+
+- The handles that resize the editor are easy to see: between the words and the video, between the video and Footage, and above the timeline. They light up under the mouse and while you drag, and there is more room to grab them (ARI-718).
+- Double-click the handle above the timeline for its usual height, as with the others.
+- In a small window the Footage panel covered its own handle. It no longer does.
+
 ## 1.86 (2026-12-17)
 
 - Projects are folders across the top of the Cutting room: All Takes, Unsorted and each project, with how many takes are in it. Click one to see its takes. The small project button there is gone; Record still has it.

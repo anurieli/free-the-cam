@@ -190,7 +190,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Transitions](features/editing/layers.md#transitions) | Opens the film with Bar door, Fade, Blur or Push in, over the whole frame in any shape, as long as your note. Tag a note Transition, then Use now | Built, tested |
 | [Footage beside the editor](features/editing/layers.md) | A panel with your library and this project's assets. It opens from Footage at the top, and stays open in the next take | Built |
 | [Drop a picture or a video](features/editing/layers.md) | From Finder or the panel onto the picture, the timeline or the panel. A picture shows for 10 seconds where it was dropped. Each file is kept once in the project's assets | Built |
-| [Resize the editor's parts](features/editing/layers.md) | Drag the handles between the words, the video and the Footage panel. The sizes stay from take to take | Built |
+| [Resize the editor's parts](features/editing/layers.md) | Drag the white handles between the words, the video and the Footage panel, and above the timeline. The sizes stay from take to take | Built, tested |
 | [Cover with B-roll](features/editing/layers.md) | Your library beside the words. Drag a clip onto a sentence, or click Cover, and swap it later. Nothing is copied | Written, not built yet |
 | [Make a clip with AI](features/editing/layers.md) | Nothing fits? Say what it should show, see the likely cost, and a job makes it with your KIE key and lays it over the same words. Make Another | Written, not built yet. No real clip made |
 | [Overlay instructions and lessons](features/editing/overlays.md) | How you want overlays made, and every note you gave on a result, in the Training folder. Claude reads both first and adds the lessons itself | Built |
