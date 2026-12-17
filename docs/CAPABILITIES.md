@@ -745,9 +745,9 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 #### Projects
 
 - **What a project is**: A folder for takes that belong together. In Finder its name ends in .ftc. It has your recordings in media and your exports in exports.
-- **Projects**: Pick a project at the top of Record or the Cutting room. New takes are saved in it. Each project is a folder.
+- **Projects**: Your projects are folders across the top of the Cutting room, with how many takes each has. Click one to see its takes, or All Takes for every take. New takes are saved in the project you picked, here or at the top of Record. Right-click a folder to rename it or delete it.
 - **Project menu**: Click the three dots at the top of the Cutting room. Show it in Finder, save or move all its takes, or move the project to the Trash.
-- **Move to a project**: Right-click a take and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it.
+- **Move to a project**: Drag a take onto a project folder at the top of the Cutting room. To move several, select them with Cmd-click and drag one of them. Or right-click and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it.
 - **Unsorted**: Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc.
 - **The exports folder**: Finished videos and raw packages go here, inside each project. A new export never replaces an older one.
 
@@ -816,7 +816,8 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.86**: The handles between the parts of the editor are easy to see now: between the words and the video, beside the Footage panel, and above the timeline. They light up under the mouse. Drag one to resize, double-click it for the usual size.
+- **Version 1.87**: The handles between the parts of the editor are easy to see now: between the words and the video, beside the Footage panel, and above the timeline. They light up under the mouse. Drag one to resize, double-click it for the usual size.
+- **Version 1.86**: Projects are folders at the top of the Cutting room. All Takes shows everything you filmed, and you drag takes onto a folder to move them.
 - **Version 1.85**: Transitions: tag a note Transition, pick Bar door, Fade, Blur or Push in, and it opens the whole film. Claude shows the real post when you ask for a tweet, and has to look at your video with its overlays before it can say it is done.
 - **Version 1.84**: Your archive has its own line above your footage, and opens with a click. If its drive isn't plugged in it says Not connected, and nothing on it shows.
 - **Version 1.83**: More room for your clips in the Footage panel, with the tags in one row and the help behind a ?. Drag the handles between the words, the video and the footage to resize them.
