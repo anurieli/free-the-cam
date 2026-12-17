@@ -79,13 +79,13 @@ struct TakeNoteBox: View {
     @State private var strip = CGRect.zero
 
     var body: some View {
-        let r = draft.rect(in: v), twoLines = v.width < 510, room = NoteChips.size(tags: kits.kit.tags.count, twoLines: twoLines)
+        let r = draft.rect(in: v), twoLines = v.width < 580, room = NoteChips.size(tags: kits.kit.tags.count, twoLines: twoLines)
         let above = r.maxY + room.height > v.maxY, words = !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         NoteField(text: $draft.text, picture: v.height, help: "Add a note while recording", stays: { strip.contains($0) }, keep: keep, drop: drop)
             .frame(width: r.width, height: r.height)
             .glass(Kit.Corner.small)
             .position(x: r.midX, y: r.midY)
-        NoteChips(kit: kits.kit, note: draft.note, twoLines: twoLines, pick: { draft.note.tag = $0 }, place: { draft.note.placement = $0 },
+        NoteChips(kit: kits.kit, note: draft.note, twoLines: twoLines, pick: { draft.note.tag = $0 }, place: { draft.note.placement = $0 }, style: { draft.note.transition = $0 },
                   end: .init(name: "End now", on: words, tip: words ? "The note stops at this moment of the take, and is kept. Recording goes on." : "Write the note first.", act: end))
             .background { GeometryReader { geo in Color.clear.onAppear { strip = geo.frame(in: .global) }.onChange(of: geo.frame(in: .global)) { _, now in strip = now } } }
             .position(x: min(max(r.midX, v.minX + room.width / 2), max(v.maxX - room.width / 2, v.midX)), y: above ? r.minY - room.height / 2 : r.maxY + room.height / 2)

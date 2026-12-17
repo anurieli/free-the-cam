@@ -2,6 +2,7 @@ import AVFoundation
 import Document
 import Foundation
 import Jobs
+import Render
 
 /// One job as its page shows it. The log grows while it's open.
 @MainActor
@@ -20,11 +21,22 @@ final class JobPage: ObservableObject, Identifiable {
     @Published private(set) var length: Double?
     /// Where the shown round is now, also after its take was moved.
     @Published private(set) var place: URL?
+    /// How many of its layers are on the take now, when it made no video: that is what it made.
+    @Published private(set) var laid = 0
+    /// The take with them is in the player.
+    @Published private(set) var playsTake = false
+    /// The finished frame of that take, width by height, so it's shown as large as it fits.
+    @Published private(set) var shape: Double?
+    /// The take can't be opened here.
+    @Published private(set) var cantShow = false
     /// The steps that show what went in and what came out.
     @Published var opened: Set<String> = []
     let player = AVPlayer()
 
     private var next: UInt64 = 0
+    /// The take as it is in the player.
+    private var shown: Timeline?
+    private(set) var showing: Task<Void, Never>?
     private var log: URL
     private var versions: [Int] = []
 
@@ -62,13 +74,15 @@ final class JobPage: ObservableObject, Identifiable {
             versions = rounds
             await show(rounds.last, root: project.deletingLastPathComponent())
         }
+        if job.results.isEmpty { showTake() }
     }
 
     func show(_ v: Int?, root: URL? = nil) async {
+        showing?.cancel()
         player.pause()
         version = v
         guard let result = job.results.first(where: { $0.version == v }) else {
-            (video, length, place) = (nil, nil, nil)
+            (video, length, place, shown, playsTake) = (nil, nil, nil, nil, false)
             return player.replaceCurrentItem(with: nil)
         }
         let found = found, root = root ?? found.project.deletingLastPathComponent()
@@ -78,8 +92,51 @@ final class JobPage: ObservableObject, Identifiable {
             return (folder, movie, try? await AVURLAsset(url: movie).load(.duration).seconds)
         }.value
         guard version == v else { return }
-        (place, video, length) = (folder, movie, seconds)
+        (place, video, length, playsTake) = (folder, movie, seconds, false)
         player.replaceCurrentItem(with: movie.map { AVPlayerItem(url: $0) })
+    }
+
+    /// A job that lays things on a take makes no file. What it made is the take itself, so that is shown, as it is now.
+    /// Opening a take can take a while, so nothing waits for it, and a newer look takes the place of an older one.
+    private func showTake() {
+        showing?.cancel()
+        showing = Task { [weak self] in await self?.openTake() }
+    }
+
+    private func openTake() async {
+        let id = id, job = job, root = found.project.deletingLastPathComponent()
+        let found = await Task.detached(priority: .utility) { () -> (movie: URL, own: Int, all: Timeline)? in
+            let store = JobStore(root: root)
+            for movie in job.inputs.filter({ $0.kind == .take }).map({ store.now($0).url }) {
+                guard let t = (try? Edit.load(for: movie))?.timeline else { continue }
+                let own = (t.layers ?? []).filter { $0.by == id && $0.isUsable }.count
+                if own > 0 { return (movie, own, t) }
+            }
+            return nil
+        }.value
+        guard !Task.isCancelled, self.job.results.isEmpty else { return }
+        let n = found?.own ?? 0
+        if laid != n { laid = n }
+        guard let found else {
+            // They were deleted, or taken back.
+            if playsTake { player.replaceCurrentItem(with: nil) }
+            return (shown, playsTake, length) = (nil, false, nil)
+        }
+        // While it works the layers come and go, and opening a take is a lot of work.
+        guard job.state.isOver, shown != found.all || !playsTake else { return }
+        let opened = try? await Task.detached(priority: .userInitiated, operation: { try await EditorModel.laidOut(found.movie) }).value
+        guard !Task.isCancelled, self.job.results.isEmpty else { return }
+        guard let (media, t) = opened, let built = try? media.build(t, pieces: media.pieces(t), picture: media.hasPicture, voice: media.hasVoice) else { return cantShow = true }
+        let item = AVPlayerItem(asset: built.asset)
+        item.audioMix = built.mix
+        item.videoComposition = built.video
+        player.pause()
+        player.replaceCurrentItem(with: item)
+        let frame = media.frameSize(t)
+        shape = frame.height > 0 ? frame.width / frame.height : nil
+        (shown, length, playsTake, cantShow) = (found.all, built.asset.duration.seconds, true, false)
+        // Where the first one shows best, so it's there before anyone clicks.
+        if let run = t.layerRuns(media.pieces(t)).first(where: { $0.layer.by == id }) { await player.seek(to: EditMedia.time((run.start + run.end) / 2), toleranceBefore: .zero, toleranceAfter: .zero) }
     }
 
     /// The first one that plays, as the take's Exports menu picks it.

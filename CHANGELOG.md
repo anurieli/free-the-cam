@@ -2,6 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.85 (2026-12-17)
+
+- Transition is a tag for notes, with four styles: Bar door, Fade, Blur and Push in. OpenCam draws it over the whole finished frame, in any shape, on top of everything, for exactly as long as the note. Use now puts it on at once, and Make Overlays does it with the rest (ARI-715).
+- Claude shows real posts. It takes a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, without an account. It says so when a post is gone, and makes no stand-in.
+- A job can't finish before it has looked at your video with its overlays on it. OpenCam also checks by itself for soft pictures, graphics that don't cover the frame and overlays that a note hides. What is left over is in the job's summary, whatever Claude says.
+- Claude can't lay anything that no note asked for, unless you wrote notes for the whole video.
+- The job's page plays your take with the overlays on it and says how many there are, with Open in Cutting room. It no longer says that no video was made.
+- For agents: `check_layers` and `capture_post`, and the layer kind `transition`.
+
 ## 1.84 (2026-12-17)
 
 - An archive is never mixed in with your footage. It has its own line above the clips in All footage, B-roll, Photos, the editor's Footage panel and Import from Footage. Click it to see what is in it (ARI-716).

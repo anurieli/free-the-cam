@@ -13,9 +13,9 @@ extension AppModel {
         case check
     }
 
-    nonisolated static func overlayStep(wait: String?, noClaude: Bool) -> OverlayStep {
+    nonisolated static func overlayStep(wait: String?, noClaude: Bool, ownOnly: Bool = false) -> OverlayStep {
         if let wait { return .wait(wait) }
-        return noClaude ? .noClaude : .check
+        return noClaude && !ownOnly ? .noClaude : .check
     }
 
     /// Stays at the top of the room long enough to read, with a way to what it's about.
@@ -30,7 +30,8 @@ extension AppModel {
     func makeOverlays() {
         guard let edit else { return }
         UserDefaults.standard.set("overlays", forKey: "editTab")
-        switch Self.overlayStep(wait: edit.notReady, noClaude: jobs.answerBlock != nil) {
+        let brief = OverlayBrief(edit.timeline, take: edit.take.movie, kit: edit.kits.kit, length: edit.length, files: Set(edit.media?.fills.keys.map { $0 } ?? []))
+        switch Self.overlayStep(wait: edit.notReady, noClaude: jobs.answerBlock != nil, ownOnly: brief.isOwnOnly) {
         case let .wait(why): tell(.init(text: why))
         case .noClaude: tell(.init(text: Self.noClaudeHere))
         case .check:
@@ -51,16 +52,18 @@ extension AppModel {
         }
     }
 
-    /// The person saw `brief` and clicked Start. That is what is sent.
+    /// The person saw `brief` and clicked Start. That is what is sent. Transitions aren't: the app puts those on the film itself.
     func startOverlays(_ brief: OverlayBrief) {
         overlayBrief = nil
         guard !brief.isEmpty else { return }
+        if let edit, edit.take.movie == brief.take { edit.useTransitions(brief.own.map(\.id)) }
+        guard !brief.isOwnOnly else { return tell(.init(text: brief.own.count == 1 ? "Your transition is on the film. Play it from the start of its note." : "Your transitions are on the film.")) }
         let wasOff = !jobs.isOn
         if wasOff { jobs.turn(on: true) }
         let training = TrainingFolder.standard
         let read = training.ensureOverlays() ? [training.overlayLessons, training.overlayInstructions].map { Job.Input(kind: .file, path: $0.path) } : []
         do {
-            let id = try jobs.start(brief.sentence, takes: [brief.take], more: read)
+            let id = try jobs.start(brief.sentence, takes: [brief.take], more: read, overlays: brief.overlays)
             tell(.init(text: "Claude started on your overlays. Follow it in Jobs.\(wasOff ? " Let Claude work in the background is now on." : "")", job: id))
         } catch {
             tell(nil)

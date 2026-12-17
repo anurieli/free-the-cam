@@ -43,9 +43,10 @@ enum LayerReader {
     struct Wrong: Error { let text: String }
 
     static let about = """
-    Each layer: kind (zoom, caption, broll, picture, graphic, sound), start and end in seconds in the recording (not in the cut video), and an optional id, to keep it the same layer next time, and name. \
-    box {x, y, width, height}, each 0 to 1 from the picture's top left, for everything but zoom and sound; the whole picture if left out. \
+    Each layer: kind (transition, zoom, caption, broll, picture, graphic, sound), start and end in seconds in the recording (not in the cut video), and an optional id, to keep it the same layer next time, and name. \
+    box {x, y, width, height}, each 0 to 1 from the picture's top left, for everything but transition, zoom and sound; the whole picture if left out. \
     asset {file}: a file in this job's assets folder, such as graphics/list.mov. Never a path, a link or .. . A caption, graphic or picture can be a video with a see-through background (ProRes 4444 or HEVC with alpha) or a picture. \
+    transition: style (\(FilmTransition.allCases.map { "\($0.rawValue): \($0.meaning)" }.joined(separator: " "))). OpenCam draws it itself over the whole finished frame, whatever its shape, for exactly as long as the layer is. Never make one as a graphic. \
     zoom: amount (1 to 4) around x and y (0 to 1). caption: text and style, and asset {file, text, style} saying what its clip was made with; without a clip the app writes the words itself. \
     broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide. \
     note: the id of the person's note it was made for, as given to you or by get_notes. That note then leaves the picture, since the layer takes its place. Say it on every layer made for a note, and only when the note is fully done.
@@ -80,6 +81,7 @@ enum LayerReader {
             }
             switch kind {
             case .zoom: break
+            case .transition: if let s = raw["style"], (s as? String).flatMap(FilmTransition.init) == nil { throw wrong("style is \(FilmTransition.allCases.map(\.rawValue).joined(separator: ", ")).") }
             case .caption: guard l.words?.isEmpty == false else { throw wrong("a caption needs text, also when it has a clip.") }
             case .broll: guard (l.clip?.isEmpty == false) != (l.asset != nil) else { throw wrong("B-roll needs clip, the library's id, or asset. One of them.") }
             default: guard l.asset != nil else { throw wrong("a \(kind.rawValue) needs asset.") }

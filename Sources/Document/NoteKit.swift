@@ -56,7 +56,16 @@ package struct NoteKit: Codable, Equatable, Sendable {
         .init(id: "broll", name: "B-roll", meaning: "Show other video here while you keep talking.", color: "4D4DCC", symbol: "film"),
         .init(id: "sound", name: "Sound", meaning: "Add music or a sound effect here.", color: "268C40", symbol: "music.note"),
         .init(id: "zoom", name: "Zoom", meaning: "Move in on something.", color: "996633", symbol: "plus.magnifyingglass"),
+        .init(id: "transition", name: "Transition", meaning: "Reveal the whole film here. OpenCam draws it itself, for as long as the note is.", color: "7A1F5C", symbol: "rectangle.split.1x2"),
     ]
+
+    /// Standard tags that came after people had saved their own list.
+    private static let later: Set<String> = ["transition"]
+
+    /// A list saved before a standard tag was there gets it, at the end. One the person deleted is in `retired`, and stays away.
+    mutating func addNew() {
+        for tag in Self.standardTags where Self.later.contains(tag.id) && self.tag(tag.id) == nil { tags.append(tag) }
+    }
 
     /// For tags the person adds, one after another.
     package static let palette = ["B3261E", "0B7A75", "5B4BC4", "A15C00", "2E7D32", "AD1457", "37474F", "1565C0"]
@@ -169,7 +178,8 @@ package struct NoteKit: Codable, Equatable, Sendable {
     // MARK: Saved
 
     package static func load(_ store: UserDefaults) -> NoteKit {
-        guard let data = store.data(forKey: defaults), let kit = try? JSONDecoder().decode(NoteKit.self, from: data) else { return .standard }
+        guard let data = store.data(forKey: defaults), var kit = try? JSONDecoder().decode(NoteKit.self, from: data) else { return .standard }
+        kit.addNew()
         return kit
     }
 

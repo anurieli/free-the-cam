@@ -33,14 +33,14 @@ package enum JSONValue: Codable, Equatable, Sendable {
     package var object: [String: JSONValue]? { if case let .object(v) = self { return v } else { return nil } }
 }
 
-/// Something laid over a take: a zoom, a caption, B-roll, a picture, a graphic or a sound. It can be moved, trimmed and deleted on its own.
+/// Something laid over a take: a transition, a zoom, a caption, B-roll, a picture, a graphic or a sound. It can be moved, trimmed and deleted on its own.
 ///
 /// It is kept as the fields that were read, so a kind or a field only a newer version knows is still there after a save.
 /// See "Layers" in docs/FORMAT.md.
 package struct Layer: Codable, Equatable, Identifiable, Sendable {
     /// The rows on the timeline, in order.
     package enum Kind: String, CaseIterable, Sendable {
-        case zoom, caption, broll, picture, graphic, sound
+        case transition, zoom, caption, broll, picture, graphic, sound
         /// It has a place on the picture.
         package var isPlaced: Bool { [.caption, .broll, .picture, .graphic].contains(self) }
     }
@@ -109,6 +109,8 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     /// The words of a caption.
     package var words: String? { get { text("text") } set { set("text", newValue) } }
     package var style: String? { get { text("style") } set { set("style", newValue) } }
+    /// Which transition it is. One a newer version made, which this one doesn't know, is a plain fade.
+    package var transition: FilmTransition { get { style.map { FilmTransition(rawValue: $0) ?? .fade } ?? .barDoor } set { style = newValue.rawValue } }
     /// Where in its own clip it starts.
     package var from: Double { get { max(0, fields["from"]?.number ?? 0) } set { set("from", newValue) } }
     /// How far a zoom goes. 1 is none.
@@ -122,7 +124,7 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     /// The clip's id in the library.
     package var clip: String? { get { text("clip") } set { set("clip", newValue) } }
     /// The note it was made for, as its job says. New in 1.82.
-    package var note: UUID? { text("note").flatMap(UUID.init) }
+    package var note: UUID? { get { text("note").flatMap(UUID.init) } set { set("note", newValue?.uuidString) } }
     /// That note as it was when this layer took its place, so it can come back.
     package var answered: Note? {
         get { fields["answered"].flatMap { try? JSONDecoder().decode(Note.self, from: JSONEncoder().encode($0)) } }
@@ -179,6 +181,7 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
         if let words, kind == .caption, !words.isEmpty { return words }
         if let name, !name.isEmpty { return name }
         if kind == .zoom { return String(format: "%.1fx", amount) }
+        if kind == .transition { return transition.name }
         return asset.map { (($0.file as NSString).lastPathComponent as NSString).deletingPathExtension } ?? clip ?? "Layer"
     }
 }

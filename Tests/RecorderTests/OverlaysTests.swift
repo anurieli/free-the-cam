@@ -79,7 +79,11 @@ final class OverlaysTests: XCTestCase {
     /// Pictures of the page, when a folder for them is given. No window is ever shown.
     @MainActor func testPicturesOfThePage() async throws {
         guard let out = ProcessInfo.processInfo.environment["OVERLAY_SHOTS"] else { throw XCTSkip("OVERLAY_SHOTS is not set") }
-        for (name, brief) in [("notes", OverlayBrief(noted, take: movie, length: 30)), ("none", OverlayBrief(Timeline(), take: movie, length: 30))] {
+        var opened = noted
+        var door = Note("Like a black bar door", tag: .transition, start: 0, end: 5, x: 0, y: 0)
+        door.transition = .barDoor
+        opened.notes?.append(door)
+        for (name, brief) in [("notes", OverlayBrief(opened, take: movie, length: 30)), ("none", OverlayBrief(Timeline(), take: movie, length: 30))] {
             let view = OverlaySheet(brief: brief, kit: .standard, turnsOn: name == "notes", start: {}, close: {})
                 .foregroundStyle(.white).buttonStyle(.pill).background(Color(white: 0.13)).fixedSize()
             let host = NSHostingView(rootView: view)

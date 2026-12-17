@@ -107,6 +107,10 @@ package struct TrainingFolder: Sendable {
     - Captions: short, a few words at a time, easy to read on a phone.
     - Every product, app or company I name gets its logo when I say it.
     - One graphic per idea, and only when it makes the point clearer.
+    - Add only what my notes ask for. No extra cards, quotes or people.
+    - When I ask for a tweet or a post, show the real one, sharp. Never a rebuilt one.
+    - A note about how the film looks is an effect on the whole picture, never a title about it.
+    - If you can't do something, say so and leave my note.
     - Sound effects quiet, under my voice.
     - Nothing over my face.
     - End with a caption for posting, in my words, saved beside the video.

@@ -9,7 +9,7 @@ import Transcription
 /// Speaks MCP, one JSON message per line, so an AI program on this Mac can read transcripts, edit, record and import.
 package final class AgentServer {
     let library: () -> AgentLibrary
-    private let folder: URL
+    let folder: URL
     private let mayCut: () -> Bool
     private let mayRecord: () -> Bool
     private let patience: Double
@@ -22,6 +22,10 @@ package final class AgentServer {
     let footage: FootageSearching?
     /// Only for jobs the app runs. nil: it isn't shown.
     let clips: ClipMaker?
+    /// The same: takes real pictures of posts.
+    let posts: PostCamera?
+    /// The same: opens a take as it is now, to look at its layers.
+    let opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))?
     /// Set for a quick answer: it may use only `QuickAsk.tools`, and what it shows goes here.
     let answering: QuickAsk.Show?
     private let ideas: () -> IdeaStore?
@@ -29,7 +33,9 @@ package final class AgentServer {
 
     /// `patience`: seconds to wait for the app to pick a note up.
     package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil,
-                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, answering: QuickAsk.Show? = nil) {
+                 ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, posts: PostCamera? = nil, opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))? = nil, answering: QuickAsk.Show? = nil) {
+        self.posts = posts
+        self.opened = opened
         self.answering = answering
         desks = desk
         self.footage = footage
@@ -67,6 +73,7 @@ package final class AgentServer {
         case "tools/call":
             let name = params["name"] as? String ?? "", given = params["arguments"] as? [String: Any] ?? [:]
             do {
+                if name == "check_layers" { return reply(["content": try await checkLayers(given)]) }
                 return reply(["content": [["type": "text", "text": try await call(name, given)]]])
             } catch {
                 return reply(["content": [["type": "text", "text": (error as? Wrong)?.text ?? error.localizedDescription]], "isError": true])
@@ -120,6 +127,7 @@ package final class AgentServer {
                  ["take": take, "text": about(string, "What it says, at most 300 characters."), "start": about(number, "When it shows, in seconds in the recording."), "end": about(number, "When it goes. Until the take ends if left out."),
                   "tag": ["type": "string", "enum": kit.tags.map(\.id), "description": "What it asks for. " + kit.tags.map { "\($0.id): \($0.name). \($0.meaning)" }.joined(separator: " ")] as [String: Any],
                   "link": about(string, "A web address (http or https): the article or photo to show."),
+                  "style": ["type": "string", "enum": FilmTransition.allCases.map(\.rawValue), "description": "Only with the tag transition: which one."] as [String: Any],
                   "placement": ["type": "string", "enum": Note.Placement.allCases.map(\.rawValue), "description": "Where on the screen the picture goes. " + Note.Placement.allCases.map { "\($0.rawValue): \($0.name). \($0.meaning)" }.joined(separator: " ") + " Leave it out if whoever edits decides."] as [String: Any],
                   "x": about(number, "Left edge, from 0 to 1 of the frame's width."), "y": about(number, "Top edge, from 0 to 1 of the frame's height."),
                   "w": about(number, "Width, from 0 to 1. 0.3 if left out."), "h": about(number, "Height, from 0 to 1. 0.12 if left out.")], ["take", "text", "start"], reads: false),
@@ -148,12 +156,17 @@ package final class AgentServer {
         ]
     }
 
-    private func call(_ name: String, _ given: [String: Any]) async throws -> String {
+    func mayUse(_ name: String) throws {
         if answering != nil, !QuickAsk.tools.contains(name) { throw Wrong(text: "A quick answer can only look. They can click Make it a job.") }
+    }
+
+    private func call(_ name: String, _ given: [String: Any]) async throws -> String {
+        try mayUse(name)
         if let done = try jobs(name, given) { return done }
         switch name {
         case "search_footage": return try await searchFootage(given)
         case "make_clip": return try await makeClip(given)
+        case "capture_post": return try await capturePost(given)
         case "show_clips": return try showClips(given)
         case "list_projects": return text(["projects": library().projects()], pretty: true)
         case "list_takes":
@@ -185,6 +198,7 @@ package final class AgentServer {
                 let job = desk?.mine?.lastPathComponent ?? given["job"] as? String ?? ""
                 guard AgentNote.LayerChange.isJob(job) else { throw Wrong(text: "job is the job's id: letters, numbers, - and _.") }
                 do { note.layers = .init(job: job, layers: try LayerReader.layers(given["layers"], job: job, length: take.length, near: take.movie)) } catch let e as LayerReader.Wrong { throw Wrong(text: e.text) }
+                do { try desk?.mayLay(Self.names(note.layers?.layers)) } catch let t as JobTrouble { throw Wrong(text: t.text) }
             case "restore": note.keep = try await ranges(given["parts"], all, take)
             case "add_note": note.notes = [try newNote(given, length: take.length)]
             case "set_color": note.color = try newColor(given, take.timeline)
@@ -195,7 +209,12 @@ package final class AgentServer {
                 note.title = given["title"] as? String
                 guard note.name != nil else { throw Wrong(text: "Give a title.") }
             }
-            return try await send(note) ? (name == "rename_take" ? "Renamed." : name == "add_note" ? "Added. The person can undo it in OpenCam." : name == "set_color" ? "Changed. The person can undo it in OpenCam." : "Done. The person can undo it in OpenCam.") : Self.later
+            let sent = try await send(note)
+            if name == "set_layers" {
+                do { try desk?.laid(Self.names(note.layers?.layers), on: take.id) } catch let t as JobTrouble { throw Wrong(text: t.text) }
+                if sent, isInAJob, note.layers?.layers.isEmpty == false { return "Done. Now call check_layers and look at them on the video. You can't finish before you did." }
+            }
+            return sent ? (name == "rename_take" ? "Renamed." : name == "add_note" ? "Added. The person can undo it in OpenCam." : name == "set_color" ? "Changed. The person can undo it in OpenCam." : "Done. The person can undo it in OpenCam.") : Self.later
         case "start_recording", "pause_recording", "resume_recording", "stop_recording":
             guard mayRecord() else { throw Wrong(text: "Recording is off for agents. Only the person can turn on Let agents start recordings, in OpenCam's AI settings.") }
             let what: [String: AgentRequest.What] = ["start_recording": .start, "pause_recording": .pause, "resume_recording": .resume, "stop_recording": .stop]
@@ -306,6 +325,7 @@ package final class AgentServer {
             if let tag = n.tag { out["tag"] = tag.rawValue }
             if let link = n.link { out["link"] = link }
             if let place = n.placement { out["placement"] = place.rawValue }
+            if n.isTransition { out["style"] = n.look.rawValue }
             return out
         }], pretty: true)
     }
@@ -386,11 +406,15 @@ package final class AgentServer {
         var note = Note(words, tag: tag, start: start, end: end, x: min(x, 1 - w), y: min(y, 1 - h), width: w, height: h)
         note.link = link
         note.placement = placement
+        if let given = given["style"] {
+            guard let s = (given as? String).flatMap(FilmTransition.init) else { throw Wrong(text: "style is " + FilmTransition.allCases.map(\.rawValue).joined(separator: ", ") + ".") }
+            note.transition = s
+        }
         return note
     }
 
     private static func double(_ x: Any?) -> Double? { (x as? NSNumber)?.doubleValue }
-    private static func int(_ x: Any?) -> Int? { double(x).flatMap { $0.isFinite && abs($0) < 1e9 && $0 == $0.rounded() ? Int($0) : nil } }
+    static func int(_ x: Any?) -> Int? { double(x).flatMap { $0.isFinite && abs($0) < 1e9 && $0 == $0.rounded() ? Int($0) : nil } }
 
     private func leave(_ given: [String: Any], apply: Bool) async throws -> String {
         let (all, take) = try find(given), cuts = try await ranges(given["cuts"], all, take)

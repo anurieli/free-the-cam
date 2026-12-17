@@ -40,9 +40,18 @@ struct JobRow: Identifiable, Equatable {
         case .needsYou: return job.question?.text ?? "Needs an answer"
         case .stopped, .failed: return job.doing ?? (job.state == .failed ? "It didn't work" : "Stopped")
         case .toReview, .done:
-            guard let v = job.results.last else { return "Done. No video was made" }
+            guard let v = job.results.last else { return job.overlays.map { $0.count > 0 ? laid($0.count) : "Nothing was laid on your take. Open it to see why" } ?? "Done. Open it to read what Claude says" }
             return "Version \(v.version)" + (v.note.map { ". You said: \u{201C}\($0)\u{201D}" } ?? "")
         }
+    }
+
+    static func laid(_ n: Int) -> String { "\(Job.Overlays.words(n)) laid on your take" }
+
+    /// Where the video would be, when there is nothing to play.
+    static func empty(_ job: Job, laid n: Int) -> String {
+        if n > 0 { return job.state.isOver ? "Opening your take" : "\(laid(n)) so far" }
+        if let o = job.overlays { return o.count > 0 ? "Its overlays aren't on the take any more" : job.state.isOver ? "Nothing was laid on your take" : "Your take shows here with the overlays on it" }
+        return job.state.isOver ? "There is no video for this one. Claude's answer is beside it." : "The video shows here when it's ready"
     }
 
     // MARK: The list

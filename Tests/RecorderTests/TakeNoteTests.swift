@@ -225,12 +225,12 @@ final class TakeNoteTests: XCTestCase {
                 try await Task.sleep(for: .milliseconds(80))
             }
         }
-        try await click(684, 366)
+        try await click(652, 366)
         XCTAssertEqual(draft.note.placement, .full)
-        try await click(789, 346)
+        try await click(757, 346)
         XCTAssertEqual(draft.note.tag, .logo)
         XCTAssertEqual([kept, ended, chip], [0, 0, 0], "still open")
-        try await click(954, 366)
+        try await click(922, 366)
         XCTAssertEqual([kept, ended, chip], [0, 1, 0])
         try await click(230, 85)
         XCTAssertEqual([ended, chip], [1, 1])
