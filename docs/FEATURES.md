@@ -124,7 +124,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Masking](features/editing/blur.md) | Hide part of the picture with a box, oval or your own shape, still or moving, in the export only | Built |
 | [Flip the picture](features/editing/replace-picture.md) | Turn a take's camera picture around, left to right. Undo takes it back | Built |
 | [Fix Stretched Picture](features/editing/fix-stretched-picture.md) | For a take where another app made the camera change shape in the middle. Pick Wide or 4:3 from the moment it started | Built |
-| [Notes while you record](features/recording/notes.md) | Double-click the picture while recording or paused to write a note there, at that moment. Recording goes on. Tags, where it goes, and End now to end it | Built |
+| [Notes while you record](features/recording/notes.md) | Double-click the picture while recording or paused to write a note there, at that moment. Recording goes on. Drag it out of the way. Tags, where it goes, and End now to end it | Built |
 | [Screen row](features/recording/screen-sharing.md) | Change when and how your screen shows, after recording | Built |
 | [Rename a take](features/saving/takes.md) | Click its name | Built |
 | [Clean up unused parts](features/editing/add-to-a-take.md) | Moves recordings nothing uses to the Trash | Built |
@@ -134,7 +134,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Write a note](features/editing/notes.md) | Write on the picture for whoever edits the video. Never in the picture of an export | Built |
-| [Move, resize, end and duplicate](features/editing/notes.md) | Drag a note, resize it, end it at the playhead with End here on its card, or duplicate it. Notes have their own row | Built |
+| [Move, resize, end and duplicate](features/editing/notes.md) | Drag a note, also while typing it, make its box any size and scroll the words in it, end it at the playhead with End here on its card, or duplicate it. Notes have their own row | Built |
 | [Tags](features/editing/notes.md) | Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound and Zoom, and your own | Built |
 | [Placement](features/editing/notes.md) | Say where a note goes: Full screen, Beside me, On me or You decide | Built |
 | [Links](features/editing/notes.md) | Put the address of an article or photo on a note | Built |

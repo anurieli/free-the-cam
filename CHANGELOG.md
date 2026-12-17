@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.93 (not released)
+## 1.95 (not released)
 
 - A new room, Podcast, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
 - In it, two cameras, or you and your screen, can share the picture: Side by Side, Stacked, Speaker (one big, the rest small in the corner) and Screen Stage (people on top, the screen below). Click Layout, or right-click a picture. It can change at any time, also while recording.
@@ -20,6 +20,14 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - A camera cut to fit its place keeps the face in it.
 - A raw package has camera 2 as a track of its own where both show.
 - `swift run Recorder --selftest layouts <folder>` exports every layout in every frame and checks the pixels.
+
+## 1.94 (2026-12-17)
+
+- Make a note as small as you like and put it at the side: drag a corner, or now a side too. Words that don't fit scroll in the box. Its size is saved with the note (ARI-735).
+- A note with many words never covers the picture by itself anymore. It grows to a bit under half the picture's height, and scrolls from there. Older notes too.
+- Drag a note right after you place it, while you type in it, by its edge or the small grip at its top. Before, it moved only once the typing was over. Its dots resize it then too.
+- A long note that had grown as tall as the picture could not be dragged up or down. It can now.
+- While recording, the box you type in and the label of a note can be dragged too.
 
 ## 1.92 (2026-12-17)
 
