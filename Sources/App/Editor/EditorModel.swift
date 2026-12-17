@@ -184,6 +184,8 @@ final class EditorModel: ObservableObject {
     /// The note being typed. A new one is only in the timeline once it has words.
     @Published private(set) var typing: Note?
     private(set) var typingNew = false
+    /// The note being typed as it was when a drag of its box began.
+    private var typingFrom: Note?
     /// The note whose link is being typed, in its own small field. Only one at a time.
     @Published private(set) var linkNote: UUID?
     private var resumes = false
@@ -1993,6 +1995,7 @@ final class EditorModel: ObservableObject {
     func finishNote(_ text: String, height: Double? = nil) {
         guard var n = typing else { return }
         typing = nil
+        typingFrom = nil
         notedAt = Date()
         var words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Its tag and style say it all.
@@ -2006,14 +2009,16 @@ final class EditorModel: ObservableObject {
             }
         } else if let was = note(n.id) {
             let now = words.isEmpty ? was.text : words
-            let tall = height.map { $0 > was.height + 0.0005 } ?? false
-            if now != was.text || n.tag != was.tag || n.placement != was.placement || n.link != was.link || n.transition != was.transition || tall {
+            let moved = [n.x, n.y, n.width, n.height] != [was.x, was.y, was.width, was.height] || n.sized != was.sized
+            let tall = !was.sized && height.map { $0 > was.height + 0.0005 } ?? false
+            if now != was.text || n.tag != was.tag || n.placement != was.placement || n.link != was.link || n.transition != was.transition || tall || moved {
                 changeNote(n.id, "Change Note") {
                     $0.text = now
                     $0.tag = n.tag
                     $0.placement = n.placement
                     $0.transition = n.transition
                     $0.link = n.link
+                    $0.take(box: n)
                     $0.fit(height: height)
                 }
             }
@@ -2024,6 +2029,7 @@ final class EditorModel: ObservableObject {
     func cancelNote() {
         guard typing != nil else { return }
         typing = nil
+        typingFrom = nil
         notedAt = Date()
         resume()
     }
@@ -2038,7 +2044,24 @@ final class EditorModel: ObservableObject {
     }
 
     /// Playing goes on while a note is dragged.
-    func dragNote(_ id: UUID, _ body: (inout Note) -> Void) { drag(pausing: false) { Self.with(note: id, in: &$0, body) } }
+    func dragNote(_ id: UUID, _ body: (inout Note) -> Void) {
+        // One being typed moves with its words, and is kept with them as one step.
+        if let now = typing, now.id == id {
+            let from = typingFrom ?? now
+            typingFrom = from
+            // Only the box is the drag's: a tag picked meanwhile stays.
+            var new = from
+            body(&new)
+            typing?.take(box: new)
+        } else {
+            drag(pausing: false) { Self.with(note: id, in: &$0, body) }
+        }
+    }
+
+    func endNoteDrag(_ name: String) {
+        typingFrom = nil
+        endDrag(name)
+    }
 
     func tell(_ text: String) {
         told = text
