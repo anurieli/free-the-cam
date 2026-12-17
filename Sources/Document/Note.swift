@@ -66,7 +66,7 @@ package struct Note: Codable, Equatable, Identifiable {
     package var start: Double, end: Double?
     /// Shares of the frame, from its top left.
     package var x: Double, y: Double, width: Double, height: Double
-    /// The person set its size by dragging. Then the box stays that size and longer words scroll in it. Saved under `sized`, and left out when false. New in 1.92.
+    /// The person set its size by dragging. Then the box stays that size and longer words scroll in it. Saved under `sized`, and left out when false. New in 1.94.
     package var sized = false
 
     private enum Keys: String, CodingKey { case id, text, tag, newTag, link, placement, style, start, end, x, y, width, height, sized }

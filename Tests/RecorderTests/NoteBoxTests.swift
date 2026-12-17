@@ -178,7 +178,7 @@ final class NoteBoxTests: XCTestCase {
         field.setSelectedRange(NSRange(location: (field.string as NSString).length, length: 0))
         field.insertText(" more", replacementRange: field.selectedRange())
         try await Task.sleep(for: .milliseconds(400))
-        XCTAssertEqual(field.frame.width, 120 - NoteText.padding.width * 2, accuracy: 1, "the words wrap as in the finished note")
+        XCTAssertEqual(field.frame.width, 120 - NoteText.padding.width * 2 + 4, accuracy: 1, "with the field's own 2 at each side, the words wrap as in the finished note")
         let layout = try XCTUnwrap(field.layoutManager)
         let last = layout.lineFragmentRect(forGlyphAt: layout.numberOfGlyphs - 1, effectiveRange: nil)
         XCTAssertTrue(field.visibleRect.insetBy(dx: -20, dy: -1).contains(CGPoint(x: field.visibleRect.midX, y: last.midY)), "the last line, \(last), is in view: \(field.visibleRect)")
