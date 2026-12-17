@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.81 (2026-12-16)
+
+- When Claude makes an overlay for a note, that note goes away. Before, it stayed on the picture, right on top of the overlay, so a finished job looked like it had done nothing (ARI-714).
+- A note Claude didn't do stays. Undo, or Take back all, brings the others back.
+- The Overlays tab stays when all notes are done, and says how many became overlays.
+- For agents: `get_notes` gives each note's id, and a layer in `set_layers` can say which `note` it was made for.
+
 ## 1.80 (2026-12-16)
 
 - Make Overlays has one way: Claude makes only what your notes ask for, as layers on the take. The choice between that and a message with the finished video is gone (ARI-710).

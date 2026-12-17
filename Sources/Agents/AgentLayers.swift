@@ -26,7 +26,8 @@ package extension AgentNote {
                 new.append(l)
             }
             guard !new.isEmpty || others.count != (t.layers ?? []).count else { return 0 }
-            t.layers = others + new
+            t.removeLayers(by: job)
+            t.addLayers(new)
             return max(new.count, 1)
         }
 
@@ -46,7 +47,8 @@ enum LayerReader {
     box {x, y, width, height}, each 0 to 1 from the picture's top left, for everything but zoom and sound; the whole picture if left out. \
     asset {file}: a file in this job's assets folder, such as graphics/list.mov. Never a path, a link or .. . A caption, graphic or picture can be a video with a see-through background (ProRes 4444 or HEVC with alpha) or a picture. \
     zoom: amount (1 to 4) around x and y (0 to 1). caption: text and style, and asset {file, text, style} saying what its clip was made with; without a clip the app writes the words itself. \
-    broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide.
+    broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide. \
+    note: the id of the person's note it was made for, as given to you or by get_notes. That note then leaves the picture, since the layer takes its place. Say it on every layer made for a note, and only when the note is fully done.
     """
 
     static func layers(_ given: Any?, job: String, length: Double, near movie: URL) throws -> [Layer] {
@@ -82,6 +84,7 @@ enum LayerReader {
             case .broll: guard (l.clip?.isEmpty == false) != (l.asset != nil) else { throw wrong("B-roll needs clip, the library's id, or asset. One of them.") }
             default: guard l.asset != nil else { throw wrong("a \(kind.rawValue) needs asset.") }
             }
+            if raw["note"] != nil, l.note == nil { throw wrong("note is the id of the note it was made for, from get_notes.") }
             if let clip = l.clip, clip.contains("/") { throw wrong("clip is the library's id, not a path.") }
             l.by = job
             return l
