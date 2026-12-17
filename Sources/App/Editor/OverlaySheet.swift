@@ -26,7 +26,7 @@ struct OverlaySheet: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("What Claude will get").font(.system(size: 17, weight: .bold))
-                Text("Claude adds only these to your take. Each one lands as a layer you can move, change or delete.")
+                Text("Claude adds only these to your take. Each one lands as a layer you can move, change or delete, and its note goes away.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             ViewThatFits(in: .vertical) {

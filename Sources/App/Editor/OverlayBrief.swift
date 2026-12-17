@@ -32,7 +32,7 @@ struct OverlayBrief: Equatable, Identifiable {
             if let tagName { out += "\n  Tag: \(tagName)\(meaning.isEmpty ? "" : ". \(meaning)")" }
             if let link { out += "\n  Link: \(link)" }
             if let placement { out += "\n  Show it: \(placement.name). \(placement.meaning)" }
-            return out + "\n  Where the note is: \(place)"
+            return out + "\n  Where the note is: \(place)\n  Note id: \(id.uuidString)"
         }
     }
 
@@ -67,6 +67,7 @@ struct OverlayBrief: Equatable, Identifiable {
         out += " If there are files with my instructions and lessons, read them first: they say how things should look and sound, not what else to add. Where they say to make a video or to save somewhere else, lay it on the take instead."
         if !sent.isEmpty {
             out += "\n\nMy notes, with when each one shows in the recording:\n" + sent.map(\.line).joined(separator: "\n")
+            out += "\n\nOn every layer, put the id of the note it is for, as note. OpenCam then takes that note off the picture. Leave the id out if you couldn't do all the note asks, so it stays, and tell me what is missing."
             if sent.count < items.count { out += "\nget_notes may list more. Leave those: they are empty, or in a part I cut." }
         }
         if !whole.isEmpty { out += "\n\nFor the whole video:\n\(whole)" }

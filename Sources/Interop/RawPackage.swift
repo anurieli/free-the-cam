@@ -19,7 +19,7 @@ package struct RawPackage {
         var videoShift: Double?, audioShift: Double?
         /// Camera 2, where it shows beside the first camera.
         var camera2: String?, camera2Shift: Double?
-        /// The other people, where they are heard or seen. New in 1.81.
+        /// The other people, where they are heard or seen. New in 1.83.
         var guests: [GuestPart]?
     }
 

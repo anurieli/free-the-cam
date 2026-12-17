@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.81 (not released)
+## 1.83 (not released)
 
 - A new room, Podcast, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
 - In it, two cameras, or you and your screen, can share the picture: Side by Side, Stacked, Speaker (one big, the rest small in the corner) and Screen Stage (people on top, the screen below). Click Layout, or right-click a picture. It can change at any time, also while recording.
@@ -18,6 +18,13 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - A camera cut to fit its place keeps the face in it.
 - A raw package has camera 2 as a track of its own where both show.
 - `swift run Recorder --selftest layouts <folder>` exports every layout in every frame and checks the pixels.
+
+## 1.82 (2026-12-16)
+
+- When Claude makes an overlay for a note, that note goes away. Before, it stayed on the picture, right on top of the overlay, so a finished job looked like it had done nothing (ARI-714).
+- A note Claude didn't do stays. Undo, or Take back all, brings the others back.
+- The Overlays tab stays when all notes are done, and says how many became overlays.
+- For agents: `get_notes` gives each note's id, and a layer in `set_layers` can say which `note` it was made for.
 
 ## 1.80 (2026-12-16)
 

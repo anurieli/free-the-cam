@@ -11,6 +11,7 @@ struct OverlaysPanel: View {
 
     var body: some View {
         let notes = (edit.timeline.notes ?? []).sorted { $0.start < $1.start }
+        let done = Set((edit.timeline.layers ?? []).compactMap { $0.answered?.id }).count
         let made = Exports.of(edit.take.movie).filter { $0.kind == "overlays" }
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
@@ -20,7 +21,7 @@ struct OverlaysPanel: View {
                     .controlSize(.large).buttonStyle(.pillMain)
                     .disabled(model.exporting)
                     .howTo("Overlays")
-                Text("You see what Claude will get first. Then it works in the background, and each overlay lands on the take, so you can move it, change it or take it back.")
+                Text("You see what Claude will get first. Then it works in the background, and each overlay lands on the take, so you can move it, change it or take it back. Its note goes away.")
                     .font(.caption).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 TakeJobs(model: model, jobs: jobs, take: edit.take)
                 KitLine()
@@ -32,6 +33,9 @@ struct OverlaysPanel: View {
                 if notes.isEmpty {
                     Text("Press W on the picture where something should go, and say what: a logo, a photo, a headline.")
                         .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                }
+                if done > 0 {
+                    Text(done == 1 ? "1 note is now an overlay." : "\(done) notes are now overlays.").font(.callout).foregroundStyle(.quiet)
                 }
                 ForEach(notes) { note in
                     Button { edit.seek(note.start) } label: {
