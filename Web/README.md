@@ -173,18 +173,19 @@ guests/<guest>/guest.json                            name, mime, size, the clock
 ```swift
 let config = WKWebViewConfiguration()
 config.mediaTypesRequiringUserActionForPlayback = []          // guests play without a click
+// Resources/Call: Bundle.main.resourceURL/Call in the app, the repo's folder under `swift run`.
+config.setURLSchemeHandler(PageFiles(folder: callFolder), forURLScheme: "opencam-call")
 config.userContentController.add(bridge, name: "opencam")      // messages to OpenCam arrive here
 let web = WKWebView(frame: .zero, configuration: config)
 web.uiDelegate = bridge                                        // grants camera and mic, below
 
-// Resources/Call: Bundle.main.resourceURL/Call in the app, the repo's folder under `swift run`.
-let page = callFolder.appendingPathComponent("index.html")
-web.loadFileURL(page, allowingReadAccessTo: callFolder)        // file:// is a secure context, so getUserMedia works
+// WebKit lets a page use the camera and mic only over https or from localhost. A page opened as a file is
+// neither, so the app hands the files to WebKit itself, under the name localhost.
+web.load(URLRequest(url: URL(string: "opencam-call://localhost/index.html")!))
 
 func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
-             initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
-             decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-    decisionHandler(frame.isMainFrame && origin.protocol == "file" ? .grant : .deny)
+             initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision {
+    frame.isMainFrame && origin.protocol == "opencam-call" && origin.host == "localhost" ? .grant : .deny
 }
 
 // Sending a message:
@@ -235,7 +236,7 @@ The page has no analytics, no cookies and no third party scripts, and sends its 
 
 **Short links, on Vercel.** Deploy the folder `dist/vercel` as it is (no build step, no packages): the page in `j/`, the function in `api/join.mjs`, and `vercel.json`, which sends `/j/<code>` to the page and sets the headers. Then give the project three environment variables: `LIVEKIT_URL` (`wss://<project>.livekit.cloud`), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, the secret as Sensitive. Until they are set, short links say the site isn't set up. OpenCam needs the site's address (`https://<site>.vercel.app`) and the same key and secret.
 
-**Long links, on GitHub Pages.** `.github/workflows/guest-page.yml` builds this folder and publishes `dist/site` when `Web/` changes on main, once Pages is turned on with GitHub Actions as its source. Until then the workflow fails without publishing anything.
+**Long links** need only the page: `dist/site` works on any static host. Nothing publishes it: OpenCam's own links are short links, on Vercel.
 
 ## Still to check on a Mac
 

@@ -101,7 +101,7 @@ final class PreviewNSView: NSView {
                 case .me: camera
                 case .camera2: secondSize
                 case .screen: screenSize
-                case .guest: nil
+                case let .guest(id): model.call.size(of: id)
                 }
             }
         } else {
@@ -145,11 +145,44 @@ final class PreviewNSView: NSView {
         (model.engine as? CaptureEngine)?.showsSecond = model.scene.showsSecond
         front = arranged ? nil : old.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
         cards = places.map { ($0.source, $0.box.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown)) }
+        placeCall(places)
         screenArea = cards.last { $0.source.isScreen }?.box
         let corner = screenArea.map { CGPoint(x: $0.maxX - 18, y: $0.minY + 18) }
         let picture = shown
         if picture != model.scene.picture { DispatchQueue.main.async { [model] in if model.scene.picture != picture { model.scene.picture = picture } } }
         if corner != model.scene.corner { DispatchQueue.main.async { [model] in if model.scene.corner != corner { model.scene.corner = corner } } }
+    }
+
+    /// The call's page, in its guest's card: a view of its own over the picture, with the cards in front of it cut out of it, so
+    /// they show. It goes beside this view, not in it: this one holds its own layers, which can't hold views. With no card it
+    /// waits under the picture, where it can't be seen and the call isn't slowed down.
+    private func placeCall(_ places: [SceneLayout.Place]) {
+        guard let view = model.call.page?.view, let holder = superview else { return }
+        let i = model.call.shown.flatMap { id in places.firstIndex { $0.source == .guest(id) } }
+        let over = (holder.subviews.firstIndex(of: view) ?? -1) > (holder.subviews.firstIndex(of: self) ?? -1)
+        if view.superview !== holder || over != (i != nil) { holder.addSubview(view, positioned: i != nil ? .above : .below, relativeTo: self) }
+        // Views count from the bottom left, the cards from the top left.
+        func inHolder(_ r: CGRect) -> CGRect { holder.convert(CGRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height), from: self) }
+        guard let i else {
+            view.frame = inHolder(shown.width >= 2 && shown.height >= 2 ? shown : CGRect(x: 0, y: 0, width: 320, height: 180))
+            view.layer?.cornerRadius = 0
+            view.layer?.mask = nil
+            return
+        }
+        let box = places[i].box.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown)
+        view.frame = inHolder(box)
+        view.layer?.cornerRadius = places[i].radius
+        let front = places[(i + 1)...].map { $0.box.offsetBy(dx: shown.minX, dy: shown.minY) }.filter { $0.intersects(box) }
+        guard !front.isEmpty else { view.layer?.mask = nil; return }
+        let path = CGMutablePath()
+        path.addRect(CGRect(origin: .zero, size: box.size))
+        // In the page's own layer, from its bottom left.
+        for r in front { path.addRect(CGRect(x: r.minX - box.minX, y: box.maxY - r.maxY, width: r.width, height: r.height)) }
+        let mask = CAShapeLayer()
+        mask.frame = CGRect(origin: .zero, size: box.size)
+        mask.path = path
+        mask.fillRule = .evenOdd
+        view.layer?.mask = mask
     }
 
     // MARK: Moving the floating one
@@ -235,6 +268,12 @@ final class PreviewNSView: NSView {
         }
         if card == .camera2 {
             add("Remove Camera 2", enabled: model.state == .idle) { [model] in model.selectSecond(nil) }
+            menu.addItem(.separator())
+        }
+        if case .guest = card, model.call.isOn {
+            let call = model.call
+            add("Copy Guest Link", enabled: call.phase == .on) { call.copyLink() }
+            add("End Call", enabled: call.phase == .on && model.state == .idle) { call.end() }
             menu.addItem(.separator())
         }
         for (i, group) in LayoutChoices.all(scene.scene, has: scene.sources, about: card, scene.frame).enumerated() {

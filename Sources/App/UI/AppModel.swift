@@ -1,6 +1,7 @@
 import AVFoundation
 import Agents
 import AppKit
+import Call
 import Capture
 import Combine
 import Document
@@ -116,6 +117,8 @@ final class AppModel: ObservableObject {
     let jobs = JobCenter()
     let markSettings = MarkSettings()
     let scene = SceneModel()
+    /// A call with guests who came by link, in the Podcast room.
+    let call = CallModel()
 
     @Published private(set) var state: EngineState = .idle {
         didSet {
@@ -445,6 +448,7 @@ final class AppModel: ObservableObject {
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
         scene.onArranged = { [weak self] in self?.findFaces() }
         scene.onPauseKey = { [weak self] in self?.togglePause() }
+        wireCall()
         handoff.onStatus = { [weak self] id, status in self?.handoffChanged(id, status) }
         lister.onStatus = { [weak self] _, status in self?.listingChanged(status) }
         describer.onStatus = { [weak self] _, status in self?.describingChanged(status) }
@@ -838,6 +842,12 @@ final class AppModel: ObservableObject {
             facts.into = over?.take.title
             facts.host = (over?.take.movie).map { LiveNote.path($0, in: library.root) }
             active = Active(files: files, session: session, writer: TakeFileWriter(files), note: try? LiveNote(facts, movie: files.movie, in: library.root))
+            // Guests on a call record each part of a new take. A recording that goes into an older take has none of theirs.
+            if over == nil, inPodcast {
+                call.takeStarted(files.baseName, movie: files.movie)
+                // The engine said it was recording before this take was known here: the first part starts now.
+                if engine.state == .recording { call.partStarted(files.baseName, at: 0) }
+            }
         } catch {
             over = nil
             problem = error.localizedDescription
@@ -900,6 +910,7 @@ final class AppModel: ObservableObject {
 
     private func tick() {
         guard let active, isTaking else { return }
+        if call.isOn { call.tick((engine as? CaptureEngine)?.clockPair) }
         let t = engine.currentTime
         clock.time = t
         clock.take = active.session.take(at: t)
@@ -1043,6 +1054,7 @@ final class AppModel: ObservableObject {
         if over == nil, !throwAway, result.durationSeconds > 0 { content.recorded(id, reading: prompter.script) }
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
+        call.takeFinished(result.files.baseName, length: result.durationSeconds, thrown: thrown || result.durationSeconds <= 0)
         throwAway = false
         recordAfter = false
         takeProblems[id] = result.problem
@@ -1162,6 +1174,36 @@ final class AppModel: ObservableObject {
             edit.timeline = timeline
             try edit.save(for: result.files.movie)
         }
+    }
+
+    private func wireCall() {
+        call.devices = { [weak self] in
+            guard let self else { return (nil, nil, "") }
+            let w = clock.width > 0 ? clock.width : format?.width ?? 0, h = clock.height > 0 ? clock.height : format?.height ?? 0
+            let camera = cameraID == nil ? nil : FromApp.Camera(label: cameraName, width: w > 0 ? w : nil, height: h > 0 ? h : nil, fps: format?.fps)
+            return (camera, micID == nil ? nil : FromApp.Mic(label: micName), CallSettingsView.hostName)
+        }
+        call.onProblem = { [weak self] in self?.problem = $0 }
+        call.onShow = { [weak self] in self?.show($0) }
+        call.onShots = { [weak self] movie, id, name, shots in self?.addLinkGuest(movie, id, name, shots) ?? false }
+        call.onShown = { [weak self] in self?.scene.linkedChanged($0) }
+        call.onLayout = { [weak self] in self?.preview.needsLayout = true }
+    }
+
+    /// A guest's own recording from a call link goes into their take: through the editor when it's open, so its next save keeps it.
+    private func addLinkGuest(_ movie: URL, _ id: String, _ name: String, _ shots: [Timeline.Picture]) -> Bool {
+        if let edit, edit.take.movie.standardizedFileURL == movie.standardizedFileURL {
+            edit.addLinkGuest(id, name: name, in: movie, shots)
+            return true
+        }
+        do {
+            try Guest.attachLink(to: movie, id: id, name: name, shots)
+        } catch {
+            problem = "\(name)'s own recording could not go into the take: \(error.localizedDescription)"
+            return false
+        }
+        hearTurns(movie)
+        return true
     }
 
     /// Who talked when, saved with a take of two people for editing later. Nothing is cut by it.
@@ -2711,11 +2753,14 @@ extension AppModel: CaptureEngineDelegate {
             case .recording:
                 endPlayback()
                 active?.session.resume(at: engine.currentTime)
+                if let take = active?.files.baseName { call.partStarted(take, at: engine.currentTime) }
             case .paused:
                 active?.session.pause(at: engine.currentTime)
+                call.partEnded(at: engine.currentTime)
                 autosave()
                 loadPlayback()
             case .finishing, .idle:
+                if new == .finishing { call.partEnded(at: engine.currentTime) }
                 endPlayback()
             }
         }

@@ -44,6 +44,10 @@ final class SceneModel: ObservableObject {
     private var laidCall = false
     /// The Podcast room's layout, while another room is on.
     private var kept: SceneLayout?
+    /// A guest who came by link: their card shows the call. Only in the Podcast room.
+    @Published private(set) var linked: String?
+    /// The guest who came by link was laid out beside you. Once a call, so it never undoes what the person picks after.
+    private var laidLink = false
     /// Camera 2's picture, when it is on. Only its shape matters.
     @Published private(set) var secondSize: CGSize?
     /// How far the camera's picture is zoomed in, from the middle or from where pan says. 1 is not at all. The recording is never cropped.
@@ -117,7 +121,13 @@ final class SceneModel: ObservableObject {
                     arrangement: arrangement, cards: cards)
     }
     /// What there is to lay out.
-    var sources: [CardSource] { [.me] + (podcast && secondSize != nil ? [.camera2] : []) + (screenSize == nil ? [] : [.screen(0)]) }
+    var sources: [CardSource] {
+        var all: [CardSource] = [.me]
+        if podcast, secondSize != nil { all.append(.camera2) }
+        if podcast, let linked { all.append(.guest(linked)) }
+        if screenSize != nil { all.append(.screen(0)) }
+        return all
+    }
     /// Camera 2 shows in the picture.
     var showsSecond: Bool { secondSize != nil && arrangement != nil && scene.shows(.camera2) }
     func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
@@ -151,6 +161,25 @@ final class SceneModel: ObservableObject {
         guard size != secondSize else { return }
         secondSize = size
         onLayout?()
+    }
+
+    /// The call's guest came, or the call is over. The first one is laid out beside you, as a call's window is.
+    /// When they go, their card stays in the layout and the others take its place, so it's back when they are.
+    func linkedChanged(_ id: String?) {
+        guard id != linked else { return }
+        linked = id
+        guard let id else {
+            laidLink = false
+            return
+        }
+        if podcast, !laidLink {
+            laidLink = true
+            lay(scene.arranged(frame == .tall ? .stack : .side, has: sources, main: .guest(id), frame))
+            changed()
+            onArranged?()
+        } else {
+            onLayout?()
+        }
     }
 
     /// No second camera is picked any more.
@@ -343,15 +372,19 @@ final class GlobalKeys {
     }
 }
 
-/// In the Podcast room, while a call is shared.
+/// In the Podcast room, while a call is shared or a guest is invited by link.
 private struct CallLine: View {
     @ObservedObject var scene: SceneModel
+    @ObservedObject var call: CallModel
 
     var body: some View {
-        Text("Recording the call's sound as your guest's voice." + (scene.onSpeakers ? " Use headphones so their voice stays off your mic." : ""))
-            .font(.system(size: 12)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-            .howTo("Record a call")
-            .task { while !Task.isCancelled { scene.speakersChanged(); try? await Task.sleep(for: .seconds(2)) } }
+        if scene.recordsSound || call.isOn {
+            Text((call.isOn ? "Your guest is recorded on their own computer, and it comes here while you talk." : "Recording the call's sound as your guest's voice.")
+                 + (scene.onSpeakers ? " Use headphones so their voice stays off your mic." : ""))
+                .font(.system(size: 12)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                .howTo(call.isOn ? "Invite with a link" : "Record a call")
+                .task { while !Task.isCancelled { scene.speakersChanged(); try? await Task.sleep(for: .seconds(2)) } }
+        }
     }
 }
 
@@ -362,7 +395,7 @@ struct SceneBar: View {
 
     var body: some View {
         bar
-        if scene.recordsSound { CallLine(scene: scene) }
+        if scene.podcast { CallLine(scene: scene, call: model.call) }
     }
 
     private var bar: some View {
@@ -377,11 +410,13 @@ struct SceneBar: View {
             .fixedSize()
             .disabled(model.state != .idle)
             .howTo("Frame")
-            Button { scene.chooseScreen() } label: {
-                // The other person's place, until there is one.
-                Label(scene.screenSize != nil ? "Change screen..." : scene.podcast ? "Add your call..." : "Add screen...", systemImage: scene.podcast && scene.screenSize == nil ? "person.crop.rectangle.badge.plus" : "display")
+            if scene.podcast {
+                // The other person's place, until there is one: by a link, or a call's window.
+                CallPill(model: model, call: model.call, scene: scene)
+            } else {
+                Button { scene.chooseScreen() } label: { Label(scene.screenSize != nil ? "Change screen..." : "Add screen...", systemImage: "display") }
+                    .buttonStyle(.pill).howTo("Add screen")
             }
-                .buttonStyle(.pill).howTo(scene.podcast ? "Record a call" : "Add screen")
             if scene.screenSize != nil {
                 Button("Remove screen") { scene.screen.stop() }.buttonStyle(.pill).howTo("Remove screen")
                 layout("Just me", "1", .camera)

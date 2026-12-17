@@ -22,6 +22,8 @@ plutil -replace CFBundleDisplayName -string "$NAME" "$P"
 plutil -remove CFBundleURLTypes "$P"
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIcon.iconset
 cp -R Resources/Room "$APP/Contents/Resources/Room"
+# The call page for guests who come by link (built from Web/ with build.mjs --app).
+cp -R Resources/Call "$APP/Contents/Resources/Call"
 codesign --force --deep -s "${SIGN_IDENTITY:--}" "$APP"
 mkdir -p "$(dirname "$DEST")"
 rm -rf "$DEST"

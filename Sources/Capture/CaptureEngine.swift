@@ -107,6 +107,15 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package var fileTime: CMTime? { lock.withLock { liveWriter }?.map(now) }
     package var report: String { lock.withLock { camera }.text }
     package var currentTime: Double { writer?.seconds(at: now) ?? 0 }
+    /// The Mac's own clock (`CMClockGetHostTimeClock`) and the take's time at one moment, in seconds. Their difference stays
+    /// the same while a part records, so what others record of the same moments can be lined up with it. nil before the first
+    /// frame and while paused. Any thread.
+    package var clockPair: (host: Double, file: Double)? {
+        let main = session.synchronizationClock ?? CMClockGetHostTimeClock()
+        let t = main.time
+        guard let file = lock.withLock({ liveWriter })?.map(t), file.isValid else { return nil }
+        return (CMSyncConvertTime(t, from: main, to: CMClockGetHostTimeClock()).seconds, file.seconds)
+    }
 
     // MARK: setup
 

@@ -180,6 +180,16 @@ extension EditorModel {
         }
     }
 
+    /// A guest who came in by a call link: their own recording, a stretch at a time as it arrives after the take ended.
+    /// One undo step each time. The same as `Guest.attachLink` does for a take that isn't open.
+    func addLinkGuest(_ id: String, name: String, in movie: URL, _ shots: [Timeline.Picture]) {
+        let file = movie.lastPathComponent, m = recordings.first { $0.movie.lastPathComponent == file }
+        change("Add Guest") { t in
+            t.addLinkGuest(id, name: name, in: file, shots, layouts: m.map { $0.layouts(t) } ?? SceneFile.load(for: movie) ?? SceneFile(),
+                           has: m.map { cards($0, t) } ?? t.cards(for: movie))
+        }
+    }
+
     /// Changes every layout of one recording.
     private func lay(_ t: inout Timeline, _ m: EditMedia, _ body: (SceneLayout, FrameShape) -> SceneLayout) {
         var file = m.layouts(t)

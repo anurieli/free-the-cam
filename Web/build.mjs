@@ -1,6 +1,6 @@
 // Builds the two pages, and the site that serves short guest links.
 //
-//   node build.mjs          dist/site     the guest page alone, for long links (GitHub Pages or any static host)
+//   node build.mjs          dist/site     the guest page alone, for long links (any static host)
 //                           dist/vercel   the guest page at /j/ and its one function at /api/join, for short links
 //                           dist/host     the call inside OpenCam
 //   node build.mjs --app    the same, then copies dist/host into ../Resources/Call, where the app finds it,
@@ -42,7 +42,8 @@ writeFileSync(
 );
 writeFileSync(join(site, '.nojekyll'), '');
 
-await build({ ...common, entryPoints: [join(here, 'src/host/main.ts')], outfile: join(host, 'host.js'), target: ['safari17'] });
+// A plain script, not a module: the simplest thing for OpenCam's web view to load, from the app's own files.
+await build({ ...common, entryPoints: [join(here, 'src/host/main.ts')], outfile: join(host, 'host.js'), target: ['safari17'], format: 'iife' });
 cpSync(join(here, 'src/host/index.html'), join(host, 'index.html'));
 cpSync(join(here, 'src/host/host.css'), join(host, 'host.css'));
 

@@ -15,6 +15,7 @@ Course.ftc/
   takes/
     REC_20261206_171430.json         the take's document
   exports/                finished videos, numbered, never replaced
+  guests/                 what guests on a call sent, by take and guest (1.83)
   cache/                  safe to delete
 ```
 
@@ -183,6 +184,25 @@ The sound new takes start with is one key, `soundForNewTakes`, in the app's sett
 - `reference.jpg`: the frame it was made from, for the fit check and for making it again.
 
 Renaming changes only `name` in `room.json`. A name is shown, never used as a path. Two rooms may not share a name: the same name again gets a number (`Office 2`). A room folder is never written over, and deleting a room moves its folder to the Trash. Rooms whose `from` names it stay, and keep working for the takes that use them. New in 1.38.
+
+## Guests on a call
+
+A guest who comes by a link is recorded on their own computer, and the recording comes to OpenCam in pieces of about two seconds while they talk. It is kept in the take's project, `guests/<take>/<guest>/`, where `<guest>` is their name in the call (`guest-` and letters):
+
+```
+full/<part>/<segment>/<seq>.part   a piece of their own recording, written once and never again
+full/<part>/<segment>/<seq>.end    the last piece came: the segment is whole up to here
+backup/...                         the call quality copy OpenCam's page makes of them, the same way
+full-p<part>-s<segment>.mp4        a whole segment, its pieces joined in order
+backup-p<part>-s<segment>.mp4      the same, of the call quality copy
+guest.json                         who they are and where each segment goes
+```
+
+A part is one stretch of the take, from Record or Resume to Pause or Stop. A segment is one run of their recorder in a part: one, or more if their page reloaded. Pieces are MP4 fragments: joined in order, they are one MP4 file.
+
+`guest.json`: `guest`, `name` (what they typed), `room` (the call), `take`, `movie` (the take's movie file), `parts` (each part's `start` and `end` in the take's time and its `clock`: the Mac's clock minus the take's time while it recorded, in seconds), and `segments` (each one's `part`, `segment`, `at`: when it started on the Mac's clock, give or take `error`, both in seconds, its `mime`, `width` and `height`, and once it is whole, `file` and `length`, `added`: the movie made of it in the take, and `backup`).
+
+A whole segment is copied into `media/` as a take of its own that is part of the guest's take, as Add Guest does, and named in the take's `timeline.guests` with `offset`, `start` and `end` from `guest.json`: the take's time plus `offset` is the same moment in their movie. The pieces stay.
 
 ## Versions
 
