@@ -314,26 +314,23 @@ private struct Notices: View {
         // Each has its own gap under it, so with none there is no gap.
         VStack(spacing: 0) {
             if let problem = model.problem {
-                notice(problem, .bad) {
-                    Button("Dismiss") { model.problem = nil }.focusable(false).help("Hides this message.")
-                }
+                notice(problem, .bad, onDismiss: { model.problem = nil }) {}
             }
             if let text = model.pictureNotice {
                 notice(text, .careful) { EmptyView() }
             }
             if let told = model.overlayNotice {
-                notice(told.text, .plain) {
+                notice(told.text, .plain, identity: told.id, onDismiss: { model.tell(nil) }) {
                     if let job = told.job {
                         Button("Open in Jobs") {
                             model.tell(nil)
                             model.openJob(job)
                         }.focusable(false).help("Opens the job.")
                     }
-                    Button("Dismiss") { model.tell(nil) }.focusable(false).help("Hides this message.")
                 }
             }
             if let trashed = model.trashed {
-                notice(trashed.message, .plain) {
+                notice(trashed.message, .plain, identity: trashed.id) {
                     if !trashed.copies.isEmpty {
                         Button("Show Footage's copy") { NSWorkspace.shared.activateFileViewerSelecting(trashed.copies) }
                             .focusable(false).help("Opens it in Finder. To free its space, move it to the Trash there.")
@@ -346,32 +343,30 @@ private struct Notices: View {
                 }
             }
             if let importing = model.importing {
-                notice(ImportNotice.text(importing), importing.problems.isEmpty ? .plain : .bad) { ImportNotice(model: model, importing: importing) }
+                notice(ImportNotice.text(importing), importing.problems.isEmpty ? .plain : .bad,
+                       identity: importing.running ? "importing-\(importing.id)" : "imported-\(importing.id)",
+                       onDismiss: { if !importing.running { model.importing = nil } }) { ImportNotice(model: model, importing: importing) }
             }
-            if model.state == .idle, model.lineUp == nil { MisfitNotice(model: model, library: model.library) }
+            MisfitNotice(model: model, library: model.library, visible: model.state == .idle && model.lineUp == nil)
             if let offer = model.cameraOffer, model.state == .idle, model.lineUp == nil {
-                notice(offer.text, .plain) {
+                notice(offer.text, .plain, identity: offer.key, onDismiss: { model.notNow(offer) }) {
                     Button("Attach") { model.attach(offer) }.focusable(false).howTo("Attach the camera file", "Lines it up by sound. You check it before anything changes.")
-                    Button("Not this one") { model.notNow(offer) }.focusable(false).help("Stops asking about this clip until you open OpenCam again.")
                 }
             }
             if model.ownCard, !model.reminded, model.state == .idle, model.edit == nil || model.over != nil {
-                notice("Press record on your camera first.", .plain) {
-                    Button("Dismiss") { model.reminded = true }.focusable(false).help("Hides this until you open OpenCam again.")
-                }
+                notice("Press record on your camera first.", .plain, onDismiss: { model.reminded = true }) {}
             }
             UpdateNotice(model: model, updater: model.updater)
             if let saving = model.saving {
                 if saving.running {
-                    notice("Saving video \(min(saving.done.count + saving.problems.count + 1, saving.count)) of \(saving.count) in \(saving.folder.lastPathComponent)", .plain) {
+                    notice("Saving video \(min(saving.done.count + saving.problems.count + 1, saving.count)) of \(saving.count) in \(saving.folder.lastPathComponent)", .plain, identity: saving.id) {
                         if let job = model.export { JobBar(job: job) }
                         Button("Cancel") { model.cancelSaving() }.focusable(false).help("Stops. Videos that are done stay.")
                     }
                 } else {
                     notice((saving.done.isEmpty ? [] : ["Saved \(saving.done.count) \(saving.done.count == 1 ? "video" : "videos") in \(saving.folder.lastPathComponent)."])
-                        .joined() + saving.problems.map { " Could not save \($0)" }.joined(), saving.problems.isEmpty ? .plain : .bad) {
+                        .joined() + saving.problems.map { " Could not save \($0)" }.joined(), saving.problems.isEmpty ? .plain : .bad, identity: saving.id, onDismiss: { model.saving = nil }) {
                         if !saving.done.isEmpty { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(saving.done) }.focusable(false).help("Shows the videos in Finder.") }
-                        Button("Dismiss") { model.saving = nil }.focusable(false).help("Hides this message.")
                     }
                 }
             }
@@ -391,8 +386,8 @@ private struct Notices: View {
             if model.lowDisk {
                 notice("Less than 10 GB free. Recording stops at 2 GB.", .careful) { EmptyView() }
             }
-            if model.codec == .proRes422HQ, !model.codecAsked, model.state == .idle {
-                notice("You record in ProRes, which makes huge files: 2 GB a minute or more. HEVC takes about a tenth of that, and looks the same for talking videos.", .careful) {
+            if model.codec == .proRes422HQ, !model.codecAsked {
+                notice("You record in ProRes, which makes huge files: 2 GB a minute or more. HEVC takes about a tenth of that, and looks the same for talking videos.", .careful, visible: model.state == .idle) {
                     Button("Switch to HEVC") { model.codec = .hevc; model.codecAsked = true }.focusable(false).howTo("Video codec")
                     Button("Keep ProRes") { model.codecAsked = true }.focusable(false).help("Doesn't ask again. You can change it in Settings.")
                 }
@@ -407,7 +402,7 @@ private struct Notices: View {
                     Button("Stop and save") { model.stop() }.focusable(false).howTo("If something goes wrong")
                 }
             } else if model.noPicture, let format = model.format {
-                notice("No picture is coming from the camera at \(format.label). Reconnect it here. If that doesn't help, turn the camera off, unplug it, plug it back in and turn it on. On an Osmo, then tap Webcam.", .bad) {
+                notice("No picture is coming from the camera at \(format.label). Reconnect it here. If that doesn't help, turn the camera off, unplug it, plug it back in and turn it on. On an Osmo, then tap Webcam.", .bad, identity: "\(model.cameraID ?? ""):\(format.id)") {
                     Button("Reconnect") { model.reconnectCamera() }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Turns the camera's picture off and on again.")
                     if let lower = model.smallerFormat {
                         Button("Try a lower setting") { model.selectFormat(lower.id) }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Tries \(lower.label).")
@@ -416,39 +411,18 @@ private struct Notices: View {
                 }
             }
             // Only where something can be done about it: the camera has 4K, and you are at the camera.
-            if model.room == .record, model.edit == nil, let format = model.format, format.width < 3840, !model.ownCard, model.formats.contains(where: { $0.width >= 3840 }) {
-                notice("Recording at \(format.width)x\(format.height). Your camera also has 4K.", .careful) {
+            if let format = model.format, format.width < 3840, !model.ownCard, model.formats.contains(where: { $0.width >= 3840 }) {
+                notice("Recording at \(format.width)x\(format.height). Your camera also has 4K.", .careful,
+                       identity: "\(model.cameraID ?? ""):\(format.size)", visible: model.room == .record && model.edit == nil) {
                     Button("Camera settings") { model.showCamera = true }.focusable(false).disabled(model.state != .idle).howTo("Camera settings")
                 }
             }
         }
     }
 
-    private func notice<Extra: View>(_ message: String, _ kind: NoticeRow<Extra>.Kind, @ViewBuilder extra: () -> Extra) -> some View {
-        NoticeRow(message: message, kind: kind, extra: extra())
-    }
-}
-
-/// One thing to know, on glass at the top of the room. Its icon says how bad it is, so the words stay easy to read.
-struct NoticeRow<Extra: View>: View {
-    enum Kind { case bad, careful, plain }
-    let message: String, kind: Kind
-    let extra: Extra
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: kind == .plain ? "info.circle" : kind == .careful ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill")
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(kind == .plain ? Kit.quiet : kind == .careful ? Kit.amber : Color(hex: 0xff9aa3))
-            Text(message).font(.system(size: 13.5, weight: .medium)).lineLimit(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            Spacer(minLength: 8)
-            extra.buttonStyle(.pill)
-        }
-        .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .glass(22)
-        .overlay { if kind == .bad { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Kit.red.opacity(0.8), lineWidth: 1.5).allowsHitTesting(false) } }
-        .accessibilityElement(children: .contain)
-        .padding(.bottom, 8)
+    private func notice<Extra: View>(_ message: String, _ kind: NoticeKind, identity: AnyHashable? = nil,
+                                     visible: Bool = true, onDismiss: @escaping () -> Void = {}, @ViewBuilder extra: () -> Extra) -> some View {
+        NoticeRow(message: message, kind: kind, identity: identity, visible: visible, onDismiss: onDismiss, extra: extra())
     }
 }
 

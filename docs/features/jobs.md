@@ -62,6 +62,8 @@ What stays possible:
 4. Click a job to play what it made and see every step. Say what to change at the bottom.
 5. Click Looks good when you're happy with it.
 
+If Claude is unavailable, click Open Settings on the banner to fix it, or click the x to dismiss the banner.
+
 ## Making a clip
 
 A job can ask the app for a short video clip: what it shows, how many seconds and what shape. The app checks the limit, makes it with Kling 3.0 from KIE and the person's own key, puts it in the job's `assets`, and writes the tool, the words, the cost and the file in the log. The job never sees the key. A clip that was paid for and didn't arrive, after a stop or a crash, is waited for again and not bought twice. The job is told to search the person's own footage first, with `search_footage`.
@@ -75,6 +77,7 @@ A job can ask the app for a short video clip: what it shows, how many seconds an
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | The jobs connection notice could not be dismissed. | Uses the shared notification banner. |
 | 2026-12-15 | Claude worked in a Terminal window, and nobody could see what it did, what it fetched or what it cost. | Jobs, each a folder with its whole story. |
 | 2026-12-15 | A prompt that says "don't touch the recordings" is a wish. | The sandbox, for every program a job starts. No sandbox, no job. |
 | 2026-12-15 | Claude Code's own sandbox covers what it runs, not Claude Code itself. | macOS's, around all of it. |

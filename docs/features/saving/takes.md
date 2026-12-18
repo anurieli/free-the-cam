@@ -39,10 +39,13 @@ Find, name, sort and trash what you recorded.
 4. To move takes, drag one onto a folder. Cmd-click several first to move them together.
 5. To trash a take, click the trash can in the Cutting room or right-click an original take in All footage and choose Delete. You are asked first, and Put it back brings it back. For a filed copy in All footage, open the original in the Cutting room to delete it.
 
+6. Click the x to dismiss a move or Trash confirmation. Undo in the Cutting room still works while the confirmation is recent.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Move and Trash confirmations had no close button. | They use the shared notification banner. Undo remains available while the confirmation is recent. |
 | 2026-12-15 | The takes were a narrow list beside the recorder, in the way while recording and small to look through. | They are cards in a room of their own, the Cutting room. The last take is always one click away in the sidebar (ARI-641). |
 | 2026-12-06 | Parts showed up as separate takes. | They belong to the take they were recorded into. |
 | 2026-12-07 | The name in the editor could not be changed, and disappeared in a small window. | Click to rename. It has a line of its own when there is little room. |

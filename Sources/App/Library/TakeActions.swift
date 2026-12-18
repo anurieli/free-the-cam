@@ -214,6 +214,7 @@ extension AppModel {
 
     /// Final videos, one after another, in one folder.
     struct Saving {
+        let id = UUID()
         let folder: URL
         var left: [TakeItem]
         let count: Int

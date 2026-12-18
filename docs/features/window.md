@@ -20,6 +20,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - When there is less room, in this order: text, buttons and panels shrink, then rows of controls go onto more lines. The picture gives up its room first.
 - Only lists and long texts scroll. So do the AI and Notes tabs of Settings. The Cutting room scrolls its cards.
 - Anything that changes many times a second (levels, clocks, the playhead) must not make the window measure itself again: put it in `apart()` or `SteadyText`. Hidden views get no updates.
+- All notification banners use `NoticeRow` from the look kit. Each has an x to dismiss it, and may offer related actions or settings. Dismissal hides the banner. A new event can bring it back.
 - Every control has a tooltip, and `?` explains what the mouse is on.
 - A newer app in `~/Library/Application Support/Free the Cam/Update` is an update. It must have the same bundle id, a higher version and a whole signature. A Restart now button switches to it, and so does quitting. The old one stays in `Update/Old`. Nothing is downloaded, and nobody is asked: someone has to put it there.
 - A first-run tour walks over the window: it dims it, lights the real part and shows a small card with a title, a sentence or two, Back, Next, Skip, "3 of 9" (the number of stops the part of the window on show has) and Learn more. Parts are marked with `.tourStop(area)`, never with fixed positions, and a stop whose part is not on screen is skipped. It is drawn over the window like the How to card, so the hotkeys keep working. While it is open the arrow keys, Return and Esc drive it and no other key reaches the recording commands.
@@ -29,10 +30,15 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - What's new in OpenCam is a guide drawn over the window like the How to card: a list of pages on the left, and on each page a lead, a small picture drawn from the kit's shapes (never a screenshot, so it can't go stale) and a few short steps. Read more in How to opens the long version. It opens by itself once for each edition (`WhatsNewGuide.edition`), after the tour and in place of the How to card, and never while recording. It closes if a recording, a tour or the How to card starts. In a small window its pictures get smaller as a whole. Help, What's New in OpenCam, Settings, General and the How to card's What's new open it again. While it is open, the arrow keys and Return page through it, Esc closes it, and no other key reaches the recording commands.
 - Everything about AI is in one tab of Settings, with a list on the left: Connections, About you, Clean up, Fillers and repeats, Scripts, Transcripts, Frame expansion, Overlays, Learning. Every place that uses AI has a button to its own page. Connections is the only place to connect an AI, and shows whether Claude Code, Codex, Ollama and the keys are ready, asked once for the whole app (`AIConnections`), keeping only yes or no. Pickers elsewhere list only what is connected. Each page scrolls on its own.
 
+## How to
+
+Click the x at the right of a notification banner to put it away. Its other buttons take you to settings or perform the stated action. An import or export continues if you dismiss its progress banner.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Warnings had several different layouts and some had no close button, including the 4K reminder. | A single dismissible notification banner in the look kit, used for warnings, errors, updates and progress. |
 | 2026-12-17 | Many changes landed in one night (project folders, Footage panel, in between or on top, archive, versions, notes while recording, Make Overlays, one-word captions), and Ariel asked for one pop-up that explains them, the new structure, and how to plan and work. | A What's new guide with a page and a picture for each, and a page on planning an edit with notes. It opens once after the update and stays in the Help menu. |
 | 2026-12-16 | With the words, the video and the footage panel side by side, the names in the sidebar took room the video needed. | It folds to icons. Ariel chose a fast name by the icon over a sidebar that pops open (ARI-705). |
 | 2026-12-16 | Ariel chose a new name, OpenCam, and a new icon. | Every word people see has the new name. The bundle id, the saved settings, the keys, the `freethecam://` link, the names inside saved files and the Application Support folder keep the old one, because changing them would lose takes, settings or the link Footage uses. The app renames its own file once, before its window opens, and only if no other OpenCam is beside it. |

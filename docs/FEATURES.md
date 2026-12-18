@@ -251,6 +251,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
+| [Dismiss notifications](features/window.md) | Every notification banner has an x to hide it and may offer actions or settings. The 4K reminder stays hidden for the current camera and size | Built |
 | [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, your drive, the last take, How to and Settings. Only icons in a small window | Built |
 | [Fold the side panel](features/window.md) | Only icons, for more room, with each name shown at once beside the mouse. Remembered | Built |
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |

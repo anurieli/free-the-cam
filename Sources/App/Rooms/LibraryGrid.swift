@@ -170,22 +170,24 @@ struct LibraryNotes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let problem = library.problem { line(problem, "exclamationmark.triangle.fill", Kit.amber) { Button("Close") { library.problem = nil }.buttonStyle(.pill) } }
-            if let trouble = library.trouble { line(trouble, "exclamationmark.triangle.fill", Kit.amber) { Button("Try Again") { library.reload() }.buttonStyle(.pill) } }
-            if library.isOld { line("Update Footage to see titles and sections here, and to edit and move clips.", "info.circle", .white) {} }
-            if !library.writing.isEmpty { line("Claude is describing \(library.writing.count == 1 ? "1 clip" : "\(library.writing.count) clips") again. You can go on.", "sparkles", .white) { ProgressView().controlSize(.small) } }
-            if let told = library.told { line(told, "checkmark.circle.fill", Kit.green) {} }
+            if let problem = library.problem {
+                NoticeRow(message: problem, kind: .careful, compact: true, onDismiss: { library.problem = nil }, extra: EmptyView())
+            }
+            if let trouble = library.trouble {
+                NoticeRow(message: trouble, kind: .careful, compact: true,
+                          extra: Button("Try Again") { library.reload() })
+            }
+            if library.isOld {
+                NoticeRow(message: "Update Footage to see titles and sections here, and to edit and move clips.", kind: .plain, compact: true, extra: EmptyView())
+            }
+            if !library.writing.isEmpty {
+                NoticeRow(message: "Claude is describing \(library.writing.count == 1 ? "1 clip" : "\(library.writing.count) clips") again. You can go on.",
+                          kind: .activity, identity: "describing", compact: true, extra: ProgressView().controlSize(.small))
+            }
+            if let told = library.told {
+                NoticeRow(message: told, kind: .success, compact: true, extra: EmptyView())
+            }
         }
-    }
-
-    private func line(_ text: String, _ icon: String, _ color: Color, @ViewBuilder _ button: () -> some View) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon).foregroundStyle(color)
-            Text(text).font(.kit(.body)).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            button()
-        }
-        .padding(.horizontal, 12).padding(.vertical, 7).plate()
     }
 }
 
