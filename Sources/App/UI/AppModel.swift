@@ -476,6 +476,7 @@ final class AppModel: ObservableObject {
         lister.onStatus = { [weak self] _, status in self?.listingChanged(status) }
         describer.onStatus = { [weak self] _, status in self?.describingChanged(status) }
         footageRoom.askTrashTakes = { [weak self] takes in self?.askTrash(takes) }
+        footageRoom.setPosted = { [weak self] posted, takes in self?.setPosted(posted, for: takes) }
     }
 
     /// Called once the window (and its preview layer) exists.
@@ -1397,6 +1398,7 @@ final class AppModel: ObservableObject {
         if new != .home, new != .record { restCamera() }
         if new != .cutting { pickNone() }
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
+        if new == .cutting || new == .all || new == .finished { library.reload() }
     }
 
     private func showAround() {
@@ -1651,7 +1653,10 @@ final class AppModel: ObservableObject {
         let general = kit.exportedGeneral(edit.timeline)
         export?.onEnd = { [weak self, weak job = export] in
             self?.objectWillChange.send()
-            if let url = job?.done { self?.writeNotes(notes, take, besides: url, general: general, kit: kit) }
+            if let url = job?.done {
+                self?.writeNotes(notes, take, besides: url, general: general, kit: kit)
+                self?.library.reload()
+            }
         }
     }
 

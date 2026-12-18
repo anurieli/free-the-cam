@@ -23,7 +23,7 @@ Find, name, sort and trash what you recorded.
 - Deleting a project asks first. It is refused while a take in another project plays something in it.
 - Projects are folders in a row at the top of the Cutting room: All Takes, Unsorted, each project, then New Project. Each says how many takes it has. The one shown is filled.
 - A take is in exactly one project, because a project is a real folder on disk. Overlap, like a series that is also motivational, is what tags are for.
-- All Takes lists every take, newest first, and each card says its project. It only changes what is listed: new takes and imports still go to the project picked last, which Record's button shows.
+- All Takes lists takes from every project, newest first, and each card says its project. Current shows takes still being worked on, Editing shows takes without a finished video, Edited shows takes with one, Done shows takes marked as posted, and All stages shows every take. It only changes what is listed: new takes and imports still go to the project picked last, which Record's button shows.
 - Dropping a take on a folder moves it there. If it is one of the selected takes, all selected takes move. All Takes takes no drops.
 - Right-clicking a folder renames it, shows it in Finder or moves it to the Trash, with the same questions as the project menu.
 - Takes with no project are called Unsorted. Their folder is still `Inbox.ftc`, so nothing that points to it breaks.
@@ -36,8 +36,8 @@ Find, name, sort and trash what you recorded.
 In Record, edit the suggested next take name before recording. Click the folder pill labeled Project if no folder is selected; after selecting one it displays that folder name. New unassigned takes still go to Unsorted.
 
 1. Open the Cutting room, on the left. Click a take to edit it, or use the arrow keys and Return. Right-click a take, or click its three dots, to show it in Finder, see its exports, save the finished video to a folder, move it or trash it.
-2. Cmd-click or Shift-click to pick several takes.
-3. Click a project folder at the top to see its takes, or All Takes to see everything. New takes are saved in the project you picked.
+2. Choose Current, Editing, Edited, Done or All stages. After posting, right-click a take and choose Mark as Posted (Done). Choose Move Back to Current to reopen it. Its status follows it in All footage and Finished videos. Cmd-click or Shift-click to pick several takes.
+3. Click a project folder at the top to see its takes, or All Takes and All stages to see everything. New takes are saved in the project you picked.
 4. To move takes, drag one onto a folder. Cmd-click several first to move them together.
 5. To trash a take, click the trash can in the Cutting room or right-click an original take in All footage and choose Delete. You are asked first, and Put it back brings it back. For a filed copy in All footage, open the original in the Cutting room to delete it.
 
@@ -47,6 +47,7 @@ In Record, edit the suggested next take name before recording. Click the folder 
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-18 | Posted takes cluttered ongoing work. | A take can be marked as posted and reopened, with matching workflow views across the Cutting room, All footage and Finished videos. |
 | 2026-12-17 | Unsorted on the recording bar described storage but did not invite a project choice. | Project is the empty selection prompt; a selected folder shows its own name, and the take title can be edited before recording. |
 | 2026-12-17 | Move and Trash confirmations had no close button. | They use the shared notification banner. Undo remains available while the confirmation is recent. |
 | 2026-12-15 | The takes were a narrow list beside the recorder, in the way while recording and small to look through. | They are cards in a room of their own, the Cutting room. The last take is always one click away in the sidebar (ARI-641). |

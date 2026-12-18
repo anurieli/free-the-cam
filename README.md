@@ -49,6 +49,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 
 ![The Cutting room, with every take as a card](docs/images/cutting-room.jpg)
 
+- **Posted videos.** Keep your current takes separate from work you finished. Mark a take as posted from the Cutting room, All footage or Finished videos, then find it in Done.
 - **Projects.** Your takes sit in project folders across the top: a series, a client, a theme. Drag takes onto one to file them, or look at All Takes.
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
 - **Transcript.** Delete words to cut them from the video. Click a crossed-out word to restore it.
