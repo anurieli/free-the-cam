@@ -96,7 +96,7 @@ final class RoomJob: ObservableObject {
         last = (again, size, words)
         self.again = again
         defer { self.again = nil }
-        await maker.make(frame: frame, sent: sent, size: size, words: words, prompt: prompt, tall: tall)
+        await maker.make(frame: frame, sent: sent, size: size, words: words, prompt: prompt, tall: tall, take: edit.take.movie)
         guard case .picking = maker.state, let first = maker.choices.first else { return }
         let second = maker.choices.dropFirst().first
         other = nil

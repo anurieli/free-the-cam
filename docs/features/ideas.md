@@ -11,11 +11,11 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - A job that ended has a page in `logs`, without passwords. The app never writes over a page that isn't its own.
 - The app opens at Home if Home had something the last time, else at Record, as it always did. It never jumps to Home by itself. When the room you are in loses its folder, you are back at Record, unless something you wrote in an idea isn't saved yet: then you stay.
 - Nothing is made up. Every number on Home is counted from something that is there. A part with nothing in it isn't shown, and a button that needs something that isn't there isn't either.
-- Working now has every job that isn't over, with the ones that have a question first, and stops or opens one. To review has the last version of each finished job, with its length and the first sentence of what Claude wrote. New in the library has the last six clips filmed in the past 30 days, and the day the oldest of them was filmed. Footage doesn't say when a clip came in, so one that was filmed earlier and copied today isn't there.
+- Working now has every job that isn't over, with the ones that have a question first, and opens one. Stop is available for background jobs. To review has the last version of each finished job, with its length and the first sentence of what Claude wrote. New in the library has the last six clips filmed in the past 30 days, and the day the oldest of them was filmed. Footage doesn't say when a clip came in, so one that was filmed earlier and copied today isn't there.
 - Takes are never in New in the library. They are in the Cutting room.
 - The box, Use it, Use this style and Start an edit start a job at once. A job gets what was picked: the skill's folder, the style's file, or the idea with its scripts, its takes and its clips. What isn't there any more is left out. A double click starts one job.
 - Attach takes the latest take, the others from lately, new clips or a file, and all of them can be dragged onto the box. They show as small chips in the box until it's sent. A job with a take is in that take's project, may edit that take and no other, and its video goes in the take's exports. If something attached is gone, or on a drive that isn't plugged in, the room says which, and nothing starts.
-- A question is answered right there, and isn't a job. It's a question when it starts with words like what, which, where, how many or do I, or starts with find, list or show or ends with a question mark and asks for nothing to be made. With something attached or a skill picked it's always a job.
+- A question is answered right there. Jobs records the run and tool names. It's a question when it starts with words like what, which, where, how many or do I, or starts with find, list or show or ends with a question mark and asks for nothing to be made. With something attached or a skill picked it's always a job.
 - For an answer Claude can only look: in the takes, the footage and the ideas. It has no programs, no files and no web, and it runs inside the same walls as a job. Anything that changes something is refused, not only hidden.
 - The answer shows as it's written, under one quiet line of what Claude looked at. It stays until it's closed or something else is asked. Closing it stops Claude. It is never saved. After three minutes it stops and says to make it a job.
 - Clips and takes it found are pictures with the moment and why. A click opens the clip in the Library, or the take in the Cutting room, at that moment. A picture can be dragged into the box.
@@ -36,6 +36,8 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - The app never deletes an idea.
 
 ## How to
+
+Open a Home answer in Jobs to review its tools or leave feedback. The question and answer stay out of the log.
 
 1. Pick a place for your studio when the app asks, or in Settings, Content, Set up. Ideas is in the sidebar right away.
 2. Click New idea and give it a title. Write the thought.
@@ -68,6 +70,7 @@ To have Claude work on a take, click Attach under the box, pick the take, say wh
 | 2026-12-16 | Should answers need Let Claude work in the background? | No. The person asked and is waiting, and it can only look. It needs Claude Code, and says so when it isn't there. |
 | 2026-12-16 | "Find the best clips and make a short" starts like a question. | If it asks for something to be made, it's a job. A wrong guess is one click away from right: Make it a job. |
 | 2026-12-16 | Found clips were titles in a list, and the person had to look for them. | Pictures that open at the moment. |
+| 2026-12-17 | Quick answers left no activity record. | Keep run metadata and tool names. |
 
 ## Code
 
