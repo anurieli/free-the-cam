@@ -353,6 +353,7 @@ Record over and Insert stay in the editor and ask first. Continue Recording open
 | Copy every take to Footage by itself, when Footage is installed. Not from a menu | Settings, Copy every take to Footage. Off by default | Copying each take used for real before; only the switch's name changed |
 | See, play and search everything Footage has, and change its details | Library, in the File menu | Tested with a made-up Footage. Screens looked at as pictures, not clicked through |
 | Filter clips by label, location, camera and status, and sort them | All footage, the row below its title | Filter logic tested, buttons built |
+| Export selected original footage to a folder | All footage or B-roll, Export beside Import | File copying tested, controls looked at as pictures |
 | Play a clip from its preview when its drive is out, and from the moment a word was said | Library | Tested with generated video |
 | Play a continued take for its full recorded duration | All footage | Tested with generated video |
 | Move, archive and delete clips and photos, only after a question | Library, right-click | Tested. Clips also once against the real Footage with a made-up library |
@@ -810,6 +811,7 @@ Everything you filmed, in one place. Most of it comes from Footage, the free par
 - **The Library** (`Cmd L`): Every clip you have, with its section, its length and how many videos it is in. Click one to play it. Click All footage on the left, or choose Library in the File menu.
 - **Search your footage**: Type words from a title, a tag, or anything said in a clip. A clip where the words were said opens at that moment.
 - **Filter your footage**: Choose a Label, Location, Camera or Status from the row of menus. Sort changes the order. Click All to clear the filters. In the Cutting room’s Footage panel, click a section to see only those clips.
+- **Export selected footage**: Click the checkmarks on clips, or Cmd-click them, then click Export beside the room title. Choose a folder. The original videos are copied at their full quality. A continued take gets a folder with every recorded part in order. Existing files are kept.
 - **Play a clip** (`Space`): Click a clip to play it. An original take plays its full recording, including any parts you recorded later. Click a line of what was said to jump there, and right-click one to correct it. The left and right arrows go to the next clip. If its drive isn't plugged in, the small preview on this Mac plays.
 - **Edit a clip**: On a clip's page, type in the Title and Description boxes. Return saves, and so does clicking somewhere else. Or right-click a clip and choose Edit Title and Description. Status, idea, sections and tags are there too. To change several clips, Cmd-click them and click Change.
 - **Describe a clip again**: Right-click a clip and choose Describe Again with Claude, or click the round arrow beside Description. Claude writes the title, the description and the sections again, with your instructions from Settings, AI, Footage. What you typed yourself stays. It gets the clip's words and four still pictures, never the video.

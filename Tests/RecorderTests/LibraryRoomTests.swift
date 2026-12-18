@@ -152,6 +152,43 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.rows(.all).first?.clip.id, "k")
     }
 
+    func testExportsSelectedOriginalsAndEveryContinuationWithoutOverwriting() async throws {
+        let fm = FileManager.default
+        let movie = dir.appendingPathComponent("REC_1.mov"), part = dir.appendingPathComponent("REC_2.mov")
+        let camera = dir.appendingPathComponent("camera.mp4"), preview = dir.appendingPathComponent("preview.mp4")
+        for (file, contents) in [(movie, "first"), (part, "second"), (camera, "original"), (preview, "preview")] {
+            try Data(contents.utf8).write(to: file)
+        }
+        let out = dir.appendingPathComponent("Exported", isDirectory: true)
+        try fm.createDirectory(at: out, withIntermediateDirectories: false)
+        let existing = out.appendingPathComponent("camera.mp4")
+        try Data("existing".utf8).write(to: existing)
+        let f = FakeFootage.made()
+        f.answer("clips", """
+            {"schema":"footage.clips/1","sections":[],"clips":[
+            {"id":"t","name":"REC_1.mov","take":"REC_1","where":"recorder","file":"\(movie.path)","duration":2,"title":"My take"},
+            {"id":"camera","name":"camera.mp4","file":"\(camera.path)","duration":4},
+            {"id":"missing","name":"missing.mp4","file":"/not-here/missing.mp4","preview":"\(preview.path)","duration":4},
+            {"id":"other","name":"other.mp4","file":"\(preview.path)","duration":4}]}
+            """)
+        let m = await room(f)
+        var continued = take("REC_1", "My take")
+        continued.more = [.init(file: part.lastPathComponent, length: 3)]
+        m.use([continued])
+        m.pickAll(["t", "camera", "missing"])
+        await m.exportClips(m.pickedClips, to: out)
+        XCTAssertNil(m.busy)
+        XCTAssertTrue(m.told?.contains("Exported 2 clips") == true)
+        XCTAssertTrue(m.problem?.contains("missing") == true)
+        XCTAssertEqual(try Data(contentsOf: existing), Data("existing".utf8))
+        XCTAssertEqual(try Data(contentsOf: out.appendingPathComponent("camera 2.mp4")), Data("original".utf8))
+        let takeFolder = out.appendingPathComponent("REC_1 - My take", isDirectory: true)
+        XCTAssertEqual(try Data(contentsOf: takeFolder.appendingPathComponent("01 - REC_1.mov")), Data("first".utf8))
+        XCTAssertEqual(try Data(contentsOf: takeFolder.appendingPathComponent("02 - REC_2.mov")), Data("second".utf8))
+        XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: out.path)), ["camera.mp4", "camera 2.mp4", "REC_1 - My take"])
+        XCTAssertEqual(try Data(contentsOf: camera), Data("original".utf8), "The library file stays as it was")
+    }
+
     func testSearchLandsOnTheMoment() async throws {
         let m = await room(.made())
         m.query = "TOMATOES"
@@ -994,6 +1031,7 @@ final class LibraryRoomTests: XCTestCase {
         m.closeClip()
         m.pick("a", range: false)
         m.pick("b", range: false)
+        try await shot("selected-for-export", m)
         m.askDelete([try XCTUnwrap(m.clip("k"))])
         try await shot("delete", m)
         m.question = nil
