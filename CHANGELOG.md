@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.1 (2026-12-17)
+
+- Every notification banner has a close button, with optional actions and settings links. The 4K reminder stays dismissed for the same camera and picture size.
+
 ## 1.99 (2026-12-17)
 
 - All footage shows the full recorded length of a take you continued, and plays all its recorded parts in order.

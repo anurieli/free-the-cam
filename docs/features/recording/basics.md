@@ -58,10 +58,13 @@ Record, pause, stop, mute, throw away.
 10. To zoom, click Picture and move Zoom, or click 1x, 1.5x, 2x or 3x. With an iPhone, 0.5x is its wider lens. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
 11. If something goes wrong while you record, open OpenCam again. The take is in the list, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
 
+12. Click the x at the right of a warning to dismiss it. The 4K reminder stays hidden while the same camera and picture size are selected, including when you visit another room.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | The 4K reminder had no close button. | The shared notification banner dismisses it for the current camera and size. |
 | 2026-12-06 | Keys the app does not use made a beep. | They are silent. |
 | 2026-12-07 | A bad start had to be stopped, found in the list and trashed. | Restart and Cancel recording. |
 | 2026-12-07 | Recording and trashing waited for the last take to be copied. | Copying happens in the background. Trashing a take stops it. |

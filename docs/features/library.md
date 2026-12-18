@@ -38,10 +38,13 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 4. To move, archive or delete, right-click a clip or open Change on its page. Deleting original takes uses the same question as the Cutting room. If you see a filed copy, delete its original in the Cutting room. You can also select original takes and press Delete.
 5. Click the drive at the bottom of the sidebar for every drive and card.
 
+6. Click the x on a Library notice to dismiss it. Try Again and Show Library are still available while their notice is open.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Library notices had different close controls, and some could not be dismissed. | Library notices and card arrivals use the shared notification banner. |
 | 2026-12-15 | Clips were in Footage's page in a browser, and takes in the app. | The Library, with the same clips, changes and questions as the page (ARI-634). |
 | 2026-12-15 | What was said beside the details made the page wider than a small window. | It sits under the picture. |
 | 2026-12-15 | Plugging in a card opened the browser. | Footage opens `freethecam://library?plugged=<card>`. Without OpenCam, the old page still opens. |

@@ -1,6 +1,6 @@
 # What OpenCam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-12.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-17.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -75,6 +75,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 |---|---|---|
 | Go between Record and the Cutting room. The camera rests in the Cutting room | The sidebar | Built |
 | Fold the sidebar to icons, with the name of the one under the mouse shown at once | The button beside OpenCam, or `Ctrl Cmd S` | Folding tested and looked at in pictures. The names not tried with a mouse |
+| Dismiss notification banners, including the 4K reminder, independently of their settings and action buttons | Click the x at the right of the banner | Shared button, actions and event changes tested with a simulated click |
 | Open the take you recorded last | The card at the bottom left | Built |
 | Put Dusk, Dune, Night or your own picture behind the window | Settings, Look | Tested: words are readable on each, also on a white photo |
 | Solid panels, stronger contrast, no motion | macOS's Accessibility settings | Contrast tested, the rest built |
@@ -402,6 +403,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 - **Record and Cutting room**: Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once there is something in them. Stop a take before you change rooms.
 - **Fold the side panel** (`Ctrl Cmd S`): Click the panel button beside the name OpenCam. Only the icons stay, so your video and footage get more room. Put the mouse on an icon to see its name at once. Click the button again to bring the names back. OpenCam remembers it. In a small window it is always icons.
+- **Dismiss notifications**: Click the x at the right of any notification banner to hide it. Use its other buttons to open settings or take action. A new event can show a new banner. The 4K reminder stays hidden at the same camera and picture size, even when you visit another room.
 - **Last take**: The card at the bottom left opens the take you recorded last.
 - **Wallpaper**: In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it.
 

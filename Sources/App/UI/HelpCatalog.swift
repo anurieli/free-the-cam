@@ -49,6 +49,7 @@ enum HelpCatalog {
         .init(title: "The window", group: "Start here", entries: [
             .init(name: "Record and Cutting room", text: "Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once there is something in them. Stop a take before you change rooms."),
             .init(name: "Fold the side panel", keys: ["Ctrl Cmd S"], text: "Click the panel button beside the name OpenCam. Only the icons stay, so your video and footage get more room. Put the mouse on an icon to see its name at once. Click the button again to bring the names back. OpenCam remembers it. In a small window it is always icons."),
+            .init(name: "Dismiss notifications", text: "Click the x at the right of any notification banner to hide it. Use its other buttons to open settings or take action. A new event can show a new banner. The 4K reminder stays hidden at the same camera and picture size, even when you visit another room."),
             .init(name: "Last take", text: "The card at the bottom left opens the take you recorded last."),
             .init(name: "Wallpaper", text: "In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it."),
         ]),

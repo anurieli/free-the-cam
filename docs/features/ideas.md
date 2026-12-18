@@ -46,10 +46,13 @@ To ask something, type a question in the box on Home, like What have I not used 
 
 To have Claude work on a take, click Attach under the box, pick the take, say what to make, and press Return.
 
+Click the x on a notification about unavailable folders or jobs to hide it. Open Settings takes you to the related AI setting when offered.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Content notices had inconsistent close controls. | They use the shared notification banner with its close button and optional settings action. |
 | 2026-12-15 | Ideas, scripts and skills were in other places, and the app only knew takes (ARI-636). | The four rooms, read from the person's own folders. |
 | 2026-12-15 | A list of ideas inside the app would be a second truth beside the files people and Claude already write. | No database. The files are read again when they change. |
 | 2026-12-15 | Claude and the person can write in the same idea at the same moment. | The programs take turns, and words are only replaced by someone who has seen them. |

@@ -105,13 +105,11 @@ struct JobsRoom: View {
 /// Why no job can start, and the way to fix it.
 struct BlockNote: View {
     let block: JobEngine.Block
+    var onDismiss: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "info.circle").foregroundStyle(Kit.amber)
-            Text(block.text).font(.kit(.small)).fixedSize(horizontal: false, vertical: true)
-            AISettingsButton(page: block == .off ? .overlays : .connections) { Text("Open Settings") }.buttonStyle(.pill).controlSize(.small)
-        }
+        NoticeRow(message: block.text, kind: .careful, compact: true, onDismiss: onDismiss,
+                  extra: AISettingsButton(page: block == .off ? .overlays : .connections) { Text("Open Settings") }.controlSize(.small))
     }
 }
 

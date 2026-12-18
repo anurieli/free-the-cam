@@ -115,21 +115,11 @@ struct ContentProblem: View {
     var body: some View {
         let gone = content.gone.map(\.name), text = content.problem ?? (gone.isEmpty ? nil : "The folder for \(gone.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))) can't be opened. Is its disk plugged in?")
         if let block = content.blocked {
-            HStack(spacing: 10) {
-                BlockNote(block: block)
-                Spacer(minLength: 8)
-                Button("Not now") { content.dropBlocked() }.buttonStyle(.pill)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading).glass()
+            BlockNote(block: block, onDismiss: { content.dropBlocked() })
         }
         if let text {
-            HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Kit.amber).accessibilityHidden(true)
-                Text(text).font(.kit(.body)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                Spacer(minLength: 8)
-                if content.problem != nil { Button("OK") { content.problem = nil }.buttonStyle(.pill) }
-            }
-            .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading).glass()
+            NoticeRow(message: text, kind: .careful, compact: true,
+                      onDismiss: { if content.problem != nil { content.problem = nil } }, extra: EmptyView())
         }
     }
 }
