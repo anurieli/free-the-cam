@@ -11,7 +11,7 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - A job that ended has a page in `logs`, without passwords. The app never writes over a page that isn't its own.
 - The app opens at Home if Home had something the last time, else at Record, as it always did. It never jumps to Home by itself. When the room you are in loses its folder, you are back at Record, unless something you wrote in an idea isn't saved yet: then you stay.
 - Nothing is made up. Every number on Home is counted from something that is there. A part with nothing in it isn't shown, and a button that needs something that isn't there isn't either.
-- Home has a camera and microphone check in the center, the prompt below and the latest library footage, jobs and ideas in a panel on the right. In narrow windows the panel stacks below. The live camera is aspect-fit; the controls use the same capture session and device settings as Record.
+- Home has a camera and microphone check that expands to fill the center between the greeting and the prompt. The controls and levels sit directly under the video in one panel. Recent library footage, jobs and ideas have a full-height scrolling panel on the right. In narrow windows the panel stacks below. The live camera is aspect-fit; the controls use the same capture session and device settings as Record.
 - Working now has every job that isn't over, with the ones that have a question first, and opens one. Stop is available for background jobs. To review has the last version of each finished job, with its length and the first sentence of what Claude wrote. New in the library has the last six clips filmed in the past 30 days, and the day the oldest of them was filmed. Footage doesn't say when a clip came in, so one that was filmed earlier and copied today isn't there.
 - Takes are never in New in the library. They are in the Cutting room.
 - The box, Use it, Use this style and Start an edit start a job at once. A job gets what was picked: the skill's folder, the style's file, or the idea with its scripts, its takes and its clips. What isn't there any more is left out. A double click starts one job.
@@ -45,7 +45,7 @@ Open a Home answer in Jobs to review its tools or leave feedback. The question a
 3. Click Write a script, or write it yourself.
 4. Click Record it.
 
-To check devices on Home, click Turn on. Choose your Camera, Mic or Picture below the video and speak to check the live level. Click the power icon to turn off the camera and mic, or Record to open the recorder.
+To check devices on Home, click Turn on in the center panel. Choose your Camera, Mic or Picture below the video and speak to check the live level. Click the power icon to turn off the camera and mic, or Record to open the recorder.
 
 To ask something, type a question in the box at the bottom of Home, like What have I not used yet? Click a clip in the answer to open it, or Make it a job.
 
@@ -57,6 +57,7 @@ Click the x on a notification about unavailable folders or jobs to hide it. Open
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-18 | The preview stopped growing and the library panel ended after its last row. | The preview uses the available central height and the activity panel fills the right side. |
 | 2026-12-17 | The Home prompt and library competed with the space for testing devices. | The prompt moved to the bottom, the camera and mic check to the center, and new library clips and activity to a right panel. |
 | 2026-12-17 | Content notices had inconsistent close controls. | They use the shared notification banner with its close button and optional settings action. |
 | 2026-12-15 | Ideas, scripts and skills were in other places, and the app only knew takes (ARI-636). | The four rooms, read from the person's own folders. |

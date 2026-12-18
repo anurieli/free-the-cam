@@ -46,7 +46,7 @@ Record, pause, stop, mute, throw away.
 
 ## How to
 
-1. Pick your camera and mic at the top of Record or below the Home camera check. Turn on the Home preview and watch the mic level, then click Record.
+1. Pick your camera and mic at the top of Record or below the Home camera check. Turn on the Home preview and watch the mic level directly beneath the video, then click Record.
 2. Press `R`. The camera and mic turn on if they were off, and recording starts when picture and sound arrive.
 3. Press `Space` to pause and again to carry on. Press `M` to mute.
 4. Press `Cmd+.` to stop and save. Press `Cmd+R` to throw this try away and go again, or `Cmd+Delete` to stop and keep nothing.
@@ -64,6 +64,7 @@ Record, pause, stop, mute, throw away.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-18 | Home had empty space below the device check. | The camera preview expands above its integrated controls and levels. |
 | 2026-12-17 | There was no device check on Home. | A live preview with camera and mic controls and incoming levels uses the recorder session. |
 | 2026-12-17 | A take cut short left only the ordinary Record button. | Continue Recording and Go to Cut let you work on the saved take from Record. |
 | 2026-12-17 | The 4K reminder had no close button. | The shared notification banner dismisses it for the current camera and size. |

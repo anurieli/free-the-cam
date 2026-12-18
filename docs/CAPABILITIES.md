@@ -22,8 +22,8 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Write a script from an idea, and put it in the idea | Write a script | Tested without calling an AI, button built |
 | Read an idea's script beside the camera, and link the take to it | Record it | Linking tested, not with a live recording |
 | See what each skill does and its lessons, and the styles you saved | Skills, Styles | Reading tested, screens built |
-| Say what needs you, with real numbers, and hide what is empty | Home, recent clips in the right panel and Claude prompt at the bottom | Layout checked in large and compact window pictures |
-| Check live camera and microphone before recording | Home, Turn on, select devices and watch the picture and meter. Record opens the recorder | Layout checked in pictures. Live camera not tested |
+| Say what needs you, with real numbers, and hide what is empty | Home, recent clips in the full-height right panel and Claude prompt at the bottom | Layout checked in large and compact window pictures |
+| Check live camera and microphone before recording | Home, Turn on, select devices and watch the expanding preview and meter. Record opens the recorder | Layout checked in pictures. Live camera not tested |
 | Show what is being worked on, what is ready to look at and what was filmed in the last month | Home | Built, tests written, not run yet |
 | Start a job with a sentence, a skill, a style or an idea, and say why when it can't | The box on Home, Use it, Use this style, Start an edit | Built, tests written, not run yet. Never with the real Claude |
 | Give Claude a take, a clip or a file to work with | Attach, under the box on Home, or drag it onto the box | What a job gets tested. The menu and dragging built, not tried by hand |
@@ -410,7 +410,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 #### The window
 
 - **Record and Cutting room**: Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once there is something in them. Stop a take before you change rooms.
-- **Window status**: The icons at the top right stay in every room. Hover to see recording readiness, internet, AI, integrations and each drive. Click to open the corresponding settings, Jobs, library drives or the volume in Finder. Active jobs appear only while there is work.
+- **Window status**: On Home, the date shares the top row with the status icons at the right. The icons stay in every room. Hover to see recording readiness, internet, AI, integrations and each drive. Click to open the corresponding settings, Jobs, library drives or the volume in Finder. Active jobs appear only while there is work.
 - **Fold the side panel** (`Ctrl Cmd S`): Click the panel button beside the name OpenCam. Only the icons stay, so your video and footage get more room. Put the mouse on an icon to see its name at once. Click the button again to bring the names back. OpenCam remembers it. In a small window it is always icons.
 - **Dismiss notifications**: Click the x at the right of any notification banner to hide it. Use its other buttons to open settings or take action. A new event can show a new banner. The 4K reminder stays hidden at the same camera and picture size, even when you visit another room.
 - **Last take**: The card at the bottom left opens the take you recorded last.
@@ -764,7 +764,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 - **The studio folder**: One folder for your ideas, skills, styles and the logs of every job. OpenCam makes it: you only pick the place, when you first open the app or in Settings, Content. If you pick a folder that has these stages already, it is used as it is, and only what is missing is added. Nothing in it is ever replaced.
 - **How the studio is laid out**: It follows ICM, the Interpretable Context Methodology by Jake Van Clief and David McDermott: folders with numbers are the steps, and a short CONTEXT.md in each says what to read, what to do and what to leave there. So Claude, or any AI you open the folder with, knows where it is. In ICM each step hands on files. Here the whole idea moves to the next folder.
 - **Logs of every job**: When a job ends, the studio logs folder gets a page with the process, tools, skills, locations, steps, files and any known cost. Ratings stay in Training. Passwords and keys that can be recognized are taken out. The page is written again if the job goes on.
-- **Home**: Check your camera and mic in the middle of Home. Turn on the preview, pick devices beneath it, and speak to see the mic level. Record opens the recorder. Ask Claude in the box at the bottom. The panel on the right shows recent clips, work and ideas. Click an item to open it.
+- **Home**: Check your camera and mic in the middle of Home. The preview fills the available space. Turn it on, pick devices beneath it, and speak to see the mic level. Record opens the recorder. Ask Claude in the box at the bottom. The full-height panel on the right shows recent clips, work and ideas. Click an item to open it.
 - **Ask a question on Home**: Type a question in the box, like What have I not used yet? or Find every clip where I talk about coffee. Claude looks in your takes, your footage and your ideas, and answers right there. It can only look. Click a clip it found to open it at that moment. Make it a job gives it more time. It needs Claude Code and works with background work off. Jobs keeps the time, outcome and tools used. The question and answer disappear when closed.
 - **Attach a take, clip or file**: Click Attach under the box: your latest take, other recent takes, new clips, or a file. Or drag one onto the box. A job with a take goes in that take's project. It can edit that take, and what it makes goes in the take's exports.
 - **Start a job from Home**: Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.
@@ -866,6 +866,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.8**: Home makes more room for the camera check and library panel. The date shares the top row with the status icons.
 - **Version 1.99.7**: Home has a camera and mic check, a prompt at the bottom and recent library clips on the right. The status icons at the top right stay visible as you change rooms.
 - **Version 1.99.3**: Vertical screen sharing puts your screen above or below your camera, edge to edge. Drag the divider to resize them, drag either panel to swap them, or double-click to reframe it.
 - **Version 1.99.1**: Jobs now includes AI work across the app, including Frame expansion. Filter runs, see which tools and skills they used and leave Good or Bad feedback for training.

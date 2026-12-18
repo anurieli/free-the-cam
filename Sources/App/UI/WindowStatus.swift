@@ -72,6 +72,21 @@ struct WindowStatus: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
+        HStack(spacing: 8) {
+            if model.room == .home, model.edit == nil, !model.recording {
+                TimelineView(.everyMinute) { context in
+                    KitLabel(context.date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US"))))
+                }
+                .padding(.leading, 16)
+            }
+            Spacer(minLength: 0)
+            icons
+        }
+        .frame(height: 32)
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in system.refresh() }
+    }
+
+    private var icons: some View {
         HStack(spacing: 6) {
             status(healthy ? "checkmark.shield" : "exclamationmark.shield", health, tint: healthy ? (model.prepared ? Kit.green : Kit.quiet) : Kit.amber) {
                 if !model.cameraAllowed { systemSettings("com.apple.preference.security?Privacy_Camera") }
@@ -103,8 +118,6 @@ struct WindowStatus: View {
             drives
         }
         .padding(.horizontal, 8).readingGlass(16)
-        .frame(maxWidth: .infinity, alignment: .trailing).frame(height: 32)
-        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in system.refresh() }
     }
 
     private var healthy: Bool { model.cameraAllowed && model.micAllowed && !model.lowDisk && (!model.prepared || (model.ownCard || !model.cameras.isEmpty) && !model.mics.isEmpty) }
