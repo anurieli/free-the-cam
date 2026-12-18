@@ -103,14 +103,14 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Timeline and playing](features/editing/basics.md) | Play with the cuts skipped, show the original, move the playhead, zoom, an overview strip, and a handle to change its height | Built |
+| [Timeline and playing](features/editing/basics.md) | Play with the cuts skipped, show the original, scrub and zoom on long takes, drag the overview strip, and change the timeline height | Built |
 | [Cut, split and delete](features/editing/basics.md) | Cut from here to there, split, delete a part, or keep a cut with Don't cut | Built |
 | [Undo history](features/editing/basics.md) | Undo and redo everything, 10 steps or as many as you set, kept after you quit | Built |
 | [Save a version](features/editing/versions.md) | Save version, or `Cmd+S`, keeps the whole edit under a name: cuts, notes, layers, color, sound, frame and parts | Built |
 | [Go to another version](features/editing/versions.md) | The menu beside it opens any version, and saves what you changed first. Rename and delete there. A take says "3 versions" in All footage and the Cutting room | Built |
 | [Move and duplicate parts](features/editing/arrange.md) | Hold Cmd or Shift and drag a part, or use the right-click menu. Duplicate with `Cmd+D` | Built |
 | [Trim a part](features/editing/arrange.md) | Drag a part's edges to make it shorter or longer | Built |
-| [Show or hide cuts](features/editing/arrange.md) | Hide the red cuts so the timeline shows only what is in the video | Built |
+| [Show or hide cuts](features/editing/arrange.md) | Press H to hide the red cuts and scrub through what stays | Built |
 | [Silence](features/editing/basics.md) | Silence the voice and keep the picture | Built |
 | [Remove noise and set the voice](features/editing/basics.md) | Takes out rumble and room noise. Turn picture or voice off, and set the volume | Built |
 | [Frame expansion](features/editing/rooms.md) | Each run appears in Jobs. Expand the Frame: one click widens a take, with a bigger scene made by AI around the frame. The image model (GPT Image 2.6 or Nano Banana 3, on KIE) is picked in Settings, AI, Frame expansion. Rooms are kept as settings for any take, made again to fit a take framed differently. Only the area around your frame is made new. Your frame sets the perspective and scale. The reference guides style, the laptop can close or stay out of shot, and the mic can be partly visible. You can see and change the prompt. Give feedback keeps what is off with a room on this Mac, with the room's pictures, for the next round of fixes. A take framed vertical gets a vertical expansion: the video stays 9:16 (2160 by 3840) with the AI scene above and below the camera | Built |
@@ -152,7 +152,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Transcript](features/editing/transcript.md) | Your take as text, made on your Mac. Delete words to cut them, click one to go there, search | Built |
+| [Transcript](features/editing/transcript.md) | Your take as text, made on your Mac. Delete words to cut them, click a crossed-out word to put it back, jump to a word or search | Built |
 | [Speech models](features/editing/transcript.md) | Bark 3 keeps your ums and repeats. Apple's is built into macOS 26. Make it again to redo a transcript | Built |
 | [Words to get right](features/editing/transcript.md) | List names the transcript gets wrong. They are fixed in every take, and your script helps too | Built |
 
@@ -189,7 +189,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
 | [Overlays](features/editing/overlays.md) | Its tab is always there, with optional captions and, when notes exist, Make Overlays and what Claude made. Claude adds only what notes ask for, on top of your finished cut, as layers; each note goes away when its overlay lands. Claude shows real posts, and can't finish before it has looked at the result | Built, tested. One real job made its overlays, before 1.85. The look at the frames and the real posts: not tried with Claude yet |
-| [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Captions come one word at a time or in rows of one word each, in five font styles and three sizes, in the colors you pick, and stay off your face or go where you put them. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, split a caption at a word or take a word out, put a picture over or under a caption (Order), and take back all of a job at once. | Built |
+| [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Select a dot in the transcript to read its label. Captions come one word at a time or in rows of one word each, in five font styles and three sizes, in the colors you pick, and stay off your face or go where you put them. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, split a caption at a word or take a word out, put a picture over or under a caption (Order), and take back all of a job at once. | Built |
 | [Transitions](features/editing/layers.md#transitions) | Opens the film with Bar door, Fade, Blur or Push in, over the whole frame in any shape, as long as your note. Tag a note Transition, then Use now | Built, tested |
 | [Footage beside the editor](features/editing/layers.md) | A panel with your library and this project's assets. It opens from Footage at the top, and stays open in the next take | Built |
 | [Drop a picture or a video](features/editing/layers.md) | From Finder or the panel onto the picture, the timeline or the panel. A picture shows for 10 seconds where it was dropped. Each file is kept once in the project's assets | Built |

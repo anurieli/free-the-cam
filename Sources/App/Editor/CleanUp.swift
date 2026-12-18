@@ -235,7 +235,8 @@ final class Cleaner: ObservableObject {
     func start(_ request: String, uses picked: Uses? = nil, for edit: EditorModel, _ source: Source = .init()) {
         guard done == nil else { return }
         let request = request.trimmingCharacters(in: .whitespacesAndNewlines), wish = Tidy.Wish(request)
-        let words = edit.said.filter { $0.cut == nil && !edit.timeline.isCut($0) }, lines = Tidy.lines(words)
+        let isCut = edit.timeline.wordCuts()
+        let words = edit.said.filter { $0.cut == nil && !isCut($0) }, lines = Tidy.lines(words)
         // What it is asked to do is only the gear's switches when nothing is typed.
         let whole = request.isEmpty, kinds = whole ? CleanUpKinds.read(source.defaults) : CleanUpKinds()
         guard kinds.any else { return note = "Everything is off. Turn a kind on in the gear next to Clean up." }

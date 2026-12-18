@@ -26,7 +26,7 @@ Cut the video by deleting words.
 Choose Transcript in Jobs to see the speech tool and rate the pass. Live words has its own session record.
 
 1. Open a take and click Transcript, then Make transcript. The first time, it downloads a speech model.
-2. Drag over words and press `Delete` to cut them. Click a crossed-out word to put it back.
+2. Drag over words and press `Delete` to cut them. Click a crossed-out word to put it back, or select several crossed-out words and press `Delete` to restore them together.
 3. To fix a name it gets wrong, open Settings, AI, Transcripts, and add it under Words to get right. The gear beside Make transcript opens that page.
 
 ## Decisions
@@ -40,6 +40,7 @@ Choose Transcript in Jobs to see the speech tool and rate the pass. Live words h
 | 2026-12-08 | The speech model writes names wrong, like phishing as fishing and Claude as cloth. | Words to get right in the AI settings, and the take's script as evidence. Corrected when read, so nothing saved changes. Replacing "fishing" everywhere would break a person who really talks about fishing, so what came with the app waits for the script. |
 | 2026-12-13 | Transcript settings were in the middle of one long AI tab. | Transcripts has its own page: Bark or Apple's, and Words to get right. Its gears open it. |
 | 2026-12-17 | Speech runs were missing from Jobs. | Track runs without logging spoken words. |
+| 2026-12-17 | On long takes the editor checked every word against every cut after each edit. | Look up cuts by time and added parts by ID. Keep pause cuts out of the words as before. |
 
 ## Code
 
