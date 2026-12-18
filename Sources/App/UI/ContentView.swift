@@ -58,6 +58,7 @@ struct MainView: View {
                 .zIndex(1)
             VStack(spacing: 0) {
                 WindowStatus(model: model, library: model.footageRoom, jobs: model.jobs)
+                    .zIndex(1)
                 Notices(model: model)
                 ArrivalLine(model: model, library: model.footageRoom)
                 ZStack {

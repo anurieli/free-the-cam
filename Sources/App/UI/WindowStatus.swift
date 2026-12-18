@@ -83,6 +83,14 @@ struct WindowStatus: View {
             icons
         }
         .frame(height: 32)
+        .overlayPreferenceValue(StatusTipKey.self) { tip in
+            if let tip {
+                GeometryReader { geometry in
+                    StatusTipLayout(icon: geometry[tip.anchor]) { StatusTipPill(text: tip.text) }
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in system.refresh() }
     }
 
@@ -95,26 +103,20 @@ struct WindowStatus: View {
                 else { settings(.general) }
             }
             status(system.online == false ? "wifi.slash" : "wifi",
-                   system.online.map { $0 ? "Internet connection available" : "No internet connection" } ?? "Checking internet connection",
+                   system.online.map { $0 ? "Internet available" : "No internet connection" } ?? "Checking internet connection",
                    tint: system.online == true ? Kit.green : system.online == false ? Kit.amber : Kit.quiet) {
                 systemSettings("com.apple.Network-Settings.extension")
             }
             AISettingsButton(page: .connections) {
                 symbol("sparkles", color: aiReady ? Kit.green : ai.connected == nil ? Kit.quiet : Kit.amber)
             }
-            .buttonStyle(.plain).focusable(false).howTo("Window status", aiDescription).accessibilityLabel(aiDescription)
+            .buttonStyle(.plain).focusable(false).modifier(StatusHover(text: aiDescription))
             if jobs.active > 0 {
-                status("list.bullet.rectangle", "\(jobs.active) active \(jobs.active == 1 ? "job" : "jobs"). Open Jobs.", tint: Kit.green) {
+                status("list.bullet.rectangle", "\(jobs.active) active \(jobs.active == 1 ? "job" : "jobs")", tint: Kit.green) {
                     if model.room == .jobs { jobs.close() } else { model.go(.jobs) }
                 }
             }
-            if model.hasFootage {
-                status("film.stack", library.trouble.map { "Footage: " + $0 } ?? (library.state == .ready ? "Footage integration connected" : "Footage integration available"), tint: library.state == .ready && library.trouble == nil ? Kit.green : Kit.quiet) { settings(.general) }
-            }
-            ForEach(system.agents, id: \.self) { client in
-                AISettingsButton(page: .overlays) { symbol(client == .code ? "terminal" : "link", color: Kit.green) }
-                    .buttonStyle(.plain).focusable(false).howTo("Window status", "\(client.label) connected to OpenCam").accessibilityLabel("\(client.label) connected to OpenCam")
-            }
+            integrations
             drives
         }
         .padding(.horizontal, 8).readingGlass(16)
@@ -134,7 +136,41 @@ struct WindowStatus: View {
     private var aiDescription: String {
         guard let connected = ai.connected else { return "Checking AI connections" }
         let names = AIEngine.allCases.filter { connected.contains($0) }.map(\.label) + (ai.kieKey ? ["KIE key saved"] : [])
-        return names.isEmpty ? "Connect AI. No external AI is connected." : "AI connections: \(names.joined(separator: ", "))"
+        return names.isEmpty ? "Connect AI" : "AI: \(names.joined(separator: ", "))"
+    }
+
+    private var footageStatus: String {
+        if library.trouble != nil { return "Footage needs attention" }
+        return library.state == .ready ? "Footage connected" : "Footage available"
+    }
+
+    private var integrationLabel: String {
+        let names = (model.hasFootage ? [footageStatus] : []) + system.agents.map(\.label)
+        return "Integrations: \(names.joined(separator: ", "))"
+    }
+
+    private var integrationColor: Color {
+        guard model.hasFootage else { return Kit.green }
+        if library.trouble != nil { return Kit.amber }
+        return library.state == .ready ? Kit.green : Kit.quiet
+    }
+
+    /// Footage and the Claude clients are integrations, with only two distinct settings destinations.
+    @ViewBuilder private var integrations: some View {
+        if model.hasFootage, !system.agents.isEmpty {
+            Menu {
+                Button(library.trouble.map { "Footage: " + $0 } ?? footageStatus) { settings(.general) }
+                ForEach(system.agents, id: \.self) { client in
+                    Button("\(client.label) integration") { openClaudeIntegrations() }
+                }
+            } label: { symbol("link", color: integrationColor) }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
+                .modifier(StatusHover(text: integrationLabel))
+        } else if model.hasFootage || !system.agents.isEmpty {
+            status("link", integrationLabel, tint: integrationColor) {
+                if model.hasFootage { settings(.general) } else { openClaudeIntegrations() }
+            }
+        }
     }
 
     private struct Drive: Identifiable {
@@ -168,7 +204,7 @@ struct WindowStatus: View {
                 Menu {
                     ForEach(all) { drive in Button(drive.description) { open(drive) } }
                 } label: { symbol("externaldrive", color: all.allSatisfy(\.mounted) ? Kit.green : Kit.amber) }
-                    .menuStyle(.borderlessButton).fixedSize().howTo("Window status", all.map(\.description).joined(separator: "\n"))
+                    .menuStyle(.borderlessButton).fixedSize().modifier(StatusHover(text: "\(all.count) drives and cards"))
             }
         }
     }
@@ -188,17 +224,79 @@ struct WindowStatus: View {
         openSettings()
     }
 
+    private func openClaudeIntegrations() {
+        AIPage.overlays.pick()
+        settings(.ai)
+    }
+
     private func systemSettings(_ pane: String) {
         if let url = URL(string: "x-apple.systempreferences:" + pane) { NSWorkspace.shared.open(url) }
     }
 
     private func status(_ icon: String, _ description: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) { symbol(icon, color: tint) }
-            .buttonStyle(.plain).focusable(false).howTo("Window status", description).accessibilityLabel(description)
+            .buttonStyle(.plain).focusable(false).modifier(StatusHover(text: description))
     }
 
     private func symbol(_ icon: String, color: Color) -> some View {
         Image(systemName: icon).font(.system(size: 15, weight: .medium))
             .foregroundStyle(color).frame(width: 24, height: 26).contentShape(Rectangle())
+    }
+}
+
+/// The hovered symbol's label and its bounds, so the pill stays underneath it as the window changes size.
+private struct StatusTip {
+    let text: String
+    let anchor: Anchor<CGRect>
+}
+
+private struct StatusTipKey: PreferenceKey {
+    static let defaultValue: StatusTip? = nil
+
+    static func reduce(value: inout StatusTip?, nextValue: () -> StatusTip?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
+private struct StatusHover: ViewModifier {
+    let text: String
+    @State private var over = false
+
+    func body(content: Content) -> some View {
+        content
+            .howTo("Window status", text, nativeTooltip: false)
+            .accessibilityLabel(text)
+            .onHover { over = $0 }
+            .anchorPreference(key: StatusTipKey.self, value: .bounds) { over ? StatusTip(text: text, anchor: $0) : nil }
+    }
+}
+
+/// An immediate, light pill with dark words. The symbol stays in place and the pill cannot catch the mouse.
+struct StatusTipPill: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.system(size: 12, weight: .medium))
+            .multilineTextAlignment(.center).foregroundStyle(Color(hex: 0x112233))
+            .padding(.horizontal, 11).padding(.vertical, 6)
+            .background(.white, in: Capsule())
+    }
+}
+
+/// Center the pill under the symbol, except at the window edge where it must fit inside.
+struct StatusTipLayout: Layout {
+    let icon: CGRect
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let pill = subviews.first else { return }
+        let width = min(420, bounds.width)
+        let ideal = pill.sizeThatFits(.unspecified)
+        let size = ideal.width > width ? pill.sizeThatFits(.init(width: width, height: nil)) : ideal
+        let x = min(max(icon.midX - size.width / 2, 0), max(0, bounds.width - size.width))
+        pill.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + icon.maxY + 6), anchor: .topLeading, proposal: .init(size))
     }
 }

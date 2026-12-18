@@ -87,7 +87,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [B-roll](features/library.md) | Only B-roll, and what isn't used yet. The clips Claude made for you are here too, marked Made by AI. Used in follows the takes a clip lies over | Written, not built yet |
 | [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
 | [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
-| [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep | Built, tested |
+| [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep. The status icon shows its name immediately on hover | Built, tested |
 | [A card opens the app](features/library.md) | Plug in a camera's card and the Library shows what is copied. Waits while you record | Built, not tried with a real card |
 
 ## Importing
@@ -254,7 +254,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
 | [Dismiss notifications](features/window.md) | Every notification banner has an x to hide it and may offer actions or settings. The 4K reminder stays hidden for the current camera and size | Built |
 | [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, the last take, How to and Settings. Only icons in a small window | Built |
-| [Window status](features/window.md) | Date on Home and persistent clickable status icons for recording readiness, network, AI, integrations, active jobs and each external volume or library drive | Layout checked in room pictures |
+| [Window status](features/window.md) | Date on Home and persistent clickable status icons for recording readiness, network, AI, one integrations icon, active jobs and individual drives. Immediate labels below each symbol | Layout checked in room pictures |
 | [Fold the side panel](features/window.md) | Only icons, for more room, with each name shown at once beside the mouse. Remembered | Built |
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

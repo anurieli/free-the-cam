@@ -12,7 +12,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - White words on glass are at least 4.5 to 1 on every wallpaper, also a white photo: the glass is darkened until they are. With Reduce Transparency panels are solid, and with Increase Contrast they are darker, with a clearer edge.
 - The camera's picture is never tinted, and no glass lies on it.
 - Motion answers a click, takes 150 to 250 ms and never bounces. What a key does is instant.
-- On Home, the date is at the left of the status row, above the greeting. The upper right holds persistent status icons for recording readiness, the Mac network route, connected AI services and integrations, active jobs, and each known library drive or mounted external volume. The jobs icon appears only while jobs are unfinished. Each icon has a tooltip and opens its settings, Jobs, the library drive list or the external volume in Finder.
+- On Home, the date is at the left of the status row, above the greeting. The upper right holds persistent status icons for recording readiness, the Mac network route, connected AI services, active jobs, one integration icon for Footage and connected Claude clients, and each known library drive or mounted external volume. The jobs icon appears only while jobs are unfinished. Hovering an icon immediately shows a white pill with dark words directly below it. The icon opens its settings, Jobs, the library drive list or the external volume in Finder. When Footage and Claude integrations are both present, the integration icon opens a menu with their respective settings.
 - Leaving Record or the Home device check for another room rests the camera. Coming back starts the preview, and a click on the picture or `R` wakes it after inactivity. During a take the rooms can't be changed.
 
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
@@ -33,7 +33,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 ## How to
 
-On Home, look at the date at the upper left. Hover over an icon in the upper right for its name and status. Click it to open the relevant settings or room.
+On Home, look at the date at the upper left. Hover over an icon in the upper right for its name and status, shown immediately beneath it in a light pill. Click it to open the relevant settings or room. The link icon lists the connected integrations, and when both Footage and Claude are available it offers each settings destination.
 
 Click the x at the right of a notification banner to put it away. Its other buttons take you to settings or perform the stated action. An import or export continues if you dismiss its progress banner.
 
@@ -41,6 +41,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-18 | Native tooltips took too long and several integration icons repeated the same destination. | An immediate high-contrast label appears below each icon. Footage and Claude integrations share the link icon. |
 | 2026-12-18 | The date and status icons occupied separate rows on Home. | They share the top row, above the greeting and activity panel. |
 | 2026-12-17 | Connection information was confined to Settings and one drive in the sidebar. | A persistent row of status symbols at the upper right shows the current network, AI, integrations, active jobs and individual drives. |
 | 2026-12-17 | Warnings had several different layouts and some had no close button, including the 4K reminder. | A single dismissible notification banner in the look kit, used for warnings, errors, updates and progress. |
