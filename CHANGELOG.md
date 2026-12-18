@@ -2,9 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.99.1 (2026-12-17)
+## 1.99.2 (2026-12-17)
 
 - Every notification banner has a close button, with optional actions and settings links. The 4K reminder stays dismissed for the same camera and picture size.
+
+## 1.99.1 (2026-12-17)
+
+- Jobs includes AI runs across OpenCam and Footage, including Frame expansion. Filter by process, type, tools, skills, take, rating and training stage. Each page lists tool and skill locations and takes Good or Bad feedback with an optional note.
 
 ## 1.99 (2026-12-17)
 

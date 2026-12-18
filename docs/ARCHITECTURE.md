@@ -16,7 +16,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Interop` | Files for other editing programs, what happens after a take, and everything asked of Footage | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, writes the person's Clean up decisions in the Training folder, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote and their ratings, in the Training folder, and reads the scripts the person trained on back into the next prompt, on this Mac. Also the KIE client that makes rooms, and the words it is told. `AIRoute` decides which AI each feature uses | `Document`, `Editing` |
 | `Ideas` | The person's ideas, skills and styles, which are Markdown files in folders they picked, and the studio folder around them. The only code that reads or writes an idea | Nothing |
-| `Jobs` | Work Claude does in the background: the job's folder and log, the sandbox around it, its two ways out, the queue, the runs, and whose turn it is to render | `Document`, and `JobsC`, three calls to macOS that Swift can't make |
+| `Jobs` | AI history, usage summaries and job feedback. Work Claude does in the background: the job's folder and log, the sandbox around it, its two ways out, the queue, the runs, and whose turn it is to render | `Document`, and `JobsC`, three calls to macOS that Swift can't make |
 | `Agents` | What an AI program on this Mac may read, the notes it leaves, the ideas it adds, and the tools for jobs | `Document`, `Editing`, `Ideas`, `Jobs`, `Render`, `Transcription` |
 | `MCP` | `opencam-mcp`, the program an AI program starts. It is inside the app | `Agents`, `Document`, `Ideas`, `Interop`, `Jobs` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
@@ -137,6 +137,10 @@ Footage is in this repository too, in `Footage/`: a Python tool that works witho
 `FootageRoom` in `Interop` sends every question and change through `footage` and its JSON, behind `FootageAsking`. Each answer is read field by field, so an older or newer Footage leaves gaps, not an empty room. Moving and deleting take a `PersonConfirmed`, which only the question card makes when its button is clicked. A test reads the code to keep it so. The command writes to a file, not a pipe, because an import it starts goes on after it and would hold a pipe open. Footage opens the app with `freethecam://library?plugged=<card>`, and nothing else can be asked through that link.
 
 *Instead of:* reading Footage's database, which broke when Footage changed, or its page's server, which needs its token.
+
+### AI history
+
+Features call `Document.AIActivity` at the operation boundary. Footage emits the same metadata from its workers. `JobHistory` combines those runs with project jobs for the window and studio pages. Only project jobs reach `JobEngine`. This keeps a local transcript or a room expansion independent of the background Claude switch. `JobFeedback` keeps ratings exclusively under Training. The job page and filters read them back by job ID.
 
 ### 15. A job is held by macOS, not by its prompt
 

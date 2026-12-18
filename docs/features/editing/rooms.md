@@ -50,6 +50,8 @@ For engineers: how it is built, where the prompt is, what goes to KIE and every 
 
 ## How to
 
+In Jobs, choose Frame expansion to see the take, provider, model and outcome. Rate it there or use Give feedback on the room to include pictures.
+
 1. Open a take. In the Frame menu, choose Frame: expanded. The Expansion tab opens at the right.
 2. If you have not added a KIE key, click Add your KIE key in Settings, AI, Connections, paste it and save it. You only do this once.
 3. Pick a moment with your arms in. Under Options, choose Small, Medium or Large. Leave the description blank for a natural extension of your room, or describe the surroundings you want. Click Expand the Frame. The model uses your position and size to judge what fits. The laptop can be closed or left out, and the mic can stay partly outside the picture.
@@ -127,6 +129,7 @@ For engineers: how it is built, where the prompt is, what goes to KIE and every 
 | 2026-12-15 | Ariel: "Why don't I have frame expansion as an option for vertical?" then "Yes, add it". Frame: vertical did not offer it, and a room was always 3840 by 2160. | A vertical take gets a vertical expansion: 2160 by 3840, asked of KIE as 9:16 (the model supports it; 4K gives that size), the camera cut in at its sides by the size and spanning the width, the desk a full-width band under it. Tried instead: keeping the room 16:9 and cropping it (too little scene above and below), and a narrow camera in the middle with room beside it (the video would no longer be the camera's width, and the sides are the part that is made up). A vertical room has its own words (the wall above and the desk below; the poster, plant and bookcase are beside the view). One orientation does not fit the other, so a tile makes it again. |
 | 2026-12-13 | Ariel: pick the image model, and which AI makes it (KIE or Higgsfield). | Settings, AI, Frame expansion has Uses (KIE) and Model: GPT Image 2.6 or Nano Banana 3, the two on KIE that paint through a mask. Nano Banana 3 gets a white and black mask. Higgsfield is not offered: its API's image models take no mask, so they redraw the frame and the video would not line up. |
 | 2026-12-17 | A tiny open laptop and a complete mic stand were squeezed below a shallow camera crop. The mic also shifted sideways at the join. | The prompt takes scale and perspective from the person and camera. The room guides style, objects can move or be omitted, and the mic follows the visible tip even when the rest falls outside the picture. Regenerating an older default uses the new instructions. |
+| 2026-12-17 | Expansion ran outside Jobs. | Keep one job for each request, including retries by the person. |
 
 ## Known limits
 

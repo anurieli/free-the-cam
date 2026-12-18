@@ -39,6 +39,8 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 
 ## How to
 
+In Jobs, choose Generate script, Continue script, Script style or Reel transcript. Rate each pass separately there.
+
 1. Press `Cmd+N` for a new script, or `Cmd+O` to open a text or Markdown file.
 2. Press `Cmd+E`, or double-click a line, to change it. Click away or press `Cmd+Return` to save.
 
@@ -76,6 +78,7 @@ To have one written for you:
 | 2026-12-12 | The model could give the chosen opening again at the start of the rest, and part 1 would be in the file twice. | A repeated opening is dropped from the rest. |
 | 2026-12-13 | Ariel: one folder for all AI feedback. The records were in `Generations`, and ratings in the library's `_Playbook`, or a folder named Recorder with no library, so they were never together. | Records are in `scripts/runs/` and ratings always in `scripts/ratings.md`, in the Training folder. Export Training Data... is now Export... under Training data, and covers every AI feature. Older files are moved in at launch. |
 | 2026-12-13 | Scripts always went to Claude, even for a person on ChatGPT, and there was no way to stop sending past ratings. | Scripts has its own page with Uses and Model (Claude and ChatGPT), and Learning has Learn from my scripts. The Training data folder is on Learning too. |
+| 2026-12-17 | Individual script passes were missing from Jobs. | Track each angle and later AI call. |
 
 ## Code
 
