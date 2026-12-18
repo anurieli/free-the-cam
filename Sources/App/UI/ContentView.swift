@@ -121,7 +121,7 @@ struct MainView: View {
         let kind = fullRecorder ? StageLayout.Kind.record : edit.map { EditorView.kind($0) } ?? .record
         return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
                            picked: fullRecorder ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
-            if let edit, !fullRecorder { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model, prompter: prompter).stage(.top) }
+            if let edit, !fullRecorder { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model).stage(.top) }
             PreviewArea(model: model, prompter: prompter)
                 .tourStop(.picture)
                 .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
@@ -181,103 +181,37 @@ struct MainView: View {
 
 // MARK: Record's bar
 
-/// Camera, mic and picture, the script, the project, then the frame and the screen.
+/// The recording's name and destination live above the camera, independent of its controls.
 private struct RecordBar: View {
     @ObservedObject var model: AppModel
-    @ObservedObject var prompter: PrompterModel
+    @ObservedObject var library: TakeLibrary
     @Environment(\.fit) private var fit
 
+    init(model: AppModel) { self.model = model; self.library = model.library }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { pickers.tourStop(.pickers); Spacer(minLength: 8); right }
-                VStack(alignment: .leading, spacing: 8) {
-                    pickers.tourStop(.pickers)
-                    HStack(spacing: 8) { right }
-                }
-            }
-            SceneBar(model: model, scene: model.scene)
-        }
-        .focusable(false)
-        .padding(.horizontal, 14).padding(.vertical, fit < 0.8 ? 8 : 11)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glass()
-    }
-
-    @ViewBuilder private var right: some View {
-        if let over = model.over, over.kind == .more {
-            Label(Self.short(over.take.project ?? TakeLibrary.unsorted), systemImage: "folder")
-                .font(.system(size: 13)).foregroundStyle(.quiet)
-                .help("This part is saved in the same project as the take.")
-        } else {
-            ProjectPill(model: model, library: model.library)
-        }
-        PillMenu {
-            Button("New Script") { model.newScript() }
-            Button("Generate Script...") { model.generateScript() }.disabled(model.state != .idle)
-            Button("Edit Script") { model.editScript() }
-            Group {
-                Button("Open Script...") { model.openScript() }
-                RecentScriptsMenu(model: model, scripts: model.scripts)
-                Divider()
-                Button("Close Script") { model.closeScript() }.disabled(prompter.script == nil)
-            }
-            .disabled(model.state != .idle)
-        } face: {
-            Image(systemName: "text.alignleft")
-            Text(Self.short(prompter.script?.title ?? "Script"))
-        }
-        .fixedSize()
-        .focusable(false)
-        .howTo("New Script", "Write, open or close a script to read from.")
-        .tourStop(.script)
-        Text(model.ownCard ? "On the camera" : model.format?.label ?? "No camera")
-            .font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(.quiet)
-            .fixedSize()
-            .howTo("Camera, mic and format", "The picture your camera sends.")
-        TopTime(state: model.state, clock: model.clock, base: model.before)
-    }
-
-    static func short(_ title: String) -> String {
-        title.count > 24 ? title.prefix(23) + "\u{2026}" : title
-    }
-
-    private var pickers: some View {
         HStack(spacing: 8) {
-            PillMenu {
-                Picker("Camera", selection: Binding(get: { model.ownCard ? AppModel.card : model.cameraID ?? "" }, set: { model.selectCamera($0) })) {
-                    if model.cameraID == nil, !model.ownCard { Text("No camera").tag("") }
-                    ForEach(model.cameras) { Text($0.name).tag($0.id) }
-                    Divider()
-                    Text("Camera records to its own card").tag(AppModel.card)
-                }
-                .pickerStyle(.inline).labelsHidden()
-            } face: {
-                Image(systemName: model.ownCard ? "sdcard" : "video")
-                Text(Self.short(model.ownCard ? "On its own card" : model.cameraName ?? "No camera"))
+            if let over = model.over {
+                Text(over.take.title).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
+            } else if model.state == .idle && !model.warming {
+                TextField(model.suggestedTakeTitle, text: $model.nextTakeTitle)
+                    .textFieldStyle(.plain).font(.kit(.body)).fontWeight(.semibold)
+                    .lineLimit(1).accessibilityLabel("Recording name").howTo("Projects", "Name the next recording before pressing Record.")
+            } else {
+                Text(model.recordingTitle).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
             }
-            .fixedSize()
-            .howTo(model.ownCard ? "Camera records to its own card" : "Camera, mic and format", "The camera to record with, or your camera's own card.")
-            .accessibilityLabel("Camera")
-            .disabled(model.state != .idle)
-            PillMenu {
-                Picker("Mic", selection: Binding(get: { model.micID ?? "" }, set: { model.selectMic($0) })) {
-                    if model.micID == nil { Text("No mic").tag("") }
-                    ForEach(model.mics) { Text($0.name).tag($0.id) }
-                }
-                .pickerStyle(.inline).labelsHidden()
-            } face: {
-                Image(systemName: "mic")
-                Text(Self.short(model.micName ?? "No mic"))
+            Spacer(minLength: 2)
+            if let over = model.over {
+                Label(over.take.project ?? TakeLibrary.unsorted, systemImage: "folder")
+                    .font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1)
+                    .help("This part is saved in the same project as the take.")
+            } else {
+                ProjectPill(model: model, library: library)
             }
-            .fixedSize()
-            .howTo("Camera, mic and format", "The mic to record with.")
-            .accessibilityLabel("Mic")
-            .disabled(model.state != .idle)
-            // Open during a take: Zoom is live there. The rest of Picture waits.
-            CameraButton(model: model)
+            TopTime(state: model.state, clock: model.clock, base: model.before)
         }
-        .focusable(false)
+        .padding(.horizontal, 14).padding(.vertical, fit < 0.8 ? 6 : 9)
+        .frame(maxWidth: .infinity, alignment: .leading).glass()
     }
 }
 
@@ -541,17 +475,8 @@ struct ControlBar: View {
     }
 
     @ViewBuilder private var script: some View {
-        ControlButton("Back line", "B", "backward.end.fill", help: "Back line") { model.back() }
-            .disabled(prompter.script == nil)
-            .settings(.back, model.markSettings)
-        ControlButton(layoutName, "T", "text.alignleft", help: "Script: side, box, off") { model.nextLayout() }
-    }
-
-    private var layoutName: String {
-        switch prompter.layout {
-        case .side: return "Script: side"
-        case .overlay: return "Script: box"
-        case .hidden: return "Script: off"
+        if prompter.layout == .hidden || (prompter.layout == .overlay && prompter.script == nil) {
+            ControlButton("Script", "T", "text.alignleft", help: "Script: side, box, off") { model.setScriptLayout(.side) }
         }
     }
 }

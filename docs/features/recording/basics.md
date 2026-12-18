@@ -9,7 +9,7 @@ Record, pause, stop, mute, throw away.
 - HEVC is saved at 25 Mb/s for 4K at 30 frames a second, about 190 MB a minute, and less for smaller pictures (never under 8 Mb/s). HEVC, most detail is 60 Mb/s, about 450 MB a minute. A second camera is saved like HEVC.
 - Auto uses the biggest picture that works. It goes to a smaller one only when nothing arrives, and says so.
 - With an Osmo, Camera settings says it sends only 720p, 1080p or 4K over USB, wide or tall, and that 2.7K or 3K means recording to its own card, with a button for that.
-- The camera and mic are on during a take, or after someone turns them on. Otherwise they are off. They go off after a take, in the editor, when the window is hidden, when the Mac sleeps, and after 2 minutes without a click or key. Follow Voice stops only the last of these.
+- Home and Record start the camera and mic on arrival. They go off after a take, in the editor, when the window is hidden, when the Mac sleeps, and after 2 minutes without activity. Click the picture to wake them again. Follow Voice stops only the idle timeout.
 - Zoom, in Picture, works during a take too, noted at that moment. Its sliders stick to 1x and the button steps. It zooms in on the middle of any camera's picture, 1x to 4x, with sliders to look left, right, up and down. It is kept for each camera. macOS gives apps no lens zoom, so it is done on the picture: the camera still records all of it, at its own size, and only the finished video is cropped. In the preview, the editor and every export it is the same. A big zoom is a smaller part of the camera's picture, so it looks softer, and Picture says how much is shown.
 - The zoom buttons are named as the iPhone's own camera names them, and the one in use is filled in, never greyed out. 1x is every camera's whole picture.
 - An iPhone with two lenses also gets 0.5x. It changes the lens itself, so the recording is wider too, and it waits for a take to end. On 0.5x the zoom numbers are half, as on the phone. The Mac remembers the lens. macOS has no public call for it, so the app asks the way the Mac's Video menu does, and the button goes away if an update takes that away.
@@ -46,7 +46,7 @@ Record, pause, stop, mute, throw away.
 
 ## How to
 
-1. Pick your camera and mic at the top of Record or below the Home camera check. Turn on the Home preview and watch the mic level directly beneath the video, then click Record.
+1. Hover over the camera preview on Home or Record to pick camera, mic, Picture, screen and Frame within one row. The preview starts on arrival and sleeps after inactivity. Click the picture to wake it. Click Picture for draggable settings inside the frame; click outside to close them. Name the next take in the bar above the video and choose a Project.
 2. Press `R`. The camera and mic turn on if they were off, and recording starts when picture and sound arrive.
 3. Press `Space` to pause and again to carry on. Press `M` to mute.
 4. Press `Cmd+.` to stop and save. Press `Cmd+R` to throw this try away and go again, or `Cmd+Delete` to stop and keep nothing.
@@ -64,7 +64,8 @@ Record, pause, stop, mute, throw away.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
-| 2026-12-18 | Home had empty space below the device check. | The camera preview expands above its integrated controls and levels. |
+| 2026-12-17 | The controls above Record took vertical space and Home used a different preview. | The shared preview has one hover control bar and a draggable Picture panel. The camera starts on entering Home or Record and still rests when idle. The title and project go in a separate recording information bar. |
+| 2026-12-18 | Home had empty space below the device check. | The camera preview expands to fill the central space. |
 | 2026-12-17 | There was no device check on Home. | A live preview with camera and mic controls and incoming levels uses the recorder session. |
 | 2026-12-17 | A take cut short left only the ordinary Record button. | Continue Recording and Go to Cut let you work on the saved take from Record. |
 | 2026-12-17 | The 4K reminder had no close button. | The shared notification banner dismisses it for the current camera and size. |

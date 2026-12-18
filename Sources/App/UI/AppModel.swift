@@ -248,6 +248,7 @@ final class AppModel: ObservableObject {
         didSet {
             if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() }
             if oldValue == .home, room != .home, room != .record { restCamera() }
+            if oldValue != room, room == .home || room == .record { startVisiblePreview() }
         }
     }
     /// The Cutting room's takes are on screen.
@@ -329,6 +330,28 @@ final class AppModel: ObservableObject {
     @Published var asked: Asked?
     /// What it called the next take.
     var askedTitle: String?
+    /// The editable name of the next new take. A suggestion is shown until the person types a title.
+    @Published var nextTakeTitle = ""
+
+    var suggestedTakeTitle: String {
+        let titles = library.takes.filter { $0.project == library.current }.map(\.title)
+        return Self.nextTakeName(titles)
+    }
+
+    nonisolated static func nextTakeName(_ titles: [String]) -> String {
+        let numbered = titles.compactMap { title -> Int? in
+            guard title.hasPrefix("Take ") else { return nil }
+            guard let number = Int(title.dropFirst(5)), number < Int.max else { return nil }
+            return number
+        }
+        return "Take \(max(titles.count, numbered.max() ?? 0) + 1)"
+    }
+
+    var recordingTitle: String {
+        if let askedTitle { return askedTitle }
+        let custom = nextTakeTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        return custom.isEmpty ? suggestedTakeTitle : String(custom.prefix(120))
+    }
     /// The movie being recorded, until it's closed.
     var liveMovie: URL? { active?.files.movie }
     private var requestTimer: Timer?
@@ -514,6 +537,7 @@ final class AppModel: ObservableObject {
                 self.prepared = true
                 self.refreshDevices()
                 self.voice.requestPermission()
+                self.startVisiblePreview()
             }
         }
     }
@@ -584,6 +608,14 @@ final class AppModel: ObservableObject {
     /// Whether the camera should go off, when there's no take.
     nonisolated static func shouldRest(editing: Bool, hidden: Bool, following: Bool, idle: Double) -> Bool {
         editing || hidden || !following && idle > idleLimit
+    }
+
+    /// Entering Home or Record starts the visible preview once. The idle timer still rests it;
+    /// a click or Record wakes it again. Never start hardware in a UI test.
+    private func startVisiblePreview() {
+        guard NSClassFromString("XCTestCase") == nil, prepared, cameraAllowed || ownCard,
+              !cameraUnseen, state == .idle, active == nil, !NSApp.isHidden, window?.isMiniaturized != true else { return }
+        if !engine.isOn { turnOn() } else { lastUse = Date() }
     }
 
     func turnOn() {
@@ -814,6 +846,7 @@ final class AppModel: ObservableObject {
             let codec = small ? .hevc : codec
             engine.projectFolder = over?.take.folder ?? library.folder
             let files = try engine.start(codec: codec, small: small)
+            if over == nil { askedTitle = recordingTitle }
             library.live = files.baseName
             scene.begin()
             scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }) { [engine] in engine.fileTime }
@@ -1031,7 +1064,10 @@ final class AppModel: ObservableObject {
             }
         }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
-        if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 { name(result.files.movie, title) }
+        if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 {
+            name(result.files.movie, title)
+            nextTakeTitle = ""
+        }
         askedTitle = nil
         let id = result.files.baseName
         if over == nil, !throwAway, result.durationSeconds > 0 { content.recorded(id, reading: prompter.script) }
@@ -1321,12 +1357,10 @@ final class AppModel: ObservableObject {
         guard new == .record || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
         if new != .record { interruptedMovie = nil }
-        if new != .record, room == .record {
-            // Nobody sees the picture there, so the camera rests. It never comes on by itself: that takes a click or R.
-            if voice.isOn { voice.toggle() }
-            restCamera()
-        }
+        if new != .record, room == .record, voice.isOn { voice.toggle() }
+        showCamera = false
         room = new
+        if new == .home || new == .record { startVisiblePreview() } else { restCamera() }
         if new != .cutting { pickNone() }
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
     }
@@ -2436,7 +2470,8 @@ final class AppModel: ObservableObject {
         prompter.clear()
     }
 
-    func nextLayout() { guard endScriptEdit(keep: true) else { return }; prompter.layout = prompter.layout.next }
+    func setScriptLayout(_ layout: PrompterLayout) { guard endScriptEdit(keep: true) else { return }; prompter.layout = layout }
+    func nextLayout() { setScriptLayout(prompter.layout.next) }
 
     // MARK: Disk
 
@@ -2599,6 +2634,7 @@ final class AppModel: ObservableObject {
         if footageRoom.shown != nil {
             return event.modifierFlags.isDisjoint(with: [.command, .control, .option]) && footageRoom.key(event.keyCode, event.charactersIgnoringModifiers?.lowercased() ?? "")
         }
+        if event.keyCode == 53, showCamera { showCamera = false; return true }
         if event.keyCode == 53, over != nil {
             cancelOver()
             return true

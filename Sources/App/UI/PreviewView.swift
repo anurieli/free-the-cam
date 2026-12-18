@@ -306,53 +306,57 @@ final class PreviewNSView: NSView {
 struct PreviewArea: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    var home = false
 
     var body: some View {
-        ZStack {
-            PreviewView(model: model)
-            RemoveScreenButton(scene: model.scene)
-            emptyMessage
-            GeometryReader { geo in
-                if prompter.layout == .overlay, prompter.script != nil {
-                    ScriptBox(model: model, prompter: prompter, area: geo.size)
-                }
-            }
-            VStack(spacing: 12) {
-                Spacer()
-                if let flash = model.flash {
-                    Text(flash)
-                        .font(.system(size: 26, weight: .bold))
-                        .padding(.horizontal, 24).padding(.vertical, 12)
-                        .background(.black.opacity(0.75), in: Capsule())
-                }
-                HStack(spacing: 12) {
-                    RecBadge(state: model.state, clock: model.clock, base: model.before)
-                    if model.cutting { Badge("Cutting...", color: .orange) }
-                    Spacer()
-                    if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
-                    // Only to look at. It is not recorded here.
-                    if model.isTaking, let image = model.secondPicture {
-                        Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
-                            .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
-                            .accessibilityLabel("Camera 2, live")
+        CameraSurface(model: model, home: home, active: home || model.recording) {
+            ZStack {
+                // Home and Record attach the same persistent native preview, never two hosts at once.
+                if home || (model.room != .home || model.recording) { PreviewView(model: model) }
+                RemoveScreenButton(scene: model.scene)
+                emptyMessage
+                if !home {
+                    GeometryReader { geo in
+                        if prompter.layout == .overlay, prompter.script != nil {
+                            ScriptBox(model: model, prompter: prompter, area: geo.size)
+                        }
                     }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, model.muted ? 0 : 16)
-                if model.muted {
-                    Text("MUTED")
-                        .font(.system(size: 34, weight: .black))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Color.red.opacity(0.9))
+                    VStack(spacing: 12) {
+                        Spacer()
+                        if let flash = model.flash {
+                            Text(flash)
+                                .font(.system(size: 26, weight: .bold))
+                                .padding(.horizontal, 24).padding(.vertical, 12)
+                                .background(.black.opacity(0.75), in: Capsule())
+                        }
+                        HStack(spacing: 12) {
+                            RecBadge(state: model.state, clock: model.clock, base: model.before)
+                            if model.cutting { Badge("Cutting...", color: .orange) }
+                            Spacer()
+                            if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
+                            // Only to look at. It is not recorded here.
+                            if model.isTaking, let image = model.secondPicture {
+                                Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
+                                    .accessibilityLabel("Camera 2, live")
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, model.muted ? 0 : 16)
+                        if model.muted {
+                            Text("MUTED")
+                                .font(.system(size: 34, weight: .black))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(Color.red.opacity(0.9))
+                        }
+                    }
+                    .allowsHitTesting(false)
+                    TakeNoteLayer(model: model, scene: model.scene)
                 }
             }
-            .allowsHitTesting(false)
-            TakeNoteLayer(model: model, scene: model.scene)
         }
-        .background(Color.black)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     @ViewBuilder private var emptyMessage: some View {
@@ -361,7 +365,7 @@ struct PreviewArea: View {
                 VStack(spacing: 10) {
                     Image(systemName: "video.slash").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
                     message("The camera and mic are off")
-                    Text("Click to turn them on. Or press R to record.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
+                    Text(home ? "Click to wake the camera" : "Click to wake the camera, or press R to record.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -374,6 +378,11 @@ struct PreviewArea: View {
                 Image(systemName: "sdcard").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
                 message(model.isTaking ? "Your camera is recording to its card" : "Your camera records to its own card")
                 if model.noReference { Text("The Mac's camera isn't sending a picture. Is the lid closed? You can record without it.").font(.system(size: 15)).foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.center) }
+            }
+        } else if model.cameraOn, model.noPicture, model.scene.screenSize == nil {
+            VStack(spacing: 10) {
+                message("No camera picture")
+                Button("Reconnect camera") { model.reconnectCamera() }.buttonStyle(.pill).howTo("Camera settings")
             }
         } else if !model.prepared {
             message("Starting the camera...")
