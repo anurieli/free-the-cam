@@ -10,7 +10,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Home](features/ideas.md) | A greeting, shared camera preview and mic check with embedded hover controls, prompt below, and recent clips, jobs and ideas in a right panel. Empty activity sections are hidden | Layout checked at 800 by 600 and 1440 by 900. Live camera not tested |
+| [Home](features/ideas.md) | A greeting, expanding shared camera preview and mic check with embedded hover controls, prompt below, and recent clips, jobs and ideas in a full-height right panel. Empty activity sections are hidden | Layout checked at 800 by 600 and 1440 by 900. Live camera not tested |
 | [Start a job from Home](features/ideas.md) | The box on Home, Use it, Use this style and Start an edit. Says why when jobs can't start | Built |
 | [Attach a take, clip or file](features/ideas.md) | Attach under the box, or drag onto it. A job with a take works in its project and may edit it | Built, what a job gets tested |
 | [Ask a question on Home](features/ideas.md) | The answer comes right under the box, with the clips it found as pictures. Claude can only look. Works with background work off. Jobs keeps only run metadata | Built, tested, also once with the real Claude Code |
@@ -254,7 +254,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
 | [Dismiss notifications](features/window.md) | Every notification banner has an x to hide it and may offer actions or settings. The 4K reminder stays hidden for the current camera and size | Built |
 | [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, the last take, How to and Settings. Only icons in a small window | Built |
-| [Window status](features/window.md) | Persistent clickable status icons for recording readiness, network, AI, integrations, active jobs and each external volume or library drive | Layout checked in room pictures |
+| [Window status](features/window.md) | Date on Home and persistent clickable status icons for recording readiness, network, AI, integrations, active jobs and each external volume or library drive | Layout checked in room pictures |
 | [Fold the side panel](features/window.md) | Only icons, for more room, with each name shown at once beside the mouse. Remembered | Built |
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

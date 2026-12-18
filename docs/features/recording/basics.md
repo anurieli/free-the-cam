@@ -65,6 +65,7 @@ Record, pause, stop, mute, throw away.
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-17 | The controls above Record took vertical space and Home used a different preview. | The shared preview has one hover control bar and a draggable Picture panel. The camera starts on entering Home or Record and still rests when idle. The title and project go in a separate recording information bar. |
+| 2026-12-18 | Home had empty space below the device check. | The camera preview expands to fill the central space. |
 | 2026-12-17 | There was no device check on Home. | A live preview with camera and mic controls and incoming levels uses the recorder session. |
 | 2026-12-17 | A take cut short left only the ordinary Record button. | Continue Recording and Go to Cut let you work on the saved take from Record. |
 | 2026-12-17 | The 4K reminder had no close button. | The shared notification banner dismisses it for the current camera and size. |
