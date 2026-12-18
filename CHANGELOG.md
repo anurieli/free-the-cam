@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.10 (2026-12-18)
+
+- Status icons show immediate high-contrast labels beneath the pointer. Footage and Claude clients share one integration symbol.
+
 ## 1.99.8 (2026-12-18)
 
 - Home uses the available height for the camera check and right activity panel, groups device controls with the preview, and puts the date in the top status row.

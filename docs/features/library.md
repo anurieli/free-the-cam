@@ -19,7 +19,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 - An original OpenCam take with continuations shows the combined recorded duration and plays every part in order, before the cuts. A filed copy and a clip used as footage in another video play the source file.
 - The Library is rooms in the sidebar: All footage, B-roll, Finished videos and Photos, each with its count. B-roll and Photos come from Footage, so without it they have no row.
 - Opening a take, starting a recording or importing leaves the Library, and what played there stops. The camera rests while you are in it, and only a click or `R` brings it back.
-- Each library drive and card has an individual status icon at the top right. Hover for its name and connection state, or click to see Drives and cards.
+- Each library drive and card has an individual status icon at the top right. Hover for its name and connection state in an immediate light pill under the icon, or click to see Drives and cards.
 - Search looks in titles, tags and what was said. A clip found by its words opens at that moment.
 - With no Footage, the Library has your own takes and finished videos. That is not an error. An older Footage shows what it can. If Footage is slow or fails, what was there stays and a line says what happened.
 - Pictures are read off the main thread and kept, and only for the cards on screen.
@@ -32,7 +32,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 
 ## How to
 
-Hover over a drive icon in the upper right to see which volume is connected. Click it to see the library drives and cards.
+Hover over a drive icon in the upper right to see its name and connection state immediately in the pill beneath it. Click it to see the library drives and cards.
 
 In Jobs, choose Footage transcript, Footage description or Footage sections to review a pass and leave feedback.
 
@@ -48,6 +48,7 @@ In Jobs, choose Footage transcript, Footage description or Footage sections to r
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-18 | Drive and card names were slow to appear. | An immediate label beneath each status icon shows its name and connection state. |
 | 2026-12-17 | Only the main library drive had a persistent status. | The window status row names each drive and card and opens the library drive list. |
 | 2026-12-17 | Library notices had different close controls, and some could not be dismissed. | Library notices and card arrivals use the shared notification banner. |
 | 2026-12-15 | Clips were in Footage's page in a browser, and takes in the app. | The Library, with the same clips, changes and questions as the page (ARI-634). |

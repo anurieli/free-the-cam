@@ -145,6 +145,15 @@ import XCTest
             if room == .home {
                 let small = Fit.smallest
                 try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(small)).environment(\.colorScheme, .dark).ignoresSafeArea(), small, "window-home-small", out)
+                for (s, suffix) in [(size, ""), (small, "-small")] {
+                    let screen = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(s)).environment(\.colorScheme, .dark)
+                        .overlay {
+                            StatusTipLayout(icon: CGRect(x: s.width - 42, y: 15, width: 24, height: 26)) {
+                                StatusTipPill(text: "PhotoVault: connected")
+                            }.padding(.trailing, Kit.edge)
+                        }
+                    try await picture(screen.ignoresSafeArea(), s, "window-home-status-tip" + suffix, out)
+                }
             }
         }
         // What Record it does: its script beside the camera, with nothing recording.

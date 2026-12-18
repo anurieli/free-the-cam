@@ -75,7 +75,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | What | How | Status |
 |---|---|---|
 | Go between Record and the Cutting room. The camera rests in the Cutting room | The sidebar | Built |
-| See network, AI, integrations, recording readiness, jobs and individual drives throughout the app | Hover or click the top-right status icons | Layout checked in room pictures |
+| See network, AI, integrations, recording readiness, jobs and individual drives throughout the app | Hover for immediate labels or click the top-right status icons | Layout checked in room pictures |
 | Fold the sidebar to icons, with the name of the one under the mouse shown at once | The button beside OpenCam, or `Ctrl Cmd S` | Folding tested and looked at in pictures. The names not tried with a mouse |
 | Dismiss notification banners, including the 4K reminder, independently of their settings and action buttons | Click the x at the right of the banner | Shared button, actions and event changes tested with a simulated click |
 | Open the take you recorded last | The card at the bottom left | Built |
@@ -409,7 +409,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 #### The window
 
 - **Record and Cutting room**: Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once there is something in them. Stop a take before you change rooms.
-- **Window status**: On Home, the date shares the top row with the status icons at the right. The icons stay in every room. Hover to see recording readiness, internet, AI, integrations and each drive. Click to open the corresponding settings, Jobs, library drives or the volume in Finder. Active jobs appear only while there is work.
+- **Window status**: On Home, the date shares the top row with the status icons at the right. The icons stay in every room. Hover to see an immediate light pill beneath each icon, showing recording readiness, internet, AI, integrations or the name and status of a drive. Footage and the connected Claude clients are grouped under the link icon. Click to open the corresponding settings, Jobs, library drives or the volume in Finder. Active jobs appear only while there is work.
 - **Fold the side panel** (`Ctrl Cmd S`): Click the panel button beside the name OpenCam. Only the icons stay, so your video and footage get more room. Put the mouse on an icon to see its name at once. Click the button again to bring the names back. OpenCam remembers it. In a small window it is always icons.
 - **Dismiss notifications**: Click the x at the right of any notification banner to hide it. Use its other buttons to open settings or take action. A new event can show a new banner. The 4K reminder stays hidden at the same camera and picture size, even when you visit another room.
 - **Last take**: The card at the bottom left opens the take you recorded last.
@@ -815,7 +815,7 @@ Everything you filmed, in one place. Most of it comes from Footage, the free par
 - **Not used yet**: Shows only clips that are in none of your videos. When you lay a clip over a take, that take is added to its Used in, and taken off when the last one goes.
 - **Finished videos**: Every video exported from your takes, newest first. Play it, copy its caption, or show it in Finder.
 - **Photos**: Photos from your cameras, by day. Click one to see it large. Select some to save the originals to Downloads, or to delete them.
-- **Drives and cards**: At the top right, each drive and card has a status icon. Hover for its name and connection state. Click a library drive or card to see the library drive list and free space, or another external volume to open it in Finder.
+- **Drives and cards**: At the top right, each drive and card has a status icon. Hover for its name and connection state in the pill directly below it. Click a library drive or card to see the library drive list and free space, or another external volume to open it in Finder.
 - **Archives**: An archive is never mixed in with your footage. It has its own line above the clips: click it to see what is in it, and All footage to go back. A drive that isn't plugged in says Not connected and can't be opened, and nothing on it shows, also not in search or in the counts. Plug it in and it can be opened. One that is in a video already says Not connected under In this video.
 - **Plug in a camera's card**: OpenCam opens on the Library and says how many new clips there are and what is being copied. While you record, nothing changes: it waits until your take is done. This needs Footage, with its automatic import on.
 - **Choose what to keep from a card** (`K`, `D`): If Footage is set to ask, the card's takes show when you plug it in. Keep or delete each one, or press K or D. Nothing happens until you click the button at the bottom, and you're asked before anything is deleted.
@@ -865,6 +865,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.10**: The status icons show their names and connection state immediately when you hover. Footage and Claude connections share one integration icon.
 - **Version 1.99.8**: Home makes more room for the camera check and library panel. The date shares the top row with the status icons.
 - **Version 1.99.7**: Home has a camera and mic check, a prompt at the bottom and recent library clips on the right. The status icons at the top right stay visible as you change rooms.
 - **Version 1.99.3**: Vertical screen sharing puts your screen above or below your camera, edge to edge. Drag the divider to resize them, drag either panel to swap them, or double-click to reframe it.
