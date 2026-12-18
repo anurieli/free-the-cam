@@ -1,5 +1,6 @@
 import AVFoundation
 import ImageIO
+import Jobs
 import XCTest
 @testable import Assist
 @testable import Capture
@@ -166,7 +167,16 @@ final class RoomFlowTests: XCTestCase {
 
     func testMakeOffersTwoChoices() async throws {
         let fake = FakeKIE(), maker = maker(fake)
-        await maker.make(frame: Self.frame, size: .medium, words: "a library")
+        let root = try XCTUnwrap(library?.temp).appendingPathComponent("test-jobs")
+        await AIActivity.$root.withValue(root) {
+            await maker.make(frame: Self.frame, size: .medium, words: "a library", take: root.appendingPathComponent("take.mov"))
+        }
+        let jobs = JobHistory(directory: root).read(JobStore(root: root))
+        XCTAssertEqual(jobs.count, 1)
+        let recorded = try XCTUnwrap(jobs.first?.job)
+        XCTAssertEqual(recorded.process, "Frame expansion")
+        XCTAssertEqual(recorded.state, .done)
+        XCTAssertTrue(JobRow.Filter(take: "take.mov", process: "Frame expansion", tool: "KIE").fits(recorded))
         XCTAssertEqual(maker.state, .picking)
         XCTAssertEqual(maker.choices.count, 2)
         XCTAssertEqual(fake.started, 2, "two calls at once")

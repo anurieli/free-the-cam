@@ -16,6 +16,8 @@ Read while you record. To write or change the words, see [Script](../editing/scr
 
 ## How to
 
+In Jobs, choose Follow Voice to review and rate a session.
+
 1. Write or open a script (`Cmd+N`, `Cmd+O`), or see [Script](../editing/script.md).
 2. Press `T` to show it beside the picture, in a box over it, or off.
 3. Drag the box anywhere. Drag a corner or an edge to resize it.
@@ -31,6 +33,7 @@ Read while you record. To write or change the words, see [Script](../editing/scr
 | 2026-12-07 | The text was very big. Only keys changed its size, and not below 20 points. | Buttons above the script, down to 12 points. |
 | 2026-12-07 | After Restart or Cancel, the script was not at the top: it stayed, or went back to where the take began. | It always goes to the top. |
 | 2026-12-08 | Over the picture, the script was stuck across the top third. | It's a box to drag and resize, kept as parts of the picture so that it fits any window. |
+| 2026-12-17 | Recognition requests restart during a reading. | Keep one job per session. |
 
 ## Code
 

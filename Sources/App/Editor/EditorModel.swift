@@ -1653,13 +1653,13 @@ final class EditorModel: ObservableObject {
         words = .working
         wordPick = nil
         listening.step = .listening
-        let wavs = wavs, listening = listening
+        let wavs = wavs, listening = listening, movie = take.movie
         let step: @Sendable (Bark.Step) -> Void = { s in DispatchQueue.main.async { if listening.step != s { listening.step = s } } }
         Task {
             do {
                 for wav in Set(wavs) where again || Transcript.saved(for: wav) == nil {
                     guard !closed else { return }
-                    let found = try await Task.detached(priority: .utility) { try await Transcriber.words(of: wav, step: step) }.value
+                    let found = try await Task.detached(priority: .utility) { try await Transcriber.words(of: wav, take: movie, step: step) }.value
                     Transcript.save(found, for: wav)
                 }
                 guard !closed else { return }

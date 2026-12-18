@@ -144,6 +144,10 @@ The raw files are never graded. `color.json` has `schema` (`freethecam.color/1`)
 
 The message asks Claude to save its result as a new folder `<take>_overlays_v1`, `_v2` and so on, beside the finished folder, never replacing one: the video as an `.mp4` and the caption for posting as `caption.md`. The app only reads it, as Overlays vN under Exports. New in 1.53.
 
+## Feature jobs
+
+OpenCam and Footage share `~/Library/Application Support/Free the Cam/AI Jobs/AI_<uuid>/run.json`. Each run replaces its own JSON atomically. Fields include `process`, `title`, optional `take` path, `tool`, `location`, optional `model`, `pid`, `started` and optional `ended` (Unix seconds), `state` (working, done, stopped or failed), optional `result`, `tools` (calls on Home) and `dollars` (Claude plan equivalent). Home questions, answers, raw speech and images stay out. An unfinished run whose process ended shows as stopped. Feature jobs never enter the Claude queue.
+
 ## A job
 
 What Claude makes in the background, `<Project>.ftc/jobs/<id>/`. The id is the date, the time and a few characters. The list in the app is made from these folders, so a project that is copied takes its jobs along.
@@ -166,6 +170,7 @@ Only the app writes `job.json`, `log.jsonl`, `raw.jsonl`, `summary.md`, `results
 
 - `job.json`: `schema` (`freethecam.job/1`), `id`, `sentence`, `skill` (`name`, `folder`), `inputs` (each a `kind` of `take`, `clip`, `idea` or `file`, with `id`, `path` and `title`; pointed to, never copied, and looked up again by name when a take was moved), `group`, `state` (`waiting`, `working`, `needs you`, `to review`, `done`, `stopped`, `failed`), `by`, `outside` (a session of the person's own does it), `created_at`, `queued_at`, `started_at`, `ended_at`, `worked` (seconds, all rounds), `doing`, `progress` (0 to 1), `money` (`claude`, `paid`, `promised`, `limit`, in dollars, and `unpriced`: how many clips the person allowed without a known price), `question`, `results` (`version`, `path` in the project, `made`, `note`), `changes` (`text`, `at`), `clips` (made with AI: `file` in `assets/`, `prompt`, `seconds`, `shape`, `tool`, `dollars` if known, `made`), `shown` (the person's own clips and takes it found, with `show_clips`: `id` from Footage or a take's, `start` in seconds if one moment matters, `note`; pointed to, never copied, new in 1.75), `overlays` (only for overlays on a take, kept by the app, new in 1.85: the `notes` that were sent, `whole` if there were notes for the whole video, and by take id what was `laid`, what Claude has `unseen`, the notes it `answered` and the `problems` the app found), `session` (Claude Code's own id, to go on), `owner` (the program that works on it) and `next` (what to say to Claude next). Every change is written to a file beside it first.
 - `log.jsonl`: `step`, `at`, `kind` (`skill`, `file`, `search`, `command`, `tool`, `render`, `question`, `answer`, `note`, `said`, `state`), `title`, `in`, `out`, `seconds`, `dollars`, `source` (`measured` or `reported`), `failed`, `open`, `files`, `from`. A step that takes a while has two lines with the same `step`. A line that was cut off by a crash is skipped.
+- Steps can also carry optional `tool`, `skill` and `location`. A closing step inherits missing values from the opening step. Studio pages summarize the distinct tools and skills, including their source and location.
 - Passwords and keys that can be recognized are taken out of both logs before they are written.
 
 A finished round is moved to the take's exports as `<take>_<kind>_vN`, see Names of exports.
@@ -303,6 +308,10 @@ One JSON object on each line with `at` (time), `action` (`cleanUp`, `repeats`, `
 ### Overlays, `overlays/`
 
 Two Markdown files Make Overlays and Copy Finished Video for Claude point Claude at. `instructions.md` is how the person wants overlays made; `lessons.md` is every note given on a result, one dated line each, newest first, added by Claude. The app writes each only when it is missing, with a starting text, and never writes over one. New in 1.53.
+
+### Ratings, `jobs/feedback/<stage>/<process or skill>/<uuid>.json`
+
+One file per save. Stage is the containing folder, one of `pending`, `current` and `past`. The file has `id`, `at` (ISO 8601), `job`, `process`, `title`, `state`, optional `version`, `model`, `result` and primary `skill`, `usage` (kind, name, location, reported), `good` and `note`. Feedback is local and independent of approval, prompts and the studio log. Training export and clear include these files.
 
 ### Jobs, `jobs/`
 

@@ -109,8 +109,8 @@ private struct WorkingNow: View {
                 if job.needsYou { CornerPill("Needs you") } else if let started = job.started {
                     TimelineView(.periodic(from: started, by: 1)) { Text(Home.time(max(0, $0.date.timeIntervalSince(started)))).font(.kit(.label)).monospacedDigit().foregroundStyle(.quiet) }
                 }
-                Button { jobs.stop(job.id) } label: { RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 9, height: 9).frame(width: 26, height: 26).background(Kit.stop, in: Circle()) }
-                    .buttonStyle(.plain).help("Stops this job. What it made so far is kept.").accessibilityLabel("Stop \(job.title)")
+                if job.canStop { Button { jobs.stop(job.id) } label: { RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 9, height: 9).frame(width: 26, height: 26).background(Kit.stop, in: Circle()) }
+                    .buttonStyle(.plain).help("Stops this job. What it made so far is kept.").accessibilityLabel("Stop \(job.title)") }
             }
             if all.count > 2 { Text("and \(all.count - 2) more").font(.kit(.small)).foregroundStyle(.quiet) }
         }

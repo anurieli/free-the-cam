@@ -32,6 +32,8 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 
 ## How to
 
+In Jobs, choose Footage transcript, Footage description or Footage sections to review a pass and leave feedback.
+
 1. Choose Library in the File menu, press `Cmd+L`, or click All footage on the left.
 2. Click a clip to play it. A take you continued plays its full recording, including the parts recorded later. Click a line of what was said to jump there, and right-click one to correct it.
 3. Type in Title or Description to change it. The round arrow has Claude write them again, and the gear opens what Claude is told. Sections, tags, status and idea are beside the picture. `Cmd`-click several clips to change them together.
@@ -54,6 +56,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 | 2026-12-17 | Ariel: "If the archive that's holding all the photos is not plugged in, then it shouldn't show the photos inside of the footage. It should show that it's an archive, but it should show that it's inaccessible." 30 of 43 clips had a picture and nothing to play. | Archives and drives that are out stand apart, each on its own line. Before, clips of a drive that was out stayed in the grid and played small copies (ARI-716). |
 | 2026-12-17 | All footage offered Delete on an original take, but clicking it only sent the person to the Cutting room. | Delete opens the same OpenCam question for the original, with its choice of copies and Put it back. |
 | 2026-12-17 | Ariel continued an 8-minute take to 24 minutes, but All footage showed only the first file. | All footage shows and plays the whole original recording, including continuations. |
+| 2026-12-17 | Automatic AI passes were hard to audit. | Footage records each batch or description in Jobs. |
 
 ## Code
 
