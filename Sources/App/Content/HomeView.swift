@@ -16,14 +16,14 @@ struct HomeView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let height = max(0, geo.size.height - 24)
+            let height = max(0, geo.size.height - 16)
             if geo.size.width < 740 {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Kit.gap) {
                         mainColumn(height)
-                        if hasActivity { sidePanel }
+                        if hasActivity { sidePanel.readingGlass() }
                     }
-                    .padding(16)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
                 }
                 .scrollIndicators(.never)
             } else {
@@ -36,9 +36,11 @@ struct HomeView: View {
                             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
                             .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
                             .frame(width: min(340, max(230, geo.size.width * 0.30)))
+                            .frame(maxHeight: .infinity, alignment: .top)
+                            .readingGlass()
                     }
                 }
-                .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 8)
+                .padding(.horizontal, 16).padding(.vertical, 8)
             }
         }
         .onAppear { content.follow() }
@@ -54,8 +56,7 @@ struct HomeView: View {
             TimelineView(.everyMinute) { hero(now ?? $0.date) }
             ContentProblem(content: content)
             HomeCameraCheck(model: model)
-                .frame(height: max(220, min(500, height - 250)))
-            Spacer(minLength: 0)
+                .frame(minHeight: 220, maxHeight: .infinity)
             if content.starter != nil {
                 HomeBox(content: content, library: library, ask: $ask, now: now ?? Date(), attached: $attached)
                 if let answer = content.answer { AnswerCard(content: content, answer: answer) } else { tries }
@@ -69,9 +70,8 @@ struct HomeView: View {
         let line = Home.line(needsYou: content.jobs?.working.filter(\.needsYou).count ?? 0, toReview: content.jobs?.toReview.count ?? 0,
                              uncutToday: Home.uncutToday(library.takes, now: now), ideas: content.waiting.count)
         return VStack(alignment: .leading, spacing: 0) {
-            KitLabel(now.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US"))))
             Text(Home.greeting(now, name: name)).font(.system(size: size, weight: .light)).tracking(-0.025 * size).lineLimit(1).minimumScaleFactor(0.6)
-                .accessibilityAddTraits(.isHeader).padding(.top, 8)
+                .accessibilityAddTraits(.isHeader)
             if let line { Text(line).font(.system(size: 15.5, weight: .medium)).padding(.top, 6) }
         }
     }
@@ -107,7 +107,7 @@ struct HomeView: View {
                 IdeasStrip(ideas: content.waiting) { content.open = $0.id; actions.go(.ideas) } all: { actions.go(.ideas) }
             }
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading).readingGlass()
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

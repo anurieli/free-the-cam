@@ -7,7 +7,7 @@ struct HomeCameraCheck: View {
     @State private var showPicture = false
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
             ZStack {
                 Color.black
                 if model.cameraOn, model.cameraID != nil, model.cameraAllowed, !model.noPicture {
@@ -27,7 +27,6 @@ struct HomeCameraCheck: View {
                     .padding(12)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel))
             VStack(spacing: 6) {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { devices; Spacer(minLength: 0); transport }
@@ -38,8 +37,10 @@ struct HomeCameraCheck: View {
                 AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted)
                     .apart().frame(height: 53)
             }
-            .padding(.horizontal, 8).padding(.vertical, 8).glass()
+            .padding(.horizontal, 8).padding(.vertical, 8)
         }
+        .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
+        .glass()
     }
 
     private var devices: some View {
