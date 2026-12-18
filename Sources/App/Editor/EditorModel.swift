@@ -346,7 +346,8 @@ final class EditorModel: ObservableObject {
             relayout(&new, s.media.movie.lastPathComponent) { file in
                 // Its shape, as recorded there.
                 let was = file.scene(at: t - s.offset)
-                file.put(SceneLayout(mode: mode, box: SceneLayout.box(for: mode, file.frame), crop: was.crop, source: was.source), from: t - s.offset, to: end - s.offset)
+                file.put(SceneLayout(mode: mode, box: SceneLayout.box(for: mode, file.frame), crop: was.crop, source: was.source,
+                                     stack: file.frame == .tall ? was.stack ?? .init() : nil), from: t - s.offset, to: end - s.offset)
             }
         }
     }
@@ -1841,7 +1842,10 @@ final class EditorModel: ObservableObject {
     }
 
     /// Blurs at the playhead are drawn on the take's own picture inside a room: a room is on, camera 1 plays there, and the layout isn't Background.
-    var blursInRoom: Bool { media?.room(timeline) != nil && cameraAtHead != 2 && sceneAtHead.scene.mode != .background }
+    var blursInRoom: Bool {
+        let scene = sceneAtHead.scene
+        return media?.room(timeline) != nil && cameraAtHead != 2 && scene.mode != .background && (scene.mode == .camera || scene.stack == nil || media?.frame(timeline) != .tall)
+    }
 
     /// The camera's upright size at the playhead, in its true shape when the stretch there was fixed.
     var cameraShapeAtHead: CGSize {

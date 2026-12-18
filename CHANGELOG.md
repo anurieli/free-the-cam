@@ -6,6 +6,10 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Continue Recording and Go to Cut after an interrupted take. The Cutting room timeline + opens the full Recorder with the existing take selected, ready to append when you press Continue Recording. Live marks, splits and paused playback work on the new part.
 
+## 1.99.3 (2026-12-17)
+
+- Vertical screen sharing uses a full-width screen and camera split. Drag the divider to resize the panels, drag either panel across it to swap them, and double-click to reframe the screen or camera inside its panel. Right-click and choose Reset Size to fit again. Option-double-click adds a note while recording in this layout.
+
 ## 1.99.2 (2026-12-17)
 
 - Every notification banner has a close button, with optional actions and settings links. The 4K reminder stays dismissed for the same camera and picture size.

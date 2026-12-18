@@ -81,7 +81,7 @@ enum HelpCatalog {
             .init(name: "No picture", text: "Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends."),
         ]),
         .init(title: "Notes while you record", group: "Recording", note: "Write on the picture the moment you think of it. Recording goes on. The notes are in the take when you open it.", entries: [
-            .init(name: "Add a note while recording", text: "While you record, or while the take is paused, double-click the picture where the note should go. Type it and press Enter. Option or Shift Enter starts a new line, and Esc drops it. The note starts at the moment you double-clicked, however long you type. Drag its edge, or the grip at its top, to move it. Under it you can pick a tag and where it goes. The recording keys wait while you type. Notes are only on your screen, never in the video."),
+            .init(name: "Add a note while recording", text: "While you record, or while the take is paused, double-click the picture where the note should go. With a vertical screen share, hold Option while you double-click, or right-click and choose Add Note Here. Type it and press Enter. Option or Shift Enter starts a new line, and Esc drops it. The note starts at the moment you double-clicked, however long you type. Drag its edge, or the grip at its top, to move it. Under it you can pick a tag and where it goes. The recording keys wait while you type. Notes are only on your screen, never in the video."),
             .init(name: "End a note while recording", text: "A note you wrote stays on the picture as a small label. Click End now on it, and the note stops at that moment. Recording goes on. If you don't, the note lasts until the take ends, and you can end it later in the editor."),
         ]),
         .init(title: "Marking mistakes", group: "Recording", note: "Mark what went wrong while you record. Nothing is deleted, and you can put it back later.", entries: [
@@ -129,11 +129,11 @@ enum HelpCatalog {
         .init(title: "Screen sharing", group: "Recording", note: "Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.", entries: [
             .init(name: "Share your screen, step by step", text: "1. Click Add screen above the picture.\n2. Pick a window or app.\n3. Press 2 to show it over you, 3 to show you over it, or 1 for just you.\n4. Press R to record. You can switch any time while recording.\n5. Stop. You and your screen are saved as two videos.\nTo change when it shows, open the take and use the Screen row of the timeline."),
             .init(name: "Add screen", text: "Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right."),
-            .init(name: "Screen over me", keys: ["2"], text: "You fill the picture, and your screen floats over you in a rounded rectangle."),
-            .init(name: "Me over screen", keys: ["3"], text: "Your screen fills the picture, and you move down to the bottom."),
+            .init(name: "Screen over me", keys: ["2"], text: "You fill the picture, and your screen floats over you in a rounded rectangle. In a vertical frame, Screen above me puts the whole screen across the top and the camera below it."),
+            .init(name: "Me over screen", keys: ["3"], text: "Your screen sits behind you, and you float over it. In a vertical frame, Me above screen puts you on top and the screen below."),
             .init(name: "Just me", keys: ["1"], text: "Hides the screen. Press 2 or 3 to bring it back."),
-            .init(name: "Fill", text: "With you over the screen: your screen covers the whole picture, and its edges may be cut off. Off shows all of it."),
-            .init(name: "Move it", text: "Drag the floating rectangle to move it, or a corner to resize it. Moves you make while recording are in the video."),
+            .init(name: "Fill", text: "In a horizontal or camera-shaped frame with you over the screen, your screen covers the whole picture and its edges may be cut off. Off shows all of it."),
+            .init(name: "Move it", text: "Drag the floating rectangle to move it, or a corner to resize it. In a vertical frame, drag the dividing edge to change the sizes, or drag either panel across it to swap them. Double-click a panel, drag the picture inside it to reframe, then click outside the panel to finish. Right-click and choose Reset Size to fit the screen again. Moves you make while recording are in the video."),
             .init(name: "Remove screen", text: "The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on."),
             .init(name: "From another app", keys: ["Control Option 1", "2", "3"],
                   text: "Switches while you're in the app you're showing. Control Option Space pauses."),
@@ -415,6 +415,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.99.3", text: "Vertical screen sharing puts your screen above or below your camera, edge to edge. Drag the divider to resize them, drag either panel to swap them, or double-click to reframe it.", go: "Move it"),
             .init(name: "Version 1.99.1", text: "Jobs now includes AI work across the app, including Frame expansion. Filter runs, see which tools and skills they used and leave Good or Bad feedback for training.", go: "Jobs"),
             .init(name: "Version 1.99", text: "Split a caption at a word, or take one word out of it, and put a picture over or under a caption. Right-click a caption or a picture, then Split or Order.", go: "Split a caption"),
             .init(name: "Version 1.98", text: "A new caption style, Fun: white handwriting, with the words that matter in a gold marker. And you can change the colors of every style, for all captions or for one.", go: "Caption colors"),
