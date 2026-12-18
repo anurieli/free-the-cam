@@ -507,9 +507,10 @@ package struct RawPackage {
     }
 
     static func transcript(_ words: [Word], _ t: Timeline, _ pieces: [Timeline.Piece]) -> String {
+        let wordCut = t.wordCuts()
         var out = "", cut = false, last: Word?
         for w in words {
-            let isCut = t.isCut(w)
+            let isCut = wordCut(w)
             if let l = last {
                 if cut, !isCut { out += "]" }
                 out += l.cut != w.cut || w.start - l.end > 0.8 ? "\n\n" : " "

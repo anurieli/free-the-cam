@@ -884,7 +884,7 @@ struct EditTimeline: View {
         let rate = EditMedia.peakRate, mid = voiceTop + tall / 2
         var wave = Path()
         if !edit.peaks.isEmpty {
-            let tallest = max(edit.peaks.max() ?? 1, 0.05)
+            let tallest = max(edit.tallestPeak, 0.05)
             for px in 0..<Int(width) {
                 let from = axis.time(shownLeft + Double(px) * per), a = Int(from * rate), b = Int((from + per) * rate)
                 guard a >= 0, a < edit.peaks.count else { continue }
@@ -940,7 +940,7 @@ struct EditTimeline: View {
                 }
                 if let peaks = edit.peaks(of: fill), !peaks.isEmpty {
                     // As tall as the rest, so a quiet part looks quiet.
-                    let tallest = max(edit.peaks.max() ?? 0, peaks.max() ?? 0, 0.05)
+                    let tallest = max(edit.tallestPeak, edit.tallestPeak(of: fill), 0.05)
                     var wave = Path()
                     for px in Int(max(0, from))..<max(Int(max(0, from)), Int(min(width, to))) {
                         let a = Int(fill.time((Double(px) - from) * per) * rate)
@@ -1156,7 +1156,8 @@ struct Overview: View {
 
     private func draw(_ c: GraphicsContext, _ size: CGSize) {
         let axis = edit.axis, columns = Int(size.width / 2), total = axis.total, rate = EditMedia.peakRate, peaks = edit.peaks
-        guard columns > 0, total > 0, let loud = peaks.max(), loud > 0 else { return }
+        let loud = edit.tallestPeak
+        guard columns > 0, total > 0, loud > 0 else { return }
         let cuts = edit.timeline.removed(in: edit.length)
         var wave = Path(), off = Path(), added = Path(), at = 0
         for i in 0..<columns {

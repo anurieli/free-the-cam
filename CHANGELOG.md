@@ -2,9 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.99.5 (2026-12-17)
+## 1.99.7 (2026-12-18)
 
 - Home has a central camera and mic check, a prompt along the bottom and recent library clips and activity on the right. Persistent status symbols in the upper right link to network, AI, jobs, integrations and drives.
+
+## 1.99.6 (2026-12-17)
+
+- Faster transcript edits, zooming and scrubbing in the Cutting room, especially on long takes with hundreds of cuts.
 
 ## 1.99.4 (2026-12-17)
 
