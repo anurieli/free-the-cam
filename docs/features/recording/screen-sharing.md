@@ -13,7 +13,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 ## How to
 
-1. Click Add screen above the picture and pick a screen, window or app. A window or app is best.
+1. Hover over the picture and click Add screen. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
 2. Press `2` to show it over you, `3` to put you over it, or `1` for just you.
 3. In a vertical frame, choose Screen above me or Me above screen. Drag the shared edge up or down to resize both panels. Drag either panel across the divider to swap their positions. Double-click either panel, then drag its contents to choose what shows. Click outside the panel to finish. Right-click and choose Reset Size to return to the starting sizes and centers. In other frames, drag the floating rectangle to move it, or a corner to resize it.
 4. Click the X on it to remove it. You can do all of this while recording.
@@ -23,6 +23,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | The separate camera and screen rows reduced the picture area. | Screen and Frame live in the single camera hover bar. |
 | 2026-12-06 | There was no way to show a screen. | Screen over me, and Me over screen, on keys 1 to 3. |
 | 2026-12-07 | A thin window sat in a full-size box with black around it, and was not sharp. | The box takes the window's shape, and the recording has every pixel. Fill covers the whole picture. |
 | 2026-12-07 | A screen could not be taken away while recording. | The X, the right-click menu, and Change screen. |

@@ -252,46 +252,49 @@ final class GlobalKeys {
     }
 }
 
-/// Frame, screen and layout, above the picture.
+/// Screen composition and frame choices, at the right of the camera's single line of controls.
 struct SceneBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var scene: SceneModel
+    var compact = false
 
     var body: some View {
-        Flow(spacing: 8) {
+        HStack(spacing: compact ? 4 : 7) {
+            if scene.screenSize == nil {
+                Button { scene.chooseScreen() } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "display")
+                        if !compact { Text("Add screen...") }
+                    }
+                }
+                .buttonStyle(.pill).accessibilityLabel("Add screen").howTo("Add screen")
+            } else {
+                PillMenu {
+                    Button("Change screen...") { scene.chooseScreen() }
+                    Button("Remove screen") { scene.screen.stop() }
+                    Divider()
+                    Picker("Layout", selection: Binding(get: { scene.mode }, set: { scene.set($0) })) {
+                        Text("Just me").tag(SceneLayout.Mode.camera)
+                        Text(scene.frame == .tall ? "Screen above me" : "Screen over me").tag(SceneLayout.Mode.overlay)
+                        Text(scene.frame == .tall ? "Me above screen" : "Me over screen").tag(SceneLayout.Mode.background)
+                    }.pickerStyle(.inline).labelsHidden()
+                    if scene.mode == .background && scene.frame != .tall { Toggle("Fill", isOn: Binding(get: { scene.fill }, set: { scene.fill = $0 })) }
+                    if let size = scene.recorded { Text("Screen \(Int(size.width))x\(Int(size.height))") }
+                } face: {
+                    Image(systemName: "display")
+                    if !compact { Text("Screen") }
+                }
+                .accessibilityLabel("Screen layout").howTo("Add screen")
+            }
             PillMenu {
                 Picker("Frame", selection: $scene.frame) { ForEach(FrameShape.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.inline).labelsHidden()
             } face: {
                 Image(systemName: "aspectratio")
-                Text(scene.frame.label)
+                if !compact { Text(scene.frame.label) }
             }
-            .fixedSize()
-            .disabled(model.state != .idle)
-            .howTo("Frame")
-            Button { scene.chooseScreen() } label: { Label(scene.screenSize == nil ? "Add screen..." : "Change screen...", systemImage: "display") }
-                .buttonStyle(.pill).howTo("Add screen")
-            if scene.screenSize != nil {
-                Button("Remove screen") { scene.screen.stop() }.buttonStyle(.pill).howTo("Remove screen")
-                layout("Just me", "1", .camera)
-                layout(scene.frame == .tall ? "Screen above me" : "Screen over me", "2", .overlay)
-                layout(scene.frame == .tall ? "Me above screen" : "Me over screen", "3", .background)
-                if scene.mode == .background && scene.frame != .tall { Button("Fill") { scene.fill.toggle() }.buttonStyle(.pill(on: scene.fill)).howTo("Fill") }
-            }
-            if let size = scene.recorded {
-                Text("Screen \(Int(size.width))x\(Int(size.height))").font(.system(size: 12, design: .monospaced)).foregroundStyle(.quiet)
-                    .fixedSize().howTo("Add screen", "The size your screen is recorded at.")
-            }
+            .fixedSize().disabled(model.state != .idle).accessibilityLabel("Frame: \(scene.frame.label)").howTo("Frame")
         }
-        .focusable(false)
-        .tourStop(.screen)
-    }
-
-    private func layout(_ title: String, _ key: String, _ mode: SceneLayout.Mode) -> some View {
-        Button { scene.set(mode) } label: {
-            HStack(spacing: 6) { Text(title); KeyCap(key) }
-        }
-        .buttonStyle(.pill(on: scene.mode == mode))
-        .howTo(mode == .overlay ? "Screen over me" : mode == .background ? "Me over screen" : title)
+        .fixedSize().focusable(false).tourStop(.screen)
     }
 }

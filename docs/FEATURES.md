@@ -10,7 +10,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Home](features/ideas.md) | A greeting, central camera and mic check, prompt below, and recent clips, jobs and ideas in a right panel. Empty activity sections are hidden | Layout checked at 800 by 600 and 1440 by 900. Live camera not tested |
+| [Home](features/ideas.md) | A greeting, shared camera preview and mic check with embedded hover controls, prompt below, and recent clips, jobs and ideas in a right panel. Empty activity sections are hidden | Layout checked at 800 by 600 and 1440 by 900. Live camera not tested |
 | [Start a job from Home](features/ideas.md) | The box on Home, Use it, Use this style and Start an edit. Says why when jobs can't start | Built |
 | [Attach a take, clip or file](features/ideas.md) | Attach under the box, or drag onto it. A job with a take works in its project and may edit it | Built, what a job gets tested |
 | [Ask a question on Home](features/ideas.md) | The answer comes right under the box, with the clips it found as pictures. Claude can only look. Works with background work off. Jobs keeps only run metadata | Built, tested, also once with the real Claude Code |
@@ -31,7 +31,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Pause, resume and stop](features/recording/basics.md) | Pause and continue in one video with no gap. Stop saves | Built |
 | [Mute](features/recording/basics.md) | Keeps recording, with silence, so sound and picture stay together | Built |
 | [Restart and Cancel](features/recording/basics.md) | Throw the try away and go again, or stop and keep nothing. It goes to the Trash, and Put it back undoes it | Built |
-| [Camera, mic and picture size](features/recording/basics.md) | Menus for the camera, mic, size, frames a second and type. Auto uses the best size that works. Reconnect, and Try a lower setting. A camera sending its picture the other way up, between black bars, is turned around before a take. With an Osmo, says 2.7K and 3K are only on its own card | Built |
+| [Camera, mic and picture size](features/recording/basics.md) | One camera-frame hover bar for camera, current mic, Picture, screen and frame. Picture settings are draggable inside the preview. Auto uses the best size that works. Reconnect, and Try a lower setting. A camera sending its picture the other way up, between black bars, is turned around before a take. With an Osmo, says 2.7K and 3K are only on its own card | Built |
 | [Zoom](features/recording/basics.md) | Zoom in on any camera, 1x to 4x, and move left, right, up and down, in Picture. The recording keeps the whole picture, and only the finished video is zoomed. An iPhone with two lenses can also be set to 0.5x, its wider lens, and is told its lens again after the camera starts or pauses, so the picture matches the button | Built |
 | [Camera look](features/recording/basics.md) | Under Picture, only what the camera can do: Center Stage for a wider view with an iPhone, and the Mac's Video Effects. No focus or exposure, which macOS does not give apps | Built |
 | [Camera and mic off when idle](features/recording/basics.md) | They only run when you need them, to save battery. Press R and recording starts when they are ready | Built |
@@ -246,7 +246,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). Takes with no project are Unsorted. Move takes between them, with Move back | Built |
+| [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). The recording information bar shows the editable next take name and Project pill, with the selected folder name when set. Takes with no project are Unsorted. Move takes between them, with Move back | Built |
 | [Project folders](features/saving/takes.md) | Across the top of the Cutting room: All Takes, Unsorted and each project, with counts. Click to see one, drag one or several takes onto a folder to move them | Built |
 | [Delete](features/saving/takes.md) | Trash a take or several from the Cutting room or original takes from All footage, or a project from the Cutting room. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |

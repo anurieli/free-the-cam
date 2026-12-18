@@ -431,9 +431,9 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 #### Camera and sound
 
-- **Camera, mic and format**: The menus at the top of Record, or beneath the Home camera check, pick your camera and mic. The picture is never scaled. You can't change them during a take.
-- **Camera on and off**: To save battery, the camera and mic are only on when you need them. Click the black picture to see yourself, or just press R. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
-- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
+- **Camera, mic and format**: Hover over the camera preview on Home or Record to see the device controls. The camera and mic menus show your current devices. The picture is never scaled. You can't change them during a take.
+- **Camera on and off**: To save battery, the camera and mic are only on when you need them. Home and Record turn the camera and mic on when you arrive. They go off when you edit, when the window is hidden, and after 2 minutes without activity. Click the picture to wake them, or press R.
+- **Camera settings**: Hover over the camera and click Picture to choose the size, frames a second and type in a panel inside the preview. Drag its header to move it; click outside it when done. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
 - **Zoom the picture**: In Picture, the Zoom slider zooms in on the middle of your camera's picture, from 1x (all of it) up to 4x. The buttons jump to 1x, 1.5x, 2x or 3x, and the one you are on is filled in. With an iPhone that has two lenses there is also 0.5x, its wider lens. Choose it here, as the phone's own screen has no lens choice. The lens can't change during a take. Each time the camera starts, or comes back after a pause on the phone, the app tells the iPhone its lens again, so the picture switches once for a moment. If it still doesn't match the filled-in button, click that button. When you are zoomed in, two more sliders move left and right and up and down. Zoom is kept for each camera. Your recording always keeps the whole picture: only the finished video is zoomed, so you can change it later in the editor. A big zoom looks softer, because it is a smaller part of the picture. Zoom works with any camera.
 - **Camera look**: In Picture, when your camera can do it. Wider view turns on Center Stage, which uses an iPhone's wide lens and keeps you in the picture. It is also in Control Center. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app change a camera's zoom or focus, so zoom is done on the picture.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. OpenCam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
@@ -491,13 +491,13 @@ Read from a script while you record. You can fix the words as you go.
 
 Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.
 
-- **Share your screen, step by step**: 1. Click Add screen above the picture.
+- **Share your screen, step by step**: 1. Hover over the picture and click Add screen.
 2. Pick a window or app.
 3. Press 2 to show it over you, 3 to show you over it, or 1 for just you.
 4. Press R to record. You can switch any time while recording.
 5. Stop. You and your screen are saved as two videos.
 To change when it shows, open the take and use the Screen row of the timeline.
-- **Add screen**: Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right.
+- **Add screen**: Hover over the picture and click Add screen to pick a screen, window or app. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right.
 - **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle. In a vertical frame, Screen above me puts the whole screen across the top and the camera below it.
 - **Me over screen** (`3`): Your screen sits behind you, and you float over it. In a vertical frame, Me above screen puts you on top and the screen below.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
@@ -794,7 +794,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 #### Projects
 
 - **What a project is**: A folder for takes that belong together. In Finder its name ends in .ftc. It has your recordings in media and your exports in exports.
-- **Projects**: Your projects are folders across the top of the Cutting room, with how many takes each has. Click one to see its takes, or All Takes for every take. New takes are saved in the project you picked, here or at the top of Record. Right-click a folder to rename it or delete it.
+- **Projects**: Your projects are folders across the top of the Cutting room, with how many takes each has. Click one to see its takes, or All Takes for every take. Name the next take in the bar above the camera. The folder pill says Project until you choose one, then shows the chosen project. New takes are saved there, or in Unsorted if none is picked. Right-click a folder to rename it or delete it.
 - **Project menu**: Click the three dots at the top of the Cutting room. Show it in Finder, save or move all its takes, or move the project to the Trash.
 - **Move to a project**: Drag a take onto a project folder at the top of the Cutting room. To move several, select them with Cmd-click and drag one of them. Or right-click and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it.
 - **Unsorted**: Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc.

@@ -5,18 +5,19 @@ import SwiftUI
 /// Opens the camera settings, and says which picture is set.
 struct CameraButton: View {
     @ObservedObject var model: AppModel
+    var compact = false
 
     var body: some View {
         Button { model.showCamera.toggle() } label: {
             HStack(spacing: 5) {
                 Image(systemName: "slider.horizontal.3")
-                Text(model.formatChoice == nil ? "Picture: Auto" : "Picture")
+                if !compact { Text("Picture") }
             }
         }
         .buttonStyle(.pill).focusable(false)
         // Open during a take too: Zoom can be changed while recording. The rest of the panel waits.
         .howTo("Camera settings", "Choose the size and speed of the picture, zoom in, or reconnect the camera.")
-        .popover(isPresented: $model.showCamera, arrowEdge: .bottom) { CameraPanel(model: model, clock: model.clock, scene: model.scene).kitSheet() }
+        .accessibilityLabel("Picture settings")
     }
 }
 
@@ -44,7 +45,7 @@ struct CameraPanel: View {
         }
         .focusable(false)
         .padding(18)
-        .frame(width: 350)
+        .frame(maxWidth: 350)
         .onAppear { model.refreshLook() }
     }
 

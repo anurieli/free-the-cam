@@ -163,3 +163,7 @@ Ideas were there before the app, as Markdown files that people and other program
 The stage is the folder, because that is how the person already sorts them, and one fact in two places would differ one day. What an idea has to say about the app's things is in fields that start with `ftc_`, so it can't mean something else to another program.
 
 The app and the MCP program write at the same time. They take turns with a lock on the folders, and a change says what to add or take away rather than giving a whole new file, so both changes are there after. `testTwoProgramsAtOnce` checks it with real programs.
+
+### Shared camera preview
+
+`PreviewArea` uses `CameraSurface` on Home and Record. The native `PreviewNSView` and its capture session stay alive; only the active host attaches the view. `CameraControls` and the draggable inline `CameraPanel` belong to the frame. Record metadata and script controls live in their respective components.
