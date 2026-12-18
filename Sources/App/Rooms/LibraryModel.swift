@@ -59,11 +59,8 @@ struct LibraryFilter: Equatable {
 
     /// nil: every section. "" is the clips that are in none.
     var section: String?
-    var place: String?, camera: String?, status: String?, idea: String?, tag: String?
-    var talking = false, unused = false
-
-    /// How many there are in the Filter menu.
-    var count: Int { [place, camera, status, idea, tag].compactMap { $0 }.count + (talking ? 1 : 0) }
+    var place: String?, camera: String?, status: String?
+    var unused = false
 
     /// A status for clips that nobody sorted yet.
     static let unsorted = "none"
@@ -73,9 +70,7 @@ struct LibraryFilter: Equatable {
         if let place, c.place != place { return false }
         if let camera, c.camera != camera { return false }
         if let status, (c.status ?? Self.unsorted) != status { return false }
-        if let idea, c.idea != idea { return false }
-        if let tag, !c.tags.contains(tag) { return false }
-        return (!talking || c.speech == true) && (!unused || c.usedIn.isEmpty)
+        return !unused || c.usedIn.isEmpty
     }
 
     static func sorted(_ hits: [LibrarySearch.Hit], _ sort: Sort) -> [LibrarySearch.Hit] {

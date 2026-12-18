@@ -6,6 +6,10 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Status icons show immediate high-contrast labels beneath the pointer. Footage and Claude clients share one integration symbol.
 
+## 1.99.9 (2026-12-18)
+
+- All footage puts Label, Location, Camera, Status and Sort in one row beside All. Import sits beside the title and opens the video picker.
+
 ## 1.99.8 (2026-12-18)
 
 - Home uses the available height for the camera check and right activity panel, groups device controls with the preview, and puts the date in the top status row.

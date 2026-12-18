@@ -1,6 +1,6 @@
 # What OpenCam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-17.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-18.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -351,6 +351,7 @@ Record over and Insert stay in the editor and ask first. Continue Recording open
 | List every take in Footage where it is, with no copy, when Footage is installed. Takes from before projects, in plain dated folders, are not listed. New, gone, moved and renamed takes are kept up to date | Settings, List takes in Footage. On by default | When it is told is tested, and so is Footage's side: takes are only read |
 | Copy every take to Footage by itself, when Footage is installed. Not from a menu | Settings, Copy every take to Footage. Off by default | Copying each take used for real before; only the switch's name changed |
 | See, play and search everything Footage has, and change its details | Library, in the File menu | Tested with a made-up Footage. Screens looked at as pictures, not clicked through |
+| Filter clips by label, location, camera and status, and sort them | All footage, the row below its title | Filter logic tested, buttons built |
 | Play a clip from its preview when its drive is out, and from the moment a word was said | Library | Tested with generated video |
 | Play a continued take for its full recorded duration | All footage | Tested with generated video |
 | Move, archive and delete clips and photos, only after a question | Library, right-click | Tested. Clips also once against the real Footage with a made-up library |
@@ -806,7 +807,7 @@ Everything you filmed, in one place. Most of it comes from Footage, the free par
 
 - **The Library** (`Cmd L`): Every clip you have, with its section, its length and how many videos it is in. Click one to play it. Click All footage on the left, or choose Library in the File menu.
 - **Search your footage**: Type words from a title, a tag, or anything said in a clip. A clip where the words were said opens at that moment.
-- **Filter your footage**: Click a section to see only those clips. Filter has more: where a clip is, its camera, status, idea and tag, and only clips with talking.
+- **Filter your footage**: Choose a Label, Location, Camera or Status from the row of menus. Sort changes the order. Click All to clear the filters. In the Cutting room’s Footage panel, click a section to see only those clips.
 - **Play a clip** (`Space`): Click a clip to play it. An original take plays its full recording, including any parts you recorded later. Click a line of what was said to jump there, and right-click one to correct it. The left and right arrows go to the next clip. If its drive isn't plugged in, the small preview on this Mac plays.
 - **Edit a clip**: On a clip's page, type in the Title and Description boxes. Return saves, and so does clicking somewhere else. Or right-click a clip and choose Edit Title and Description. Status, idea, sections and tags are there too. To change several clips, Cmd-click them and click Change.
 - **Describe a clip again**: Right-click a clip and choose Describe Again with Claude, or click the round arrow beside Description. Claude writes the title, the description and the sections again, with your instructions from Settings, AI, Footage. What you typed yourself stays. It gets the clip's words and four still pictures, never the video.
@@ -824,14 +825,14 @@ Everything you filmed, in one place. Most of it comes from Footage, the free par
 
 Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.
 
-- **Import a video**: Plug in the camera's card, open the Cutting room, click Import, choose Import Video and pick the files. Or drag them into the window with no take open. Each one becomes a take you can edit like any other.
+- **Import a video**: Click Import beside the All footage title, or in the Cutting room choose Import Video from Import. Pick the files. Or drag them into the window with no take open. Each one becomes a take you can edit like any other.
 - **Line up a video you filmed separately**: Your mic was recorded here while another camera filmed you.
 1. Record here as usual. The mic is saved in the take.
 2. Right-click that take and choose Replace Picture with Camera File.
 3. Pick the video from the other camera. It is lined up by sound.
 4. Check that the two pictures match, then click Use This Picture.
 Your mic, cuts and notes stay. Undo brings the old picture back.
-- **Import from Footage**: If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one.
+- **Import from Footage**: If you have Footage, choose Import from Footage in the File menu or the Cutting room’s Import menu. Pick clips and click Import. If a drive isn't plugged in, it says which one.
 - **Camera records to its own card**: In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture.
 - **Reference picture**: What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound.
 - **Attach the camera file**: Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When OpenCam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture.

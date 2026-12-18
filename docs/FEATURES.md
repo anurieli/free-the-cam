@@ -78,7 +78,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [All footage](features/library.md) | Every clip that can be opened now and isn't in an archive, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
+| [All footage](features/library.md) | Every clip that can be opened now and isn't in an archive, with its section, length and how many videos it is in. Label, Location, Camera, Status and Sort on one row, with All to reset. Import beside the title | Built, filter logic tested |
 | [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. An original take shows and plays its full recorded duration, including continuations. Other clips play the preview on this Mac if their file can't be read | Built, tested |
 | [Describe a clip again](features/library.md) | Claude writes its title, description and sections again. What you typed stays | Built, tested |
 | [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
