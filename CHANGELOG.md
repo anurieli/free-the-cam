@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.4 (2026-12-17)
+
+- Continue Recording and Go to Cut after an interrupted take. The Cutting room timeline + opens the full Recorder with the existing take selected, ready to append when you press Continue Recording. Live marks, splits and paused playback work on the new part.
+
 ## 1.99.2 (2026-12-17)
 
 - Every notification banner has a close button, with optional actions and settings links. The 4K reminder stays dismissed for the same camera and picture size.

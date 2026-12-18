@@ -1468,7 +1468,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Saves a new recording into a take. If it is open, nothing else may change it, and `landed` shows it.
-    nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark], waiting: Bool = false, second: SecondResult? = nil, notes: [Note] = []) async throws {
+    nonisolated static func record(_ over: AppModel.Over, with movie: URL, marks: [Mark], splits: [Double] = [], removed: [Mark] = [], waiting: Bool = false, second: SecondResult? = nil, notes: [Note] = []) async throws {
         let take = over.take
         let old = try await EditMedia.open(movie: take.movie, wav: take.wav)
         let new = try await EditMedia.open(movie: movie, wav: EditMedia.wav(of: movie))
@@ -1480,8 +1480,8 @@ final class EditorModel: ObservableObject {
         var after = edit.more
         let length = (edit.more ?? []).reduce(old.length) { $0 + $1.length }
         if over.kind == .more {
-            t.append(marks, at: length)
             t.splits.append(length)  // a part of its own
+            t.append(marks, splits: splits, removed: removed, at: length)
             after = (edit.more ?? []) + [.init(file: movie.lastPathComponent, length: new.length)]
         } else {
             let peaks = try EditMedia.peaks(of: new.voiceURL)

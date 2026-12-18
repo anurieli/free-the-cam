@@ -35,7 +35,7 @@ Every version is in the [changelog](CHANGELOG.md).
 ![Recording. The red part was scrapped, and the dashes show what X would cut next.](docs/images/record.jpg)
 
 - **Scrap.** Press `X` and the sentence you just flubbed is cut. Press it again for the one before.
-- **Go back and fix it.** Pause, play it back, record over a part, then carry on. It's still one video.
+- **Go back and fix it.** Pause, play it back, record over a part, then carry on. If a take ends early, Continue Recording lets you reconnect and append to it, or Go to Cut opens it for editing.
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
 - **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record.
@@ -52,7 +52,7 @@ Every version is in the [changelog](CHANGELOG.md).
 - **Transcript.** Delete the words and they're gone from the video.
 - **Timeline.** Cut, split, move, trim and duplicate parts. Undo anything, even after you quit.
 - **Versions.** Save the film as it is, try another cut, and go back and forth. Switching never loses anything.
-- **Insert and record over.** Forgot a line? Add it where it belongs, without filming the whole thing again.
+- **Insert, continue and record over.** Forgot a line? Add it where it belongs. Use the timeline + to return to the Recorder and add to the end with all your recording controls.
 - **Bring in other footage.** Filmed on a real camera? Drop the file in. It's lined up by sound with the mic you recorded here.
 
 Your recording is never changed. Every cut can come back.
@@ -157,7 +157,7 @@ Click a saved take to edit it:
 | `B` | Masking: hide part of the picture |
 | `W` | Write a note on the picture |
 | `C` | Show the original |
-| `E` | Continue recording from the end of this take, or click the + at the end of the timeline |
+| `E` | Open the Recorder to continue from the end of this take, or click the + at the end of the timeline |
 | `Left`, `Right` | One frame back or forward. Add `Shift` for a second |
 | `X` | Cut the words you selected in the transcript |
 | `1`, `2` | With two cameras: choose which one shows, for the part you clicked or from here |

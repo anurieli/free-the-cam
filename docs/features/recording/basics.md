@@ -19,7 +19,7 @@ Record, pause, stop, mute, throw away.
 - Pressing Record with the camera off turns it on, and starts when picture and sound arrive.
 - Mirror flips a camera's picture for new takes. It only says so in the take's edit.
 - A pause leaves no gap: one take is one video.
-- Nothing said is lost. Whatever stops a take, it is saved up to that moment and shows in the list, and a message says why it stopped.
+- When a take ends early, it is saved up to that moment and shows in the list, and a message says why it stopped. In Record, Continue Recording carries on with the saved take after the camera and mic are ready. Go to Cut opens it for editing. New Recording starts a new take.
 - If the app or the Mac stops, the next start finishes the take: its length, mirror, sound, second camera and name are as if Stop had been pressed, and it is copied or sent like any other. The message says how long it is and where. A part that was going into an older take becomes a take of its own.
 - A frozen camera doesn't stop a take while sound arrives. The last picture is held, so the voice stays in the video. When neither arrives for 10 seconds, the take is stopped and saved.
 - A mic that goes quiet doesn't stop a take, but a message says your voice isn't being recorded. The video gets silence there, because a movie waits for its sound: without it, nothing more reaches the disk.
@@ -38,7 +38,7 @@ Record, pause, stop, mute, throw away.
 
 ## Rules (paused)
 
-- Only a new take is a small editor while paused. Recording into an earlier take keeps pause as it was.
+- New takes and continued parts are small editors while paused. Insert and Record over use the ordinary recording pause.
 - Play while paused is separate from recording's pause. It shows in the camera's place, mirrored, zoomed and framed as the live picture is, so nothing jumps, and never records. A screen in the picture stays live.
 - Return or Continue recording records again at the end, as one video. Stop still stops.
 - Clicking an older part of the bar while recording pauses.
@@ -53,10 +53,10 @@ Record, pause, stop, mute, throw away.
 5. To record a second camera too, click Picture and choose a Second camera. To film to your camera's own card instead, see [Camera records to its own card](own-card.md).
 6. To save a take as vertical, change Frame before you record, or later in the editor.
 7. While a new take is paused, click the recording bar and press `Space` to watch it back. `S` splits where you are, click a cut and press `Delete` to bring it back, `H` hides the cuts. Press `Return` to continue recording.
-8. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
+8. Press `E` while recording to go back and fix something. Press `E` again to open Record for that take, then `R` to keep recording as one video.
 9. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, OpenCam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
 10. To zoom, click Picture and move Zoom, or click 1x, 1.5x, 2x or 3x. With an iPhone, 0.5x is its wider lens. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
-11. If something goes wrong while you record, open OpenCam again. The take is in the list, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
+11. If the camera was unplugged or another problem stopped the take, reconnect the camera and click Continue Recording to append from the end. If the camera or mic is still unavailable, check the picture and sound, then click Continue Recording again. Or click Go to Cut to edit it. After a restart, the take is in the Cutting room, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
 
 12. Click the x at the right of a warning to dismiss it. The 4K reminder stays hidden while the same camera and picture size are selected, including when you visit another room.
 
@@ -64,6 +64,7 @@ Record, pause, stop, mute, throw away.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | A take cut short left only the ordinary Record button. | Continue Recording and Go to Cut let you work on the saved take from Record. |
 | 2026-12-17 | The 4K reminder had no close button. | The shared notification banner dismisses it for the current camera and size. |
 | 2026-12-06 | Keys the app does not use made a beep. | They are silent. |
 | 2026-12-07 | A bad start had to be stopped, found in the list and trashed. | Restart and Cancel recording. |
