@@ -357,4 +357,32 @@ final class SceneTests: XCTestCase {
     @MainActor func testBarFits() throws {
         XCTAssertLessThanOrEqual(NSHostingController(rootView: SceneBar(model: .shared, scene: AppModel.shared.scene)).sizeThatFits(in: NSSize(width: 940, height: 38)).width, 940)
     }
+
+    @MainActor func testVerticalBarFits() async throws {
+        let oldFrame = UserDefaults.standard.object(forKey: "frame")
+        let scene = SceneModel()
+        defer {
+            scene.screen.onChange?(nil, nil)
+            UserDefaults.standard.set(oldFrame, forKey: "frame")
+        }
+        scene.frame = .tall
+        scene.screen.onChange?(CGSize(width: 1920, height: 1080), nil)
+        scene.set(.overlay)
+        let view = SceneBar(model: .shared, scene: scene)
+        let size = NSHostingController(rootView: view).sizeThatFits(in: NSSize(width: 940, height: 38))
+        XCTAssertLessThanOrEqual(size.width, 940)
+        if let path = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
+            let host = NSHostingView(rootView: view.padding(8).background(.black).preferredColorScheme(.dark))
+            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 960, height: max(60, size.height + 16)), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = host
+            window.appearance = NSAppearance(named: .darkAqua)
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(300))
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path).appendingPathComponent("vertical-screen-bar.png"))
+        }
+    }
 }
