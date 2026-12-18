@@ -139,7 +139,7 @@ Marks are notes saved with the take. They never change the video.
 | Paused new take: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
 | Paused new take: hide the cuts, playback skips them | `H`, Show cuts | Logic tested, built. Not tried by hand |
 | Splits and taken-away cuts saved with the take | Automatic | Logic tested. Not tried by hand |
-| Write a note on the picture while recording or paused. Recording goes on | Double-click the picture | Typing, keys, clicks, saving and the moment tested in parts. Not tried on a real take by hand |
+| Write a note on the picture while recording or paused. Recording goes on | Double-click the picture (Option-double-click with a vertical screen share) | Typing, keys, clicks, saving and the moment tested in parts. Not tried on a real take by hand |
 | End a note at this moment of the take | End now, on its card or its label | Clicks and saving tested. Not tried on a real take by hand |
 | Notes survive a crash in the middle of a take | Automatic | Tested with a made-up cut-short take |
 | Set how far a button reaches | Right-click Scrap, Cut in, Cut out or Back line | Logic tested, controls built |
@@ -158,6 +158,8 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Remove the screen, or right-click it for more | The X on it | Built |
 | Change when and how the screen shows, after recording | Screen row in the editor | Changes and export tested, dragging built |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
+| Vertical screen sharing fills the frame with two panels, screen above or below the camera | Screen above me, Me above screen | Placement and compositing tested with generated images, live dragging built |
+| Resize the vertical panels, swap them and reframe their contents | Drag the divider, drag either panel, or double-click a panel and drag its picture | Placement and compositing tested, live dragging built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
 | Frame expansion: widen the take with a bigger scene made by AI, keep it, and use it on any take | Frame: expanded, then the Expansion tab | Built |
@@ -440,7 +442,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 Write on the picture the moment you think of it. Recording goes on. The notes are in the take when you open it.
 
-- **Add a note while recording**: While you record, or while the take is paused, double-click the picture where the note should go. Type it and press Enter. Option or Shift Enter starts a new line, and Esc drops it. The note starts at the moment you double-clicked, however long you type. Drag its edge, or the grip at its top, to move it. Under it you can pick a tag and where it goes. The recording keys wait while you type. Notes are only on your screen, never in the video.
+- **Add a note while recording**: While you record, or while the take is paused, double-click the picture where the note should go. With a vertical screen share, hold Option while you double-click, or right-click and choose Add Note Here. Type it and press Enter. Option or Shift Enter starts a new line, and Esc drops it. The note starts at the moment you double-clicked, however long you type. Drag its edge, or the grip at its top, to move it. Under it you can pick a tag and where it goes. The recording keys wait while you type. Notes are only on your screen, never in the video.
 - **End a note while recording**: A note you wrote stays on the picture as a small label. Click End now on it, and the note stops at that moment. Recording goes on. If you don't, the note lasts until the take ends, and you can end it later in the editor.
 
 #### Marking mistakes
@@ -492,11 +494,11 @@ Record your screen while you talk. There are two ways to show it, and you can sw
 5. Stop. You and your screen are saved as two videos.
 To change when it shows, open the take and use the Screen row of the timeline.
 - **Add screen**: Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right.
-- **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle.
-- **Me over screen** (`3`): Your screen fills the picture, and you move down to the bottom.
+- **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle. In a vertical frame, Screen above me puts the whole screen across the top and the camera below it.
+- **Me over screen** (`3`): Your screen sits behind you, and you float over it. In a vertical frame, Me above screen puts you on top and the screen below.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
-- **Fill**: With you over the screen: your screen covers the whole picture, and its edges may be cut off. Off shows all of it.
-- **Move it**: Drag the floating rectangle to move it, or a corner to resize it. Moves you make while recording are in the video.
+- **Fill**: In a horizontal or camera-shaped frame with you over the screen, your screen covers the whole picture and its edges may be cut off. Off shows all of it.
+- **Move it**: Drag the floating rectangle to move it, or a corner to resize it. In a vertical frame, drag the dividing edge to change the sizes, or drag either panel across it to swap them. Double-click a panel, drag the picture inside it to reframe, then click outside the panel to finish. Right-click and choose Reset Size to fit the screen again. Moves you make while recording are in the video.
 - **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
 - **From another app** (`Control Option 1`, `2`, `3`): Switches while you're in the app you're showing. Control Option Space pauses.
 - **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows, or right-click for the layout.
@@ -859,6 +861,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.3**: Vertical screen sharing puts your screen above or below your camera, edge to edge. Drag the divider to resize them, drag either panel to swap them, or double-click to reframe it.
 - **Version 1.99.1**: Jobs now includes AI work across the app, including Frame expansion. Filter runs, see which tools and skills they used and leave Good or Bad feedback for training.
 - **Version 1.99**: Split a caption at a word, or take one word out of it, and put a picture over or under a caption. Right-click a caption or a picture, then Split or Order.
 - **Version 1.98**: A new caption style, Fun: white handwriting, with the words that matter in a gold marker. And you can change the colors of every style, for all captions or for one.
