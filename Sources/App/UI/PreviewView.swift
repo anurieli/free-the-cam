@@ -211,7 +211,6 @@ final class PreviewNSView: NSView {
         if doubleClick {
             reframing = onScreen
             needsLayout = true
-            return
         }
         if let selected = reframing, let stack = model.scene.scene.stack {
             let image = selected ? place.screen ?? scr : place.camera
