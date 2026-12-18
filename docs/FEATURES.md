@@ -31,7 +31,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Pause, resume and stop](features/recording/basics.md) | Pause and continue in one video with no gap. Stop saves | Built |
 | [Mute](features/recording/basics.md) | Keeps recording, with silence, so sound and picture stay together | Built |
 | [Restart and Cancel](features/recording/basics.md) | Throw the try away and go again, or stop and keep nothing. It goes to the Trash, and Put it back undoes it | Built |
-| [Camera, mic and picture size](features/recording/basics.md) | One camera-frame hover bar for camera, current mic, Picture, screen and frame. Picture settings are draggable inside the preview. Auto uses the best size that works. Reconnect, and Try a lower setting. A camera sending its picture the other way up, between black bars, is turned around before a take. With an Osmo, says 2.7K and 3K are only on its own card | Built |
+| [Camera, mic and picture size](features/recording/basics.md) | One camera-frame hover bar for camera, current mic, Picture, screen and frame. Picture settings are draggable inside the preview. Auto uses the best size that works. The idle preview retries automatically, and available registered cameras are direct choices when the picture is unavailable. Settings, Cameras registers or forgets devices. A camera sending its picture the other way up, between black bars, is turned around before a take. With an Osmo, says 2.7K and 3K are only on its own card | Built |
+| [Registered cameras](features/recording/basics.md) | Settings, Cameras registers available devices. Only available registered cameras are offered in the preview, and a closed Mac notebook camera is unavailable | Availability policy and chooser layout tested. Live devices not tested |
 | [Zoom](features/recording/basics.md) | Zoom in on any camera, 1x to 4x, and move left, right, up and down, in Picture. The recording keeps the whole picture, and only the finished video is zoomed. An iPhone with two lenses can also be set to 0.5x, its wider lens, and is told its lens again after the camera starts or pauses, so the picture matches the button | Built |
 | [Camera look](features/recording/basics.md) | Under Picture, only what the camera can do: Center Stage for a wider view with an iPhone, and the Mac's Video Effects. No focus or exposure, which macOS does not give apps | Built |
 | [Camera and mic off when idle](features/recording/basics.md) | They only run when you need them, to save battery. Press R and recording starts when they are ready | Built |
@@ -40,7 +41,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Saved whatever happens](features/recording/basics.md) | If the app or the Mac stops, the camera freezes, the Mac sleeps or the disk goes, the take is saved up to that moment, and finished at the next start | Built, checked by hand |
 | [Levels, drops and disk space](features/recording/basics.md) | Mic level with CLIP, dropped frames, file size, and a warning when the disk is nearly full | Built |
 | [Another app takes your camera](features/recording/basics.md) | The take keeps its shape, nothing is stretched, a message says so, and a note marks the spot on the timeline | Built |
-| [No picture, and camera details](features/recording/basics.md) | Says when no picture arrives, Reconnect, and Copy Camera Details in the Help menu | Built |
+| [No picture, and camera details](features/recording/basics.md) | Says when no picture arrives, automatically retries while idle, and offers available registered camera choices. Copy Camera Details in the Help menu | Built |
 | [Second camera while recording](features/editing/angles.md) | Records a second camera at its own size, without sound, as camera 2, with a small live picture in the corner | Built |
 | [Camera records to its own card](features/recording/own-card.md) | Records your voice, script and marks here while a camera that is not plugged in films. A small reference picture is saved. Takes wait for the camera file | Built |
 | [Teleprompter](features/recording/teleprompter.md) | Your script beside the picture, in a box over it that you can move and resize, or off. Text size from 12 to 96 | Built |
@@ -87,7 +88,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [B-roll](features/library.md) | Only B-roll, and what isn't used yet. The clips Claude made for you are here too, marked Made by AI. Used in follows the takes a clip lies over | Written, not built yet |
 | [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
 | [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
-| [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep. The status icon shows its name immediately on hover | Built, tested |
+| [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep. Storage counts configured and registered storage destinations | Built, tested |
+| [Registered storage](features/library.md) | Settings, Storage monitors configured and explicitly registered external disks. The window shows the connected/total count | Filtering and layout tested |
 | [A card opens the app](features/library.md) | Plug in a camera's card and the Library shows what is copied. Waits while you record | Built, not tried with a real card |
 
 ## Importing
@@ -254,7 +256,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
 | [Dismiss notifications](features/window.md) | Every notification banner has an x to hide it and may offer actions or settings. The 4K reminder stays hidden for the current camera and size | Built |
 | [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, the last take, How to and Settings. Only icons in a small window | Built |
-| [Window status](features/window.md) | Date on Home and persistent clickable status icons for recording readiness, network, AI, one integrations icon, active jobs and individual drives. Immediate labels below each symbol | Layout checked in room pictures |
+| [Window status](features/window.md) | Date on Home and persistent clickable status icons for recording readiness, network, AI, one labeled AI control, active Jobs and registered Storage count. Immediate labels below each control | Layout checked in room pictures |
 | [Fold the side panel](features/window.md) | Only icons, for more room, with each name shown at once beside the mouse. Remembered | Built |
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

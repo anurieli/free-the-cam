@@ -46,7 +46,7 @@ Record, pause, stop, mute, throw away.
 
 ## How to
 
-1. Hover over the camera preview on Home or Record to pick camera, mic, Picture, screen and Frame within one row. The preview starts on arrival and sleeps after inactivity. Click the picture to wake it. Click Picture for draggable settings inside the frame; click outside to close them. Name the next take in the bar above the video and choose a Project.
+1. Hover over the camera preview on Home or Record to pick camera, mic, Picture, screen and Frame within one row. The preview starts on arrival and sleeps after inactivity. If the preview is off or unavailable, choose one of the available registered cameras, Both cameras, or No camera. Register and forget cameras in Settings, Cameras. A closed Mac notebook camera is treated as unavailable. A camera that stops sending is retried automatically while the preview is visible and idle. Click Picture for draggable settings inside the frame; click outside to close them. Name the next take in the bar above the video and choose a Project.
 2. Press `R`. The camera and mic turn on if they were off, and recording starts when picture and sound arrive.
 3. Press `Space` to pause and again to carry on. Press `M` to mute.
 4. Press `Cmd+.` to stop and save. Press `Cmd+R` to throw this try away and go again, or `Cmd+Delete` to stop and keep nothing.
@@ -65,6 +65,7 @@ Record, pause, stop, mute, throw away.
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-17 | The controls above Record took vertical space and Home used a different preview. | The shared preview has one hover control bar and a draggable Picture panel. The camera starts on entering Home or Record and still rests when idle. The title and project go in a separate recording information bar. |
+| 2026-12-18 | A missing camera picture required manual intervention. | The idle preview retries automatically. The blank picture shows available registered devices as direct choices, with small options for two cameras and no camera. Settings, Cameras lets the person add or forget devices. |
 | 2026-12-18 | Home had empty space below the device check. | The camera preview expands to fill the central space. |
 | 2026-12-17 | There was no device check on Home. | A live preview with camera and mic controls and incoming levels uses the recorder session. |
 | 2026-12-17 | A take cut short left only the ordinary Record button. | Continue Recording and Go to Cut let you work on the saved take from Record. |

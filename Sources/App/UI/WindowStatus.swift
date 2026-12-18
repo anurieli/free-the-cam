@@ -5,20 +5,12 @@ import Interop
 import Network
 import SwiftUI
 
-/// The Mac's network route, mounted external volumes and configured integrations.
+/// The Mac's network route and AI clients configured to use OpenCam.
 @MainActor
 final class WindowStatusModel: ObservableObject {
-    struct Volume: Identifiable, Equatable {
-        let url: URL
-        let name: String
-        var id: URL { url }
-    }
-
     @Published private(set) var online: Bool?
-    @Published private(set) var volumes: [Volume] = []
     @Published private(set) var agents: [AgentClient] = []
     private let monitor = NWPathMonitor()
-    private var mounted: AnyCancellable?
     private var activated: AnyCancellable?
     private var checking = false
 
@@ -29,10 +21,6 @@ final class WindowStatusModel: ObservableObject {
             Task { @MainActor in if let self, self.online != online { self.online = online } }
         }
         monitor.start(queue: DispatchQueue(label: "OpenCam.network"))
-        let center = NSWorkspace.shared.notificationCenter
-        mounted = center.publisher(for: NSWorkspace.didMountNotification)
-            .merge(with: center.publisher(for: NSWorkspace.didUnmountNotification), center.publisher(for: NSWorkspace.didRenameVolumeNotification))
-            .receive(on: RunLoop.main).sink { [weak self] _ in self?.refresh() }
         activated = NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in self?.refresh() }
         refresh()
@@ -45,17 +33,9 @@ final class WindowStatusModel: ObservableObject {
         checking = true
         let program = AgentSettings.program
         Task {
-            let (found, connected) = await Task.detached(priority: .utility) {
-                let keys: Set<URLResourceKey> = [.volumeIsInternalKey, .volumeIsLocalKey, .volumeLocalizedNameKey]
-                let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: Array(keys), options: [.skipHiddenVolumes]) ?? []
-                let volumes = urls.compactMap { url -> Volume? in
-                    guard let values = try? url.resourceValues(forKeys: keys), values.volumeIsInternal == false, values.volumeIsLocal == true else { return nil }
-                    return Volume(url: url, name: values.volumeLocalizedName ?? url.lastPathComponent)
-                }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-                let agents = AgentClient.allCases.filter { $0.connected == program }
-                return (volumes, agents)
+            let connected = await Task.detached(priority: .utility) {
+                AgentClient.allCases.filter { $0.connected == program }
             }.value
-            if volumes != found { volumes = found }
             if agents != connected { agents = connected }
             checking = false
         }
@@ -66,8 +46,10 @@ final class WindowStatusModel: ObservableObject {
 struct WindowStatus: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: LibraryModel
+    @ObservedObject var recordings: TakeLibrary
     @ObservedObject var jobs: JobCenter
     @ObservedObject var ai = AIConnections.shared
+    @ObservedObject var storage = StorageRegistry.shared
     @StateObject private var system = WindowStatusModel()
     @Environment(\.openSettings) private var openSettings
 
@@ -95,12 +77,13 @@ struct WindowStatus: View {
     }
 
     private var icons: some View {
-        HStack(spacing: 6) {
-            status(healthy ? "checkmark.shield" : "exclamationmark.shield", health, tint: healthy ? (model.prepared ? Kit.green : Kit.quiet) : Kit.amber) {
+        HStack(spacing: 8) {
+            status(healthy ? "checkmark.circle" : "exclamationmark.circle", health, title: readinessTitle, tint: healthy ? (model.prepared ? Kit.green : Kit.quiet) : Kit.amber) {
                 if !model.cameraAllowed { systemSettings("com.apple.preference.security?Privacy_Camera") }
                 else if !model.micAllowed { systemSettings("com.apple.preference.security?Privacy_Microphone") }
-                else if !model.lowDisk, model.prepared, (!model.ownCard && model.cameras.isEmpty) || model.mics.isEmpty { model.go(.record) }
-                else { settings(.general) }
+                else if model.lowDisk { settings(.storage) }
+                else if model.mics.isEmpty, model.prepared { model.go(.record) }
+                else { settings(.cameras) }
             }
             status(system.online == false ? "wifi.slash" : "wifi",
                    system.online.map { $0 ? "Internet available" : "No internet connection" } ?? "Checking internet connection",
@@ -108,114 +91,54 @@ struct WindowStatus: View {
                 systemSettings("com.apple.Network-Settings.extension")
             }
             AISettingsButton(page: .connections) {
-                symbol("sparkles", color: aiReady ? Kit.green : ai.connected == nil ? Kit.quiet : Kit.amber)
+                symbol(aiReady ? "circle.fill" : "circle", color: aiReady ? Kit.green : ai.connected == nil ? Kit.quiet : Kit.amber, title: aiReady || ai.connected == nil ? "AI" : "Connect AI")
             }
             .buttonStyle(.plain).focusable(false).modifier(StatusHover(text: aiDescription))
             if jobs.active > 0 {
-                status("list.bullet.rectangle", "\(jobs.active) active \(jobs.active == 1 ? "job" : "jobs")", tint: Kit.green) {
+                status("clock", "\(jobs.active) active \(jobs.active == 1 ? "job" : "jobs")", title: "Jobs \(jobs.active)", tint: Kit.green) {
                     if model.room == .jobs { jobs.close() } else { model.go(.jobs) }
                 }
             }
-            integrations
-            drives
+            storageStatus
         }
         .padding(.horizontal, 8).readingGlass(16)
     }
 
-    private var healthy: Bool { model.cameraAllowed && model.micAllowed && !model.lowDisk && (!model.prepared || (model.ownCard || !model.cameras.isEmpty) && !model.mics.isEmpty) }
+    private var readinessTitle: String {
+        if !model.cameraAllowed { return "Camera permission" }
+        if !model.micAllowed { return "Mic permission" }
+        if model.lowDisk { return "Disk space" }
+        if model.prepared, !model.ownCard, model.cameras.isEmpty { return "Camera offline" }
+        if model.prepared, !model.ownCard, model.noPicture { return "Camera unavailable" }
+        if model.prepared, model.mics.isEmpty { return "Mic offline" }
+        return model.prepared ? "Ready" : "Checking"
+    }
+
+    private var healthy: Bool { model.cameraAllowed && model.micAllowed && !model.lowDisk && (!model.prepared || (model.ownCard || !model.cameras.isEmpty && !model.noPicture) && !model.mics.isEmpty) }
     private var health: String {
         if !model.cameraAllowed { return "Camera permission needed" }
         if !model.micAllowed { return "Microphone permission needed" }
         if model.lowDisk { return "Recording disk is low on space" }
         if model.prepared, !model.ownCard, model.cameras.isEmpty { return "No camera connected" }
+        if model.prepared, !model.ownCard, model.noPicture { return "Camera unavailable" }
         if model.prepared, model.mics.isEmpty { return "No microphone connected" }
         return model.prepared ? "Recording system ready" : "System permissions are being checked"
     }
 
-    private var aiReady: Bool { ai.connected?.isEmpty == false || ai.kieKey }
+    private var aiReady: Bool { ai.connected?.isEmpty == false || ai.kieKey || !system.agents.isEmpty }
     private var aiDescription: String {
-        guard let connected = ai.connected else { return "Checking AI connections" }
-        let names = AIEngine.allCases.filter { connected.contains($0) }.map(\.label) + (ai.kieKey ? ["KIE key saved"] : [])
-        return names.isEmpty ? "Connect AI" : "AI: \(names.joined(separator: ", "))"
+        let names = AIEngine.allCases.filter { ai.connected?.contains($0) == true }.map(\.label)
+            + (ai.kieKey ? ["KIE key saved"] : []) + system.agents.map { "\($0.label) access" }
+        if !names.isEmpty { return "AI: \(names.joined(separator: ", "))" }
+        return ai.connected == nil ? "Checking AI connections" : "Connect AI"
     }
 
-    private var footageStatus: String {
-        if library.trouble != nil { return "Footage needs attention" }
-        return library.state == .ready ? "Footage connected" : "Footage available"
-    }
-
-    private var integrationLabel: String {
-        let names = (model.hasFootage ? [footageStatus] : []) + system.agents.map(\.label)
-        return "Integrations: \(names.joined(separator: ", "))"
-    }
-
-    private var integrationColor: Color {
-        guard model.hasFootage else { return Kit.green }
-        if library.trouble != nil { return Kit.amber }
-        return library.state == .ready ? Kit.green : Kit.quiet
-    }
-
-    /// Footage and the Claude clients are integrations, with only two distinct settings destinations.
-    @ViewBuilder private var integrations: some View {
-        if model.hasFootage, !system.agents.isEmpty {
-            Menu {
-                Button(library.trouble.map { "Footage: " + $0 } ?? footageStatus) { settings(.general) }
-                ForEach(system.agents, id: \.self) { client in
-                    Button("\(client.label) integration") { openClaudeIntegrations() }
-                }
-            } label: { symbol("link", color: integrationColor) }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
-                .modifier(StatusHover(text: integrationLabel))
-        } else if model.hasFootage || !system.agents.isEmpty {
-            status("link", integrationLabel, tint: integrationColor) {
-                if model.hasFootage { settings(.general) } else { openClaudeIntegrations() }
-            }
-        }
-    }
-
-    private struct Drive: Identifiable {
-        let id: String, name: String, icon: String, mounted: Bool
-        var url: URL?
-        var library = false
-        var description: String { "\(name): \(mounted ? "connected" : "not connected")" }
-    }
-
-    private var allDrives: [Drive] {
-        var known = library.drives.map { drive in
-            Drive(id: drive.id, name: drive.name, icon: drive.role == .card ? "sdcard" : "externaldrive", mounted: drive.mounted, library: true)
-        }
-        if let line = library.driveLine, !known.contains(where: { $0.name == line.name }) {
-            known.append(Drive(id: "library-" + line.name, name: line.name, icon: "externaldrive", mounted: line.isIn, library: true))
-        }
-        let names = Set(known.map(\.name))
-        return known + system.volumes.filter { !names.contains($0.name) && !names.contains($0.url.lastPathComponent) }
-            .map { Drive(id: $0.url.path, name: $0.name, icon: "externaldrive", mounted: true, url: $0.url) }
-    }
-
-    private var drives: some View {
-        let all = allDrives
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                ForEach(all) { drive in
-                    status(drive.icon, drive.description, tint: drive.mounted ? Kit.green : Kit.amber) { open(drive) }
-                }
-            }.fixedSize()
-            if !all.isEmpty {
-                Menu {
-                    ForEach(all) { drive in Button(drive.description) { open(drive) } }
-                } label: { symbol("externaldrive", color: all.allSatisfy(\.mounted) ? Kit.green : Kit.amber) }
-                    .menuStyle(.borderlessButton).fixedSize().modifier(StatusHover(text: "\(all.count) drives and cards"))
-            }
-        }
-    }
-
-    private func open(_ drive: Drive) {
-        if drive.library {
-            if model.room.place == nil || model.edit != nil { model.go(.all) }
-            if library.shown != nil { library.showsDrives = true }
-        } else if let url = drive.url {
-            NSWorkspace.shared.open(url)
-        }
+    private var storageStatus: some View {
+        let drives = storage.drives(recordings: recordings.root, footage: library)
+        let connected = drives.filter(\.connected).count
+        let title = drives.isEmpty ? "Storage" : "Storage \(connected)/\(drives.count)"
+        let description = drives.isEmpty ? "Register your storage drives" : drives.map(\.status).joined(separator: "  ·  ")
+        return status("externaldrive", description, title: title, tint: drives.isEmpty ? Kit.quiet : connected == drives.count ? Kit.green : Kit.amber) { settings(.storage) }
     }
 
     private func settings(_ tab: SettingsTab) {
@@ -224,24 +147,23 @@ struct WindowStatus: View {
         openSettings()
     }
 
-    private func openClaudeIntegrations() {
-        AIPage.overlays.pick()
-        settings(.ai)
-    }
-
     private func systemSettings(_ pane: String) {
         if let url = URL(string: "x-apple.systempreferences:" + pane) { NSWorkspace.shared.open(url) }
     }
 
-    private func status(_ icon: String, _ description: String, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) { symbol(icon, color: tint) }
+    private func status(_ icon: String, _ description: String, title: String? = nil, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) { symbol(icon, color: tint, title: title) }
             .buttonStyle(.plain).focusable(false).modifier(StatusHover(text: description))
     }
 
-    private func symbol(_ icon: String, color: Color) -> some View {
-        Image(systemName: icon).font(.system(size: 15, weight: .medium))
-            .foregroundStyle(color).frame(width: 24, height: 26).contentShape(Rectangle())
+    private func symbol(_ icon: String, color: Color, title: String? = nil) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 14, weight: .medium)).foregroundStyle(color)
+            if let title { Text(title).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.white) }
+        }
+        .padding(.horizontal, 3).frame(height: 26).contentShape(Rectangle()).fixedSize()
     }
+
 }
 
 /// The hovered symbol's label and its bounds, so the pill stays underneath it as the window changes size.

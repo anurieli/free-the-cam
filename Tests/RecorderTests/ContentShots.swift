@@ -149,13 +149,16 @@ import XCTest
                     let screen = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(s)).environment(\.colorScheme, .dark)
                         .overlay {
                             StatusTipLayout(icon: CGRect(x: s.width - 42, y: 15, width: 24, height: 26)) {
-                                StatusTipPill(text: "PhotoVault: connected")
+                                StatusTipPill(text: "Films: connected · Archive: not connected")
                             }.padding(.trailing, Kit.edge)
                         }
                     try await picture(screen.ignoresSafeArea(), s, "window-home-status-tip" + suffix, out)
                 }
             }
         }
+        let settingsSize = CGSize(width: 688, height: 480)
+        try await picture(StorageSettings(recordings: model.library, library: model.footageRoom).background(Color(white: 0.16)).environment(\.colorScheme, .dark), settingsSize, "settings-storage", out)
+        try await picture(CameraRegistrationSettings(model: model).background(Color(white: 0.16)).environment(\.colorScheme, .dark), settingsSize, "settings-cameras", out)
         // What Record it does: its script beside the camera, with nothing recording.
         XCTAssertTrue(model.read(try XCTUnwrap(model.content.ideas.first { $0.hasScript })))
         model.go(.record)
