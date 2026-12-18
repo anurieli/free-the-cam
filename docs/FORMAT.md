@@ -205,6 +205,14 @@ The number at the end of `schema` goes up only when older versions could misread
 
 Before projects, each take was files side by side in an ordinary folder: `.mov`, `.WAV`, `.take.json` (recording), `.edit.json`, `.scene.json` and `.screen.mov`. The folder was the project, or the date. OpenCam still reads and edits them there.
 
+## Registered cameras, in the app's settings
+
+The `registeredCameras` key is a dictionary of capture-device unique ids to their last known localized names. When missing, the explicitly saved `videoID`, `secondID` and `referenceID` choices are registered, or the first available default camera on a new installation. An empty dictionary means the person forgot all cameras. Availability is discovered separately. New in 1.99.12.
+
+## Registered storage, in the app's settings
+
+The `registeredStorage` key holds JSON, a list of disks explicitly registered in Settings, Storage. Each entry has `id` (the volume UUID when available, otherwise the mount path) and `name` (its last known display name). The value is missing or empty before a disk is registered. Configured recording and Footage destinations are derived from their own settings; nothing about the recording format changes. New in 1.99.12.
+
 ## Note tags and the template, in the app's settings
 
 Not in a take. One key, `noteKit`, in the app's settings, holds JSON with `tags` (in order: `id`, `name`, `meaning`, `color` as `RRGGBB`, and `symbol`, an SF Symbol name), `retired` (tags the person deleted, with the same fields, kept out of sight so notes that still have one keep its last name), `template` (the starter text for general notes, missing while it is the untouched starter, which is never exported) and `minimumNoteLength` (seconds, 2 when missing, and left out while it is 2; how long an export shows a shorter note). The key is missing when everything is standard. New in 1.33, `minimumNoteLength` in 1.34.

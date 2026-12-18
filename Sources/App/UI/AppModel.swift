@@ -69,6 +69,7 @@ final class AppModel: ObservableObject {
     /// The camera is on, but has sent nothing for some seconds.
     @Published private(set) var noPicture = false
     private var lastFrame = Date()
+    private var lastPreviewRetry = Date.distantPast
     /// The mic has sent nothing for some seconds of a take.
     @Published private(set) var noSound = false
     private var lastSound = Date()
@@ -130,6 +131,8 @@ final class AppModel: ObservableObject {
         }
     }
     @Published private(set) var cameras: [DeviceInfo] = []
+    @Published private(set) var detectedCameras: [DeviceInfo] = []
+    @Published private(set) var registeredCameras: [DeviceInfo] = []
     /// What Camera settings can offer for this camera.
     @Published private(set) var look = CameraLook()
     @Published private(set) var mics: [DeviceInfo] = []
@@ -460,7 +463,7 @@ final class AppModel: ObservableObject {
             camera.onTurned = { [weak self] text in DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(text) } } }
             camera.onSecondProblem = { [weak self] why in DispatchQueue.main.async { MainActor.assumeIsolated { self?.problem = why } } }
             camera.secondPicture = { [weak self] image in
-                DispatchQueue.main.async { MainActor.assumeIsolated { if let self, self.isTaking { self.secondPicture = image } } }
+                DispatchQueue.main.async { MainActor.assumeIsolated { if let self, self.cameraOn, !self.cameraUnseen, let id = self.secondID, self.cameras.contains(where: { $0.id == id }) { self.secondPicture = image } } }
             }
         }
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
@@ -504,7 +507,7 @@ final class AppModel: ObservableObject {
         finishCutShort()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkFootage(); self?.checkCameraFiles() }
+            MainActor.assumeIsolated { self?.checkFootage(); self?.checkCameraFiles(); self?.startVisiblePreview() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
@@ -526,6 +529,9 @@ final class AppModel: ObservableObject {
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.goingToSleep(); self?.restCamera() }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.startVisiblePreview() }
         }
         checkDisk()
         updater.begin()
@@ -630,6 +636,7 @@ final class AppModel: ObservableObject {
         guard engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
               over == nil || (over?.kind == .more && countdown == nil) else { return }
         engine.turnOff()
+        secondPicture = nil
         meter.update(peak: -100, rms: -100)
         refreshDevices()
     }
@@ -640,8 +647,21 @@ final class AppModel: ObservableObject {
     private func checkCamera() {
         guard engine.isOn else { return }
         let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? false
-        if Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn, idle: Date().timeIntervalSince(lastUse)) { restCamera() }
+        let now = Date()
+        if Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn, idle: now.timeIntervalSince(lastUse)) {
+            restCamera()
+            return
+        }
+        if NSClassFromString("XCTestCase") == nil, state == .idle, active == nil, !warming, !placing, countdown == nil,
+           !cameraUnseen, !hidden, cameraAllowed, !ownCard, noPicture, let cameraID, cameras.contains(where: { $0.id == cameraID }),
+           Self.shouldRetryPreview(silent: now.timeIntervalSince(lastFrame), sinceRetry: now.timeIntervalSince(lastPreviewRetry)) {
+            lastPreviewRetry = now
+            engine.reconnect()
+        }
     }
+
+    /// Leave time for the engine's eight-second automatic format fallback and avoid restarting in a loop.
+    nonisolated static func shouldRetryPreview(silent: Double, sinceRetry: Double) -> Bool { silent >= 12 && sinceRetry >= 16 }
 
     /// Returns when both send, or after some seconds. Starting then says what's wrong.
     private func waitForCamera() async {
@@ -695,10 +715,16 @@ final class AppModel: ObservableObject {
         if ownCard != engine.ownCard { ownCard = engine.ownCard }
         if noReference != engine.noReference { noReference = engine.noReference }
         cameras = engine.videoDevices
+        let detected = (engine as? CaptureEngine)?.detectedVideoDevices ?? cameras
+        let registered = (engine as? CaptureEngine)?.registeredVideoDevices ?? cameras
+        if detectedCameras != detected { detectedCameras = detected }
+        if registeredCameras != registered { registeredCameras = registered }
         mics = engine.audioDevices
         if cameraID != engine.selectedVideoID { cameraID = engine.selectedVideoID; loadZoom() }
         refreshLook()
-        secondID = (engine as? CaptureEngine)?.secondID
+        let second = (engine as? CaptureEngine)?.secondID
+        if secondID != second || !engine.isOn || !cameras.contains(where: { $0.id == second }) { secondPicture = nil }
+        secondID = second
         micID = engine.selectedAudioID
         formats = engine.formats
         if format != engine.activeFormat { lastFrame = Date() }
@@ -746,6 +772,17 @@ final class AppModel: ObservableObject {
     func selectCamera(_ id: String) {
         if id == Self.card { engine.setOwnCard(true, camera: nil) } else if ownCard { engine.setOwnCard(false, camera: id) } else { engine.selectVideo(id) }
         turnOn()
+    }
+
+    func registerCamera(_ id: String) { (engine as? CaptureEngine)?.registerCamera(id) }
+    func forgetCamera(_ id: String) { (engine as? CaptureEngine)?.forgetCamera(id) }
+
+    /// The central preview chooser selects one camera, or a pair of distinct cameras.
+    func choosePreviewCamera(_ first: String, second: String? = nil) {
+        guard state == .idle, cameras.contains(where: { $0.id == first }), second != first else { return }
+        selectSecond(nil)
+        selectCamera(first)
+        if let second, cameras.contains(where: { $0.id == second }) { selectSecond(second) }
     }
 
     /// nil is none. Not the camera that is already the first.
@@ -2886,7 +2923,11 @@ extension AppModel: CaptureEngineDelegate {
     }
 
     nonisolated func engineDevicesChanged() {
-        MainActor.assumeIsolated { refreshDevices() }
+        MainActor.assumeIsolated {
+            let hadCamera = !cameras.isEmpty
+            refreshDevices()
+            if !hadCamera, !cameras.isEmpty { startVisiblePreview() }
+        }
     }
 
     nonisolated func engine(didFinishTake result: TakeResult) {

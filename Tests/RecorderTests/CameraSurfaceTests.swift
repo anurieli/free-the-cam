@@ -1,8 +1,36 @@
 @testable import Recorder
+@testable import Capture
 import SwiftUI
 import XCTest
 
 @MainActor final class CameraSurfaceTests: XCTestCase {
+    func testAutomaticPreviewRetryWaitsForFormatFallback() {
+        XCTAssertFalse(AppModel.shouldRetryPreview(silent: 8, sinceRetry: 60))
+        XCTAssertFalse(AppModel.shouldRetryPreview(silent: 15, sinceRetry: 8))
+        XCTAssertTrue(AppModel.shouldRetryPreview(silent: 12, sinceRetry: 16))
+    }
+
+    func testCameraChoicesFitPreview() async throws {
+        let cameras = [DeviceInfo(id: "one", name: "DJI Osmo Pocket"), DeviceInfo(id: "two", name: "MacBook Pro Camera")]
+        let view = PreviewCameraChoices(cameras: cameras, selected: "one", running: true, status: "Camera unavailable", retrying: true, choose: { _, _ in }, rest: {})
+        let size = CGSize(width: 440, height: 260)
+        let measured = NSHostingController(rootView: view).sizeThatFits(in: size)
+        XCTAssertLessThanOrEqual(measured.width, size.width)
+        XCTAssertLessThanOrEqual(measured.height, size.height)
+        if let path = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
+            let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).background(.black).foregroundStyle(.white).preferredColorScheme(.dark))
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = host
+            window.appearance = NSAppearance(named: .darkAqua)
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(200))
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path).appendingPathComponent("camera-preview-choices.png"))
+        }
+    }
     func testNextTakeNameUsesNextNumber() {
         XCTAssertEqual(AppModel.nextTakeName([]), "Take 1")
         XCTAssertEqual(AppModel.nextTakeName(["Take 1", "Take 8", "A custom name"]), "Take 9")

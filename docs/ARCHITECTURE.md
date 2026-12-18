@@ -33,7 +33,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 4. `TakeSession` collects the pauses, mutes, marks and script lines. It has no clock: it is told the time, so tests can run it without a camera.
 5. When it's done, `AppModel` saves the take's document, and what comes after a take (a copy, or a command) runs in the background. Nobody waits for it to record again.
 
-`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms, so its camera layer is never made again, and the camera rests while another room is open, except for the explicitly enabled Home camera check. Home uses a separate aspect-fit preview layer on the same capture session. The persistent WindowStatusModel combines macOS network and mount notifications with existing job, AI and library models. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
+`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms. Home and Record attach the same native preview and start it on arrival. The camera rests in other rooms and after inactivity. WindowStatusModel monitors networking and AI clients; StorageRegistry observes external mounts and matches configured destinations or explicit registrations. The persistent window status row combines these with recording readiness and Jobs. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
 
 ## From an edit to a video
 
@@ -167,4 +167,4 @@ The app and the MCP program write at the same time. They take turns with a lock 
 
 ### Shared camera preview
 
-`PreviewArea` uses `CameraSurface` on Home and Record. The native `PreviewNSView` and its capture session stay alive; only the active host attaches the view. `CameraControls` and the draggable inline `CameraPanel` belong to the frame. Record metadata and script controls live in their respective components.
+`PreviewArea` uses `CameraSurface` on Home and Record. The native `PreviewNSView` and its capture session stay alive; only the active host attaches the view. `CameraControls` and the draggable inline `CameraPanel` belong to the frame. Record metadata and script controls live in their respective components. CaptureEngine maintains registered camera IDs and detects currently connected, non-suspended cameras, excluding the notebook camera when its lid is closed. In the idle visible preview AppModel retries a silent camera after allowing the engine its format fallback. PreviewCameraChoices offers the available registered devices directly and reuses the existing second-camera capture.

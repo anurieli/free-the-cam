@@ -57,7 +57,7 @@ struct MainView: View {
             Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: tight)
                 .zIndex(1)
             VStack(spacing: 0) {
-                WindowStatus(model: model, library: model.footageRoom, jobs: model.jobs)
+                WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
                     .zIndex(1)
                 Notices(model: model)
                 ArrivalLine(model: model, library: model.footageRoom)
@@ -361,9 +361,8 @@ private struct Notices: View {
                 notice("The camera stopped sending a picture. Your sound is still being saved, with the last picture held. Stop, then reconnect the camera.", .bad) {
                     Button("Stop and save") { model.stop() }.focusable(false).howTo("If something goes wrong")
                 }
-            } else if model.noPicture, let format = model.format {
-                notice("No picture is coming from the camera at \(format.label). Reconnect it here. If that doesn't help, turn the camera off, unplug it, plug it back in and turn it on. On an Osmo, then tap Webcam.", .bad, identity: "\(model.cameraID ?? ""):\(format.id)") {
-                    Button("Reconnect") { model.reconnectCamera() }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Turns the camera's picture off and on again.")
+            } else if model.noPicture, let format = model.format, model.state != .idle {
+                notice("The camera is unavailable at \(format.label).", .bad, identity: "\(model.cameraID ?? ""):\(format.id)") {
                     if let lower = model.smallerFormat {
                         Button("Try a lower setting") { model.selectFormat(lower.id) }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Tries \(lower.label).")
                     }

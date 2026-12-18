@@ -315,6 +315,10 @@ struct PreviewArea: View {
                 if home || (model.room != .home || model.recording) { PreviewView(model: model) }
                 RemoveScreenButton(scene: model.scene)
                 emptyMessage
+                if home, model.cameraOn, let image = model.secondPicture {
+                    VStack { Spacer(); HStack { Spacer(); secondPreview(image) } }
+                        .padding(.horizontal, 12).padding(.bottom, 62).allowsHitTesting(false)
+                }
                 if !home {
                     GeometryReader { geo in
                         if prompter.layout == .overlay, prompter.script != nil {
@@ -335,10 +339,8 @@ struct PreviewArea: View {
                             Spacer()
                             if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
                             // Only to look at. It is not recorded here.
-                            if model.isTaking, let image = model.secondPicture {
-                                Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
-                                    .accessibilityLabel("Camera 2, live")
+                            if model.cameraOn, let image = model.secondPicture {
+                                secondPreview(image)
                             }
                         }
                         .padding(.horizontal, 16)
@@ -359,20 +361,17 @@ struct PreviewArea: View {
         }
     }
 
+    private func secondPreview(_ image: CGImage) -> some View {
+        Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
+            .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
+            .accessibilityLabel("Camera 2, live")
+    }
+
     @ViewBuilder private var emptyMessage: some View {
-        if model.prepared, model.cameraAllowed, !model.cameraOn, model.ownCard || !model.cameras.isEmpty {
-            Button { model.turnOn() } label: {
-                VStack(spacing: 10) {
-                    Image(systemName: "video.slash").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
-                    message("The camera and mic are off")
-                    Text(home ? "Click to wake the camera" : "Click to wake the camera, or press R to record.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.black)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).focusable(false).howTo("Camera on and off")
+        if model.prepared, model.cameraAllowed, !model.cameraOn, !model.cameras.isEmpty, model.state == .idle {
+            previewChoices("Camera off")
+        } else if model.prepared, model.ownCard, !model.cameraOn {
+            Button("Wake camera and mic") { model.turnOn() }.buttonStyle(.pill).howTo("Camera on and off")
         } else if model.ownCard, model.prepared, model.cameraID == nil {
             VStack(spacing: 10) {
                 Image(systemName: "sdcard").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
@@ -380,10 +379,8 @@ struct PreviewArea: View {
                 if model.noReference { Text("The Mac's camera isn't sending a picture. Is the lid closed? You can record without it.").font(.system(size: 15)).foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.center) }
             }
         } else if model.cameraOn, model.noPicture, model.scene.screenSize == nil {
-            VStack(spacing: 10) {
-                message("No camera picture")
-                Button("Reconnect camera") { model.reconnectCamera() }.buttonStyle(.pill).howTo("Camera settings")
-            }
+            if model.state == .idle { previewChoices("Camera unavailable", retrying: !model.cameras.isEmpty) }
+            else { message("Camera unavailable") }
         } else if !model.prepared {
             message("Starting the camera...")
         } else if !model.cameraAllowed {
@@ -393,14 +390,61 @@ struct PreviewArea: View {
             }
         } else if model.cameras.isEmpty {
             VStack(spacing: 10) {
-                message("No camera found")
-                Text("Plug one in and turn it on. If it has a webcam mode, choose that.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
+                message("No registered camera available")
+                Text("The preview starts when a registered camera is available.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
+                OpenCameraSettings()
             }
         }
     }
 
+    private func previewChoices(_ status: String, retrying: Bool = false) -> some View {
+        PreviewCameraChoices(cameras: model.cameras, selected: model.cameraID, running: model.cameraOn, status: status, retrying: retrying,
+                             choose: { model.choosePreviewCamera($0, second: $1) }, rest: model.restCamera)
+    }
+
     private func message(_ text: String) -> some View {
         Text(text).font(.system(size: 26, weight: .light)).foregroundStyle(.white.opacity(0.9))
+    }
+}
+
+/// Direct choices when the preview is off or a detected camera is unavailable.
+struct PreviewCameraChoices: View {
+    let cameras: [DeviceInfo]
+    let selected: String?
+    let running: Bool
+    let status: String
+    var retrying = false
+    let choose: (String, String?) -> Void
+    let rest: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(status).font(.system(size: 26, weight: .light)).foregroundStyle(.white.opacity(0.9))
+            if retrying { Text("Checking the connection automatically").font(.kit(.small)).foregroundStyle(.quiet) }
+            Flow(spacing: 8, line: 8) {
+                ForEach(cameras) { camera in
+                    Button(camera.name) { choose(camera.id, nil) }.buttonStyle(.mainPill)
+                }
+            }
+            .frame(maxWidth: 480)
+            HStack(spacing: 8) {
+                if let first = cameras.first(where: { $0.id == selected }) ?? cameras.first {
+                    let others = cameras.filter { $0.id != first.id }
+                    if others.count == 1, let second = others.first {
+                        Button("Both cameras") { choose(first.id, second.id) }.buttonStyle(.pill)
+                    } else if others.count > 1 {
+                        PillMenu {
+                            ForEach(others) { second in Button("\(first.name) + \(second.name)") { choose(first.id, second.id) } }
+                        } face: { Text("Two cameras") }
+                    }
+                }
+                Button("No camera", action: rest).buttonStyle(.pill).disabled(!running)
+                OpenCameraSettings()
+            }
+            .controlSize(.small)
+        }
+        .padding(16)
+        .howTo("Camera, mic and format")
     }
 }
 
