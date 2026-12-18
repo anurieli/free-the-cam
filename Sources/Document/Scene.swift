@@ -46,12 +46,30 @@ package struct SceneLayout: Codable, Equatable {
         }
     }
 
+    /// Two full-width panels in a vertical frame. Nil height shows the shared window at its original aspect ratio.
+    package struct Stack: Codable, Equatable {
+        package var height: Double?
+        /// Position within the overflow of a panel, from -1 (left/top) to 1 (right/bottom).
+        package var screenPan: CGPoint = .zero
+        package var cameraPan: CGPoint = .zero
+
+        package init(height: Double? = nil, screenPan: CGPoint = .zero, cameraPan: CGPoint = .zero) {
+            self.height = height
+            self.screenPan = screenPan
+            self.cameraPan = cameraPan
+        }
+
+        package static let heightRange = 0.12...0.88
+    }
+
     package var mode = Mode.camera
     package var box = Box(x: 0.5, y: 0.5, width: 0.4)
     /// The part of the screen's video that has something in it, as fractions from the top left. nil: all of it.
     package var crop: CGRect?
     /// Behind the camera, the screen covers the whole picture and its edges are cut off.
     package var fill: Bool?
+    /// Present on new vertical screen layouts; older takes keep their floating layout.
+    package var stack: Stack?
     /// Which of the take's screen files, from 0. nil: the first.
     package var source: Int?
     /// How far the camera's picture is zoomed in. nil, or 1: not at all. The recording is never cropped; only the finished picture is. New in 1.41.
@@ -64,7 +82,7 @@ package struct SceneLayout: Codable, Equatable {
     package static let mostZoom = 4.0
 
     package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil,
-                 zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil) {
+                 zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil, stack: Stack? = nil) {
         self.zoom = zoom
         self.panX = panX
         self.panY = panY
@@ -73,6 +91,7 @@ package struct SceneLayout: Codable, Equatable {
         self.box = box
         self.crop = crop
         self.fill = fill
+        self.stack = stack
     }
 
     /// Where the crop is, in a picture this size.
@@ -99,10 +118,13 @@ package struct SceneLayout: Codable, Equatable {
         /// The part that shows, when there is a crop.
         package var screen: CGRect?
         package var radius: CGFloat = 0
+        /// In a stacked layout the images cover these panels and each is clipped to its own panel.
+        package var cameraClip: CGRect?
+        package var screenClip: CGRect?
 
         /// What floats.
         package func front(_ mode: Mode) -> CGRect? {
-            guard let screen else { return nil }
+            guard screenClip == nil, let screen else { return nil }
             return mode == .overlay ? screen : mode == .background ? camera : nil
         }
     }
@@ -132,6 +154,24 @@ package struct SceneLayout: Codable, Equatable {
         let full = zoomed(scaled(camera, max(frame.width / camera.width, frame.height / camera.height)))
         guard let whole = screen, mode != .camera, whole.width > 0, whole.height > 0 else { return Placement(camera: full) }
         let screen = visible(whole).size
+        if let stack, frame.height > frame.width {
+            let natural = Double(frame.width * screen.height / screen.width / frame.height)
+            let fraction = min(max(stack.height ?? natural, Stack.heightRange.lowerBound), Stack.heightRange.upperBound)
+            let h = frame.height * fraction
+            let screenTop = mode == .overlay
+            let screenPanel = CGRect(x: 0, y: screenTop ? 0 : frame.height - h, width: frame.width, height: h)
+            let cameraPanel = CGRect(x: 0, y: screenTop ? h : 0, width: frame.width, height: frame.height - h)
+            func cover(_ source: CGSize, _ panel: CGRect, _ pan: CGPoint, zoom: CGFloat = 1) -> CGRect {
+                let k = max(panel.width / source.width, panel.height / source.height) * zoom
+                let w = source.width * k, h = source.height * k
+                let x = min(max(pan.x, -1), 1), y = min(max(pan.y, -1), 1)
+                return CGRect(x: panel.midX - w / 2 - x * (w - panel.width) / 2,
+                              y: panel.midY - h / 2 - y * (h - panel.height) / 2, width: w, height: h)
+            }
+            let cam = cover(camera, cameraPanel, stack.cameraPan, zoom: CGFloat(min(max(zoom ?? 1, 1), Self.mostZoom)))
+            let scr = cover(screen, screenPanel, stack.screenPan)
+            return Placement(camera: cam, screen: scr, cameraClip: cameraPanel, screenClip: screenPanel)
+        }
         if mode == .overlay {
             let box = floating(screen)
             return Placement(camera: full, screen: box, radius: min(box.width, box.height) * 0.06)
@@ -283,6 +323,7 @@ package struct SceneFile: Codable, Equatable {
             guard at >= part.range.start - 0.0001, at < part.range.end else { continue }
             changes[i].scene.mode = mode
             changes[i].scene.box = SceneLayout.box(for: mode, frame)
+            if mode != .camera, frame == .tall, changes[i].scene.stack == nil { changes[i].scene.stack = .init() }
             if mode != .background { changes[i].scene.fill = nil }
         }
     }

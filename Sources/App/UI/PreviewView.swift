@@ -40,14 +40,23 @@ final class PreviewNSView: NSView {
         back.addSublayer(frameLayer)
         preview.videoGravity = .resizeAspectFill
         preview.session = model.engine.session
+        preview.masksToBounds = true
+        played.masksToBounds = true
+        cameraClip.addSublayer(preview)
+        cameraClip.addSublayer(played)
         screen.videoGravity = .resize
         clip.addSublayer(screen)
         played.player = model.playback.player
         played.isHidden = true
-        for layer in [preview, played, clip] {
+        for layer in [cameraClip, clip] {
             layer.masksToBounds = true
             frameLayer.addSublayer(layer)
         }
+        reframeBorder.borderColor = NSColor.controlAccentColor.cgColor
+        reframeBorder.borderWidth = 2
+        reframeBorder.isHidden = true
+        reframeBorder.zPosition = 3
+        frameLayer.addSublayer(reframeBorder)
         model.scene.onLayout = { [weak self] in self?.needsLayout = true }
         // The camera's size can change at any time, and a paused take's playback comes and goes.
         sizes = model.objectWillChange
@@ -60,6 +69,8 @@ final class PreviewNSView: NSView {
     nonisolated static func showsPlayback(paused: Bool, loaded: Bool, playhead: Bool) -> Bool { paused && loaded && playhead }
 
     private let frameLayer = CALayer()
+    private let cameraClip = CALayer()
+    private let reframeBorder = CALayer()
     private let preview = AVCaptureVideoPreviewLayer()
     /// A paused take playing back, placed, mirrored and zoomed exactly as the camera is, so nothing jumps.
     private let played = AVPlayerLayer()
@@ -72,6 +83,15 @@ final class PreviewNSView: NSView {
     private var shown = CGRect.zero
     private var screenArea: CGRect?
     private var grab: (start: CGPoint, box: SceneLayout.Box, resize: Bool)?
+    private var stackedPlace: SceneLayout.Placement?
+    /// True for the screen, false for the camera. A click outside ends reframing.
+    private var reframing: Bool?
+    private enum StackGrab {
+        case resize(start: CGFloat, height: Double, screenTop: Bool)
+        case swap(start: CGPoint, other: CGRect, original: SceneLayout.Mode)
+        case pan(screen: Bool, start: CGPoint, initial: CGPoint, overflow: CGSize)
+    }
+    private var stackGrab: StackGrab?
 
     override func layout() {
         super.layout()
@@ -89,18 +109,22 @@ final class PreviewNSView: NSView {
         CATransaction.setDisableActions(true)
         frameLayer.frame = shown
         let playing = Self.showsPlayback(paused: model.pausedHere, loaded: model.playbackLoaded, playhead: clock.bar.playhead != nil)
+        let cameraPanel = place.cameraClip ?? CGRect(origin: .zero, size: size)
+        cameraClip.frame = flipped(cameraPanel)
+        let cameraRect = flipped(place.camera).offsetBy(dx: -cameraClip.frame.minX, dy: -cameraClip.frame.minY)
         for layer in [preview, played] as [CALayer] {
             layer.transform = CATransform3DIdentity
-            layer.frame = flipped(place.camera)
+            layer.frame = cameraRect
             if model.isMirrored(model.cameraID) { layer.transform = CATransform3DMakeScale(-1, 1, 1) }
         }
         preview.isHidden = playing
         played.isHidden = !playing
         clip.isHidden = place.screen == nil
         if let r = place.screen, let whole = model.scene.screenSize {
-            clip.frame = flipped(r)
+            clip.frame = flipped(place.screenClip ?? r)
+            let image = flipped(r).offsetBy(dx: -clip.frame.minX, dy: -clip.frame.minY)
             let part = scene.visible(whole), k = r.width / part.width
-            screen.frame = CGRect(x: -part.minX * k, y: (part.maxY - whole.height) * k, width: whole.width * k, height: whole.height * k)
+            screen.frame = CGRect(x: image.minX - part.minX * k, y: image.minY + (part.maxY - whole.height) * k, width: whole.width * k, height: whole.height * k)
         }
         preview.cornerRadius = scene.mode == .background ? place.radius : 0
         played.cornerRadius = preview.cornerRadius
@@ -108,16 +132,21 @@ final class PreviewNSView: NSView {
         // All of the camera, even if its size is not known yet.
         preview.videoGravity = model.scene.frame == .native && scene.mode == .camera ? .resizeAspect : .resizeAspectFill
         played.videoGravity = preview.videoGravity
-        preview.zPosition = scene.mode == .background ? 2 : 0
-        played.zPosition = preview.zPosition
+        cameraClip.zPosition = scene.mode == .background ? 2 : 0
         clip.zPosition = 1
+        stackedPlace = place.screenClip == nil ? nil : place
+        if stackedPlace == nil { reframing = nil; stackGrab = nil }
+        let selected = reframing.flatMap { $0 ? place.screenClip : place.cameraClip }
+        reframeBorder.isHidden = selected == nil
+        if let selected { reframeBorder.frame = flipped(selected).insetBy(dx: 1, dy: 1) }
         CATransaction.commit()
         front = place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
-        screenArea = place.screen.map { $0.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown) }
+        screenArea = (place.screenClip ?? place.screen).map { $0.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown) }
         let corner = screenArea.map { CGPoint(x: $0.maxX - 18, y: $0.minY + 18) }
         let picture = shown
         if picture != model.scene.picture { DispatchQueue.main.async { [model] in if model.scene.picture != picture { model.scene.picture = picture } } }
         if corner != model.scene.corner { DispatchQueue.main.async { [model] in if model.scene.corner != corner { model.scene.corner = corner } } }
+        window?.invalidateCursorRects(for: self)
     }
 
     // MARK: Moving the floating one
@@ -131,6 +160,13 @@ final class PreviewNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         let p = point(event)
+        if stackedPlace != nil {
+            if event.clickCount == 2, event.modifierFlags.contains(.option), let at = TakeNoteDraft.place(p, in: shown, floating: nil) {
+                return model.addTakeNote(x: at.x, y: at.y)
+            }
+            stackMouseDown(p, doubleClick: event.clickCount == 2)
+            return
+        }
         let edge = front?.insetBy(dx: -8, dy: -8)
         if event.clickCount == 2, let place = TakeNoteDraft.place(p, in: shown, floating: edge) { return model.addTakeNote(x: place.x, y: place.y) }
         guard let front, edge?.contains(p) == true else { return }
@@ -142,6 +178,7 @@ final class PreviewNSView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if let stackGrab { dragStack(stackGrab, to: point(event)); return }
         guard let grab, shown.width > 0 else { return }
         let p = point(event)
         var box = grab.box
@@ -156,8 +193,69 @@ final class PreviewNSView: NSView {
         model.scene.move(box)
     }
 
+    private func stackMouseDown(_ p: CGPoint, doubleClick: Bool) {
+        guard let place = stackedPlace, let scr = place.screenClip, let cam = place.cameraClip else { return }
+        let screen = scr.offsetBy(dx: shown.minX, dy: shown.minY)
+        let camera = cam.offsetBy(dx: shown.minX, dy: shown.minY)
+        let onScreen = screen.contains(p)
+        let onCamera = camera.contains(p)
+        let mode = model.scene.mode
+        let screenTop = mode == .overlay
+        let boundary = screenTop ? screen.maxY : screen.minY
+        if let selected = reframing, !(selected ? onScreen : onCamera) {
+            reframing = nil
+            needsLayout = true
+            if !doubleClick { return }
+        }
+        guard onScreen || onCamera else { return }
+        if doubleClick {
+            reframing = onScreen
+            needsLayout = true
+        }
+        if let selected = reframing, let stack = model.scene.scene.stack {
+            let image = selected ? place.screen ?? scr : place.camera
+            let panel = selected ? scr : cam
+            stackGrab = .pan(screen: selected, start: p, initial: selected ? stack.screenPan : stack.cameraPan,
+                             overflow: CGSize(width: image.width - panel.width, height: image.height - panel.height))
+        } else if abs(p.y - boundary) <= 10 {
+            stackGrab = .resize(start: p.y, height: Double(scr.height / shown.height), screenTop: screenTop)
+        } else {
+            stackGrab = .swap(start: p, other: onScreen ? camera : screen, original: mode)
+        }
+    }
+
+    private func dragStack(_ grab: StackGrab, to p: CGPoint) {
+        guard shown.height > 0 else { return }
+        switch grab {
+        case let .resize(start, height, screenTop):
+            model.scene.resizeStack(height + Double((p.y - start) / shown.height) * (screenTop ? 1 : -1))
+        case let .swap(start, other, original):
+            guard abs(p.y - start.y) > 8 else { return }
+            let swapped = other.contains(p)
+            let next: SceneLayout.Mode = swapped ? (original == .overlay ? .background : .overlay) : original
+            model.scene.set(next)
+        case let .pan(screen, start, initial, overflow):
+            func shifted(_ initial: CGFloat, _ delta: CGFloat, _ overflow: CGFloat) -> CGFloat {
+                guard overflow > 0.5 else { return initial }
+                return min(max(initial - delta * 2 / overflow, -1), 1)
+            }
+            model.scene.reframeStack(screen: screen, pan: CGPoint(x: shifted(initial.x, p.x - start.x, overflow.width),
+                                                                 y: shifted(initial.y, p.y - start.y, overflow.height)))
+        }
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        guard let screen = stackedPlace?.screenClip else { return }
+        addCursorRect(shown, cursor: .openHand)
+        if reframing == nil {
+            let y = model.scene.mode == .overlay ? screen.maxY : screen.minY
+            addCursorRect(CGRect(x: shown.minX, y: shown.maxY - y - 10, width: shown.width, height: 20), cursor: .resizeUpDown)
+        }
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
-        guard let screenArea, screenArea.contains(point(event)) else { return nil }
+        guard let screenArea, screenArea.contains(point(event)) || (stackedPlace != nil && shown.contains(point(event))) else { return nil }
         let scene = model.scene, menu = NSMenu()
         menu.autoenablesItems = false
         func add(_ title: String, on: Bool = false, _ action: @escaping () -> Void) {
@@ -169,10 +267,17 @@ final class PreviewNSView: NSView {
         add("Remove Screen") { scene.screen.stop() }
         menu.addItem(.separator())
         add("Just Me") { scene.set(.camera) }
-        add("Screen Over Me", on: scene.mode == .overlay) { scene.set(.overlay) }
-        add("Me Over Screen", on: scene.mode == .background) { scene.set(.background) }
+        add(scene.stacked ? "Screen Above Me" : "Screen Over Me", on: scene.mode == .overlay) { scene.set(.overlay) }
+        add(scene.stacked ? "Me Above Screen" : "Me Over Screen", on: scene.mode == .background) { scene.set(.background) }
         menu.addItem(.separator())
-        if scene.mode == .background { add("Fill", on: scene.fill) { scene.fill.toggle() } }
+        if scene.stacked {
+            add("Reframe Screen", on: reframing == true) { [weak self] in self?.reframing = true; self?.needsLayout = true }
+            add("Reframe Camera", on: reframing == false) { [weak self] in self?.reframing = false; self?.needsLayout = true }
+            if reframing != nil { add("Done Reframing") { [weak self] in self?.reframing = nil; self?.needsLayout = true } }
+            if model.isTaking, let at = TakeNoteDraft.place(point(event), in: shown, floating: nil) {
+                add("Add Note Here") { [weak self] in self?.model.addTakeNote(x: at.x, y: at.y) }
+            }
+        } else if scene.mode == .background { add("Fill", on: scene.fill) { scene.fill.toggle() } }
         add("Reset Size") { scene.resetSize() }
         return menu
     }
@@ -188,7 +293,7 @@ final class PreviewNSView: NSView {
         @objc private func go() { run() }
     }
 
-    override func mouseUp(with event: NSEvent) { grab = nil }
+    override func mouseUp(with event: NSEvent) { grab = nil; stackGrab = nil }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 

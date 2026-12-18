@@ -13,6 +13,7 @@ final class SceneModel: ObservableObject {
         didSet {
             UserDefaults.standard.set(frame.rawValue, forKey: "frame")
             boxes = [:]
+            stack = .init()
             changed()
         }
     }
@@ -34,6 +35,7 @@ final class SceneModel: ObservableObject {
         }
     }
     private var boxes: [SceneLayout.Mode: SceneLayout.Box] = [:]
+    private var stack = SceneLayout.Stack()
     /// The screen file being written.
     private var source: Int?
     /// Every time the screen's file or shape changed in this take. Undo must not lose them.
@@ -45,14 +47,15 @@ final class SceneModel: ObservableObject {
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
-    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], file: SceneFile }
-    var saved: Saved { .init(mode: mode, boxes: boxes, file: file) }
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, file: SceneFile }
+    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, file: file) }
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
         guard old.mode == .camera || screenSize != nil else { return }
         mode = old.mode
         boxes = old.boxes
+        stack = old.stack
         file = old.file
         let last = old.file.changes.last?.at ?? 0
         for s in switches where s.at > last {
@@ -81,8 +84,10 @@ final class SceneModel: ObservableObject {
 
     var scene: SceneLayout {
         SceneLayout(mode: mode, box: box, crop: crop, fill: mode == .background && fill ? true : nil, source: source,
-                    zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil)
+                    zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil,
+                    stack: stacked ? stack : nil)
     }
+    var stacked: Bool { frame == .tall && mode != .camera }
     /// How big the screen is in its video.
     var recorded: CGSize? { screenSize.map { scene.visible($0).size } }
     /// Where the button to remove the screen goes, in the preview.
@@ -95,6 +100,8 @@ final class SceneModel: ObservableObject {
         zoom = min(max(z, 1), SceneLayout.mostZoom)
         panX = min(max(x ?? panX, -1), 1)
         panY = min(max(y ?? panY, -1), 1)
+        if x != nil { stack.cameraPan.x = panX }
+        if y != nil { stack.cameraPan.y = panY }
         changed()
     }
 
@@ -102,6 +109,23 @@ final class SceneModel: ObservableObject {
         guard mode != .camera else { return }
         willChange?(false)
         boxes[mode] = nil
+        stack = .init()
+        changed()
+    }
+
+    func resizeStack(_ height: Double) {
+        guard stacked else { return }
+        let height = min(max(height, SceneLayout.Stack.heightRange.lowerBound), SceneLayout.Stack.heightRange.upperBound)
+        guard stack.height != height else { return }
+        willChange?(true)
+        stack.height = height
+        changed()
+    }
+
+    func reframeStack(screen: Bool, pan: CGPoint) {
+        guard stacked, (screen ? stack.screenPan : stack.cameraPan) != pan else { return }
+        willChange?(true)
+        if screen { stack.screenPan = pan } else { stack.cameraPan = pan }
         changed()
     }
 
@@ -250,9 +274,9 @@ struct SceneBar: View {
             if scene.screenSize != nil {
                 Button("Remove screen") { scene.screen.stop() }.buttonStyle(.pill).howTo("Remove screen")
                 layout("Just me", "1", .camera)
-                layout("Screen over me", "2", .overlay)
-                layout("Me over screen", "3", .background)
-                if scene.mode == .background { Button("Fill") { scene.fill.toggle() }.buttonStyle(.pill(on: scene.fill)).howTo("Fill") }
+                layout(scene.frame == .tall ? "Screen above me" : "Screen over me", "2", .overlay)
+                layout(scene.frame == .tall ? "Me above screen" : "Me over screen", "3", .background)
+                if scene.mode == .background && scene.frame != .tall { Button("Fill") { scene.fill.toggle() }.buttonStyle(.pill(on: scene.fill)).howTo("Fill") }
             }
             if let size = scene.recorded {
                 Text("Screen \(Int(size.width))x\(Int(size.height))").font(.system(size: 12, design: .monospaced)).foregroundStyle(.quiet)
@@ -268,6 +292,6 @@ struct SceneBar: View {
             HStack(spacing: 6) { Text(title); KeyCap(key) }
         }
         .buttonStyle(.pill(on: scene.mode == mode))
-        .howTo(title)
+        .howTo(mode == .overlay ? "Screen over me" : mode == .background ? "Me over screen" : title)
     }
 }

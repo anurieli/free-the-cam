@@ -38,7 +38,7 @@ Every version is in the [changelog](CHANGELOG.md).
 - **Go back and fix it.** Pause, play it back, record over a part, then carry on. It's still one video.
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
-- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record.
+- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
 - **Two cameras.** Record both at once and choose later which one shows.
 - **Dismiss notifications.** Click the x on any notification banner. The 4K reminder stays dismissed for the current camera and picture size.
 - **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
@@ -127,7 +127,7 @@ You can do all of it without the mouse. In the app, click How to for what every 
 | `X` | Scrap: mark the sentence you just flubbed (again and again for the ones before) |
 | `I`, `O` | Mark a longer bad part, start and end |
 | `K` | Star a good moment |
-| Double-click the picture | Write a note there, for the edit. Recording goes on |
+| Double-click the picture | Write a note there, for the edit. Recording goes on. With a vertical screen share, Option-double-click instead |
 | `B` | Go back a line in your script and mark the bad try |
 | `Cmd+Z` | Undo the last mark |
 | `Option+Left`, `Option+Right` | Move the mark you just made (add `Shift` for its end) |
