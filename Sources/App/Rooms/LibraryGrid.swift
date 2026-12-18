@@ -12,7 +12,7 @@ struct ClipsRoom: View {
         // Once: both the count and the grid need it.
         let rows = library.rows(place)
         VStack(alignment: .leading, spacing: Kit.Space.m) {
-            LibraryHeader(library: library, place: place, caption: caption(rows.count), onImport: { model.askImport() }) {
+            LibraryHeader(library: library, place: place, caption: caption(rows.count), onImport: { model.askImport() }, onExport: { library.askExport() }) {
                 LibrarySearchField(library: library)
             }
             ClipFilters(library: library, place: place)
@@ -48,6 +48,7 @@ struct LibraryHeader<Controls: View>: View {
     @ObservedObject var library: LibraryModel
     let place: LibraryPlace, caption: String
     var onImport: (() -> Void)? = nil
+    var onExport: (() -> Void)? = nil
     @ViewBuilder let controls: Controls
 
     var body: some View {
@@ -66,19 +67,30 @@ struct LibraryHeader<Controls: View>: View {
             HStack(spacing: 12) {
                 RoomTitle(place.label).howTo(place.help)
                 if let onImport {
-                    Button(action: onImport) {
-                        Label("Import", systemImage: "square.and.arrow.down")
-                            .font(.kit(.small)).fixedSize()
-                            .padding(.horizontal, 8).padding(.vertical, 5)
-                            .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 5))
+                    HStack(spacing: 6) {
+                        titleButton("Import", icon: "square.and.arrow.down", action: onImport)
+                            .howTo("Import a video")
+                        if let onExport {
+                            titleButton("Export", icon: "square.and.arrow.up", action: onExport)
+                                .disabled(library.pickedClips.isEmpty || library.busy != nil)
+                                .howTo("Export selected footage")
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Kit.quiet)
-                    .howTo("Import a video")
                 }
             }
         }
         .fixedSize()
+    }
+
+    private func titleButton(_ name: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(name, systemImage: icon)
+                .font(.kit(.small)).fixedSize()
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Kit.quiet)
     }
 }
 

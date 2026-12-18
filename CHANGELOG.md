@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.13 (2026-12-18)
+
+- Export selected original footage directly from All footage and B-roll into a folder, keeping every recorded part of a continued take.
+
 ## 1.99.11 (2026-12-18)
 
 - Status icons show immediate high-contrast labels beneath the pointer. Footage and Claude clients share one integration symbol.

@@ -922,6 +922,104 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    // MARK: Export selected footage
+
+    func askExport() {
+        let selected = pickedClips
+        guard !selected.isEmpty, busy == nil else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.prompt = "Export"
+        panel.message = "Choose a folder for the original videos."
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        Task { await exportClips(selected, to: folder) }
+    }
+
+    /// Copies the original videos without changing the library or exporting a small preview.
+    func exportClips(_ selected: [LibraryClip], to folder: URL) async {
+        guard !selected.isEmpty, busy == nil else { return }
+        busy = "Exporting footage"
+        problem = nil
+        defer { busy = nil }
+        var saved: [URL] = [], failed: [String] = []
+        for selectedClip in selected {
+            do {
+                let original = await source(selectedClip.id, original: true)
+                let file: URL
+                switch original {
+                case .file(let url, small: false): file = url
+                case .missing(let reason): throw FootageTrouble.said(reason)
+                case .file: throw FootageTrouble.said("The original video isn't available.")
+                }
+                var files = [file]
+                if let clip = clip(selectedClip.id), let take = originalTake(clip) {
+                    for part in take.more {
+                        guard let url = EditMedia.find(part.file, near: take.movie) else {
+                            throw FootageTrouble.said("A continuation of this take couldn't be found.")
+                        }
+                        files.append(url)
+                    }
+                }
+                let title = selectedClip.title, originals = files
+                let exported = try await Task.detached(priority: .utility) {
+                    try Self.copyFootage(originals, title: title, to: folder)
+                }.value
+                saved.append(exported)
+            } catch {
+                failed.append("\(selectedClip.label): \(error.localizedDescription)")
+            }
+        }
+        if !saved.isEmpty {
+            tell("Exported \(saved.count) clip\(saved.count == 1 ? "" : "s") to \(folder.lastPathComponent).")
+        }
+        if !failed.isEmpty {
+            problem = "Couldn't export \(failed.count) clip\(failed.count == 1 ? "" : "s"). " + failed.joined(separator: "\n")
+        }
+    }
+
+    /// A clip with continuations is one folder of the original parts, in recording order.
+    /// Stage the copy in its destination so a failed copy never leaves an incomplete export there.
+    nonisolated private static func copyFootage(_ files: [URL], title: String?, to folder: URL) throws -> URL {
+        let fm = FileManager.default
+        guard let first = files.first else { throw CocoaError(.fileNoSuchFile) }
+        let stem = first.deletingPathExtension().lastPathComponent
+        let name = stem + ExportName.suffix(title, take: stem)
+        let work = folder.appendingPathComponent(".\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: work, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: work) }
+
+        let multiple = files.count > 1
+        let staged = multiple ? work : work.appendingPathComponent(first.lastPathComponent)
+        for (index, source) in files.enumerated() {
+            let original = source.resolvingSymlinksInPath()
+            guard try original.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            let target = multiple ? work.appendingPathComponent(String(format: "%02d - ", index + 1) + source.lastPathComponent) : staged
+            try fm.copyItem(at: original, to: target)
+        }
+
+        var number = 1
+        while true {
+            let version = number == 1 ? name : "\(name) \(number)"
+            let target = folder.appendingPathComponent(version, isDirectory: multiple)
+            let destination = multiple ? target : target.appendingPathExtension(first.pathExtension)
+            if fm.fileExists(atPath: destination.path) {
+                number += 1
+                continue
+            }
+            do {
+                try fm.moveItem(at: staged, to: destination)
+                return destination
+            } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                number += 1
+            }
+        }
+    }
+
     // MARK: Photos
 
     func savePhotos(_ photos: [LibraryPhoto]) async {
