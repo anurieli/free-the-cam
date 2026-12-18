@@ -203,8 +203,11 @@ struct TranscriptText: NSViewRepresentable {
                 view.onCarry = { [weak self] in self?.carried($0, over: $1) ?? false }
                 view.onDrop = { [weak self] in self?.dropped($0, on: $1) ?? false }
             }
-            let layers = edit.timeline.layers ?? [], plan = layers.isEmpty ? [:] : LayerChips.plan(layers, words, selected: edit.selectedLayer?.id)
-            if self.words != words || chips != plan {
+            let wordsChanged = self.words != words
+            let selected = edit.selectedLayer?.id
+            let layersChanged = timeline == nil || timeline?.layers != edit.timeline.layers || chosen != selected
+            let plan = wordsChanged || layersChanged ? LayerChips.plan(edit.timeline.layers ?? [], words, selected: selected) : chips
+            if wordsChanged || chips != plan {
                 self.words = words
                 chips = plan
                 spots = []
@@ -221,9 +224,9 @@ struct TranscriptText: NSViewRepresentable {
                 timeline = nil
                 current = nil
             }
-            if timeline?.cuts != edit.timeline.cuts || timeline?.layers != edit.timeline.layers || self.size != size || chosen != edit.selectedLayer?.id {
-                let found = chosen != edit.selectedLayer?.id
-                chosen = edit.selectedLayer?.id
+            if timeline?.cuts != edit.timeline.cuts || layersChanged || self.size != size {
+                let found = chosen != selected
+                chosen = selected
                 let resized = self.size != 0 && self.size != size
                 timeline = edit.timeline
                 self.size = size
@@ -258,7 +261,8 @@ struct TranscriptText: NSViewRepresentable {
             let lines = NSMutableParagraphStyle()
             lines.lineHeightMultiple = 1.35
             storage.setAttributes([.font: NSFont.systemFont(ofSize: size), .foregroundColor: NSColor.white, .paragraphStyle: lines], range: NSRange(location: 0, length: storage.length))
-            for (word, place) in zip(words, places) where timeline.isCut(word) {
+            let isCut = timeline.wordCuts()
+            for (word, place) in zip(words, places) where isCut(word) {
                 storage.addAttributes([.foregroundColor: NSColor.white.withAlphaComponent(0.5), .strikethroughStyle: NSUnderlineStyle.single.rawValue], range: place)
             }
             for s in spots {
@@ -266,7 +270,7 @@ struct TranscriptText: NSViewRepresentable {
                 chip.enumerateAttributes(in: NSRange(location: 0, length: chip.length)) { a, _, _ in storage.addAttributes(a, range: NSRange(location: s.at, length: 1)) }
             }
             if let l = timeline.layers?.first(where: { $0.id == chosen }), let color = l.kind?.nsColor {
-                for (word, place) in zip(words, places) where !timeline.isCut(word) && word.end > l.start + 0.05 && word.start < l.end - 0.05 {
+                for (word, place) in zip(words, places) where !isCut(word) && word.end > l.start + 0.05 && word.start < l.end - 0.05 {
                     storage.addAttributes([.underlineStyle: NSUnderlineStyle.thick.rawValue, .underlineColor: color], range: place)
                 }
             }

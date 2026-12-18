@@ -67,7 +67,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 ## How to
 
 1. Ask Claude for what you want over your take, for example captions and a few zooms. It needs Let agents edit directly, in Settings, AI, Overlays.
-2. Click a chip in the words, or a bar under the timeline. Its settings open in the panel.
+2. Click a chip in the words, or a bar under the timeline. Its settings open in the panel. When layers show as dots, click a dot to read its label.
 3. Drag the bar to move it, or an end to trim it. Pause where it shows to drag it on the picture.
 4. Delete removes it. Right-click for Duplicate.
 5. To take back everything Claude added, open Items, find the list it added, and click Take back all.
@@ -110,6 +110,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 | 2026-12-17 | Ariel: "My head is in different spots. What if I want them on the right of me, on the left of me? What if I want to move them all?" Every caption went to the lower middle, and each had to be dragged by itself. | Place, with Smart first, and Put All Captions Here. The app does it all by itself, with Apple's face finder on the Mac and fixed rules, so it is the same each time and costs nothing. Claude only says which place (ARI-732). |
 | 2026-12-17 | Ariel, with a style he made on the designer page: "I like this style, let's call it fun style." | Fun: white Caveat Bold, and gold Permanent Marker for the words that matter, in the sizes and the gold of his design. Caveat is drawn 1.25 times as large, as on the page, since its letters are small for their size. Its rows have a little more room under them, or the tails of a g or y touch the next word. |
 | 2026-12-17 | Ariel: "And I should always be able to change the color." Only another style changed it. | Two colors in every style, for all captions or one. Dragging in the color panel is one change once it rests, so Undo takes it back at once and not shade by shade. |
+| 2026-12-17 | Each caption searched the transcript from the first word on every redraw. | Match layers to words in one pass and reuse the result while the words, layers and selection stay the same. |
 
 ## Not yet
 

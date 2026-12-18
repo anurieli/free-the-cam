@@ -59,7 +59,7 @@ final class EditorModel: ObservableObject {
     @Published var showGeneral = false
 
     /// Only `replaceMedia` and `useRoom` set it, so the room made ready is never lost when the media is opened again.
-    @Published private(set) var media: EditMedia?
+    @Published private(set) var media: EditMedia? { didSet { layout = Layout() } }
     /// The room being made ready, from `prepareRoomSoon`. nil: nothing is being made ready. See `roomReady`.
     var roomTask: Task<Void, Never>?
     /// Counts `prepareRoomSoon` calls, so only the last one clears `roomTask`.
@@ -70,6 +70,7 @@ final class EditorModel: ObservableObject {
     let rooming: RoomJob
     @Published private(set) var timeline = Timeline() {
         didSet {
+            layout = Layout()
             findVersion &+= 1
             // Undo and redo too: the room is made ready again, matched to its frame.
             if oldValue.room != timeline.room, media != nil { prepareRoomSoon() }
@@ -79,10 +80,18 @@ final class EditorModel: ObservableObject {
     var findVersion = 0
     var findCache: (version: Int, found: [ItemKind: [Timeline.Cut]])?
     @Published private(set) var playing = false
-    @Published private(set) var peaks: [Float] = [] { didSet { resettleWords(); if oldValue.isEmpty { autoFind() } } }
+    private(set) var tallestPeak: Float = 0
+    @Published private(set) var peaks: [Float] = [] {
+        didSet {
+            tallestPeak = peaks.max() ?? 0
+            resettleWords()
+            if oldValue.isEmpty { autoFind() }
+        }
+    }
     @Published private(set) var pictures: [(time: Double, image: CGImage)] = []
     /// The same for the parts that were added, by file, in their own time.
-    @Published private(set) var partPeaks: [String: [Float]] = [:] { didSet { resettleWords() } }
+    private var partHeights: [String: Float] = [:]
+    @Published private(set) var partPeaks: [String: [Float]] = [:] { didSet { partHeights = [:]; resettleWords() } }
     @Published private(set) var partPictures: [String: [(time: Double, image: CGImage)]] = [:]
     /// A voice is being made: cleaned, or with its sound. The voice that plays now plays until it is ready.
     @Published private(set) var cleaning = false
@@ -171,7 +180,7 @@ final class EditorModel: ObservableObject {
     @Published private(set) var zoom = 1.0
     @Published private(set) var left = 0.0
     /// Cuts take no room on the timeline.
-    @Published private(set) var hidesCuts = UserDefaults.standard.bool(forKey: "hideCuts")
+    @Published private(set) var hidesCuts = UserDefaults.standard.bool(forKey: "hideCuts") { didSet { layout = Layout() } }
     /// While an end is dragged, the timeline keeps its scale, so nothing slips away from the mouse.
     private var held: (total: Double, left: Double)?
     /// How much time the timeline shows, zoomed out.
@@ -293,13 +302,31 @@ final class EditorModel: ObservableObject {
     }
 
     var length: Double { media?.length ?? 0 }
-    var editedLength: Double { (media?.pieces(timeline) ?? []).reduce(0) { $0 + $1.length } }
+    /// Reuse geometry across playhead ticks, hover and scrolling. Drop it whenever
+    /// the timeline, available media (including fills) or cut visibility changes.
+    private struct Layout {
+        var axis: Timeline.Axis?
+        var sections: [Timeline.Block]?
+        var blocks: [Timeline.Range]?
+        var editedLength: Double?
+    }
+    private var layout = Layout()
+
+    var editedLength: Double {
+        if let length = layout.editedLength { return length }
+        let value = (media?.pieces(timeline) ?? []).reduce(0) { $0 + $1.length }
+        layout.editedLength = value
+        return value
+    }
     /// What undo would take back.
     var undoName: String? { history.past.last?.name }
     var redoName: String? { history.future.last?.name }
     var canUndo: Bool { undoName != nil }
     var axis: Timeline.Axis {
-        timeline.axis(in: length, files: Set(media?.fills.keys.map { $0 } ?? []), hide: hidesCuts)
+        if let axis = layout.axis { return axis }
+        let value = timeline.axis(in: length, files: Set(media?.fills.keys.map { $0 } ?? []), hide: hidesCuts)
+        layout.axis = value
+        return value
     }
 
     /// A stretch of the take where the screen shows.
@@ -359,17 +386,28 @@ final class EditorModel: ObservableObject {
         t.scenes = (t.scenes ?? [:]).merging([name: file.changes]) { $1 }
     }
 
+    func tallestPeak(of fill: Timeline.Fill) -> Float {
+        if fill.isHere { return tallestPeak }
+        if let height = partHeights[fill.file] { return height }
+        let height = partPeaks[fill.file]?.max() ?? 0
+        partHeights[fill.file] = height
+        return height
+    }
+
     func peaks(of fill: Timeline.Fill) -> [Float]? { fill.isHere ? peaks : partPeaks[fill.file] }
     func pictures(of fill: Timeline.Fill) -> [(time: Double, image: CGImage)]? { fill.isHere ? pictures : partPictures[fill.file] }
 
     /// What to draw as one block: each kept part and each cut, also divided where something was added.
     var blocks: [Timeline.Range] {
+        if let blocks = layout.blocks { return blocks }
         let axis = axis, points = Set(axis.inserts.map(\.at)).sorted()
         let cuts = timeline.cuts.filter { $0.on && $0.gone != true && $0.end > $0.start && !hidesCuts && $0.fill == nil }.map { Timeline.Range(start: $0.start, end: $0.end) }
-        return timeline.clips(in: length, axis) + Timeline.merged(cuts, in: length).flatMap { r -> [Timeline.Range] in
+        let blocks = timeline.clips(in: length, axis) + Timeline.merged(cuts, in: length).flatMap { r -> [Timeline.Range] in
             let at = [r.start] + points.filter { $0 > r.start && $0 < r.end } + [r.end]
             return zip(at, at.dropFirst()).map { .init(start: $0, end: $1) }
         }
+        layout.blocks = blocks
+        return blocks
     }
 
     var canClean: Bool { take.wav != nil }
@@ -1217,7 +1255,12 @@ final class EditorModel: ObservableObject {
     // MARK: Sections
 
     var clips: [Timeline.Range] { timeline.clips(in: length, axis) }
-    var sections: [Timeline.Block] { timeline.sections(in: length, axis) }
+    var sections: [Timeline.Block] {
+        if let sections = layout.sections { return sections }
+        let value = timeline.sections(in: length, axis)
+        layout.sections = value
+        return value
+    }
     func section(at v: Double) -> Timeline.Block? { sections.first { v >= $0.view && v < $0.end } }
 
     var selectedSection: Timeline.Section? {

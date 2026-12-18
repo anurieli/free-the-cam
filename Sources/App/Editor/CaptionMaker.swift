@@ -14,7 +14,7 @@ extension EditorModel {
 
     /// Captions for everything that is said, in one undo.
     func addCaptions(_ look: CaptionLook, at place: CaptionPlace = .bottom) {
-        let new = timeline.captions(from: said, look: look, aspect: pictureAspect, length: length) { timeline.isCut($0) }
+        let new = timeline.captions(from: said, look: look, aspect: pictureAspect, length: length, isCut: timeline.wordCuts())
         guard !new.isEmpty else { return }
         find(place, for: new) { e, boxes in e.change("Add Captions") { $0.addLayers(new); $0.place(boxes) } }
     }
