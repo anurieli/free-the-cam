@@ -5,6 +5,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 ## 1.99.14 (2026-12-18)
 
 - The camera preview waits for an explicit camera selection, Both, or Don't use camera. Camera and microphone status controls show the connected devices and offer selection, turning the preview off and microphone mute.
+- Docs: captions have a page of their own, with every control explained by itself and a first lesson for a tour or a tutorial.
 
 ## 1.99.13 (2026-12-18)
 
