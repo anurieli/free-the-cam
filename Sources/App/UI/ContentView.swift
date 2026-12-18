@@ -116,17 +116,29 @@ struct MainView: View {
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
     private var recorder: some View {
         let edit = model.over == nil ? nil : model.edit
-        let kind = edit.map { EditorView.kind($0) } ?? .record
-        return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: edit == nil ? max(230, 400 * fit) : EditorView.column(kind, fit),
-                           picked: edit == nil ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
-            // Recording into a take looks like the editor, with the camera where the video was.
-            if let edit { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model, prompter: prompter).stage(.top) }
+        let fullRecorder = model.fullRecorder
+        let kind = fullRecorder ? StageLayout.Kind.record : edit.map { EditorView.kind($0) } ?? .record
+        return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
+                           picked: fullRecorder ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
+            if let edit, !fullRecorder { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model, prompter: prompter).stage(.top) }
             PreviewArea(model: model, prompter: prompter)
                 .tourStop(.picture)
                 .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
                 .stage(.picture)
-            if let edit { EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane) } else { panels.stage(.lane) }
-            if prompter.layout == .side, edit == nil || prompter.script != nil {
+            if let edit {
+                if fullRecorder, model.state == .idle, !model.placing {
+                    VStack(spacing: 0) {
+                        EditTimeline(edit: edit, recorder: model).allowsHitTesting(false)
+                        meters
+                    }
+                    .glass().stage(.lane)
+                } else if fullRecorder {
+                    panels.stage(.lane)
+                } else {
+                    EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane)
+                }
+            } else { panels.stage(.lane) }
+            if prompter.layout == .side, fullRecorder || prompter.script != nil {
                 VStack(spacing: 0) {
                     PrompterHeader(model: model)
                     PrompterView(model: prompter, overlay: false)
@@ -134,7 +146,7 @@ struct MainView: View {
                 .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
                 .glass()
                 .stage(.side)
-            } else if let edit {
+            } else if let edit, !fullRecorder {
                 ItemsPanel(model: model, edit: edit).disabled(true).stage(.side)
             }
             ControlBar(model: model, prompter: prompter).tourStop(.controls).stage(.tools)
@@ -147,16 +159,22 @@ struct MainView: View {
     private var panels: some View {
         VStack(spacing: 0) {
             TimelineStrip(model: model, clock: model.clock).tourStop(.recordingBar)
+            meters
+        }
+        .padding(.top, 8)
+        .glass()
+    }
+
+    private var meters: some View {
+        VStack(spacing: 0) {
             Rectangle().fill(.white.opacity(0.12)).frame(height: 1).padding(.horizontal, 14)
-            let small = fit < 0.8, panels = small ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-            panels {
+            let small = fit < 0.8, layout = small ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
                 VideoPanel(clock: model.clock, lowDisk: model.lowDisk).apart()
                 AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted).apart()
             }
             .frame(height: small ? 110 : 78)
         }
-        .padding(.top, 8)
-        .glass()
     }
 }
 
@@ -186,7 +204,13 @@ private struct RecordBar: View {
     }
 
     @ViewBuilder private var right: some View {
-        ProjectPill(model: model, library: model.library)
+        if let over = model.over, over.kind == .more {
+            Label(Self.short(over.take.project ?? TakeLibrary.unsorted), systemImage: "folder")
+                .font(.system(size: 13)).foregroundStyle(.quiet)
+                .help("This part is saved in the same project as the take.")
+        } else {
+            ProjectPill(model: model, library: model.library)
+        }
         PillMenu {
             Button("New Script") { model.newScript() }
             Button("Generate Script...") { model.generateScript() }.disabled(model.state != .idle)
@@ -413,7 +437,7 @@ private struct Notices: View {
             // Only where something can be done about it: the camera has 4K, and you are at the camera.
             if let format = model.format, format.width < 3840, !model.ownCard, model.formats.contains(where: { $0.width >= 3840 }) {
                 notice("Recording at \(format.width)x\(format.height). Your camera also has 4K.", .careful,
-                       identity: "\(model.cameraID ?? ""):\(format.size)", visible: model.room == .record && model.edit == nil) {
+                       identity: "\(model.cameraID ?? ""):\(format.size)", visible: model.room == .record && model.over == nil) {
                     Button("Camera settings") { model.showCamera = true }.focusable(false).disabled(model.state != .idle).howTo("Camera settings")
                 }
             }
@@ -442,7 +466,13 @@ struct ControlBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.over != nil {
-                small("Cancel", "Esc", "xmark", help: "Record over") { model.cancelOver() }.disabled(model.placing)
+                small(model.over?.kind == .more && !model.isTaking ? "Go to Cut" : "Cancel", "Esc", model.over?.kind == .more && !model.isTaking ? "scissors" : "xmark",
+                      help: model.over?.kind == .more ? "Continue recording" : "Record over") { model.cancelOver() }.disabled(model.placing || model.state == .finishing)
+            } else if model.canRecoverTake {
+                HStack(spacing: 8) {
+                    small("Go to Cut", "", "scissors", help: "If something goes wrong") { model.recoverTake(continueRecording: false) }
+                    small("New Recording", "", "record.circle", help: "Record") { model.recordNew() }
+                }
             } else if model.isTaking {
                 HStack(spacing: 8) {
                     small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
@@ -464,7 +494,7 @@ struct ControlBar: View {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                 Text(title)
-                KeyCap(key)
+                if !key.isEmpty { KeyCap(key) }
             }
         }
         .buttonStyle(.pill).focusable(false).howTo(help)
@@ -475,9 +505,12 @@ struct ControlBar: View {
         if model.isTaking {
             ControlButton("Stop", "Cmd .", "stop.fill", help: "Stop", tint: .red, filled: true) { model.stop() }
         } else {
-            ControlButton(model.state == .finishing || model.placing ? "Saving" : model.warming ? "Starting" : "Record", "R", "record.circle", help: "Record",
+            let continuing = model.over?.kind == .more || model.canRecoverTake
+            ControlButton(model.state == .finishing || model.placing ? "Saving" : model.warming || model.startingContinuation || model.count != nil ? "Starting" : continuing ? "Continue Recording" : "Record",
+                          "R", "record.circle", help: model.canRecoverTake ? "If something goes wrong" : continuing ? "Continue recording" : "Record",
                           tint: .red, filled: true) { model.record() }
-            .disabled(!model.prepared || model.placing)
+            .frame(minWidth: continuing ? 152 * fit : 0)
+            .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil)
         }
         if model.pausedHere {
             // Recording again and playing back are two buttons, never one.

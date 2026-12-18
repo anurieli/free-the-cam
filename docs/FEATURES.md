@@ -64,13 +64,14 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Star](features/recording/marks.md) | Mark a moment you liked | Built |
 | [Move or undo a mark](features/recording/marks.md) | Undo the last mark, or move the one you just made with the keys or by dragging | Built |
 | [Scrap goes back as far as you press](features/recording/marks.md) | Pressing Scrap again keeps extending the cut back a sentence at a time, past parts already cut, to the start, until you say something new. The bar zooms out to show it | Built |
-| [Edit while paused](features/recording/basics.md) | While a new take is paused: play it back from where you click, split, bring a cut back, then continue recording at the end | Built |
+| [Edit while paused](features/recording/basics.md) | While a new take or continued part is paused: play it back from where you click, split, bring a cut back, then continue recording at the end | Built |
 | [Show cuts while paused](features/recording/marks.md) | While paused, hide the cut parts on the recording bar to see only what stays. They are still there. Remembered | Built |
 | [Scrub back and cut an older part](features/recording/marks.md) | Scroll back on the recording bar, zoom, click a sentence or drag over any part, and cut it | Built |
-| [Pause to edit, then carry on](features/recording/basics.md) | `E` goes back to edit right now, and `E` again keeps recording, as one video | Built |
+| [Pause to edit, then carry on](features/recording/basics.md) | `E` goes back to edit right now, and `E` again opens the Recorder to continue the same video | Built |
 | [Record over](features/editing/add-to-a-take.md) | Replaces the take from the playhead, for as long as you record. The original is kept | Built |
 | [Insert](features/editing/add-to-a-take.md) | Splits the take where you are and adds a new part. Nothing is removed | Built |
-| [Continue recording](features/editing/add-to-a-take.md) | Carries on from the end, as one video, after a countdown | Built |
+| [Continue recording](features/editing/add-to-a-take.md) | Opens the full Recorder from the + or E and appends to the same take when you start | Built, navigation tested |
+| [Continue an interrupted take](features/recording/basics.md) | After the take is saved, Continue Recording resumes it and Go to Cut opens it in the editor | Built, navigation tested |
 | [Countdown and asking first](features/editing/add-to-a-take.md) | A 3, 2, 1 countdown that replays the last 2 seconds. Record over and Insert ask first, and you can turn that off in Settings | Built |
 
 ## Library

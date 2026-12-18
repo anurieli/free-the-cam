@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.4 (2026-12-17)
+
+- Continue Recording and Go to Cut after an interrupted take. The Cutting room timeline + opens the full Recorder with the existing take selected, ready to append when you press Continue Recording. Live marks, splits and paused playback work on the new part.
+
 ## 1.99.3 (2026-12-17)
 
 - Vertical screen sharing uses a full-width screen and camera split. Drag the divider to resize the panels, drag either panel across it to swap them, and double-click to reframe the screen or camera inside its panel. Right-click and choose Reset Size to fit again. Option-double-click adds a note while recording in this layout.

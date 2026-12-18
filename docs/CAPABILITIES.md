@@ -134,10 +134,10 @@ Marks are notes saved with the take. They never change the video.
 | Cut an older part while recording | Click a sentence, then `Delete` | Logic tested, controls built |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
 | Scrap again goes back a sentence each press, past what is already cut, to the start; the bar zooms out | `X` again | Logic tested, built. Not tried by hand |
-| Paused new take: play back from a click, in the camera's place, mirrored, zoomed and framed like it | Click the bar, `Space` | Logic tested, built. Not tried by hand |
-| Paused new take: continue recording at the end | `Return`, or Continue recording | Logic tested, built. Not tried by hand |
-| Paused new take: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
-| Paused new take: hide the cuts, playback skips them | `H`, Show cuts | Logic tested, built. Not tried by hand |
+| Paused take or continued part: play back from a click, in the camera's place, mirrored, zoomed and framed like it | Click the bar, `Space` | Logic tested, built. Not tried by hand |
+| Paused take or continued part: continue recording at the end | `Return`, or Continue recording | Logic tested, built. Not tried by hand |
+| Paused take or continued part: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
+| Paused take or continued part: hide the cuts, playback skips them | `H`, Show cuts | Logic tested, built. Not tried by hand |
 | Splits and taken-away cuts saved with the take | Automatic | Logic tested. Not tried by hand |
 | Write a note on the picture while recording or paused. Recording goes on | Double-click the picture (Option-double-click with a vertical screen share) | Typing, keys, clicks, saving and the moment tested in parts. Not tried on a real take by hand |
 | End a note at this moment of the take | End now, on its card or its label | Clicks and saving tested. Not tried on a real take by hand |
@@ -188,7 +188,8 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Record over from any point, and switch back to the original | `N` | Saving, playing and exporting tested, recording it in the app built |
 | Go back and edit in the middle of recording | `E` | Built |
 | See the new part grow inside the take while you record it | On the editor's timeline | Where it goes is tested, the view is built |
-| Continue recording, as one video | `E` in the editor, or the + at the end of the timeline | Saving, playing and exporting tested, recording it in the app built |
+| Continue recording, as one video, with the full Recorder controls | `E` in the editor or the +, then Continue Recording | Saving, playing and exporting tested, recorder navigation tested |
+| Continue or edit a take that ended early | Continue Recording or Go to Cut in Record | Navigation tested, live-camera interruption not yet tried |
 | Add a new part, and hold Cmd or Shift and drag it to move it | `A` | Saving, playing and exporting tested, recording and dragging built |
 | Move a part to the start, the end or between two others | Hold Cmd or Shift and drag it, or right-click | Logic, playing and raw package tested, not tried by hand with a mouse |
 | Duplicate a part | `Cmd+D`, or right-click | Logic and playing tested, menu built |
@@ -318,7 +319,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
-Record over, Insert and Continue recording stay in the editor, with a 3-2-1 countdown that plays the 2 seconds before. Record over and Insert ask first. `Esc` cancels, and moves what was recorded to the Trash. Parts recorded into a take are not listed as takes of their own. All of this is built, not yet tried with a live camera.
+Record over and Insert stay in the editor and ask first. Continue Recording opens Record with the take’s timeline, then waits for you to start. While adding the new part, the normal recording bar and paused editing are available. All three use a 3-2-1 countdown that plays the 2 seconds before. `Esc` cancels, and moves what was recorded to the Trash. Parts recorded into a take are not listed as takes of their own. All of this is built, not yet tried with a live camera.
 
 **Check by hand: no beeps.** Press every letter, number and arrow, and Delete, Return and Esc, in the recorder and in the editor. None may beep. Then type in the script panel and a rename box: typing must work.
 
@@ -395,7 +396,7 @@ Everything the app does, by area. Click a row to read how.
 Recording and editing should be simple. This gets you the best raw footage, without the fidgeting.
 
 - **1. Record** (`R`): Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop.
-- **2. Messed up? Mark it** (`X`): Press X, then say it again. The sentence you just said is marked to cut. Or press E to go back and fix it right away, then E again to keep recording.
+- **2. Messed up? Mark it** (`X`): Press X, then say it again. The sentence you just said is marked to cut. Or press E to go back and fix it right away, then E again and R to keep recording.
 - **3. Fix it**: Open the Cutting room and click a take. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo.
 - **4. Get help with the cuts**: In the take, click Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back.
 - **5. Send it off**: Click Export. Final video is ready to post. Raw package is for an editor.
@@ -415,12 +416,12 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 #### Record
 
-- **Record** (`R`): Starts a new take. You don't have to wait for the last one to be copied or sent.
-- **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap. While a new take is paused, Space plays it back instead, and Continue recording records again.
-- **Continue recording after a pause** (`Return`): While a new take is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
-- **Play back while paused** (`Space`): While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
+- **Record** (`R`): Starts a new take, or starts the next part when continuing a take. You don't have to wait for the last one to be copied or sent.
+- **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap. While a new take or continued part is paused, Space plays it back instead, and Continue recording records again.
+- **Continue recording after a pause** (`Return`): While a new take or continued part is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
+- **Play back while paused** (`Space`): While a new take or continued part is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
 - **Stop** (`Cmd .`): Ends the take and saves it.
-- **If something goes wrong**: Your take is saved while you record. If the app or your Mac stops, open OpenCam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
+- **If something goes wrong**: Your take is saved while you record. If it ends early, reconnect the camera and click Continue Recording to carry on from the saved footage, or Go to Cut to edit it. New Recording starts a separate take. If the app or your Mac stops, open OpenCam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
@@ -458,8 +459,8 @@ Mark what went wrong while you record. Nothing is deleted, and you can put it ba
 - **Cut an older part** (`Delete`): Click a sentence on the recording bar, or drag over any part of it. Clicking an older part pauses the take. Its words show below. Click Cut this, or press Delete. Cmd Z puts it back. Scrap still cuts the last thing you said.
 - **The recording bar**: Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound.
 - **Show cuts** (`H`): Hide the cut parts to see only what stays. They are still there. Playing back while they are hidden skips them.
-- **Split while paused** (`S`): While a new take is paused, click the recording bar, then press S or click Split. The take is split there, and the editor shows it. With nothing clicked, it splits where you paused. On a split, the button says Remove split and takes it away. Cmd Z puts it back.
-- **Bring a cut back** (`Delete`): While a new take is paused, click a red cut on the recording bar, then click Don't cut or press Delete. That part stays in the video after all. Cmd Z cuts it again. Delete brings back only a cut you clicked, so pressing it twice never undoes the cut it just made.
+- **Split while paused** (`S`): While a new take or continued part is paused, click the recording bar, then press S or click Split. The take is split there, and the editor shows it. With nothing clicked, it splits where you paused. On a split, the button says Remove split and takes it away. Cmd Z puts it back.
+- **Bring a cut back** (`Delete`): While a new take or continued part is paused, click a red cut on the recording bar, then click Don't cut or press Delete. That part stays in the video after all. Cmd Z cuts it again. Delete brings back only a cut you clicked, so pressing it twice never undoes the cut it just made.
 - **See the whole take** (`Cmd 0`, `Cmd +`, `Cmd -`): While recording or paused, scroll on the recording bar to look back, or drag the thin bar below it. Pinch or use the slider to zoom. Whole take shows everything so far. Back to live follows what you're recording again.
 - **Adjust a mark** (`Option Left`, `Option Right`): A new mark has a white outline for 6 seconds. These keys move its start, and adding Shift moves its end. You can also drag marks on the timeline during a take.
 - **Change what a button does**: Right-click Scrap, Cut in, Cut out or Back line to set how far it goes.
@@ -540,7 +541,7 @@ Forgot something, or want to say it better? To move a part, split the take with 
 
 - **Record over** (`N`): Replaces the take from where you are, for as long as you record. It asks first. You stay in the editor, hear the last 2 seconds, and see the new part grow on the timeline. Press Cmd . when done, or Esc to cancel. The original is kept, so you can undo.
 - **Insert** (`A`): Splits the take where you are and adds a new part there, right on the timeline. It asks first, and nothing is removed.
-- **Continue recording** (`E`): Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline.
+- **Continue recording** (`E`): Press E or click the + at the end of the timeline to open the full Recorder for this take. Set up the camera, mic, picture and script, then click Continue Recording or press R. The new part is added to the end. Go to Cut returns to the editor.
 - **Move a part**: Hold Cmd or Shift and drag it on the timeline. The yellow line shows where it lands. A plain drag moves the playhead. Or right-click it and choose Move to Start or Move to End.
 - **Duplicate a part** (`Cmd D`): Click a part and press Cmd D, or right-click it. The copy goes right after it.
 - **Shorten a part**: Drag its left or right edge. Drag it back out to get the rest again.
