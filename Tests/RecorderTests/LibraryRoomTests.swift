@@ -798,7 +798,12 @@ final class LibraryRoomTests: XCTestCase {
         model.footageRoom = LibraryModel(find: { nil }, old: { [] })
         model.go(.record)
         XCTAssertFalse(model.cameraUnseen)
-        // Home and the like are only there with something in them.
+        model.room = .home
+        XCTAssertFalse(model.cameraUnseen, "Home shows a live device check")
+        model.engine(didUpdateAudioLevel: -12, rmsDB: -20)
+        XCTAssertEqual(model.meter.peak, -12)
+        model.meter.update(peak: -100, rms: -100)
+        // Content rooms generally disappear when there is nothing in them.
         for room in AppRoom.allCases where room != .record && room.content == nil {
             model.go(room)
             XCTAssertTrue(model.cameraUnseen)
