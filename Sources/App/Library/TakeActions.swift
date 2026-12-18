@@ -21,6 +21,13 @@ extension AppModel {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
+    func setPosted(_ posted: Bool, for takes: [TakeItem]) {
+        attempt { try library.setPosted(posted, for: takes) }
+        pickNone()
+        footageRoom.pickNone()
+        footageRoom.use(library.takes)
+    }
+
     // MARK: Moving
 
     /// With the parts recorded into them.
@@ -361,6 +368,7 @@ extension AppModel {
                     // An edit made while it was exporting isn't in it, so it counts as older than that edit.
                     if let video = Handoff.video(in: work) { try? FileManager.default.setAttributes([.modificationDate: started], ofItemAtPath: video.path) }
                     let folder = try package.finish(work, in: place)
+                    self?.library.reload()
                     Self.copy(Handoff.finishedPrompt(title: take.title, folder: folder))
                     self?.tell(.init(text: Self.pasteIt))
                 } catch {

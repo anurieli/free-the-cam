@@ -141,11 +141,14 @@ final class LibraryModel: ObservableObject {
     @Published var question: LibraryQuestion?
     /// OpenCam owns takes and asks its usual Trash question for them.
     var askTrashTakes: (([TakeItem]) -> Void)?
+    var setPosted: ((Bool, [TakeItem]) -> Void)?
 
     /// The archive that is open. nil: none, and nothing from one is listed.
     @Published private(set) var inside: String?
     @Published var query = "" { didSet { if query != oldValue { look() } } }
     @Published var filter = LibraryFilter()
+    @Published var workflow = WorkflowScope.current { didSet { if workflow != oldValue { pickNone() } } }
+    @Published var finishedWorkflow = WorkflowScope.current
     @Published var sort = LibraryFilter.Sort.newest
     /// Clips that match the words, in no order.
     @Published private(set) var hits: [LibrarySearch.Hit] = []
@@ -390,6 +393,14 @@ final class LibraryModel: ObservableObject {
     /// The video a clip is, when it is one of your own takes.
     func take(_ clip: LibraryClip) -> TakeItem? { clip.take.flatMap { name in takes.first { $0.name == name } } }
 
+    /// Multiple filed copies of one recording refer to the same take.
+    func workflowTakes(_ clips: [LibraryClip]) -> [TakeItem] {
+        let found = clips.compactMap(take)
+        guard found.count == clips.count else { return [] }
+        let ids = Set(found.map(\.id))
+        return takes.filter { ids.contains($0.id) }
+    }
+
     /// Only the original can play all of its recorded parts. A filed copy is a file of its own.
     func originalTake(_ clip: LibraryClip) -> TakeItem? {
         takes.first { $0.name == clip.take && $0.movie == clip.file }
@@ -539,10 +550,17 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    var visibleFinished: [FinishedVideo] {
+        let words = query.lowercased().split(separator: " ")
+        return finished.filter { v in
+            finishedWorkflow.keeps(v.take.stage) && words.allSatisfy { "\(v.title) \(v.take.title) \(v.export.label)".lowercased().contains($0) }
+        }
+    }
+
     /// Videos made from takes, newest first. A raw package or a folder for Claude is not a finished video.
     nonisolated static func finished(of takes: [TakeItem]) -> [FinishedVideo] {
         takes.flatMap { take in
-            Exports.of(take.movie).filter { !["raw", "for-claude"].contains($0.kind) }.flatMap { export in
+            Exports.of(take.movie).filter(\.isFinishedVideo).flatMap { export in
                 export.videos.filter { $0.pathExtension.lowercased() != "m4a" }.map { FinishedVideo(video: $0, take: take, export: export) }
             }
         }
@@ -575,6 +593,7 @@ final class LibraryModel: ObservableObject {
     /// The clips a room shows, in order.
     func rows(_ place: LibraryPlace, asSources: Bool = false) -> [LibrarySearch.Hit] {
         var rows = inRoom(place).filter { filter.keeps($0.clip) }
+        if place == .all, !asSources { rows = rows.filter { workflow.keeps(take($0.clip)?.stage) } }
         if !asSources {
             rows = rows.map { hit in
                 guard let take = originalTake(hit.clip), !take.more.isEmpty else { return hit }

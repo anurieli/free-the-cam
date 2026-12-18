@@ -353,6 +353,7 @@ Record over and Insert stay in the editor and ask first. Continue Recording open
 | Copy every take to Footage by itself, when Footage is installed. Not from a menu | Settings, Copy every take to Footage. Off by default | Copying each take used for real before; only the switch's name changed |
 | See, play and search everything Footage has, and change its details | Library, in the File menu | Tested with a made-up Footage. Screens looked at as pictures, not clicked through |
 | Filter clips by label, location, camera and status, and sort them | All footage, the row below its title | Filter logic tested, buttons built |
+| Track takes from editing through export to posting | Current, Editing, Edited, Done and All stages in the Cutting room and All footage. Mark as Posted in the take menu or Finished videos | Persistence and filters tested |
 | Export selected original footage to a folder | All footage or B-roll, Export beside Import | File copying tested, controls looked at as pictures |
 | Play a clip from its preview when its drive is out, and from the moment a word was said | Library | Tested with generated video |
 | Play a continued take for its full recorded duration | All footage | Tested with generated video |
@@ -786,6 +787,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 
 - **What a take is**: One recording, with its edits. The video file is never changed, so you can always go back.
 - **Open a take**: Takes are in the Cutting room, on the left. Click one to play and edit it. Each one shows its length and size, and which version of the finished video it is at, like v2. The arrow keys move between them, and Return opens one. The arrow at the top left goes back.
+- **Track posted videos**: Current shows takes you are still editing or have exported. Editing shows takes with no finished video, and Edited shows ones with a video ready to post. When you have posted a take, right-click it in the Cutting room or All footage and choose Mark as Posted (Done), or click Mark Take as Posted in Finished videos. The take and its exports move to Done across the three rooms. Choose All stages to see everything, or Move Back to Current to reopen a take.
 - **Rename a take**: Click its name at the top, or double-click its name in the Cutting room. Return saves it.
 - **Take menu**: Right-click a take, or click its three dots. Show it in Finder, see its exports, save the finished video to a folder, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
 - **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
@@ -818,7 +820,7 @@ Everything you filmed, in one place. Most of it comes from Footage, the free par
 - **Move or delete a clip**: Right-click a clip and choose Move to, or Delete. You're asked first. A moved clip is copied and checked before the old copy goes to the Trash. A deleted camera clip goes to the Trash from everywhere. Its drives must be plugged in. An original take opens OpenCam's usual Trash question, with Put it back. If you see a filed copy, open the original in the Cutting room to delete it. Select takes and other clips separately to delete them.
 - **B-roll room**: Your clips in the B-roll section, and the ones Claude made for you with AI, marked Made by AI. Give a clip that section on its page.
 - **Not used yet**: Shows only clips that are in none of your videos. When you lay a clip over a take, that take is added to its Used in, and taken off when the last one goes.
-- **Finished videos**: Every video exported from your takes, newest first. Play it, copy its caption, or show it in Finder.
+- **Finished videos**: Videos exported from your takes, newest first. Current shows videos from open takes. Done shows videos from takes you marked as posted. Play a video, copy its caption, mark its take as posted, or show it in Finder.
 - **Photos**: Photos from your cameras, by day. Click one to see it large. Select some to save the originals to Downloads, or to delete them.
 - **Drives and cards**: Storage at the top right shows the connected and total registered storage drives. Hover for each name and connection state. Click Storage to open its settings. Camera cards and loose drives can still be browsed in the Library.
 - **Registered storage**: In Settings, Storage, see your external recording destination, Footage library and archive, and drives you registered. Click Register drive to add a drive to the list you monitor. Forget removes its registration. The top-right count only includes these drives.

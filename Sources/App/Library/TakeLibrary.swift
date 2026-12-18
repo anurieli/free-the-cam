@@ -41,6 +41,10 @@ struct TakeItem: Identifiable, Equatable {
     var splits: [Double] = []
     var removed: [Mark] = []
 
+    var progress = TakeProgress()
+    var hasFinishedVideo = false
+    var stage: TakeStage { progress.postedAt != nil ? .done : hasFinishedVideo ? .edited : .editing }
+
     var folder: URL { movie.deletingLastPathComponent() }
 }
 
@@ -66,6 +70,7 @@ final class TakeLibrary: ObservableObject {
     @Published var all = UserDefaults.standard.bool(forKey: "allTakes") {
         didSet { UserDefaults.standard.set(all, forKey: "allTakes") }
     }
+    @Published var workflow = WorkflowScope.current
     @Published private(set) var pictures: [String: NSImage] = [:]
 
     @Published private(set) var root: URL
@@ -99,7 +104,8 @@ final class TakeLibrary: ObservableObject {
     var live: String?
 
     /// Parts recorded into another take belong to that take.
-    var shown: [TakeItem] { all ? everyTake : shown(in: current) }
+    var projectTakes: [TakeItem] { all ? everyTake : shown(in: current) }
+    var shown: [TakeItem] { projectTakes.filter { workflow.keeps($0.stage) } }
 
     func shown(in project: String?) -> [TakeItem] { listed { $0.project == project } }
 
@@ -213,6 +219,8 @@ final class TakeLibrary: ObservableObject {
             waiting: edit?.missing(movie.lastPathComponent) ?? [], cameraFiles: cameras,
             misfit: (take?.segments.count ?? 0) > 1 ? edit?.timeline?.pictures?[movie.lastPathComponent]?.last { $0.start == nil && $0.end == nil } : nil,
             imported: take?.camera == "Imported")
+        item.progress = (try? TakeProgress.load(for: movie)) ?? .init()
+        item.hasFinishedVideo = Exports.of(movie).contains { $0.isFinishedVideo }
         item.versions = versions?.versions.count ?? 0
         item.more = edit?.more ?? []
         item.splits = take?.splits ?? []
@@ -295,6 +303,18 @@ final class TakeLibrary: ObservableObject {
         edit.title = title.isEmpty ? nil : title
         try edit.save(for: take.movie)
         reload()
+    }
+
+    func setPosted(_ posted: Bool, for selected: [TakeItem]) throws {
+        defer { reload() }
+        for take in selected {
+            guard FileManager.default.fileExists(atPath: take.movie.path) else { throw CocoaError(.fileNoSuchFile) }
+            var progress = try TakeProgress.load(for: take.movie)
+            if posted == (progress.postedAt != nil) { continue }
+            progress.postedAt = posted ? Date() : nil
+            try progress.save(for: take.movie)
+            if let i = takes.firstIndex(where: { $0.id == take.id }) { takes[i].progress = progress }
+        }
     }
 
     /// The video and everything made from it.

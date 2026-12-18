@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.15 (2026-12-18)
+
+- Current, Editing, Edited and Done workflow views in the Cutting room and All footage, and Current and Done in Finished videos. Mark a take as posted or reopen it from any of these rooms.
+
 ## 1.99.14 (2026-12-18)
 
 - The camera preview waits for an explicit camera selection, Both, or Don't use camera. Camera and microphone status controls show the connected devices and offer selection, turning the preview off and microphone mute.

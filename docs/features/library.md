@@ -29,6 +29,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 - A clip Claude made with AI is in B-roll with the rest, marked Made by AI, with the words it was made from and its job. It belongs to the job, so it can't be edited, moved or deleted from here.
 - Used in is kept by Footage, in the clip's own note. The app only says which take uses a clip and when it stops. Nothing else in the note changes.
 - The [Cutting room's panel](editing/layers.md) shows this same list. There is no second one.
+- Current, Editing, Edited, Done and All stages narrow All footage. Unassociated footage remains in Current and All stages. Marking a take as posted moves it and all of its finished videos into Done. The editor’s footage panel still offers every source clip.
 - Finished videos are the exports the app already lists on each take. Raw packages are not videos, so they are not there.
 
 ## How to
@@ -39,18 +40,20 @@ In Jobs, choose Footage transcript, Footage description or Footage sections to r
 
 1. Choose Library in the File menu, press `Cmd+L`, or click All footage on the left.
 2. Choose Label, Location, Camera or Status to narrow the clips. Click All to clear these choices, or Sort to change the order. Click Import beside the title to bring in video files.
-3. Click the checkmark on each clip or Cmd-click to select footage. Click Export beside Import and choose a folder.
-4. Click a clip to play it. A take you continued plays its full recording, including the parts recorded later. Click a line of what was said to jump there, and right-click one to correct it.
-5. Type in Title or Description to change it. The round arrow has Claude write them again, and the gear opens what Claude is told. Sections, tags, status and idea are beside the picture. `Cmd`-click several clips to change them together.
-6. To move, archive or delete, right-click a clip or open Change on its page. Deleting original takes uses the same question as the Cutting room. If you see a filed copy, delete its original in the Cutting room. You can also select original takes and press Delete.
-7. Click Storage in the upper right to see the configured and registered drives.
+3. After posting, right-click a take and choose Mark as Posted (Done), or click Mark Take as Posted on its finished video. Choose Done to find it later. Right-click to move it back to Current.
+4. Click the checkmark on each clip or Cmd-click to select footage. Click Export beside Import and choose a folder.
+5. Click a clip to play it. A take you continued plays its full recording, including the parts recorded later. Click a line of what was said to jump there, and right-click one to correct it.
+6. Type in Title or Description to change it. The round arrow has Claude write them again, and the gear opens what Claude is told. Sections, tags, status and idea are beside the picture. `Cmd`-click several clips to change them together.
+7. To move, archive or delete, right-click a clip or open Change on its page. Deleting original takes uses the same question as the Cutting room. If you see a filed copy, delete its original in the Cutting room. You can also select original takes and press Delete.
+8. Click Storage in the upper right to see the configured and registered drives.
 
-8. Click the x on a Library notice to dismiss it. Try Again and Show Library are still available while their notice is open.
+9. Click the x on a Library notice to dismiss it. Try Again and Show Library are still available while their notice is open.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-18 | Posted and ongoing takes appeared together. | Workflow views in All footage and Finished videos follow a take’s posting status, shared with the Cutting room. |
 | 2026-12-18 | Every mounted volume cluttered the status row. | Storage counts configured and explicitly registered destinations, with names and states in Settings. |
 | 2026-12-18 | Drive and card names were slow to appear. | An immediate label beneath each status icon shows its name and connection state. |
 | 2026-12-17 | Only the main library drive had a persistent status. | The window status row names each drive and card and opens the library drive list. |

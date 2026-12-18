@@ -238,6 +238,92 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.state, .alone)
     }
 
+    func testPostedTakesStayDoneAcrossRoomsAndProjectMoves() async throws {
+        let project = dir.appendingPathComponent("P.ftc")
+        try Package.create(project)
+        let raw = project.appendingPathComponent("media/REC_1.mov")
+        let edited = project.appendingPathComponent("media/REC_2.mov")
+        let legacy = dir.appendingPathComponent("Old/REC_3.mov")
+        try FileManager.default.createDirectory(at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        for movie in [raw, edited, legacy] { try Data("original".utf8).write(to: movie) }
+        try Data("sound".utf8).write(to: project.appendingPathComponent("exports/REC_1_edit_v1.m4a"))
+        try Data("video".utf8).write(to: project.appendingPathComponent("exports/REC_2_edit_v1.mp4"))
+        try Edit(title: "My edit").save(for: edited)
+        let library = TakeLibrary(root: dir)
+        let open = await TakeLibrary.item(raw), ready = await TakeLibrary.item(edited), old = await TakeLibrary.item(legacy)
+        XCTAssertEqual(open.stage, .editing)
+        XCTAssertEqual(ready.stage, .edited)
+        XCTAssertEqual(old.stage, .editing)
+        let model = await room(nil)
+        model.use([open, ready, old])
+        await model.settle()
+        model.workflow = .editing
+        XCTAssertEqual(Set(model.rows(.all).map(\.clip.take)), [open.name, old.name])
+        model.workflow = .edited
+        XCTAssertEqual(model.rows(.all).map(\.clip.take), [ready.name])
+        XCTAssertEqual(model.visibleFinished.count, 1)
+
+        try library.setPosted(true, for: [ready, old])
+        let posted = await TakeLibrary.item(edited), postedOld = await TakeLibrary.item(legacy)
+        XCTAssertEqual(posted.stage, .done)
+        XCTAssertEqual(postedOld.stage, .done)
+        XCTAssertNotNil(posted.progress.postedAt)
+        XCTAssertEqual(try Edit.load(for: edited).title, "My edit")
+        XCTAssertEqual(try String(contentsOf: edited, encoding: .utf8), "original")
+        model.use([open, posted, postedOld])
+        await model.settle()
+        model.workflow = .current
+        XCTAssertEqual(model.rows(.all).map(\.clip.take), [open.name])
+        model.workflow = .done
+        XCTAssertEqual(Set(model.rows(.all).map(\.clip.take)), [posted.name, postedOld.name])
+        XCTAssertEqual(model.rows(.all, asSources: true).count, 3)
+        XCTAssertTrue(model.visibleFinished.isEmpty)
+        model.finishedWorkflow = .done
+        XCTAssertEqual(model.visibleFinished.map(\.take.stage), [.done])
+
+        if let out = ProcessInfo.processInfo.environment["RECORDER_WORKFLOW_SHOTS"] {
+            _ = NSApplication.shared
+            let app = AppModel.shared, size = CGSize(width: 900, height: 640)
+            func shot(_ name: String, _ view: some View) throws {
+                let host = NSHostingView(rootView: view.padding(16).frame(width: size.width, height: size.height).background(.black).foregroundStyle(.white).preferredColorScheme(.dark))
+                host.frame = CGRect(origin: .zero, size: size)
+                host.layoutSubtreeIfNeeded()
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+            }
+            let wasAll = library.all
+            library.all = true
+            defer { library.all = wasAll }
+            for _ in 0..<100 where library.everyTake.count < 3 { try await Task.sleep(for: .milliseconds(25)) }
+            library.workflow = .done
+            try shot("cutting-done", TakesList(model: app, library: library))
+            try shot("all-footage-done", ClipsRoom(model: app, library: model, place: .all))
+            try shot("finished-done", FinishedRoom(model: app, library: model))
+            model.finishedWorkflow = .current
+            try shot("finished-current", FinishedRoom(model: app, library: model))
+            model.finishedWorkflow = .done
+        }
+
+        try library.move(posted, to: "Done project")
+        let moved = dir.appendingPathComponent("Done project.ftc/media/REC_2.mov")
+        let reopened = await TakeLibrary.item(moved)
+        XCTAssertEqual(reopened.stage, .done)
+        XCTAssertEqual(reopened.progress, posted.progress)
+        try library.setPosted(false, for: [reopened, postedOld])
+        let returned = await TakeLibrary.item(moved), returnedOld = await TakeLibrary.item(legacy)
+        XCTAssertEqual(returned.stage, .edited)
+        XCTAssertEqual(returnedOld.stage, .editing)
+        XCTAssertTrue(try TakeLibrary.files(of: moved).contains { $0.standardizedFileURL.path == TakeProgress.url(for: moved).standardizedFileURL.path })
+        model.use([open, returned, returnedOld])
+        await model.settle()
+        XCTAssertTrue(model.visibleFinished.isEmpty)
+        model.workflow = .all
+        XCTAssertEqual(model.rows(.all).count, 3)
+        model.finishedWorkflow = .current
+        XCTAssertEqual(model.visibleFinished.count, 1)
+    }
+
     func testAnOlderFootage() async throws {
         // Its list has no titles, sections or anything else that is new.
         let f = FakeFootage()

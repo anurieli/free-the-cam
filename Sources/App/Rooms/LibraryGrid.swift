@@ -15,6 +15,7 @@ struct ClipsRoom: View {
             LibraryHeader(library: library, place: place, caption: caption(rows.count), onImport: { model.askImport() }, onExport: { library.askExport() }) {
                 LibrarySearchField(library: library)
             }
+            if place == .all { WorkflowTabs(scope: $library.workflow) }
             ClipFilters(library: library, place: place)
             ArchiveBar(library: library)
             LibraryNotes(library: library)
@@ -142,7 +143,9 @@ private struct ClipFilters: View {
     var body: some View {
         let clips = place == .broll ? library.listed.filter { $0.sections.contains(LibraryModel.broll) } : library.listed
         let labels = choices(clips.flatMap(\.sections).filter { place != .broll || $0 != LibraryModel.broll })
-        let count = library.hits.count { place != .broll || $0.clip.sections.contains(LibraryModel.broll) }
+        let count = library.hits.count { hit in
+            place == .broll ? hit.clip.sections.contains(LibraryModel.broll) : library.workflow.keeps(library.take(hit.clip)?.stage)
+        }
         let all = library.filter == LibraryFilter()
         Flow(spacing: 6, line: 6) {
             Button { library.filter = LibraryFilter() } label: {
@@ -258,6 +261,10 @@ struct LibraryEmpty: View {
     private var text: String {
         if !library.query.isEmpty, place == .all || place == .broll { return "Nothing matches \u{201C}\(library.query)\u{201D}. Try a word you said in the clip." }
         if library.filter != LibraryFilter() { return "No clips like that." }
+        if place == .all, library.workflow == .done { return "Mark a take as posted to see it here." }
+        if place == .all, library.workflow != .all, !library.listed.isEmpty { return "No clips in \(library.workflow.rawValue)." }
+        if place == .finished, library.finishedWorkflow == .done { return "Mark a take as posted to see its videos here." }
+        if place == .finished, !library.finished.isEmpty { return "No current videos." }
         let apart = library.apart(place)
         if !apart.isEmpty { return apart.contains { $0.count != nil } ? "Nothing here outside the archive." : "Nothing here now. Plug in a drive to see what is on it." }
         switch place {
@@ -311,8 +318,9 @@ struct ClipCard: View {
     /// The words that matched, with when they were said, or what the clip is about.
     private var under: String {
         if let m = hit.moment { return "\(clockText(m.start))  \u{201C}\(m.text.trimmingCharacters(in: .whitespaces))\u{201D}" }
-        if !clip.topics.isEmpty { return clip.topics.prefix(4).joined(separator: ", ") }
-        return clip.filmed.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? clip.camera
+        let details = !clip.topics.isEmpty ? clip.topics.prefix(4).joined(separator: ", ") : clip.filmed.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? clip.camera
+        if library.shown == .all, let stage = library.take(clip)?.stage { return "\(stage.rawValue) · \(details)" }
+        return details
     }
 
     private func press() {
@@ -341,6 +349,11 @@ struct ClipMenu: View {
     let clips: [LibraryClip]
 
     var body: some View {
+        let takes = library.workflowTakes(clips)
+        if !takes.isEmpty, let set = library.setPosted {
+            TakeProgressMenu(takes: takes) { set($0, takes) }
+            Divider()
+        }
         let ids = clips.map(\.id), can = library.hasFootage && !library.isOld && library.trouble == nil && !clips.contains(where: \.isMade)
         if can {
             if clips.count == 1 { Button("Edit Title and Description") { library.openToEdit(clips[0].id) } }
@@ -426,6 +439,8 @@ private struct PickedBar: View {
                         tag = ""
                         Task { await library.edit(ids, e) }
                     }
+            }
+            if library.hasFootage && !library.isOld || !library.workflowTakes(clips).isEmpty {
                 PillMenu { ClipMenu(library: library, clips: clips) } face: { Text("Change") }.fixedSize()
             }
             if library.hasFootage && !library.isOld || clips.allSatisfy(\.isTake) {

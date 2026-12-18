@@ -14,6 +14,7 @@ Course.ftc/
     REC_20261206_171430.2.screen.mov a screen of another size, in the same take
   takes/
     REC_20261206_171430.json         the take's document
+    REC_20261206_171430.progress.json  posting status, when set
   exports/                finished videos, numbered, never replaced
   cache/                  safe to delete
 ```
@@ -72,6 +73,10 @@ Any of them can be missing.
 - With no `timeline`, the cuts and stars are the marks in `recording`.
 
 **scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left. If `crop` is there (`[[x, y], [width, height]]`), only that part of the screen's video is shown, as fractions from its top left. `source` says which screen file it is: 0, or missing, is `.screen.mov`, 1 is `.2.screen.mov`, and so on. With `fill` true, a screen behind the camera covers the frame and its edges are cut off. Since 1.99.3, an optional `stack` is the vertical split layout. Its `height` is the screen share of the frame height (0.12 to 0.88, missing means fit the screen’s aspect ratio within that range), and `screenPan` and `cameraPan` are points from -1 to 1 on each axis, left/top to right/bottom. Mode `overlay` puts the screen above the camera, and `background` puts it below. Each image fills its panel. Old takes without `stack` use the floating layout. Older versions ignore this key.
+
+## Take progress
+
+`<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). If absent, a take is Edited when it has a finished video export and Editing otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.
 
 ## Layers
 

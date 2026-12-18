@@ -79,7 +79,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [All footage](features/library.md) | Every clip that can be opened now and isn't in an archive, with its section, length and how many videos it is in. Label, Location, Camera, Status and Sort on one row, with All to reset. Import beside the title | Built, filter logic tested |
+| [All footage](features/library.md) | Every clip that can be opened now and isn't in an archive, with its section, length and how many videos it is in. Label, Location, Camera, Status and Sort on one row, with All to reset. Current, Editing, Edited, Done and All stages for take workflow. Import beside the title | Built, filter logic tested |
 | [Export selected footage](features/library.md) | Select clips, choose a folder, and copy original videos without overwriting. A continued take includes all original recorded parts | File copying tested, controls built |
 | [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. An original take shows and plays its full recorded duration, including continuations. Other clips play the preview on this Mac if their file can't be read | Built, tested |
 | [Describe a clip again](features/library.md) | Claude writes its title, description and sections again. What you typed stays | Built, tested |
@@ -87,7 +87,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash. Original takes use OpenCam's Trash question | Built, tested |
 | [Archives apart](features/library.md) | An archive is one line above the footage, and opens with a click. A drive that isn't plugged in says Not connected, and nothing on it shows anywhere | Built, tested, not tried with a real drive |
 | [B-roll](features/library.md) | Only B-roll, and what isn't used yet. The clips Claude made for you are here too, marked Made by AI. Used in follows the takes a clip lies over | Written, not built yet |
-| [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
+| [Finished videos](features/library.md) | Every finished video from your takes. Current and Done, Mark Take as Posted, Play, Copy Caption, Show in Finder | Built, filter logic tested |
 | [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
 | [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep. Storage counts configured and registered storage destinations | Built, tested |
 | [Registered storage](features/library.md) | Settings, Storage monitors configured and explicitly registered external disks. The window shows the connected/total count | Filtering and layout tested |
@@ -252,6 +252,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). The recording information bar shows the editable next take name and Project pill, with the selected folder name when set. Takes with no project are Unsorted. Move takes between them, with Move back | Built |
 | [Project folders](features/saving/takes.md) | Across the top of the Cutting room: All Takes, Unsorted and each project, with counts. Click to see one, drag one or several takes onto a folder to move them | Built |
+| [Posting workflow](features/saving/takes.md) | Current, Editing, Edited, Done and All stages across the Cutting room and All footage. Mark a take as posted from either room or Finished videos, and move it back to Current | Built, persistence and filters tested |
 | [Delete](features/saving/takes.md) | Trash a take or several from the Cutting room or original takes from All footage, or a project from the Cutting room. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
