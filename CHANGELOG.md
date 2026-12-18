@@ -8,6 +8,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.99.1 (2026-12-17)
 
+- The Overlays tab is always there, so you can add captions whenever you want. With no notes, it tells you to add one before asking Claude to make overlays.
 - Jobs includes AI runs across OpenCam and Footage, including Frame expansion. Filter by process, type, tools, skills, take, rating and training stage. Each page lists tool and skill locations and takes Good or Bad feedback with an optional note.
 
 ## 1.99 (2026-12-17)
