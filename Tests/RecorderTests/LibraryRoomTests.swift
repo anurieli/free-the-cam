@@ -139,8 +139,12 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.rows(.broll).map(\.clip.id), ["b"], "Not used yet")
         m.filter = LibraryFilter(status: LibraryFilter.unsorted)
         XCTAssertEqual(m.rows(.all).map(\.clip.id), ["t", "b", "c", "k"])
-        m.filter = LibraryFilter(talking: true)
+        m.filter = LibraryFilter(place: "library", camera: "Cam", status: "edit")
         XCTAssertEqual(m.rows(.all).map(\.clip.id), ["a"])
+        m.filter.section = "B-roll"
+        XCTAssertTrue(m.rows(.all).isEmpty, "All four selectors combine")
+        m.filter.status = nil
+        XCTAssertEqual(m.rows(.all).map(\.clip.id), ["b"])
         m.filter = LibraryFilter()
         m.sort = .longest
         XCTAssertEqual(m.rows(.all).map(\.clip.id), ["b", "t", "a", "k", "c"])

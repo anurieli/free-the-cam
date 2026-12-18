@@ -12,14 +12,11 @@ struct ClipsRoom: View {
         // Once: both the count and the grid need it.
         let rows = library.rows(place)
         VStack(alignment: .leading, spacing: Kit.Space.m) {
-            LibraryHeader(library: library, place: place, caption: caption(rows.count)) {
+            LibraryHeader(library: library, place: place, caption: caption(rows.count), onImport: { model.askImport() }) {
                 LibrarySearchField(library: library)
-                SortMenu(library: library)
-                if library.hasFootage { FilterMenu(library: library, place: place) }
-                PillMenu { ImportMenu(model: model) } face: { Text("Import") }.howTo("Import a video").fixedSize()
             }
+            ClipFilters(library: library, place: place)
             ArchiveBar(library: library)
-            SectionPills(library: library, place: place)
             LibraryNotes(library: library)
             if !library.picked.isEmpty { PickedBar(library: library) }
             if rows.isEmpty {
@@ -50,6 +47,7 @@ struct ClipsRoom: View {
 struct LibraryHeader<Controls: View>: View {
     @ObservedObject var library: LibraryModel
     let place: LibraryPlace, caption: String
+    var onImport: (() -> Void)? = nil
     @ViewBuilder let controls: Controls
 
     var body: some View {
@@ -65,10 +63,22 @@ struct LibraryHeader<Controls: View>: View {
                 KitLabel(caption)
                 if library.busy != nil || library.state == .loading { ProgressView().controlSize(.mini) }
             }
-            RoomTitle(place.label)
+            HStack(spacing: 12) {
+                RoomTitle(place.label).howTo(place.help)
+                if let onImport {
+                    Button(action: onImport) {
+                        Label("Import", systemImage: "square.and.arrow.down")
+                            .font(.kit(.small)).fixedSize()
+                            .padding(.horizontal, 8).padding(.vertical, 5)
+                            .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 5))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Kit.quiet)
+                    .howTo("Import a video")
+                }
+            }
         }
         .fixedSize()
-        .howTo(place.help)
     }
 }
 
@@ -97,44 +107,69 @@ private struct SortMenu: View {
 
     var body: some View {
         PillMenu {
-            Picker("Sort", selection: $library.sort) { ForEach(LibraryFilter.Sort.allCases, id: \.self) { Text($0.label) } }.pickerStyle(.inline).labelsHidden()
-        } face: { Text(library.sort.label) }
+            Picker("Sort", selection: $library.sort) {
+                ForEach(LibraryFilter.Sort.allCases, id: \.self) { Text($0.label) }
+            }.pickerStyle(.inline).labelsHidden()
+        } face: {
+            Label("Sort", systemImage: "arrow.up.arrow.down")
+        }
         .fixedSize()
+        .accessibilityLabel("Sort")
+        .accessibilityValue(library.sort.label)
+        .help(library.sort.label)
     }
 }
 
-/// The filters that are used less, in one menu.
-private struct FilterMenu: View {
+/// One row of independent filters for the library grid.
+private struct ClipFilters: View {
     @ObservedObject var library: LibraryModel
     let place: LibraryPlace
 
-    private static let places = [("library", "Library drive"), ("archive", "Archive drive"), ("inbox", "On this Mac, waiting to be filed"), ("recorder", "Takes"), ("card", "On a card"), ("mac", "Left on this Mac"), (LibraryClip.made, "Made by AI")]
+    private static let locations = [("library", "Library drive"), ("archive", "Archive drive"), ("inbox", "On this Mac, waiting to be filed"), ("recorder", "Takes"), ("card", "On a card"), ("mac", "Left on this Mac"), (LibraryClip.made, "Made by AI")]
 
     var body: some View {
         let clips = place == .broll ? library.listed.filter { $0.sections.contains(LibraryModel.broll) } : library.listed
-        PillMenu {
-            some("Where", \.place, Self.places.filter { p in clips.contains { $0.place == p.0 } })
-            some("Camera", \.camera, same(clips.map(\.camera)))
-            some("Status", \.status, LibraryModel.statuses + [(LibraryFilter.unsorted, "Not sorted")])
-            some("Idea", \.idea, Set(clips.compactMap(\.idea)).sorted().map { id in (id, library.ideas.first { $0.slug == id }?.title ?? id) })
-            some("Tag", \.tag, same(clips.flatMap(\.tags)))
-            Toggle("Has Talking", isOn: $library.filter.talking)
-            Divider()
-            Button("Show Everything") { library.filter = LibraryFilter() }.disabled(library.filter == LibraryFilter())
-        } face: { Text(library.filter.count == 0 ? "Filter" : "Filter: \(library.filter.count)") }
-        .fixedSize().howTo("Filter your footage")
+        let labels = choices(clips.flatMap(\.sections).filter { place != .broll || $0 != LibraryModel.broll })
+        let count = library.hits.count { place != .broll || $0.clip.sections.contains(LibraryModel.broll) }
+        let all = library.filter == LibraryFilter()
+        Flow(spacing: 6, line: 6) {
+            Button { library.filter = LibraryFilter() } label: {
+                HStack(spacing: 6) { Text("All"); CountPill(count) }
+            }
+            .buttonStyle(.pill(on: all))
+            .accessibilityAddTraits(all ? .isSelected : [])
+            menu("Label", \.section, labels + (clips.contains { $0.sections.isEmpty } ? [("", "Unlabelled")] : []))
+            menu("Location", \.place, Self.locations.filter { p in clips.contains { $0.place == p.0 } })
+            menu("Camera", \.camera, choices(clips.map(\.camera)))
+            menu("Status", \.status, LibraryModel.statuses + [(LibraryFilter.unsorted, "Not sorted")])
+            if place == .broll {
+                Button("Not used yet") { library.filter.unused.toggle() }
+                    .buttonStyle(.pill(on: library.filter.unused)).howTo("Not used yet")
+            }
+            SortMenu(library: library)
+        }
     }
 
-    private func same(_ all: [String]) -> [(String, String)] { Set(all.filter { !$0.isEmpty }).sorted().map { ($0, $0) } }
+    private func choices(_ all: [String]) -> [(String, String)] {
+        Set(all.filter { !$0.isEmpty }).sorted().map { ($0, $0) }
+    }
 
-    @ViewBuilder private func some(_ name: String, _ path: WritableKeyPath<LibraryFilter, String?>, _ values: [(String, String)]) -> some View {
-        if !values.isEmpty {
-            Picker(name, selection: Binding(get: { library.filter[keyPath: path] }, set: { library.filter[keyPath: path] = $0 })) {
+    private func menu(_ name: String, _ path: WritableKeyPath<LibraryFilter, String?>, _ values: [(String, String)]) -> some View {
+        let value = library.filter[keyPath: path]
+        let selection = Binding(get: { library.filter[keyPath: path] }, set: { library.filter[keyPath: path] = $0 })
+        let selected = value.map { picked in values.first { $0.0 == picked }?.1 ?? picked }
+        return PillMenu {
+            Picker(name, selection: selection) {
                 Text("All").tag(String?.none)
                 ForEach(values, id: \.0) { Text($0.1).tag(String?.some($0.0)) }
-            }
-            .pickerStyle(.menu)
+            }.pickerStyle(.inline).labelsHidden()
+        } face: {
+            Text(selected.map { "\(name) · \($0)" } ?? name).frame(maxWidth: 180)
         }
+        .fixedSize()
+        .accessibilityLabel(name)
+        .accessibilityValue(selected ?? "All")
+        .howTo("Filter your footage")
     }
 }
 

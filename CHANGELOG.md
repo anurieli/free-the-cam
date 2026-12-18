@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.9 (2026-12-18)
+
+- All footage puts Label, Location, Camera, Status and Sort in one row beside All. Import sits beside the title and opens the video picker.
+
 ## 1.99.7 (2026-12-18)
 
 - Home has a central camera and mic check, a prompt along the bottom and recent library clips and activity on the right. Persistent status symbols in the upper right link to network, AI, jobs, integrations and drives.
