@@ -6,6 +6,11 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Export selected original footage directly from All footage and B-roll into a folder, keeping every recorded part of a continued take.
 
+## 1.99.12 (2026-12-18)
+
+- Clear labeled status controls consolidate AI connections and count configured or explicitly registered external storage. Storage settings lets you register drives.
+- The shared camera preview retries an unavailable idle camera automatically and presents available registered camera choices, including two cameras and no camera. Settings, Cameras manages registrations, and a closed or suspended built-in camera is excluded.
+
 ## 1.99.11 (2026-12-18)
 
 - Status icons show immediate high-contrast labels beneath the pointer. Footage and Claude clients share one integration symbol.

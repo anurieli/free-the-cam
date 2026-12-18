@@ -19,7 +19,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 - An original OpenCam take with continuations shows the combined recorded duration and plays every part in order, before the cuts. A filed copy and a clip used as footage in another video play the source file.
 - The Library is rooms in the sidebar: All footage, B-roll, Finished videos and Photos, each with its count. B-roll and Photos come from Footage, so without it they have no row.
 - Opening a take, starting a recording or importing leaves the Library, and what played there stops. The camera rests while you are in it, and only a click or `R` brings it back.
-- Each library drive and card has an individual status icon at the top right. Hover for its name and connection state in an immediate light pill under the icon, or click to see Drives and cards.
+- The Storage control at the top right counts only the configured Footage library/archive, an external recording destination and explicitly registered disks. Hover to see each name and connection state, click to open Storage settings. Camera cards and other loose footage drives are still visible in the Library.
 - Search looks in titles, tags and what was said. A clip found by its words opens at that moment.
 - All footage and B-roll have one row of filters: All, Label (the clip's sections), Location, Camera, Status and Sort. B-roll also has Not used yet. All clears the filters, and each menu can be cleared on its own. Import beside the room title opens the video picker directly. Export beside it copies selected original footage into a folder you choose. A continued take has its original parts numbered in a folder, in recording order. If an original is unavailable, the export reports that clip and still saves any other selected originals. Existing files are never replaced.
 - With no Footage, the Library has your own takes and finished videos. That is not an error. An older Footage shows what it can. If Footage is slow or fails, what was there stays and a line says what happened.
@@ -33,7 +33,7 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 
 ## How to
 
-Hover over a drive icon in the upper right to see its name and connection state immediately in the pill beneath it. Click it to see the library drives and cards.
+Hover over Storage in the upper right to see the tracked drives and their connection state. Click it to open Settings, Storage, where Register drive adds an external disk and Forget removes its registration.
 
 In Jobs, choose Footage transcript, Footage description or Footage sections to review a pass and leave feedback.
 
@@ -43,7 +43,7 @@ In Jobs, choose Footage transcript, Footage description or Footage sections to r
 4. Click a clip to play it. A take you continued plays its full recording, including the parts recorded later. Click a line of what was said to jump there, and right-click one to correct it.
 5. Type in Title or Description to change it. The round arrow has Claude write them again, and the gear opens what Claude is told. Sections, tags, status and idea are beside the picture. `Cmd`-click several clips to change them together.
 6. To move, archive or delete, right-click a clip or open Change on its page. Deleting original takes uses the same question as the Cutting room. If you see a filed copy, delete its original in the Cutting room. You can also select original takes and press Delete.
-7. Click a library drive icon in the upper right for every drive and card.
+7. Click Storage in the upper right to see the configured and registered drives.
 
 8. Click the x on a Library notice to dismiss it. Try Again and Show Library are still available while their notice is open.
 
@@ -51,6 +51,7 @@ In Jobs, choose Footage transcript, Footage description or Footage sections to r
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-18 | Every mounted volume cluttered the status row. | Storage counts configured and explicitly registered destinations, with names and states in Settings. |
 | 2026-12-18 | Drive and card names were slow to appear. | An immediate label beneath each status icon shows its name and connection state. |
 | 2026-12-17 | Only the main library drive had a persistent status. | The window status row names each drive and card and opens the library drive list. |
 | 2026-12-17 | Library notices had different close controls, and some could not be dismissed. | Library notices and card arrivals use the shared notification banner. |

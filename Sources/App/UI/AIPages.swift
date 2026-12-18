@@ -172,6 +172,7 @@ struct AIConnectionsPage: View {
     @ObservedObject var connections: AIConnections
     @AppStorage(AIRoute.defaultKey) private var defaultPick = ""
     @AppStorage("cleanUpWith") private var oldPick = ""
+    @AppStorage(AIPage.key) private var page = AIPage.connections
     @Environment(\.stubbed) private var stubbed
 
     var body: some View {
@@ -191,6 +192,7 @@ struct AIConnectionsPage: View {
         LabeledContent("Apple's AI") { Text(OnThisMac.problem == nil ? "On this Mac" : "Not on this Mac").foregroundStyle(.quiet) }
         note("Not a choice. It is used only when nothing else is connected, for what it can do. Nothing leaves this Mac.")
         Button("Check again") { connections.refresh() }.controlSize(.small).help("Asks each program again whether it is signed in.")
+        Button("Claude app and Claude Code access") { page = .overlays }.help("Manage which Claude clients can access OpenCam.")
         Divider().padding(.vertical, 6)
         defaultPicker
     }
