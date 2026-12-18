@@ -522,7 +522,7 @@ Open a take to edit it. Edits save themselves, and your recording is never chang
 - **Show original** (`C`): Plays everything you recorded, cuts included.
 - **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Or drag the numbers above the timeline, or the white line.
 - **Zoom** (`Cmd +`, `Cmd -`, `Cmd 0`): Zoom in for small cuts, or out to see more. You can also pinch, hold Cmd and scroll, or use the slider beside the timeline. Cmd 0 shows the whole take. Drag the handle above the timeline to change its height.
-- **Overview**: The strip above the timeline is the whole take. The white frame is the part you see. Drag it to go anywhere.
+- **Overview**: The strip above the timeline shows the whole take. When zoomed in, drag the white frame to move along the take. When zoomed out, drag to move the playhead.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Remove noise**: The switch beside the timeline. Takes out rumble and room noise and evens out your voice. Sound, beside Color, needs it on. Turn it off to compare.
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
@@ -549,7 +549,7 @@ Forgot something, or want to say it better? To move a part, split the take with 
 - **Duplicate a part** (`Cmd D`): Click a part and press Cmd D, or right-click it. The copy goes right after it.
 - **Shorten a part**: Drag its left or right edge. Drag it back out to get the rest again.
 - **Delete a part** (`Delete`): Click a part and press Delete. It's gone from the video. For a part you recorded over, click it: the Items panel can go back to the original, or delete the original and keep the new one.
-- **Show or hide cuts** (`H`): Hides the red cuts, so the timeline shows only what's in the video. Press H again to show them.
+- **Show or hide cuts** (`H`): Press H to hide the red cuts and drag through just the parts that play. Press H again to show the cuts.
 - **Clean up unused parts**: Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back.
 
 #### Transcript
@@ -557,7 +557,7 @@ Forgot something, or want to say it better? To move a part, split the take with 
 Cut your video by deleting words. Open a take: the words are beside the picture, under Transcript. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.
 
 - **Make transcript**: Turns what you said into text. The first time, it downloads Bark, a free speech model that keeps your ums and repeats. It's 420 MB. Parts you add or record over are included.
-- **Cut words** (`Delete`, `X`): Drag over the words first. Cut words are crossed out.
+- **Cut words** (`Delete`, `X`): Drag over the words and press Delete or X. Cut words stay crossed out. Click one to put it back.
 - **Put words back**: Click a crossed-out word, or select several and press Delete.
 - **Go to a word**: Click it. The word being said is green.
 - **Search**: Type in the box and press Return for the next match. Esc goes back.
@@ -865,7 +865,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.99.5**: Home has a camera and mic check, a prompt at the bottom and recent library clips on the right. The status icons at the top right stay visible as you change rooms.
+- **Version 1.99.7**: Home has a camera and mic check, a prompt at the bottom and recent library clips on the right. The status icons at the top right stay visible as you change rooms.
 - **Version 1.99.3**: Vertical screen sharing puts your screen above or below your camera, edge to edge. Drag the divider to resize them, drag either panel to swap them, or double-click to reframe it.
 - **Version 1.99.1**: Jobs now includes AI work across the app, including Frame expansion. Filter runs, see which tools and skills they used and leave Good or Bad feedback for training.
 - **Version 1.99**: Split a caption at a word, or take one word out of it, and put a picture over or under a caption. Right-click a caption or a picture, then Split or Order.

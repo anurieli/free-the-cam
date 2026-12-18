@@ -51,8 +51,8 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 
 - **Projects.** Your takes sit in project folders across the top: a series, a client, a theme. Drag takes onto one to file them, or look at All Takes.
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
-- **Transcript.** Delete the words and they're gone from the video.
-- **Timeline.** Cut, split, move, trim and duplicate parts. Undo anything, even after you quit.
+- **Transcript.** Delete words to cut them from the video. Click a crossed-out word to restore it.
+- **Timeline.** Cut, split, move, trim and duplicate parts. Press H to hide cuts and scrub through what stays. Undo anything, even after you quit.
 - **Versions.** Save the film as it is, try another cut, and go back and forth. Switching never loses anything.
 - **Insert, continue and record over.** Forgot a line? Add it where it belongs. Use the timeline + to return to the Recorder and add to the end with all your recording controls.
 - **Bring in other footage.** Filmed on a real camera? Drop the file in. It's lined up by sound with the mic you recorded here.

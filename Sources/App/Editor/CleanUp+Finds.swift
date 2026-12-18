@@ -75,7 +75,8 @@ extension Cleaner {
     func look(_ what: Look, for edit: EditorModel, _ source: Source = .init()) {
         guard done == nil else { return }
         let all = edit.said
-        let words = all.filter { $0.cut == nil && !edit.timeline.isCut($0) }, lines = Tidy.lines(words)
+        let isCut = edit.timeline.wordCuts()
+        let words = all.filter { $0.cut == nil && !isCut($0) }, lines = Tidy.lines(words)
         let mark = Edit.Finds.fingerprint(all.map(\.text)), before = edit.finds, explicit = what != .auto
         // Slips come from Clean up's AI; fillers and what was said twice from Fillers and repeats'.
         let generalRoute = source.route(.cleanUp), fillersRoute = source.route(.fillers)

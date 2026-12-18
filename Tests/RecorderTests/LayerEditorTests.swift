@@ -184,6 +184,10 @@ final class LayerEditorTests: XCTestCase {
         let many = (0..<20).map { caption("c\($0)", Double($0) * 2) }
         plan = LayerChips.plan(many, words, selected: "c4")
         XCTAssertEqual(plan.values.flatMap { $0 }.filter { !$0.dot }.map(\.id), ["c4"])
+        let restarted = [words[0], words[4], words[1], words[7]]
+        let layers = [caption("last", 6), caption("middle", 3), caption("first", 0.75)]
+        XCTAssertEqual(LayerChips.plan(layers, restarted, selected: nil).mapValues { $0.map(\.id) },
+                       [1: ["first", "middle"], 3: ["last"]])
         // Three at one word: the third is a dot.
         XCTAssertEqual(LayerChips.plan([caption("a", 3), caption("b", 3), caption("c", 3)], words, selected: nil)[3]?.map(\.dot), [false, false, true])
     }
