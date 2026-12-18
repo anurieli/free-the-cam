@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.14 (2026-12-18)
+
+- The camera preview waits for an explicit camera selection, Both, or Don't use camera. Camera and microphone status controls show the connected devices and offer selection, turning the preview off and microphone mute.
+
 ## 1.99.13 (2026-12-18)
 
 - Export selected original footage directly from All footage and B-roll into a folder, keeping every recorded part of a continued take.

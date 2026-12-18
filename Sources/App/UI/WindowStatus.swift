@@ -78,13 +78,8 @@ struct WindowStatus: View {
 
     private var icons: some View {
         HStack(spacing: 8) {
-            status(healthy ? "checkmark.circle" : "exclamationmark.circle", health, title: readinessTitle, tint: healthy ? (model.prepared ? Kit.green : Kit.quiet) : Kit.amber) {
-                if !model.cameraAllowed { systemSettings("com.apple.preference.security?Privacy_Camera") }
-                else if !model.micAllowed { systemSettings("com.apple.preference.security?Privacy_Microphone") }
-                else if model.lowDisk { settings(.storage) }
-                else if model.mics.isEmpty, model.prepared { model.go(.record) }
-                else { settings(.cameras) }
-            }
+            cameraStatus
+            microphoneStatus
             status(system.online == false ? "wifi.slash" : "wifi",
                    system.online.map { $0 ? "Internet available" : "No internet connection" } ?? "Checking internet connection",
                    tint: system.online == true ? Kit.green : system.online == false ? Kit.amber : Kit.quiet) {
@@ -104,25 +99,94 @@ struct WindowStatus: View {
         .padding(.horizontal, 8).readingGlass(16)
     }
 
-    private var readinessTitle: String {
-        if !model.cameraAllowed { return "Camera permission" }
-        if !model.micAllowed { return "Mic permission" }
-        if model.lowDisk { return "Disk space" }
-        if model.prepared, !model.ownCard, model.cameras.isEmpty { return "Camera offline" }
-        if model.prepared, !model.ownCard, model.noPicture { return "Camera unavailable" }
-        if model.prepared, model.mics.isEmpty { return "Mic offline" }
-        return model.prepared ? "Ready" : "Checking"
+    private var cameraConnected: Bool { model.cameraAllowed && !model.cameras.isEmpty && !model.noPicture }
+    private var cameraDescription: String {
+        if !model.cameraAllowed { return "Camera permission needed" }
+        if !model.prepared { return "Checking cameras" }
+        if model.cameras.isEmpty { return "No registered camera available" }
+        let selected = model.cameras.filter { $0.id == model.cameraID || (!model.ownCard && $0.id == model.secondID) }
+        let names = selected.isEmpty ? model.cameras.map(\.name) : selected.map(\.name)
+        let others = model.cameras.filter { !selected.contains($0) }.map(\.name)
+        var lines = ["\(model.noPicture ? "Camera unavailable" : "Camera connected"): \(names.joined(separator: ", "))"]
+        if !model.cameraOn { lines.append("Preview off") }
+        if !selected.isEmpty, !others.isEmpty { lines.append("Also available: \(others.joined(separator: ", "))") }
+        return lines.joined(separator: "\n")
     }
 
-    private var healthy: Bool { model.cameraAllowed && model.micAllowed && !model.lowDisk && (!model.prepared || (model.ownCard || !model.cameras.isEmpty && !model.noPicture) && !model.mics.isEmpty) }
-    private var health: String {
-        if !model.cameraAllowed { return "Camera permission needed" }
+    @ViewBuilder private var cameraStatus: some View {
+        let icon = cameraConnected || !model.prepared ? "video" : "video.slash"
+        let tint = cameraConnected ? Kit.green : model.prepared ? Kit.amber : Kit.quiet
+        if model.cameraAllowed {
+            Menu {
+                if model.cameras.isEmpty { Text(model.prepared ? "No registered camera available" : "Checking cameras") }
+                else {
+                    ForEach(model.cameras) { camera in
+                        Button { chooseCamera(camera.id) } label: {
+                            if model.cameraOn, model.cameraID == camera.id || (!model.ownCard && model.secondID == camera.id) { Label(camera.name, systemImage: "checkmark") }
+                            else { Text(camera.name) }
+                        }.disabled(model.state != .idle)
+                    }
+                    if let first = model.cameras.first(where: { $0.id == model.cameraID }) ?? model.cameras.first {
+                        let others = model.cameras.filter { $0.id != first.id }
+                        if others.count == 1, let second = others.first {
+                            Button("Both") { chooseCamera(first.id, second: second.id) }.disabled(model.state != .idle)
+                        } else if others.count > 1 {
+                            Menu("Two cameras") {
+                                ForEach(others) { second in Button("\(first.name) + \(second.name)") { chooseCamera(first.id, second: second.id) } }
+                            }.disabled(model.state != .idle)
+                        }
+                    }
+                }
+                if model.cameraOn {
+                    Divider()
+                    Button("Turn camera off") { model.declinePreview() }.disabled(model.state != .idle || model.warming)
+                }
+                Divider()
+                Button("Camera settings") { settings(.cameras) }
+            } label: { symbol(icon, color: tint, title: "Camera") }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
+                .modifier(StatusHover(text: cameraDescription))
+        } else {
+            status(icon, cameraDescription, title: "Camera", tint: tint) { systemSettings("com.apple.preference.security?Privacy_Camera") }
+        }
+    }
+
+    private func chooseCamera(_ first: String, second: String? = nil) {
+        if model.cameraUnseen { model.go(.record) }
+        guard !model.cameraUnseen else { return }
+        model.choosePreviewCamera(first, second: second)
+    }
+
+    private var micConnected: Bool { model.micAllowed && !model.mics.isEmpty && !model.noSound }
+    private var micDescription: String {
         if !model.micAllowed { return "Microphone permission needed" }
-        if model.lowDisk { return "Recording disk is low on space" }
-        if model.prepared, !model.ownCard, model.cameras.isEmpty { return "No camera connected" }
-        if model.prepared, !model.ownCard, model.noPicture { return "Camera unavailable" }
-        if model.prepared, model.mics.isEmpty { return "No microphone connected" }
-        return model.prepared ? "Recording system ready" : "System permissions are being checked"
+        if !model.prepared { return "Checking microphones" }
+        if model.mics.isEmpty { return "No microphone connected" }
+        if model.noSound { return "Microphone unavailable: \(model.micName ?? "No sound")" }
+        var lines = ["Microphone connected: \(model.micName ?? model.mics.map(\.name).joined(separator: ", "))"]
+        if model.muted { lines.append("Muted") }
+        let others = model.mics.filter { $0.id != model.micID }.map(\.name)
+        if !others.isEmpty, model.micName != nil { lines.append("Also available: \(others.joined(separator: ", "))") }
+        return lines.joined(separator: "\n")
+    }
+
+    @ViewBuilder private var microphoneStatus: some View {
+        let icon = !model.muted && (micConnected || !model.prepared) ? "mic" : "mic.slash"
+        let tint = model.muted ? Kit.amber : micConnected ? Kit.green : model.prepared ? Kit.amber : Kit.quiet
+        if model.micAllowed {
+            Menu {
+                if !model.mics.isEmpty { MicrophonePicker(model: model); Divider() }
+                else { Text(model.prepared ? "No microphone connected" : "Checking microphones") }
+                Button(model.muted ? "Unmute microphone" : "Mute microphone") { model.toggleMute() }
+                    .disabled(model.mics.isEmpty)
+                Divider()
+                Button("Sound Input Settings") { systemSettings("com.apple.Sound-Settings.extension?input") }
+            } label: { symbol(icon, color: tint, title: "Mic") }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
+                .modifier(StatusHover(text: micDescription))
+        } else {
+            status(icon, micDescription, title: "Mic", tint: tint) { systemSettings("com.apple.preference.security?Privacy_Microphone") }
+        }
     }
 
     private var aiReady: Bool { ai.connected?.isEmpty == false || ai.kieKey || !system.agents.isEmpty }
@@ -137,8 +201,8 @@ struct WindowStatus: View {
         let drives = storage.drives(recordings: recordings.root, footage: library)
         let connected = drives.filter(\.connected).count
         let title = drives.isEmpty ? "Storage" : "Storage \(connected)/\(drives.count)"
-        let description = drives.isEmpty ? "Register your storage drives" : drives.map(\.status).joined(separator: "  ·  ")
-        return status("externaldrive", description, title: title, tint: drives.isEmpty ? Kit.quiet : connected == drives.count ? Kit.green : Kit.amber) { settings(.storage) }
+        let description = (model.lowDisk ? ["Recording disk is low on space"] : []) + (drives.isEmpty ? ["Register your storage drives"] : drives.map(\.status))
+        return status("externaldrive", description.joined(separator: "  ·  "), title: title, tint: model.lowDisk ? Kit.amber : drives.isEmpty ? Kit.quiet : connected == drives.count ? Kit.green : Kit.amber) { settings(.storage) }
     }
 
     private func settings(_ tab: SettingsTab) {

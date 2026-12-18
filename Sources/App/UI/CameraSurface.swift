@@ -116,10 +116,7 @@ struct CameraControls: View {
                 .howTo("Camera, mic and format", model.cameraName ?? "No camera")
                 .disabled(model.state != .idle)
                 PillMenu {
-                    Picker("Mic", selection: Binding(get: { model.micID ?? "" }, set: { model.selectMic($0) })) {
-                        if model.micID == nil { Text("No mic").tag("") }
-                        ForEach(model.mics) { Text($0.name).tag($0.id) }
-                    }.pickerStyle(.inline).labelsHidden()
+                    MicrophonePicker(model: model)
                 } face: {
                     Image(systemName: "mic")
                     Text(compact ? String((model.micName ?? "No mic").prefix(11)) : model.micName ?? "No mic").lineLimit(1)
@@ -145,5 +142,18 @@ struct CameraControls: View {
             }
             SceneBar(model: model, scene: scene, compact: compact)
         }
+    }
+}
+
+/// Both the device bar and the window status use the same live microphone choices.
+struct MicrophonePicker: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Picker("Mic", selection: Binding(get: { model.micID ?? "" }, set: { model.selectMic($0) })) {
+            if model.micID == nil { Text("No mic").tag("") }
+            ForEach(model.mics) { Text($0.name).tag($0.id) }
+        }
+        .pickerStyle(.inline).labelsHidden().disabled(model.state != .idle)
     }
 }

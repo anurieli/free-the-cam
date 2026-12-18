@@ -369,7 +369,7 @@ struct PreviewArea: View {
 
     @ViewBuilder private var emptyMessage: some View {
         if model.prepared, model.cameraAllowed, !model.cameraOn, !model.cameras.isEmpty, model.state == .idle {
-            previewChoices("Camera off")
+            previewChoices(model.previewDeclined ? "Camera off" : "Choose a camera")
         } else if model.prepared, model.ownCard, !model.cameraOn {
             Button("Wake camera and mic") { model.turnOn() }.buttonStyle(.pill).howTo("Camera on and off")
         } else if model.ownCard, model.prepared, model.cameraID == nil {
@@ -382,7 +382,7 @@ struct PreviewArea: View {
             if model.state == .idle { previewChoices("Camera unavailable", retrying: !model.cameras.isEmpty) }
             else { message("Camera unavailable") }
         } else if !model.prepared {
-            message("Starting the camera...")
+            message("Checking available cameras...")
         } else if !model.cameraAllowed {
             VStack(spacing: 16) {
                 message("OpenCam is not allowed to use the camera")
@@ -391,15 +391,15 @@ struct PreviewArea: View {
         } else if model.cameras.isEmpty {
             VStack(spacing: 10) {
                 message("No registered camera available")
-                Text("The preview starts when a registered camera is available.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
+                Text("Register an available camera to choose it here.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
                 OpenCameraSettings()
             }
         }
     }
 
     private func previewChoices(_ status: String, retrying: Bool = false) -> some View {
-        PreviewCameraChoices(cameras: model.cameras, selected: model.cameraID, running: model.cameraOn, status: status, retrying: retrying,
-                             choose: { model.choosePreviewCamera($0, second: $1) }, rest: model.restCamera)
+        PreviewCameraChoices(cameras: model.cameras, selected: model.cameraID, status: status, retrying: retrying, declined: model.previewDeclined,
+                             choose: { model.choosePreviewCamera($0, second: $1) }, rest: model.declinePreview)
     }
 
     private func message(_ text: String) -> some View {
@@ -411,9 +411,9 @@ struct PreviewArea: View {
 struct PreviewCameraChoices: View {
     let cameras: [DeviceInfo]
     let selected: String?
-    let running: Bool
     let status: String
     var retrying = false
+    var declined = false
     let choose: (String, String?) -> Void
     let rest: () -> Void
 
@@ -431,14 +431,14 @@ struct PreviewCameraChoices: View {
                 if let first = cameras.first(where: { $0.id == selected }) ?? cameras.first {
                     let others = cameras.filter { $0.id != first.id }
                     if others.count == 1, let second = others.first {
-                        Button("Both cameras") { choose(first.id, second.id) }.buttonStyle(.pill)
+                        Button("Both") { choose(first.id, second.id) }.buttonStyle(.pill)
                     } else if others.count > 1 {
                         PillMenu {
                             ForEach(others) { second in Button("\(first.name) + \(second.name)") { choose(first.id, second.id) } }
                         } face: { Text("Two cameras") }
                     }
                 }
-                Button("No camera", action: rest).buttonStyle(.pill).disabled(!running)
+                Button("Don't use camera", action: rest).buttonStyle(.pill(on: declined))
                 OpenCameraSettings()
             }
             .controlSize(.small)

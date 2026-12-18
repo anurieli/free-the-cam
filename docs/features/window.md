@@ -12,8 +12,8 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - White words on glass are at least 4.5 to 1 on every wallpaper, also a white photo: the glass is darkened until they are. With Reduce Transparency panels are solid, and with Increase Contrast they are darker, with a clearer edge.
 - The camera's picture is never tinted, and no glass lies on it.
 - Motion answers a click, takes 150 to 250 ms and never bounces. What a key does is instant.
-- On Home, the date is at the left of the status row, above the greeting. The upper right has a labeled recording readiness control, Wi-Fi, a single AI status control for engines and connected Claude clients, Jobs while work is unfinished, and Storage with a connected/total count for configured or explicitly registered drives. Hovering immediately shows a white pill with dark words directly below the control. Each opens its relevant settings or Jobs. Recording readiness opens Cameras, the recording or storage destination, or macOS permissions as needed.
-- Leaving Record or the Home device check for another room rests the camera. Coming back starts the preview, and a click on the picture or `R` wakes it after inactivity. During a take the rooms can't be changed.
+- On Home, the date is at the left of the status row, above the greeting. The upper right has separate labeled Camera and Mic controls, Wi-Fi, a single AI status control for engines and connected Claude clients, Jobs while work is unfinished, and Storage with a connected/total count for configured or explicitly registered drives. Hovering immediately shows a white pill with dark words directly below the control. Camera and Mic show their connection states and offer device choices on click. Camera offers turning the preview off and registration settings. Mic offers mute and unmute and sound input settings. During a take, the device choices and camera-off action are disabled. The other controls open their relevant settings or Jobs. Storage shows low recording disk space.
+- Leaving Record or the Home device check for another room rests the camera. Coming back shows camera choices when the preview is off, and selecting a camera or pressing `R` wakes it. During a take the rooms can't be changed.
 
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
 - On the editor's bottom bar every button is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.
@@ -33,7 +33,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 ## How to
 
-On Home, look at the date at the upper left. Hover over an icon in the upper right for its name and status, shown immediately beneath it in a light pill. Click it to open the relevant settings or room. AI opens Connections, with access to Claude client settings. Storage opens the list of monitored drives and the registration controls.
+On Home, look at the date at the upper left. Hover over an icon in the upper right for its name and status, shown immediately beneath it in a light pill. Click Camera to choose a device or turn off the preview. Click Mic to choose a microphone or mute it. Click an icon for the relevant settings or room. AI opens Connections, with access to Claude client settings. Storage opens the list of monitored drives and the registration controls.
 
 Click the x at the right of a notification banner to put it away. Its other buttons take you to settings or perform the stated action. An import or export continues if you dismiss its progress banner.
 
@@ -41,6 +41,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-18 | Recording readiness hid the individual camera and mic states. | Separate camera and microphone symbols show availability and let the person select devices, turn off the preview, or mute. |
 | 2026-12-18 | Symbols alone were unclear and included unrelated external disks. | Visible labels, one AI control and one registered storage count replaced the ambiguous symbols. |
 | 2026-12-18 | Native tooltips took too long and several integration icons repeated the same destination. | An immediate high-contrast label appears below each icon. Footage and Claude integrations share the link icon. |
 | 2026-12-18 | The date and status icons occupied separate rows on Home. | They share the top row, above the greeting and activity panel. |

@@ -251,7 +251,6 @@ final class AppModel: ObservableObject {
         didSet {
             if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() }
             if oldValue == .home, room != .home, room != .record { restCamera() }
-            if oldValue != room, room == .home || room == .record { startVisiblePreview() }
         }
     }
     /// The Cutting room's takes are on screen.
@@ -507,7 +506,7 @@ final class AppModel: ObservableObject {
         finishCutShort()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkFootage(); self?.checkCameraFiles(); self?.startVisiblePreview() }
+            MainActor.assumeIsolated { self?.checkFootage(); self?.checkCameraFiles() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
@@ -530,9 +529,6 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.goingToSleep(); self?.restCamera() }
         }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.startVisiblePreview() }
-        }
         checkDisk()
         updater.begin()
         engine.prepare { [weak self] camera, mic in
@@ -543,7 +539,6 @@ final class AppModel: ObservableObject {
                 self.prepared = true
                 self.refreshDevices()
                 self.voice.requestPermission()
-                self.startVisiblePreview()
             }
         }
     }
@@ -616,19 +611,21 @@ final class AppModel: ObservableObject {
         editing || hidden || !following && idle > idleLimit
     }
 
-    /// Entering Home or Record starts the visible preview once. The idle timer still rests it;
-    /// a click or Record wakes it again. Never start hardware in a UI test.
-    private func startVisiblePreview() {
-        guard NSClassFromString("XCTestCase") == nil, prepared, cameraAllowed || ownCard,
-              !cameraUnseen, state == .idle, active == nil, !NSApp.isHidden, window?.isMiniaturized != true else { return }
-        if !engine.isOn { turnOn() } else { lastUse = Date() }
-    }
+    /// The person chose to keep the camera off in this session.
+    @Published private(set) var previewDeclined = false
 
     func turnOn() {
+        previewDeclined = false
         lastUse = Date()
         lastFrame = Date()
         engine.turnOn()
         refreshDevices()
+    }
+
+    func declinePreview() {
+        guard state == .idle, !warming, !placing, countdown == nil else { return }
+        previewDeclined = true
+        restCamera()
     }
 
     /// Turns the camera and mic off, unless a take needs them.
@@ -796,8 +793,8 @@ final class AppModel: ObservableObject {
     static let card = "own-card"
     /// "" is none.
     func selectReference(_ id: String) { engine.setOwnCard(true, camera: id); turnOn() }
-    func selectMic(_ id: String) { engine.selectAudio(id); turnOn() }
-    func selectFormat(_ id: String?) { engine.selectFormat(id); turnOn() }
+    func selectMic(_ id: String) { engine.selectAudio(id) }
+    func selectFormat(_ id: String?) { engine.selectFormat(id) }
 
     /// nil means Auto.
     var formatChoice: String? { engine.isAuto ? nil : format?.id }
@@ -1397,7 +1394,7 @@ final class AppModel: ObservableObject {
         if new != .record, room == .record, voice.isOn { voice.toggle() }
         showCamera = false
         room = new
-        if new == .home || new == .record { startVisiblePreview() } else { restCamera() }
+        if new != .home, new != .record { restCamera() }
         if new != .cutting { pickNone() }
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
     }
@@ -2923,11 +2920,7 @@ extension AppModel: CaptureEngineDelegate {
     }
 
     nonisolated func engineDevicesChanged() {
-        MainActor.assumeIsolated {
-            let hadCamera = !cameras.isEmpty
-            refreshDevices()
-            if !hadCamera, !cameras.isEmpty { startVisiblePreview() }
-        }
+        MainActor.assumeIsolated { refreshDevices() }
     }
 
     nonisolated func engine(didFinishTake result: TakeResult) {

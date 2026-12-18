@@ -12,7 +12,7 @@ import XCTest
 
     func testCameraChoicesFitPreview() async throws {
         let cameras = [DeviceInfo(id: "one", name: "DJI Osmo Pocket"), DeviceInfo(id: "two", name: "MacBook Pro Camera")]
-        let view = PreviewCameraChoices(cameras: cameras, selected: "one", running: true, status: "Camera unavailable", retrying: true, choose: { _, _ in }, rest: {})
+        let view = PreviewCameraChoices(cameras: cameras, selected: "one", status: "Choose a camera", choose: { _, _ in }, rest: {})
         let size = CGSize(width: 440, height: 260)
         let measured = NSHostingController(rootView: view).sizeThatFits(in: size)
         XCTAssertLessThanOrEqual(measured.width, size.width)
