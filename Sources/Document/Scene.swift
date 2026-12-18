@@ -124,7 +124,7 @@ package struct SceneLayout: Codable, Equatable {
 
         /// What floats.
         package func front(_ mode: Mode) -> CGRect? {
-            guard let screen else { return nil }
+            guard screenClip == nil, let screen else { return nil }
             return mode == .overlay ? screen : mode == .background ? camera : nil
         }
     }
