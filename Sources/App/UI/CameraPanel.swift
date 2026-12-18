@@ -24,12 +24,13 @@ struct CameraPanel: View {
     @ObservedObject var model: AppModel
     @ObservedObject var clock: ClockModel
     @ObservedObject var scene: SceneModel
+    var deviceCheck = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.ownCard ? "Camera records to its own card" : model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
             // Zoom is only a change to the finished picture, so it works during a take, and is noted at that moment.
-            if !model.ownCard, model.cameraID != nil { zoom }
+            if !deviceCheck, !model.ownCard, model.cameraID != nil { zoom }
             Group {
                 if model.ownCard { reference } else { arriving }
                 if !model.ownCard, model.cameraID != nil {

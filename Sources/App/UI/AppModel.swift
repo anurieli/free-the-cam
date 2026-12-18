@@ -245,7 +245,10 @@ final class AppModel: ObservableObject {
     var jobTicks = 0
     @Published var room = AppRoom.record {
         // However a room is left, by a take, the editor or the sidebar, the Library stops playing.
-        didSet { if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() } }
+        didSet {
+            if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() }
+            if oldValue == .home, room != .home, room != .record { restCamera() }
+        }
     }
     /// The Cutting room's takes are on screen.
     var showTakes: Bool {
@@ -600,7 +603,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Nobody sees its picture: a take is open, or another room is.
-    var cameraUnseen: Bool { !recording || footageRoom.shown != nil }
+    var cameraUnseen: Bool { (!recording && (room != .home || edit != nil)) || footageRoom.shown != nil }
 
     private func checkCamera() {
         guard engine.isOn else { return }
@@ -2804,7 +2807,7 @@ extension AppModel: CaptureEngineDelegate {
         MainActor.assumeIsolated {
             lastSound = Date()
             // Nothing shows the level while the editor is up.
-            if recording { meter.update(peak: peakDB, rms: rmsDB) }
+            if !cameraUnseen { meter.update(peak: peakDB, rms: rmsDB) }
             if state == .recording { active?.session.addLevel(rmsDB, at: engine.currentTime) }
         }
     }

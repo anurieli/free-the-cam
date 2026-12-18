@@ -4,7 +4,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 ## Rules
 
-- The sidebar on the left has the rooms: Home, Ideas, Record, Cutting room and [Jobs](jobs.md), then the [Library](library.md)'s, then Skills and Styles under Know-how. Only rooms that work are listed. [When Home, Ideas, Skills and Styles are there](ideas.md). No dimmed rows, nothing says "coming soon". Below them are your library drive, the last take, How to and Settings. In a window under about 1180 points wide, or 720 high, it shows only icons.
+- The sidebar on the left has the rooms: Home, Ideas, Record, Cutting room and [Jobs](jobs.md), then the [Library](library.md)'s, then Skills and Styles under Know-how. Only rooms that work are listed. [When Home, Ideas, Skills and Styles are there](ideas.md). No dimmed rows, nothing says "coming soon". Below them are the last take, How to and Settings. In a window under about 1180 points wide, or 720 high, it shows only icons.
 - A button beside the app's name folds the sidebar to icons, for more room, and the app remembers it. It never opens by itself when the mouse is on it. The name of the icon under the mouse shows beside it at once, without macOS's wait.
 - A new room is a row in the sidebar. Inside a room the old rule holds: no new top-level button unless it is essential.
 - The wallpaper is behind the whole window, up to its edges, with macOS's three buttons in the sidebar. Dusk is the standard one, then Dune, Night, or a picture of the person's, picked in Settings, Look. Their picture is copied, and the original is never changed.
@@ -12,7 +12,8 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - White words on glass are at least 4.5 to 1 on every wallpaper, also a white photo: the glass is darkened until they are. With Reduce Transparency panels are solid, and with Increase Contrast they are darker, with a clearer edge.
 - The camera's picture is never tinted, and no glass lies on it.
 - Motion answers a click, takes 150 to 250 ms and never bounces. What a key does is instant.
-- Going to any other room rests the camera. Coming back does not turn it on: only a click on the picture or `R` does. During a take the rooms can't be changed.
+- The upper right holds persistent status icons for recording readiness, the Mac network route, connected AI services and integrations, active jobs, and each known library drive or mounted external volume. The jobs icon appears only while jobs are unfinished. Each icon has a tooltip and opens its settings, Jobs, the library drive list or the external volume in Finder.
+- Leaving Record or the Home device check for another room rests the camera. Coming back does not turn it on: only a click on the picture or `R` does. During a take the rooms can't be changed.
 
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
 - On the editor's bottom bar every button is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.
@@ -32,12 +33,15 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 ## How to
 
+Hover over an icon in the upper right for its name and status. Click it to open the relevant settings or room.
+
 Click the x at the right of a notification banner to put it away. Its other buttons take you to settings or perform the stated action. An import or export continues if you dismiss its progress banner.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Connection information was confined to Settings and one drive in the sidebar. | A persistent row of status symbols at the upper right shows the current network, AI, integrations, active jobs and individual drives. |
 | 2026-12-17 | Warnings had several different layouts and some had no close button, including the 4K reminder. | A single dismissible notification banner in the look kit, used for warnings, errors, updates and progress. |
 | 2026-12-17 | Many changes landed in one night (project folders, Footage panel, in between or on top, archive, versions, notes while recording, Make Overlays, one-word captions), and Ariel asked for one pop-up that explains them, the new structure, and how to plan and work. | A What's new guide with a page and a picture for each, and a page on planning an edit with notes. It opens once after the update and stays in the Help menu. |
 | 2026-12-16 | With the words, the video and the footage panel side by side, the names in the sidebar took room the video needed. | It folds to icons. Ariel chose a fast name by the icon over a sidebar that pops open (ARI-705). |

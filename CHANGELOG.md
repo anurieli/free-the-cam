@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.5 (2026-12-17)
+
+- Home has a central camera and mic check, a prompt along the bottom and recent library clips and activity on the right. Persistent status symbols in the upper right link to network, AI, jobs, integrations and drives.
+
 ## 1.99.4 (2026-12-17)
 
 - Continue Recording and Go to Cut after an interrupted take. The Cutting room timeline + opens the full Recorder with the existing take selected, ready to append when you press Continue Recording. Live marks, splits and paused playback work on the new part.

@@ -57,6 +57,7 @@ struct MainView: View {
             Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: tight)
                 .zIndex(1)
             VStack(spacing: 0) {
+                WindowStatus(model: model, library: model.footageRoom, jobs: model.jobs)
                 Notices(model: model)
                 ArrivalLine(model: model, library: model.footageRoom)
                 ZStack {

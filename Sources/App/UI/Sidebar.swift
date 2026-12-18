@@ -77,8 +77,6 @@ struct Sidebar: View {
                 }
             }
             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize).padding(.bottom, 8)
-            DriveBox(model: model, library: footage, small: small)
-                .modifier(TipWhenSmall(name: small ? footage.driveLine?.name : nil, shown: $tip)).padding(.bottom, 8)
             if !small { LastTake(model: model, library: library).padding(.bottom, 8) }
             row("How to", "questionmark.circle", on: false) { model.showHelp.toggle() }
                 .help("How to use OpenCam. Or press ? with the mouse on something.")
