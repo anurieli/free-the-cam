@@ -4,6 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.99.11 (2026-12-18)
 
+- Docs: a Captions page, one guide to every caption item, ready to become a guided tour.
 - Status icons show immediate high-contrast labels beneath the pointer. Footage and Claude clients share one integration symbol.
 
 ## 1.99.10 (2026-12-18)

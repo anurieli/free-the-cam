@@ -64,6 +64,8 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - B-roll, pictures, graphics and captions share one stack, and the order is saved with each layer as `z`. Order has Bring Forward, Send Backward, Bring to Front and Send to Back, and sits in the same menus as Duplicate and Delete, and in the panel. Forward and Backward pass the next layer that shows at the same time, so one click is always something that can be seen. A layer with no `z` goes by its kind, as before: B-roll, picture, graphic, caption. Zooms stay under all of them and a transition over all.
 - The preview and the export sort the layers by the same number (`Layer.depth`), and a click on the picture goes to the one on top.
 
+Every caption item, one by one, is in [Captions](captions.md).
+
 ## How to
 
 1. Ask Claude for what you want over your take, for example captions and a few zooms. It needs Let agents edit directly, in Settings, AI, Overlays.
