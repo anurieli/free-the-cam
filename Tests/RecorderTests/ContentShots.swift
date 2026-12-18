@@ -161,6 +161,12 @@ import XCTest
         model.go(.record)
         XCTAssertEqual(model.state, .idle)
         try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).environment(\.colorScheme, .dark).ignoresSafeArea(), size, "window-record-it", out)
+        let small = Fit.smallest
+        try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(small)).environment(\.colorScheme, .dark).ignoresSafeArea(), small, "window-record-small", out)
+        model.showCamera = true
+        defer { model.showCamera = false }
+        try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).environment(\.colorScheme, .dark).ignoresSafeArea(), size, "window-record-picture", out)
+        try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(small)).environment(\.colorScheme, .dark).ignoresSafeArea(), small, "window-record-picture-small", out)
         model.closeScript()
     }
 

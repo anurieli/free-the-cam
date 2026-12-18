@@ -13,7 +13,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - The camera's picture is never tinted, and no glass lies on it.
 - Motion answers a click, takes 150 to 250 ms and never bounces. What a key does is instant.
 - On Home, the date is at the left of the status row, above the greeting. The upper right holds persistent status icons for recording readiness, the Mac network route, connected AI services, active jobs, one integration icon for Footage and connected Claude clients, and each known library drive or mounted external volume. The jobs icon appears only while jobs are unfinished. Hovering an icon immediately shows a white pill with dark words directly below it. The icon opens its settings, Jobs, the library drive list or the external volume in Finder. When Footage and Claude integrations are both present, the integration icon opens a menu with their respective settings.
-- Leaving Record or the Home device check for another room rests the camera. Coming back does not turn it on: only a click on the picture or `R` does. During a take the rooms can't be changed.
+- Leaving Record or the Home device check for another room rests the camera. Coming back starts the preview, and a click on the picture or `R` wakes it after inactivity. During a take the rooms can't be changed.
 
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
 - On the editor's bottom bar every button is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.

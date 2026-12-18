@@ -33,6 +33,8 @@ Find, name, sort and trash what you recorded.
 
 ## How to
 
+In Record, edit the suggested next take name before recording. Click the folder pill labeled Project if no folder is selected; after selecting one it displays that folder name. New unassigned takes still go to Unsorted.
+
 1. Open the Cutting room, on the left. Click a take to edit it, or use the arrow keys and Return. Right-click a take, or click its three dots, to show it in Finder, see its exports, save the finished video to a folder, move it or trash it.
 2. Cmd-click or Shift-click to pick several takes.
 3. Click a project folder at the top to see its takes, or All Takes to see everything. New takes are saved in the project you picked.
@@ -45,6 +47,7 @@ Find, name, sort and trash what you recorded.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Unsorted on the recording bar described storage but did not invite a project choice. | Project is the empty selection prompt; a selected folder shows its own name, and the take title can be edited before recording. |
 | 2026-12-17 | Move and Trash confirmations had no close button. | They use the shared notification banner. Undo remains available while the confirmation is recent. |
 | 2026-12-15 | The takes were a narrow list beside the recorder, in the way while recording and small to look through. | They are cards in a room of their own, the Cutting room. The last take is always one click away in the sidebar (ARI-641). |
 | 2026-12-06 | Parts showed up as separate takes. | They belong to the take they were recorded into. |
